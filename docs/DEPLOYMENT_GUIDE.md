@@ -10,7 +10,30 @@ The AI Campus Placement Agent is a Python Flask WSGI application configured to r
 
 - **WSGI Entrypoint (`api/index.py`)**: Exposes the Flask application instance (`app`) to Vercel's Python Serverless Runtime.
 - **Routing Configuration (`vercel.json`)**: Declares `api/index.py` as a Python serverless function and uses a catch-all route to forward incoming HTTP requests to it. This preserves the original request path for Flask route matching; a generic rewrite would expose `/api/index.py` to Flask and cause every request to be treated as an unauthenticated API call.
-- **Serverless Ephemeral Storage**: When deployed on Vercel (`VERCEL=1`), all persistent file operations (SQLite database, file uploads, PDF reports, database backups) are automatically directed to `/tmp`, which provides 512 MB of writable scratch space per function instance.
+- **Serverless Ephemeral Storage**: When deployed on Vercel (`VERCEL=1`), the default paths for SQLite, file uploads, PDF reports, and backups point to `/tmp`. Each function instance has its own scratch space, so these files can disappear between invocations and cannot serve as a shared production datastore.
+
+### Durable SQLite deployments
+
+Run one application replica with one WSGI worker on a single host with a persistent local filesystem. Serve `app:app` through the host's production WSGI server. Put the database on a writable volume and set `DATABASE_PATH` to the file on that volume. Keep the database and its `-wal` and `-shm` sidecars in the same writable directory. For a container deployment, replace the Compose example's single-file database bind mount with a directory mount. Keep the existing upload and report mounts if you use those features.
+
+In the `web` service, the database portion of that configuration can look like this.
+
+```yaml
+environment:
+  - DATABASE_PATH=/var/lib/placement/placement_agent.db
+volumes:
+  - ./placement-data:/var/lib/placement
+```
+
+Create `placement-data` first and grant the application process write access. Confirm the effective mount and environment with `docker compose config`. Vercel's filesystem is useful for disposable previews. For a scaled service with multiple replicas or a shared network filesystem, plan a separate migration to a database designed for that topology before relying on persistent writes.
+
+#### Concurrent access and backups
+
+- The application opens SQLite connections in WAL mode with `busy_timeout=5000` (five seconds). Readers can continue while a writer is active, and SQLite serializes writers. Keep write transactions short. If lock errors persist, inspect long transactions and worker count before raising the timeout. See [SQLite WAL concurrency](https://sqlite.org/wal.html#concurrency).
+- Create a new snapshot using the app's admin backup operation or `db.system.create_database_backup()`. Both use SQLite's online backup API so committed WAL data is included. Copy the completed backup to protected storage outside the application host. Copying just the live `.db` file can miss committed transactions that still reside in the WAL. See the [SQLite Online Backup API](https://sqlite.org/backup.html).
+- To restore, pause application traffic and stop all writers. Keep a fresh safety snapshot and validate the selected backup with `utils.backup_restoration.validate_backup_file()`. Run `restore_database_from_backup()` with the deployment's `DATABASE_PATH` from a maintenance process using the same storage. It validates the replacement and records a safety snapshot. Confirm the integrity check and expected data after restoration, then restart traffic.
+
+For a disposable local verification, run `python -m pytest tests/test_database_backup.py tests/test_backup_restoration.py tests/test_deployment.py` from the repository root. Rehearse a restore against a temporary copy before scheduling a production recovery.
 
 ---
 
