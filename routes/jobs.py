@@ -769,12 +769,17 @@ def companies_search_view():
     }
 
     from utils.company_eligibility_service import calculate_company_eligibility
+    from utils.company_watchlist_service import CompanyWatchlistService
+
+    watchlist_svc = CompanyWatchlistService()
+    followed_ids = set(watchlist_svc.get_followed_company_ids(student_id))
 
     # Enriched profiles with verification & freshness for modal details and eligibility (#844)
     enriched_companies = []
     for c in companies:
         c_copy = dict(c)
         comp_name = c.get("company_name", "")
+        c_copy["is_followed"] = c.get("id") in followed_ids or comp_name in followed_ids
         c_copy["enriched"] = enrich_company_hiring_guide(comp_name, c)
         c_copy["frequently_asked_questions"] = get_frequently_asked_questions(comp_name)
         
@@ -918,6 +923,33 @@ def company_profile_detail_endpoint(profile_id: str):
         updates = request.get_json(silent=True) or request.form.to_dict()
         try:
             updated_profile = update_company_profile(profile_id, updates)
+            
+            # Notify followers of company change (#916)
+            try:
+                from utils.company_watchlist_service import CompanyWatchlistService
+                watchlist_svc = CompanyWatchlistService()
+                
+                # Check what changed
+                comp_name = updated_profile.get("company_name", profile["company_name"]) if updated_profile else profile["company_name"]
+                if "drive_date" in updates and updates["drive_date"]:
+                    watchlist_svc.notify_followers_of_change(
+                        company_id=profile_id,
+                        company_name=comp_name,
+                        change_type="drive_date_update",
+                        change_summary=f"{comp_name} announced/updated their campus placement drive date: {updates['drive_date']}",
+                        details={"drive_date": updates["drive_date"]}
+                    )
+                else:
+                    watchlist_svc.notify_followers_of_change(
+                        company_id=profile_id,
+                        company_name=comp_name,
+                        change_type="profile_update",
+                        change_summary=f"{comp_name} updated their hiring profile and recruitment criteria.",
+                        details={"updated_fields": list(updates.keys())}
+                    )
+            except Exception as notify_err:
+                logger.warning("Failed to notify followers for company update: %s", notify_err)
+
             return jsonify({
                 "status": "success",
                 "message": f"Updated profile for '{profile['company_name']}'.",
@@ -934,6 +966,124 @@ def company_profile_detail_endpoint(profile_id: str):
             "status": "success" if archived else "error",
             "message": f"Archived company profile '{profile['company_name']}'."
         }), 200
+
+
+# ==============================================================================
+# Company Watchlist & Follow Endpoints (#916)
+# ==============================================================================
+
+@jobs_bp.route("/watchlist", methods=["GET"])
+def company_watchlist_view():
+    """
+    Company Watchlist Page (#916).
+    Displays the authenticated candidate's private watchlist of followed hiring companies,
+    including their latest update date, drive date, and overview.
+    Private: Only the owner sees their watchlist.
+    """
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        # Prompt login if user is unauthenticated
+        flash("Please log in to view your company watchlist.", "warning")
+        return redirect(url_for("auth.login", next=request.path))
+
+    from utils.company_watchlist_service import CompanyWatchlistService
+    watchlist_svc = CompanyWatchlistService()
+    followed_companies = watchlist_svc.get_watchlist(student_id)
+
+    return render_template(
+        "watchlist.html",
+        companies=followed_companies,
+        total_count=len(followed_companies),
+        max_limit=watchlist_svc.max_limit,
+    )
+
+
+@jobs_bp.route("/api/companies/<company_id>/follow", methods=["POST"])
+def api_follow_company(company_id: str):
+    """
+    Follow a company (#916).
+    Limits followed companies per user to max_limit (default 15).
+    """
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({
+            "status": "error",
+            "message": "Authentication required to follow companies."
+        }), 401
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    company_name = payload.get("company_name")
+
+    if not company_name:
+        # Look up profile to get name
+        profile = get_company_profile_by_id(company_id)
+        if profile:
+            company_name = profile["company_name"]
+        else:
+            company_name = company_id
+
+    from utils.company_watchlist_service import CompanyWatchlistService
+    watchlist_svc = CompanyWatchlistService()
+
+    try:
+        res = watchlist_svc.follow_company(
+            student_id=student_id,
+            company_id=company_id,
+            company_name=company_name
+        )
+        return jsonify(res), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error("Error following company %s: %s", company_id, e)
+        return jsonify({"status": "error", "message": f"Failed to follow company: {str(e)}"}), 500
+
+
+@jobs_bp.route("/api/companies/<company_id>/unfollow", methods=["POST", "DELETE"])
+def api_unfollow_company(company_id: str):
+    """
+    Unfollow a company from student's private watchlist (#916).
+    """
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({
+            "status": "error",
+            "message": "Authentication required to unfollow companies."
+        }), 401
+
+    from utils.company_watchlist_service import CompanyWatchlistService
+    watchlist_svc = CompanyWatchlistService()
+
+    try:
+        res = watchlist_svc.unfollow_company(student_id=student_id, company_id=company_id)
+        return jsonify(res), 200
+    except Exception as e:
+        logger.error("Error unfollowing company %s: %s", company_id, e)
+        return jsonify({"status": "error", "message": f"Failed to unfollow company: {str(e)}"}), 500
+
+
+@jobs_bp.route("/api/watchlist", methods=["GET"])
+def api_get_watchlist():
+    """
+    API endpoint returning the candidate's private watchlist (#916).
+    """
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({
+            "status": "error",
+            "message": "Authentication required."
+        }), 401
+
+    from utils.company_watchlist_service import CompanyWatchlistService
+    watchlist_svc = CompanyWatchlistService()
+    items = watchlist_svc.get_watchlist(student_id)
+
+    return jsonify({
+        "status": "success",
+        "total_count": len(items),
+        "companies": items,
+        "max_limit": watchlist_svc.max_limit
+    }), 200
 
 
 @jobs_bp.route("/companies/suggest", methods=["GET"])
