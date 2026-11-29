@@ -5,7 +5,7 @@
  * character counting, and circular score progress dials (#132, #133, #470, #539).
  */
 
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, getCsrfToken } from "./utils.js";
 import { createAnalysisRun } from "./analysis_lifecycle.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
 import { isReducedMotion } from "./motion.js";
@@ -228,7 +228,7 @@ export function initFormUpload() {
     }
 
     if (uploadPromptText) {
-      uploadPromptText.innerHTML = `Ready for analysis: <b>${fileName}</b>`;
+      uploadPromptText.innerHTML = `Ready for analysis: <b>${escapeHtml(fileName)}</b>`;
     }
 
     if (uploadSubText) {
@@ -236,7 +236,7 @@ export function initFormUpload() {
     }
 
     if (fileFeedbackBadge && fileFeedbackBadgeText) {
-      fileFeedbackBadgeText.innerHTML = `<i class="fa-solid ${iconClass} me-1"></i> ${fileName} (${formatFileSize(file.size)})`;
+      fileFeedbackBadgeText.innerHTML = `<i class="fa-solid ${iconClass} me-1"></i> ${escapeHtml(fileName)} (${formatFileSize(file.size)})`;
       fileFeedbackBadge.classList.remove("d-none");
     }
 
@@ -1195,28 +1195,106 @@ export function initFormUpload() {
     });
   }
 
-  uploadForm.addEventListener("submit", (e) => {
-    e.preventDefault();
+  const reviewDialog = document.getElementById("analysisReviewDialog");
+  const reviewStatus = document.getElementById("analysisReviewStatus");
+  const reviewConfirm = document.getElementById("btnConfirmAnalysisReview");
+  const reviewValues = Object.fromEntries(Array.from(
+    reviewDialog.querySelectorAll("[data-review-value]"),
+    (element) => [element.dataset.reviewValue, element],
+  ));
+  const displayedCharacterCount = (text) => Array.from(text).length.toLocaleString();
+  let previewRequest;
 
-    if (isSubmitting) return;
-    if (isAnalysisRunning) return false;
+  reviewDialog.addEventListener("close", () => {
+    if (!reviewDialog.open) previewRequest?.abort();
+  });
+  document.getElementById("btnCancelAnalysisReview").addEventListener("click", () => reviewDialog.close());
+  reviewDialog.querySelectorAll("[data-review-edit]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.reviewEdit;
+      const targets = {
+        resume: document.querySelector("#resumeTab [aria-selected='true']"),
+        companies: document.getElementById(batchModeSwitch?.checked ? "batchModeSwitch" : "companySelect"),
+        job: document.getElementById("jdInput"),
+        profile: document.getElementById("studentIdInput"),
+        correction: document.getElementById("reviewStepSwitch"),
+      };
+      reviewDialog.close();
+      if (key === "job") document.getElementById("btnModeJd")?.click();
+      targets[key]?.focus();
+    });
+  });
 
-    const textInput = document.getElementById("resumeTextInput");
-    const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
-    const hasText = textInput && textInput.value.trim().length > 0;
+  uploadForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (isSubmitting || isAnalysisRunning || reviewDialog.open || !uploadForm.reportValidity()) return;
 
-    if (!hasFile && !hasText) {
-      alert("Please upload a PDF or DOCX resume, or paste your resume text first.");
+    const file = fileInput?.files[0];
+    const text = document.getElementById("resumeTextInput").value.trim();
+    const stored = uploadForm.querySelector("[name='stored_resume_id']:checked");
+    if (!file && !text && !stored) {
+      alert("Please upload a PDF or DOCX resume, paste resume text, or choose a stored resume.");
       return;
     }
-
-    const consentCheck = document.getElementById("privacyConsentCheck");
-    if (consentCheck && !consentCheck.checked) {
-      alert("Please agree to the privacy notice and consent to data processing before analyzing your resume.");
-      consentCheck.focus();
+    const company = document.getElementById("companySelect");
+    const companies = batchModeSwitch?.checked
+      ? Array.from(uploadForm.querySelectorAll(".company-pill-check:checked"), (input) => input.value)
+      : [company.selectedOptions[0]?.textContent.trim() || "General Placement Preparation"];
+    if (companies.length === 0) {
+      alert("Please select at least one company to compare.");
+      batchModeSwitch.focus();
       return;
     }
+    reviewValues.companies.textContent = companies.join(", ");
+    reviewValues.job.textContent = document.getElementById("jdInput").value.trim() ? "Provided" : "Not provided (optional)";
+    reviewValues.profile.textContent = document.getElementById("studentIdInput").value.trim() ? "Provided" : "Not provided (optional)";
+    reviewValues.correction.textContent = document.getElementById("reviewStepSwitch").checked ? "On" : "Off";
+    const uploaded = !stored && !text && file;
+    const fileName = uploaded ? file.name.split(/[\\/]/).pop() : "";
+    reviewValues.resume.textContent = stored ? `${stored.dataset.resumeLabel} · ${stored.dataset.resumeWords} words`
+      : text ? `Pasted resume · ${displayedCharacterCount(text)} characters`
+      : `${fileName} · ${formatFileSize(file.size)} · Checking extracted size…`;
+    reviewConfirm.disabled = Boolean(uploaded);
+    reviewStatus.hidden = true;
+    reviewDialog.showModal();
+    document.getElementById("analysisReviewTitle").focus({ preventScroll: true });
+    if (!uploaded) return;
 
+    previewRequest?.abort();
+    const request = new AbortController();
+    previewRequest = request;
+    const formData = new FormData();
+    formData.set("resume", file);
+    formData.set("privacy_consent", "true");
+    try {
+      const response = await fetch("/api/resume/review-metadata", {
+        method: "POST",
+        headers: { "X-CSRFToken": getCsrfToken() },
+        body: formData,
+        signal: request.signal,
+      });
+      const data = await response.json();
+      if (!response.ok || !Number.isInteger(data.characters)) {
+        throw new Error(data.error || "Could not check the extracted size.");
+      }
+      if (request.signal.aborted || previewRequest !== request) return;
+      reviewValues.resume.textContent = `${fileName} · ${formatFileSize(file.size)} · ${data.characters.toLocaleString()} extracted characters`;
+      reviewConfirm.disabled = false;
+    } catch (error) {
+      if (request.signal.aborted || previewRequest !== request) return;
+      reviewValues.resume.textContent = `${fileName} · ${formatFileSize(file.size)}`;
+      reviewStatus.textContent = `${error.message} Edit the resume or close this review to try again.`;
+      reviewStatus.hidden = false;
+    }
+  });
+
+  reviewConfirm.addEventListener("click", () => {
+    if (!reviewDialog.open || reviewConfirm.disabled || isSubmitting) return;
+    reviewDialog.close();
+    if (uploadForm.reportValidity()) startConfirmedAnalysis();
+  });
+
+  function startConfirmedAnalysis() {
     setActionButtonsProcessing(true);
 
     const reviewStepSwitch = document.getElementById("reviewStepSwitch");
@@ -1655,7 +1733,7 @@ export function initFormUpload() {
         console.error("Async analysis dispatch failed:", err);
         showPipelineError(err.message || "Could not start analysis. Please check your network and retry.", "Dispatch");
       });
-  });
+  }
 }
 
 // Auto-initialize when loaded on analysis pages

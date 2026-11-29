@@ -179,6 +179,8 @@ def test_playwright_complete_student_journey(live_server_url, sample_resume_pdf,
 
     # Submit analysis form
     page.click("#btnSubmitAnalysis")
+    expect(page.get_by_role("dialog", name="Review your placement analysis")).to_be_visible()
+    page.click("#btnConfirmAnalysisReview")
 
     # --------------------------------------------------------------------------
     # Step 4: Verify redirection to Candidate Dashboard

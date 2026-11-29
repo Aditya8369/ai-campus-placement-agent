@@ -16,6 +16,7 @@ import hashlib
 import csv
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Dict, Any, Optional, List, Tuple
 
 from flask import (
@@ -1133,6 +1134,18 @@ def api_get_batch_compare(batch_id: str):
         "batch_id": batch_id,
         "data": record.get("results", {})
     }), 200
+
+
+@analysis_bp.route("/api/resume/review-metadata", methods=["POST"])
+def api_resume_review_metadata():
+    """Count locally extracted text without starting analysis or retaining the upload."""
+    if not _has_privacy_consent(request):
+        return jsonify({"error": "Consent is required to check the resume."}), 400
+    with TemporaryDirectory() as upload_folder:
+        text, _, _, error = _extract_and_validate_resume(request, upload_folder=upload_folder)
+    if error:
+        return jsonify({"error": error}), 400
+    return jsonify({"characters": len(text)})
 
 
 @analysis_bp.route("/resume/review", methods=["GET", "POST"])
