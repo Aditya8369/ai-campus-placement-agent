@@ -4003,6 +4003,229 @@ def api_interview_flashcard_delete(card_id: int):
     return jsonify({"status": "success", "message": f"Card #{card_id} deleted"}), 200
 
 
+# -------------------------------------------------------------------------
+# HR Question Answer Bank Endpoints (#920)
+# -------------------------------------------------------------------------
+
+@interview_bp.route("/interview/hr-answer-bank", methods=["GET"])
+@interview_bp.route("/interview/answer-bank", methods=["GET"])
+@interview_bp.route("/hr-answer-bank", methods=["GET"])
+def hr_answer_bank_view():
+    """
+    Renders the student's personal HR Answer Bank with 20 common HR questions (#920).
+    Guarantees strict privacy: students only access their own answers.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    answers = hr_answer_bank_service.list_answers(student_id)
+    summary = hr_answer_bank_service.get_bank_summary(student_id)
+
+    # Optional category or completion filtering
+    category_filter = request.args.get("category", "").strip()
+    status_filter = request.args.get("status", "").strip()  # 'answered' or 'unanswered'
+    search_query = request.args.get("q", "").strip().lower()
+
+    filtered_answers = []
+    for item in answers:
+        if category_filter and item.get("category", "").lower() != category_filter.lower():
+            continue
+        if status_filter == "answered" and not item.get("has_answer"):
+            continue
+        if status_filter == "unanswered" and item.get("has_answer"):
+            continue
+        if search_query:
+            q_text = item.get("question_text", "").lower()
+            a_text = item.get("answer_text", "").lower()
+            cat_text = item.get("category", "").lower()
+            if search_query not in q_text and search_query not in a_text and search_query not in cat_text:
+                continue
+        filtered_answers.append(item)
+
+    categories = sorted(list(set(item.get("category") for item in answers if item.get("category"))))
+
+    return render_template(
+        "hr_answer_bank.html",
+        answers=filtered_answers,
+        all_answers=answers,
+        summary=summary,
+        categories=categories,
+        current_category=category_filter,
+        current_status=status_filter,
+        search_query=search_query,
+        student_id=student_id,
+    )
+
+
+@interview_bp.route("/interview/hr-answer-bank/print", methods=["GET"])
+@interview_bp.route("/interview/answer-bank/print", methods=["GET"])
+@interview_bp.route("/hr-answer-bank/print", methods=["GET"])
+def hr_answer_bank_print_view():
+    """
+    Renders a clean printable page of the student's HR Answer Bank (#920).
+    Guarantees owner-only access.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    answers = hr_answer_bank_service.list_answers(student_id)
+    summary = hr_answer_bank_service.get_bank_summary(student_id)
+
+    # Filter out empty answers if requested via ?only_answered=1 (default shows all or answered)
+    only_answered = request.args.get("only_answered", "0") in ("1", "true", "yes")
+    if only_answered:
+        printable_answers = [a for a in answers if a.get("has_answer")]
+    else:
+        printable_answers = answers
+
+    return render_template(
+        "hr_answer_bank_print.html",
+        answers=printable_answers,
+        summary=summary,
+        only_answered=only_answered,
+        student_id=student_id,
+        current_date=datetime.now(timezone.utc).strftime("%B %d, %Y"),
+    )
+
+
+@interview_bp.route("/api/interview/hr-answer-bank", methods=["GET"])
+def api_hr_answer_bank_list():
+    """
+    API endpoint to list the current student's HR answers and bank summary (#920).
+    Only the owner can read their answers.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    answers = hr_answer_bank_service.list_answers(student_id)
+    summary = hr_answer_bank_service.get_bank_summary(student_id)
+
+    return jsonify({
+        "status": "success",
+        "student_id": student_id,
+        "summary": summary,
+        "answers": answers,
+    }), 200
+
+
+@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["GET"])
+def api_hr_answer_bank_get(question_id: str):
+    """
+    API endpoint to get a single answer for the authenticated owner (#920).
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    answer = hr_answer_bank_service.get_answer(student_id, question_id)
+    if not answer:
+        q_info = hr_answer_bank_service.get_question_by_id(question_id)
+        if not q_info:
+            return jsonify({"status": "error", "message": f"Question '{question_id}' not found."}), 404
+        return jsonify({
+            "status": "success",
+            "answer": {
+                "answer_id": None,
+                "student_id": student_id,
+                "question_id": question_id,
+                "question_text": q_info["question"],
+                "category": q_info.get("category", "General"),
+                "key_takeaway": q_info.get("key_takeaway", ""),
+                "answer_text": "",
+                "word_count": 0,
+                "speaking_time_seconds": 0,
+                "speaking_time_formatted": "0s",
+                "ai_review": None,
+                "has_answer": False,
+            }
+        }), 200
+
+    return jsonify({"status": "success", "answer": answer}), 200
+
+
+@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["POST", "PUT"])
+@csrf.exempt
+def api_hr_answer_bank_save(question_id: str):
+    """
+    API endpoint to save or edit an HR question answer (#920).
+    Updates word count and speaking time dynamically.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    payload = request.get_json(silent=True) or request.form or {}
+    answer_text = payload.get("answer_text", "")
+
+    try:
+        saved = hr_answer_bank_service.save_answer(
+            student_id=student_id,
+            question_id=question_id,
+            answer_text=answer_text,
+        )
+        summary = hr_answer_bank_service.get_bank_summary(student_id)
+        return jsonify({
+            "status": "success",
+            "message": "Answer saved successfully.",
+            "answer": saved,
+            "summary": summary,
+        }), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Failed to save HR answer: {e}")
+        return jsonify({"status": "error", "message": "Failed to save answer."}), 500
+
+
+@interview_bp.route("/api/interview/hr-answer-bank/<question_id>/review", methods=["POST"])
+@csrf.exempt
+def api_hr_answer_bank_review(question_id: str):
+    """
+    Optional AI review endpoint for a single answer (clarity, length, red flags) (#920).
+    Never rewrites the student's answer without request.
+    Uses mocked Gemini model in tests.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    payload = request.get_json(silent=True) or request.form or {}
+    custom_instructions = payload.get("instructions") or payload.get("custom_instructions")
+
+    try:
+        result = hr_answer_bank_service.review_answer_with_ai(
+            student_id=student_id,
+            question_id=question_id,
+            custom_instructions=custom_instructions,
+        )
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Failed to generate AI review for HR answer: {e}")
+        return jsonify({"status": "error", "message": f"AI review failed: {str(e)}"}), 500
+
+
+@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["DELETE"])
+@csrf.exempt
+def api_hr_answer_bank_delete(question_id: str):
+    """
+    Deletes an answer belonging strictly to the authenticated student (#920).
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    deleted = hr_answer_bank_service.delete_answer(student_id, question_id)
+    summary = hr_answer_bank_service.get_bank_summary(student_id)
+
+    if not deleted:
+        return jsonify({"status": "error", "message": "Answer not found or unauthorized."}), 404
+
+    return jsonify({
+        "status": "success",
+        "message": "Answer deleted successfully.",
+        "summary": summary,
+    }), 200
+
+
+
 
 
 
