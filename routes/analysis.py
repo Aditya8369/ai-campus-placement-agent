@@ -16,6 +16,7 @@ import hashlib
 import csv
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Dict, Any, Optional, List, Tuple
 
 from flask import (
@@ -1133,6 +1134,18 @@ def api_get_batch_compare(batch_id: str):
         "batch_id": batch_id,
         "data": record.get("results", {})
     }), 200
+
+
+@analysis_bp.route("/api/resume/review-metadata", methods=["POST"])
+def api_resume_review_metadata():
+    """Count locally extracted text without starting analysis or retaining the upload."""
+    if not _has_privacy_consent(request):
+        return jsonify({"error": "Consent is required to check the resume."}), 400
+    with TemporaryDirectory() as upload_folder:
+        text, _, _, error = _extract_and_validate_resume(request, upload_folder=upload_folder)
+    if error:
+        return jsonify({"error": error}), 400
+    return jsonify({"characters": len(text)})
 
 
 @analysis_bp.route("/resume/review", methods=["GET", "POST"])
@@ -5906,6 +5919,90 @@ def api_get_analysis_skill_certifications(analysis_id):
         "count": len(recommendations),
         "results": recommendations
     }), 200
+
+
+# ==============================================================================
+# Question of the Day Endpoints (#918)
+# ==============================================================================
+
+@analysis_bp.route("/api/qotd", methods=["GET"])
+def api_get_question_of_the_day():
+    """
+    Returns today's Question of the Day and student's answer status.
+    All candidates see the same question on a given day.
+    """
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    from utils.question_of_the_day_service import QuestionOfTheDayService
+    service = QuestionOfTheDayService()
+    status_data = service.get_daily_status(student_id)
+    archive = service.get_archive(student_id, limit_days=7)
+
+    return jsonify({
+        "status": "success",
+        "data": status_data,
+        "archive": archive
+    }), 200
+
+
+@analysis_bp.route("/api/qotd/submit", methods=["POST"])
+def api_submit_question_of_the_day():
+    """
+    Submits answer for today's Question of the Day.
+    Updates candidate's preparation streak upon completion.
+    """
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    answer = payload.get("answer", "").strip()
+
+    if not answer:
+        return jsonify({"status": "error", "message": "Please provide an answer."}), 400
+
+    from utils.question_of_the_day_service import QuestionOfTheDayService
+    service = QuestionOfTheDayService()
+
+    try:
+        result = service.submit_answer(student_id=student_id, answer=answer)
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error submitting QOTD answer: {e}")
+        return jsonify({"status": "error", "message": f"Failed to submit answer: {str(e)}"}), 500
+
+
+@analysis_bp.route("/api/qotd/archive", methods=["GET"])
+def api_get_qotd_archive():
+    """Returns small archive of recent days' questions."""
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    limit = request.args.get("limit", 7, type=int)
+
+    from utils.question_of_the_day_service import QuestionOfTheDayService
+    service = QuestionOfTheDayService()
+    archive = service.get_archive(student_id, limit_days=limit)
+
+    return jsonify({
+        "status": "success",
+        "archive": archive,
+        "count": len(archive)
+    }), 200
+
 
 
 

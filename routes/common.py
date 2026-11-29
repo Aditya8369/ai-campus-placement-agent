@@ -390,18 +390,20 @@ def _has_privacy_consent(req) -> bool:
     return str(raw).strip().lower() in ("true", "1", "on", "yes")
 
 
-def _extract_and_validate_resume(req):
+def _extract_and_validate_resume(req, *, upload_folder=None):
     """
     Validates uploaded resume file, stored library resume, or pasted text from Flask request.
     Returns a tuple of (extracted_text, filename, file_uuid, error_message).
+    A caller-provided temporary folder limits extraction to uploaded files and skips
+    retained state for a metadata-only preview.
     """
-    stored_resume_id = req.form.get("stored_resume_id", "").strip()
-    pasted_text = req.form.get("resume_text", "").strip()
+    stored_resume_id = req.form.get("stored_resume_id", "").strip() if upload_folder is None else ""
+    pasted_text = req.form.get("resume_text", "").strip() if upload_folder is None else ""
     uploaded_file = req.files.get("resume")
     file_uuid = str(uuid.uuid4())
 
     jd_text = req.form.get("job_description", "").strip()
-    if jd_text:
+    if jd_text and upload_folder is None:
         register_sensitive_text(jd_text)
 
     # 1. Stored Library Resume Selection (#842)
@@ -522,12 +524,14 @@ def _extract_and_validate_resume(req):
 
         resume_filename = uploaded_file.filename
         safe_name = secure_filename(f"{file_uuid}_{uploaded_file.filename}")
-        saved_file_path = os.path.join(config.UPLOAD_FOLDER, safe_name)
+        saved_file_path = os.path.join(upload_folder or config.UPLOAD_FOLDER, safe_name)
         uploaded_file.save(saved_file_path)
-        logger.info(f"Uploaded resume saved locally at: {saved_file_path}")
+        if upload_folder is None:
+            logger.info(f"Uploaded resume saved locally at: {saved_file_path}")
         try:
             extracted_resume_text = extract_text_from_file(saved_file_path)
-            register_sensitive_text(extracted_resume_text)
+            if upload_folder is None:
+                register_sensitive_text(extracted_resume_text)
             return extracted_resume_text, resume_filename, file_uuid, None
         except ScannedPDFError as spe:
             logger.warning(f"Scanned or image-only PDF rejected: {spe}")

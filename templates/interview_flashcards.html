@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Interview Flashcards & Spaced Repetition - AI Campus</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <style>
+    .flashcard-stage {
+      perspective: 1000px;
+      max-width: 720px;
+      margin: 0 auto;
+      min-height: 380px;
+    }
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      min-height: 380px;
+      transition: transform 0.4s ease;
+      transform-style: preserve-3d;
+      background: var(--bs-card-bg, #fff);
+      border-radius: 1rem;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+    }
+    .stat-kpi-card {
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 0.75rem;
+      background: var(--bs-card-bg, #fff);
+    }
+    .rating-btn-group button {
+      transition: all 0.2s ease;
+    }
+    .rating-btn-group button:hover {
+      transform: translateY(-2px);
+    }
+    .badge-cat-technical { background-color: #e0f2fe; color: #0369a1; }
+    .badge-cat-behavioral { background-color: #dcfce7; color: #15803d; }
+    .badge-cat-hr { background-color: #fef3c7; color: #b45309; }
+    .badge-cat-general { background-color: #f3e8ff; color: #7e22ce; }
+  </style>
+</head>
+
+<body class="bg-light">
+  <!-- Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        <i class="fa-solid fa-graduation-cap"></i> AI Campus <span class="d-inline">Placement Agent</span>
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+        <a href="/interview/question-bank" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-layer-group me-1"></i> Question Bank
+        </a>
+        <a href="/interview/flashcards" class="btn btn-primary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-clone me-1"></i> Flashcards
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4" id="main-content">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 pb-2 border-bottom">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Home</a></li>
+            <li class="breadcrumb-item"><a href="/interview/question-bank" class="text-decoration-none">Preparation</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Interview Flashcards</li>
+          </ol>
+        </nav>
+        <h1 class="h3 mb-0 fw-bold"><i class="fa-solid fa-clone text-primary me-2"></i>Interview Spaced Repetition Flashcards</h1>
+        <p class="text-muted small mb-0">Automatic flashcards for low-scored interview questions with SM-2 spaced repetition.</p>
+      </div>
+      <div class="mt-2 mt-md-0 d-flex gap-2">
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createCardModal">
+          <i class="fa-solid fa-plus me-1"></i> Add Custom Flashcard
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Summary Row -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="stat-kpi-card p-3 text-center shadow-sm">
+          <div class="small text-muted mb-1"><i class="fa-solid fa-calendar-check text-warning me-1"></i> Due Today</div>
+          <div class="h3 fw-bold mb-0 text-primary" id="kpi-due-count">{{ stats.due_today }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-kpi-card p-3 text-center shadow-sm">
+          <div class="small text-muted mb-1"><i class="fa-solid fa-layer-group text-info me-1"></i> Total Cards</div>
+          <div class="h3 fw-bold mb-0" id="kpi-total-cards">{{ stats.total_cards }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-kpi-card p-3 text-center shadow-sm">
+          <div class="small text-muted mb-1"><i class="fa-solid fa-circle-check text-success me-1"></i> Active Cards</div>
+          <div class="h3 fw-bold mb-0 text-success" id="kpi-active-cards">{{ stats.active_cards }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="stat-kpi-card p-3 text-center shadow-sm">
+          <div class="small text-muted mb-1"><i class="fa-solid fa-pause text-secondary me-1"></i> Suspended</div>
+          <div class="h3 fw-bold mb-0 text-muted" id="kpi-suspended-cards">{{ stats.suspended_cards }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Navigation Tabs -->
+    <ul class="nav nav-tabs mb-4" id="flashcardTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-semibold" id="review-tab" data-bs-toggle="tab" data-bs-target="#review-pane" type="button" role="tab">
+          <i class="fa-solid fa-play-circle me-1"></i> Practice Due Cards
+          {% if stats.due_today > 0 %}
+            <span class="badge bg-danger ms-1" id="tab-due-badge">{{ stats.due_today }}</span>
+          {% endif %}
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="deck-tab" data-bs-toggle="tab" data-bs-target="#deck-pane" type="button" role="tab">
+          <i class="fa-solid fa-table-list me-1"></i> Card Deck Library
+        </button>
+      </li>
+    </ul>
+
+    <!-- Tab Contents -->
+    <div class="tab-content" id="flashcardTabsContent">
+      <!-- PANE 1: Review Due Cards -->
+      <div class="tab-pane fade show active" id="review-pane" role="tabpanel">
+        <div id="review-stage-container">
+          {% if due_cards and due_cards|length > 0 %}
+            <div class="flashcard-stage mb-4">
+              <div class="flashcard-inner p-4" id="active-flashcard">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <div>
+                    <span class="badge bg-primary me-2" id="card-category-badge">{{ due_cards[0].category }}</span>
+                    <span class="badge bg-light text-dark border" id="card-topic-badge">{{ due_cards[0].topic }}</span>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning" id="card-score-badge" title="Original assessment score">
+                      Initial Score: {{ due_cards[0].source_score|round(0)|int if due_cards[0].source_score else 0 }}%
+                    </span>
+                    <span class="small text-muted" id="card-queue-counter">Card 1 of {{ due_cards|length }}</span>
+                  </div>
+                </div>
+
+                <!-- Card Front: Question -->
+                <div class="my-auto py-4 text-center">
+                  <div class="small text-muted text-uppercase fw-semibold mb-2">Question</div>
+                  <h4 class="fw-bold mb-3 px-3" id="card-question-text">{{ due_cards[0].question }}</h4>
+                </div>
+
+                <!-- Card Back: Model Answer Outline & Key Points (Hidden until flipped) -->
+                <div id="card-answer-section" class="border-top pt-3 mt-3 d-none">
+                  <div class="small text-muted text-uppercase fw-semibold mb-2"><i class="fa-solid fa-lightbulb text-warning me-1"></i> Key Talking Points</div>
+                  <ul class="mb-3 ps-3 text-start" id="card-keypoints-list">
+                    {% for kp in due_cards[0].key_points %}
+                      <li>{{ kp }}</li>
+                    {% endfor %}
+                  </ul>
+                  {% if due_cards[0].model_answer %}
+                    <div class="small text-muted text-uppercase fw-semibold mb-1"><i class="fa-solid fa-file-lines me-1"></i> Model Answer & Feedback</div>
+                    <div class="p-3 bg-light rounded text-start small mb-3 border" id="card-model-answer">
+                      {{ due_cards[0].model_answer }}
+                    </div>
+                  {% endif %}
+                </div>
+
+                <!-- Bottom Controls -->
+                <div class="mt-auto pt-3 border-top">
+                  <div id="flip-action-container" class="text-center">
+                    <button class="btn btn-outline-primary px-4 py-2" id="flip-card-btn" onclick="revealAnswer()">
+                      <i class="fa-solid fa-arrow-rotate-right me-2"></i> Reveal Key Points & Model Outline
+                    </button>
+                  </div>
+
+                  <!-- SM-2 Rating Buttons -->
+                  <div id="rating-action-container" class="d-none text-center">
+                    <div class="small text-muted mb-2">How well did you recall this answer? (SM-2 Interval Scheduling)</div>
+                    <div class="btn-group rating-btn-group w-100" role="group">
+                      <button type="button" class="btn btn-outline-danger py-2" onclick="submitReviewRating('again')" title="Interval resets to 1 day">
+                        <strong>Again</strong><br><small class="text-muted">1 day</small>
+                      </button>
+                      <button type="button" class="btn btn-outline-warning py-2" onclick="submitReviewRating('hard')" title="Difficult recall, decreases ease factor">
+                        <strong>Hard</strong><br><small class="text-muted">Lower EF</small>
+                      </button>
+                      <button type="button" class="btn btn-outline-primary py-2" onclick="submitReviewRating('good')" title="Advancing interval">
+                        <strong>Good</strong><br><small class="text-muted">Next Tier</small>
+                      </button>
+                      <button type="button" class="btn btn-outline-success py-2" onclick="submitReviewRating('easy')" title="Expedite interval and boost ease factor">
+                        <strong>Easy</strong><br><small class="text-muted">Bonus Interval</small>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Card Meta Actions: Suspend & Delete -->
+                  <div class="d-flex justify-content-between align-items-center mt-3 pt-2 text-muted small">
+                    <button class="btn btn-sm btn-link text-secondary text-decoration-none p-0" onclick="suspendCurrentCard()">
+                      <i class="fa-solid fa-pause me-1"></i> Suspend Card
+                    </button>
+                    <button class="btn btn-sm btn-link text-danger text-decoration-none p-0" onclick="deleteCurrentCard()">
+                      <i class="fa-solid fa-trash me-1"></i> Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% else %}
+            <!-- All Caught Up Empty State -->
+            <div class="text-center py-5 bg-white rounded shadow-sm p-4">
+              <div class="mb-3">
+                <i class="fa-solid fa-circle-check text-success display-4"></i>
+              </div>
+              <h3 class="fw-bold">All Caught Up!</h3>
+              <p class="text-muted max-w-md mx-auto mb-4">
+                You have no flashcards due for review today. Great work maintaining your interview practice habit!
+              </p>
+              <div class="d-flex justify-content-center gap-2">
+                <a href="/interview/question-bank" class="btn btn-outline-primary">
+                  <i class="fa-solid fa-book me-1"></i> Browse Question Bank
+                </a>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCardModal">
+                  <i class="fa-solid fa-plus me-1"></i> Add a Question
+                </button>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- PANE 2: Deck Management Library -->
+      <div class="tab-pane fade" id="deck-pane" role="tabpanel">
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0 fw-bold">All Enrolled Flashcards</h5>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm" id="deck-status-filter" onchange="filterDeckList()">
+                <option value="all">All Statuses</option>
+                <option value="active" selected>Active Only</option>
+                <option value="suspended">Suspended Only</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0" id="deck-table">
+                <thead class="table-light">
+                  <tr>
+                    <th>Question</th>
+                    <th>Category</th>
+                    <th>Initial Score</th>
+                    <th>Interval</th>
+                    <th>Ease Factor</th>
+                    <th>Next Due</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="deck-table-body">
+                  {% for card in all_cards %}
+                    <tr id="row-card-{{ card.id }}" data-status="{{ card.status }}">
+                      <td>
+                        <div class="fw-semibold">{{ card.question }}</div>
+                        <small class="text-muted">{{ card.topic }} &bull; Repetitions: {{ card.repetition_number }}</small>
+                      </td>
+                      <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{{ card.category }}</span></td>
+                      <td>
+                        {% if card.source_score %}
+                          <span class="badge bg-warning-subtle text-warning-emphasis">{{ card.source_score|round(0)|int }}%</span>
+                        {% else %}
+                          <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                      <td>{{ card.interval_days }}d</td>
+                      <td>{{ card.ease_factor }}</td>
+                      <td>
+                        <small class="text-muted">{{ card.next_review_at[:10] }}</small>
+                      </td>
+                      <td>
+                        {% if card.status == 'active' %}
+                          <span class="badge bg-success">Active</span>
+                        {% elif card.status == 'suspended' %}
+                          <span class="badge bg-secondary">Suspended</span>
+                        {% else %}
+                          <span class="badge bg-info">{{ card.status }}</span>
+                        {% endif %}
+                      </td>
+                      <td class="text-end">
+                        {% if card.status == 'suspended' %}
+                          <button class="btn btn-sm btn-outline-success me-1" onclick="toggleCardSuspension({{ card.id }}, true)" title="Reactivate card">
+                            <i class="fa-solid fa-play"></i>
+                          </button>
+                        {% else %}
+                          <button class="btn btn-sm btn-outline-secondary me-1" onclick="toggleCardSuspension({{ card.id }}, false)" title="Suspend card">
+                            <i class="fa-solid fa-pause"></i>
+                          </button>
+                        {% endif %}
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteDeckCard({{ card.id }})" title="Delete card">
+                          <i class="fa-solid fa-trash"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  {% else %}
+                    <tr>
+                      <td colspan="8" class="text-center py-4 text-muted">No flashcards enrolled yet. Answer mock interview questions to automatically generate flashcards for low scores!</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Create Card Modal -->
+    <div class="modal fade" id="createCardModal" tabindex="-1" aria-labelledby="createCardModalLabel" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="createCardModalLabel"><i class="fa-solid fa-plus-circle text-primary me-2"></i>Add Flashcard</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <form id="createCardForm" onsubmit="handleCreateCardSubmit(event)">
+              <div class="mb-3">
+                <label for="createQuestion" class="form-label fw-semibold">Question</label>
+                <textarea class="form-control" id="createQuestion" rows="2" placeholder="e.g. Tell me about a time you resolved a technical disagreement." required></textarea>
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-md-6">
+                  <label for="createCategory" class="form-label fw-semibold">Category</label>
+                  <select class="form-select" id="createCategory">
+                    <option value="Behavioral">Behavioral / HR</option>
+                    <option value="Technical">Technical</option>
+                    <option value="General">General</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label for="createScore" class="form-label fw-semibold">Initial Score (0-100)</label>
+                  <input type="number" class="form-control" id="createScore" value="50" min="0" max="100">
+                </div>
+              </div>
+              <div class="mb-3">
+                <label for="createKeyPoints" class="form-label fw-semibold">Key Points / Talking Points (one per line)</label>
+                <textarea class="form-control" id="createKeyPoints" rows="3" placeholder="- Acknowledge the disagreement respectfully&#10;- Gather empirical data or benchmarks&#10;- Align on team goal and outcome"></textarea>
+              </div>
+              <div class="mb-3">
+                <label for="createModelAnswer" class="form-label fw-semibold">Model Answer / Outline</label>
+                <textarea class="form-control" id="createModelAnswer" rows="3" placeholder="Outline the ideal STAR or technical structure for answering this question."></textarea>
+              </div>
+              <div class="text-end">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save me-1"></i> Save Flashcard</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    // In-memory due cards array passed from backend
+    let dueCards = {{ due_cards|tojson if due_cards else '[]' }};
+    let currentCardIndex = 0;
+
+    function getCsrfToken() {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.getAttribute('content') : '';
+    }
+
+    function revealAnswer() {
+      const answerSection = document.getElementById('card-answer-section');
+      const flipBtnContainer = document.getElementById('flip-action-container');
+      const ratingContainer = document.getElementById('rating-action-container');
+
+      if (answerSection) answerSection.classList.remove('d-none');
+      if (flipBtnContainer) flipBtnContainer.classList.add('d-none');
+      if (ratingContainer) ratingContainer.classList.remove('d-none');
+    }
+
+    function renderCurrentCard() {
+      if (currentCardIndex >= dueCards.length) {
+        // No more cards due
+        document.getElementById('review-stage-container').innerHTML = `
+          <div class="text-center py-5 bg-white rounded shadow-sm p-4">
+            <div class="mb-3">
+              <i class="fa-solid fa-circle-check text-success display-4"></i>
+            </div>
+            <h3 class="fw-bold">Session Completed!</h3>
+            <p class="text-muted max-w-md mx-auto mb-4">
+              You reviewed all scheduled flashcards for today. The SM-2 algorithm has rescheduled your cards according to your retention ratings.
+            </p>
+            <button class="btn btn-primary" onclick="window.location.reload()">
+              <i class="fa-solid fa-arrow-rotate-right me-1"></i> Refresh Deck
+            </button>
+          </div>
+        `;
+        document.getElementById('kpi-due-count').innerText = '0';
+        const tabBadge = document.getElementById('tab-due-badge');
+        if (tabBadge) tabBadge.remove();
+        return;
+      }
+
+      const card = dueCards[currentCardIndex];
+      document.getElementById('card-category-badge').innerText = card.category || 'Interview';
+      document.getElementById('card-topic-badge').innerText = card.topic || 'General';
+      document.getElementById('card-score-badge').innerText = `Initial Score: ${Math.round(card.source_score || 0)}%`;
+      document.getElementById('card-queue-counter').innerText = `Card ${currentCardIndex + 1} of ${dueCards.length}`;
+      document.getElementById('card-question-text').innerText = card.question;
+
+      // Key points
+      const kpList = document.getElementById('card-keypoints-list');
+      kpList.innerHTML = '';
+      const keyPoints = Array.isArray(card.key_points) ? card.key_points : [];
+      if (keyPoints.length > 0) {
+        keyPoints.forEach(kp => {
+          const li = document.createElement('li');
+          li.innerText = kp;
+          kpList.appendChild(li);
+        });
+      } else {
+        const li = document.createElement('li');
+        li.innerText = 'Focus on delivering a structured, clear response with concrete examples.';
+        kpList.appendChild(li);
+      }
+
+      const modelAns = document.getElementById('card-model-answer');
+      if (modelAns) {
+        modelAns.innerText = card.model_answer || 'Use STAR format (Situation, Task, Action, Result).';
+      }
+
+      // Reset flip state
+      document.getElementById('card-answer-section').classList.add('d-none');
+      document.getElementById('flip-action-container').classList.remove('d-none');
+      document.getElementById('rating-action-container').classList.add('d-none');
+    }
+
+    async function submitReviewRating(rating) {
+      if (currentCardIndex >= dueCards.length) return;
+      const card = dueCards[currentCardIndex];
+
+      try {
+        const res = await fetch(`/api/interview/flashcards/${card.id}/review`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+          },
+          body: JSON.stringify({ rating: rating })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          currentCardIndex++;
+          renderCurrentCard();
+        } else {
+          alert(data.message || 'Error recording review');
+        }
+      } catch (err) {
+        console.error('Failed to submit review:', err);
+      }
+    }
+
+    async function suspendCurrentCard() {
+      if (currentCardIndex >= dueCards.length) return;
+      const card = dueCards[currentCardIndex];
+      if (!confirm('Suspend this flashcard? It will no longer appear in daily due practice until unsuspended.')) return;
+
+      try {
+        const res = await fetch(`/api/interview/flashcards/${card.id}/suspend`, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          dueCards.splice(currentCardIndex, 1);
+          renderCurrentCard();
+        }
+      } catch (err) {
+        console.error('Failed to suspend card:', err);
+      }
+    }
+
+    async function deleteCurrentCard() {
+      if (currentCardIndex >= dueCards.length) return;
+      const card = dueCards[currentCardIndex];
+      if (!confirm('Permanently delete this flashcard?')) return;
+
+      try {
+        const res = await fetch(`/api/interview/flashcards/${card.id}`, {
+          method: 'DELETE',
+          headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          dueCards.splice(currentCardIndex, 1);
+          renderCurrentCard();
+        }
+      } catch (err) {
+        console.error('Failed to delete card:', err);
+      }
+    }
+
+    async function toggleCardSuspension(cardId, shouldUnsuspend) {
+      const endpoint = shouldUnsuspend ? `/api/interview/flashcards/${cardId}/unsuspend` : `/api/interview/flashcards/${cardId}/suspend`;
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          window.location.reload();
+        }
+      } catch (err) {
+        console.error('Failed to toggle suspension:', err);
+      }
+    }
+
+    async function deleteDeckCard(cardId) {
+      if (!confirm('Permanently delete this flashcard?')) return;
+      try {
+        const res = await fetch(`/api/interview/flashcards/${cardId}`, {
+          method: 'DELETE',
+          headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          const row = document.getElementById(`row-card-${cardId}`);
+          if (row) row.remove();
+        }
+      } catch (err) {
+        console.error('Failed to delete card:', err);
+      }
+    }
+
+    function filterDeckList() {
+      const filter = document.getElementById('deck-status-filter').value;
+      const rows = document.querySelectorAll('#deck-table-body tr[id^="row-card-"]');
+      rows.forEach(row => {
+        const st = row.getAttribute('data-status');
+        if (filter === 'all' || st === filter) {
+          row.style.display = '';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+    }
+
+    async function handleCreateCardSubmit(e) {
+      e.preventDefault();
+      const question = document.getElementById('createQuestion').value.trim();
+      const category = document.getElementById('createCategory').value;
+      const score = parseFloat(document.getElementById('createScore').value);
+      const kpText = document.getElementById('createKeyPoints').value;
+      const modelAns = document.getElementById('createModelAnswer').value.trim();
+
+      const keyPoints = kpText.split('\n').map(l => l.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+
+      try {
+        const res = await fetch('/api/interview/flashcards/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+          },
+          body: JSON.stringify({
+            question: question,
+            category: category,
+            score: score,
+            key_points: keyPoints,
+            model_answer: modelAns,
+            threshold: 100.0 // Allow manual addition
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          window.location.reload();
+        } else {
+          alert(data.message || 'Failed to create card');
+        }
+      } catch (err) {
+        console.error('Failed to create card:', err);
+      }
+    }
+  </script>
+</body>
+</html>
