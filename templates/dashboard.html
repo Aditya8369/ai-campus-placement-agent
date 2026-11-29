@@ -1122,7 +1122,7 @@
       <!-- ATS Layout & Format Compatibility Card (#474) -->
       {% set format_compat = format_compatibility|default(r_sum.format_compatibility if r_sum is defined else
       none)|default(analysis.results.format_compatibility if analysis and analysis.results else none) %}
-      {% if format_compat and format_compat.checks %}
+      {% if format_compat and (format_compat.checks or format_compat.summary or format_compat.problems) %}
       <div class="card glass-card p-4 border-0 mb-4" id="formatCompatibilityCard">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
           <div>
@@ -1136,22 +1136,130 @@
             </p>
           </div>
           <div class="d-flex align-items-center gap-2">
-            {% if format_compat.overall_status == 'pass' %}
+            {% if format_compat.overall_status == 'fail' or (format_compat.summary and format_compat.summary.status == 'fail') %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill fs-6"
+              id="formatCompatOverallBadge">
+              <i class="fa-solid fa-circle-xmark me-1"></i> Critical Incompatibilities Detected
+            </span>
+            {% elif format_compat.overall_status == 'pass' or (format_compat.summary and format_compat.summary.status == 'pass') %}
             <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fs-6"
               id="formatCompatOverallBadge">
-              <i class="fa-solid fa-circle-check me-1"></i> ATS-Friendly Layout ({{ format_compat.passed_count }}/{{
-              format_compat.total_checks }} Passed)
+              <i class="fa-solid fa-circle-check me-1"></i> ATS-Friendly Layout ({{ format_compat.passed_count|default(5) }}/{{
+              format_compat.total_checks|default(5) }} Passed)
             </span>
             {% else %}
             <span
               class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 rounded-pill fs-6"
               id="formatCompatOverallBadge">
               <i class="fa-solid fa-triangle-exclamation me-1"></i> Layout Warnings Detected ({{
-              format_compat.warn_count }} Warning{{ 's' if format_compat.warn_count != 1 else '' }})
+              format_compat.warn_count|default(format_compat.problems|length) }} Warning{{ 's' if (format_compat.warn_count|default(format_compat.problems|length)) != 1 else '' }})
             </span>
             {% endif %}
           </div>
         </div>
+
+        <!-- Format Compatibility Summary Banner (Pass, Warning, Fail) -->
+        {% set fc_sum = format_compat.summary|default(none) %}
+        {% set fc_status = (fc_sum.status if fc_sum else ('fail' if format_compat.overall_status == 'fail' else ('pass' if format_compat.overall_status == 'pass' else 'warning')))|lower %}
+        <div class="mb-4" id="formatCompatibilitySummaryBanner">
+          {% if fc_status == 'fail' %}
+          <div class="alert alert-danger border border-danger-subtle rounded-3 p-3 shadow-xs d-flex flex-column gap-2 mb-0" id="formatSummaryFailAlert">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="badge bg-danger text-white px-3 py-2 rounded-pill fs-6" id="formatSummaryBadge">
+                <i class="fa-solid fa-circle-xmark me-1"></i> FAIL &ndash; Critical ATS Incompatibilities Detected
+              </span>
+              <span class="badge bg-white text-danger border border-danger-subtle px-2 py-1 rounded small">
+                {{ fc_sum.counts.fail|default(1) if fc_sum else 1 }} Critical Failure{{ 's' if (fc_sum.counts.fail|default(1) if fc_sum else 1) != 1 else '' }} &bull; {{ fc_sum.counts.warning|default(0) if fc_sum else 0 }} Warning{{ 's' if (fc_sum.counts.warning|default(0) if fc_sum else 0) != 1 else '' }}
+              </span>
+            </div>
+            <p class="mb-0 small text-danger-emphasis">
+              {{ fc_sum.message|default('Critical formatting issues detected. Elements such as scanned pages or text trapped inside images prevent ATS software from reading and indexing your qualifications.') }}
+            </p>
+          </div>
+          {% elif fc_status == 'warning' or fc_status == 'warn' %}
+          <div class="alert alert-warning border border-warning-subtle rounded-3 p-3 shadow-xs d-flex flex-column gap-2 mb-0" id="formatSummaryWarningAlert">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fs-6" id="formatSummaryBadge">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i> WARNING &ndash; Formatting Issues Detected
+              </span>
+              <span class="badge bg-white text-dark border border-warning-subtle px-2 py-1 rounded small">
+                {{ fc_sum.counts.total_problems|default(format_compat.problems|length if format_compat.problems else format_compat.warn_count) }} Formatting Warning{{ 's' if (fc_sum.counts.total_problems|default(format_compat.problems|length if format_compat.problems else format_compat.warn_count)) != 1 else '' }}
+              </span>
+            </div>
+            <p class="mb-0 small text-warning-emphasis">
+              {{ fc_sum.message|default('Formatting warnings detected. Elements such as multi-column layouts, tables, headers/footers, non-standard section headings, or unusual bullet characters risk parsing errors or section miscategorization.') }}
+            </p>
+          </div>
+          {% else %}
+          <div class="alert alert-success border border-success-subtle rounded-3 p-3 shadow-xs d-flex flex-column gap-2 mb-0" id="formatSummaryPassAlert">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="badge bg-success text-white px-3 py-2 rounded-pill fs-6" id="formatSummaryBadge">
+                <i class="fa-solid fa-circle-check me-1"></i> PASS &ndash; ATS Compatible Layout
+              </span>
+              <span class="badge bg-white text-success border border-success-subtle px-2 py-1 rounded small">
+                All Checks Passed Cleanly
+              </span>
+            </div>
+            <p class="mb-0 small text-success-emphasis">
+              {{ fc_sum.message|default('All ATS format compatibility checks passed. The document uses a clean single-column layout, standard section headings, standard bullet characters, and selectable body text without tables or graphic text.') }}
+            </p>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Detected Formatting Problems with Location and Fix -->
+        {% if format_compat.problems and format_compat.problems|length > 0 %}
+        <div class="mb-4" id="formatProblemsListSection">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <h5 class="fw-bold fs-6 mb-0 text-dark">
+              <i class="fa-solid fa-triangle-exclamation text-warning me-2"></i> Detected Formatting Problems ({{ format_compat.problems|length }})
+            </h5>
+            <span class="small text-muted">Specific locations and actionable resolution steps</span>
+          </div>
+
+          <div class="row g-3" id="formatProblemsGrid">
+            {% for prob in format_compat.problems %}
+            <div class="col-md-6">
+              <div class="card h-100 border {{ 'border-danger-subtle bg-danger-subtle bg-opacity-10' if prob.severity == 'fail' else 'border-warning-subtle bg-warning-subtle bg-opacity-10' }} p-3 rounded-3 shadow-xs">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-bold small {{ 'text-danger-emphasis' if prob.severity == 'fail' else 'text-warning-emphasis' }}">
+                    <i class="fa-solid {{ 'fa-circle-xmark text-danger' if prob.severity == 'fail' else 'fa-triangle-exclamation text-warning' }} me-1"></i>
+                    {{ prob.name|default('ATS Formatting Issue') }}
+                  </span>
+                  <span class="badge {{ 'bg-danger text-white' if prob.severity == 'fail' else 'bg-warning text-dark' }} text-uppercase px-2 py-1 rounded-pill" style="font-size: 0.65rem;">
+                    {{ prob.severity|default('warning') }}
+                  </span>
+                </div>
+
+                <p class="small text-dark mb-2" style="font-size: 0.82rem; line-height: 1.35;">
+                  {{ prob.problem }}
+                </p>
+
+                <!-- Where Found Location -->
+                {% if prob.where_found %}
+                <div class="mb-2 p-2 rounded bg-white bg-opacity-75 border border-light-subtle small" style="font-size: 0.75rem;">
+                  <span class="fw-semibold text-secondary d-block mb-1">
+                    <i class="fa-solid fa-location-dot text-danger me-1"></i>Where it was found:
+                  </span>
+                  <span class="font-monospace text-dark">{{ prob.where_found }}</span>
+                </div>
+                {% endif %}
+
+                <!-- How to Fix Callout -->
+                {% if prob.how_to_fix %}
+                <div class="p-2 rounded bg-white border {{ 'border-danger-subtle' if prob.severity == 'fail' else 'border-warning-subtle' }} small mt-auto" style="font-size: 0.75rem;">
+                  <span class="fw-semibold {{ 'text-danger' if prob.severity == 'fail' else 'text-success' }} d-block mb-1">
+                    <i class="fa-solid fa-wrench me-1"></i>How to fix:
+                  </span>
+                  <span class="text-secondary">{{ prob.how_to_fix }}</span>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
 
         <!-- Format Compatibility Checks List -->
         <div class="row g-3" id="formatCompatibilityChecksList">
