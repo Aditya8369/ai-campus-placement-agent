@@ -8,6 +8,21 @@ __version__ = "1.0.0"
 # Load environment variables from .env
 load_dotenv()
 
+class Config:
+    SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "dev-secret-key-change-in-production")
+    GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
+
+    # Environment & Demo Isolation Controls (fail-closed outside development/test)
+    APP_ENV = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
+    ALLOW_DEMO_RESET = os.getenv("ALLOW_DEMO_RESET", "true").lower() == "true"
+
+    # Performance Monitoring Configuration
+    PERF_MONITORING_ENABLED = os.getenv("PERF_MONITORING_ENABLED", "true").lower() == "true"
+    SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "1500.0"))
+    SLOW_DB_THRESHOLD_MS = float(os.getenv("SLOW_DB_THRESHOLD_MS", "100.0"))
+    PERF_WINDOW_SIZE = int(os.getenv("PERF_WINDOW_SIZE", "250"))
 # Base project directory
 BASE_DIR = Path(__file__).resolve().parent
 
