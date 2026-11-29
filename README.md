@@ -1012,6 +1012,14 @@ flask seed run --app-db
 
 ---
 
+## Progressive Web App
+
+The app can be installed from the browser. `/manifest.json`, `/sw.js` and `/offline` are served
+from the site root without login, because browsers reject a service worker script that redirects.
+The worker caches static assets only, never personal pages or API responses, and shows the offline
+page when navigation fails. When a new version takes over, open pages offer a **Refresh** button.
+To check installability, run a Lighthouse audit from Chrome DevTools.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
