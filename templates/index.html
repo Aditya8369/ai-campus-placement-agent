@@ -793,7 +793,7 @@
                         <div class="col-12">
                           <label class="p-2 border rounded-3 bg-white w-100 d-flex align-items-center justify-content-between cursor-pointer stored-resume-option mb-0" style="cursor: pointer;">
                             <div class="d-flex align-items-center gap-2">
-                              <input type="radio" name="stored_resume_id" value="{{ sr.id }}" class="form-check-input mt-0" id="stored_resume_{{ sr.id }}">
+                              <input type="radio" name="stored_resume_id" value="{{ sr.id }}" data-resume-label="{{ sr.label }}" data-resume-words="{{ sr.word_count }}" class="form-check-input mt-0" id="stored_resume_{{ sr.id }}">
                               <div>
                                 <span class="fw-bold small text-dark d-block">{{ sr.label }}</span>
                                 <span class="badge bg-secondary-subtle text-secondary small" style="font-size: 0.7rem;">Focus: {{ sr.role_focus }}</span>
@@ -1171,6 +1171,40 @@
   </section>
 
   </main>
+
+  <dialog id="analysisReviewDialog" class="rounded-4 border shadow p-0" aria-labelledby="analysisReviewTitle" aria-describedby="analysisReviewPrivacy" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: 0; overflow: auto;">
+    <div class="p-4">
+      <h2 class="h4" id="analysisReviewTitle" tabindex="-1">Review your placement analysis</h2>
+      <p id="analysisReviewPrivacy" class="small text-body-secondary">Personal resume text may be processed by the Gemini AI service after you confirm. <a href="{{ url_for('privacy_policy') }}">Privacy Notice</a></p>
+      <dl class="mb-3">
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Resume</dt><dd class="mb-0" data-review-value="resume"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="resume" aria-label="Edit resume">Edit</button>
+        </div>
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Companies</dt><dd class="mb-0" data-review-value="companies"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="companies" aria-label="Edit companies">Edit</button>
+        </div>
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Job description</dt><dd class="mb-0" data-review-value="job"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="job" aria-label="Edit job description">Edit</button>
+        </div>
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Profile identifier</dt><dd class="mb-0" data-review-value="profile"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="profile" aria-label="Edit profile identifier">Edit</button>
+        </div>
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Resume correction</dt><dd class="mb-0" data-review-value="correction"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="correction" aria-label="Edit resume correction">Edit</button>
+        </div>
+      </dl>
+      <p class="small text-danger" id="analysisReviewStatus" role="status" hidden></p>
+      <div class="d-flex flex-wrap justify-content-end gap-2">
+        <button type="button" id="btnCancelAnalysisReview" class="btn btn-outline-secondary">Cancel</button>
+        <button type="button" id="btnConfirmAnalysisReview" class="btn btn-primary">Confirm and continue</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- Agent Progress Panel Overlay (Hidden by Default) -->
   <div id="progressOverlay" class="progress-overlay d-none" role="region" aria-label="Analysis processing status">
