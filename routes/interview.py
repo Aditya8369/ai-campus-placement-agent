@@ -2877,11 +2877,15 @@ def aptitude_view():
 @interview_bp.route("/api/aptitude/start", methods=["POST"])
 def api_aptitude_start():
     """
-    Starts a timed aptitude practice set (#426).
+    Starts a timed aptitude and coding practice set (#426).
+    Supports filtering by topic choices (Quantitative, Logical, Verbal, Data Structures)
+    and difficulty levels (Easy, Medium, Hard, All).
     Sanitizes questions by omitting answers and explanations from the student payload.
     """
     payload = request.get_json(silent=True) or request.form.to_dict()
     category = payload.get("category", "all")
+    difficulty = payload.get("difficulty", "all")
+    topic = payload.get("topic")
     num_questions = int(payload.get("num_questions", 10))
     time_limit = payload.get("time_limit_seconds")
     time_limit_seconds = int(time_limit) if time_limit is not None else None
@@ -2889,8 +2893,10 @@ def api_aptitude_start():
     try:
         test_data = generate_aptitude_test_set(
             category=category,
-            num_questions=max(3, min(30, num_questions)),
-            time_limit_seconds=time_limit_seconds
+            num_questions=max(1, min(30, num_questions)),
+            time_limit_seconds=time_limit_seconds,
+            difficulty=difficulty,
+            topic=topic
         )
         return jsonify({
             "status": "success",
@@ -2899,6 +2905,17 @@ def api_aptitude_start():
     except Exception as e:
         logger.error(f"Error starting aptitude test set: {e}")
         return jsonify({"status": "error", "message": "Failed to start aptitude test set."}), 500
+
+
+@interview_bp.route("/api/aptitude/topics-and-difficulties", methods=["GET"])
+def api_aptitude_topics_and_difficulties():
+    """Returns available categories, subtopics, and difficulty levels for practice."""
+    return jsonify({
+        "status": "success",
+        "categories": VALID_CATEGORIES,
+        "difficulties": ["all", "easy", "medium", "hard"],
+        "topics_by_category": get_available_topics(),
+    }), 200
 
 
 @interview_bp.route("/api/aptitude/submit", methods=["POST"])
