@@ -733,6 +733,142 @@
     </div>
     {% endif %}
 
+    <!-- Study Time Tracker & Weekly Effort Bar Chart (#917) -->
+    <div class="card border-0 rounded-4 shadow-sm mb-4 p-4 bg-white" id="studyTimeTrackerCard">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 border-bottom pb-3">
+        <div>
+          <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-primary-subtle text-primary fw-semibold small mb-2">
+            <i class="fa-solid fa-stopwatch"></i> Effort & Time Tracker
+          </div>
+          <h4 class="fw-bold mb-1 text-dark">Preparation Study Timer & Weekly Effort</h4>
+          <p class="text-secondary small mb-0">Track real time invested across Aptitude, Coding, Interview, and Resume topics.</p>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+          <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#manualTimeLogModal">
+            <i class="fa-solid fa-pen-to-square me-1"></i> Log Time Manually
+          </button>
+        </div>
+      </div>
+
+      <!-- Capped Timer Alert Notice -->
+      {% if study_weekly_data and study_weekly_data.capped_count > 0 %}
+      <div class="alert alert-warning rounded-3 py-2 px-3 d-flex align-items-center justify-content-between small mb-3">
+        <div>
+          <i class="fa-solid fa-triangle-exclamation me-2 text-warning-emphasis"></i>
+          <strong>Forgotten Timer Notice:</strong> {{ study_weekly_data.capped_count }} session(s) exceeded the 4-hour cap and were automatically stopped.
+        </div>
+        <span class="badge bg-warning-emphasis text-white rounded-pill">Capped at 4h</span>
+      </div>
+      {% endif %}
+
+      <div class="row g-4 align-items-center">
+        <!-- Live Timer Box -->
+        <div class="col-lg-5">
+          <div class="p-4 rounded-4 bg-light border text-center position-relative">
+            <span class="text-muted small fw-semibold text-uppercase d-block mb-2">Focus Session</span>
+            <div class="display-5 fw-bold text-dark font-monospace mb-3" id="liveTimerDisplay">00:00:00</div>
+            
+            <div class="mb-3">
+              <label for="studyTopicSelect" class="form-label small text-secondary fw-semibold">Select Topic:</label>
+              <select class="form-select form-select-sm rounded-pill mx-auto" id="studyTopicSelect" style="max-width: 240px;">
+                <option value="coding" selected>💻 Coding & DSA</option>
+                <option value="aptitude">🔢 Aptitude & Logic</option>
+                <option value="interview">🗣️ Mock Interview</option>
+                <option value="resume">📄 Resume & Projects</option>
+              </select>
+            </div>
+
+            <div class="d-flex justify-content-center gap-2">
+              <button type="button" class="btn btn-primary rounded-pill px-4 fw-semibold" id="btnStartStudyTimer">
+                <i class="fa-solid fa-play me-1"></i> Start Session
+              </button>
+              <button type="button" class="btn btn-danger rounded-pill px-4 fw-semibold d-none" id="btnStopStudyTimer">
+                <i class="fa-solid fa-stop me-1"></i> Stop & Save
+              </button>
+            </div>
+            <small class="text-muted d-block mt-2" style="font-size: 0.75rem;">
+              * Forgotten timers are automatically capped at 4 hours.
+            </small>
+          </div>
+        </div>
+
+        <!-- Weekly Summary & Chart -->
+        <div class="col-lg-7">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-semibold text-secondary small">Past 7 Days Effort (Hours)</span>
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1">
+              Total: <strong>{{ study_weekly_data.total_hours if study_weekly_data else '0' }} hrs</strong>
+            </span>
+          </div>
+
+          <!-- Weekly Canvas / Bar Chart -->
+          <div style="height: 180px; position: relative;">
+            <canvas id="weeklyStudyBarChart"></canvas>
+          </div>
+
+          <!-- Topic Hours Pills -->
+          <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top">
+            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1.5 small">
+              💻 Coding: <strong>{{ study_weekly_data.topic_totals.coding if study_weekly_data else 0 }}h</strong>
+            </span>
+            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1.5 small">
+              🔢 Aptitude: <strong>{{ study_weekly_data.topic_totals.aptitude if study_weekly_data else 0 }}h</strong>
+            </span>
+            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1.5 small">
+              🗣️ Interview: <strong>{{ study_weekly_data.topic_totals.interview if study_weekly_data else 0 }}h</strong>
+            </span>
+            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1.5 small">
+              📄 Resume: <strong>{{ study_weekly_data.topic_totals.resume if study_weekly_data else 0 }}h</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Manual Time Log Modal -->
+    <div class="modal fade" id="manualTimeLogModal" tabindex="-1" aria-labelledby="manualTimeLogModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+          <div class="modal-header border-0 pb-0">
+            <h5 class="modal-title fw-bold" id="manualTimeLogModalLabel">
+              <i class="fa-solid fa-clock me-1 text-primary"></i> Log Study Time Manually
+            </h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <form id="manualStudyLogForm">
+            <div class="modal-body">
+              <div class="mb-3">
+                <label for="manualTopic" class="form-label small fw-semibold">Topic</label>
+                <select class="form-select rounded-3" id="manualTopic" name="topic" required>
+                  <option value="coding">Coding & DSA</option>
+                  <option value="aptitude">Aptitude & Logic</option>
+                  <option value="interview">Mock Interview</option>
+                  <option value="resume">Resume & Projects</option>
+                </select>
+              </div>
+              <div class="mb-3">
+                <label for="manualDuration" class="form-label small fw-semibold">Duration (Minutes)</label>
+                <input type="number" class="form-control rounded-3" id="manualDuration" name="duration_minutes" min="1" max="600" placeholder="e.g. 45" required>
+                <div class="form-text">Entries over 240 minutes (4 hours) will be capped automatically.</div>
+              </div>
+              <div class="mb-3">
+                <label for="manualDate" class="form-label small fw-semibold">Date</label>
+                <input type="date" class="form-control rounded-3" id="manualDate" name="date">
+              </div>
+              <div class="mb-3">
+                <label for="manualNotes" class="form-label small fw-semibold">Session Notes (Optional)</label>
+                <textarea class="form-control rounded-3" id="manualNotes" name="notes" rows="2" placeholder="e.g. Practiced Binary Trees on LeetCode"></textarea>
+              </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+              <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-primary rounded-pill px-4">Save Study Time</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
     <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="placementReadinessSummaryCard">
       <!-- Executive Header -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 pb-3 border-bottom">
@@ -7142,6 +7278,206 @@
             }
           } catch (err) {
             console.warn("Could not pre-fetch customization:", err);
+          }
+        });
+      }
+
+      // =========================================================================
+      // Study Time Tracker & Weekly Chart Logic (#917)
+      // =========================================================================
+      const studyWeeklyData = {{ study_weekly_data_json|safe if study_weekly_data_json else '{}' }};
+      let activeStudySession = {{ active_study_session_json|safe if active_study_session_json else 'null' }};
+      let timerInterval = null;
+      let timerElapsedSeconds = 0;
+
+      function formatTimerTime(totalSeconds) {
+        const h = Math.floor(totalSeconds / 3600);
+        const m = Math.floor((totalSeconds % 3600) / 60);
+        const s = totalSeconds % 60;
+        return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+      }
+
+      function updateTimerDisplay() {
+        const display = document.getElementById("liveTimerDisplay");
+        if (display) {
+          display.textContent = formatTimerTime(timerElapsedSeconds);
+        }
+      }
+
+      function startLocalTimer(initialElapsed) {
+        timerElapsedSeconds = initialElapsed || 0;
+        updateTimerDisplay();
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          timerElapsedSeconds++;
+          updateTimerDisplay();
+          // Visual cap indicator at 4 hours
+          if (timerElapsedSeconds >= 14400) {
+            const display = document.getElementById("liveTimerDisplay");
+            if (display) display.classList.add("text-danger");
+          }
+        }, 1000);
+
+        const btnStart = document.getElementById("btnStartStudyTimer");
+        const btnStop = document.getElementById("btnStopStudyTimer");
+        if (btnStart) btnStart.classList.add("d-none");
+        if (btnStop) btnStop.classList.remove("d-none");
+      }
+
+      function stopLocalTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = null;
+        timerElapsedSeconds = 0;
+        updateTimerDisplay();
+        const display = document.getElementById("liveTimerDisplay");
+        if (display) display.classList.remove("text-danger");
+
+        const btnStart = document.getElementById("btnStartStudyTimer");
+        const btnStop = document.getElementById("btnStopStudyTimer");
+        if (btnStart) btnStart.classList.remove("d-none");
+        if (btnStop) btnStop.classList.add("d-none");
+      }
+
+      // Restore active timer on page load
+      if (activeStudySession && activeStudySession.status === "IN_PROGRESS") {
+        const topicSelect = document.getElementById("studyTopicSelect");
+        if (topicSelect && activeStudySession.topic) {
+          topicSelect.value = activeStudySession.topic;
+        }
+        startLocalTimer(activeStudySession.elapsed_seconds || 0);
+      }
+
+      document.getElementById("btnStartStudyTimer")?.addEventListener("click", async () => {
+        const topicSelect = document.getElementById("studyTopicSelect");
+        const topic = topicSelect ? topicSelect.value : "coding";
+        try {
+          const res = await fetch("/api/study-timer/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ topic: topic })
+          });
+          const data = await res.json();
+          if (res.ok && data.status === "success") {
+            startLocalTimer(0);
+          } else {
+            alert(data.message || "Failed to start timer.");
+          }
+        } catch (err) {
+          alert("Error connecting to server.");
+        }
+      });
+
+      document.getElementById("btnStopStudyTimer")?.addEventListener("click", async () => {
+        try {
+          const res = await fetch("/api/study-timer/stop", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" }
+          });
+          const data = await res.json();
+          if (res.ok && data.status === "success") {
+            stopLocalTimer();
+            if (data.is_capped) {
+              alert(data.capped_reason || "Session exceeded maximum allowed time and was capped.");
+            }
+            window.location.reload();
+          } else {
+            alert(data.message || "Failed to stop timer.");
+          }
+        } catch (err) {
+          alert("Error connecting to server.");
+        }
+      });
+
+      // Manual Study Log Submission
+      document.getElementById("manualStudyLogForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const topic = form.manualTopic.value;
+        const duration = parseFloat(form.manualDuration.value);
+        const sDate = form.manualDate.value;
+        const notes = form.manualNotes.value;
+
+        try {
+          const res = await fetch("/api/study-timer/log-manual", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              topic: topic,
+              duration_minutes: duration,
+              date: sDate,
+              notes: notes
+            })
+          });
+          const data = await res.json();
+          if (res.ok && data.status === "success") {
+            if (data.is_capped) {
+              alert(data.capped_reason);
+            }
+            window.location.reload();
+          } else {
+            alert(data.message || "Failed to log time.");
+          }
+        } catch (err) {
+          alert("Error connecting to server.");
+        }
+      });
+
+      // Render Weekly Study Bar Chart with Chart.js
+      const chartCtx = document.getElementById("weeklyStudyBarChart")?.getContext("2d");
+      if (chartCtx && window.Chart && studyWeeklyData.chart_labels) {
+        new Chart(chartCtx, {
+          type: "bar",
+          data: {
+            labels: studyWeeklyData.chart_labels,
+            datasets: [
+              {
+                label: "Coding",
+                data: studyWeeklyData.chart_series.coding || [],
+                backgroundColor: "rgba(13, 110, 253, 0.8)",
+                borderRadius: 4
+              },
+              {
+                label: "Aptitude",
+                data: studyWeeklyData.chart_series.aptitude || [],
+                backgroundColor: "rgba(255, 193, 7, 0.8)",
+                borderRadius: 4
+              },
+              {
+                label: "Interview",
+                data: studyWeeklyData.chart_series.interview || [],
+                backgroundColor: "rgba(25, 135, 84, 0.8)",
+                borderRadius: 4
+              },
+              {
+                label: "Resume",
+                data: studyWeeklyData.chart_series.resume || [],
+                backgroundColor: "rgba(13, 202, 240, 0.8)",
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true, grid: { display: false } },
+              y: {
+                stacked: true,
+                beginAtZero: true,
+                title: { display: true, text: "Hours" },
+                ticks: { stepSize: 1 }
+              }
+            },
+            plugins: {
+              legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  label: function(context) {
+                    return `${context.dataset.label}: ${context.raw} hrs`;
+                  }
+                }
+              }
+            }
           }
         });
       }

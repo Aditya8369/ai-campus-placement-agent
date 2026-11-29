@@ -1912,8 +1912,30 @@ def dashboard(analysis_id: str) -> str:
             "summary": "Could not analyze resume links."
         }
 
+    # Prepare Study Time Tracker & Weekly Chart Data (#917)
+    try:
+        from utils.study_time_tracker import StudyTimeTrackerService
+        study_tracker = StudyTimeTrackerService()
+        study_weekly_data = study_tracker.get_weekly_study_data(student_id)
+        active_study_session = study_tracker.get_active_session(student_id)
+    except Exception as study_err:
+        logger.warning(f"Error loading study time tracker data for dashboard: {study_err}")
+        study_weekly_data = {
+            "chart_labels": [],
+            "chart_series": {"aptitude": [], "coding": [], "interview": [], "resume": []},
+            "topic_totals": {"aptitude": 0.0, "coding": 0.0, "interview": 0.0, "resume": 0.0},
+            "total_hours": 0.0,
+            "capped_count": 0,
+            "capped_sessions": []
+        }
+        active_study_session = None
+
     return render_template(
         "dashboard.html",
+        study_weekly_data=study_weekly_data,
+        study_weekly_data_json=json.dumps(study_weekly_data),
+        active_study_session=active_study_session,
+        active_study_session_json=json.dumps(active_study_session),
         drive_reminder=drive_reminder,
         analysis=analysis_record,
         analysis_id=analysis_id,

@@ -2556,4 +2556,197 @@ def api_leave_peer_group(group_id):
         return jsonify({"status": "error", "message": "Failed to leave group."}), 500
 
 
+# ==============================================================================
+# Study Time Tracker & Timer Endpoints (#917)
+# ==============================================================================
+
+@tracker_bp.route("/api/study-timer/status", methods=["GET"])
+def api_get_study_timer_status():
+    """Returns currently active timer session and weekly study summary."""
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+
+    active = tracker.get_active_session(student_id)
+    weekly = tracker.get_weekly_study_data(student_id)
+
+    # Check available preparation goals for linking
+    available_goals = []
+    try:
+        from utils.goal_planner_service import GoalPlannerService
+        available_goals = GoalPlannerService().list_student_goals(student_id)
+    except Exception as ge:
+        logger.debug(f"Could not load student goals for timer linking: {ge}")
+
+    return jsonify({
+        "status": "success",
+        "active_session": active,
+        "weekly_data": weekly,
+        "available_goals": available_goals,
+    }), 200
+
+
+@tracker_bp.route("/api/study-timer/start", methods=["POST"])
+def api_start_study_timer():
+    """Starts a live study timer for a specific preparation topic."""
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    topic = payload.get("topic", "").strip()
+    goal_id = payload.get("goal_id")
+    notes = payload.get("notes")
+
+    if goal_id:
+        try:
+            goal_id = int(goal_id)
+        except (ValueError, TypeError):
+            goal_id = None
+
+    if not topic:
+        return jsonify({"status": "error", "message": "Preparation topic is required."}), 400
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+
+    try:
+        session_info = tracker.start_session(
+            student_id=student_id,
+            topic=topic,
+            goal_id=goal_id,
+            notes=notes
+        )
+        return jsonify({
+            "status": "success",
+            "message": f"Timer started for {topic.title()}.",
+            "session": session_info
+        }), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error starting study timer: {e}")
+        return jsonify({"status": "error", "message": f"Failed to start timer: {str(e)}"}), 500
+
+
+@tracker_bp.route("/api/study-timer/stop", methods=["POST"])
+def api_stop_study_timer():
+    """Stops the active study timer session with capping enforcement."""
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    session_id = payload.get("session_id")
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+
+    try:
+        if session_id:
+            stopped = tracker.stop_session(int(session_id), student_id=student_id)
+        else:
+            stopped = tracker.stop_active_session(student_id=student_id)
+
+        if not stopped:
+            return jsonify({"status": "error", "message": "No active study session found."}), 404
+
+        return jsonify({
+            "status": "success",
+            "message": "Study session stopped and logged.",
+            "session": stopped,
+            "is_capped": bool(stopped.get("is_capped")),
+            "capped_reason": stopped.get("capped_reason")
+        }), 200
+    except KeyError:
+        return jsonify({"status": "error", "message": "Session not found."}), 404
+    except Exception as e:
+        logger.error(f"Error stopping study timer: {e}")
+        return jsonify({"status": "error", "message": f"Failed to stop timer: {str(e)}"}), 500
+
+
+@tracker_bp.route("/api/study-timer/log-manual", methods=["POST"])
+def api_log_manual_study_time():
+    """Manually logs study minutes for a topic."""
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    topic = payload.get("topic", "").strip()
+    duration_minutes = payload.get("duration_minutes")
+    session_date = payload.get("date")
+    goal_id = payload.get("goal_id")
+    notes = payload.get("notes")
+
+    if not topic:
+        return jsonify({"status": "error", "message": "Preparation topic is required."}), 400
+
+    try:
+        duration_minutes = float(duration_minutes)
+    except (ValueError, TypeError):
+        return jsonify({"status": "error", "message": "Valid duration in minutes is required."}), 400
+
+    if goal_id:
+        try:
+            goal_id = int(goal_id)
+        except (ValueError, TypeError):
+            goal_id = None
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+
+    try:
+        created = tracker.log_manual_session(
+            student_id=student_id,
+            topic=topic,
+            duration_minutes=duration_minutes,
+            session_date=session_date,
+            goal_id=goal_id,
+            notes=notes
+        )
+        return jsonify({
+            "status": "success",
+            "message": f"Logged {duration_minutes:g} minutes of {topic.title()} study.",
+            "session": created,
+            "is_capped": bool(created.get("is_capped")),
+            "capped_reason": created.get("capped_reason")
+        }), 201
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error logging manual study time: {e}")
+        return jsonify({"status": "error", "message": f"Failed to log study time: {str(e)}"}), 500
+
+
+@tracker_bp.route("/api/study-timer/weekly", methods=["GET"])
+def api_get_weekly_study_data():
+    """Returns weekly study analytics and chart series."""
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+    data = tracker.get_weekly_study_data(student_id)
+
+    return jsonify({"status": "success", "data": data}), 200
+
+
+
 
