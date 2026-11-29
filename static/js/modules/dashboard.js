@@ -9,6 +9,7 @@
 import { escapeHtml, showToast, getCsrfToken, copyToClipboard } from "./utils.js";
 import { OKABE_ITO, createAccessiblePattern, getChartThemeTokens } from "./chart_palette.js";
 import { isReducedMotion } from "./motion.js";
+import { readWalkthroughPreference, saveWalkthroughPreference } from "./walkthrough_preferences.js";
 
 export function initSkillGapFilter() {
   const searchInput = document.getElementById("skillSearchInput");
@@ -2159,7 +2160,7 @@ export function initSectionFeedback() {
 
 /**
  * First-Time User Walkthrough & Feature Tour (#350).
- * Handles persistent dismissal via localStorage and session,
+ * Handles per-account dismissal,
  * interactive multi-step navigation, direct jump to feature anchors, and reopening anytime.
  */
 
@@ -2167,9 +2168,8 @@ export function initSectionFeedback() {
 export function initUserWalkthrough() {
   const walkthroughBanner = document.getElementById("userWalkthroughBanner");
   const dismissBtn = document.getElementById("btnDismissWalkthroughBanner");
-  const openTourBtns = document.querySelectorAll(".btn-open-walkthrough");
   const walkthroughModalEl = document.getElementById("userWalkthroughModal");
-  const modalDismissBtn = document.getElementById("btnDismissWalkthroughModal");
+  const modalDismissBtn = document.getElementById("btnHideWalkthroughModal");
   const modalResetBtn = document.getElementById("btnResetWalkthroughState");
   const stepPanes = document.querySelectorAll(".walkthrough-step-pane");
   const stepIndicators = document.querySelectorAll(".walkthrough-step-indicator");
@@ -2177,70 +2177,35 @@ export function initUserWalkthrough() {
   const nextBtn = document.getElementById("btnWalkthroughNext");
   const actionNavBtns = document.querySelectorAll(".btn-walkthrough-nav");
 
-  const STORAGE_KEY = "campus_placement_walkthrough_dismissed";
+  if (!walkthroughBanner || !walkthroughModalEl) return;
 
-  // Check initial dismissal state from localStorage
-  const isDismissed = localStorage.getItem(STORAGE_KEY) === "true";
-  if (walkthroughBanner) {
-    if (isDismissed) {
-      walkthroughBanner.classList.add("d-none");
-    } else {
-      walkthroughBanner.classList.remove("d-none");
-    }
-  }
+  const sessionDismissed = walkthroughBanner.dataset.walkthroughDismissed === "true";
+  const preference = readWalkthroughPreference(walkthroughBanner) ?? sessionDismissed;
+  walkthroughBanner.classList.toggle("d-none", preference);
+  const preferenceButtons = [dismissBtn, modalDismissBtn, modalResetBtn].filter(Boolean);
 
-  function dismissWalkthrough() {
-    localStorage.setItem(STORAGE_KEY, "true");
-    if (walkthroughBanner) {
-      walkthroughBanner.classList.add("d-none");
-    }
+  async function setDismissed(dismissed) {
+    preferenceButtons.forEach((button) => { button.disabled = true; });
     try {
-      fetch("/api/walkthrough/dismiss", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" }
-      }).catch(() => {});
-    } catch (e) {}
-  }
-
-  function resetWalkthrough() {
-    localStorage.removeItem(STORAGE_KEY);
-    if (walkthroughBanner) {
-      walkthroughBanner.classList.remove("d-none");
+      await saveWalkthroughPreference(walkthroughBanner, dismissed);
+      walkthroughBanner.classList.toggle("d-none", dismissed);
+      return true;
+    } catch {
+      showToast("Could not save the walkthrough preference. Please try again.", "error");
+      return false;
+    } finally {
+      preferenceButtons.forEach((button) => { button.disabled = false; });
     }
-    try {
-      fetch("/api/walkthrough/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" }
-      }).catch(() => {});
-    } catch (e) {}
   }
 
-  if (dismissBtn) {
-    dismissBtn.addEventListener("click", dismissWalkthrough);
-  }
-
-  if (modalDismissBtn) {
-    modalDismissBtn.addEventListener("click", dismissWalkthrough);
-  }
-
-  if (modalResetBtn) {
-    modalResetBtn.addEventListener("click", () => {
-      resetWalkthrough();
-      if (typeof bootstrap !== "undefined" && walkthroughModalEl) {
-        const modal = bootstrap.Modal.getInstance(walkthroughModalEl);
-        if (modal) modal.hide();
-      }
-    });
-  }
-
-  openTourBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (typeof bootstrap !== "undefined" && walkthroughModalEl) {
-        const modal = bootstrap.Modal.getOrCreateInstance(walkthroughModalEl);
-        modal.show();
-      }
-    });
+  dismissBtn?.addEventListener("click", () => setDismissed(true));
+  modalDismissBtn?.addEventListener("click", async () => {
+    if (await setDismissed(true)) bootstrap.Modal.getInstance(walkthroughModalEl)?.hide();
   });
+  modalResetBtn?.addEventListener("click", async () => {
+    if (await setDismissed(false)) showStep(1);
+  });
+  walkthroughModalEl.addEventListener("show.bs.modal", () => showStep(1));
 
   // Multi-step modal navigation
   let currentStep = 1;
@@ -2302,7 +2267,6 @@ export function initUserWalkthrough() {
       if (currentStep < totalSteps) {
         showStep(currentStep + 1);
       } else {
-        dismissWalkthrough();
         if (typeof bootstrap !== "undefined" && walkthroughModalEl) {
           const modal = bootstrap.Modal.getInstance(walkthroughModalEl);
           if (modal) modal.hide();

@@ -407,7 +407,7 @@
 
   <!-- First-Time User Walkthrough Banner (#350) -->
   <div class="container home-walkthrough-container" id="userWalkthroughBannerContainer">
-    <div class="card glass-card border-primary border-opacity-25 p-4 mb-3 rounded-4 {{ 'd-none' if walkthrough_dismissed else '' }}" id="userWalkthroughBanner" role="region" aria-label="First-time user walkthrough">
+    <div class="card glass-card border-primary border-opacity-25 p-4 mb-3 rounded-4 {{ 'd-none' if walkthrough_dismissed or session.get('user_id') else '' }}" id="userWalkthroughBanner" data-walkthrough-dismissed="{{ 'true' if walkthrough_dismissed else 'false' }}" data-walkthrough-account="{{ session.get('user_id') or '' }}" role="region" aria-label="First-time user walkthrough">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div class="d-flex align-items-center gap-2">
           <span class="badge bg-primary text-white rounded-pill px-3 py-1 fw-semibold">
@@ -419,7 +419,7 @@
           <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 btn-open-walkthrough" data-bs-toggle="modal" data-bs-target="#userWalkthroughModal" id="btnLaunchWalkthroughModal">
             <i class="fa-solid fa-play me-1" aria-hidden="true"></i> Interactive Tour
           </button>
-          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnDismissWalkthroughBanner" aria-label="Dismiss walkthrough banner">
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnDismissWalkthroughBanner" aria-label="Hide walkthrough banner for this account">
             <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i> Skip
           </button>
         </div>
@@ -1291,7 +1291,7 @@
 
   <!-- Interactive First-Time User Walkthrough Modal (#350) -->
   <div class="modal fade" id="userWalkthroughModal" tabindex="-1" aria-labelledby="userWalkthroughModalLabel" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
       <div class="modal-content rounded-4 border-0 shadow">
         <div class="modal-header border-0 pb-0">
           <div class="d-flex align-items-center gap-2">
@@ -1306,7 +1306,7 @@
           </p>
 
           <!-- Step Indicators Bar -->
-          <div class="d-flex justify-content-between align-items-center gap-1 mb-4 p-2 bg-light rounded-pill border">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-4 p-2 bg-light rounded-4 border">
             {% for step in walkthrough_steps %}
             <button type="button" class="btn btn-sm rounded-pill flex-fill walkthrough-step-indicator {{ 'btn-primary text-white' if loop.first else 'btn-outline-secondary' }}" data-step="{{ step.step_number }}" id="btnStepIndicator{{ step.step_number }}">
               <span class="d-none d-sm-inline">{{ loop.index }}. </span>{{ step.title.split(' ')[0] }}
@@ -1381,10 +1381,11 @@
         </div>
 
         <div class="modal-footer border-0 pt-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal" id="btnDismissWalkthroughModal">
-              Skip Walkthrough
+              Skip for now
             </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnHideWalkthroughModal">Hide welcome banner</button>
             <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none small" id="btnResetWalkthroughState" title="Show the banner on the home page again">
               <i class="fa-solid fa-rotate-left me-1"></i> Reset Walkthrough
             </button>
@@ -1788,6 +1789,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/analysis.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/dashboard.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
   <!-- PWA Service Worker Registration -->
