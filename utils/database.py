@@ -1048,6 +1048,13 @@ def init_db() -> None:
         if cursor.fetchone()[0] == 0:
             _seed_cohort_benchmarks(cursor)
         
+        # Initialize interview spaced-repetition flashcard tables (#919)
+        try:
+            from utils.interview_flashcard_service import init_flashcard_tables
+            init_flashcard_tables()
+        except Exception as e_fc_tbl:
+            logger.debug(f"Could not init flashcard tables in init_db: {e_fc_tbl}")
+
         conn.commit()
         logger.info("Database schema checked and initialized successfully.")
     except Exception as e:

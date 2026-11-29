@@ -544,9 +544,55 @@ def submit_interview_answer(analysis_id: str):
         except Exception as e_score_track:
             logger.warning(f"Could not record bookmark score in submit_answer: {e_score_track}")
 
+        # Interview Spaced Repetition Flashcards for low scores (#919)
+        flashcard_created_info = None
+        try:
+            from utils.interview_flashcard_service import record_interview_flashcard_if_low_score
+            eval_score = None
+            if score_cand is not None:
+                eval_score = float(score_cand)
+            else:
+                component_scores = [
+                    evaluation_results.get("technical_accuracy"),
+                    evaluation_results.get("communication_score"),
+                    evaluation_results.get("confidence_score")
+                ]
+                valid_scores = [s for s in component_scores if isinstance(s, (int, float))]
+                if valid_scores:
+                    eval_score = sum(valid_scores) / len(valid_scores)
+
+            if eval_score is not None:
+                model_ans = (
+                    evaluation_results.get("feedback")
+                    or evaluation_results.get("model_answer")
+                    or ""
+                )
+                key_pts = evaluation_results.get("suggestions") or []
+                if evaluation_results.get("tip"):
+                    key_pts = [evaluation_results.get("tip")] + [k for k in key_pts if k != evaluation_results.get("tip")]
+
+                fc_res = record_interview_flashcard_if_low_score(
+                    student_id=streak_student_id,
+                    question=target_question.get("question", ""),
+                    score=eval_score,
+                    category=q_type,
+                    topic=target_question.get("topic", "General"),
+                    difficulty=target_question.get("difficulty", "Medium"),
+                    model_answer=model_ans,
+                    key_points=key_pts,
+                    threshold=70.0
+                )
+                if fc_res and fc_res.get("created"):
+                    flashcard_created_info = fc_res
+                    evaluation_results["flashcard_created"] = True
+                    evaluation_results["flashcard_id"] = fc_res.get("card", {}).get("id")
+        except Exception as e_fc:
+            logger.warning(f"Could not record interview flashcard for low score: {e_fc}")
+
         result_payload = {
             "evaluation": evaluation_results,
             "bookmark_mastery": bookmark_mastery,
+            "flashcard_info": flashcard_created_info,
             "attempt_number": response_record.get("attempt_number", 1),
             "retry_count": response_record.get("retry_count", 0),
             "retries_left": response_record.get("retries_left", MAX_RETRIES_PER_QUESTION),
@@ -3732,6 +3778,230 @@ def api_voice_live_feedback():
     from utils.speech_analysis_service import analyze_speech_metrics
     result = analyze_speech_metrics(transcript, pauses=pauses, duration_seconds=duration_seconds)
     return jsonify(result), 200
+
+
+# -------------------------------------------------------------------------
+# Interview Spaced Repetition Flashcards Endpoints (#919)
+# -------------------------------------------------------------------------
+
+def _resolve_flashcard_student_id() -> str:
+    """Helper to resolve authenticated student ID with fallback."""
+    return (
+        flask_session.get("user_id")
+        or (flask_session.get("user", {}).get("id") if isinstance(flask_session.get("user"), dict) else None)
+        or flask_session.get("student_id")
+        or request.args.get("student_id")
+        or "default_student"
+    )
+
+
+@interview_bp.route("/interview/flashcards", methods=["GET"])
+def interview_flashcards_view():
+    """
+    Renders the Interview Spaced Repetition Flashcards review interface (#919).
+    """
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+
+    stats = InterviewFlashcardService.get_flashcard_stats(student_id)
+    due_cards = InterviewFlashcardService.get_due_cards(student_id)
+    all_cards = InterviewFlashcardService.list_student_cards(student_id)
+
+    return render_template(
+        "interview_flashcards.html",
+        student_id=student_id,
+        stats=stats,
+        due_cards=due_cards,
+        all_cards=all_cards
+    )
+
+
+@interview_bp.route("/api/interview/flashcards/due", methods=["GET"])
+def api_interview_flashcards_due():
+    """
+    Returns the list of flashcards due today for the current student.
+    Suspended cards are excluded.
+    """
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+    limit = int(request.args.get("limit", 100))
+
+    due_cards = InterviewFlashcardService.get_due_cards(student_id, limit=limit)
+    due_count = InterviewFlashcardService.get_due_count(student_id)
+
+    return jsonify({
+        "status": "success",
+        "due_count": due_count,
+        "due_cards": due_cards
+    }), 200
+
+
+@interview_bp.route("/api/interview/flashcards/due-count", methods=["GET"])
+def api_interview_flashcards_due_count():
+    """Returns the count of cards currently due for review."""
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+    due_count = InterviewFlashcardService.get_due_count(student_id)
+    return jsonify({
+        "status": "success",
+        "due_count": due_count
+    }), 200
+
+
+@interview_bp.route("/api/interview/flashcards", methods=["GET"])
+def api_interview_flashcards_list():
+    """
+    Returns cards owned by the student, optionally filtered by status and category.
+    """
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+    status_filter = request.args.get("status")
+    category_filter = request.args.get("category")
+    limit = int(request.args.get("limit", 100))
+
+    cards = InterviewFlashcardService.list_student_cards(
+        student_id=student_id,
+        status_filter=status_filter,
+        category_filter=category_filter,
+        limit=limit
+    )
+    stats = InterviewFlashcardService.get_flashcard_stats(student_id)
+
+    return jsonify({
+        "status": "success",
+        "cards": cards,
+        "count": len(cards),
+        "stats": stats
+    }), 200
+
+
+@interview_bp.route("/api/interview/flashcards/create", methods=["POST"])
+def api_interview_flashcard_create():
+    """
+    Creates a new flashcard or enrolls a low-scored interview question (#919).
+    Low-scored questions generate a card once, without duplicates.
+    """
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+
+    question = (data.get("question") or "").strip()
+    score = data.get("score")
+    category = data.get("category", "Interview")
+    topic = data.get("topic", "General")
+    difficulty = data.get("difficulty", "Medium")
+    model_answer = data.get("model_answer", "")
+    key_points = data.get("key_points")
+    if isinstance(key_points, str):
+        try:
+            key_points = json.loads(key_points)
+        except Exception:
+            key_points = [k.strip() for k in key_points.split("\n") if k.strip()]
+    elif not isinstance(key_points, list):
+        key_points = []
+
+    if not question:
+        return jsonify({"status": "error", "message": "Question text is required"}), 400
+
+    score_val = float(score) if score is not None else 50.0
+
+    res = InterviewFlashcardService.create_flashcard_from_low_score(
+        student_id=student_id,
+        question=question,
+        score=score_val,
+        category=category,
+        topic=topic,
+        difficulty=difficulty,
+        model_answer=model_answer,
+        key_points=key_points,
+        threshold=data.get("threshold", 70.0)
+    )
+
+    return jsonify({
+        "status": "success" if res.get("created") or res.get("card") else "noop",
+        "result": res
+    }), 201 if res.get("created") else 200
+
+
+@interview_bp.route("/api/interview/flashcards/<int:card_id>/review", methods=["POST"])
+def api_interview_flashcard_review(card_id: int):
+    """
+    Submits a review rating (0-5 or 'again', 'hard', 'good', 'easy') for a flashcard.
+    Updates the SM-2 scheduling parameters and calculates the next due date (#919).
+    """
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+    data = request.get_json(silent=True) or request.form.to_dict() or {}
+
+    rating = data.get("rating")
+    if rating is None:
+        return jsonify({"status": "error", "message": "Rating is required"}), 400
+
+    try:
+        result = InterviewFlashcardService.process_review(
+            student_id=student_id,
+            card_id=card_id,
+            rating=rating
+        )
+        return jsonify({
+            "status": "success",
+            "review": result
+        }), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 404
+    except Exception as e:
+        logger.error(f"Failed to process flashcard review: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@interview_bp.route("/api/interview/flashcards/<int:card_id>/suspend", methods=["POST"])
+def api_interview_flashcard_suspend(card_id: int):
+    """
+    Suspends a flashcard so it never appears in due reviews (#919).
+    """
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+
+    try:
+        res = InterviewFlashcardService.suspend_card(student_id=student_id, card_id=card_id)
+        return jsonify({"status": "success", "result": res}), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 404
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@interview_bp.route("/api/interview/flashcards/<int:card_id>/unsuspend", methods=["POST"])
+def api_interview_flashcard_unsuspend(card_id: int):
+    """
+    Reactivates a suspended flashcard (#919).
+    """
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+
+    try:
+        res = InterviewFlashcardService.unsuspend_card(student_id=student_id, card_id=card_id)
+        return jsonify({"status": "success", "result": res}), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 404
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@interview_bp.route("/api/interview/flashcards/<int:card_id>", methods=["DELETE"])
+def api_interview_flashcard_delete(card_id: int):
+    """
+    Permanently deletes a flashcard for the student (#919).
+    """
+    from utils.interview_flashcard_service import InterviewFlashcardService
+    student_id = _resolve_flashcard_student_id()
+
+    deleted = InterviewFlashcardService.delete_card(student_id=student_id, card_id=card_id)
+    if not deleted:
+        return jsonify({"status": "error", "message": "Card not found or unauthorized"}), 404
+
+    return jsonify({"status": "success", "message": f"Card #{card_id} deleted"}), 200
+
 
 
 
