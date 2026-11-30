@@ -105,6 +105,11 @@ Configure these variables in your **Vercel Project Settings > Environment Variab
 | `CAPTCHA_SITE_KEY` | Optional | `""` | Public site key for Turnstile or hCaptcha widget rendering. |
 | `CAPTCHA_SECRET_KEY` | Optional | `""` | Secret server key for backend token verification. |
 | `CAPTCHA_FAIL_OPEN` | Optional | `false` | Whether to allow requests to proceed if the CAPTCHA verification service is unreachable. |
+| `KEEP_UPLOAD_FILES` | Optional | `false` | Keep uploaded resume files (PDF/DOCX) on disk for debugging. Only honored in development/test mode (#922). |
+| `RESUME_ENCRYPTION_ENABLED` | Optional | `false` | Enables AES-128-CBC/Fernet encryption at rest for stored resume texts in analyses and resume library (#922). |
+| `RESUME_TEXT_ENCRYPTION_KEY` | Optional | `""` | Primary encryption key (Fernet URL-safe base64 or passphrase derived with SHA-256) (#922). |
+| `RESUME_TEXT_FALLBACK_KEYS` | Optional | `""` | Comma-separated previous encryption keys to support zero-downtime key rotation (#922). |
+
 
 ---
 
@@ -203,3 +208,43 @@ development retains its existing fallback.
 
 Keep the configured key stable across instances and restarts. Changing it
 invalidates existing signed sessions, so plan a key change as a session reset.
+
+---
+
+## 6. Resume Privacy, File Cleanup & Text Encryption (#922)
+
+### Automatic Upload File Cleanup
+To minimize document retention and protect sensitive candidate data:
+- Uploaded PDF and DOCX files are deleted from the server immediately after text extraction finishes.
+- Cleanup occurs on both successful extractions and on failure/error paths (e.g. invalid file, corrupted PDF, password protection, scanning error, or unexpected exception).
+- **Development Debugging**: To retain uploaded files on disk during development or testing, set `KEEP_UPLOAD_FILES=true` in your `.env`. This option is strictly ignored in `production` environments to avoid leaking sensitive files.
+
+### Stored Resume Text Encryption at Rest
+Resume text stored in the database (`analyses` and `student_resumes` tables) can be encrypted at rest using Fernet symmetric encryption (`AES-128-CBC` with `HMAC-SHA256`).
+
+- **Disabled by default**: For backwards compatibility with existing installations, encryption is disabled by default (`RESUME_ENCRYPTION_ENABLED=false`). Existing plaintexts remain readable without alteration.
+- **Prefix Isolation**: Encrypted values are stored with the prefix `enc::v1::`. When retrieving records, unencrypted legacy entries are returned as-is, ensuring zero downtime or corruption during upgrades.
+
+### Enabling Encryption
+1. Generate a 32-byte URL-safe base64 Fernet key:
+   ```bash
+   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+2. Configure the following variables in `.env` or Vercel:
+   ```bash
+   RESUME_ENCRYPTION_ENABLED=true
+   RESUME_TEXT_ENCRYPTION_KEY=<generated-key>
+   ```
+
+### Key Rotation Procedure
+To rotate the encryption key without disrupting access to previously encrypted resume records:
+1. Generate a new key for `RESUME_TEXT_ENCRYPTION_KEY`.
+2. Move the previous active key into `RESUME_TEXT_FALLBACK_KEYS`. If multiple keys have been retired, list them separated by commas:
+   ```bash
+   RESUME_TEXT_ENCRYPTION_KEY=<new-primary-key>
+   RESUME_TEXT_FALLBACK_KEYS=<old-key-1>,<old-key-2>
+   ```
+3. Deploy the application with the updated configuration.
+4. **How decryption works during rotation**: The application attempts decryption with the primary key first. If decryption fails, it sequentially tries each key in `RESUME_TEXT_FALLBACK_KEYS`.
+5. Any newly analyzed or updated resume will automatically be encrypted using the new primary key.
+
