@@ -1506,3 +1506,13 @@ def api_data_export_freshness():
         last_modified_timestamp=last_mod,
     )
     return jsonify(res), 200
+
+
+@jobs_bp.route("/api/health/audit-routes-templates", methods=["GET"])
+@csrf.exempt
+def api_audit_routes_templates():
+    """Runs a health check auditing registered routes and critical templates (#831)."""
+    from flask import current_app
+    from utils.route_template_health_checker import audit_routes_and_templates
+    res = audit_routes_and_templates(app=current_app)
+    return jsonify(res), 200
