@@ -72,15 +72,18 @@ class ResumeLibraryService:
 
     def _format_row(self, row: sqlite3.Row) -> Dict[str, Any]:
         """Formats a database row into a standardized resume dictionary."""
-        word_count = len(re.findall(r"\b\w+\b", row["extracted_text"] or ""))
-        char_count = len(row["extracted_text"] or "")
+        from utils.resume_crypto import resume_crypto
+        raw_text = row["extracted_text"] or ""
+        decrypted_text = resume_crypto.decrypt_text(raw_text)
+        word_count = len(re.findall(r"\b\w+\b", decrypted_text or ""))
+        char_count = len(decrypted_text or "")
         return {
             "id": row["id"],
             "student_id": row["student_id"],
             "label": row["label"],
             "role_focus": row["role_focus"],
             "resume_filename": row["resume_filename"],
-            "extracted_text": row["extracted_text"],
+            "extracted_text": decrypted_text,
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
             "word_count": word_count,
@@ -173,6 +176,9 @@ class ResumeLibraryService:
         if len(clean_text) > MAX_RESUME_TEXT_CHARS:
             clean_text = clean_text[:MAX_RESUME_TEXT_CHARS]
 
+        from utils.resume_crypto import resume_crypto
+        text_to_store = resume_crypto.encrypt_text(clean_text)
+
         clean_filename = str(resume_filename or f"{clean_label.replace(' ', '_')}.pdf").strip()
 
         # Enforce maximum 5 resumes per student
@@ -199,7 +205,7 @@ class ResumeLibraryService:
                 clean_label,
                 clean_role_focus,
                 clean_filename,
-                clean_text,
+                text_to_store,
                 now,
                 now
             ))
@@ -245,8 +251,10 @@ class ResumeLibraryService:
             clean_text = extracted_text.strip()
             if not clean_text:
                 raise ValueError("Replacement resume text cannot be empty.")
+            from utils.resume_crypto import resume_crypto
+            text_to_store = resume_crypto.encrypt_text(clean_text[:MAX_RESUME_TEXT_CHARS])
             updates.append("extracted_text = ?")
-            params.append(clean_text[:MAX_RESUME_TEXT_CHARS])
+            params.append(text_to_store)
 
         if resume_filename is not None:
             updates.append("resume_filename = ?")
