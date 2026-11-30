@@ -1744,6 +1744,15 @@ def dashboard(analysis_id: str) -> str:
     from utils.learning_resource_service import enrich_items_with_resources
     current_uid = flask_session.get("user_id") or getattr(g, "user_id", None)
     skill_gap_resources = enrich_items_with_resources(skill_gap_resources, user_id=current_uid)
+    try:
+        cand_skills_for_projects = extract_candidate_skills(analysis_record)
+        skill_gap_resources = enrich_skill_gaps_with_portfolio_projects(
+            skill_gap_resources,
+            candidate_skills=cand_skills_for_projects,
+            role_name=results.get("target_role") or "Placement Target"
+        )
+    except Exception as pg_err:
+        logger.warning(f"Error enriching skill_gap_resources with portfolio projects: {pg_err}")
     if not skill_evidence or not skill_evidence.get("skills"):
         try:
             from utils.skill_evidence_mapper import map_skill_evidence
@@ -1830,6 +1839,12 @@ def dashboard(analysis_id: str) -> str:
         if role_gap_analysis and isinstance(role_gap_analysis.get("missing_skills"), list):
             role_gap_analysis["missing_skills"] = skill_certification_service.enrich_skill_gap_items(
                 role_gap_analysis["missing_skills"]
+            )
+            cand_skills_for_projects = extract_candidate_skills(analysis_record)
+            role_gap_analysis["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                role_gap_analysis["missing_skills"],
+                candidate_skills=cand_skills_for_projects,
+                role_name=role_gap_analysis.get("role_name")
             )
     except Exception as rsg_err:
         logger.warning(f"Error preparing role-targeted skill gap benchmark for dashboard: {rsg_err}")
@@ -2013,8 +2028,40 @@ def dashboard(analysis_id: str) -> str:
         }
         active_study_session = None
 
+    # Prepare Portfolio Project Recommendations to close skill gaps (#SkillGapPortfolio)
+    try:
+        cand_skills_for_portfolio = extract_candidate_skills(analysis_record)
+        active_missing = (
+            role_gap_analysis.get("missing_skills", [])
+            if (role_gap_analysis and role_gap_analysis.get("missing_skills"))
+            else skill_gap_resources
+        )
+        active_role_title = (
+            role_gap_analysis.get("role_name")
+            if (role_gap_analysis and role_gap_analysis.get("role_name"))
+            else (results.get("target_role") or "Placement Target")
+        )
+        portfolio_recommendations = generate_portfolio_project_recommendations(
+            missing_skills=active_missing,
+            candidate_skills=cand_skills_for_portfolio,
+            role_name=active_role_title
+        )
+    except Exception as port_err:
+        logger.warning(f"Error generating portfolio project recommendations for dashboard: {port_err}")
+        portfolio_recommendations = {
+            "role_name": "Target Placement Profile",
+            "missing_skills_evaluated": [],
+            "total_skills_with_projects": 0,
+            "total_projects_suggested": 0,
+            "recommendations_by_skill": {},
+            "prioritized_portfolio_projects": [],
+            "student_skills_leveraged": []
+        }
+
     return render_template(
         "dashboard.html",
+        portfolio_recommendations=portfolio_recommendations,
+        portfolio_recommendations_json=json.dumps(portfolio_recommendations),
         study_weekly_data=study_weekly_data,
         study_weekly_data_json=json.dumps(study_weekly_data),
         active_study_session=active_study_session,
@@ -3456,6 +3503,16 @@ def api_analyze_skill_gap():
                 candidate_skills = analysis_record
 
         result = analyze_role_skill_gap(candidate_skills, role_id)
+        if result and isinstance(result.get("missing_skills"), list):
+            try:
+                c_skills = extract_candidate_skills(candidate_skills)
+                result["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                    result["missing_skills"],
+                    candidate_skills=c_skills,
+                    role_name=result.get("role_name")
+                )
+            except Exception as pe_err:
+                logger.warning(f"Error enriching missing skills in api_analyze_skill_gap: {pe_err}")
         return jsonify({
             "status": "success",
             "success": True,
@@ -3483,6 +3540,16 @@ def api_analysis_role_skill_gap(analysis_id: str):
         role_id = request.args.get("role") or request.args.get("role_id") or default_role
 
         result = analyze_role_skill_gap(analysis_record, role_id)
+        if result and isinstance(result.get("missing_skills"), list):
+            try:
+                cand_skills_for_projects = extract_candidate_skills(analysis_record)
+                result["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                    result["missing_skills"],
+                    candidate_skills=cand_skills_for_projects,
+                    role_name=result.get("role_name")
+                )
+            except Exception as pe_err:
+                logger.warning(f"Error enriching missing skills in api_analysis_role_skill_gap: {pe_err}")
         return jsonify({
             "status": "success",
             "success": True,
@@ -6085,16 +6152,32 @@ def api_get_qotd_archive():
     }), 200
 
 
-@analysis_bp.route("/api/analysis/section-completeness", methods=["POST"])
+@analysis_bp.route("/api/analysis/check-duplicate", methods=["POST"])
 @csrf.exempt
-def api_resume_section_completeness():
+def api_check_duplicate_analysis():
     """
-    Evaluates resume section presence, structural balance, and missing sections (#799).
+    Checks if a submission duplicates a prior analysis by the student (#797).
     """
-    from utils.resume_section_completeness import evaluate_section_completeness
+    from utils.duplicate_analysis_detector import check_for_duplicate_submission
     payload = request.get_json(silent=True) or request.form.to_dict()
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or "default_student"
+    ).strip()
+
     resume_text = payload.get("resume_text", "")
-    result = evaluate_section_completeness(resume_text)
+    job_description = payload.get("job_description", "")
+    target_company = payload.get("target_company", "")
+    target_role = payload.get("target_role", "")
+
+    result = check_for_duplicate_submission(
+        student_id=student_id,
+        resume_text=resume_text,
+        job_description=job_description,
+        target_company=target_company,
+        target_role=target_role,
+    )
     return jsonify(result), 200
 
 

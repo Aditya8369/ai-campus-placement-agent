@@ -1247,5 +1247,111 @@ def api_admin_verify_single_backup():
     status_code = 200 if result.get("success") else 404
     return jsonify(result), status_code
 
+# =====================================================================
+# DAILY AI OPERATION QUOTA & AUDIT TRAIL ROUTES (#923)
+# =====================================================================
+
+@admin_bp.route("/api/admin/quotas", methods=["GET"])
+def api_admin_get_quota_status():
+    """
+    Returns daily quota limits and usage for a specific user (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    user_id = request.args.get("user_id", "").strip()
+    if not user_id:
+        return jsonify({"success": False, "error": "Missing user_id parameter."}), 400
+
+    from utils.daily_quota_service import daily_quota_service, OP_ANALYSIS, OP_INTERVIEW_EVAL, OP_SUMMARY
+    statuses = {
+        OP_ANALYSIS: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_ANALYSIS),
+        OP_INTERVIEW_EVAL: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_INTERVIEW_EVAL),
+        OP_SUMMARY: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_SUMMARY),
+    }
+    return jsonify({"success": True, "user_id": user_id, "quotas": statuses}), 200
 
 
+@admin_bp.route("/api/admin/quotas/override", methods=["POST"])
+def api_admin_override_quota():
+    """
+    Sets or raises a daily quota limit for a specific user and records an audit log (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    user_id = payload.get("user_id", "").strip()
+    operation = payload.get("operation", "").strip().lower()
+    limit = payload.get("limit")
+    reason = payload.get("reason", "").strip()
+
+    if not user_id:
+        return jsonify({"success": False, "error": "user_id is required."}), 400
+    if not operation or operation not in ("analysis", "interview_eval", "summary"):
+        return jsonify({"success": False, "error": "operation must be one of: analysis, interview_eval, summary."}), 400
+    if limit is None:
+        return jsonify({"success": False, "error": "limit is required."}), 400
+
+    try:
+        limit_val = max(0, int(limit))
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "limit must be a positive integer."}), 400
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    from utils.daily_quota_service import daily_quota_service
+    res = daily_quota_service.set_user_limit_override(
+        admin_id=admin_id,
+        target_user_id=user_id,
+        operation=operation,
+        custom_limit=limit_val,
+        reason=reason
+    )
+    return jsonify(res), 200
+
+
+@admin_bp.route("/api/admin/quotas/reset", methods=["POST"])
+def api_admin_reset_quota():
+    """
+    Resets the daily quota usage counter to 0 for a user today and records an audit log (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    user_id = payload.get("user_id", "").strip()
+    operation = payload.get("operation", "").strip().lower() or None
+    reason = payload.get("reason", "").strip()
+
+    if not user_id:
+        return jsonify({"success": False, "error": "user_id is required."}), 400
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    from utils.daily_quota_service import daily_quota_service
+    res = daily_quota_service.reset_user_daily_usage(
+        admin_id=admin_id,
+        target_user_id=user_id,
+        operation=operation,
+        reason=reason
+    )
+    return jsonify(res), 200
+
+
+@admin_bp.route("/api/admin/quotas/audit-logs", methods=["GET"])
+def api_admin_quota_audit_logs():
+    """
+    Returns audit trail records for daily quota overrides and resets (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    target_user_id = request.args.get("user_id", "").strip() or None
+    limit = int(request.args.get("limit", 50))
+
+    from utils.daily_quota_service import daily_quota_service
+    logs = daily_quota_service.get_audit_logs(target_user_id=target_user_id, limit=limit)
+    return jsonify({"success": True, "logs": logs, "count": len(logs)}), 200

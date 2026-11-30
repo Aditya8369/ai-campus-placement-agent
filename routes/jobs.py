@@ -1415,31 +1415,29 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
-
-
-@jobs_bp.route("/api/interview/calibrate-difficulty", methods=["POST"])
+@jobs_bp.route("/api/placement-drives/explain-match", methods=["POST"])
 @csrf.exempt
-def api_interview_calibrate_difficulty():
-    """Calibrates difficulty of a single interview question (#807)."""
-    from utils.question_difficulty_calibrator import calibrate_question_difficulty
+def api_explain_placement_drive_match():
+    """
+    Evaluates candidate eligibility and skill fit for a placement drive (#802).
+    """
+    from utils.drive_matching_explanation import explain_drive_match
     payload = request.get_json(silent=True) or request.form.to_dict()
-    question = payload.get("question", "")
-    context = payload.get("context", "")
-    if not question:
-        return jsonify({"success": False, "error": "question is required"}), 400
-    result = calibrate_question_difficulty(question=question, context=context or None)
+
+
+    candidate_profile = payload.get("candidate_profile") or {}
+    drive_criteria = payload.get("drive_criteria") or {}
+
+    # Default to session user if profile not fully provided
+    student_id = flask_session.get("user_id") or "default_student"
+    if not candidate_profile.get("student_id"):
+        candidate_profile["student_id"] = student_id
+
+    result = explain_drive_match(
+        candidate_profile=candidate_profile,
+        drive_criteria=drive_criteria,
+    )
     return jsonify(result), 200
 
 
-@jobs_bp.route("/api/interview/calibrate-difficulty/batch", methods=["POST"])
-@csrf.exempt
-def api_interview_calibrate_difficulty_batch():
-    """Calibrates difficulty of a batch of interview questions (#807)."""
-    from utils.question_difficulty_calibrator import calibrate_question_batch
-    payload = request.get_json(silent=True) or {}
-    questions = payload.get("questions", [])
-    context = payload.get("context", "")
-    if not questions:
-        return jsonify({"success": False, "error": "questions list is required"}), 400
-    result = calibrate_question_batch(questions=questions, context=context or None)
-    return jsonify(result), 200
+

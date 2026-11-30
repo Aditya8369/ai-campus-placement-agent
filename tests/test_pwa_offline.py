@@ -91,6 +91,32 @@ def test_service_worker_endpoint_and_headers(client):
     assert "no-cache" in res.headers.get("Cache-Control", "")
 
 
+@pytest.mark.parametrize("path", ["/sw.js", "/manifest.json", "/offline"])
+@pytest.mark.parametrize("session_data", [
+    {},
+    {"user_id": "stale_student", "last_activity": 0},
+])
+def test_pwa_files_never_redirect_to_login(client, monkeypatch, path, session_data):
+    """With the login guard on, anonymous and expired sessions still get the file itself (#931)."""
+    monkeypatch.setitem(app.config, "ENFORCE_LOGIN_IN_TESTS", True)
+    with client.session_transaction() as flask_session:
+        flask_session.update(session_data)
+
+    res = client.get(path)
+    assert res.status_code == 200
+    assert "Location" not in res.headers
+
+
+def test_templates_load_service_worker_update_notice(client):
+    """Pages that register the worker must also load the new-version notice (#931)."""
+    for tmpl in ["base.html", "index.html", "dashboard.html"]:
+        with open(os.path.join("templates", tmpl), "r", encoding="utf-8") as f:
+            assert "js/sw_update.js" in f.read(), f"{tmpl} missing update notice script"
+
+    res = client.get("/static/js/sw_update.js")
+    assert res.status_code == 200
+
+
 def test_service_worker_script_logic():
     """
     Service worker script must:

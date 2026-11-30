@@ -970,9 +970,13 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guid
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+3. Install pre-commit hooks (`pip install pre-commit && pre-commit install`)
+4. Ensure code formatting and linting pass (`black --check .` and `flake8 .`)
+5. Commit your changes (`git commit -m 'Add amazing feature'`)
+6. Push to the branch (`git push origin feature/amazing-feature`)
+7. Open a Pull Request
+
+For detailed formatting, linting, and pre-commit instructions, see [CONTRIBUTING.md](CONTRIBUTING.md#code-formatting-linting--pre-commit-hooks).
 
 ### Reproducible Local Development Seed Command (#task-seed-command)
 
@@ -1023,6 +1027,14 @@ flask seed run --app-db
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
 ---
+
+## Progressive Web App
+
+The app can be installed from the browser. `/manifest.json`, `/sw.js` and `/offline` are served
+from the site root without login, because browsers reject a service worker script that redirects.
+The worker caches static assets only, never personal pages or API responses, and shows the offline
+page when navigation fails. When a new version takes over, open pages offer a **Refresh** button.
+To check installability, run a Lighthouse audit from Chrome DevTools.
 
 ## License
 
