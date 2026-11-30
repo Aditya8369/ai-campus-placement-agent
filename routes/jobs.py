@@ -1414,14 +1414,23 @@ def api_internships_saved_convert(saved_id):
 
 
 
-@jobs_bp.route("/api/portfolio/check-links", methods=["POST"])
+@jobs_bp.route("/api/homepage/summary", methods=["GET", "POST"])
 @csrf.exempt
-def api_check_portfolio_links():
-    """Checks portfolio and project URLs for broken links, dead demos, and login walls (#821)."""
-    from utils.portfolio_link_checker import check_portfolio_links
-    payload = request.get_json(silent=True) or request.form.to_dict()
-    url = payload.get("portfolio_url", "")
-    projects = payload.get("project_links", [])
-    res = check_portfolio_links(portfolio_url=url, project_links=projects)
-    status_code = 200 if res["success"] else 400
-    return jsonify(res), status_code
+def api_homepage_summary():
+    """Returns a concise personalized homepage summary for the student (#808)."""
+    from utils.personalized_homepage_summary import build_personalized_homepage_summary
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.args.to_dict()
+    profile_data = payload.get("profile_data")
+    applications = payload.get("applications")
+    tasks = payload.get("tasks")
+    recent_analyses = payload.get("recent_analyses")
+
+    result = build_personalized_homepage_summary(
+        student_id=student_id,
+        profile_data=profile_data,
+        applications=applications,
+        tasks=tasks,
+        recent_analyses=recent_analyses,
+    )
+    return jsonify(result), 200
