@@ -1412,3 +1412,16 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/portfolio/check-links", methods=["POST"])
+@csrf.exempt
+def api_check_portfolio_links():
+    """Checks portfolio and project URLs for broken links, dead demos, and login walls (#821)."""
+    from utils.portfolio_link_checker import check_portfolio_links
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    url = payload.get("portfolio_url", "")
+    projects = payload.get("project_links", [])
+    res = check_portfolio_links(portfolio_url=url, project_links=projects)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
