@@ -6004,17 +6004,30 @@ def api_get_qotd_archive():
     }), 200
 
 
-@analysis_bp.route("/api/analysis/extraction-quality", methods=["POST"])
+@analysis_bp.route("/api/analysis/estimate-cost", methods=["POST"])
 @csrf.exempt
-def api_check_extraction_quality():
+def api_estimate_analysis_cost():
     """
-    Evaluates parsed text readability, symbol noise, and extraction quality (#798).
+    Computes pre-submission token and cost estimation for resume evaluation (#794).
+    Accepts resume_text, job_description, target_company, and target_role.
     """
-    from utils.extraction_quality_indicator import assess_extraction_quality
-    payload = request.get_json(silent=True) or request.form.to_dict()
-    text = payload.get("text") or payload.get("extracted_text") or ""
-    filename = payload.get("filename", "")
-    result = assess_extraction_quality(extracted_text=text, filename=filename)
+    from utils.analysis_cost_estimator import calculate_analysis_cost_estimation
+    data = request.get_json(silent=True) or request.form.to_dict()
+
+
+    resume_text = data.get("resume_text", "")
+    job_description = data.get("job_description", "")
+    target_company = data.get("target_company", "")
+    target_role = data.get("target_role", "")
+    include_interview = bool(data.get("include_interview_prep", True))
+
+    result = calculate_analysis_cost_estimation(
+        resume_text=resume_text,
+        job_description=job_description,
+        target_company=target_company,
+        target_role=target_role,
+        include_interview_prep=include_interview,
+    )
     return jsonify(result), 200
 
 
