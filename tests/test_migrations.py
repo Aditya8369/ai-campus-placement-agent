@@ -39,12 +39,17 @@ def test_migration_table_creation_and_discovery(tmp_path):
     assert applied == []
     conn.close()
 
-    # 3. Available migrations discovered from project migrations folder
-    available = get_available_migrations()
-    assert len(available) >= 2
-    versions = [m["version"] for m in available]
-    assert "001_initial_schema" in versions
-    assert "002_placement_modules" in versions
+    # 3. The project folder is no longer a schema source; db/migrations.py is (#951)
+    assert get_available_migrations() == []
+
+    # 4. Discovery still works for an explicitly supplied directory
+    extra_dir = tmp_path / "extra_migrations"
+    extra_dir.mkdir()
+    (extra_dir / "009_add_archive.sql").write_text(
+        "CREATE TABLE archive (id TEXT PRIMARY KEY);", encoding="utf-8"
+    )
+    versions = [m["version"] for m in get_available_migrations(str(extra_dir))]
+    assert versions == ["009_add_archive"]
 
 
 def test_custom_migration_execution_and_idempotence(tmp_path):
@@ -136,3 +141,27 @@ def test_migration_status_and_api_endpoints(client, tmp_path):
         assert res_status_2.status_code == 200
         data_status_2 = json.loads(res_status_2.data)
         assert data_status_2["migration_info"]["pending_count"] == 0
+
+
+def test_api_reports_registry_versions(client, tmp_path):
+    """The endpoints report the registry the app migrates with, not SQL files (#951)."""
+    from db.migrations import MIGRATIONS
+
+    test_db = str(tmp_path / "registry_api.db")
+    with patch.object(config, "DATABASE_PATH", test_db):
+        res = client.get("/api/migrations/status")
+        assert res.status_code == 200
+        payload = json.loads(res.data)
+        assert payload["source"] == "db/migrations.py"
+
+        info = payload["migration_info"]
+        versions = [entry["version"] for entry in info["migrations"]]
+        assert versions == [mig.version for mig in MIGRATIONS]
+        assert info["pending_count"] == len(MIGRATIONS)
+        assert "001_initial_schema" not in versions
+
+        res_run = client.post("/api/migrations/run")
+        assert res_run.status_code == 200
+        run_payload = json.loads(res_run.data)
+        assert run_payload["applied_count"] == len(MIGRATIONS)
+        assert run_payload["applied_versions"] == versions
