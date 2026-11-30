@@ -1415,27 +1415,40 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
-@jobs_bp.route("/api/placement-drives/explain-match", methods=["POST"])
+
+
+@jobs_bp.route("/api/reports/search", methods=["POST"])
 @csrf.exempt
-def api_explain_placement_drive_match():
-    """
-    Evaluates candidate eligibility and skill fit for a placement drive (#802).
-    """
-    from utils.drive_matching_explanation import explain_drive_match
+def api_search_saved_reports():
+    """Searches inside saved resume reports, interview notes, and application descriptions (#822)."""
+    from utils.saved_reports_search import search_saved_documents
     payload = request.get_json(silent=True) or request.form.to_dict()
+    query = payload.get("query", "")
+    documents = payload.get("documents", [])
+    res = search_saved_documents(query=query, documents=documents)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
 
 
-    candidate_profile = payload.get("candidate_profile") or {}
-    drive_criteria = payload.get("drive_criteria") or {}
-
-    # Default to session user if profile not fully provided
+@jobs_bp.route("/api/privacy/receipts/generate", methods=["POST"])
+@csrf.exempt
+def api_generate_consent_receipt():
+    """Generates an auditable, downloadable AI processing and consent receipt (#825)."""
+    from utils.consent_receipt_generator import generate_processing_receipt
     student_id = flask_session.get("user_id") or "default_student"
-    if not candidate_profile.get("student_id"):
-        candidate_profile["student_id"] = student_id
-
-    result = explain_drive_match(
-        candidate_profile=candidate_profile,
-        drive_criteria=drive_criteria,
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    action = payload.get("action_type", "placement_resume_analysis")
+    privacy = payload.get("privacy_options")
+    provider = payload.get("ai_provider", "Google Gemini")
+    model = payload.get("model_name", "gemini-1.5-flash")
+    files = payload.get("files_processed")
+    res = generate_processing_receipt(
+        student_id=student_id,
+        action_type=action,
+        privacy_options=privacy,
+        ai_provider=provider,
+        model_name=model,
+        files_processed=files,
     )
     return jsonify(result), 200
 
