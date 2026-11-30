@@ -1495,15 +1495,33 @@ def api_data_export_freshness():
     """Returns data ownership metrics, export freshness, and record counts (#828)."""
     from utils.data_export_freshness import evaluate_export_freshness
     student_id = flask_session.get("user_id") or "default_student"
-    payload = request.get_json(silent=True) or request.args.to_dict()
-    last_export = payload.get("last_export_timestamp")
-    last_mod = payload.get("last_modified_timestamp")
-    counts = payload.get("current_record_counts")
-    res = evaluate_export_freshness(
-        student_id=student_id,
-        last_export_timestamp=last_export,
-        current_record_counts=counts,
-        last_modified_timestamp=last_mod,
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    r_id = payload.get("record_id")
+    if r_id:
+        res = restore_soft_deleted_record(student_id=student_id, record_id=r_id)
+    else:
+        res = cancel_all_pending_deletions(student_id=student_id)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/charts/accessible-data", methods=["POST"])
+@csrf.exempt
+def api_accessible_chart_data():
+    """Generates accessible text tables and downloadable CSV data for visual charts (#829)."""
+    from utils.accessible_chart_downloader import convert_chart_to_accessible_formats
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    c_id = payload.get("chart_id", "chart_default")
+    title = payload.get("chart_title", "Chart Data")
+    headers = payload.get("headers", ["Category", "Value"])
+    rows = payload.get("rows", [])
+    desc = payload.get("description")
+    res = convert_chart_to_accessible_formats(
+        chart_id=c_id,
+        chart_title=title,
+        headers=headers,
+        rows=rows,
+        description=desc,
     )
     return jsonify(res), 200
 
