@@ -6004,17 +6004,44 @@ def api_get_qotd_archive():
     }), 200
 
 
-@analysis_bp.route("/api/analysis/fact-check", methods=["POST"])
-@csrf.exempt
-def api_resume_fact_check():
+@analysis_bp.route("/api/analysis/<analysis_id>/source-evidence", methods=["GET"])
+@analysis_bp.route("/api/v1/analysis/<analysis_id>/source-evidence", methods=["GET"])
+def api_get_analysis_source_evidence(analysis_id: str):
     """
-    Runs automated resume fact-checking checklist on supplied resume text (#796).
+    Returns source-evidence mappings and snippet context for skill gaps in an analysis (#795).
     """
-    from utils.resume_fact_checker import run_resume_fact_check
-    payload = request.get_json(silent=True) or request.form.to_dict()
-    resume_text = payload.get("resume_text", "")
-    result = run_resume_fact_check(resume_text)
-    return jsonify(result), 200
+    from utils.source_evidence_service import generate_source_evidence_map
+    analysis = get_analysis(analysis_id)
+    if not analysis:
+        return jsonify({"status": "error", "message": "Analysis report not found."}), 404
+
+    # Check student authorization
+    student_id = flask_session.get("user_id") or "default_student"
+    if not _is_student_authorized(student_id, analysis_id):
+        return jsonify({"status": "error", "message": "Unauthorized access to report."}), 403
+
+    raw_json = analysis.get("analysis_json") or "{}"
+    try:
+        report_data = json.loads(raw_json) if isinstance(raw_json, str) else raw_json
+    except Exception:
+        report_data = {}
+
+    skill_gaps = (
+        report_data.get("skill_gap")
+        or report_data.get("job_match", {}).get("missing_skills")
+        or []
+    )
+    matched_skills = report_data.get("job_match", {}).get("matched_skills") or []
+    resume_text = analysis.get("resume_text") or report_data.get("resume_text") or ""
+    jd_text = analysis.get("job_description") or report_data.get("job_description") or ""
+
+    evidence_map = generate_source_evidence_map(
+        skill_gaps=skill_gaps,
+        resume_text=resume_text,
+        job_description=jd_text,
+        matched_skills=matched_skills,
+    )
+    return jsonify(evidence_map), 200
 
 
 
