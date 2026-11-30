@@ -1428,3 +1428,26 @@ def api_search_saved_reports():
     res = search_saved_documents(query=query, documents=documents)
     status_code = 200 if res["success"] else 400
     return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/privacy/receipts/generate", methods=["POST"])
+@csrf.exempt
+def api_generate_consent_receipt():
+    """Generates an auditable, downloadable AI processing and consent receipt (#825)."""
+    from utils.consent_receipt_generator import generate_processing_receipt
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    action = payload.get("action_type", "placement_resume_analysis")
+    privacy = payload.get("privacy_options")
+    provider = payload.get("ai_provider", "Google Gemini")
+    model = payload.get("model_name", "gemini-1.5-flash")
+    files = payload.get("files_processed")
+    res = generate_processing_receipt(
+        student_id=student_id,
+        action_type=action,
+        privacy_options=privacy,
+        ai_provider=provider,
+        model_name=model,
+        files_processed=files,
+    )
+    return jsonify(res), 200
