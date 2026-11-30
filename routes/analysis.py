@@ -6004,26 +6004,16 @@ def api_get_qotd_archive():
     }), 200
 
 
-@analysis_bp.route("/api/career/graduation-timeline", methods=["POST", "GET"])
+@analysis_bp.route("/api/analysis/fact-check", methods=["POST"])
 @csrf.exempt
-def api_graduation_timeline():
+def api_resume_fact_check():
     """
-    Computes personalized semester milestones based on graduation year (#801).
+    Runs automated resume fact-checking checklist on supplied resume text (#796).
     """
-    from utils.graduation_timeline_service import calculate_graduation_timeline
-    if request.method == "POST":
-        payload = request.get_json(silent=True) or request.form.to_dict()
-    else:
-        payload = request.args.to_dict()
-
-    grad_year = int(payload.get("graduation_year", datetime.now().year + 1))
-    target_role = payload.get("target_role", "Software Development Engineer")
-
-
-    result = calculate_graduation_timeline(
-        graduation_year=grad_year,
-        target_role=target_role,
-    )
+    from utils.resume_fact_checker import run_resume_fact_check
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    resume_text = payload.get("resume_text", "")
+    result = run_resume_fact_check(resume_text)
     return jsonify(result), 200
 
 
