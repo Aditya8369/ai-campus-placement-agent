@@ -1415,42 +1415,16 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
-@jobs_bp.route("/api/placement-drives/explain-match", methods=["POST"])
+
+
+@jobs_bp.route("/api/reports/search", methods=["POST"])
 @csrf.exempt
-def api_explain_placement_drive_match():
-    """
-    Evaluates candidate eligibility and skill fit for a placement drive (#802).
-    """
-    from utils.drive_matching_explanation import explain_drive_match
+def api_search_saved_reports():
+    """Searches inside saved resume reports, interview notes, and application descriptions (#822)."""
+    from utils.saved_reports_search import search_saved_documents
     payload = request.get_json(silent=True) or request.form.to_dict()
-
-
-    candidate_profile = payload.get("candidate_profile") or {}
-    drive_criteria = payload.get("drive_criteria") or {}
-
-    # Default to session user if profile not fully provided
-    student_id = flask_session.get("user_id") or "default_student"
-    if not candidate_profile.get("student_id"):
-        candidate_profile["student_id"] = student_id
-
-    result = explain_drive_match(
-        candidate_profile=candidate_profile,
-        drive_criteria=drive_criteria,
-    )
-    return jsonify(result), 200
-
-
-
-
-
-@jobs_bp.route("/api/reports/compare-archived", methods=["POST"])
-@csrf.exempt
-def api_compare_archived_reports():
-    """Compares two historical archived reports tracking ATS score deltas, skill gaps, and section diffs (#823)."""
-    from utils.archived_report_comparer import compare_archived_reports
-    payload = request.get_json(silent=True) or request.form.to_dict()
-    older = payload.get("older_report")
-    newer = payload.get("newer_report")
-    res = compare_archived_reports(older_report=older, newer_report=newer)
+    query = payload.get("query", "")
+    documents = payload.get("documents", [])
+    res = search_saved_documents(query=query, documents=documents)
     status_code = 200 if res["success"] else 400
     return jsonify(res), status_code
