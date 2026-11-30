@@ -12,9 +12,18 @@ The AI Campus Placement Agent is a Python Flask WSGI application configured to r
 - **Routing Configuration (`vercel.json`)**: Declares `api/index.py` as a Python serverless function and uses a catch-all route to forward incoming HTTP requests to it. This preserves the original request path for Flask route matching; a generic rewrite would expose `/api/index.py` to Flask and cause every request to be treated as an unauthenticated API call.
 - **Serverless Ephemeral Storage**: When deployed on Vercel (`VERCEL=1`), the default paths for SQLite, file uploads, PDF reports, and backups point to `/tmp`. Each function instance has its own scratch space, so these files can disappear between invocations and cannot serve as a shared production datastore.
 
-### Durable SQLite deployments
+### Durable SQLite & Production PostgreSQL Persistence (Issue #786)
 
-Run one application replica with one WSGI worker on a single host with a persistent local filesystem. Serve `app:app` through the host's production WSGI server. Put the database on a writable volume and set `DATABASE_PATH` to the file on that volume. Keep the database and its `-wal` and `-shm` sidecars in the same writable directory. For a container deployment, replace the Compose example's single-file database bind mount with a directory mount. Keep the existing upload and report mounts if you use those features.
+In serverless environments such as Vercel, the default filesystem (`/tmp`) is ephemeral and resets across container lifecycles or new deployments. To make data persistent in production, the application supports two approaches using the same codebase:
+
+1. **Persistent Serverless Database (PostgreSQL via Neon, Supabase, or AWS RDS)**:
+   - Configure `DATABASE_URL` or `POSTGRES_URL` in your Vercel Project Settings > Environment Variables.
+   - Example connection string: `postgresql://user:password@ep-cool-project.us-east-2.aws.neon.tech/neondb?sslmode=require`
+   - The application automatically detects `DATABASE_URL` via `utils.persistent_db`, translates parameter placeholders (`?` -> `%s`), wraps result rows to provide dictionary-like attribute and key lookups, and routes transactions seamlessly.
+   - Local development continues using SQLite with zero configuration required.
+
+2. **Durable SQLite Deployments (VPS / Container Volume)**:
+   - Run one application replica with one WSGI worker on a single host with a persistent local filesystem. Serve `app:app` through the host's production WSGI server. Put the database on a writable volume and set `DATABASE_PATH` to the file on that volume. Keep the database and its `-wal` and `-shm` sidecars in the same writable directory. For a container deployment, replace the Compose example's single-file database bind mount with a directory mount. Keep the existing upload and report mounts if you use those features.
 
 In the `web` service, the database portion of that configuration can look like this.
 
@@ -25,7 +34,17 @@ volumes:
   - ./placement-data:/var/lib/placement
 ```
 
-Create `placement-data` first and grant the application process write access. Confirm the effective mount and environment with `docker compose config`. Vercel's filesystem is useful for disposable previews. For a scaled service with multiple replicas or a shared network filesystem, plan a separate migration to a database designed for that topology before relying on persistent writes.
+Create `placement-data` first and grant the application process write access. Confirm the effective mount and environment with `docker compose config`. Vercel's filesystem is useful for disposable previews. For a scaled service with multiple replicas or serverless functions, configure `DATABASE_URL` or `POSTGRES_URL` to connect to managed PostgreSQL.
+
+#### Persistent Serverless Database vs Local SQLite Architecture
+
+| Feature | Local Development (SQLite) | Serverless Production (PostgreSQL) |
+|---|---|---|
+| **Driver / Engine** | `sqlite3` with WAL mode | `psycopg2` / `psycopg` via `utils.persistent_db` |
+| **Config Variable** | `DATABASE_PATH` (defaults to local `.db`) | `DATABASE_URL` or `POSTGRES_URL` |
+| **Storage Durability** | Stored on local disk | Stored on persistent cloud PostgreSQL (Neon / Supabase / RDS) |
+| **Concurrency Model** | Single writer with WAL reader concurrency | Native multi-connection relational concurrency |
+| **Application Layer** | Same SQL queries, row access, transactions (`db.connection`) | Same SQL queries, row access, transactions (`db.connection`) |
 
 #### Concurrent access and backups
 
@@ -73,6 +92,7 @@ Configure these variables in your **Vercel Project Settings > Environment Variab
 | Variable Name | Required? | Default Value | Description |
 |---|---|---|---|
 | `FLASK_SECRET_KEY` | **Required (Prod)** | `dev-secret-key-12345` | Cryptographic key used to sign session cookies and CSRF tokens. Must be a long random string in production. |
+| `DATABASE_URL` / `POSTGRES_URL` | **Recommended (Vercel Prod)** | `""` | Persistent PostgreSQL connection URI (e.g. Neon, Supabase, Vercel Postgres). When unset on Vercel, defaults to ephemeral SQLite in `/tmp`. |
 | `GEMINI_API_KEY` | **Required (AI)** | `""` | Google Gemini API key used for resume evaluation, ATS scoring, and interview generation. |
 | `ADMIN_SECRET_KEY` | Optional | `admin-default-secret-key-2026` | Key required for accessing administrative backup and migration endpoints. |
 | `FLASK_ENV` | Optional | `production` | Set to `production` on live deployments; enables secure cookie attributes (`Secure`, `HttpOnly`, `SameSite=Lax`). |
@@ -142,6 +162,18 @@ Expected output:
   RESULT: DEPLOYMENT CHECK PASSED (Release ready for Vercel)
 ======================================================================
 ```
+
+### Automatic Database Migration Verification (Issue #789)
+
+To ensure that deployments never expose users to mismatched or out-of-date tables, run the deployment migration verification step:
+
+```bash
+python utils/migration_verifier.py
+```
+
+- **Pre-flight & Post-deployment**: Verifies all disk migrations against `schema_migrations` and confirms essential core tables (`users`, `analyses`, `jobs`, `applications`) exist.
+- **Automated Verification API**: Query `GET /api/admin/migrations/verify?secret=<ADMIN_SECRET_KEY>` to verify schema health remotely. Returns `200 OK` on full compatibility or `409 Conflict` if migrations are pending.
+- **Integrated in Pre-flight Check**: `python utils/deployment_check.py` automatically validates database migrations alongside configuration and public routes.
 
 ### Running via Pytest
 ```bash
