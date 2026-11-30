@@ -1412,3 +1412,20 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/company/<company_name>/prep-guide", methods=["GET"])
+@csrf.exempt
+def api_company_prep_guide(company_name: str):
+    """Returns a company-specific preparation guide for campus placements (#804)."""
+    from utils.company_prep_guide import get_company_prep_guide
+    result = get_company_prep_guide(company_name)
+    return jsonify(result), 200
+
+
+@jobs_bp.route("/api/company/prep-guide/supported", methods=["GET"])
+@csrf.exempt
+def api_company_prep_guide_list():
+    """Returns the list of companies with dedicated preparation guides (#804)."""
+    from utils.company_prep_guide import list_supported_companies
+    return jsonify(list_supported_companies()), 200

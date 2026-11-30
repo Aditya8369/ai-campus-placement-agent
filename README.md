@@ -680,6 +680,18 @@ To help candidates master behavioral interview rounds without starting from scra
 
 ---
 
+## HR Question Answer Bank: Write and Refine Answers (#920)
+
+HR rounds often repeat predictable questions (strengths, weaknesses, why this company, where do you see yourself). To help students prepare polished, consistent answers instead of improvising under pressure, the platform provides a dedicated **HR Answer Bank**:
+
+- **20 Common Curated HR Questions**: Pre-loaded with 20 essential placement HR interview questions categorized across Introduction, Self-Assessment, Motivation, Career Goals, Work Ethic, Teamwork, Adaptability, and Closing.
+- **Answer Editor with Live Word Count & Speaking Time**: Write, edit, and save personal answers per question. Displays real-time word counting and estimated speaking time (calculated at an articulate standard speaking rate of ~130 words per minute).
+- **Optional AI Review (Clarity, Length & Red Flags)**: Request AI review feedback on any single saved answer. Evaluates clarity score, pacing/length assessment, and flags common clichés (e.g. "perfectionist") or negative remarks—*never* rewriting the student's answer without explicit request.
+- **Printable Page Export**: Export the answer bank to a clean, formatted printable sheet or PDF (`/interview/hr-answer-bank/print`) for offline reading and on-the-go drive revision.
+- **Strict Data Isolation**: Answers are saved per student and per question; only the authenticated owner can access, review, edit, or delete their answers.
+
+---
+
 ## Company Interview Cheat Sheet (One-Page Revision PDF)
 
 To help candidates quickly revise on the way to campus drives, a downloadable one-page printable cheat sheet is available for every recruiter in `data/companies.json`:
