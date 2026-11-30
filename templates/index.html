@@ -668,7 +668,7 @@
               <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
-            <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data">
+            <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data" data-lock-scope="{{ session.get('user_id') or 'guest' }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
               <!-- Resume Input Selector (Tabs) -->
@@ -1127,6 +1127,12 @@
                 </button>
               </div>
 
+              <div id="analysisTabWarning" class="alert alert-warning rounded-3 mt-2 py-2 px-3 small d-none" role="alert" tabindex="-1">
+                <div class="mb-2">Another tab is already running an analysis. Wait for it to finish, or choose below.</div>
+                <button type="button" id="btnTabCancelOther" class="btn btn-sm btn-outline-danger me-2 d-none">Cancel the other analysis</button>
+                <button type="button" id="btnTabContinue" class="btn btn-sm btn-outline-secondary">Continue anyway</button>
+              </div>
+
               <!-- Rate Limit Remaining Indicator & Live Countdown Notice (#652) -->
               {% set analyze_quota = rate_limit_status('analyze') %}
               <div class="d-flex align-items-center justify-content-between mt-2 px-1 flex-wrap gap-2">
@@ -1471,6 +1477,7 @@
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('system_status_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-heart-pulse me-1"></i>System Status</a>
         <a href="{{ url_for('api_docs_ui') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-book-open me-1"></i>API Documentation</a>
+        <a href="{{ url_for('contributors.contributors_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-users me-1"></i>Contributors</a>
         <a href="https://github.com/deepikagandla74/ai-campus-placement-agent" target="_blank" rel="noopener noreferrer" class="text-secondary text-decoration-underline">GitHub</a>
       </div>
     </div>
@@ -1823,6 +1830,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/analysis.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/tracker.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/dashboard.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
@@ -1837,6 +1845,7 @@
       });
     }
   </script>
+  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
 </body>
 
 </html>
