@@ -6004,6 +6004,36 @@ def api_get_qotd_archive():
     }), 200
 
 
+@analysis_bp.route("/api/analysis/check-duplicate", methods=["POST"])
+@csrf.exempt
+def api_check_duplicate_analysis():
+    """
+    Checks if a submission duplicates a prior analysis by the student (#797).
+    """
+    from utils.duplicate_analysis_detector import check_for_duplicate_submission
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or "default_student"
+    ).strip()
+
+    resume_text = payload.get("resume_text", "")
+    job_description = payload.get("job_description", "")
+    target_company = payload.get("target_company", "")
+    target_role = payload.get("target_role", "")
+
+    result = check_for_duplicate_submission(
+        student_id=student_id,
+        resume_text=resume_text,
+        job_description=job_description,
+        target_company=target_company,
+        target_role=target_role,
+    )
+    return jsonify(result), 200
+
+
+
 
 
 
