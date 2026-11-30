@@ -63,6 +63,11 @@ from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
 from utils.demo_mode import *
 from utils.role_skill_gap_service import *
+from utils.portfolio_project_service import (
+    suggest_portfolio_projects_for_skill,
+    generate_portfolio_project_recommendations,
+    enrich_skill_gaps_with_portfolio_projects,
+)
 from utils.weak_topics_service import get_student_weak_topics, update_weak_topic_status
 from utils.ats_score_service import evaluate_resume_ats_score
 from utils.format_checker import *
@@ -1674,6 +1679,15 @@ def dashboard(analysis_id: str) -> str:
     from utils.learning_resource_service import enrich_items_with_resources
     current_uid = flask_session.get("user_id") or getattr(g, "user_id", None)
     skill_gap_resources = enrich_items_with_resources(skill_gap_resources, user_id=current_uid)
+    try:
+        cand_skills_for_projects = extract_candidate_skills(analysis_record)
+        skill_gap_resources = enrich_skill_gaps_with_portfolio_projects(
+            skill_gap_resources,
+            candidate_skills=cand_skills_for_projects,
+            role_name=results.get("target_role") or "Placement Target"
+        )
+    except Exception as pg_err:
+        logger.warning(f"Error enriching skill_gap_resources with portfolio projects: {pg_err}")
     if not skill_evidence or not skill_evidence.get("skills"):
         try:
             from utils.skill_evidence_mapper import map_skill_evidence
@@ -1760,6 +1774,12 @@ def dashboard(analysis_id: str) -> str:
         if role_gap_analysis and isinstance(role_gap_analysis.get("missing_skills"), list):
             role_gap_analysis["missing_skills"] = skill_certification_service.enrich_skill_gap_items(
                 role_gap_analysis["missing_skills"]
+            )
+            cand_skills_for_projects = extract_candidate_skills(analysis_record)
+            role_gap_analysis["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                role_gap_analysis["missing_skills"],
+                candidate_skills=cand_skills_for_projects,
+                role_name=role_gap_analysis.get("role_name")
             )
     except Exception as rsg_err:
         logger.warning(f"Error preparing role-targeted skill gap benchmark for dashboard: {rsg_err}")
@@ -1943,8 +1963,40 @@ def dashboard(analysis_id: str) -> str:
         }
         active_study_session = None
 
+    # Prepare Portfolio Project Recommendations to close skill gaps (#SkillGapPortfolio)
+    try:
+        cand_skills_for_portfolio = extract_candidate_skills(analysis_record)
+        active_missing = (
+            role_gap_analysis.get("missing_skills", [])
+            if (role_gap_analysis and role_gap_analysis.get("missing_skills"))
+            else skill_gap_resources
+        )
+        active_role_title = (
+            role_gap_analysis.get("role_name")
+            if (role_gap_analysis and role_gap_analysis.get("role_name"))
+            else (results.get("target_role") or "Placement Target")
+        )
+        portfolio_recommendations = generate_portfolio_project_recommendations(
+            missing_skills=active_missing,
+            candidate_skills=cand_skills_for_portfolio,
+            role_name=active_role_title
+        )
+    except Exception as port_err:
+        logger.warning(f"Error generating portfolio project recommendations for dashboard: {port_err}")
+        portfolio_recommendations = {
+            "role_name": "Target Placement Profile",
+            "missing_skills_evaluated": [],
+            "total_skills_with_projects": 0,
+            "total_projects_suggested": 0,
+            "recommendations_by_skill": {},
+            "prioritized_portfolio_projects": [],
+            "student_skills_leveraged": []
+        }
+
     return render_template(
         "dashboard.html",
+        portfolio_recommendations=portfolio_recommendations,
+        portfolio_recommendations_json=json.dumps(portfolio_recommendations),
         study_weekly_data=study_weekly_data,
         study_weekly_data_json=json.dumps(study_weekly_data),
         active_study_session=active_study_session,
@@ -3386,6 +3438,16 @@ def api_analyze_skill_gap():
                 candidate_skills = analysis_record
 
         result = analyze_role_skill_gap(candidate_skills, role_id)
+        if result and isinstance(result.get("missing_skills"), list):
+            try:
+                c_skills = extract_candidate_skills(candidate_skills)
+                result["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                    result["missing_skills"],
+                    candidate_skills=c_skills,
+                    role_name=result.get("role_name")
+                )
+            except Exception as pe_err:
+                logger.warning(f"Error enriching missing skills in api_analyze_skill_gap: {pe_err}")
         return jsonify({
             "status": "success",
             "success": True,
@@ -3413,6 +3475,16 @@ def api_analysis_role_skill_gap(analysis_id: str):
         role_id = request.args.get("role") or request.args.get("role_id") or default_role
 
         result = analyze_role_skill_gap(analysis_record, role_id)
+        if result and isinstance(result.get("missing_skills"), list):
+            try:
+                cand_skills_for_projects = extract_candidate_skills(analysis_record)
+                result["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                    result["missing_skills"],
+                    candidate_skills=cand_skills_for_projects,
+                    role_name=result.get("role_name")
+                )
+            except Exception as pe_err:
+                logger.warning(f"Error enriching missing skills in api_analysis_role_skill_gap: {pe_err}")
         return jsonify({
             "status": "success",
             "success": True,
@@ -6002,6 +6074,107 @@ def api_get_qotd_archive():
         "archive": archive,
         "count": len(archive)
     }), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/portfolio-projects", methods=["GET"])
+def api_get_analysis_portfolio_projects(analysis_id: str):
+    """
+    Returns tailored portfolio project suggestions to close the student's skill gaps (#SkillGapPortfolio).
+    Builds on skills the candidate already possesses so projects feel achievable.
+    Provides 2 to 3 project ideas per missing skill with:
+    - One-line goal
+    - Suggested tech stack combining the missing skill + existing skills
+    - Feature checklist (3-5 functional milestones)
+    - Difficulty level (Beginner, Intermediate, Advanced)
+    - ATS-ready resume bullet template with placeholders
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"status": "error", "success": False, "error": "Analysis not found or unauthorized."}), 404
+
+    try:
+        available_roles = get_available_roles()
+        default_role = available_roles[0]["id"] if available_roles else "software_developer"
+        role_id = request.args.get("role") or request.args.get("role_id") or default_role
+
+        role_gap_analysis = analyze_role_skill_gap(analysis_record, role_id)
+        missing_skills = role_gap_analysis.get("missing_skills", [])
+        candidate_skills = extract_candidate_skills(analysis_record)
+        role_name = role_gap_analysis.get("role_name", "Target Role")
+
+        recommendations = generate_portfolio_project_recommendations(
+            missing_skills=missing_skills,
+            candidate_skills=candidate_skills,
+            role_name=role_name
+        )
+
+        return jsonify({
+            "status": "success",
+            "success": True,
+            "analysis_id": analysis_id,
+            "selected_role_id": role_id,
+            "data": recommendations,
+            **recommendations
+        }), 200
+    except Exception as exc:
+        logger.error(f"Error generating portfolio projects for analysis {analysis_id}: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+
+
+@analysis_bp.route("/api/portfolio-projects/suggest", methods=["POST"])
+def api_suggest_portfolio_projects():
+    """
+    Generates 2 to 3 portfolio project recommendations for given missing skill(s).
+    Accepts JSON body:
+    - skill or missing_skill or skills: string or list of missing skills
+    - candidate_skills or existing_skills: list of skills candidate already has
+    - role_name or role: optional target role name
+    """
+    try:
+        payload = request.get_json(silent=True) or request.form or {}
+        skill_input = payload.get("skill") or payload.get("missing_skill") or payload.get("skills")
+        candidate_skills = payload.get("candidate_skills") or payload.get("existing_skills") or []
+        role_name = payload.get("role_name") or payload.get("role") or "Software Engineering"
+
+        if not skill_input:
+            return jsonify({
+                "status": "error",
+                "success": False,
+                "error": "Missing skill parameter. Please provide 'skill' or 'skills'."
+            }), 400
+
+        if isinstance(skill_input, str):
+            ideas = suggest_portfolio_projects_for_skill(
+                skill_name=skill_input,
+                candidate_skills=candidate_skills,
+                role_name=role_name
+            )
+            return jsonify({
+                "status": "success",
+                "success": True,
+                "skill": skill_input,
+                "role_name": role_name,
+                "project_ideas": ideas,
+                "count": len(ideas)
+            }), 200
+        elif isinstance(skill_input, list):
+            recommendations = generate_portfolio_project_recommendations(
+                missing_skills=skill_input,
+                candidate_skills=candidate_skills,
+                role_name=role_name
+            )
+            return jsonify({
+                "status": "success",
+                "success": True,
+                "data": recommendations,
+                **recommendations
+            }), 200
+        else:
+            return jsonify({"status": "error", "success": False, "error": "Invalid skill format."}), 400
+    except Exception as exc:
+        logger.error(f"Error in api_suggest_portfolio_projects: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+
 
 
 
