@@ -18,6 +18,21 @@ class Config:
     APP_ENV = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
     ALLOW_DEMO_RESET = os.getenv("ALLOW_DEMO_RESET", "true").lower() == "true"
 
+    # Flask Debug Configuration (fail-closed in production)
+    _raw_debug = os.getenv("FLASK_DEBUG", "").strip().lower()
+    _is_prod = (
+        os.getenv("VERCEL") == "1"
+        or APP_ENV == "production"
+    )
+    if _is_prod:
+        DEBUG = False
+    elif _raw_debug in ("1", "true", "yes", "on"):
+        DEBUG = True
+    elif APP_ENV == "development":
+        DEBUG = True
+    else:
+        DEBUG = False
+
     # Performance Monitoring Configuration
     PERF_MONITORING_ENABLED = os.getenv("PERF_MONITORING_ENABLED", "true").lower() == "true"
     SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "1500.0"))
@@ -86,6 +101,11 @@ ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026"
 
 # Centralized model setting
 GEMINI_MODEL = "gemini-2.5-flash"
+
+# Centralized debug mode & environment setting (fail-closed in production)
+APP_ENV = Config.APP_ENV
+ALLOW_DEMO_RESET = Config.ALLOW_DEMO_RESET
+DEBUG = Config.DEBUG
 
 # Upload file size limit (default: 5MB, configurable via MAX_UPLOAD_SIZE_MB or MAX_RESUME_SIZE_MB) (Issue #153)
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", os.getenv("MAX_RESUME_SIZE_MB", "5")))
@@ -242,7 +262,10 @@ class Config:
     MAX_CSV_FILE_SIZE_BYTES = MAX_CSV_FILE_SIZE_BYTES
     MAX_CONTENT_LENGTH = MAX_CONTENT_LENGTH
     INACTIVE_ACCOUNT_DAYS = INACTIVE_ACCOUNT_DAYS
-    INACTIVE_ACCOUNT_DAYS = INACTIVE_ACCOUNT_DAYS
+    DEBUG = DEBUG
+    APP_ENV = APP_ENV
+    SECRET_KEY = FLASK_SECRET_KEY
+    ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
 
 
 
