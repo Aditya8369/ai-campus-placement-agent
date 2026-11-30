@@ -1452,3 +1452,22 @@ def api_feature_privacy_controls():
 
     res = get_student_feature_controls(student_id=student_id)
     return jsonify(res), 200
+
+
+@jobs_bp.route("/api/data-export/freshness", methods=["GET", "POST"])
+@csrf.exempt
+def api_data_export_freshness():
+    """Returns data ownership metrics, export freshness, and record counts (#828)."""
+    from utils.data_export_freshness import evaluate_export_freshness
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.args.to_dict()
+    last_export = payload.get("last_export_timestamp")
+    last_mod = payload.get("last_modified_timestamp")
+    counts = payload.get("current_record_counts")
+    res = evaluate_export_freshness(
+        student_id=student_id,
+        last_export_timestamp=last_export,
+        current_record_counts=counts,
+        last_modified_timestamp=last_mod,
+    )
+    return jsonify(res), 200
