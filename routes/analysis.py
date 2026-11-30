@@ -6004,6 +6004,33 @@ def api_get_qotd_archive():
     }), 200
 
 
+@analysis_bp.route("/api/career/role-transition-plan", methods=["POST"])
+@csrf.exempt
+def api_plan_role_transition():
+    """
+    Generates a role transition plan with transferable skills, feasibility score,
+    and a 3-phase roadmap (#800).
+    """
+    from utils.role_transition_planner import plan_role_transition
+    payload = request.get_json(silent=True) or request.form.to_dict()
+
+    current_role = payload.get("current_role", "")
+    target_role = payload.get("target_role", "")
+    skills = payload.get("skills", [])
+    if isinstance(skills, str):
+        skills = [s.strip() for s in skills.split(",") if s.strip()]
+    timeline = int(payload.get("timeline_months", 6))
+
+    result = plan_role_transition(
+        current_role=current_role,
+        target_role=target_role,
+        candidate_skills=skills,
+        target_timeline_months=timeline,
+    )
+    return jsonify(result), 200
+
+
+
 
 
 
