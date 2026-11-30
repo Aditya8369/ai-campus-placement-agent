@@ -918,6 +918,52 @@ def _migration_018_peer_accountability_groups(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_progress_student ON peer_group_member_progress (student_id)")
 
 
+def _migration_019_daily_user_ai_quotas(cursor: sqlite3.Cursor) -> None:
+    """Create daily_user_ai_usage, user_ai_quota_overrides, and ai_quota_audit_logs tables (#923)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS daily_user_ai_usage (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            operation TEXT NOT NULL,
+            usage_date TEXT NOT NULL,
+            used_count INTEGER NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, operation, usage_date)
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_daily_quota_user_date ON daily_user_ai_usage(user_id, usage_date)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_ai_quota_overrides (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            operation TEXT NOT NULL,
+            custom_limit INTEGER NOT NULL,
+            created_by TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, operation)
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_quota_override_user ON user_ai_quota_overrides(user_id)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS ai_quota_audit_logs (
+            id TEXT PRIMARY KEY,
+            admin_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            target_user_id TEXT NOT NULL,
+            operation TEXT NOT NULL,
+            details TEXT,
+            previous_value TEXT,
+            new_value TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_quota_audit_target ON ai_quota_audit_logs(target_user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_quota_audit_created ON ai_quota_audit_logs(created_at DESC)")
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -937,6 +983,7 @@ MIGRATIONS: List[Migration] = [
     Migration("016_faculty_interventions", "Create faculty intervention tables", _migration_010_faculty_interventions),
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
+    Migration("019_daily_user_ai_quotas", "Create daily user AI usage, quota overrides, and audit log tables", _migration_019_daily_user_ai_quotas),
 ]
 
 

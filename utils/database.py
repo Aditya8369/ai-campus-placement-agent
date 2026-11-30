@@ -691,6 +691,13 @@ def init_db() -> None:
             "CREATE INDEX IF NOT EXISTS idx_ff_audit_created ON feature_flag_audit_logs(created_at DESC)"
         )
 
+        # Ensure Daily User AI Quota tables exist (#923)
+        try:
+            from utils.daily_quota_service import daily_quota_service
+            daily_quota_service._ensure_schema(conn=conn)
+        except Exception as e_dq:
+            logger.debug(f"Could not init daily quota tables in init_db: {e_dq}")
+
         # Indexes for query, sorting, and version lookup performance
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_analyses_created_at ON analyses (created_at DESC)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_analyses_student_version ON analyses (student_id, version_number ASC)")
