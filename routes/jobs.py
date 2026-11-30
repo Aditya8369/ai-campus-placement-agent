@@ -1428,3 +1428,27 @@ def api_search_saved_reports():
     res = search_saved_documents(query=query, documents=documents)
     status_code = 200 if res["success"] else 400
     return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/privacy/feature-controls", methods=["GET", "POST"])
+@csrf.exempt
+def api_feature_privacy_controls():
+    """Manages student per-feature data usage controls (#826)."""
+    from utils.per_feature_privacy_controls import get_student_feature_controls, update_student_feature_controls
+    student_id = flask_session.get("user_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        category = payload.get("data_category", "")
+        feature = payload.get("feature_name", "")
+        enabled = payload.get("enabled", True)
+        res = update_student_feature_controls(
+            student_id=student_id,
+            data_category=category,
+            feature_name=feature,
+            enabled=enabled,
+        )
+        status_code = 200 if res["success"] else 400
+        return jsonify(res), status_code
+
+    res = get_student_feature_controls(student_id=student_id)
+    return jsonify(res), 200
