@@ -6004,6 +6004,21 @@ def api_get_qotd_archive():
     }), 200
 
 
+@analysis_bp.route("/api/analysis/extraction-quality", methods=["POST"])
+@csrf.exempt
+def api_check_extraction_quality():
+    """
+    Evaluates parsed text readability, symbol noise, and extraction quality (#798).
+    """
+    from utils.extraction_quality_indicator import assess_extraction_quality
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("text") or payload.get("extracted_text") or ""
+    filename = payload.get("filename", "")
+    result = assess_extraction_quality(extracted_text=text, filename=filename)
+    return jsonify(result), 200
+
+
+
 
 
 
