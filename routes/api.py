@@ -39,6 +39,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
 import config
+from db import migrations as migration_registry
 from utils.email_service import EmailNotificationService
 from .common import (
     WALKTHROUGH_STEPS_CATALOG,
