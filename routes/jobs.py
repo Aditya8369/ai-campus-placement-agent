@@ -1414,27 +1414,24 @@ def api_internships_saved_convert(saved_id):
 
 
 
-@jobs_bp.route("/api/assessment/soft-skills", methods=["POST", "GET"])
+@jobs_bp.route("/api/interview/questions/<question_id>/difficulty-feedback", methods=["POST", "GET"])
 @csrf.exempt
-def api_soft_skills_assessment():
-    """Evaluates student self-assessed soft skill scores and returns feedback (#806)."""
-    from utils.soft_skills_assessor import assess_soft_skills
-    payload = request.get_json(silent=True) or request.form.to_dict()
-    scores_raw = payload.get("scores", {})
-    if isinstance(scores_raw, str):
-        import json as _json
-        try:
-            scores_raw = _json.loads(scores_raw)
-        except Exception:
-            scores_raw = {}
-    student_name = payload.get("student_name", "")
-    result = assess_soft_skills(scores=scores_raw, student_name=student_name)
-    return jsonify(result), 200
+def api_question_difficulty_feedback(question_id: str):
+    """Submits or fetches difficulty calibration feedback for an interview question (#818)."""
+    from utils.question_difficulty_feedback import submit_difficulty_feedback, evaluate_question_calibration
+    student_id = flask_session.get("user_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        rating = payload.get("rating", "")
+        nominal = payload.get("nominal_difficulty", "Medium")
+        res = submit_difficulty_feedback(
+            question_id=question_id,
+            student_id=student_id,
+            rating=rating,
+            nominal_difficulty=nominal,
+        )
+        return jsonify(res), 200
 
-
-@jobs_bp.route("/api/assessment/soft-skills/categories", methods=["GET"])
-@csrf.exempt
-def api_soft_skills_categories():
-    """Returns the list of assessable soft skill categories (#806)."""
-    from utils.soft_skills_assessor import list_soft_skill_categories
-    return jsonify(list_soft_skill_categories()), 200
+    nominal = request.args.get("nominal_difficulty", "Medium")
+    res = evaluate_question_calibration(question_id=question_id, nominal_difficulty=nominal)
+    return jsonify(res), 200
