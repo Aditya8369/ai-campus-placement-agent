@@ -38,6 +38,7 @@ from flask import (
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
+from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
@@ -498,7 +499,6 @@ def analyze():
                 company_name=selected_company
             )
         except (AIAnalysisError, Exception) as aie:
-            from utils.gemini import format_ai_error_for_user
             friendly_err = format_ai_error_for_user(aie)
             logger.warning(f"AI failure in analysis workflow: {scrub_api_key(str(aie))}. Activating rule-based basic fallback.")
             from utils.basic_analysis_fallback import generate_basic_fallback_analysis
@@ -584,7 +584,6 @@ def analyze():
         return redirect(url_for("index"))
     except Exception as e:
         logger.error(f"Analysis workflow crashed: {scrub_api_key(str(e))}")
-    except Exception as e:
         if isinstance(e, HTTPException) and e.code == 413:
             max_mb = getattr(config, "MAX_UPLOAD_SIZE_MB", 5)
             msg = f"The uploaded file exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file."
