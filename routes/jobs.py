@@ -1412,3 +1412,41 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/drafts/save", methods=["POST"])
+@csrf.exempt
+def api_save_draft():
+    """Saves unsaved work / form draft (#810)."""
+    from utils.unsaved_work_recovery import save_unsaved_draft
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    form_type = payload.get("form_type", "general")
+    form_data = payload.get("form_data", {})
+    title = payload.get("title")
+    res = save_unsaved_draft(student_id=student_id, form_type=form_type, form_data=form_data, title=title)
+    return jsonify(res), 200
+
+
+@jobs_bp.route("/api/drafts/<form_type>", methods=["GET", "DELETE"])
+@csrf.exempt
+def api_get_or_delete_draft(form_type: str):
+    """Retrieves or discards an unsaved form draft (#810)."""
+    from utils.unsaved_work_recovery import get_unsaved_draft, discard_unsaved_draft
+    student_id = flask_session.get("user_id") or "default_student"
+    if request.method == "DELETE":
+        res = discard_unsaved_draft(student_id=student_id, form_type=form_type)
+        return jsonify(res), 200
+
+    res = get_unsaved_draft(student_id=student_id, form_type=form_type)
+    return jsonify(res), 200
+
+
+@jobs_bp.route("/api/drafts", methods=["GET"])
+@csrf.exempt
+def api_list_drafts():
+    """Lists all active unsaved drafts for the student (#810)."""
+    from utils.unsaved_work_recovery import list_unsaved_drafts
+    student_id = flask_session.get("user_id") or "default_student"
+    res = list_unsaved_drafts(student_id=student_id)
+    return jsonify(res), 200
