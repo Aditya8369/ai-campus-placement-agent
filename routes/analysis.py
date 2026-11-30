@@ -5968,7 +5968,7 @@ def api_get_analysis_skill_certifications(analysis_id):
     if not analysis_record:
         return jsonify({"success": False, "error": "Analysis not found"}), 404
 
-    results = analysis_record.get("results") or {}
+    results = analysis_record.get("result") or {}
     skill_gaps = results.get("skill_gap") or []
     missing_skills = []
     if isinstance(skill_gaps, list):
