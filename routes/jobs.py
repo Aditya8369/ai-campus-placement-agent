@@ -1430,31 +1430,25 @@ def api_search_saved_reports():
     return jsonify(res), status_code
 
 
-@jobs_bp.route("/api/privacy/receipts/generate", methods=["POST"])
+@jobs_bp.route("/api/privacy/feature-controls", methods=["GET", "POST"])
 @csrf.exempt
-def api_generate_consent_receipt():
-    """Generates an auditable, downloadable AI processing and consent receipt (#825)."""
-    from utils.consent_receipt_generator import generate_processing_receipt
+def api_feature_privacy_controls():
+    """Manages student per-feature data usage controls (#826)."""
+    from utils.per_feature_privacy_controls import get_student_feature_controls, update_student_feature_controls
     student_id = flask_session.get("user_id") or "default_student"
-    payload = request.get_json(silent=True) or request.form.to_dict()
-    action = payload.get("action_type", "placement_resume_analysis")
-    privacy = payload.get("privacy_options")
-    provider = payload.get("ai_provider", "Google Gemini")
-    model = payload.get("model_name", "gemini-1.5-flash")
-    files = payload.get("files_processed")
-    res = generate_processing_receipt(
-        student_id=student_id,
-        action_type=action,
-        privacy_options=privacy,
-        ai_provider=provider,
-        model_name=model,
-        files_processed=files,
-    )
-    return jsonify(result), 200
-
-
-
-
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        category = payload.get("data_category", "")
+        feature = payload.get("feature_name", "")
+        enabled = payload.get("enabled", True)
+        res = update_student_feature_controls(
+            student_id=student_id,
+            data_category=category,
+            feature_name=feature,
+            enabled=enabled,
+        )
+        status_code = 200 if res["success"] else 400
+        return jsonify(res), status_code
 
 @jobs_bp.route("/api/analysis/private-research", methods=["POST"])
 @csrf.exempt
