@@ -1441,3 +1441,16 @@ def api_explain_placement_drive_match():
 
 
 
+
+
+@jobs_bp.route("/api/reports/compare-archived", methods=["POST"])
+@csrf.exempt
+def api_compare_archived_reports():
+    """Compares two historical archived reports tracking ATS score deltas, skill gaps, and section diffs (#823)."""
+    from utils.archived_report_comparer import compare_archived_reports
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    older = payload.get("older_report")
+    newer = payload.get("newer_report")
+    res = compare_archived_reports(older_report=older, newer_report=newer)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
