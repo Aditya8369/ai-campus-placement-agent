@@ -1414,20 +1414,40 @@ def api_internships_saved_convert(saved_id):
 
 
 
-@jobs_bp.route("/api/applications/<application_id>/document-checklist", methods=["GET", "POST"])
+@jobs_bp.route("/api/interview/playback/<session_id>", methods=["GET", "POST"])
 @csrf.exempt
-def api_application_document_checklist(application_id: str):
-    """Returns the document checklist for a job application, with completion status (#803)."""
-    from utils.application_document_checklist import build_application_document_checklist
-    payload = request.get_json(silent=True) or request.args.to_dict()
-    completed_docs = payload.get("completed_doc_ids", [])
-    if isinstance(completed_docs, str):
-        completed_docs = [d.strip() for d in completed_docs.split(",") if d.strip()]
-    company = payload.get("company_name", "")
-    role = payload.get("role_title", "")
-    result = build_application_document_checklist(
-        completed_doc_ids=completed_docs,
-        company_name=company,
-        role_title=role,
-    )
-    return jsonify(result), 200
+def api_interview_playback(session_id: str):
+    """Registers or fetches mock interview audio playback session with timestamps and transcripts (#817)."""
+    from utils.interview_playback_service import register_playback_session, get_playback_session
+    student_id = flask_session.get("user_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        title = payload.get("title", "Voice Mock Interview")
+        audio_url = payload.get("audio_url")
+        duration = int(payload.get("duration_seconds", 180))
+        answers = payload.get("answers", [])
+        res = register_playback_session(
+            session_id=session_id,
+            student_id=student_id,
+            title=title,
+            audio_url=audio_url,
+            duration_seconds=duration,
+            answers=answers,
+        )
+        return jsonify(res), 200
+
+    res = get_playback_session(session_id=session_id)
+    status_code = 200 if res["success"] else 404
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/interview/playback/<session_id>/answers/<answer_id>/notes", methods=["POST"])
+@csrf.exempt
+def api_interview_playback_notes(session_id: str, answer_id: str):
+    """Adds or updates personal notes for an individual answer in a playback session (#817)."""
+    from utils.interview_playback_service import update_answer_personal_notes
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    notes = payload.get("notes", "")
+    res = update_answer_personal_notes(session_id=session_id, answer_id=answer_id, notes=notes)
+    status_code = 200 if res["success"] else 404
+    return jsonify(res), status_code
