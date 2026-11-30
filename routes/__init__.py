@@ -98,6 +98,7 @@ from .reports import reports_bp
 from .admin import admin_bp
 from .api import api_bp
 from .email_preview import email_preview_bp
+from .contributors import contributors_bp
 
 logger = logging.getLogger(__name__)
 
@@ -225,6 +226,7 @@ def create_app(config_override=None) -> Flask:
             "reset_password",
             "dev_email_preview_view",
             "privacy_policy",
+            "contributors_page",
             "healthz",
             "health",
             "api_health",
@@ -953,6 +955,7 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
+    app.register_blueprint(contributors_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):
