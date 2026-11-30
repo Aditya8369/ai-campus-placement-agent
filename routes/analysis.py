@@ -148,11 +148,7 @@ from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
 from utils.demo_mode import *
 from utils.role_skill_gap_service import *
-from utils.portfolio_project_service import (
-    suggest_portfolio_projects_for_skill,
-    generate_portfolio_project_recommendations,
-    enrich_skill_gaps_with_portfolio_projects,
-)
+from utils.placement_readiness_dashboard_service import PlacementReadinessDashboardService
 from utils.weak_topics_service import get_student_weak_topics, update_weak_topic_status
 from utils.ats_score_service import evaluate_resume_ats_score
 
