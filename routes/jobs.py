@@ -1415,3 +1415,31 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/interview/calibrate-difficulty", methods=["POST"])
+@csrf.exempt
+def api_interview_calibrate_difficulty():
+    """Calibrates difficulty of a single interview question (#807)."""
+    from utils.question_difficulty_calibrator import calibrate_question_difficulty
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    question = payload.get("question", "")
+    context = payload.get("context", "")
+    if not question:
+        return jsonify({"success": False, "error": "question is required"}), 400
+    result = calibrate_question_difficulty(question=question, context=context or None)
+    return jsonify(result), 200
+
+
+@jobs_bp.route("/api/interview/calibrate-difficulty/batch", methods=["POST"])
+@csrf.exempt
+def api_interview_calibrate_difficulty_batch():
+    """Calibrates difficulty of a batch of interview questions (#807)."""
+    from utils.question_difficulty_calibrator import calibrate_question_batch
+    payload = request.get_json(silent=True) or {}
+    questions = payload.get("questions", [])
+    context = payload.get("context", "")
+    if not questions:
+        return jsonify({"success": False, "error": "questions list is required"}), 400
+    result = calibrate_question_batch(questions=questions, context=context or None)
+    return jsonify(result), 200

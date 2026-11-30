@@ -5974,7 +5974,7 @@ def api_get_analysis_skill_certifications(analysis_id):
     if not analysis_record:
         return jsonify({"success": False, "error": "Analysis not found"}), 404
 
-    results = analysis_record.get("results") or {}
+    results = analysis_record.get("result") or {}
     skill_gaps = results.get("skill_gap") or []
     missing_skills = []
     if isinstance(skill_gaps, list):
@@ -6080,6 +6080,20 @@ def api_get_qotd_archive():
         "archive": archive,
         "count": len(archive)
     }), 200
+
+
+@analysis_bp.route("/api/analysis/section-completeness", methods=["POST"])
+@csrf.exempt
+def api_resume_section_completeness():
+    """
+    Evaluates resume section presence, structural balance, and missing sections (#799).
+    """
+    from utils.resume_section_completeness import evaluate_section_completeness
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    resume_text = payload.get("resume_text", "")
+    result = evaluate_section_completeness(resume_text)
+    return jsonify(result), 200
+
 
 
 

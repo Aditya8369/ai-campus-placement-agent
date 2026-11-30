@@ -38,7 +38,6 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
-from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
 from .common import (
@@ -265,24 +264,59 @@ def api_translations(locale=None):
 
 @api_bp.route("/api/migrations/status", methods=["GET"])
 def api_migrations_status():
-    """Return the current migration status for the configured database."""
-    migration_info = get_migration_status(db_path=config.DATABASE_PATH)
+    """Report the authoritative registry against the configured database (#951)."""
+    conn = get_db_connection()
+    try:
+        applied = set(migration_registry.get_applied_migrations(conn.cursor()))
+    finally:
+        conn.close()
+
+    history = [
+        {
+            "version": mig.version,
+            "description": mig.description,
+            "status": "applied" if mig.version in applied else "pending",
+        }
+        for mig in migration_registry.MIGRATIONS
+    ]
     return jsonify({
         "status": "success",
-        "database_path": config.DATABASE_PATH,
-        "migration_info": migration_info,
+        "source": "db/migrations.py",
+        "database_path": str(config.DATABASE_PATH),
+        "migration_info": {
+            "database_exists": os.path.exists(str(config.DATABASE_PATH)),
+            "applied_count": sum(1 for entry in history if entry["status"] == "applied"),
+            "pending_count": sum(1 for entry in history if entry["status"] == "pending"),
+            "migrations": history,
+        },
     })
 
 
 @api_bp.route("/api/migrations/run", methods=["POST"])
 def api_migrations_run():
-    """Execute all pending migrations against the configured database."""
+    """Apply pending migrations from the authoritative registry (#951)."""
     try:
-        result = run_database_migrations(db_path=config.DATABASE_PATH)
+        conn = get_db_connection()
+        try:
+            already_applied = set(migration_registry.get_applied_migrations(conn.cursor()))
+        finally:
+            conn.close()
+
+        pending_versions = [
+            mig.version
+            for mig in migration_registry.MIGRATIONS
+            if mig.version not in already_applied
+        ]
+        applied_now = migration_registry.run_migrations()
+
         return jsonify({
             "status": "success",
             "message": "Database migrations processed successfully.",
-            **result,
+            "source": "db/migrations.py",
+            "applied_count": applied_now,
+            "applied_versions": pending_versions,
+            "total_versions": len(migration_registry.MIGRATIONS),
+            "pending_count": 0,
         })
     except Exception as exc:
         logger.exception("Database migration run failed")
@@ -458,6 +492,29 @@ def api_request_size_diagnostics_endpoint():
         limit = 50
     summary = get_size_diagnostics_summary(limit=limit)
     return jsonify(summary), 200
+
+
+@api_bp.route("/api/admin/migrations/verify", methods=["GET"], endpoint="api_verify_migrations_legacy")
+@api_bp.route("/api/v1/admin/migrations/verify", methods=["GET"], endpoint="api_verify_migrations_v1")
+def api_verify_migrations_endpoint():
+    """
+    Deployment verification API checking database schema compatibility (#789).
+    Returns whether all required migrations are applied and warns of mismatches.
+    """
+    from utils.migration_verifier import verify_deployment_migrations
+    secret = request.args.get("secret") or request.headers.get("X-Admin-Secret")
+    is_admin = (
+        flask_session.get("user_role") in ["admin", "coordinator"]
+        or flask_session.get("is_admin") is True
+        or (secret and secret == config.ADMIN_SECRET_KEY)
+    )
+    if not is_admin:
+        return jsonify({"status": "error", "message": "Admin authorization required."}), 403
+
+    result = verify_deployment_migrations()
+    status_code = 200 if result["verified"] else 409
+    return jsonify(result), status_code
+
 
 
 
