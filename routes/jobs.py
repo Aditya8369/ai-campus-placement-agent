@@ -1412,3 +1412,24 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/access/explain", methods=["GET", "POST"])
+@csrf.exempt
+def api_explain_access():
+    """Provides plain-English explanations and next steps when access is restricted (#809)."""
+    from utils.access_denial_explainer import explain_access_denial
+    payload = request.get_json(silent=True) or request.args.to_dict()
+    reason_code = payload.get("reason_code", "login_required")
+    feature_name = payload.get("feature_name", "Requested Page")
+    user_state = {
+        "is_authenticated": bool(flask_session.get("user_id")),
+        "email_verified": flask_session.get("email_verified", False),
+        "has_consent": flask_session.get("has_consent", False),
+    }
+    result = explain_access_denial(
+        reason_code=reason_code,
+        feature_name=feature_name,
+        current_user_state=user_state,
+    )
+    return jsonify(result), 200
