@@ -1224,3 +1224,44 @@ def api_admin_process_inactive_accounts():
     return jsonify({"success": True, "result": result}), 200
 
 
+@admin_bp.route("/admin/backups/verification", methods=["GET"])
+def admin_backup_verification_view():
+    """Renders the database backup verification dashboard for administrators (#792)."""
+    if not _check_admin_access():
+        flash("Administrator privileges required.", "danger")
+        return redirect(url_for("auth.login"))
+
+    from utils.backup_verification_dashboard import get_backup_verification_summary
+    summary = get_backup_verification_summary()
+    return render_template("admin_backup_verification.html", summary=summary)
+
+
+
+@admin_bp.route("/api/admin/backups/verification", methods=["GET"])
+def api_admin_backup_verification_summary():
+    """Returns backup verification metrics, file statuses, and staleness in JSON (#792)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+
+    from utils.backup_verification_dashboard import get_backup_verification_summary
+    summary = get_backup_verification_summary()
+    return jsonify(summary), 200
+
+
+@admin_bp.route("/api/admin/backups/verify-single", methods=["GET"])
+def api_admin_verify_single_backup():
+    """Performs deep on-demand integrity verification for a single backup file (#792)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+
+    filename = request.args.get("filename", "")
+    if not filename:
+        return jsonify({"success": False, "error": "filename parameter is required"}), 400
+
+    from utils.backup_verification_dashboard import verify_specific_backup
+    result = verify_specific_backup(filename)
+    status_code = 200 if result.get("success") else 404
+    return jsonify(result), status_code
+
+
+
