@@ -1412,3 +1412,39 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/projects/convert-to-resume", methods=["POST"])
+@csrf.exempt
+def api_convert_project_to_resume():
+    """Converts raw project details into reviewed resume achievement bullets (#819)."""
+    from utils.project_resume_converter import convert_project_to_resume_bullets
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    title = payload.get("project_title", "")
+    desc = payload.get("raw_description", "")
+    tech = payload.get("tech_stack", [])
+    metrics = payload.get("metrics")
+    role = payload.get("role")
+    res = convert_project_to_resume_bullets(
+        project_title=title,
+        raw_description=desc,
+        tech_stack=tech,
+        metrics=metrics,
+        role=role,
+    )
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/projects/convert-to-resume/approve", methods=["POST"])
+@csrf.exempt
+def api_approve_project_bullet():
+    """Approves and optionally refines a converted project bullet point (#819)."""
+    from utils.project_resume_converter import approve_project_resume_bullet
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    bullets = payload.get("bullets", [])
+    bullet_id = payload.get("bullet_id", "")
+    custom_text = payload.get("customized_text")
+    res = approve_project_resume_bullet(bullets=bullets, bullet_id=bullet_id, customized_text=custom_text)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
