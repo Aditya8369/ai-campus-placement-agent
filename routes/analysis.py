@@ -6004,6 +6004,30 @@ def api_get_qotd_archive():
     }), 200
 
 
+@analysis_bp.route("/api/career/graduation-timeline", methods=["POST", "GET"])
+@csrf.exempt
+def api_graduation_timeline():
+    """
+    Computes personalized semester milestones based on graduation year (#801).
+    """
+    from utils.graduation_timeline_service import calculate_graduation_timeline
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+    else:
+        payload = request.args.to_dict()
+
+    grad_year = int(payload.get("graduation_year", datetime.now().year + 1))
+    target_role = payload.get("target_role", "Software Development Engineer")
+
+
+    result = calculate_graduation_timeline(
+        graduation_year=grad_year,
+        target_role=target_role,
+    )
+    return jsonify(result), 200
+
+
+
 
 
 
