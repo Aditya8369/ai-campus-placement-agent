@@ -513,6 +513,20 @@ def create_app(config_override=None) -> Flask:
             "is_feature_enabled": _check_flag,
         }
 
+    @app.context_processor
+    def inject_announcements():
+        """
+        Injects active announcements into all Jinja templates (#924).
+        """
+        try:
+            from utils.announcement_service import get_active_announcements_for_request
+            announcements = get_active_announcements_for_request()
+        except Exception:
+            announcements = []
+        return {
+            "active_announcements": announcements,
+        }
+
     @app.url_defaults
     def add_static_version(endpoint, values):
         """Append deterministic content hash query string (?v=...) to static asset URLs (#857)."""

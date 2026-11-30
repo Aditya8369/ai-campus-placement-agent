@@ -918,6 +918,55 @@ def _migration_018_peer_accountability_groups(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_progress_student ON peer_group_member_progress (student_id)")
 
 
+def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
+    """Create announcements, user dismissals, and audit log tables (#924)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcements (
+            id TEXT PRIMARY KEY,
+            text TEXT NOT NULL,
+            severity TEXT NOT NULL DEFAULT 'info',
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            link_url TEXT,
+            link_label TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_by TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcements_window ON announcements (is_active, start_time, end_time)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements (created_at DESC)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_dismissals (
+            id TEXT PRIMARY KEY,
+            announcement_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            dismissed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(announcement_id, user_id),
+            FOREIGN KEY (announcement_id) REFERENCES announcements(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_dismissals_user ON announcement_dismissals (user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_dismissals_announcement ON announcement_dismissals (announcement_id)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_audit_logs (
+            id TEXT PRIMARY KEY,
+            announcement_id TEXT NOT NULL,
+            admin_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            details TEXT,
+            ip_address TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_ann ON announcement_audit_logs (announcement_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_admin ON announcement_audit_logs (admin_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -937,6 +986,7 @@ MIGRATIONS: List[Migration] = [
     Migration("016_faculty_interventions", "Create faculty intervention tables", _migration_016_faculty_interventions),
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
+    Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
 ]
 
 

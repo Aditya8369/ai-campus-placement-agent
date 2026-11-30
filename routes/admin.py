@@ -1248,4 +1248,188 @@ def api_admin_verify_single_backup():
     return jsonify(result), status_code
 
 
+# =====================================================================
+# Urgent Announcements Management (#924)
+# =====================================================================
+
+@admin_bp.route("/admin/announcements", methods=["GET"])
+def admin_announcements_view():
+    """
+    Renders administrative portal to create and manage campus urgent announcements (#924).
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import list_all_announcements, get_announcement_audit_logs
+
+    announcements = list_all_announcements(include_inactive=True)
+    audit_logs = get_announcement_audit_logs(limit=30)
+
+    return render_template(
+        "admin_announcements.html",
+        announcements=announcements,
+        audit_logs=audit_logs,
+        total_count=len(announcements),
+        active_count=sum(1 for a in announcements if a.get("is_active")),
+    )
+
+
+@admin_bp.route("/api/admin/announcements", methods=["GET"])
+def api_admin_list_announcements():
+    """Retrieves all announcements for admin management (#924)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import list_all_announcements
+    announcements = list_all_announcements(include_inactive=True)
+    return jsonify({"success": True, "announcements": announcements}), 200
+
+
+@admin_bp.route("/api/admin/announcements", methods=["POST"])
+def api_admin_create_announcement():
+    """Creates a new scheduled announcement (#924)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import create_announcement
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("text", "")
+    severity = payload.get("severity", "info")
+    start_time = payload.get("start_time")
+    end_time = payload.get("end_time")
+    link_url = payload.get("link_url")
+    link_label = payload.get("link_label")
+    is_active = payload.get("is_active", True)
+    if isinstance(is_active, str):
+        is_active = is_active.lower() in ("true", "1", "yes", "on")
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+
+    try:
+        announcement = create_announcement(
+            admin_id=admin_id,
+            text=text,
+            severity=severity,
+            start_time=start_time,
+            end_time=end_time,
+            link_url=link_url,
+            link_label=link_label,
+            is_active=is_active,
+            ip_address=client_ip,
+        )
+        return jsonify({"success": True, "announcement": announcement}), 201
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Failed to create announcement")
+        return jsonify({"success": False, "error": "Internal server error creating announcement."}), 500
+
+
+@admin_bp.route("/api/admin/announcements/<announcement_id>", methods=["PUT", "POST"])
+@admin_bp.route("/api/admin/announcements/<announcement_id>/update", methods=["POST"])
+def api_admin_update_announcement(announcement_id: str):
+    """Updates an existing announcement (#924)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import update_announcement
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("text")
+    severity = payload.get("severity")
+    start_time = payload.get("start_time")
+    end_time = payload.get("end_time")
+    link_url = payload.get("link_url")
+    link_label = payload.get("link_label")
+    is_active = payload.get("is_active")
+    if is_active is not None and isinstance(is_active, str):
+        is_active = is_active.lower() in ("true", "1", "yes", "on")
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+
+    try:
+        updated = update_announcement(
+            admin_id=admin_id,
+            announcement_id=announcement_id,
+            text=text,
+            severity=severity,
+            start_time=start_time,
+            end_time=end_time,
+            link_url=link_url,
+            link_label=link_label,
+            is_active=is_active,
+            ip_address=client_ip,
+        )
+        if not updated:
+            return jsonify({"success": False, "error": "Announcement not found."}), 404
+        return jsonify({"success": True, "announcement": updated}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Failed to update announcement")
+        return jsonify({"success": False, "error": "Internal server error updating announcement."}), 500
+
+
+@admin_bp.route("/api/admin/announcements/<announcement_id>", methods=["DELETE"])
+@admin_bp.route("/api/admin/announcements/<announcement_id>/delete", methods=["POST"])
+def api_admin_delete_announcement(announcement_id: str):
+    """Deletes an announcement (#924)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import delete_announcement
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+
+    deleted = delete_announcement(
+        admin_id=admin_id,
+        announcement_id=announcement_id,
+        ip_address=client_ip,
+    )
+    if not deleted:
+        return jsonify({"success": False, "error": "Announcement not found."}), 404
+    return jsonify({"success": True, "message": "Announcement deleted successfully."}), 200
+
+
+@admin_bp.route("/api/admin/announcements/audit-logs", methods=["GET"])
+def api_admin_announcements_audit_logs():
+    """Retrieves announcement audit logs (#924)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import get_announcement_audit_logs
+
+    limit = request.args.get("limit", 50, type=int)
+    announcement_id = request.args.get("announcement_id")
+    logs = get_announcement_audit_logs(limit=limit, announcement_id=announcement_id)
+    return jsonify({"success": True, "audit_logs": logs}), 200
+
+
+@admin_bp.route("/api/announcements/active", methods=["GET"])
+def api_get_active_announcements():
+    """Public endpoint to fetch active, scheduled, non-dismissed announcements (#924)."""
+    from utils.announcement_service import get_active_announcements_for_request
+    announcements = get_active_announcements_for_request()
+    return jsonify({"success": True, "announcements": announcements}), 200
+
+
+@admin_bp.route("/api/announcements/<announcement_id>/dismiss", methods=["POST"])
+def api_dismiss_announcement(announcement_id: str):
+    """Records announcement dismissal for the current user and/or session (#924)."""
+    from utils.announcement_service import dismiss_announcement
+
+    user_id = flask_session.get("user_id") or flask_session.get("user", {}).get("id")
+    dismiss_announcement(
+        announcement_id=announcement_id,
+        user_id=str(user_id) if user_id else None,
+        session=flask_session,
+    )
+    return jsonify({"success": True, "message": "Announcement dismissed."}), 200
+
+
+
 
