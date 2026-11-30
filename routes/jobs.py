@@ -1414,18 +1414,38 @@ def api_internships_saved_convert(saved_id):
 
 
 
-@jobs_bp.route("/api/company/<company_name>/prep-guide", methods=["GET"])
+@jobs_bp.route("/api/interview/mistakes", methods=["POST", "GET"])
 @csrf.exempt
-def api_company_prep_guide(company_name: str):
-    """Returns a company-specific preparation guide for campus placements (#804)."""
-    from utils.company_prep_guide import get_company_prep_guide
-    result = get_company_prep_guide(company_name)
-    return jsonify(result), 200
+def api_interview_mistakes():
+    """Logs or retrieves technical interview mistakes and pattern insights (#816)."""
+    from utils.interview_mistake_journal import log_interview_mistake, get_mistake_patterns_and_revision
+    student_id = flask_session.get("user_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        problem = payload.get("problem_title", "")
+        category = payload.get("category", "logic_error")
+        notes = payload.get("notes", "")
+        company = payload.get("company")
+        correct = payload.get("correct_approach")
+        res = log_interview_mistake(
+            student_id=student_id,
+            problem_title=problem,
+            category=category,
+            notes=notes,
+            company=company,
+            correct_approach=correct,
+        )
+        return jsonify(res), 200
+
+    res = get_mistake_patterns_and_revision(student_id=student_id)
+    return jsonify(res), 200
 
 
-@jobs_bp.route("/api/company/prep-guide/supported", methods=["GET"])
+@jobs_bp.route("/api/interview/mistakes/<mistake_id>/revise", methods=["POST"])
 @csrf.exempt
-def api_company_prep_guide_list():
-    """Returns the list of companies with dedicated preparation guides (#804)."""
-    from utils.company_prep_guide import list_supported_companies
-    return jsonify(list_supported_companies()), 200
+def api_mark_mistake_revised(mistake_id: str):
+    """Marks an interview mistake as revised (#816)."""
+    from utils.interview_mistake_journal import mark_mistake_revised
+    student_id = flask_session.get("user_id") or "default_student"
+    res = mark_mistake_revised(student_id=student_id, mistake_id=mistake_id)
+    return jsonify(res), 200
