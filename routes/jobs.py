@@ -1503,3 +1503,25 @@ def api_restore_trash():
         res = cancel_all_pending_deletions(student_id=student_id)
     status_code = 200 if res["success"] else 400
     return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/charts/accessible-data", methods=["POST"])
+@csrf.exempt
+def api_accessible_chart_data():
+    """Generates accessible text tables and downloadable CSV data for visual charts (#829)."""
+    from utils.accessible_chart_downloader import convert_chart_to_accessible_formats
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    c_id = payload.get("chart_id", "chart_default")
+    title = payload.get("chart_title", "Chart Data")
+    headers = payload.get("headers", ["Category", "Value"])
+    rows = payload.get("rows", [])
+    desc = payload.get("description")
+    res = convert_chart_to_accessible_formats(
+        chart_id=c_id,
+        chart_title=title,
+        headers=headers,
+        rows=rows,
+        description=desc,
+    )
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
