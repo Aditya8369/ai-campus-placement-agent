@@ -578,7 +578,28 @@ def job_applications_tracker():
         if resume_snapshot:
             job_description = resume_snapshot["job_description"]
 
-        app_id = f"app-{uuid.uuid4().hex[:12]}"
+        # Changes queued offline name their owner and carry an id so a replay cannot duplicate (#933).
+        queued_for = payload.get("queued_for")
+        if queued_for and queued_for != student_id:
+            return jsonify({
+                "success": False,
+                "error": "This change was queued under a different account."
+            }), 409
+        client_request_id = str(payload.get("client_request_id") or "")
+        if re.fullmatch(r"[A-Za-z0-9-]{8,64}", client_request_id):
+            digest = hashlib.sha256(f"{student_id}:{client_request_id}".encode()).hexdigest()
+            app_id = f"app-{digest[:24]}"
+            saved = get_job_application_by_id(app_id, student_id)
+            if saved and is_api_request:
+                return jsonify({
+                    "success": True,
+                    "duplicate": True,
+                    "app_id": app_id,
+                    "application": saved
+                }), 200
+        else:
+            app_id = f"app-{uuid.uuid4().hex[:12]}"
+
         save_job_application(
             app_id=app_id,
             student_id=student_id,

@@ -237,6 +237,15 @@
       {% endif %}
     </section>
 
+    <!-- Changes waiting to be sent (#933) -->
+    <section id="offlineQueuePanel" class="card border-warning rounded-4 p-3 mb-4 d-none" data-student-id="{{ student_id }}" aria-labelledby="offlineQueueTitle">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 class="h6 fw-bold mb-0" id="offlineQueueTitle">Changes not yet saved to your account</h2>
+        <button type="button" class="btn btn-sm btn-warning d-none" id="btnRetryQueue">Retry failed changes</button>
+      </div>
+      <ul class="list-group list-group-flush" id="offlineQueueList" aria-live="polite"></ul>
+    </section>
+
     <!-- Advanced Search & Multi-Parameter Filter Toolbar -->
     <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
       <form method="GET" action="/applications" class="row g-3 align-items-end" id="filterForm">
@@ -944,6 +953,7 @@
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/tracker_offline.js') }}"></script>
   
   <!-- Job Application Tracker Client Logic -->
   <script>
@@ -1131,6 +1141,11 @@
           }
         } catch (err) {
           console.error("Status update error:", err);
+          if (window.trackerOffline && (!navigator.onLine || err instanceof TypeError)) {
+            window.trackerOffline.queue("status", { status: newStatus }, appId);
+            showFeedback("You are offline. The change will be sent when the connection returns.");
+            return;
+          }
           showFeedback("Network error while updating status", false);
         }
       }
@@ -1362,6 +1377,12 @@
             }
           } catch (err) {
             console.error("Save error:", err);
+            if (window.trackerOffline && (!navigator.onLine || err instanceof TypeError)) {
+              const { student_id, ...changes } = payload;
+              window.trackerOffline.queue("update", changes, appId);
+              showFeedback("You are offline. The change will be sent when the connection returns.");
+              return;
+            }
             showFeedback("Network error saving changes.", false);
           }
         };
