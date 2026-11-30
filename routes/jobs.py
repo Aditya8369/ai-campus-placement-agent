@@ -41,43 +41,48 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
+from utils.database import (
+    clear_recently_viewed_jobs,
+    get_recently_viewed_jobs,
+    get_student_top_skill_gaps_for_company,
+    record_viewed_job,
+    remove_recently_viewed_job,
+)
+from utils.company_profile_manager import (
+    approve_company_suggestion,
+    archive_company_profile,
+    create_company_profile,
+    create_company_suggestion,
+    enrich_company_hiring_guide,
+    get_company_profile_by_id,
+    get_company_suggestion_by_id,
+    get_distinct_hiring_tiers,
+    get_distinct_industries,
+    get_distinct_tech_stacks,
+    get_suggestion_stats,
+    list_company_profiles,
+    list_company_suggestions,
+    reject_company_suggestion,
+    seed_default_company_profiles,
+    update_company_profile,
+)
+from utils.report_generator import generate_company_cheat_sheet_pdf
+from .common import (
+    _is_student_authorized,
+    get_analysis,
+    github_analyzer_agent,
+    internship_agent,
+    linkedin_agent,
+)
 from utils.interview_faq_service import get_frequently_asked_questions
-from utils.progress_tracker import *
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -105,7 +110,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -113,7 +117,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -1410,5 +1413,31 @@ def api_internships_saved_convert(saved_id):
     except Exception as e:
         logger.error(f"Error converting internship to application: {e}")
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
+
+
+@jobs_bp.route("/api/placement-drives/explain-match", methods=["POST"])
+@csrf.exempt
+def api_explain_placement_drive_match():
+    """
+    Evaluates candidate eligibility and skill fit for a placement drive (#802).
+    """
+    from utils.drive_matching_explanation import explain_drive_match
+    payload = request.get_json(silent=True) or request.form.to_dict()
+
+
+    candidate_profile = payload.get("candidate_profile") or {}
+    drive_criteria = payload.get("drive_criteria") or {}
+
+    # Default to session user if profile not fully provided
+    student_id = flask_session.get("user_id") or "default_student"
+    if not candidate_profile.get("student_id"):
+        candidate_profile["student_id"] = student_id
+
+    result = explain_drive_match(
+        candidate_profile=candidate_profile,
+        drive_criteria=drive_criteria,
+    )
+    return jsonify(result), 200
+
 
 

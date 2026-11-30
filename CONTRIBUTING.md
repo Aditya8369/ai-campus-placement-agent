@@ -47,10 +47,15 @@ Before submitting code changes or exploring new features, contributors are stron
 1. Install dependencies (including testing and linting tools):
    ```bash
    pip install -r requirements.txt
-   pip install flake8 black isort pytest pytest-cov
+   pip install flake8 black isort pytest pytest-cov pre-commit ruff
    ```
 
-2. Set up environment variables:
+2. Set up pre-commit hooks:
+   ```bash
+   pre-commit install
+   ```
+
+3. Set up environment variables:
    - Copy `.env.example` (if available) or create a `.env` file
    - Add your Gemini API key:
      ```
@@ -168,6 +173,68 @@ For NSoC Project Kernel consideration, the project maintainer is responsible for
 - **Comments**: Add docstrings to functions and classes
 - **Variable naming**: Use descriptive, meaningful names
 - **Error handling**: Include proper error handling and logging
+
+### Code Formatting, Linting & Pre-Commit Hooks
+
+We enforce consistent code formatting and quality standards across the entire codebase using **Black**, **isort**, and **Flake8** (with optional **Ruff** support).
+
+#### 1. Setting Up Pre-Commit Hooks
+Pre-commit hooks automatically format and lint staged files before they are committed, preventing style violations and broken builds:
+```bash
+# Install pre-commit tool and dependencies
+pip install pre-commit black isort flake8
+
+# Install the git hook scripts into your local repository (.git/hooks/)
+pre-commit install
+```
+
+Once installed, `pre-commit` will automatically run on every `git commit`. If any file is reformatted or fails linting, the commit will pause, allowing you to review the changes, re-stage them (`git add .`), and commit again.
+
+#### 2. Running Pre-Commit Manually
+You can verify and format all files across the repository at any time:
+```bash
+# Run all pre-commit hooks across all files
+pre-commit run --all-files
+
+# Run only a specific hook on all files
+pre-commit run black --all-files
+pre-commit run isort --all-files
+pre-commit run flake8 --all-files
+```
+
+#### 3. Running Code Formatter (Black & isort)
+To format code directly:
+```bash
+# Auto-format all Python files using Black (line length: 100)
+black .
+# or using python module:
+python -m black .
+
+# Auto-sort and organize imports using isort
+isort .
+# or using python module:
+python -m isort .
+
+# Verify formatting without modifying files (matching CI check)
+black --check .
+isort --check-only .
+```
+
+#### 4. Running Linters (Flake8 & Ruff)
+To check for syntax errors, style issues, and cyclomatic complexity:
+```bash
+# Run Flake8 across the repository (configured via .flake8)
+flake8 .
+# or using python module:
+python -m flake8 .
+
+# Check for critical syntax errors and undefined names
+flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+
+# Optional: Ultra-fast linting and automatic fixes with Ruff
+ruff check .
+ruff check --fix .
+```
 
 ### Subresource Integrity (SRI) for Frontend Libraries (#648)
 

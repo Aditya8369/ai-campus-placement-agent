@@ -920,16 +920,32 @@
                       <span class="rate-limit-label">{{ _t('rate_limit_evaluations_left', 'evaluations left this hour') }}</span>
                     </span>
                   </div>
+                  {% if interview_quota.daily_limit is defined %}
+                  <div id="interviewDailyQuotaIndicator" class="small text-muted d-flex align-items-center gap-1"
+                       data-daily-limit="{{ interview_quota.daily_limit }}"
+                       data-daily-remaining="{{ interview_quota.daily_remaining }}"
+                       data-daily-used="{{ interview_quota.daily_used }}"
+                       title="Daily AI quota resets at midnight">
+                    <i class="fa-solid fa-calendar-day text-info"></i>
+                    <span>Daily: <strong class="text-dark">{{ interview_quota.daily_remaining }}</strong> / {{ interview_quota.daily_limit }}</span>
+                  </div>
+                  {% endif %}
                   <small id="wordCountBadge" class="text-secondary fw-semibold">0 words</small>
                 </div>
               </div>
 
-              <div id="interviewRateLimitNotice" class="alert alert-warning border-warning-subtle rounded-3 mt-2 py-2 px-3 small {% if interview_quota.remaining > 0 %}d-none{% endif %}" role="alert" aria-live="polite">
+              {% set is_interview_daily_exhausted = (interview_quota.daily_remaining is defined and interview_quota.daily_remaining <= 0) %}
+              <div id="interviewRateLimitNotice" class="alert alert-warning border-warning-subtle rounded-3 mt-2 py-2 px-3 small {% if interview_quota.remaining > 0 and not is_interview_daily_exhausted %}d-none{% endif %}" role="alert" aria-live="polite">
                 <div class="d-flex align-items-center gap-2">
                   <i class="fa-solid fa-hourglass-half text-warning fs-5"></i>
                   <div>
+                    {% if is_interview_daily_exhausted %}
+                    <span id="interviewRateLimitMessage" class="fw-medium">Daily answer scoring limit reached.</span>
+                    <span class="fw-bold ms-1">Resets at midnight (in {{ (interview_quota.daily_reset_seconds // 3600) }}h {{ ((interview_quota.daily_reset_seconds % 3600) // 60) }}m)</span>
+                    {% else %}
                     <span id="interviewRateLimitMessage" class="fw-medium">Rate limit reached.</span>
                     <span id="interviewCountdownWrapper" class="fw-bold ms-1">You can try again in <span id="interviewCountdownTimer">{% if interview_quota.reset_seconds > 0 %}{{ (interview_quota.reset_seconds // 60) }}:{{ "%02d"|format(interview_quota.reset_seconds % 60) }}{% else %}0:00{% endif %}</span></span>
+                    {% endif %}
                   </div>
                 </div>
               </div>

@@ -239,6 +239,15 @@ TIMEZONE = DISPLAY_TIMEZONE
 # Truncates IPv4 to /24 and IPv6 to /48 in logs and security activity history
 ANONYMIZE_IPS = os.getenv("ANONYMIZE_IPS", "true").lower() in ("true", "1", "yes")
 
+# Daily User AI Quota & Operations Limits (#923)
+# Configurable daily limits for expensive AI operations (analysis, interview evaluation, summaries)
+DAILY_LIMIT_ANALYSIS = int(os.getenv("DAILY_LIMIT_ANALYSIS", "10"))
+DAILY_LIMIT_INTERVIEW_EVAL = int(os.getenv("DAILY_LIMIT_INTERVIEW_EVAL", "30"))
+DAILY_LIMIT_SUMMARY = int(os.getenv("DAILY_LIMIT_SUMMARY", "20"))
+DAILY_LIMIT_DEFAULT = int(os.getenv("DAILY_LIMIT_DEFAULT", "50"))
+DAILY_LIMIT_ENABLED = os.getenv("DAILY_LIMIT_ENABLED", "true").lower() in ("true", "1", "yes")
+
+
 
 # HTTP Response Compression and Static Asset Caching (#857)
 RESPONSE_COMPRESSION_ENABLED = os.getenv("RESPONSE_COMPRESSION_ENABLED", "true").lower() in ("true", "1", "yes")
