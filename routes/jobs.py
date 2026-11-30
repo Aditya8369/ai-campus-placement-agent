@@ -1450,4 +1450,21 @@ def api_generate_consent_receipt():
         model_name=model,
         files_processed=files,
     )
-    return jsonify(res), 200
+    return jsonify(result), 200
+
+
+
+
+
+@jobs_bp.route("/api/analysis/private-research", methods=["POST"])
+@csrf.exempt
+def api_private_research_analysis():
+    """Processes resume in private research mode with zero text retention and transparency disclosure (#824)."""
+    from utils.private_research_mode import process_private_resume_analysis
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("resume_text", "")
+    role = payload.get("target_role", "Software Engineer")
+    pii = payload.get("enable_pii_redaction", True)
+    res = process_private_resume_analysis(resume_text=text, target_role=role, enable_pii_redaction=pii)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
