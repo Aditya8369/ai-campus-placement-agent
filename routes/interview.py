@@ -41,49 +41,94 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
+from utils.database import (
+    check_voting_rate_limit,
+    create_interview_session,
+    create_preparation_note,
+    delete_preparation_note,
+    get_interview_bookmark_by_id,
+    get_interview_bookmark_practice_stats,
+    get_interview_bookmarks,
+    get_interview_experiences,
+    get_interview_session,
+    get_note_category_counts,
+    get_preparation_note_by_id,
+    get_preparation_notes,
+    get_student_aptitude_attempts,
+    get_student_gd_attempts,
+    get_student_interview_performance_analytics,
+    get_student_weak_aptitude_topics,
+    get_user_helpful_votes,
+    is_interview_bookmarked,
+    record_preparation_activity,
+    remove_interview_bookmark,
+    report_interview_experience,
+    reset_interview_bookmarks_practice,
+    save_interview_bookmark,
+    save_interview_experience,
+    toggle_helpful_vote,
+    transaction,
+    update_interview_bookmark_practice,
+    update_interview_session,
+    update_preparation_note,
+)
+from utils.aptitude_service import (
+    generate_aptitude_test_set,
+    get_available_topics,
+    get_student_aptitude_summary,
+    record_and_evaluate_aptitude_test,
+)
+from utils.group_discussion_service import (
+    MIN_WORD_COUNT,
+    RECOMMENDED_MAX_WORDS,
+    RECOMMENDED_MIN_WORDS,
+    VALID_CATEGORIES,
+    VALID_CONTRIBUTION_TYPES,
+    get_random_topic,
+    get_topic_by_id,
+    get_topics_by_category,
+    load_gd_topics,
+    record_and_evaluate_gd_attempt,
+)
+from utils.topic_practice_service import (
+    evaluate_topic_answer,
+    generate_topic_interview_question,
+    get_supported_topics,
+    record_practice_session,
+)
+from utils.experience_search_service import (
+    get_interview_filter_facets,
+    search_and_filter_interview_experiences,
+)
+from utils.deadline_reminders import get_email_notification_preferences
+from .common import (
+    APTITUDE_CATEGORIES,
+    NOTE_CATEGORIES,
+    _get_current_student_id,
+    _is_student_authorized,
+    email_service,
+    get_analysis,
+    get_db_connection,
+    live_interview_agent,
+    project_deep_dive_agent,
+    self_introduction_agent,
+    star_evaluation_agent,
+)
 from db.interviews import (
     record_bookmark_score,
     MAX_BOOKMARKS_PER_STUDENT,
     GOOD_SCORE_THRESHOLD,
     MASTERY_GOOD_SCORE_COUNT,
 )
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
 from utils.interview_faq_service import get_frequently_asked_questions
-from utils.progress_tracker import *
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -111,7 +156,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.behavioural_story_service import (
     behavioural_story_service,
     CORE_COMPETENCY_TAGS,
@@ -123,7 +167,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -1636,6 +1679,16 @@ def api_practice_self_intro(analysis_id: str):
         }), 500
 
 
+from services.preparation_notes_service import (
+    list_preparation_notes,
+    get_preparation_note,
+    get_note_categories_summary,
+    create_preparation_note_service,
+    update_preparation_note_service,
+    delete_preparation_note_service,
+)
+
+
 @interview_bp.route("/notes", methods=["GET", "POST"])
 def interview_notes_view():
     """
@@ -1678,7 +1731,7 @@ def interview_notes_view():
             return redirect(url_for("interview_notes_view", student_id=student_id))
 
         try:
-            created_note = create_preparation_note(
+            created_note = create_preparation_note_service(
                 student_id=student_id,
                 title=title,
                 description=description,
@@ -1706,12 +1759,12 @@ def interview_notes_view():
     category_filter = request.args.get("category", "All").strip()
     search_query = request.args.get("search", "").strip()
 
-    notes = get_preparation_notes(
+    notes = list_preparation_notes(
         student_id=student_id,
         category_filter=category_filter,
         search_query=search_query
     )
-    category_counts = get_note_category_counts(student_id)
+    category_counts = get_note_categories_summary(student_id)
 
     if is_api_request:
         return jsonify({
@@ -1762,7 +1815,7 @@ def api_note_operations(note_id: str):
     ).strip()
 
     if request.method == "GET":
-        note = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+        note = get_preparation_note(note_id=note_id, student_id=student_id)
         if not note:
             return jsonify({
                 "success": False,
@@ -1775,7 +1828,7 @@ def api_note_operations(note_id: str):
 
     if request.method in ["PUT", "POST"]:
         payload = request.get_json(silent=True) or request.form
-        existing = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+        existing = get_preparation_note(note_id=note_id, student_id=student_id)
         if not existing:
             return jsonify({
                 "success": False,
@@ -1792,7 +1845,7 @@ def api_note_operations(note_id: str):
                 "error": "Title and description are required."
             }), 400
 
-        updated = update_preparation_note(
+        updated = update_preparation_note_service(
             note_id=note_id,
             student_id=student_id,
             title=title,
@@ -1800,7 +1853,7 @@ def api_note_operations(note_id: str):
             category=category
         )
         if updated:
-            refreshed = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+            refreshed = get_preparation_note(note_id=note_id, student_id=student_id)
             return jsonify({
                 "success": True,
                 "message": "Preparation note updated successfully.",
@@ -1812,7 +1865,7 @@ def api_note_operations(note_id: str):
         }), 500
 
     if request.method == "DELETE":
-        deleted = delete_preparation_note(note_id=note_id, student_id=student_id)
+        deleted = delete_preparation_note_service(note_id=note_id, student_id=student_id)
         if deleted:
             return jsonify({
                 "success": True,
@@ -2877,11 +2930,15 @@ def aptitude_view():
 @interview_bp.route("/api/aptitude/start", methods=["POST"])
 def api_aptitude_start():
     """
-    Starts a timed aptitude practice set (#426).
+    Starts a timed aptitude and coding practice set (#426).
+    Supports filtering by topic choices (Quantitative, Logical, Verbal, Data Structures)
+    and difficulty levels (Easy, Medium, Hard, All).
     Sanitizes questions by omitting answers and explanations from the student payload.
     """
     payload = request.get_json(silent=True) or request.form.to_dict()
     category = payload.get("category", "all")
+    difficulty = payload.get("difficulty", "all")
+    topic = payload.get("topic")
     num_questions = int(payload.get("num_questions", 10))
     time_limit = payload.get("time_limit_seconds")
     time_limit_seconds = int(time_limit) if time_limit is not None else None
@@ -2889,8 +2946,10 @@ def api_aptitude_start():
     try:
         test_data = generate_aptitude_test_set(
             category=category,
-            num_questions=max(3, min(30, num_questions)),
-            time_limit_seconds=time_limit_seconds
+            num_questions=max(1, min(30, num_questions)),
+            time_limit_seconds=time_limit_seconds,
+            difficulty=difficulty,
+            topic=topic
         )
         return jsonify({
             "status": "success",
@@ -2899,6 +2958,17 @@ def api_aptitude_start():
     except Exception as e:
         logger.error(f"Error starting aptitude test set: {e}")
         return jsonify({"status": "error", "message": "Failed to start aptitude test set."}), 500
+
+
+@interview_bp.route("/api/aptitude/topics-and-difficulties", methods=["GET"])
+def api_aptitude_topics_and_difficulties():
+    """Returns available categories, subtopics, and difficulty levels for practice."""
+    return jsonify({
+        "status": "success",
+        "categories": VALID_CATEGORIES,
+        "difficulties": ["all", "easy", "medium", "hard"],
+        "topics_by_category": get_available_topics(),
+    }), 200
 
 
 @interview_bp.route("/api/aptitude/submit", methods=["POST"])
@@ -4001,6 +4071,229 @@ def api_interview_flashcard_delete(card_id: int):
         return jsonify({"status": "error", "message": "Card not found or unauthorized"}), 404
 
     return jsonify({"status": "success", "message": f"Card #{card_id} deleted"}), 200
+
+
+# -------------------------------------------------------------------------
+# HR Question Answer Bank Endpoints (#920)
+# -------------------------------------------------------------------------
+
+@interview_bp.route("/interview/hr-answer-bank", methods=["GET"])
+@interview_bp.route("/interview/answer-bank", methods=["GET"])
+@interview_bp.route("/hr-answer-bank", methods=["GET"])
+def hr_answer_bank_view():
+    """
+    Renders the student's personal HR Answer Bank with 20 common HR questions (#920).
+    Guarantees strict privacy: students only access their own answers.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    answers = hr_answer_bank_service.list_answers(student_id)
+    summary = hr_answer_bank_service.get_bank_summary(student_id)
+
+    # Optional category or completion filtering
+    category_filter = request.args.get("category", "").strip()
+    status_filter = request.args.get("status", "").strip()  # 'answered' or 'unanswered'
+    search_query = request.args.get("q", "").strip().lower()
+
+    filtered_answers = []
+    for item in answers:
+        if category_filter and item.get("category", "").lower() != category_filter.lower():
+            continue
+        if status_filter == "answered" and not item.get("has_answer"):
+            continue
+        if status_filter == "unanswered" and item.get("has_answer"):
+            continue
+        if search_query:
+            q_text = item.get("question_text", "").lower()
+            a_text = item.get("answer_text", "").lower()
+            cat_text = item.get("category", "").lower()
+            if search_query not in q_text and search_query not in a_text and search_query not in cat_text:
+                continue
+        filtered_answers.append(item)
+
+    categories = sorted(list(set(item.get("category") for item in answers if item.get("category"))))
+
+    return render_template(
+        "hr_answer_bank.html",
+        answers=filtered_answers,
+        all_answers=answers,
+        summary=summary,
+        categories=categories,
+        current_category=category_filter,
+        current_status=status_filter,
+        search_query=search_query,
+        student_id=student_id,
+    )
+
+
+@interview_bp.route("/interview/hr-answer-bank/print", methods=["GET"])
+@interview_bp.route("/interview/answer-bank/print", methods=["GET"])
+@interview_bp.route("/hr-answer-bank/print", methods=["GET"])
+def hr_answer_bank_print_view():
+    """
+    Renders a clean printable page of the student's HR Answer Bank (#920).
+    Guarantees owner-only access.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    answers = hr_answer_bank_service.list_answers(student_id)
+    summary = hr_answer_bank_service.get_bank_summary(student_id)
+
+    # Filter out empty answers if requested via ?only_answered=1 (default shows all or answered)
+    only_answered = request.args.get("only_answered", "0") in ("1", "true", "yes")
+    if only_answered:
+        printable_answers = [a for a in answers if a.get("has_answer")]
+    else:
+        printable_answers = answers
+
+    return render_template(
+        "hr_answer_bank_print.html",
+        answers=printable_answers,
+        summary=summary,
+        only_answered=only_answered,
+        student_id=student_id,
+        current_date=datetime.now(timezone.utc).strftime("%B %d, %Y"),
+    )
+
+
+@interview_bp.route("/api/interview/hr-answer-bank", methods=["GET"])
+def api_hr_answer_bank_list():
+    """
+    API endpoint to list the current student's HR answers and bank summary (#920).
+    Only the owner can read their answers.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    answers = hr_answer_bank_service.list_answers(student_id)
+    summary = hr_answer_bank_service.get_bank_summary(student_id)
+
+    return jsonify({
+        "status": "success",
+        "student_id": student_id,
+        "summary": summary,
+        "answers": answers,
+    }), 200
+
+
+@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["GET"])
+def api_hr_answer_bank_get(question_id: str):
+    """
+    API endpoint to get a single answer for the authenticated owner (#920).
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    answer = hr_answer_bank_service.get_answer(student_id, question_id)
+    if not answer:
+        q_info = hr_answer_bank_service.get_question_by_id(question_id)
+        if not q_info:
+            return jsonify({"status": "error", "message": f"Question '{question_id}' not found."}), 404
+        return jsonify({
+            "status": "success",
+            "answer": {
+                "answer_id": None,
+                "student_id": student_id,
+                "question_id": question_id,
+                "question_text": q_info["question"],
+                "category": q_info.get("category", "General"),
+                "key_takeaway": q_info.get("key_takeaway", ""),
+                "answer_text": "",
+                "word_count": 0,
+                "speaking_time_seconds": 0,
+                "speaking_time_formatted": "0s",
+                "ai_review": None,
+                "has_answer": False,
+            }
+        }), 200
+
+    return jsonify({"status": "success", "answer": answer}), 200
+
+
+@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["POST", "PUT"])
+@csrf.exempt
+def api_hr_answer_bank_save(question_id: str):
+    """
+    API endpoint to save or edit an HR question answer (#920).
+    Updates word count and speaking time dynamically.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    payload = request.get_json(silent=True) or request.form or {}
+    answer_text = payload.get("answer_text", "")
+
+    try:
+        saved = hr_answer_bank_service.save_answer(
+            student_id=student_id,
+            question_id=question_id,
+            answer_text=answer_text,
+        )
+        summary = hr_answer_bank_service.get_bank_summary(student_id)
+        return jsonify({
+            "status": "success",
+            "message": "Answer saved successfully.",
+            "answer": saved,
+            "summary": summary,
+        }), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Failed to save HR answer: {e}")
+        return jsonify({"status": "error", "message": "Failed to save answer."}), 500
+
+
+@interview_bp.route("/api/interview/hr-answer-bank/<question_id>/review", methods=["POST"])
+@csrf.exempt
+def api_hr_answer_bank_review(question_id: str):
+    """
+    Optional AI review endpoint for a single answer (clarity, length, red flags) (#920).
+    Never rewrites the student's answer without request.
+    Uses mocked Gemini model in tests.
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    payload = request.get_json(silent=True) or request.form or {}
+    custom_instructions = payload.get("instructions") or payload.get("custom_instructions")
+
+    try:
+        result = hr_answer_bank_service.review_answer_with_ai(
+            student_id=student_id,
+            question_id=question_id,
+            custom_instructions=custom_instructions,
+        )
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Failed to generate AI review for HR answer: {e}")
+        return jsonify({"status": "error", "message": f"AI review failed: {str(e)}"}), 500
+
+
+@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["DELETE"])
+@csrf.exempt
+def api_hr_answer_bank_delete(question_id: str):
+    """
+    Deletes an answer belonging strictly to the authenticated student (#920).
+    """
+    from utils.hr_answer_bank_service import hr_answer_bank_service
+
+    student_id = _resolve_flashcard_student_id()
+    deleted = hr_answer_bank_service.delete_answer(student_id, question_id)
+    summary = hr_answer_bank_service.get_bank_summary(student_id)
+
+    if not deleted:
+        return jsonify({"status": "error", "message": "Answer not found or unauthorized."}), 404
+
+    return jsonify({
+        "status": "success",
+        "message": "Answer deleted successfully.",
+        "summary": summary,
+    }), 200
+
 
 
 

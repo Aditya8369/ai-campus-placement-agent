@@ -75,13 +75,89 @@
     </div>
     {% endif %}
 
-    <!-- Test Mode Cards -->
+    <!-- Custom Practice by Topic & Difficulty Generator (#426) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white p-4" id="customPracticeCard">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <div>
+          <h4 class="fw-bold text-dark mb-1">
+            <i class="fa-solid fa-sliders text-primary me-2"></i>Generate Practice by Topic & Difficulty
+          </h4>
+          <p class="text-muted small mb-0">
+            Customize topic choices (Quantitative, Logical, Verbal, Basic Data Structures) and difficulty levels. Every question features a single verified correct option with step-by-step explained answers.
+          </p>
+        </div>
+      </div>
+
+      <form id="customPracticeForm" class="row g-3 align-items-end">
+        <!-- Topic Choice Selector -->
+        <div class="col-md-3 col-sm-6">
+          <label for="practiceTopicCategory" class="form-label small fw-semibold text-dark">
+            <i class="fa-solid fa-bookmark me-1 text-primary"></i>Topic Choice
+          </label>
+          <select class="form-select" id="practiceTopicCategory" name="category">
+            <option value="all" selected>All Topics (Comprehensive)</option>
+            <option value="quantitative">Quantitative Aptitude</option>
+            <option value="logical_reasoning">Logical Reasoning</option>
+            <option value="verbal_ability">Verbal Ability</option>
+            <option value="data_structures">Basic Data Structures</option>
+          </select>
+        </div>
+
+        <!-- Difficulty Selector -->
+        <div class="col-md-3 col-sm-6">
+          <label for="practiceDifficulty" class="form-label small fw-semibold text-dark">
+            <i class="fa-solid fa-gauge-high me-1 text-warning"></i>Difficulty Level
+          </label>
+          <select class="form-select" id="practiceDifficulty" name="difficulty">
+            <option value="all" selected>All Difficulties (Mixed)</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+
+        <!-- Question Count -->
+        <div class="col-md-2 col-sm-6">
+          <label for="practiceQuestionCount" class="form-label small fw-semibold text-dark">
+            <i class="fa-solid fa-list-ol me-1 text-info"></i>Questions
+          </label>
+          <select class="form-select" id="practiceQuestionCount" name="num_questions">
+            <option value="5">5 Questions</option>
+            <option value="10" selected>10 Questions</option>
+            <option value="15">15 Questions</option>
+            <option value="20">20 Questions</option>
+          </select>
+        </div>
+
+        <!-- Time Limit -->
+        <div class="col-md-2 col-sm-6">
+          <label for="practiceTimeLimit" class="form-label small fw-semibold text-dark">
+            <i class="fa-regular fa-clock me-1 text-secondary"></i>Time Limit
+          </label>
+          <select class="form-select" id="practiceTimeLimit" name="time_limit_seconds">
+            <option value="300">5 Minutes</option>
+            <option value="600" selected>10 Minutes</option>
+            <option value="900">15 Minutes</option>
+            <option value="1200">20 Minutes</option>
+          </select>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="col-md-2 col-sm-12">
+          <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold" id="btnStartCustomPractice">
+            <i class="fa-solid fa-bolt me-1"></i> Start Drill
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Quick Practice Mode Cards -->
     <h4 class="fw-bold text-dark mb-3">
-      <i class="fa-solid fa-layer-group text-primary me-2"></i>Choose Practice Mode
+      <i class="fa-solid fa-layer-group text-primary me-2"></i>Curated Practice Tracks
     </h4>
     <div class="row g-4 mb-5">
       <!-- 1. Comprehensive Mixed Drive -->
-      <div class="col-md-6 col-lg-3">
+      <div class="col-md-6 col-lg-4">
         <div class="card border-0 shadow-sm h-100 p-3 bg-white d-flex flex-column justify-content-between">
           <div>
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -90,17 +166,28 @@
             </div>
             <h5 class="fw-bold text-dark mb-1">Comprehensive Placement Test</h5>
             <p class="text-muted small mb-3">
-              15 mixed questions across Quantitative, Logical Reasoning, and Verbal Ability simulating typical 1st-round screening drives.
+              15 mixed questions across Quantitative, Logical Reasoning, Verbal Ability, and Data Structures simulating real 1st-round screening drives.
             </p>
           </div>
-          <button class="btn btn-primary w-100 py-2 fw-semibold btn-start-test" data-category="all" data-count="15" data-time="900">
-            <i class="fa-solid fa-play me-1"></i> Start Comprehensive
-          </button>
+          <div class="pt-2 border-top">
+            <div class="d-flex gap-2 align-items-center mb-2">
+              <span class="small text-muted fw-semibold">Difficulty:</span>
+              <select class="form-select form-select-sm track-diff-select" data-track="all">
+                <option value="all" selected>Mixed</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+            <button class="btn btn-primary w-100 py-2 fw-semibold btn-start-test" data-category="all" data-count="15" data-time="900">
+              <i class="fa-solid fa-play me-1"></i> Start Comprehensive
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- 2. Quantitative Sectional -->
-      <div class="col-md-6 col-lg-3">
+      <div class="col-md-6 col-lg-4">
         <div class="card border-0 shadow-sm h-100 p-3 bg-white d-flex flex-column justify-content-between">
           <div>
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -109,17 +196,28 @@
             </div>
             <h5 class="fw-bold text-dark mb-1">Quantitative Aptitude</h5>
             <p class="text-muted small mb-3">
-              10 focused questions covering Time & Work, Profit & Loss, Percentages, Speed & Distance, Probability, and Interest formulas.
+              10 focused questions covering Time & Work, Profit & Loss, Percentages, Speed & Distance, Probability, and Permutations.
             </p>
           </div>
-          <button class="btn btn-outline-primary w-100 py-2 fw-semibold btn-start-test" data-category="quantitative" data-count="10" data-time="600">
-            <i class="fa-solid fa-calculator me-1"></i> Start Quantitative
-          </button>
+          <div class="pt-2 border-top">
+            <div class="d-flex gap-2 align-items-center mb-2">
+              <span class="small text-muted fw-semibold">Difficulty:</span>
+              <select class="form-select form-select-sm track-diff-select" data-track="quantitative">
+                <option value="all" selected>Mixed</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+            <button class="btn btn-outline-primary w-100 py-2 fw-semibold btn-start-test" data-category="quantitative" data-count="10" data-time="600">
+              <i class="fa-solid fa-calculator me-1"></i> Start Quantitative
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- 3. Logical Reasoning Sectional -->
-      <div class="col-md-6 col-lg-3">
+      <div class="col-md-6 col-lg-4">
         <div class="card border-0 shadow-sm h-100 p-3 bg-white d-flex flex-column justify-content-between">
           <div>
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -131,14 +229,25 @@
               10 questions covering Syllogisms, Blood Relations, Seating Arrangements, Coding-Decoding, Series, and Direction Sense.
             </p>
           </div>
-          <button class="btn btn-outline-warning text-dark w-100 py-2 fw-semibold btn-start-test" data-category="logical_reasoning" data-count="10" data-time="600">
-            <i class="fa-solid fa-brain me-1"></i> Start Logical
-          </button>
+          <div class="pt-2 border-top">
+            <div class="d-flex gap-2 align-items-center mb-2">
+              <span class="small text-muted fw-semibold">Difficulty:</span>
+              <select class="form-select form-select-sm track-diff-select" data-track="logical_reasoning">
+                <option value="all" selected>Mixed</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+            <button class="btn btn-outline-warning text-dark w-100 py-2 fw-semibold btn-start-test" data-category="logical_reasoning" data-count="10" data-time="600">
+              <i class="fa-solid fa-brain me-1"></i> Start Logical
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- 4. Verbal Ability Sectional -->
-      <div class="col-md-6 col-lg-3">
+      <div class="col-md-6 col-lg-6">
         <div class="card border-0 shadow-sm h-100 p-3 bg-white d-flex flex-column justify-content-between">
           <div>
             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -150,9 +259,52 @@
               10 questions covering Error Spotting, Reading Comprehension, Synonyms, Antonyms, Para Jumbles, and Sentence Completion.
             </p>
           </div>
-          <button class="btn btn-outline-success w-100 py-2 fw-semibold btn-start-test" data-category="verbal_ability" data-count="10" data-time="600">
-            <i class="fa-solid fa-book-open me-1"></i> Start Verbal
-          </button>
+          <div class="pt-2 border-top">
+            <div class="d-flex gap-2 align-items-center mb-2">
+              <span class="small text-muted fw-semibold">Difficulty:</span>
+              <select class="form-select form-select-sm track-diff-select" data-track="verbal_ability">
+                <option value="all" selected>Mixed</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+            <button class="btn btn-outline-success w-100 py-2 fw-semibold btn-start-test" data-category="verbal_ability" data-count="10" data-time="600">
+              <i class="fa-solid fa-book-open me-1"></i> Start Verbal
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Basic Data Structures Sectional -->
+      <div class="col-md-6 col-lg-6">
+        <div class="card border-0 shadow-sm h-100 p-3 bg-white d-flex flex-column justify-content-between border-start border-3 border-primary">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">Coding & DSA Drill</span>
+              <span class="small text-muted"><i class="fa-regular fa-clock me-1"></i>10 Mins</span>
+            </div>
+            <h5 class="fw-bold text-dark mb-1">
+              <i class="fa-solid fa-code text-primary me-1"></i>Basic Data Structures
+            </h5>
+            <p class="text-muted small mb-3">
+              10 multiple-choice coding fundamentals questions covering Arrays, Linked Lists, Stacks, Queues, Binary Trees, BSTs, Sorting, and Big-O Complexity.
+            </p>
+          </div>
+          <div class="pt-2 border-top">
+            <div class="d-flex gap-2 align-items-center mb-2">
+              <span class="small text-muted fw-semibold">Difficulty:</span>
+              <select class="form-select form-select-sm track-diff-select" data-track="data_structures">
+                <option value="all" selected>Mixed</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+            <button class="btn btn-outline-primary w-100 py-2 fw-semibold btn-start-test" data-category="data_structures" data-count="10" data-time="600">
+              <i class="fa-solid fa-terminal me-1"></i> Start Data Structures
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -411,6 +563,26 @@
       </div>
     </div>
 
+    <!-- Dedicated Weakest Topics Report Card (#426) -->
+    <div class="card border-0 shadow-sm p-4 bg-white mb-4" id="weakestTopicsResultSection">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+          <h5 class="fw-bold text-dark mb-1">
+            <i class="fa-solid fa-triangle-exclamation text-danger me-2"></i>Weakest Topics Requiring Focus
+          </h5>
+          <p class="text-muted small mb-0">
+            Topic-level diagnostic breakdown showing areas where accuracy fell below the target threshold, along with personalized revision guidance:
+          </p>
+        </div>
+        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill" id="resultWeakestTopicsBadge">
+          0 Weak Topics
+        </span>
+      </div>
+      <div id="weakestTopicsList" class="d-flex flex-column gap-2">
+        <!-- Dynamically populated weak topic items -->
+      </div>
+    </div>
+
     <!-- Question-by-Question Review with Step-by-Step Explanations -->
     <div class="card border-0 shadow-sm p-4 bg-white mb-5" id="resultsReviewSection">
       <h5 class="fw-bold text-dark mb-3">
@@ -508,12 +680,20 @@ document.addEventListener("DOMContentLoaded", function () {
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
-  // Start Test Handler
+  // Start Test Handler for Curated Track Cards
   document.querySelectorAll(".btn-start-test").forEach(btn => {
     btn.addEventListener("click", async function () {
       const category = this.getAttribute("data-category") || "all";
       const numQuestions = parseInt(this.getAttribute("data-count") || "10");
       const timeLimitSeconds = parseInt(this.getAttribute("data-time") || "600");
+
+      // Check for difficulty selector inside the same card
+      let difficulty = "all";
+      const parentCard = this.closest(".card");
+      if (parentCard) {
+        const diffSelect = parentCard.querySelector(".track-diff-select");
+        if (diffSelect) difficulty = diffSelect.value;
+      }
 
       try {
         const response = await fetch("/api/aptitude/start", {
@@ -521,6 +701,7 @@ document.addEventListener("DOMContentLoaded", function () {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             category: category,
+            difficulty: difficulty,
             num_questions: numQuestions,
             time_limit_seconds: timeLimitSeconds
           })
@@ -537,6 +718,40 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
   });
+
+  // Custom Practice Generator Form Handler (#426)
+  const customPracticeForm = document.getElementById("customPracticeForm");
+  if (customPracticeForm) {
+    customPracticeForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const category = document.getElementById("practiceTopicCategory").value || "all";
+      const difficulty = document.getElementById("practiceDifficulty").value || "all";
+      const numQuestions = parseInt(document.getElementById("practiceQuestionCount").value || "10");
+      const timeLimitSeconds = parseInt(document.getElementById("practiceTimeLimit").value || "600");
+
+      try {
+        const response = await fetch("/api/aptitude/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            category: category,
+            difficulty: difficulty,
+            num_questions: numQuestions,
+            time_limit_seconds: timeLimitSeconds
+          })
+        });
+
+        const resData = await response.json();
+        if (!response.ok || resData.status !== "success") {
+          throw new Error(resData.message || "Failed to start practice drill.");
+        }
+
+        initializeTest(resData.data);
+      } catch (err) {
+        alert(err.message || "Error generating practice questions by topic and difficulty.");
+      }
+    });
+  }
 
   // Initialize Active Test Session
   function initializeTest(testData) {
@@ -825,6 +1040,51 @@ document.addEventListener("DOMContentLoaded", function () {
       `;
       resultCategoryBreakdown.appendChild(div);
     });
+
+    // Render Weakest Topics Highlight Section at the end of the assessment
+    const weakestList = evalData.weakest_topics || evalData.weak_topics || [];
+    const weakestContainer = document.getElementById("weakestTopicsList");
+    const weakestBadge = document.getElementById("resultWeakestTopicsBadge");
+
+    if (weakestBadge) {
+      weakestBadge.textContent = `${weakestList.length} Topic${weakestList.length !== 1 ? 's' : ''} Identified`;
+      weakestBadge.className = weakestList.length > 0
+        ? "badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill"
+        : "badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill";
+    }
+
+    if (weakestContainer) {
+      weakestContainer.innerHTML = "";
+      if (weakestList.length > 0) {
+        weakestList.forEach(wt => {
+          const item = document.createElement("div");
+          item.className = "border rounded-3 p-3 bg-white border-start border-4 border-danger shadow-xs";
+          item.innerHTML = `
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-1 gap-2">
+              <span class="fw-bold text-dark fs-6">${wt.topic}</span>
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">${wt.accuracy_percentage}% Accuracy</span>
+                <span class="small text-muted">(${wt.correct}/${wt.total} Correct)</span>
+              </div>
+            </div>
+            <div class="small text-secondary mt-1">
+              <i class="fa-solid fa-lightbulb text-warning me-1"></i><strong>Actionable Advice:</strong> ${wt.recommendation || ('Review core concepts in ' + wt.topic + ' before upcoming technical recruitment drives.')}
+            </div>
+          `;
+          weakestContainer.appendChild(item);
+        });
+      } else {
+        const cleanAlert = document.createElement("div");
+        cleanAlert.className = "alert alert-success border-success-subtle mb-0 d-flex align-items-center gap-2";
+        cleanAlert.innerHTML = `
+          <i class="fa-solid fa-circle-check fs-5"></i>
+          <div>
+            <strong>Great job!</strong> No weak topics detected. You demonstrated 60%+ accuracy across all tested categories.
+          </div>
+        `;
+        weakestContainer.appendChild(cleanAlert);
+      }
+    }
 
     // Render Questions Review
     questionsReviewAccordion.innerHTML = "";

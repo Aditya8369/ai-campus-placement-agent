@@ -42,43 +42,119 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from utils.database import (
+    create_analysis_annotation,
+    create_saved_job_description,
+    delete_analysis,
+    delete_analysis_annotation,
+    delete_saved_job_description,
+    export_analysis_section_feedback_csv,
+    get_analyses_history,
+    get_analysis_annotation,
+    get_analysis_annotations,
+    get_analysis_section_feedback,
+    get_analysis_section_feedback_summary,
+    get_application_funnel_analytics,
+    get_application_stage_counts,
+    get_batch_comparison,
+    get_feedback_metrics_summary,
+    get_previous_analysis,
+    get_previous_analysis_for_target,
+    get_recent_analyses,
+    get_saved_job_description_by_id,
+    get_saved_job_descriptions,
+    get_student_streak,
+    get_student_versions,
+    get_student_versions_for_target,
+    get_user_feedback_list,
+    save_analysis,
+    save_analysis_section_feedback,
+    submit_user_feedback,
+    update_analysis_annotation,
+    update_saved_job_description,
+)
+from utils.aptitude_service import get_student_aptitude_summary
+from utils.topic_practice_service import get_student_practice_history
+from utils.progress_tracker import (
+    build_longitudinal_series,
+    calculate_version_delta,
+    compare_analysis_versions,
+    compare_two_resume_texts,
+    generate_side_by_side_diff,
+)
+from utils.resume_info_extractor import (
+    extract_resume_information,
+    reconstruct_resume_markdown,
+    validate_reviewed_information,
+)
+from utils.analysis_cache import (
+    compute_analysis_hash,
+    get_cached_analysis,
+    set_cached_analysis,
+)
+from utils.demo_mode import (
+    SYNTHETIC_SAMPLE_JOB_DESCRIPTION,
+    SYNTHETIC_SAMPLE_RESUME_TEXT,
+    enter_demo_session,
+    exit_demo_session,
+    get_synthetic_sample_role_prep,
+)
+from utils.role_skill_gap_service import (
+    analyze_role_skill_gap,
+    get_available_roles,
+    get_role_profile,
+)
+from utils.pdf_reader import (
+    ScannedPDFError,
+    check_pdf_format_compatibility,
+    check_resume_format_compatibility,
+    get_or_compute_format_compatibility,
+)
+from utils.gemini import (
+    AIAnalysisError,
+    scrub_api_key,
+)
+from utils.async_pipeline import (
+    cancel_analysis_task,
+    create_analysis_task,
+    get_analysis_task,
+    start_async_analysis,
+)
+from .common import (
+    APPLICATION_STAGES,
+    WALKTHROUGH_STEPS_CATALOG,
+    _application_import_student_id,
+    _extract_and_validate_resume,
+    _has_privacy_consent,
+    _is_student_authorized,
+    _require_authenticated_student,
+    _saved_job_description_fields,
+    coordinator_agent,
+    get_analysis,
+    get_available_companies,
+    get_resume_review_cache,
+    linkedin_agent,
+    outreach_agent,
+    project_deep_dive_agent,
+    save_resume_review_cache,
+    self_introduction_agent,
+)
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
 from utils.demo_mode import *
 from utils.role_skill_gap_service import *
+from utils.portfolio_project_service import (
+    suggest_portfolio_projects_for_skill,
+    generate_portfolio_project_recommendations,
+    enrich_skill_gaps_with_portfolio_projects,
+)
 from utils.weak_topics_service import get_student_weak_topics, update_weak_topic_status
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.roadmap_agent import generate_learning_roadmap
 from agents.coordinator import CoordinatorAgent
@@ -107,7 +183,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -146,7 +221,6 @@ from utils.pdf_metadata_service import (
     get_or_compute_pdf_metadata_hygiene,
     generate_suggested_filename,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -1674,6 +1748,15 @@ def dashboard(analysis_id: str) -> str:
     from utils.learning_resource_service import enrich_items_with_resources
     current_uid = flask_session.get("user_id") or getattr(g, "user_id", None)
     skill_gap_resources = enrich_items_with_resources(skill_gap_resources, user_id=current_uid)
+    try:
+        cand_skills_for_projects = extract_candidate_skills(analysis_record)
+        skill_gap_resources = enrich_skill_gaps_with_portfolio_projects(
+            skill_gap_resources,
+            candidate_skills=cand_skills_for_projects,
+            role_name=results.get("target_role") or "Placement Target"
+        )
+    except Exception as pg_err:
+        logger.warning(f"Error enriching skill_gap_resources with portfolio projects: {pg_err}")
     if not skill_evidence or not skill_evidence.get("skills"):
         try:
             from utils.skill_evidence_mapper import map_skill_evidence
@@ -1760,6 +1843,12 @@ def dashboard(analysis_id: str) -> str:
         if role_gap_analysis and isinstance(role_gap_analysis.get("missing_skills"), list):
             role_gap_analysis["missing_skills"] = skill_certification_service.enrich_skill_gap_items(
                 role_gap_analysis["missing_skills"]
+            )
+            cand_skills_for_projects = extract_candidate_skills(analysis_record)
+            role_gap_analysis["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                role_gap_analysis["missing_skills"],
+                candidate_skills=cand_skills_for_projects,
+                role_name=role_gap_analysis.get("role_name")
             )
     except Exception as rsg_err:
         logger.warning(f"Error preparing role-targeted skill gap benchmark for dashboard: {rsg_err}")
@@ -1943,8 +2032,40 @@ def dashboard(analysis_id: str) -> str:
         }
         active_study_session = None
 
+    # Prepare Portfolio Project Recommendations to close skill gaps (#SkillGapPortfolio)
+    try:
+        cand_skills_for_portfolio = extract_candidate_skills(analysis_record)
+        active_missing = (
+            role_gap_analysis.get("missing_skills", [])
+            if (role_gap_analysis and role_gap_analysis.get("missing_skills"))
+            else skill_gap_resources
+        )
+        active_role_title = (
+            role_gap_analysis.get("role_name")
+            if (role_gap_analysis and role_gap_analysis.get("role_name"))
+            else (results.get("target_role") or "Placement Target")
+        )
+        portfolio_recommendations = generate_portfolio_project_recommendations(
+            missing_skills=active_missing,
+            candidate_skills=cand_skills_for_portfolio,
+            role_name=active_role_title
+        )
+    except Exception as port_err:
+        logger.warning(f"Error generating portfolio project recommendations for dashboard: {port_err}")
+        portfolio_recommendations = {
+            "role_name": "Target Placement Profile",
+            "missing_skills_evaluated": [],
+            "total_skills_with_projects": 0,
+            "total_projects_suggested": 0,
+            "recommendations_by_skill": {},
+            "prioritized_portfolio_projects": [],
+            "student_skills_leveraged": []
+        }
+
     return render_template(
         "dashboard.html",
+        portfolio_recommendations=portfolio_recommendations,
+        portfolio_recommendations_json=json.dumps(portfolio_recommendations),
         study_weekly_data=study_weekly_data,
         study_weekly_data_json=json.dumps(study_weekly_data),
         active_study_session=active_study_session,
@@ -3386,6 +3507,16 @@ def api_analyze_skill_gap():
                 candidate_skills = analysis_record
 
         result = analyze_role_skill_gap(candidate_skills, role_id)
+        if result and isinstance(result.get("missing_skills"), list):
+            try:
+                c_skills = extract_candidate_skills(candidate_skills)
+                result["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                    result["missing_skills"],
+                    candidate_skills=c_skills,
+                    role_name=result.get("role_name")
+                )
+            except Exception as pe_err:
+                logger.warning(f"Error enriching missing skills in api_analyze_skill_gap: {pe_err}")
         return jsonify({
             "status": "success",
             "success": True,
@@ -3413,6 +3544,16 @@ def api_analysis_role_skill_gap(analysis_id: str):
         role_id = request.args.get("role") or request.args.get("role_id") or default_role
 
         result = analyze_role_skill_gap(analysis_record, role_id)
+        if result and isinstance(result.get("missing_skills"), list):
+            try:
+                cand_skills_for_projects = extract_candidate_skills(analysis_record)
+                result["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                    result["missing_skills"],
+                    candidate_skills=cand_skills_for_projects,
+                    role_name=result.get("role_name")
+                )
+            except Exception as pe_err:
+                logger.warning(f"Error enriching missing skills in api_analysis_role_skill_gap: {pe_err}")
         return jsonify({
             "status": "success",
             "success": True,
@@ -5099,6 +5240,17 @@ def api_practice_history():
     }), 200
 
 
+from services.saved_jobs_service import (
+    validate_and_sanitize_saved_job_fields,
+    list_saved_job_descriptions,
+    get_saved_job_description,
+    create_new_saved_job_description,
+    update_existing_saved_job_description,
+    delete_existing_saved_job_description,
+    extract_job_description_from_url_service,
+)
+
+
 @analysis_bp.route("/saved-job-descriptions", methods=["GET", "POST"])
 def saved_job_descriptions_view():
     student_id, auth_response = _require_authenticated_student()
@@ -5106,17 +5258,17 @@ def saved_job_descriptions_view():
         return auth_response
 
     if request.method == "POST":
-        fields, error = _saved_job_description_fields(request.form)
+        fields, error = validate_and_sanitize_saved_job_fields(request.form)
         if error:
             flash(error, "danger")
         else:
-            create_saved_job_description(student_id=student_id, **fields)
+            create_new_saved_job_description(student_id=student_id, fields=fields)
             flash("Job description saved to your private library.", "success")
             return redirect(url_for("saved_job_descriptions_view"))
 
     return render_template(
         "saved_job_descriptions.html",
-        saved_job_descriptions=get_saved_job_descriptions(student_id),
+        saved_job_descriptions=list_saved_job_descriptions(student_id),
         editing=None
     )
 
@@ -5126,16 +5278,16 @@ def edit_saved_job_description_view(saved_id):
     student_id, auth_response = _require_authenticated_student()
     if auth_response:
         return auth_response
-    saved = get_saved_job_description_by_id(saved_id, student_id)
+    saved = get_saved_job_description(saved_id, student_id)
     if not saved:
         flash("Saved job description not found or access denied.", "danger")
         return redirect(url_for("saved_job_descriptions_view"))
 
     if request.method == "POST":
-        fields, error = _saved_job_description_fields(request.form)
+        fields, error = validate_and_sanitize_saved_job_fields(request.form)
         if error:
             flash(error, "danger")
-        elif update_saved_job_description(saved_id, student_id, **fields):
+        elif update_existing_saved_job_description(saved_id, student_id, fields):
             flash("Saved job description updated.", "success")
             return redirect(url_for("saved_job_descriptions_view"))
         else:
@@ -5145,7 +5297,7 @@ def edit_saved_job_description_view(saved_id):
 
     return render_template(
         "saved_job_descriptions.html",
-        saved_job_descriptions=get_saved_job_descriptions(student_id),
+        saved_job_descriptions=list_saved_job_descriptions(student_id),
         editing=saved
     )
 
@@ -5155,7 +5307,7 @@ def delete_saved_job_description_view(saved_id):
     student_id, auth_response = _require_authenticated_student()
     if auth_response:
         return auth_response
-    if delete_saved_job_description(saved_id, student_id):
+    if delete_existing_saved_job_description(saved_id, student_id):
         flash("Saved job description deleted.", "success")
     else:
         flash("Saved job description not found or access denied.", "danger")
@@ -5169,14 +5321,14 @@ def api_saved_job_descriptions():
         return auth_response
 
     if request.method == "GET":
-        descriptions = get_saved_job_descriptions(student_id)
+        descriptions = list_saved_job_descriptions(student_id)
         return jsonify({"success": True, "saved_job_descriptions": descriptions}), 200
 
     payload = request.get_json(silent=True) or request.form
-    fields, error = _saved_job_description_fields(payload)
+    fields, error = validate_and_sanitize_saved_job_fields(payload)
     if error:
         return jsonify({"success": False, "error": error}), 400
-    saved = create_saved_job_description(student_id=student_id, **fields)
+    saved = create_new_saved_job_description(student_id=student_id, fields=fields)
     return jsonify({"success": True, "saved_job_description": saved}), 201
 
 
@@ -5185,26 +5337,26 @@ def api_saved_job_description_item(saved_id):
     student_id, auth_response = _require_authenticated_student()
     if auth_response:
         return auth_response
-    saved = get_saved_job_description_by_id(saved_id, student_id)
+    saved = get_saved_job_description(saved_id, student_id)
     if not saved:
         return jsonify({"success": False, "error": "Saved job description not found or access denied."}), 404
 
     if request.method == "GET":
         return jsonify({"success": True, "saved_job_description": saved}), 200
     if request.method == "DELETE":
-        deleted = delete_saved_job_description(saved_id, student_id)
+        deleted = delete_existing_saved_job_description(saved_id, student_id)
         return jsonify({"success": deleted, "message": "Saved job description deleted." if deleted else "Delete failed."}), 200 if deleted else 500
 
     payload = request.get_json(silent=True) or request.form
-    fields, error = _saved_job_description_fields(payload)
+    fields, error = validate_and_sanitize_saved_job_fields(payload)
     if error:
         return jsonify({"success": False, "error": error}), 400
-    updated = update_saved_job_description(saved_id, student_id, **fields)
+    updated = update_existing_saved_job_description(saved_id, student_id, fields)
     if not updated:
         return jsonify({"success": False, "error": "Saved job description could not be updated."}), 500
     return jsonify({
         "success": True,
-        "saved_job_description": get_saved_job_description_by_id(saved_id, student_id)
+        "saved_job_description": get_saved_job_description(saved_id, student_id)
     }), 200
 
 
@@ -5228,7 +5380,7 @@ def api_extract_job_description_url():
         }), 400
 
     try:
-        result = extract_job_description_from_url(url)
+        result = extract_job_description_from_url_service(url)
         return jsonify({
             "status": "success",
             "success": True,
@@ -6002,6 +6154,36 @@ def api_get_qotd_archive():
         "archive": archive,
         "count": len(archive)
     }), 200
+
+
+@analysis_bp.route("/api/analysis/check-duplicate", methods=["POST"])
+@csrf.exempt
+def api_check_duplicate_analysis():
+    """
+    Checks if a submission duplicates a prior analysis by the student (#797).
+    """
+    from utils.duplicate_analysis_detector import check_for_duplicate_submission
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or "default_student"
+    ).strip()
+
+    resume_text = payload.get("resume_text", "")
+    job_description = payload.get("job_description", "")
+    target_company = payload.get("target_company", "")
+    target_role = payload.get("target_role", "")
+
+    result = check_for_duplicate_submission(
+        student_id=student_id,
+        resume_text=resume_text,
+        job_description=job_description,
+        target_company=target_company,
+        target_role=target_role,
+    )
+    return jsonify(result), 200
+
 
 
 

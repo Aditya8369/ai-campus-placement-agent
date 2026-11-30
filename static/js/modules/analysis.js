@@ -7,6 +7,7 @@
 
 import { escapeHtml, getCsrfToken } from "./utils.js";
 import { createAnalysisRun } from "./analysis_lifecycle.js";
+import { createTabLock } from "./analysis_tab_lock.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
 import { isReducedMotion } from "./motion.js";
 
@@ -402,7 +403,30 @@ export function initFormUpload() {
   let redirectTimer = null;
   let interruptedOnLeave = false;
 
+  // Warn before a second tab spends AI quota on a parallel analysis (#932).
+  const tabWarning = document.getElementById("analysisTabWarning");
+  const btnTabCancelOther = document.getElementById("btnTabCancelOther");
+  const tabLock = createTabLock({
+    scope: uploadForm.dataset.lockScope,
+    onChange: ({ blocked, cancellable }) => {
+      tabWarning?.classList.toggle("d-none", !blocked);
+      btnTabCancelOther?.classList.toggle("d-none", !cancellable);
+    },
+    onCancelRequest: () => btnCancelAnalysis?.click(),
+  });
+  btnTabCancelOther?.addEventListener("click", () => tabLock.cancelOthers());
+  document.getElementById("btnTabContinue")?.addEventListener("click", () => tabLock.continueAnyway());
+
+  function blockedByOtherTab() {
+    if (!tabLock.isBlocked()) return false;
+    tabWarning?.classList.remove("d-none");
+    tabWarning?.scrollIntoView({ block: "center" });
+    tabWarning?.focus({ preventScroll: true });
+    return true;
+  }
+
   function stopAnalysisWatching() {
+    tabLock.release();
     if (pollInterval !== null) clearInterval(pollInterval);
     pollInterval = null;
     if (eventSource) eventSource.close();
@@ -967,8 +991,13 @@ export function initFormUpload() {
   let draftPeriodicInterval = setInterval(saveFormDraft, 4000);
 
   // Before unload listener to save last-second edits
-  window.addEventListener("beforeunload", () => {
+  window.addEventListener("beforeunload", (event) => {
     saveFormDraft();
+    // Ask before an accidental refresh drops a running analysis and invites a second one.
+    if (activeRun && !activeRun.stopped) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
   });
 
   window.addEventListener("pagehide", () => {
@@ -1228,6 +1257,7 @@ export function initFormUpload() {
   uploadForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (isSubmitting || isAnalysisRunning || reviewDialog.open || !uploadForm.reportValidity()) return;
+    if (blockedByOtherTab()) return;
 
     const file = fileInput?.files[0];
     const text = document.getElementById("resumeTextInput").value.trim();
@@ -1295,6 +1325,8 @@ export function initFormUpload() {
   });
 
   function startConfirmedAnalysis() {
+    // Another tab may have started while the review dialog was open.
+    if (blockedByOtherTab()) return;
     setActionButtonsProcessing(true);
 
     const reviewStepSwitch = document.getElementById("reviewStepSwitch");
@@ -1310,6 +1342,7 @@ export function initFormUpload() {
     currentAnalysisId = null;
     cancelUrl = null;
     const run = activeRun;
+    tabLock.start();
     disableSubmitButton();
 
     if (batchModeSwitch && batchModeSwitch.checked) {
@@ -1659,6 +1692,7 @@ export function initFormUpload() {
         currentTaskId = data.task_id;
         currentAnalysisId = data.analysis_id;
         cancelUrl = data.cancel_url || `/api/analysis/cancel/${data.task_id}`;
+        if (currentTaskId) tabLock.setCancellable();
 
         syncRateLimitFromHeaders(response, "analyze");
 

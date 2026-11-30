@@ -41,42 +41,28 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from utils.database import (
+    create_database_backup,
+    get_gemini_usage_summary,
+    verify_database_integrity,
+)
+from utils.interview_moderation import (
+    get_experience_moderation_logs,
+    get_moderation_queue,
+    moderate_interview_experience,
+)
+from utils.company_profile_manager import (
+    get_suggestion_stats,
+    list_company_suggestions,
+)
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -104,7 +90,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -112,7 +97,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -1224,3 +1208,150 @@ def api_admin_process_inactive_accounts():
     return jsonify({"success": True, "result": result}), 200
 
 
+@admin_bp.route("/admin/backups/verification", methods=["GET"])
+def admin_backup_verification_view():
+    """Renders the database backup verification dashboard for administrators (#792)."""
+    if not _check_admin_access():
+        flash("Administrator privileges required.", "danger")
+        return redirect(url_for("auth.login"))
+
+    from utils.backup_verification_dashboard import get_backup_verification_summary
+    summary = get_backup_verification_summary()
+    return render_template("admin_backup_verification.html", summary=summary)
+
+
+
+@admin_bp.route("/api/admin/backups/verification", methods=["GET"])
+def api_admin_backup_verification_summary():
+    """Returns backup verification metrics, file statuses, and staleness in JSON (#792)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+
+    from utils.backup_verification_dashboard import get_backup_verification_summary
+    summary = get_backup_verification_summary()
+    return jsonify(summary), 200
+
+
+@admin_bp.route("/api/admin/backups/verify-single", methods=["GET"])
+def api_admin_verify_single_backup():
+    """Performs deep on-demand integrity verification for a single backup file (#792)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+
+    filename = request.args.get("filename", "")
+    if not filename:
+        return jsonify({"success": False, "error": "filename parameter is required"}), 400
+
+    from utils.backup_verification_dashboard import verify_specific_backup
+    result = verify_specific_backup(filename)
+    status_code = 200 if result.get("success") else 404
+    return jsonify(result), status_code
+
+# =====================================================================
+# DAILY AI OPERATION QUOTA & AUDIT TRAIL ROUTES (#923)
+# =====================================================================
+
+@admin_bp.route("/api/admin/quotas", methods=["GET"])
+def api_admin_get_quota_status():
+    """
+    Returns daily quota limits and usage for a specific user (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    user_id = request.args.get("user_id", "").strip()
+    if not user_id:
+        return jsonify({"success": False, "error": "Missing user_id parameter."}), 400
+
+    from utils.daily_quota_service import daily_quota_service, OP_ANALYSIS, OP_INTERVIEW_EVAL, OP_SUMMARY
+    statuses = {
+        OP_ANALYSIS: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_ANALYSIS),
+        OP_INTERVIEW_EVAL: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_INTERVIEW_EVAL),
+        OP_SUMMARY: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_SUMMARY),
+    }
+    return jsonify({"success": True, "user_id": user_id, "quotas": statuses}), 200
+
+
+@admin_bp.route("/api/admin/quotas/override", methods=["POST"])
+def api_admin_override_quota():
+    """
+    Sets or raises a daily quota limit for a specific user and records an audit log (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    user_id = payload.get("user_id", "").strip()
+    operation = payload.get("operation", "").strip().lower()
+    limit = payload.get("limit")
+    reason = payload.get("reason", "").strip()
+
+    if not user_id:
+        return jsonify({"success": False, "error": "user_id is required."}), 400
+    if not operation or operation not in ("analysis", "interview_eval", "summary"):
+        return jsonify({"success": False, "error": "operation must be one of: analysis, interview_eval, summary."}), 400
+    if limit is None:
+        return jsonify({"success": False, "error": "limit is required."}), 400
+
+    try:
+        limit_val = max(0, int(limit))
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "limit must be a positive integer."}), 400
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    from utils.daily_quota_service import daily_quota_service
+    res = daily_quota_service.set_user_limit_override(
+        admin_id=admin_id,
+        target_user_id=user_id,
+        operation=operation,
+        custom_limit=limit_val,
+        reason=reason
+    )
+    return jsonify(res), 200
+
+
+@admin_bp.route("/api/admin/quotas/reset", methods=["POST"])
+def api_admin_reset_quota():
+    """
+    Resets the daily quota usage counter to 0 for a user today and records an audit log (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    user_id = payload.get("user_id", "").strip()
+    operation = payload.get("operation", "").strip().lower() or None
+    reason = payload.get("reason", "").strip()
+
+    if not user_id:
+        return jsonify({"success": False, "error": "user_id is required."}), 400
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    from utils.daily_quota_service import daily_quota_service
+    res = daily_quota_service.reset_user_daily_usage(
+        admin_id=admin_id,
+        target_user_id=user_id,
+        operation=operation,
+        reason=reason
+    )
+    return jsonify(res), 200
+
+
+@admin_bp.route("/api/admin/quotas/audit-logs", methods=["GET"])
+def api_admin_quota_audit_logs():
+    """
+    Returns audit trail records for daily quota overrides and resets (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    target_user_id = request.args.get("user_id", "").strip() or None
+    limit = int(request.args.get("limit", 50))
+
+    from utils.daily_quota_service import daily_quota_service
+    logs = daily_quota_service.get_audit_logs(target_user_id=target_user_id, limit=limit)
+    return jsonify({"success": True, "logs": logs, "count": len(logs)}), 200

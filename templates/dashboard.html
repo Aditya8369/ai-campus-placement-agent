@@ -1122,7 +1122,7 @@
       <!-- ATS Layout & Format Compatibility Card (#474) -->
       {% set format_compat = format_compatibility|default(r_sum.format_compatibility if r_sum is defined else
       none)|default(analysis.results.format_compatibility if analysis and analysis.results else none) %}
-      {% if format_compat and format_compat.checks %}
+      {% if format_compat and (format_compat.checks or format_compat.summary or format_compat.problems) %}
       <div class="card glass-card p-4 border-0 mb-4" id="formatCompatibilityCard">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
           <div>
@@ -1136,22 +1136,130 @@
             </p>
           </div>
           <div class="d-flex align-items-center gap-2">
-            {% if format_compat.overall_status == 'pass' %}
+            {% if format_compat.overall_status == 'fail' or (format_compat.summary and format_compat.summary.status == 'fail') %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill fs-6"
+              id="formatCompatOverallBadge">
+              <i class="fa-solid fa-circle-xmark me-1"></i> Critical Incompatibilities Detected
+            </span>
+            {% elif format_compat.overall_status == 'pass' or (format_compat.summary and format_compat.summary.status == 'pass') %}
             <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fs-6"
               id="formatCompatOverallBadge">
-              <i class="fa-solid fa-circle-check me-1"></i> ATS-Friendly Layout ({{ format_compat.passed_count }}/{{
-              format_compat.total_checks }} Passed)
+              <i class="fa-solid fa-circle-check me-1"></i> ATS-Friendly Layout ({{ format_compat.passed_count|default(5) }}/{{
+              format_compat.total_checks|default(5) }} Passed)
             </span>
             {% else %}
             <span
               class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 rounded-pill fs-6"
               id="formatCompatOverallBadge">
               <i class="fa-solid fa-triangle-exclamation me-1"></i> Layout Warnings Detected ({{
-              format_compat.warn_count }} Warning{{ 's' if format_compat.warn_count != 1 else '' }})
+              format_compat.warn_count|default(format_compat.problems|length) }} Warning{{ 's' if (format_compat.warn_count|default(format_compat.problems|length)) != 1 else '' }})
             </span>
             {% endif %}
           </div>
         </div>
+
+        <!-- Format Compatibility Summary Banner (Pass, Warning, Fail) -->
+        {% set fc_sum = format_compat.summary|default(none) %}
+        {% set fc_status = (fc_sum.status if fc_sum else ('fail' if format_compat.overall_status == 'fail' else ('pass' if format_compat.overall_status == 'pass' else 'warning')))|lower %}
+        <div class="mb-4" id="formatCompatibilitySummaryBanner">
+          {% if fc_status == 'fail' %}
+          <div class="alert alert-danger border border-danger-subtle rounded-3 p-3 shadow-xs d-flex flex-column gap-2 mb-0" id="formatSummaryFailAlert">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="badge bg-danger text-white px-3 py-2 rounded-pill fs-6" id="formatSummaryBadge">
+                <i class="fa-solid fa-circle-xmark me-1"></i> FAIL &ndash; Critical ATS Incompatibilities Detected
+              </span>
+              <span class="badge bg-white text-danger border border-danger-subtle px-2 py-1 rounded small">
+                {{ fc_sum.counts.fail|default(1) if fc_sum else 1 }} Critical Failure{{ 's' if (fc_sum.counts.fail|default(1) if fc_sum else 1) != 1 else '' }} &bull; {{ fc_sum.counts.warning|default(0) if fc_sum else 0 }} Warning{{ 's' if (fc_sum.counts.warning|default(0) if fc_sum else 0) != 1 else '' }}
+              </span>
+            </div>
+            <p class="mb-0 small text-danger-emphasis">
+              {{ fc_sum.message|default('Critical formatting issues detected. Elements such as scanned pages or text trapped inside images prevent ATS software from reading and indexing your qualifications.') }}
+            </p>
+          </div>
+          {% elif fc_status == 'warning' or fc_status == 'warn' %}
+          <div class="alert alert-warning border border-warning-subtle rounded-3 p-3 shadow-xs d-flex flex-column gap-2 mb-0" id="formatSummaryWarningAlert">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fs-6" id="formatSummaryBadge">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i> WARNING &ndash; Formatting Issues Detected
+              </span>
+              <span class="badge bg-white text-dark border border-warning-subtle px-2 py-1 rounded small">
+                {{ fc_sum.counts.total_problems|default(format_compat.problems|length if format_compat.problems else format_compat.warn_count) }} Formatting Warning{{ 's' if (fc_sum.counts.total_problems|default(format_compat.problems|length if format_compat.problems else format_compat.warn_count)) != 1 else '' }}
+              </span>
+            </div>
+            <p class="mb-0 small text-warning-emphasis">
+              {{ fc_sum.message|default('Formatting warnings detected. Elements such as multi-column layouts, tables, headers/footers, non-standard section headings, or unusual bullet characters risk parsing errors or section miscategorization.') }}
+            </p>
+          </div>
+          {% else %}
+          <div class="alert alert-success border border-success-subtle rounded-3 p-3 shadow-xs d-flex flex-column gap-2 mb-0" id="formatSummaryPassAlert">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="badge bg-success text-white px-3 py-2 rounded-pill fs-6" id="formatSummaryBadge">
+                <i class="fa-solid fa-circle-check me-1"></i> PASS &ndash; ATS Compatible Layout
+              </span>
+              <span class="badge bg-white text-success border border-success-subtle px-2 py-1 rounded small">
+                All Checks Passed Cleanly
+              </span>
+            </div>
+            <p class="mb-0 small text-success-emphasis">
+              {{ fc_sum.message|default('All ATS format compatibility checks passed. The document uses a clean single-column layout, standard section headings, standard bullet characters, and selectable body text without tables or graphic text.') }}
+            </p>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Detected Formatting Problems with Location and Fix -->
+        {% if format_compat.problems and format_compat.problems|length > 0 %}
+        <div class="mb-4" id="formatProblemsListSection">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <h5 class="fw-bold fs-6 mb-0 text-dark">
+              <i class="fa-solid fa-triangle-exclamation text-warning me-2"></i> Detected Formatting Problems ({{ format_compat.problems|length }})
+            </h5>
+            <span class="small text-muted">Specific locations and actionable resolution steps</span>
+          </div>
+
+          <div class="row g-3" id="formatProblemsGrid">
+            {% for prob in format_compat.problems %}
+            <div class="col-md-6">
+              <div class="card h-100 border {{ 'border-danger-subtle bg-danger-subtle bg-opacity-10' if prob.severity == 'fail' else 'border-warning-subtle bg-warning-subtle bg-opacity-10' }} p-3 rounded-3 shadow-xs">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-bold small {{ 'text-danger-emphasis' if prob.severity == 'fail' else 'text-warning-emphasis' }}">
+                    <i class="fa-solid {{ 'fa-circle-xmark text-danger' if prob.severity == 'fail' else 'fa-triangle-exclamation text-warning' }} me-1"></i>
+                    {{ prob.name|default('ATS Formatting Issue') }}
+                  </span>
+                  <span class="badge {{ 'bg-danger text-white' if prob.severity == 'fail' else 'bg-warning text-dark' }} text-uppercase px-2 py-1 rounded-pill" style="font-size: 0.65rem;">
+                    {{ prob.severity|default('warning') }}
+                  </span>
+                </div>
+
+                <p class="small text-dark mb-2" style="font-size: 0.82rem; line-height: 1.35;">
+                  {{ prob.problem }}
+                </p>
+
+                <!-- Where Found Location -->
+                {% if prob.where_found %}
+                <div class="mb-2 p-2 rounded bg-white bg-opacity-75 border border-light-subtle small" style="font-size: 0.75rem;">
+                  <span class="fw-semibold text-secondary d-block mb-1">
+                    <i class="fa-solid fa-location-dot text-danger me-1"></i>Where it was found:
+                  </span>
+                  <span class="font-monospace text-dark">{{ prob.where_found }}</span>
+                </div>
+                {% endif %}
+
+                <!-- How to Fix Callout -->
+                {% if prob.how_to_fix %}
+                <div class="p-2 rounded bg-white border {{ 'border-danger-subtle' if prob.severity == 'fail' else 'border-warning-subtle' }} small mt-auto" style="font-size: 0.75rem;">
+                  <span class="fw-semibold {{ 'text-danger' if prob.severity == 'fail' else 'text-success' }} d-block mb-1">
+                    <i class="fa-solid fa-wrench me-1"></i>How to fix:
+                  </span>
+                  <span class="text-secondary">{{ prob.how_to_fix }}</span>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
 
         <!-- Format Compatibility Checks List -->
         <div class="row g-3" id="formatCompatibilityChecksList">
@@ -5192,6 +5300,78 @@
                   </button>
                   {% endif %}
                 </div>
+                {% if gap.portfolio_project_ideas and gap.portfolio_project_ideas|length > 0 %}
+                <div class="mt-2">
+                  <button type="button" class="btn btn-xs btn-outline-primary rounded-pill py-0 px-2 d-inline-flex align-items-center gap-1 btn-toggle-portfolio-projects"
+                    data-bs-toggle="collapse" data-bs-target="#portfolioProjectsCollapse_{{ loop.index }}" aria-expanded="false"
+                    aria-controls="portfolioProjectsCollapse_{{ loop.index }}" style="font-size: 0.72rem;">
+                    <i class="fa-solid fa-folder-open text-primary"></i>
+                    <span>{{ gap.portfolio_project_ideas|length }} Portfolio Project Ideas</span>
+                    <i class="fa-solid fa-chevron-down ms-1" style="font-size: 0.65rem;"></i>
+                  </button>
+                  <div class="collapse mt-2" id="portfolioProjectsCollapse_{{ loop.index }}">
+                    <div class="d-flex flex-column gap-2 p-2 rounded bg-light-subtle border">
+                      {% for proj in gap.portfolio_project_ideas %}
+                      <div class="p-2 bg-white rounded border portfolio-project-card shadow-xs">
+                        <div class="d-flex justify-content-between align-items-start gap-1 flex-wrap mb-1">
+                          <span class="fw-bold text-dark small">{{ proj.title }}</span>
+                          <div class="d-flex align-items-center gap-1">
+                            <span class="badge {% if proj.difficulty == 'Beginner' %}bg-success-subtle text-success border border-success-subtle{% elif proj.difficulty == 'Intermediate' %}bg-primary-subtle text-primary border border-primary-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}" style="font-size: 0.68rem;">{{ proj.difficulty }}</span>
+                            <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;"><i class="fa-regular fa-clock me-1"></i>{{ proj.estimated_duration }}</span>
+                          </div>
+                        </div>
+                        <div class="text-secondary small mb-2" style="font-size: 0.78rem;">
+                          <i class="fa-solid fa-bullseye text-primary me-1"></i><strong>Goal:</strong> {{ proj.goal }}
+                        </div>
+                        <!-- Tech Stack & Leveraged Skills -->
+                        <div class="mb-2">
+                          <span class="text-muted small fw-semibold d-block mb-1" style="font-size: 0.72rem;">Suggested Tech Stack:</span>
+                          <div class="d-flex flex-wrap gap-1">
+                            {% for tech in proj.tech_stack %}
+                            {% if tech in proj.existing_skills_leveraged %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.68rem;" title="Builds on your existing competency!">
+                              <i class="fa-solid fa-check me-1"></i>{{ tech }} <span class="opacity-75">(Your Skill)</span>
+                            </span>
+                            {% elif tech|lower == proj.primary_missing_skill|lower %}
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.68rem;" title="Target missing skill to bridge">
+                              <i class="fa-solid fa-star me-1"></i>{{ tech }} <span class="opacity-75">(Target Skill)</span>
+                            </span>
+                            {% else %}
+                            <span class="badge bg-light text-dark border" style="font-size: 0.68rem;">{{ tech }}</span>
+                            {% endif %}
+                            {% endfor %}
+                          </div>
+                        </div>
+                        <!-- Feature Checklist -->
+                        <div class="mb-2">
+                          <span class="text-muted small fw-semibold d-block mb-1" style="font-size: 0.72rem;">Feature Checklist:</span>
+                          <ul class="list-unstyled mb-0 ps-1" style="font-size: 0.75rem;">
+                            {% for feature in proj.feature_checklist %}
+                            <li class="text-secondary mb-1 d-flex align-items-baseline gap-1">
+                              <i class="fa-regular fa-square-check text-success flex-shrink-0" style="font-size: 0.72rem;"></i>
+                              <span>{{ feature }}</span>
+                            </li>
+                            {% endfor %}
+                          </ul>
+                        </div>
+                        <!-- Resume Bullet Template with placeholders -->
+                        <div class="p-2 rounded bg-light border">
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-dark small fw-semibold" style="font-size: 0.72rem;"><i class="fa-solid fa-file-lines text-primary me-1"></i>Resume Bullet Template:</span>
+                            <button type="button" class="btn btn-xs btn-outline-primary rounded-pill py-0 px-2 btn-copy-suggestion btn-copy-bullet-template"
+                              data-copy-text="{{ proj.resume_bullet_template|e }}" title="Copy resume bullet template" aria-label="Copy resume bullet template" style="font-size: 0.68rem;">
+                              <i class="fa-regular fa-copy me-1"></i>Copy Template
+                            </button>
+                          </div>
+                          <div class="font-monospace text-dark p-2 rounded bg-white border resume-bullet-template-box" style="font-size: 0.75rem; white-space: pre-wrap;">{{ proj.resume_bullet_template }}</div>
+                          <div class="text-muted fst-italic mt-1" style="font-size: 0.7rem;"><i class="fa-solid fa-circle-info me-1"></i>Keep bracketed placeholders like [metric] and [throughput] to fill in after completing your build.</div>
+                        </div>
+                      </div>
+                      {% endfor %}
+                    </div>
+                  </div>
+                </div>
+                {% endif %}
               </td>
               <td>
                 <span class="badge badge-pill-priority priority-{{ (gap.priority|default('medium'))|lower }}">
@@ -5231,6 +5411,107 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Portfolio Project Ideas to Close Skill Gaps Section (#SkillGapPortfolio) -->
+      {% if portfolio_recommendations and portfolio_recommendations.prioritized_portfolio_projects and portfolio_recommendations.prioritized_portfolio_projects|length > 0 %}
+      <div class="mt-4 pt-3 border-top" id="portfolioProjectsSection">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h6 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+              <i class="fa-solid fa-laptop-code text-primary"></i>
+              <span>Portfolio Projects to Close Skill Gaps</span>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">{{ portfolio_recommendations.total_projects_suggested }} Ideas</span>
+            </h6>
+            <p class="text-muted small mb-0 mt-1">
+              For each major missing skill, build practical portfolio projects that integrate technologies you already know with the missing competencies, complete with ATS-ready resume bullet templates.
+            </p>
+          </div>
+          {% if portfolio_recommendations.student_skills_leveraged %}
+          <div class="d-flex align-items-center gap-1 flex-wrap">
+            <span class="small text-muted fw-semibold" style="font-size: 0.75rem;">Your Skills Leveraged:</span>
+            {% for sk in portfolio_recommendations.student_skills_leveraged %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill" style="font-size: 0.72rem;">
+              <i class="fa-solid fa-check me-1"></i>{{ sk }}
+            </span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="row g-3">
+          {% for proj in portfolio_recommendations.prioritized_portfolio_projects[:6] %}
+          <div class="col-md-6 col-lg-4">
+            <div class="card h-100 border shadow-xs portfolio-project-card">
+              <div class="card-body p-3 d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start gap-1 mb-2">
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.7rem;">
+                    Bridges: {{ proj.primary_missing_skill }}
+                  </span>
+                  <span class="badge {% if proj.difficulty == 'Beginner' %}bg-success-subtle text-success border border-success-subtle{% elif proj.difficulty == 'Intermediate' %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}" style="font-size: 0.7rem;">
+                    {{ proj.difficulty }}
+                  </span>
+                </div>
+                <h6 class="fw-bold text-dark mb-1" style="font-size: 0.95rem;">{{ proj.title }}</h6>
+                <p class="text-secondary small mb-2 flex-grow-0" style="font-size: 0.82rem;">
+                  <i class="fa-solid fa-bullseye text-primary me-1"></i><strong>Goal:</strong> {{ proj.goal }}
+                </p>
+
+                <!-- Suggested Tech Stack -->
+                <div class="mb-2">
+                  <span class="text-muted small fw-semibold d-block mb-1" style="font-size: 0.72rem;">Suggested Tech Stack:</span>
+                  <div class="d-flex flex-wrap gap-1">
+                    {% for tech in proj.tech_stack %}
+                    {% if tech in proj.existing_skills_leveraged %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.68rem;" title="Builds on your existing competency!">
+                      <i class="fa-solid fa-check me-1"></i>{{ tech }} (Your Skill)
+                    </span>
+                    {% elif tech|lower == proj.primary_missing_skill|lower %}
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.68rem;">
+                      <i class="fa-solid fa-star me-1"></i>{{ tech }} (Target Skill)
+                    </span>
+                    {% else %}
+                    <span class="badge bg-light text-dark border" style="font-size: 0.68rem;">{{ tech }}</span>
+                    {% endif %}
+                    {% endfor %}
+                  </div>
+                </div>
+
+                <!-- Feature Checklist -->
+                <div class="mb-3">
+                  <span class="text-muted small fw-semibold d-block mb-1" style="font-size: 0.72rem;">Feature Checklist:</span>
+                  <ul class="list-unstyled mb-0 ps-1" style="font-size: 0.78rem;">
+                    {% for feat in proj.feature_checklist %}
+                    <li class="text-secondary mb-1 d-flex align-items-baseline gap-1">
+                      <i class="fa-regular fa-square-check text-success flex-shrink-0" style="font-size: 0.75rem;"></i>
+                      <span>{{ feat }}</span>
+                    </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+
+                <!-- Resume Bullet Template with Copy Button -->
+                <div class="mt-auto p-2 rounded bg-light border">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-dark small fw-bold" style="font-size: 0.72rem;">
+                      <i class="fa-solid fa-file-lines text-primary me-1"></i>Resume Bullet Template:
+                    </span>
+                    <button type="button" class="btn btn-xs btn-outline-primary rounded-pill py-0 px-2 btn-copy-suggestion btn-copy-bullet-template"
+                      data-copy-text="{{ proj.resume_bullet_template|e }}" title="Copy bullet template" aria-label="Copy bullet template" style="font-size: 0.7rem;">
+                      <i class="fa-regular fa-copy me-1"></i>Copy
+                    </button>
+                  </div>
+                  <div class="font-monospace text-dark p-2 rounded bg-white border" style="font-size: 0.75rem; white-space: pre-wrap;">{{ proj.resume_bullet_template }}</div>
+                  <div class="text-muted fst-italic mt-1" style="font-size: 0.68rem;">
+                    <i class="fa-solid fa-circle-info me-1"></i>Never invent metrics; fill in placeholders like [X]% and [metric] after finishing.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
 
       <!-- Section Feedback Widget: Skill Gaps (#302) -->
       <div class="section-feedback-widget mt-3 pt-3 border-top" data-section="skill_gaps"
@@ -7494,6 +7775,7 @@
       });
     }
   </script>
+  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
 </body>
 
 </html>
