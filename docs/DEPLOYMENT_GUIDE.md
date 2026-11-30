@@ -143,6 +143,20 @@ Expected output:
 ======================================================================
 ```
 
+### Live Deployed URL Smoke Tests (Issue #791)
+
+After deploying to Vercel, a custom domain, or a staging environment, run automated smoke tests against the live URL to verify endpoint health, latency, and response headers:
+
+```bash
+python utils/remote_smoke_runner.py https://ai-campus-placement-agent.vercel.app
+```
+
+Output options:
+- `--json`: Outputs a machine-readable JSON summary for GitHub Actions or CI post-deployment verification.
+- `--timeout 15`: Sets custom per-probe timeout in seconds.
+
+Probed endpoints include `/`, `/healthz`, `/api/status`, `/api/warmup`, `/login`, `/register`, `/privacy`, `/deployment-recovery`, and the custom 404 handler.
+
 ### Running via Pytest
 ```bash
 pytest tests/test_deployment.py -v --no-cov
