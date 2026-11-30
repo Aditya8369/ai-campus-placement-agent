@@ -1415,26 +1415,29 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
-
-
-@jobs_bp.route("/api/gd/topics", methods=["GET"])
+@jobs_bp.route("/api/placement-drives/explain-match", methods=["POST"])
 @csrf.exempt
-def api_gd_topics_list():
-    """Returns GD topics, optionally filtered by category (#805)."""
-    from utils.gd_topic_generator import list_gd_topics
-    category = request.args.get("category", "")
-    result = list_gd_topics(category=category or None)
+def api_explain_placement_drive_match():
+    """
+    Evaluates candidate eligibility and skill fit for a placement drive (#802).
+    """
+    from utils.drive_matching_explanation import explain_drive_match
+    payload = request.get_json(silent=True) or request.form.to_dict()
+
+
+    candidate_profile = payload.get("candidate_profile") or {}
+    drive_criteria = payload.get("drive_criteria") or {}
+
+    # Default to session user if profile not fully provided
+    student_id = flask_session.get("user_id") or "default_student"
+    if not candidate_profile.get("student_id"):
+        candidate_profile["student_id"] = student_id
+
+    result = explain_drive_match(
+        candidate_profile=candidate_profile,
+        drive_criteria=drive_criteria,
+    )
     return jsonify(result), 200
 
 
-@jobs_bp.route("/api/gd/topics/random", methods=["GET", "POST"])
-@csrf.exempt
-def api_gd_topic_random():
-    """Returns a random GD topic, optionally filtered by category/difficulty (#805)."""
-    from utils.gd_topic_generator import get_random_gd_topic
-    payload = request.get_json(silent=True) or request.args.to_dict()
-    category = payload.get("category") or None
-    difficulty = payload.get("difficulty") or None
-    result = get_random_gd_topic(category=category, difficulty=difficulty)
-    code = 200 if result["success"] else 404
-    return jsonify(result), code
+
