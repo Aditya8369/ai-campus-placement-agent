@@ -6004,6 +6004,20 @@ def api_get_qotd_archive():
     }), 200
 
 
+@analysis_bp.route("/api/analysis/fact-check", methods=["POST"])
+@csrf.exempt
+def api_resume_fact_check():
+    """
+    Runs automated resume fact-checking checklist on supplied resume text (#796).
+    """
+    from utils.resume_fact_checker import run_resume_fact_check
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    resume_text = payload.get("resume_text", "")
+    result = run_resume_fact_check(resume_text)
+    return jsonify(result), 200
+
+
+
 
 
 
