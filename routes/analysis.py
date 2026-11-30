@@ -6004,6 +6004,20 @@ def api_get_qotd_archive():
     }), 200
 
 
+@analysis_bp.route("/api/analysis/section-completeness", methods=["POST"])
+@csrf.exempt
+def api_resume_section_completeness():
+    """
+    Evaluates resume section presence, structural balance, and missing sections (#799).
+    """
+    from utils.resume_section_completeness import evaluate_section_completeness
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    resume_text = payload.get("resume_text", "")
+    result = evaluate_section_completeness(resume_text)
+    return jsonify(result), 200
+
+
+
 
 
 
