@@ -98,7 +98,7 @@ from .reports import reports_bp
 from .admin import admin_bp
 from .api import api_bp
 from .email_preview import email_preview_bp
-from .contributors import contributors_bp
+from .pwa import PWA_ENDPOINTS, pwa_bp
 
 logger = logging.getLogger(__name__)
 
@@ -183,6 +183,9 @@ def create_app(config_override=None) -> Flask:
     @app.before_request
     def require_login():
         endpoint_name = (request.endpoint or "").split(".")[-1]
+        # PWA files are public and must never redirect, whatever state the session is in (#931).
+        if endpoint_name in PWA_ENDPOINTS:
+            return None
         now = time.time()
         timeout_seconds = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
 
@@ -963,7 +966,7 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
-    app.register_blueprint(contributors_bp)
+    app.register_blueprint(pwa_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):

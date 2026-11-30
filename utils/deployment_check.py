@@ -189,7 +189,16 @@ def run_deployment_check() -> int:
         for err in import_errors:
             print(f"       - {err}")
 
-    # 3. Public Routes Smoke Test
+    # 3. Database Migration Verification (#789)
+    from utils.migration_verifier import verify_deployment_migrations
+    mig_result = verify_deployment_migrations()
+    mig_ok = mig_result["verified"]
+    if mig_ok:
+        print(f"[PASS] Database Migrations: All {mig_result['applied_count']} migrations verified and up to date.")
+    else:
+        print(f"[WARN] Database Migrations: {mig_result['warning']}")
+
+    # 4. Public Routes Smoke Test
     routes_ok = False
     route_results = []
     if import_ok and app_inst:
@@ -210,6 +219,7 @@ def run_deployment_check() -> int:
         print("  RESULT: DEPLOYMENT CHECK FAILED (Resolve issues before deploying)")
         print("=" * 70)
         return 1
+
 
 
 if __name__ == "__main__":

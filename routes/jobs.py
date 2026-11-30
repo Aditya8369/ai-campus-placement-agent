@@ -41,43 +41,48 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
+from utils.database import (
+    clear_recently_viewed_jobs,
+    get_recently_viewed_jobs,
+    get_student_top_skill_gaps_for_company,
+    record_viewed_job,
+    remove_recently_viewed_job,
+)
+from utils.company_profile_manager import (
+    approve_company_suggestion,
+    archive_company_profile,
+    create_company_profile,
+    create_company_suggestion,
+    enrich_company_hiring_guide,
+    get_company_profile_by_id,
+    get_company_suggestion_by_id,
+    get_distinct_hiring_tiers,
+    get_distinct_industries,
+    get_distinct_tech_stacks,
+    get_suggestion_stats,
+    list_company_profiles,
+    list_company_suggestions,
+    reject_company_suggestion,
+    seed_default_company_profiles,
+    update_company_profile,
+)
+from utils.report_generator import generate_company_cheat_sheet_pdf
+from .common import (
+    _is_student_authorized,
+    get_analysis,
+    github_analyzer_agent,
+    internship_agent,
+    linkedin_agent,
+)
 from utils.interview_faq_service import get_frequently_asked_questions
-from utils.progress_tracker import *
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -105,7 +110,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -113,7 +117,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -1414,20 +1417,24 @@ def api_internships_saved_convert(saved_id):
 
 
 
-@jobs_bp.route("/api/applications/<application_id>/document-checklist", methods=["GET", "POST"])
+@jobs_bp.route("/api/gd/topics", methods=["GET"])
 @csrf.exempt
-def api_application_document_checklist(application_id: str):
-    """Returns the document checklist for a job application, with completion status (#803)."""
-    from utils.application_document_checklist import build_application_document_checklist
-    payload = request.get_json(silent=True) or request.args.to_dict()
-    completed_docs = payload.get("completed_doc_ids", [])
-    if isinstance(completed_docs, str):
-        completed_docs = [d.strip() for d in completed_docs.split(",") if d.strip()]
-    company = payload.get("company_name", "")
-    role = payload.get("role_title", "")
-    result = build_application_document_checklist(
-        completed_doc_ids=completed_docs,
-        company_name=company,
-        role_title=role,
-    )
+def api_gd_topics_list():
+    """Returns GD topics, optionally filtered by category (#805)."""
+    from utils.gd_topic_generator import list_gd_topics
+    category = request.args.get("category", "")
+    result = list_gd_topics(category=category or None)
     return jsonify(result), 200
+
+
+@jobs_bp.route("/api/gd/topics/random", methods=["GET", "POST"])
+@csrf.exempt
+def api_gd_topic_random():
+    """Returns a random GD topic, optionally filtered by category/difficulty (#805)."""
+    from utils.gd_topic_generator import get_random_gd_topic
+    payload = request.get_json(silent=True) or request.args.to_dict()
+    category = payload.get("category") or None
+    difficulty = payload.get("difficulty") or None
+    result = get_random_gd_topic(category=category, difficulty=difficulty)
+    code = 200 if result["success"] else 404
+    return jsonify(result), code

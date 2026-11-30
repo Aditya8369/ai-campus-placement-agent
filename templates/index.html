@@ -668,7 +668,7 @@
               <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
-            <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data">
+            <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data" data-lock-scope="{{ session.get('user_id') or 'guest' }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
               <!-- Resume Input Selector (Tabs) -->
@@ -1840,6 +1840,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/analysis.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/tracker.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/dashboard.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
@@ -1854,6 +1855,7 @@
       });
     }
   </script>
+  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
 </body>
 
 </html>

@@ -528,14 +528,27 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
         uploaded_file.save(saved_file_path)
         if upload_folder is None:
             logger.info(f"Uploaded resume saved locally at: {saved_file_path}")
+
+        # Check whether uploaded files should be kept for debugging in development (#922)
+        app_env = getattr(config, "APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
+        is_dev = app_env in ("development", "dev", "test", "testing") or getattr(config, "DEBUG", False)
+        keep_files = getattr(config, "KEEP_UPLOAD_FILES", False) and is_dev
+
         try:
             extracted_resume_text = extract_text_from_file(saved_file_path)
             if upload_folder is None:
                 register_sensitive_text(extracted_resume_text)
+            # Delete original file immediately as soon as extraction finishes unless configured to keep (#922)
+            if not keep_files and os.path.exists(saved_file_path):
+                try:
+                    os.remove(saved_file_path)
+                    logger.info(f"Cleaned up original uploaded resume file: {saved_file_path}")
+                except Exception as del_err:
+                    logger.warning(f"Could not remove uploaded file {saved_file_path}: {del_err}")
             return extracted_resume_text, resume_filename, file_uuid, None
         except ScannedPDFError as spe:
             logger.warning(f"Scanned or image-only PDF rejected: {spe}")
-            if os.path.exists(saved_file_path):
+            if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
@@ -543,7 +556,7 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
             return None, None, None, str(spe)
         except PasswordProtectedPDFError as ppe:
             logger.warning("Password-protected PDF rejected without logging credentials.")
-            if os.path.exists(saved_file_path):
+            if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
@@ -551,7 +564,7 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
             return None, None, None, str(ppe)
         except ValueError as ve:
             logger.warning(f"Validation error reading resume file: {ve}")
-            if os.path.exists(saved_file_path):
+            if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
@@ -559,7 +572,7 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
             return None, None, None, str(ve)
         except Exception as err:
             logger.error(f"Unexpected error reading resume file: {err}")
-            if os.path.exists(saved_file_path):
+            if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:

@@ -686,7 +686,7 @@ def _migration_009_student_profile_college(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN college TEXT")
 
 
-def _migration_010_faculty_interventions(cursor: sqlite3.Cursor) -> None:
+def _migration_016_faculty_interventions(cursor: sqlite3.Cursor) -> None:
     """Create faculty_interventions table and indexes for coordinator intervention queue (#786)."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS faculty_interventions (
@@ -980,7 +980,7 @@ MIGRATIONS: List[Migration] = [
     Migration("013_feature_flags", "Create feature_flags and audit logs for gradual rollout", _migration_013_feature_flags),
     Migration("014_saved_questions_score_tracking", "Add score tracking to bookmarked interview questions", _migration_014_saved_questions_score_tracking),
     Migration("015_account_lockouts", "Create account lockout tracking tables", _migration_015_account_lockouts),
-    Migration("016_faculty_interventions", "Create faculty intervention tables", _migration_010_faculty_interventions),
+    Migration("016_faculty_interventions", "Create faculty intervention tables", _migration_016_faculty_interventions),
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_daily_user_ai_quotas", "Create daily user AI usage, quota overrides, and audit log tables", _migration_019_daily_user_ai_quotas),
