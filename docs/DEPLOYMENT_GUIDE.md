@@ -143,6 +143,18 @@ Expected output:
 ======================================================================
 ```
 
+### Automatic Database Migration Verification (Issue #789)
+
+To ensure that deployments never expose users to mismatched or out-of-date tables, run the deployment migration verification step:
+
+```bash
+python utils/migration_verifier.py
+```
+
+- **Pre-flight & Post-deployment**: Verifies all disk migrations against `schema_migrations` and confirms essential core tables (`users`, `analyses`, `jobs`, `applications`) exist.
+- **Automated Verification API**: Query `GET /api/admin/migrations/verify?secret=<ADMIN_SECRET_KEY>` to verify schema health remotely. Returns `200 OK` on full compatibility or `409 Conflict` if migrations are pending.
+- **Integrated in Pre-flight Check**: `python utils/deployment_check.py` automatically validates database migrations alongside configuration and public routes.
+
 ### Running via Pytest
 ```bash
 pytest tests/test_deployment.py -v --no-cov
