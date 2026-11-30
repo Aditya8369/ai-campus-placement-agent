@@ -1414,40 +1414,22 @@ def api_internships_saved_convert(saved_id):
 
 
 
-@jobs_bp.route("/api/interview/playback/<session_id>", methods=["GET", "POST"])
+@jobs_bp.route("/api/access/explain", methods=["GET", "POST"])
 @csrf.exempt
-def api_interview_playback(session_id: str):
-    """Registers or fetches mock interview audio playback session with timestamps and transcripts (#817)."""
-    from utils.interview_playback_service import register_playback_session, get_playback_session
-    student_id = flask_session.get("user_id") or "default_student"
-    if request.method == "POST":
-        payload = request.get_json(silent=True) or request.form.to_dict()
-        title = payload.get("title", "Voice Mock Interview")
-        audio_url = payload.get("audio_url")
-        duration = int(payload.get("duration_seconds", 180))
-        answers = payload.get("answers", [])
-        res = register_playback_session(
-            session_id=session_id,
-            student_id=student_id,
-            title=title,
-            audio_url=audio_url,
-            duration_seconds=duration,
-            answers=answers,
-        )
-        return jsonify(res), 200
-
-    res = get_playback_session(session_id=session_id)
-    status_code = 200 if res["success"] else 404
-    return jsonify(res), status_code
-
-
-@jobs_bp.route("/api/interview/playback/<session_id>/answers/<answer_id>/notes", methods=["POST"])
-@csrf.exempt
-def api_interview_playback_notes(session_id: str, answer_id: str):
-    """Adds or updates personal notes for an individual answer in a playback session (#817)."""
-    from utils.interview_playback_service import update_answer_personal_notes
-    payload = request.get_json(silent=True) or request.form.to_dict()
-    notes = payload.get("notes", "")
-    res = update_answer_personal_notes(session_id=session_id, answer_id=answer_id, notes=notes)
-    status_code = 200 if res["success"] else 404
-    return jsonify(res), status_code
+def api_explain_access():
+    """Provides plain-English explanations and next steps when access is restricted (#809)."""
+    from utils.access_denial_explainer import explain_access_denial
+    payload = request.get_json(silent=True) or request.args.to_dict()
+    reason_code = payload.get("reason_code", "login_required")
+    feature_name = payload.get("feature_name", "Requested Page")
+    user_state = {
+        "is_authenticated": bool(flask_session.get("user_id")),
+        "email_verified": flask_session.get("email_verified", False),
+        "has_consent": flask_session.get("has_consent", False),
+    }
+    result = explain_access_denial(
+        reason_code=reason_code,
+        feature_name=feature_name,
+        current_user_state=user_state,
+    )
+    return jsonify(result), 200
