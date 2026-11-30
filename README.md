@@ -328,12 +328,37 @@ GEMINI_API_KEY=AIzaSy...your-gemini-api-key-here
 ```
 > **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git.
 
-#### 6. Start the Flask Application
-Run the main server script:
+#### 6. Start the Application
+
+##### Development Startup (Safe Default)
+Run the development startup script (debug mode is disabled by default for safety):
 ```bash
 python app.py
 ```
-On initial startup, the SQLite database at `data/campus_agent.db` is initialized automatically if it does not already exist.
+
+##### Development Startup with Debug Mode
+When debugging locally, you can explicitly activate Flask's interactive debugger and reloader:
+```bash
+# Using CLI flag
+python app.py --debug
+
+# Or using environment variable
+FLASK_DEBUG=1 python app.py
+```
+> [!NOTE]
+> When debug mode is active in development, the server automatically binds strictly to `127.0.0.1` (localhost) rather than `0.0.0.0` to prevent exposing the interactive Werkzeug debugging console across your local network.
+
+##### Production Startup (WSGI Server)
+Never run `app.py` directly or enable debug mode in production. For production deployments, use the dedicated WSGI entrypoint (`wsgi.py`) served via Gunicorn or Docker:
+```bash
+# Using Gunicorn with production configuration
+gunicorn --config gunicorn.conf.py wsgi:app
+
+# Or using Docker / Docker Compose
+docker compose up --build
+```
+> [!IMPORTANT]
+> The application enforces **fail-closed security** in production (`APP_ENV=production`, `FLASK_ENV=production`, or `VERCEL=1`). Debug mode is strictly disabled (`DEBUG=False`), overriding any `--debug` arguments or `FLASK_DEBUG=1` environment variables to protect against interactive code execution and internal stack trace leakage.
 
 #### 7. Access the Application
 Open your web browser and navigate to:

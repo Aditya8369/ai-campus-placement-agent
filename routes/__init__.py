@@ -114,6 +114,7 @@ def create_app(config_override=None) -> Flask:
     configure_logging(app=app)
     app.secret_key = config.FLASK_SECRET_KEY
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_CONTENT_LENGTH
+    app.config["DEBUG"] = getattr(config, "DEBUG", False)
 
     # Session Cookie Hardening & Environment Configuration (#300)
     app.config["SESSION_COOKIE_HTTPONLY"] = getattr(config, "SESSION_COOKIE_HTTPONLY", True)

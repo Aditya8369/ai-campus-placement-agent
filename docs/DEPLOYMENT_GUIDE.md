@@ -141,6 +141,24 @@ npm install -g vercel
 vercel --prod
 ```
 
+### Option C: Production WSGI Server (Gunicorn & Docker)
+
+For standalone Linux hosts, virtual machines, or containerized environments, the application includes a dedicated production WSGI entrypoint (`wsgi.py`) and Gunicorn configuration (`gunicorn.conf.py`):
+
+```bash
+# Direct execution with Gunicorn configuration
+gunicorn --config gunicorn.conf.py wsgi:app
+
+# Or containerized deployment with Docker
+docker compose up -d --build
+```
+
+**Production Security & Operational Guarantees:**
+- **Debug Mode Strictly Disabled**: `wsgi.py` and `gunicorn.conf.py` enforce `DEBUG=False` and `FLASK_DEBUG=0`.
+- **Fail-Closed Production Policy**: When `APP_ENV=production`, `FLASK_ENV=production`, or `VERCEL=1`, the application rejects any attempt to enable Flask debug mode (overriding any CLI `--debug` flags or `FLASK_DEBUG=1` variables).
+- **Concurrency & Resource Management**: Worker processes are dynamically calculated from CPU cores (`max(2, min(8, (cpu_count * 2) + 1))`), configurable via `WEB_CONCURRENCY` or `GUNICORN_WORKERS`.
+- **Safe Development Binding**: When debug mode is active during local development (`python app.py --debug`), host binding is restricted to `127.0.0.1` to prevent exposing the interactive debugger over external networks.
+
 ---
 
 ## 5. Lightweight Pre-Flight Deployment Check

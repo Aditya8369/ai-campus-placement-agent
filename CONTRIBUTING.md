@@ -78,12 +78,24 @@ Before submitting code changes or exploring new features, contributors are stron
 
 4. Run the application:
    ```bash
+   # Standard development startup (safe default, debug mode disabled):
+   python app.py
+
+   # Development startup with debug mode and hot reloading enabled:
+   python app.py --debug
+   # or
+   FLASK_DEBUG=1 python app.py
+
    # To use the seeded development database:
    # Linux / macOS:
    export DATABASE_PATH="placement_agent_dev.db" && python app.py
    # Windows (PowerShell):
    $env:DATABASE_PATH="placement_agent_dev.db"; python app.py
+
+   # Test production WSGI server locally (Gunicorn, debug mode strictly disabled):
+   gunicorn --config gunicorn.conf.py wsgi:app
    ```
+   *Note: In development, activating debug mode automatically restricts server host binding to `127.0.0.1` to prevent network exposure. In production environments (`APP_ENV=production`), debug mode is strictly fail-closed (`DEBUG=False`).*
 
 5. Visit `http://127.0.0.1:5000/` in your browser
 

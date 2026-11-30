@@ -3,6 +3,9 @@ Main application entry point for AI Campus Placement Agent.
 Exports `app = create_app()` for WSGI servers and local development (#553).
 """
 
+import os
+import sys
+import logging
 import click
 from flask import jsonify
 from routes import create_app
@@ -23,12 +26,55 @@ from routes.common import (
 )
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 
+logger = logging.getLogger(__name__)
+
 app = create_app()
+
+
+def get_startup_debug_mode() -> bool:
+    """
+    Safely determines whether Flask debug mode should be enabled during startup (#DisableDebug).
+
+    Fail-closed policy:
+    1. If running in a production or serverless environment (APP_ENV=production,
+       FLASK_ENV=production, or VERCEL=1), debug mode is strictly forbidden to prevent
+       interactive debugger code execution vulnerabilities and internal stack leaks.
+    2. In non-production environments:
+       - Enabled if FLASK_DEBUG is explicitly truthy ('1', 'true', 'yes', 'on')
+       - Enabled if '--debug' CLI argument is passed
+       - Enabled if APP_ENV or FLASK_ENV is explicitly 'development'
+       - Disabled otherwise (safe development default).
+    """
+    app_env = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "")).strip().lower()
+    is_prod = (
+        app_env == "production"
+        or os.getenv("VERCEL") == "1"
+    )
+
+    if is_prod:
+        if "--debug" in sys.argv or os.getenv("FLASK_DEBUG", "").strip().lower() in ("1", "true", "yes", "on"):
+            logger.warning("Refusing to enable Flask debug mode in production environment.")
+        return False
+
+    raw_debug = os.getenv("FLASK_DEBUG", "").strip().lower()
+    if raw_debug in ("1", "true", "yes", "on"):
+        return True
+    if raw_debug in ("0", "false", "no", "off"):
+        return False
+
+    if "--debug" in sys.argv:
+        return True
+
+    if app_env == "development":
+        return True
+
+    return False
 
 
 __all__ = [
     "app",
     "create_app",
+    "get_startup_debug_mode",
     "APPLICATION_STAGES",
     "WALKTHROUGH_STEPS_CATALOG",
     "get_available_companies",
@@ -85,4 +131,15 @@ def api_reset_demo():
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    debug = get_startup_debug_mode()
+    port = int(os.getenv("PORT", 5000))
+    # When debug mode is active in development, bind to 127.0.0.1 to prevent exposing the debugger over network
+    default_host = "127.0.0.1" if debug else "0.0.0.0"
+    host = os.getenv("HOST", default_host)
+
+    if debug:
+        print(f" * Starting development server on http://{host}:{port} (Debug: ON)")
+    else:
+        print(f" * Starting server on http://{host}:{port} (Debug: OFF - Safe Startup)")
+
+    app.run(host=host, port=port, debug=debug)
