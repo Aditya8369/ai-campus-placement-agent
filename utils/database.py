@@ -41,7 +41,7 @@ def get_analysis_by_id(analysis_id: str) -> Optional[Dict[str, Any]]:
 
         from utils.resume_crypto import resume_crypto
         record = dict(row)
-        raw_result = record.get("result_json") or record.get("results_json")
+        raw_result = record.get("results_json")
         if isinstance(raw_result, str) and raw_result.strip():
             try:
                 record["result"] = json.loads(raw_result)
@@ -75,13 +75,13 @@ def update_analysis_section(
     conn = get_db_connection()
     try:
         row = conn.execute(
-            "SELECT result_json FROM analyses WHERE id = ?",
+            "SELECT results_json FROM analyses WHERE id = ?",
             (analysis_id,),
         ).fetchone()
         if not row:
             raise ValueError(f"Analysis record '{analysis_id}' not found.")
 
-        existing_json = row["result_json"]
+        existing_json = row["results_json"]
         if isinstance(existing_json, str) and existing_json.strip():
             payload = json.loads(existing_json)
         elif isinstance(existing_json, dict):
@@ -114,7 +114,7 @@ def update_analysis_section(
         }
 
         conn.execute(
-            "UPDATE analyses SET result_json = ? WHERE id = ?",
+            "UPDATE analyses SET results_json = ? WHERE id = ?",
             (json.dumps(payload, ensure_ascii=False), analysis_id),
         )
         conn.commit()
@@ -697,6 +697,13 @@ def init_db() -> None:
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_ff_audit_created ON feature_flag_audit_logs(created_at DESC)"
         )
+
+        # Ensure Daily User AI Quota tables exist (#923)
+        try:
+            from utils.daily_quota_service import daily_quota_service
+            daily_quota_service._ensure_schema(conn=conn)
+        except Exception as e_dq:
+            logger.debug(f"Could not init daily quota tables in init_db: {e_dq}")
 
         # Indexes for query, sorting, and version lookup performance
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_analyses_created_at ON analyses (created_at DESC)")

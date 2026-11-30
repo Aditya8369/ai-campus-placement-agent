@@ -98,7 +98,7 @@ from .reports import reports_bp
 from .admin import admin_bp
 from .api import api_bp
 from .email_preview import email_preview_bp
-from .contributors import contributors_bp
+from .pwa import PWA_ENDPOINTS, pwa_bp
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +114,7 @@ def create_app(config_override=None) -> Flask:
     configure_logging(app=app)
     app.secret_key = config.FLASK_SECRET_KEY
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_CONTENT_LENGTH
+    app.config["DEBUG"] = getattr(config, "DEBUG", False)
 
     # Session Cookie Hardening & Environment Configuration (#300)
     app.config["SESSION_COOKIE_HTTPONLY"] = getattr(config, "SESSION_COOKIE_HTTPONLY", True)
@@ -183,6 +184,9 @@ def create_app(config_override=None) -> Flask:
     @app.before_request
     def require_login():
         endpoint_name = (request.endpoint or "").split(".")[-1]
+        # PWA files are public and must never redirect, whatever state the session is in (#931).
+        if endpoint_name in PWA_ENDPOINTS:
+            return None
         now = time.time()
         timeout_seconds = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
 
@@ -279,9 +283,10 @@ def create_app(config_override=None) -> Flask:
             "api_get_retry_record_item",
             "api_replay_retry_record",
             "api_cancel_retry_record",
-            "deployment_recovery_view",
-            "api_deployment_recovery_legacy",
-            "api_deployment_recovery_v1",
+            "api_warmup_legacy",
+            "api_warmup_v1",
+            "api_coldstart_diagnostics_legacy",
+            "api_coldstart_diagnostics_v1",
         }
 
         user_id = flask_session.get("user_id")
@@ -977,7 +982,7 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
-    app.register_blueprint(contributors_bp)
+    app.register_blueprint(pwa_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):

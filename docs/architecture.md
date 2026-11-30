@@ -21,6 +21,8 @@ flowchart TD
         JobsBP["jobs.py"]
         ReportsBP["reports.py"]
         AdminBP["admin.py"]
+        ApiBP["api.py"]
+        EmailPreviewBP["email_preview.py"]
     end
 
     BlueprintRouter --> Blueprints
@@ -50,7 +52,8 @@ flowchart TD
 
     subgraph Storage["Persistence & Cache"]
         DB[(SQLite Database)]
-        DBMigrations["db/migrations.py & utils/database.py"]
+        DBMigrations["db/migrations.py (authoritative schema registry)"]
+        DataLayer["utils/database.py & db/ repositories (data access)"]
         AnalysisCache["utils/analysis_cache.py"]
         StaticData["data/*.json (companies, questions)"]
     end
@@ -58,6 +61,25 @@ flowchart TD
     Blueprints --> Storage
     Agents --> Storage
 ```
+
+### Registered Blueprints
+
+`create_app()` in `routes/__init__.py` registers ten blueprints, one per feature module:
+
+| Blueprint | Module | Responsibility |
+| :--- | :--- | :--- |
+| `auth` | `routes/auth.py` | Registration, login, verification and account recovery |
+| `analysis` | `routes/analysis.py` | Resume upload, ATS scoring, skill gaps and dashboards |
+| `interview` | `routes/interview.py` | Mock interview sessions and STAR evaluation |
+| `coding_practice` | `routes/coding_practice.py` | Aptitude and coding practice, question bookmarks |
+| `tracker` | `routes/tracker.py` | Application pipeline, calendar and reminders |
+| `jobs` | `routes/jobs.py` | Job listings, matching and company profiles |
+| `reports` | `routes/reports.py` | Report generation, export and sharing |
+| `admin` | `routes/admin.py` | Admin consoles, user management, feature flags |
+| `api` | `routes/api.py` | Health, status, migration and versioned JSON endpoints |
+| `email_preview` | `routes/email_preview.py` | Email template preview tooling |
+
+`routes/common.py` defines no blueprint of its own; it holds the shared helpers these modules import.
 
 ---
 
@@ -160,7 +182,37 @@ stateDiagram-v2
 
 ## 5. Main Database Tables & Schema Relationships
 
-All application state is maintained in SQLite via `utils/database.py` and versioned migrations in `db/migrations.py`.
+All application state is kept in SQLite. `db/migrations.py` is the single authoritative
+schema source: its `MIGRATIONS` registry creates 49 tables across 18 versioned migrations,
+and each applied version is recorded in `schema_migrations`. `utils/database.py` and the
+`db/` domain modules read and write those tables; they do not define schema.
+
+### Schema Inventory
+
+| Migration | Tables created |
+| :--- | :--- |
+| `001_core_schema` | analyses, batch_comparisons, cohort_benchmarks, interviews, job_applications, users |
+| `002_user_auth_and_sessions` | auth_sessions, email_notification_preferences, technical_self_assessments, user_feedback |
+| `003_tracker_and_events` | company_preparation_checklists, job_application_contacts, preparation_calendar_events |
+| `004_coding_practice_and_interviews` | bookmarked_coding_questions, bookmarked_interview_questions, career_preferences, coding_submissions, interview_experience_helpful_votes, interview_experiences, interview_preparation_notes, student_profiles |
+| `005_annotations_and_saved_jds` | analysis_annotations, recently_viewed_jobs, saved_job_descriptions |
+| `006_tokens_and_streaks` | analysis_section_feedback, email_verification_tokens, password_reset_tokens, preparation_activity_log, student_streaks |
+| `007_monitoring_and_practice` | ai_call_metrics, analysis_cache, aptitude_attempts, gd_practice_attempts, gemini_api_logs |
+| `008_reports_and_sharing` | secure_shared_reports, shared_report_views, shared_reports |
+| `009_student_profile_college` | - (adds `college` to student_profiles) |
+| `010_api_retry_records` | api_retry_records |
+| `011_deprecated_api_metrics` | deprecated_api_metrics |
+| `012_student_profile_backlogs` | - (adds `backlogs` to student_profiles) |
+| `013_feature_flags` | feature_flag_audit_logs, feature_flags |
+| `014_saved_questions_score_tracking` | - (adds score tracking to bookmarked_interview_questions) |
+| `015_account_lockouts` | account_lockouts, failed_login_attempts |
+| `016_faculty_interventions` | faculty_interventions |
+| `017_learning_resource_progress` | student_learning_resource_progress |
+| `018_peer_accountability_groups` | peer_accountability_groups, peer_group_goals, peer_group_member_progress, peer_group_members |
+
+### Core Relationships
+
+The diagram below covers the central entities; the inventory above is the complete set.
 
 ```mermaid
 erDiagram
@@ -263,11 +315,11 @@ erDiagram
 
 | Path | Primary Responsibility |
 | :--- | :--- |
-| `app.py` | Application factory and server entrypoint (`create_app()`). |
-| `routes/` | Modular Flask Blueprints: `auth.py`, `analysis.py`, `interview.py`, `tracker.py`, `admin.py`, `jobs.py`, `reports.py`. |
+| `app.py` | Server entrypoint: builds the WSGI `app` from `create_app()` and registers development commands. The factory itself lives in `routes/__init__.py`. |
+| `routes/` | One Flask Blueprint per feature: `auth.py`, `analysis.py`, `interview.py`, `coding_practice.py`, `tracker.py`, `jobs.py`, `reports.py`, `admin.py`, `api.py`, `email_preview.py`, plus `common.py` shared helpers and the `create_app()` factory in `__init__.py`. |
 | `agents/` | Multi-agent AI core: `coordinator.py`, `resume_agent.py`, `interview_agent.py`, `coding_agent.py`, `roadmap_agent.py`. |
 | `utils/` | Shared utilities: `gemini.py`, `database.py`, `feature_flags.py`, `pii_redactor.py`, `csrf.py`, `rate_limiter.py`. |
-| `db/` | Database migration engine: `migrations.py` with versioned schema tracking. |
+| `db/` | Authoritative schema registry (`migrations.py`) and shared `connection.py`, plus domain repositories: `users`, `analyses`, `interviews`, `tracker`, `coding_practice`, `reports`, `streaks`, `cohorts`, `system`. |
 | `data/` | Static reference datasets: `companies.json`, `interview_questions.json`, `role_templates.json`, `schemas/`. |
 | `templates/` | Jinja2 templates: `dashboard.html`, `interview.html`, `admin_users.html`, `admin_feature_flags.html`. |
 | `static/` | Frontend assets: CSS, modular JavaScript (`static/js/modules/`), and icons. |
