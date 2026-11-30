@@ -5896,7 +5896,7 @@ def api_get_analysis_skill_certifications(analysis_id):
     if not analysis_record:
         return jsonify({"success": False, "error": "Analysis not found"}), 404
 
-    results = analysis_record.get("results") or {}
+    results = analysis_record.get("result") or {}
     skill_gaps = results.get("skill_gap") or []
     missing_skills = []
     if isinstance(skill_gaps, list):
@@ -6002,6 +6002,33 @@ def api_get_qotd_archive():
         "archive": archive,
         "count": len(archive)
     }), 200
+
+
+@analysis_bp.route("/api/career/role-transition-plan", methods=["POST"])
+@csrf.exempt
+def api_plan_role_transition():
+    """
+    Generates a role transition plan with transferable skills, feasibility score,
+    and a 3-phase roadmap (#800).
+    """
+    from utils.role_transition_planner import plan_role_transition
+    payload = request.get_json(silent=True) or request.form.to_dict()
+
+    current_role = payload.get("current_role", "")
+    target_role = payload.get("target_role", "")
+    skills = payload.get("skills", [])
+    if isinstance(skills, str):
+        skills = [s.strip() for s in skills.split(",") if s.strip()]
+    timeline = int(payload.get("timeline_months", 6))
+
+    result = plan_role_transition(
+        current_role=current_role,
+        target_role=target_role,
+        candidate_skills=skills,
+        target_timeline_months=timeline,
+    )
+    return jsonify(result), 200
+
 
 
 
