@@ -6004,29 +6004,16 @@ def api_get_qotd_archive():
     }), 200
 
 
-@analysis_bp.route("/api/career/role-transition-plan", methods=["POST"])
+@analysis_bp.route("/api/analysis/section-completeness", methods=["POST"])
 @csrf.exempt
-def api_plan_role_transition():
+def api_resume_section_completeness():
     """
-    Generates a role transition plan with transferable skills, feasibility score,
-    and a 3-phase roadmap (#800).
+    Evaluates resume section presence, structural balance, and missing sections (#799).
     """
-    from utils.role_transition_planner import plan_role_transition
+    from utils.resume_section_completeness import evaluate_section_completeness
     payload = request.get_json(silent=True) or request.form.to_dict()
-
-    current_role = payload.get("current_role", "")
-    target_role = payload.get("target_role", "")
-    skills = payload.get("skills", [])
-    if isinstance(skills, str):
-        skills = [s.strip() for s in skills.split(",") if s.strip()]
-    timeline = int(payload.get("timeline_months", 6))
-
-    result = plan_role_transition(
-        current_role=current_role,
-        target_role=target_role,
-        candidate_skills=skills,
-        target_timeline_months=timeline,
-    )
+    resume_text = payload.get("resume_text", "")
+    result = evaluate_section_completeness(resume_text)
     return jsonify(result), 200
 
 
