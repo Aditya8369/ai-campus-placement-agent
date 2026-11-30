@@ -486,5 +486,31 @@ def api_request_size_diagnostics_endpoint():
     return jsonify(summary), 200
 
 
+@api_bp.route("/deployment-recovery", methods=["GET"], endpoint="deployment_recovery_view")
+@api_bp.route("/api/deployment-recovery", methods=["GET"], endpoint="api_deployment_recovery_legacy")
+@api_bp.route("/api/v1/deployment-recovery", methods=["GET"], endpoint="api_deployment_recovery_v1")
+def deployment_recovery_endpoint():
+    """
+    Self-contained deployment recovery and maintenance endpoint (#790).
+    Renders diagnostic maintenance status page for browsers or JSON for API clients.
+    """
+    from utils.deployment_recovery import get_recovery_status
+    status = get_recovery_status()
+
+    is_json = (
+        request.is_json
+        or request.path.startswith("/api/")
+        or request.headers.get("Accept") == "application/json"
+        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    )
+    if is_json:
+        status_code = 200 if status["overall_healthy"] else 503
+        return jsonify(status), status_code
+
+    status_code = 200 if status["overall_healthy"] else 503
+    return render_template("deployment_recovery.html", status=status), status_code
+
+
+
 
 
