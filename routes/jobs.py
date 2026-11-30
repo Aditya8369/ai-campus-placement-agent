@@ -1412,3 +1412,25 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/homepage/summary", methods=["GET", "POST"])
+@csrf.exempt
+def api_homepage_summary():
+    """Returns a concise personalized homepage summary for the student (#808)."""
+    from utils.personalized_homepage_summary import build_personalized_homepage_summary
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.args.to_dict()
+    profile_data = payload.get("profile_data")
+    applications = payload.get("applications")
+    tasks = payload.get("tasks")
+    recent_analyses = payload.get("recent_analyses")
+
+    result = build_personalized_homepage_summary(
+        student_id=student_id,
+        profile_data=profile_data,
+        applications=applications,
+        tasks=tasks,
+        recent_analyses=recent_analyses,
+    )
+    return jsonify(result), 200
