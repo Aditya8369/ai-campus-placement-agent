@@ -6156,104 +6156,33 @@ def api_get_qotd_archive():
     }), 200
 
 
-@analysis_bp.route("/api/analysis/<analysis_id>/portfolio-projects", methods=["GET"])
-def api_get_analysis_portfolio_projects(analysis_id: str):
+@analysis_bp.route("/api/analysis/check-duplicate", methods=["POST"])
+@csrf.exempt
+def api_check_duplicate_analysis():
     """
-    Returns tailored portfolio project suggestions to close the student's skill gaps (#SkillGapPortfolio).
-    Builds on skills the candidate already possesses so projects feel achievable.
-    Provides 2 to 3 project ideas per missing skill with:
-    - One-line goal
-    - Suggested tech stack combining the missing skill + existing skills
-    - Feature checklist (3-5 functional milestones)
-    - Difficulty level (Beginner, Intermediate, Advanced)
-    - ATS-ready resume bullet template with placeholders
+    Checks if a submission duplicates a prior analysis by the student (#797).
     """
-    analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
-        return jsonify({"status": "error", "success": False, "error": "Analysis not found or unauthorized."}), 404
+    from utils.duplicate_analysis_detector import check_for_duplicate_submission
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or "default_student"
+    ).strip()
 
-    try:
-        available_roles = get_available_roles()
-        default_role = available_roles[0]["id"] if available_roles else "software_developer"
-        role_id = request.args.get("role") or request.args.get("role_id") or default_role
+    resume_text = payload.get("resume_text", "")
+    job_description = payload.get("job_description", "")
+    target_company = payload.get("target_company", "")
+    target_role = payload.get("target_role", "")
 
-        role_gap_analysis = analyze_role_skill_gap(analysis_record, role_id)
-        missing_skills = role_gap_analysis.get("missing_skills", [])
-        candidate_skills = extract_candidate_skills(analysis_record)
-        role_name = role_gap_analysis.get("role_name", "Target Role")
-
-        recommendations = generate_portfolio_project_recommendations(
-            missing_skills=missing_skills,
-            candidate_skills=candidate_skills,
-            role_name=role_name
-        )
-
-        return jsonify({
-            "status": "success",
-            "success": True,
-            "analysis_id": analysis_id,
-            "selected_role_id": role_id,
-            "data": recommendations,
-            **recommendations
-        }), 200
-    except Exception as exc:
-        logger.error(f"Error generating portfolio projects for analysis {analysis_id}: {exc}")
-        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
-
-
-@analysis_bp.route("/api/portfolio-projects/suggest", methods=["POST"])
-def api_suggest_portfolio_projects():
-    """
-    Generates 2 to 3 portfolio project recommendations for given missing skill(s).
-    Accepts JSON body:
-    - skill or missing_skill or skills: string or list of missing skills
-    - candidate_skills or existing_skills: list of skills candidate already has
-    - role_name or role: optional target role name
-    """
-    try:
-        payload = request.get_json(silent=True) or request.form or {}
-        skill_input = payload.get("skill") or payload.get("missing_skill") or payload.get("skills")
-        candidate_skills = payload.get("candidate_skills") or payload.get("existing_skills") or []
-        role_name = payload.get("role_name") or payload.get("role") or "Software Engineering"
-
-        if not skill_input:
-            return jsonify({
-                "status": "error",
-                "success": False,
-                "error": "Missing skill parameter. Please provide 'skill' or 'skills'."
-            }), 400
-
-        if isinstance(skill_input, str):
-            ideas = suggest_portfolio_projects_for_skill(
-                skill_name=skill_input,
-                candidate_skills=candidate_skills,
-                role_name=role_name
-            )
-            return jsonify({
-                "status": "success",
-                "success": True,
-                "skill": skill_input,
-                "role_name": role_name,
-                "project_ideas": ideas,
-                "count": len(ideas)
-            }), 200
-        elif isinstance(skill_input, list):
-            recommendations = generate_portfolio_project_recommendations(
-                missing_skills=skill_input,
-                candidate_skills=candidate_skills,
-                role_name=role_name
-            )
-            return jsonify({
-                "status": "success",
-                "success": True,
-                "data": recommendations,
-                **recommendations
-            }), 200
-        else:
-            return jsonify({"status": "error", "success": False, "error": "Invalid skill format."}), 400
-    except Exception as exc:
-        logger.error(f"Error in api_suggest_portfolio_projects: {exc}")
-        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+    result = check_for_duplicate_submission(
+        student_id=student_id,
+        resume_text=resume_text,
+        job_description=job_description,
+        target_company=target_company,
+        target_role=target_role,
+    )
+    return jsonify(result), 200
 
 
 
