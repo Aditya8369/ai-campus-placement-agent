@@ -958,9 +958,13 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guid
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+3. Install pre-commit hooks (`pip install pre-commit && pre-commit install`)
+4. Ensure code formatting and linting pass (`black --check .` and `flake8 .`)
+5. Commit your changes (`git commit -m 'Add amazing feature'`)
+6. Push to the branch (`git push origin feature/amazing-feature`)
+7. Open a Pull Request
+
+For detailed formatting, linting, and pre-commit instructions, see [CONTRIBUTING.md](CONTRIBUTING.md#code-formatting-linting--pre-commit-hooks).
 
 ### Reproducible Local Development Seed Command (#task-seed-command)
 
