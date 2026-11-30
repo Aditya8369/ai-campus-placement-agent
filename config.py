@@ -219,6 +219,19 @@ TIMEZONE = DISPLAY_TIMEZONE
 # Truncates IPv4 to /24 and IPv6 to /48 in logs and security activity history
 ANONYMIZE_IPS = os.getenv("ANONYMIZE_IPS", "true").lower() in ("true", "1", "yes")
 
+# Resume Upload File Retention & Storage Privacy (#922)
+# When False (default in production), uploaded resume files are deleted immediately after text extraction
+# to prevent retaining sensitive PDF/DOCX documents longer than necessary.
+# In development only, KEEP_UPLOAD_FILES can be set to True to keep uploads for debugging.
+KEEP_UPLOAD_FILES = os.getenv("KEEP_UPLOAD_FILES", "false").lower() in ("true", "1", "yes")
+
+# Resume Text Encryption at Rest (#922)
+# Off by default for existing installs to preserve seamless backwards compatibility.
+# When enabled with RESUME_TEXT_ENCRYPTION_KEY, resume text stored in the database is encrypted with Fernet.
+RESUME_ENCRYPTION_ENABLED = os.getenv("RESUME_ENCRYPTION_ENABLED", "false").lower() in ("true", "1", "yes")
+RESUME_TEXT_ENCRYPTION_KEY = os.getenv("RESUME_TEXT_ENCRYPTION_KEY", "").strip()
+RESUME_TEXT_FALLBACK_KEYS = os.getenv("RESUME_TEXT_FALLBACK_KEYS", "").strip()
+
 
 # HTTP Response Compression and Static Asset Caching (#857)
 RESPONSE_COMPRESSION_ENABLED = os.getenv("RESPONSE_COMPRESSION_ENABLED", "true").lower() in ("true", "1", "yes")
@@ -242,7 +255,10 @@ class Config:
     MAX_CSV_FILE_SIZE_BYTES = MAX_CSV_FILE_SIZE_BYTES
     MAX_CONTENT_LENGTH = MAX_CONTENT_LENGTH
     INACTIVE_ACCOUNT_DAYS = INACTIVE_ACCOUNT_DAYS
-    INACTIVE_ACCOUNT_DAYS = INACTIVE_ACCOUNT_DAYS
+    KEEP_UPLOAD_FILES = KEEP_UPLOAD_FILES
+    RESUME_ENCRYPTION_ENABLED = RESUME_ENCRYPTION_ENABLED
+    RESUME_TEXT_ENCRYPTION_KEY = RESUME_TEXT_ENCRYPTION_KEY
+    RESUME_TEXT_FALLBACK_KEYS = RESUME_TEXT_FALLBACK_KEYS
 
 
 
