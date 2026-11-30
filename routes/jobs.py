@@ -1412,3 +1412,29 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/assessment/soft-skills", methods=["POST", "GET"])
+@csrf.exempt
+def api_soft_skills_assessment():
+    """Evaluates student self-assessed soft skill scores and returns feedback (#806)."""
+    from utils.soft_skills_assessor import assess_soft_skills
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    scores_raw = payload.get("scores", {})
+    if isinstance(scores_raw, str):
+        import json as _json
+        try:
+            scores_raw = _json.loads(scores_raw)
+        except Exception:
+            scores_raw = {}
+    student_name = payload.get("student_name", "")
+    result = assess_soft_skills(scores=scores_raw, student_name=student_name)
+    return jsonify(result), 200
+
+
+@jobs_bp.route("/api/assessment/soft-skills/categories", methods=["GET"])
+@csrf.exempt
+def api_soft_skills_categories():
+    """Returns the list of assessable soft skill categories (#806)."""
+    from utils.soft_skills_assessor import list_soft_skill_categories
+    return jsonify(list_soft_skill_categories()), 200
