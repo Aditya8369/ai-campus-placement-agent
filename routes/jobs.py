@@ -1412,3 +1412,22 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/applications/<application_id>/document-checklist", methods=["GET", "POST"])
+@csrf.exempt
+def api_application_document_checklist(application_id: str):
+    """Returns the document checklist for a job application, with completion status (#803)."""
+    from utils.application_document_checklist import build_application_document_checklist
+    payload = request.get_json(silent=True) or request.args.to_dict()
+    completed_docs = payload.get("completed_doc_ids", [])
+    if isinstance(completed_docs, str):
+        completed_docs = [d.strip() for d in completed_docs.split(",") if d.strip()]
+    company = payload.get("company_name", "")
+    role = payload.get("role_title", "")
+    result = build_application_document_checklist(
+        completed_doc_ids=completed_docs,
+        company_name=company,
+        role_title=role,
+    )
+    return jsonify(result), 200
