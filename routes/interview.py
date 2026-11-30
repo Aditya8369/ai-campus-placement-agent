@@ -41,49 +41,94 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
+from utils.database import (
+    check_voting_rate_limit,
+    create_interview_session,
+    create_preparation_note,
+    delete_preparation_note,
+    get_interview_bookmark_by_id,
+    get_interview_bookmark_practice_stats,
+    get_interview_bookmarks,
+    get_interview_experiences,
+    get_interview_session,
+    get_note_category_counts,
+    get_preparation_note_by_id,
+    get_preparation_notes,
+    get_student_aptitude_attempts,
+    get_student_gd_attempts,
+    get_student_interview_performance_analytics,
+    get_student_weak_aptitude_topics,
+    get_user_helpful_votes,
+    is_interview_bookmarked,
+    record_preparation_activity,
+    remove_interview_bookmark,
+    report_interview_experience,
+    reset_interview_bookmarks_practice,
+    save_interview_bookmark,
+    save_interview_experience,
+    toggle_helpful_vote,
+    transaction,
+    update_interview_bookmark_practice,
+    update_interview_session,
+    update_preparation_note,
+)
+from utils.aptitude_service import (
+    generate_aptitude_test_set,
+    get_available_topics,
+    get_student_aptitude_summary,
+    record_and_evaluate_aptitude_test,
+)
+from utils.group_discussion_service import (
+    MIN_WORD_COUNT,
+    RECOMMENDED_MAX_WORDS,
+    RECOMMENDED_MIN_WORDS,
+    VALID_CATEGORIES,
+    VALID_CONTRIBUTION_TYPES,
+    get_random_topic,
+    get_topic_by_id,
+    get_topics_by_category,
+    load_gd_topics,
+    record_and_evaluate_gd_attempt,
+)
+from utils.topic_practice_service import (
+    evaluate_topic_answer,
+    generate_topic_interview_question,
+    get_supported_topics,
+    record_practice_session,
+)
+from utils.experience_search_service import (
+    get_interview_filter_facets,
+    search_and_filter_interview_experiences,
+)
+from utils.deadline_reminders import get_email_notification_preferences
+from .common import (
+    APTITUDE_CATEGORIES,
+    NOTE_CATEGORIES,
+    _get_current_student_id,
+    _is_student_authorized,
+    email_service,
+    get_analysis,
+    get_db_connection,
+    live_interview_agent,
+    project_deep_dive_agent,
+    self_introduction_agent,
+    star_evaluation_agent,
+)
 from db.interviews import (
     record_bookmark_score,
     MAX_BOOKMARKS_PER_STUDENT,
     GOOD_SCORE_THRESHOLD,
     MASTERY_GOOD_SCORE_COUNT,
 )
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
 from utils.interview_faq_service import get_frequently_asked_questions
-from utils.progress_tracker import *
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -111,7 +156,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.behavioural_story_service import (
     behavioural_story_service,
     CORE_COMPETENCY_TAGS,
@@ -123,7 +167,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -1636,6 +1679,16 @@ def api_practice_self_intro(analysis_id: str):
         }), 500
 
 
+from services.preparation_notes_service import (
+    list_preparation_notes,
+    get_preparation_note,
+    get_note_categories_summary,
+    create_preparation_note_service,
+    update_preparation_note_service,
+    delete_preparation_note_service,
+)
+
+
 @interview_bp.route("/notes", methods=["GET", "POST"])
 def interview_notes_view():
     """
@@ -1678,7 +1731,7 @@ def interview_notes_view():
             return redirect(url_for("interview_notes_view", student_id=student_id))
 
         try:
-            created_note = create_preparation_note(
+            created_note = create_preparation_note_service(
                 student_id=student_id,
                 title=title,
                 description=description,
@@ -1706,12 +1759,12 @@ def interview_notes_view():
     category_filter = request.args.get("category", "All").strip()
     search_query = request.args.get("search", "").strip()
 
-    notes = get_preparation_notes(
+    notes = list_preparation_notes(
         student_id=student_id,
         category_filter=category_filter,
         search_query=search_query
     )
-    category_counts = get_note_category_counts(student_id)
+    category_counts = get_note_categories_summary(student_id)
 
     if is_api_request:
         return jsonify({
@@ -1762,7 +1815,7 @@ def api_note_operations(note_id: str):
     ).strip()
 
     if request.method == "GET":
-        note = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+        note = get_preparation_note(note_id=note_id, student_id=student_id)
         if not note:
             return jsonify({
                 "success": False,
@@ -1775,7 +1828,7 @@ def api_note_operations(note_id: str):
 
     if request.method in ["PUT", "POST"]:
         payload = request.get_json(silent=True) or request.form
-        existing = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+        existing = get_preparation_note(note_id=note_id, student_id=student_id)
         if not existing:
             return jsonify({
                 "success": False,
@@ -1792,7 +1845,7 @@ def api_note_operations(note_id: str):
                 "error": "Title and description are required."
             }), 400
 
-        updated = update_preparation_note(
+        updated = update_preparation_note_service(
             note_id=note_id,
             student_id=student_id,
             title=title,
@@ -1800,7 +1853,7 @@ def api_note_operations(note_id: str):
             category=category
         )
         if updated:
-            refreshed = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+            refreshed = get_preparation_note(note_id=note_id, student_id=student_id)
             return jsonify({
                 "success": True,
                 "message": "Preparation note updated successfully.",
@@ -1812,7 +1865,7 @@ def api_note_operations(note_id: str):
         }), 500
 
     if request.method == "DELETE":
-        deleted = delete_preparation_note(note_id=note_id, student_id=student_id)
+        deleted = delete_preparation_note_service(note_id=note_id, student_id=student_id)
         if deleted:
             return jsonify({
                 "success": True,
