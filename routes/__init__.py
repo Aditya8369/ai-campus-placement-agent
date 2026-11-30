@@ -126,7 +126,6 @@ def create_app(config_override=None) -> Flask:
 
     app.config["SESSION_TIMEOUT_SECONDS"] = getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)
     app.config["SESSION_WARNING_SECONDS"] = getattr(config, "SESSION_WARNING_SECONDS", 120)
-    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=app.config["SESSION_TIMEOUT_SECONDS"])
     app.config["DISPLAY_TIMEZONE"] = getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata")
     app.config["TIMEZONE"] = getattr(config, "TIMEZONE", "Asia/Kolkata")
 
@@ -161,7 +160,13 @@ def create_app(config_override=None) -> Flask:
     if config_override:
         app.config.update(config_override)
 
-    initialize_database(config.DATABASE_PATH)
+    # Derived from the final SESSION_TIMEOUT_SECONDS, so an override cannot be
+    # stranded behind a lifetime computed earlier in this function (#949).
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(
+        seconds=app.config["SESSION_TIMEOUT_SECONDS"]
+    )
+
+    initialize_database(app.config.get("DATABASE_PATH", config.DATABASE_PATH))
 
     # Initialize performance monitoring & latency breakdown service (#task-performance-monitoring)
     try:
@@ -229,6 +234,7 @@ def create_app(config_override=None) -> Flask:
             "reset_password",
             "dev_email_preview_view",
             "privacy_policy",
+            "contributors_page",
             "healthz",
             "health",
             "api_health",
@@ -276,6 +282,9 @@ def create_app(config_override=None) -> Flask:
             "api_get_retry_record_item",
             "api_replay_retry_record",
             "api_cancel_retry_record",
+            "deployment_recovery_view",
+            "api_deployment_recovery_legacy",
+            "api_deployment_recovery_v1",
         }
 
         user_id = flask_session.get("user_id")

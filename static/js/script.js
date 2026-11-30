@@ -624,6 +624,81 @@ function initRoleSkillGapSelector() {
                  </button>`
               : "";
 
+            let portfolioIdeasHtml = "";
+            if (Array.isArray(gap.portfolio_project_ideas) && gap.portfolio_project_ideas.length > 0) {
+              const projCards = gap.portfolio_project_ideas.map((proj) => {
+                const diffBadgeClass = proj.difficulty === 'Beginner' ? 'bg-success-subtle text-success border border-success-subtle' :
+                  (proj.difficulty === 'Intermediate' ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
+                const techBadges = (proj.tech_stack || []).map((t) => {
+                  const isLeveraged = (proj.existing_skills_leveraged || []).includes(t);
+                  const isTarget = (proj.primary_missing_skill || '').toLowerCase() === t.toLowerCase();
+                  if (isLeveraged) {
+                    return `<span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.68rem;" title="Builds on your existing competency!"><i class="fa-solid fa-check me-1"></i>${escapeHtml(t)} (Your Skill)</span>`;
+                  } else if (isTarget) {
+                    return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.68rem;"><i class="fa-solid fa-star me-1"></i>${escapeHtml(t)} (Target Skill)</span>`;
+                  }
+                  return `<span class="badge bg-light text-dark border" style="font-size:0.68rem;">${escapeHtml(t)}</span>`;
+                }).join(" ");
+
+                const checklistItems = (proj.feature_checklist || []).map(f => `
+                  <li class="text-secondary mb-1 d-flex align-items-baseline gap-1">
+                    <i class="fa-regular fa-square-check text-success flex-shrink-0" style="font-size:0.72rem;"></i>
+                    <span>${escapeHtml(f)}</span>
+                  </li>
+                `).join("");
+
+                return `
+                  <div class="p-2 bg-white rounded border portfolio-project-card shadow-xs mb-2">
+                    <div class="d-flex justify-content-between align-items-start gap-1 flex-wrap mb-1">
+                      <span class="fw-bold text-dark small">${escapeHtml(proj.title)}</span>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="badge ${diffBadgeClass}" style="font-size:0.68rem;">${escapeHtml(proj.difficulty)}</span>
+                        <span class="badge bg-light text-secondary border" style="font-size:0.68rem;"><i class="fa-regular fa-clock me-1"></i>${escapeHtml(proj.estimated_duration || '2 weeks')}</span>
+                      </div>
+                    </div>
+                    <div class="text-secondary small mb-2" style="font-size:0.78rem;">
+                      <i class="fa-solid fa-bullseye text-primary me-1"></i><strong>Goal:</strong> ${escapeHtml(proj.goal)}
+                    </div>
+                    <div class="mb-2">
+                      <span class="text-muted small fw-semibold d-block mb-1" style="font-size:0.72rem;">Suggested Tech Stack:</span>
+                      <div class="d-flex flex-wrap gap-1">${techBadges}</div>
+                    </div>
+                    <div class="mb-2">
+                      <span class="text-muted small fw-semibold d-block mb-1" style="font-size:0.72rem;">Feature Checklist:</span>
+                      <ul class="list-unstyled mb-0 ps-1" style="font-size:0.75rem;">${checklistItems}</ul>
+                    </div>
+                    <div class="p-2 rounded bg-light border">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-dark small fw-semibold" style="font-size:0.72rem;"><i class="fa-solid fa-file-lines text-primary me-1"></i>Resume Bullet Template:</span>
+                        <button type="button" class="btn btn-xs btn-outline-primary rounded-pill py-0 px-2 btn-copy-suggestion btn-copy-bullet-template"
+                          data-copy-text="${escapeHtml(proj.resume_bullet_template || '')}" title="Copy resume bullet template" aria-label="Copy resume bullet template" style="font-size:0.68rem;">
+                          <i class="fa-regular fa-copy me-1"></i>Copy Template
+                        </button>
+                      </div>
+                      <div class="font-monospace text-dark p-2 rounded bg-white border resume-bullet-template-box" style="font-size:0.75rem; white-space:pre-wrap;">${escapeHtml(proj.resume_bullet_template || '')}</div>
+                    </div>
+                  </div>
+                `;
+              }).join("");
+
+              const cleanSkillId = (gap.skill || '').replace(/[^a-zA-Z0-9]/g, '_');
+              portfolioIdeasHtml = `
+                <div class="mt-2">
+                  <button type="button" class="btn btn-xs btn-outline-primary rounded-pill py-0 px-2 d-inline-flex align-items-center gap-1 btn-toggle-portfolio-projects"
+                    data-bs-toggle="collapse" data-bs-target="#portfolioProjectsCollapse_dyn_${cleanSkillId}" aria-expanded="false" style="font-size:0.72rem;">
+                    <i class="fa-solid fa-layer-group text-primary"></i>
+                    <span>${gap.portfolio_project_ideas.length} Portfolio Project Ideas</span>
+                    <i class="fa-solid fa-chevron-down ms-1" style="font-size:0.65rem;"></i>
+                  </button>
+                  <div class="collapse mt-2" id="portfolioProjectsCollapse_dyn_${cleanSkillId}">
+                    <div class="d-flex flex-column gap-2 p-2 rounded bg-light-subtle border">
+                      ${projCards}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }
+
             return `
               <tr class="skill-gap-row" data-skill="${escapeHtml((gap.skill || "").toLowerCase())}" data-priority="${escapeHtml(gap.priority || "Medium")}">
                 <td>
@@ -638,6 +713,7 @@ function initRoleSkillGapSelector() {
                     <span class="small text-muted">${escapeHtml(projectSuggestion)}</span>
                     ${copyBtn}
                   </div>
+                  ${portfolioIdeasHtml}
                 </td>
                 <td>
                   <span class="badge badge-pill-priority priority-${escapeHtml((gap.priority || "medium").toLowerCase())}">
@@ -5540,9 +5616,9 @@ function initCopySuggestions() {
     }, 2000);
   }
 
-  // Event delegation to catch clicks on any .btn-copy-suggestion, .btn-copy-text, or .btn-copy-bullet-rewrite
+  // Event delegation to catch clicks on any .btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, or .btn-copy-bullet-template
   document.addEventListener("click", async (e) => {
-    const btn = e.target.closest(".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite");
+    const btn = e.target.closest(".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, .btn-copy-bullet-template");
     if (!btn) return;
 
     e.preventDefault();
