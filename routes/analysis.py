@@ -6004,29 +6004,28 @@ def api_get_qotd_archive():
     }), 200
 
 
-@analysis_bp.route("/api/analysis/estimate-cost", methods=["POST"])
+@analysis_bp.route("/api/career/role-transition-plan", methods=["POST"])
 @csrf.exempt
-def api_estimate_analysis_cost():
+def api_plan_role_transition():
     """
-    Computes pre-submission token and cost estimation for resume evaluation (#794).
-    Accepts resume_text, job_description, target_company, and target_role.
+    Generates a role transition plan with transferable skills, feasibility score,
+    and a 3-phase roadmap (#800).
     """
-    from utils.analysis_cost_estimator import calculate_analysis_cost_estimation
-    data = request.get_json(silent=True) or request.form.to_dict()
+    from utils.role_transition_planner import plan_role_transition
+    payload = request.get_json(silent=True) or request.form.to_dict()
 
+    current_role = payload.get("current_role", "")
+    target_role = payload.get("target_role", "")
+    skills = payload.get("skills", [])
+    if isinstance(skills, str):
+        skills = [s.strip() for s in skills.split(",") if s.strip()]
+    timeline = int(payload.get("timeline_months", 6))
 
-    resume_text = data.get("resume_text", "")
-    job_description = data.get("job_description", "")
-    target_company = data.get("target_company", "")
-    target_role = data.get("target_role", "")
-    include_interview = bool(data.get("include_interview_prep", True))
-
-    result = calculate_analysis_cost_estimation(
-        resume_text=resume_text,
-        job_description=job_description,
-        target_company=target_company,
+    result = plan_role_transition(
+        current_role=current_role,
         target_role=target_role,
-        include_interview_prep=include_interview,
+        candidate_skills=skills,
+        target_timeline_months=timeline,
     )
     return jsonify(result), 200
 
