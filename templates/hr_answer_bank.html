@@ -1,0 +1,523 @@
+{% extends "base.html" %}
+
+{% block title %}HR Question Answer Bank — AI Campus Placement{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="hrBankApp">
+  <!-- Top Header Banner -->
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Home</a></li>
+          <li class="breadcrumb-item"><a href="/interview/question-bank" class="text-decoration-none">Preparation</a></li>
+          <li class="breadcrumb-item active" aria-current="page">HR Answer Bank</li>
+        </ol>
+      </nav>
+      <h2 class="fw-bold mb-1 text-dark">
+        <i class="fa-solid fa-clipboard-question text-primary me-2"></i>HR Question Answer Bank
+      </h2>
+      <p class="text-secondary mb-0 small">
+        Draft, polish, and rehearse your answers to 20 common HR interview questions. Track live word count, estimated speaking time, and get optional AI feedback without rewriting your words.
+      </p>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+      <a href="/interview/hr-answer-bank/print" target="_blank" class="btn btn-outline-secondary rounded-pill px-3 shadow-sm btn-print-page" title="Open formatted printable page">
+        <i class="fa-solid fa-print me-1"></i> Print / PDF
+      </a>
+      <a href="/interview/question-bank" class="btn btn-outline-primary rounded-pill px-3 shadow-sm" title="Explore full question bank">
+        <i class="fa-solid fa-layer-group me-1"></i> Question Bank
+      </a>
+    </div>
+  </div>
+
+  <!-- Summary KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small fw-semibold">Bank Completion</div>
+            <div class="fs-4 fw-bold text-dark mt-1" id="kpiAnswered">{{ summary.answered_count }} / {{ summary.total_questions }}</div>
+          </div>
+          <div class="bg-primary-subtle text-primary p-3 rounded-circle">
+            <i class="fa-solid fa-check-double fs-5"></i>
+          </div>
+        </div>
+        <div class="progress mt-3 rounded-pill" style="height: 6px;">
+          <div class="progress-bar bg-primary" id="kpiProgressBar" role="progressbar" style="width: {{ summary.progress_percentage }}%"></div>
+        </div>
+        <div class="small text-muted mt-2">{{ summary.progress_percentage }}% questions prepared</div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small fw-semibold">Total Speaking Time</div>
+            <div class="fs-4 fw-bold text-success mt-1" id="kpiSpeakingTime">{{ summary.total_speaking_formatted }}</div>
+          </div>
+          <div class="bg-success-subtle text-success p-3 rounded-circle">
+            <i class="fa-solid fa-stopwatch fs-5"></i>
+          </div>
+        </div>
+        <div class="small text-muted mt-3">At ~130 words per minute</div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small fw-semibold">Total Words Written</div>
+            <div class="fs-4 fw-bold text-info mt-1" id="kpiTotalWords">{{ summary.total_words }}</div>
+          </div>
+          <div class="bg-info-subtle text-info p-3 rounded-circle">
+            <i class="fa-solid fa-pen-nib fs-5"></i>
+          </div>
+        </div>
+        <div class="small text-muted mt-3">Target: ~150 words / answer</div>
+      </div>
+    </div>
+
+    <div class="col-sm-6 col-lg-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+        <div class="d-flex align-items-center justify-content-between">
+          <div>
+            <div class="text-muted small fw-semibold">AI Reviewed</div>
+            <div class="fs-4 fw-bold text-warning mt-1" id="kpiReviewed">{{ summary.reviewed_count }} / {{ summary.total_questions }}</div>
+          </div>
+          <div class="bg-warning-subtle text-warning p-3 rounded-circle">
+            <i class="fa-solid fa-wand-magic-sparkles fs-5"></i>
+          </div>
+        </div>
+        <div class="small text-muted mt-3">Optional clarity & red-flag check</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filters & Search Toolbar -->
+  <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+    <form method="GET" action="/interview/hr-answer-bank" class="row g-2 align-items-center">
+      <div class="col-md-5">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input type="text" name="q" class="form-control bg-light border-start-0" placeholder="Search questions or your answers..." value="{{ search_query }}">
+        </div>
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <select name="category" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">All Categories ({{ categories|length }})</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if current_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">All Statuses</option>
+          <option value="answered" {% if current_status == 'answered' %}selected{% endif %}>Answered</option>
+          <option value="unanswered" {% if current_status == 'unanswered' %}selected{% endif %}>Unanswered</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100">Filter</button>
+        {% if current_category or current_status or search_query %}
+          <a href="/interview/hr-answer-bank" class="btn btn-outline-secondary btn-sm rounded-pill" title="Reset Filters"><i class="fa-solid fa-rotate-left"></i></a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Questions List Accordion -->
+  <div class="accordion hr-questions-accordion d-flex flex-column gap-3" id="hrQuestionsAccordion">
+    {% for item in answers %}
+      {% set qid = item.question_id %}
+      {% set has_ans = item.has_answer %}
+      {% set review = item.ai_review %}
+
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden hr-question-card" id="card-{{ qid }}">
+        <!-- Accordion Header -->
+        <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2 cursor-pointer"
+             data-bs-toggle="collapse" data-bs-target="#collapse-{{ qid }}" aria-expanded="false" aria-controls="collapse-{{ qid }}">
+          <div class="d-flex align-items-center gap-3 flex-grow-1">
+            <span class="badge rounded-pill {% if has_ans %}bg-success-subtle text-success border border-success-subtle{% else %}bg-secondary-subtle text-secondary{% endif %} px-3 py-2 fw-semibold">
+              {% if has_ans %}
+                <i class="fa-solid fa-circle-check me-1"></i> Answered
+              {% else %}
+                <i class="fa-regular fa-circle me-1"></i> Unanswered
+              {% endif %}
+            </span>
+            <div>
+              <span class="badge bg-light text-dark border me-2 small">{{ item.category }}</span>
+              <h5 class="fw-bold text-dark d-inline mb-0 align-middle">{{ loop.index }}. {{ item.question_text }}</h5>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-3 text-muted small mt-2 mt-md-0">
+            <span class="d-inline-flex align-items-center">
+              <i class="fa-solid fa-pen-nib me-1 text-primary"></i>
+              <span id="header-words-{{ qid }}">{{ item.word_count }}</span> words
+            </span>
+            <span class="d-inline-flex align-items-center">
+              <i class="fa-solid fa-stopwatch me-1 text-success"></i>
+              <span id="header-time-{{ qid }}">{{ item.speaking_time_formatted }}</span>
+            </span>
+            {% if review %}
+              <span class="badge bg-warning-subtle text-dark border border-warning-subtle" title="AI Clarity Score: {{ review.clarity_score }}/100">
+                <i class="fa-solid fa-star text-warning me-1"></i>{{ review.clarity_score }}/100
+              </span>
+            {% endif %}
+            <i class="fa-solid fa-chevron-down text-secondary transition-icon"></i>
+          </div>
+        </div>
+
+        <!-- Accordion Body -->
+        <div id="collapse-{{ qid }}" class="accordion-collapse collapse" data-bs-parent="#hrQuestionsAccordion">
+          <div class="card-body px-4 pt-1 pb-4 border-top bg-light-subtle">
+            <!-- Question Coaching Takeaway -->
+            {% if item.key_takeaway %}
+              <div class="alert alert-info border-0 rounded-3 py-2 px-3 small mb-3 bg-info-subtle text-info-emphasis d-flex align-items-start gap-2">
+                <i class="fa-solid fa-lightbulb mt-1"></i>
+                <div>
+                  <strong>Interview Coach Advice:</strong> {{ item.key_takeaway }}
+                </div>
+              </div>
+            {% endif %}
+
+            <!-- Answer Editor Form -->
+            <form id="form-{{ qid }}" onsubmit="saveAnswer(event, '{{ qid }}')">
+              <div class="mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label for="textarea-{{ qid }}" class="form-label fw-semibold small text-dark mb-0">
+                    Your Prepared Answer:
+                  </label>
+                  <div class="d-flex align-items-center gap-3 small text-muted">
+                    <span>
+                      <strong class="text-primary" id="live-words-{{ qid }}">{{ item.word_count }}</strong> words
+                    </span>
+                    <span>
+                      Est. Speaking Time: <strong class="text-success" id="live-time-{{ qid }}">{{ item.speaking_time_formatted }}</strong>
+                    </span>
+                  </div>
+                </div>
+                <textarea id="textarea-{{ qid }}" name="answer_text" rows="5"
+                          class="form-control rounded-3 p-3 bg-white"
+                          placeholder="Write your personal answer here. Focus on real engineering or academic examples, your problem solving approach, and why you are excited about this opportunity..."
+                          oninput="handleTextareaInput('{{ qid }}')">{{ item.answer_text }}</textarea>
+              </div>
+
+              <!-- Action Bar -->
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2">
+                <div class="d-flex gap-2">
+                  <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 shadow-sm" id="btn-save-{{ qid }}">
+                    <i class="fa-solid fa-floppy-disk me-1"></i> Save Answer
+                  </button>
+                  <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-3 shadow-sm" id="btn-review-{{ qid }}"
+                          onclick="requestAiReview('{{ qid }}')">
+                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i> AI Review (Optional)
+                  </button>
+                </div>
+                <div class="d-flex gap-2 align-items-center">
+                  {% if has_ans %}
+                    <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="deleteAnswer('{{ qid }}')">
+                      <i class="fa-regular fa-trash-can me-1"></i> Clear Answer
+                    </button>
+                  {% endif %}
+                  <span class="small text-muted fst-italic" id="save-status-{{ qid }}">
+                    {% if item.updated_at %}Last saved: {{ item.updated_at[:16].replace('T', ' ') }}{% endif %}
+                  </span>
+                </div>
+              </div>
+            </form>
+
+            <!-- AI Review Feedback Panel -->
+            <div id="review-panel-{{ qid }}" class="mt-4 {% if not review %}d-none{% endif %}">
+              <div class="card border border-warning-subtle shadow-sm rounded-4 bg-white p-3 p-md-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="bg-warning-subtle text-warning p-2 rounded-circle">
+                      <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                    <div>
+                      <h6 class="fw-bold mb-0 text-dark">AI Answer Review</h6>
+                      <small class="text-muted">Constructive clarity, length, and red-flags evaluation (your text is never altered).</small>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning fs-6 px-3 py-2 rounded-pill" id="review-badge-{{ qid }}">
+                      Clarity: <span id="review-score-{{ qid }}">{{ review.clarity_score if review else 0 }}</span>/100
+                    </span>
+                  </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3 h-100">
+                      <div class="fw-semibold small text-primary mb-1"><i class="fa-solid fa-align-left me-1"></i> Clarity & Articulation</div>
+                      <p class="small text-secondary mb-0" id="review-clarity-{{ qid }}">{{ review.clarity_feedback if review else '' }}</p>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3 h-100">
+                      <div class="fw-semibold small text-success mb-1"><i class="fa-solid fa-stopwatch me-1"></i> Length & Pacing</div>
+                      <div class="small fw-bold text-dark mb-1" id="review-length-assess-{{ qid }}">{{ review.length_assessment if review else '' }}</div>
+                      <p class="small text-secondary mb-0" id="review-length-{{ qid }}">{{ review.length_feedback if review else '' }}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Red Flags Alerts -->
+                <div class="mb-3 {% if not review or not review.red_flags_detected %}d-none{% endif %}" id="review-red-flags-container-{{ qid }}">
+                  <div class="alert alert-warning border-0 rounded-3 py-2 px-3 small mb-0">
+                    <div class="fw-bold text-dark mb-1"><i class="fa-solid fa-triangle-exclamation text-warning me-1"></i> Detected Watchouts / Red Flags:</div>
+                    <ul class="mb-0 ps-3" id="review-red-flags-list-{{ qid }}">
+                      {% if review and review.red_flags_detected %}
+                        {% for rf in review.red_flags_detected %}
+                          <li>{{ rf }}</li>
+                        {% endfor %}
+                      {% endif %}
+                    </ul>
+                  </div>
+                </div>
+
+                <!-- Strengths & Suggestions -->
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <div class="fw-semibold small text-success mb-1"><i class="fa-solid fa-thumbs-up me-1"></i> Strengths:</div>
+                    <ul class="small text-secondary ps-3 mb-0" id="review-strengths-list-{{ qid }}">
+                      {% if review and review.strengths %}
+                        {% for st in review.strengths %}
+                          <li>{{ st }}</li>
+                        {% endfor %}
+                      {% else %}
+                        <li>Clear and relevant point.</li>
+                      {% endif %}
+                    </ul>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="fw-semibold small text-primary mb-1"><i class="fa-solid fa-lightbulb me-1"></i> Suggestions for Improvement:</div>
+                    <ul class="small text-secondary ps-3 mb-0" id="review-suggestions-list-{{ qid }}">
+                      {% if review and review.suggestions %}
+                        {% for sg in review.suggestions %}
+                          <li>{{ sg }}</li>
+                        {% endfor %}
+                      {% else %}
+                        <li>Rehearse out loud to practice pacing.</li>
+                      {% endif %}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Empty Search Results State -->
+  {% if not answers %}
+    <div class="text-center py-5 bg-white rounded-4 shadow-sm my-4">
+      <i class="fa-solid fa-magnifying-glass text-muted fs-1 mb-3"></i>
+      <h5 class="fw-bold text-dark">No Questions Found</h5>
+      <p class="text-secondary small mb-3">No questions matched your current filter criteria.</p>
+      <a href="/interview/hr-answer-bank" class="btn btn-primary rounded-pill px-4">Reset Filters</a>
+    </div>
+  {% endif %}
+
+</div>
+
+<!-- Client-side script for Live Word Counting, Speaking Time, and Async API Calls -->
+<script>
+  const WORDS_PER_MINUTE = 130;
+
+  function countWords(str) {
+    if (!str || !str.trim()) return 0;
+    const matches = str.trim().match(/\b\w+(?:['’-]\w+)?\b/g);
+    return matches ? matches.length : 0;
+  }
+
+  function formatSpeakingTime(wordCount) {
+    if (wordCount <= 0) return "0s";
+    const totalSecs = Math.ceil((wordCount / WORDS_PER_MINUTE) * 60);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
+    if (mins > 0) {
+      return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+    }
+    return `${secs}s`;
+  }
+
+  function handleTextareaInput(qid) {
+    const textarea = document.getElementById(`textarea-${qid}`);
+    const words = countWords(textarea.value);
+    const timeFormatted = formatSpeakingTime(words);
+
+    // Update live counters in editor
+    document.getElementById(`live-words-${qid}`).innerText = words;
+    document.getElementById(`live-time-${qid}`).innerText = timeFormatted;
+
+    // Update card header counters
+    document.getElementById(`header-words-${qid}`).innerText = words;
+    document.getElementById(`header-time-${qid}`).innerText = timeFormatted;
+  }
+
+  async function saveAnswer(evt, qid) {
+    evt.preventDefault();
+    const textarea = document.getElementById(`textarea-${qid}`);
+    const statusEl = document.getElementById(`save-status-${qid}`);
+    const saveBtn = document.getElementById(`btn-save-${qid}`);
+
+    const answerText = textarea.value.trim();
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+    statusEl.innerText = "Saving answer...";
+
+    try {
+      const resp = await fetch(`/api/interview/hr-answer-bank/${qid}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answer_text: answerText }),
+      });
+      const data = await resp.json();
+
+      if (resp.ok && data.status === "success") {
+        statusEl.innerText = `Saved at ${new Date().toLocaleTimeString()}`;
+        updateKpis(data.summary);
+      } else {
+        statusEl.innerText = `Error: ${data.message || "Failed to save"}`;
+      }
+    } catch (e) {
+      statusEl.innerText = `Network error: ${e.message}`;
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> Save Answer';
+    }
+  }
+
+  async function requestAiReview(qid) {
+    const textarea = document.getElementById(`textarea-${qid}`);
+    const text = textarea.value.trim();
+    if (!text) {
+      alert("Please write and save an answer before requesting an AI review.");
+      return;
+    }
+
+    const reviewBtn = document.getElementById(`btn-review-${qid}`);
+    reviewBtn.disabled = true;
+    reviewBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Analyzing...';
+
+    // Auto save first if changed
+    await fetch(`/api/interview/hr-answer-bank/${qid}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer_text: text }),
+    });
+
+    try {
+      const resp = await fetch(`/api/interview/hr-answer-bank/${qid}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await resp.json();
+
+      if (resp.ok && data.status === "success" && data.review) {
+        renderReview(qid, data.review);
+      } else {
+        alert(data.message || "AI review request failed.");
+      }
+    } catch (e) {
+      alert("Error generating review: " + e.message);
+    } finally {
+      reviewBtn.disabled = false;
+      reviewBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles me-1"></i> AI Review (Optional)';
+    }
+  }
+
+  function renderReview(qid, review) {
+    const panel = document.getElementById(`review-panel-${qid}`);
+    document.getElementById(`review-score-${qid}`).innerText = review.clarity_score || 75;
+    document.getElementById(`review-clarity-${qid}`).innerText = review.clarity_feedback || "";
+    document.getElementById(`review-length-assess-${qid}`).innerText = review.length_assessment || "";
+    document.getElementById(`review-length-${qid}`).innerText = review.length_feedback || "";
+
+    // Red flags
+    const rfContainer = document.getElementById(`review-red-flags-container-${qid}`);
+    const rfList = document.getElementById(`review-red-flags-list-${qid}`);
+    rfList.innerHTML = "";
+    if (review.red_flags_detected && review.red_flags_detected.length > 0) {
+      rfContainer.classList.remove("d-none");
+      review.red_flags_detected.forEach(rf => {
+        const li = document.createElement("li");
+        li.innerText = rf;
+        rfList.appendChild(li);
+      });
+    } else {
+      rfContainer.classList.add("d-none");
+    }
+
+    // Strengths
+    const stList = document.getElementById(`review-strengths-list-${qid}`);
+    stList.innerHTML = "";
+    (review.strengths || ["Covers the question directly."]).forEach(st => {
+      const li = document.createElement("li");
+      li.innerText = st;
+      stList.appendChild(li);
+    });
+
+    // Suggestions
+    const sgList = document.getElementById(`review-suggestions-list-${qid}`);
+    sgList.innerHTML = "";
+    (review.suggestions || ["Practice out loud to check pacing."]).forEach(sg => {
+      const li = document.createElement("li");
+      li.innerText = sg;
+      sgList.appendChild(li);
+    });
+
+    panel.classList.remove("d-none");
+    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  async function deleteAnswer(qid) {
+    if (!confirm("Are you sure you want to clear your answer for this question?")) return;
+
+    try {
+      const resp = await fetch(`/api/interview/hr-answer-bank/${qid}`, { method: "DELETE" });
+      const data = await resp.json();
+      if (resp.ok) {
+        document.getElementById(`textarea-${qid}`).value = "";
+        handleTextareaInput(qid);
+        document.getElementById(`save-status-${qid}`).innerText = "Answer cleared.";
+        const panel = document.getElementById(`review-panel-${qid}`);
+        if (panel) panel.classList.add("d-none");
+        if (data.summary) updateKpis(data.summary);
+      }
+    } catch (e) {
+      alert("Failed to delete answer: " + e.message);
+    }
+  }
+
+  function updateKpis(summary) {
+    if (!summary) return;
+    if (document.getElementById("kpiAnswered")) {
+      document.getElementById("kpiAnswered").innerText = `${summary.answered_count} / ${summary.total_questions}`;
+    }
+    if (document.getElementById("kpiProgressBar")) {
+      document.getElementById("kpiProgressBar").style.width = `${summary.progress_percentage}%`;
+    }
+    if (document.getElementById("kpiSpeakingTime")) {
+      document.getElementById("kpiSpeakingTime").innerText = summary.total_speaking_formatted;
+    }
+    if (document.getElementById("kpiTotalWords")) {
+      document.getElementById("kpiTotalWords").innerText = summary.total_words;
+    }
+    if (document.getElementById("kpiReviewed")) {
+      document.getElementById("kpiReviewed").innerText = `${summary.reviewed_count} / ${summary.total_questions}`;
+    }
+  }
+</script>
+{% endblock %}

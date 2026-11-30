@@ -41,43 +41,62 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
+from utils.database import (
+    calculate_profile_completion,
+    change_user_password,
+    create_auth_session,
+    create_password_reset_token,
+    create_user,
+    delete_user_account_and_personal_data,
+    disable_user_two_factor,
+    enable_user_two_factor,
+    generate_email_verification_token,
+    get_active_auth_sessions,
+    get_user_by_email,
+    get_user_data_export_manifest,
+    get_user_two_factor_status,
+    invalidate_password_reset_token,
+    reset_user_password,
+    revoke_auth_session,
+    revoke_other_auth_sessions,
+    save_student_profile,
+    update_email_notification_preferences,
+    update_user_backup_codes,
+    verify_user_email_token,
+)
+from utils.student_data_exporter import (
+    build_student_data_export_manifest,
+    generate_student_data_zip_package,
+    stream_student_data_json_chunks,
+)
+from utils.deadline_reminders import (
+    get_email_notification_preferences,
+    update_student_deadline_preferences,
+)
+from utils.totp import (
+    format_totp_secret,
+    generate_backup_codes,
+    generate_totp_secret,
+    generate_totp_uri,
+    hash_backup_code,
+    verify_and_consume_backup_code,
+    verify_totp_code,
+)
+from .common import (
+    _format_session_timestamp,
+    _session_client_label,
+    email_service,
+    get_valid_password_reset_token,
+)
 from utils.interview_helpful_service import get_contributor_helped_students_count
-from utils.progress_tracker import *
 from utils.password_security import evaluate_password_strength, validate_password_security
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -105,7 +124,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.captcha import (
     verify_captcha,
     record_failed_attempt,
@@ -122,7 +140,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
