@@ -486,5 +486,30 @@ def api_request_size_diagnostics_endpoint():
     return jsonify(summary), 200
 
 
+@api_bp.route("/api/warmup", methods=["GET", "POST"], endpoint="api_warmup_legacy")
+@api_bp.route("/api/v1/warmup", methods=["GET", "POST"], endpoint="api_warmup_v1")
+def api_warmup_endpoint():
+    """
+    Lightweight serverless warm-up endpoint (#788).
+    Prevents cold starts, tests basic database reachability, and returns
+    instance lifecycle and latency metrics.
+    """
+    from utils.coldstart_monitor import perform_warmup_check
+    result = perform_warmup_check()
+    return jsonify(result), 200
+
+
+@api_bp.route("/api/diagnostics/coldstart", methods=["GET"], endpoint="api_coldstart_diagnostics_legacy")
+@api_bp.route("/api/v1/diagnostics/coldstart", methods=["GET"], endpoint="api_coldstart_diagnostics_v1")
+def api_coldstart_diagnostics_endpoint():
+    """
+    Returns serverless instance lifecycle metrics and warm-up recommendations (#788).
+    """
+    from utils.coldstart_monitor import get_coldstart_diagnostics
+    diagnostics = get_coldstart_diagnostics()
+    return jsonify(diagnostics), 200
+
+
+
 
 
