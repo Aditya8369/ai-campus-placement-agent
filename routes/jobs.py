@@ -1489,11 +1489,11 @@ def api_list_trash():
     return jsonify(res), 200
 
 
-@jobs_bp.route("/api/trash/restore", methods=["POST"])
+@jobs_bp.route("/api/data-export/freshness", methods=["GET", "POST"])
 @csrf.exempt
-def api_restore_trash():
-    """Restores a single item or cancels all deletions (#827)."""
-    from utils.soft_deletion_service import restore_soft_deleted_record, cancel_all_pending_deletions
+def api_data_export_freshness():
+    """Returns data ownership metrics, export freshness, and record counts (#828)."""
+    from utils.data_export_freshness import evaluate_export_freshness
     student_id = flask_session.get("user_id") or "default_student"
     payload = request.get_json(silent=True) or request.form.to_dict()
     r_id = payload.get("record_id")
