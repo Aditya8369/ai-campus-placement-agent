@@ -49,10 +49,16 @@ def save_analysis(
         )
     target_role = (target_role or "Software Engineer").strip()
 
-    # Persist resume_text and ats_breakdown in results_dict if passed via kwargs (#494)
+    # Persist resume_text and ats_breakdown in results_dict if passed via kwargs (#494, #922)
+    from utils.resume_crypto import resume_crypto
     if isinstance(results_dict, dict):
+        if results_dict.get("extracted_resume_text"):
+            results_dict["extracted_resume_text"] = resume_crypto.encrypt_text(results_dict["extracted_resume_text"])
+        if results_dict.get("resume_text"):
+            results_dict["resume_text"] = resume_crypto.encrypt_text(results_dict["resume_text"])
         if "resume_text" in kwargs and not results_dict.get("resume_text") and not results_dict.get("extracted_resume_text"):
-            results_dict["resume_text"] = kwargs["resume_text"]
+            raw_text = kwargs["resume_text"]
+            results_dict["resume_text"] = resume_crypto.encrypt_text(raw_text)
         if "ats_breakdown" in kwargs and not results_dict.get("ats_breakdown"):
             results_dict["ats_breakdown"] = kwargs["ats_breakdown"]
         if "stored_resume_id" in kwargs:
@@ -166,10 +172,20 @@ def get_analysis(analysis_id: str) -> Optional[dict]:
         cursor.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,))
         row = cursor.fetchone()
         if row:
+            from utils.resume_crypto import resume_crypto
             record = dict(row)
             record["results"] = json.loads(record["results_json"])
+            # Decrypt resume text if encrypted at rest (#922)
+            if isinstance(record.get("results"), dict):
+                if record["results"].get("extracted_resume_text"):
+                    record["results"]["extracted_resume_text"] = resume_crypto.decrypt_text(record["results"]["extracted_resume_text"])
+                if record["results"].get("resume_text"):
+                    record["results"]["resume_text"] = resume_crypto.decrypt_text(record["results"]["resume_text"])
+
             if not record.get("resume_text") and isinstance(record.get("results"), dict):
                 record["resume_text"] = record["results"].get("extracted_resume_text") or record["results"].get("resume_text")
+            elif record.get("resume_text"):
+                record["resume_text"] = resume_crypto.decrypt_text(record["resume_text"])
             return record
         return None
 

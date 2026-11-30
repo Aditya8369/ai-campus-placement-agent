@@ -18,6 +18,21 @@ class Config:
     APP_ENV = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
     ALLOW_DEMO_RESET = os.getenv("ALLOW_DEMO_RESET", "true").lower() == "true"
 
+    # Flask Debug Configuration (fail-closed in production)
+    _raw_debug = os.getenv("FLASK_DEBUG", "").strip().lower()
+    _is_prod = (
+        os.getenv("VERCEL") == "1"
+        or APP_ENV == "production"
+    )
+    if _is_prod:
+        DEBUG = False
+    elif _raw_debug in ("1", "true", "yes", "on"):
+        DEBUG = True
+    elif APP_ENV == "development":
+        DEBUG = True
+    else:
+        DEBUG = False
+
     # Performance Monitoring Configuration
     PERF_MONITORING_ENABLED = os.getenv("PERF_MONITORING_ENABLED", "true").lower() == "true"
     SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "1500.0"))
@@ -86,6 +101,11 @@ ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026"
 
 # Centralized model setting
 GEMINI_MODEL = "gemini-2.5-flash"
+
+# Centralized debug mode & environment setting (fail-closed in production)
+APP_ENV = Config.APP_ENV
+ALLOW_DEMO_RESET = Config.ALLOW_DEMO_RESET
+DEBUG = Config.DEBUG
 
 # Upload file size limit (default: 5MB, configurable via MAX_UPLOAD_SIZE_MB or MAX_RESUME_SIZE_MB) (Issue #153)
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", os.getenv("MAX_RESUME_SIZE_MB", "5")))
@@ -219,6 +239,15 @@ TIMEZONE = DISPLAY_TIMEZONE
 # Truncates IPv4 to /24 and IPv6 to /48 in logs and security activity history
 ANONYMIZE_IPS = os.getenv("ANONYMIZE_IPS", "true").lower() in ("true", "1", "yes")
 
+# Daily User AI Quota & Operations Limits (#923)
+# Configurable daily limits for expensive AI operations (analysis, interview evaluation, summaries)
+DAILY_LIMIT_ANALYSIS = int(os.getenv("DAILY_LIMIT_ANALYSIS", "10"))
+DAILY_LIMIT_INTERVIEW_EVAL = int(os.getenv("DAILY_LIMIT_INTERVIEW_EVAL", "30"))
+DAILY_LIMIT_SUMMARY = int(os.getenv("DAILY_LIMIT_SUMMARY", "20"))
+DAILY_LIMIT_DEFAULT = int(os.getenv("DAILY_LIMIT_DEFAULT", "50"))
+DAILY_LIMIT_ENABLED = os.getenv("DAILY_LIMIT_ENABLED", "true").lower() in ("true", "1", "yes")
+
+
 
 # HTTP Response Compression and Static Asset Caching (#857)
 RESPONSE_COMPRESSION_ENABLED = os.getenv("RESPONSE_COMPRESSION_ENABLED", "true").lower() in ("true", "1", "yes")
@@ -242,7 +271,10 @@ class Config:
     MAX_CSV_FILE_SIZE_BYTES = MAX_CSV_FILE_SIZE_BYTES
     MAX_CONTENT_LENGTH = MAX_CONTENT_LENGTH
     INACTIVE_ACCOUNT_DAYS = INACTIVE_ACCOUNT_DAYS
-    INACTIVE_ACCOUNT_DAYS = INACTIVE_ACCOUNT_DAYS
+    DEBUG = DEBUG
+    APP_ENV = APP_ENV
+    SECRET_KEY = FLASK_SECRET_KEY
+    ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
 
 
 

@@ -38,45 +38,20 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
-from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from .common import (
+    WALKTHROUGH_STEPS_CATALOG,
+    get_db_connection,
+)
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -104,7 +79,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -112,7 +86,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -291,24 +264,59 @@ def api_translations(locale=None):
 
 @api_bp.route("/api/migrations/status", methods=["GET"])
 def api_migrations_status():
-    """Return the current migration status for the configured database."""
-    migration_info = get_migration_status(db_path=config.DATABASE_PATH)
+    """Report the authoritative registry against the configured database (#951)."""
+    conn = get_db_connection()
+    try:
+        applied = set(migration_registry.get_applied_migrations(conn.cursor()))
+    finally:
+        conn.close()
+
+    history = [
+        {
+            "version": mig.version,
+            "description": mig.description,
+            "status": "applied" if mig.version in applied else "pending",
+        }
+        for mig in migration_registry.MIGRATIONS
+    ]
     return jsonify({
         "status": "success",
-        "database_path": config.DATABASE_PATH,
-        "migration_info": migration_info,
+        "source": "db/migrations.py",
+        "database_path": str(config.DATABASE_PATH),
+        "migration_info": {
+            "database_exists": os.path.exists(str(config.DATABASE_PATH)),
+            "applied_count": sum(1 for entry in history if entry["status"] == "applied"),
+            "pending_count": sum(1 for entry in history if entry["status"] == "pending"),
+            "migrations": history,
+        },
     })
 
 
 @api_bp.route("/api/migrations/run", methods=["POST"])
 def api_migrations_run():
-    """Execute all pending migrations against the configured database."""
+    """Apply pending migrations from the authoritative registry (#951)."""
     try:
-        result = run_database_migrations(db_path=config.DATABASE_PATH)
+        conn = get_db_connection()
+        try:
+            already_applied = set(migration_registry.get_applied_migrations(conn.cursor()))
+        finally:
+            conn.close()
+
+        pending_versions = [
+            mig.version
+            for mig in migration_registry.MIGRATIONS
+            if mig.version not in already_applied
+        ]
+        applied_now = migration_registry.run_migrations()
+
         return jsonify({
             "status": "success",
             "message": "Database migrations processed successfully.",
-            **result,
+            "source": "db/migrations.py",
+            "applied_count": applied_now,
+            "applied_versions": pending_versions,
+            "total_versions": len(migration_registry.MIGRATIONS),
+            "pending_count": 0,
         })
     except Exception as exc:
         logger.exception("Database migration run failed")
@@ -484,6 +492,31 @@ def api_request_size_diagnostics_endpoint():
         limit = 50
     summary = get_size_diagnostics_summary(limit=limit)
     return jsonify(summary), 200
+
+
+@api_bp.route("/api/warmup", methods=["GET", "POST"], endpoint="api_warmup_legacy")
+@api_bp.route("/api/v1/warmup", methods=["GET", "POST"], endpoint="api_warmup_v1")
+def api_warmup_endpoint():
+    """
+    Lightweight serverless warm-up endpoint (#788).
+    Prevents cold starts, tests basic database reachability, and returns
+    instance lifecycle and latency metrics.
+    """
+    from utils.coldstart_monitor import perform_warmup_check
+    result = perform_warmup_check()
+    return jsonify(result), 200
+
+
+@api_bp.route("/api/diagnostics/coldstart", methods=["GET"], endpoint="api_coldstart_diagnostics_legacy")
+@api_bp.route("/api/v1/diagnostics/coldstart", methods=["GET"], endpoint="api_coldstart_diagnostics_v1")
+def api_coldstart_diagnostics_endpoint():
+    """
+    Returns serverless instance lifecycle metrics and warm-up recommendations (#788).
+    """
+    from utils.coldstart_monitor import get_coldstart_diagnostics
+    diagnostics = get_coldstart_diagnostics()
+    return jsonify(diagnostics), 200
+
 
 
 
