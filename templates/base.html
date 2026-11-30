@@ -56,6 +56,7 @@
             </a>
             <ul class="dropdown-menu app-nav-menu" aria-labelledby="workspaceNavDropdown">
               <li><a href="/" class="dropdown-item{% if request.path == '/' %} active{% endif %}"{% if request.path == '/' %} aria-current="page"{% endif %}><i class="fa-solid fa-house me-2" aria-hidden="true"></i>Home</a></li>
+              <li><a href="/readiness" class="dropdown-item{% if request.path.startswith('/readiness') or request.path.startswith('/placement-readiness') or request.path == '/overview' %} active{% endif %}"{% if request.path.startswith('/readiness') or request.path.startswith('/placement-readiness') or request.path == '/overview' %} aria-current="page"{% endif %}><i class="fa-solid fa-gauge-high me-2" aria-hidden="true"></i>Readiness overview</a></li>
               <li><a href="/history" class="dropdown-item{% if request.path.startswith('/history') %} active{% endif %}"{% if request.path.startswith('/history') %} aria-current="page"{% endif %}><i class="fa-solid fa-clock-rotate-left me-2" aria-hidden="true"></i>Analysis history</a></li>
               <li><a href="/resumes" class="dropdown-item{% if request.path.startswith('/resumes') %} active{% endif %}"{% if request.path.startswith('/resumes') %} aria-current="page"{% endif %} title="My Resumes Library (up to 5)"><i class="fa-solid fa-folder-open me-2" aria-hidden="true"></i>Resume library</a></li>
               <li><a href="/search" class="dropdown-item{% if request.path.startswith('/search') %} active{% endif %}"{% if request.path.startswith('/search') %} aria-current="page"{% endif %}><i class="fa-solid fa-magnifying-glass me-2" aria-hidden="true"></i>Search</a></li>
@@ -73,6 +74,9 @@
               <li><a href="/group-discussion" class="dropdown-item{% if request.path.startswith('/group-discussion') %} active{% endif %}"{% if request.path.startswith('/group-discussion') %} aria-current="page"{% endif %}><i class="fa-solid fa-users-rectangle me-2" aria-hidden="true"></i>Group discussion</a></li>
               <li><a href="/stories" class="dropdown-item{% if request.path.startswith('/stories') %} active{% endif %}"{% if request.path.startswith('/stories') %} aria-current="page"{% endif %} title="My STAR Behavioural Stories Bank"><i class="fa-solid fa-star me-2" aria-hidden="true"></i>My stories</a></li>
             </ul>
+          </li>
+          <li class="nav-item">
+            <a href="/readiness" class="nav-link{% if request.path.startswith('/readiness') or request.path.startswith('/placement-readiness') or request.path == '/overview' %} active{% endif %}"{% if request.path.startswith('/readiness') or request.path.startswith('/placement-readiness') or request.path == '/overview' %} aria-current="page"{% endif %}><i class="fa-solid fa-gauge-high me-1" aria-hidden="true"></i> Readiness</a>
           </li>
           <li class="nav-item">
             <a href="/companies" class="nav-link{% if request.path.startswith('/companies') %} active{% endif %}"{% if request.path.startswith('/companies') %} aria-current="page"{% endif %}><i class="fa-regular fa-building me-1" aria-hidden="true"></i> Companies</a>

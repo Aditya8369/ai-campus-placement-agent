@@ -63,6 +63,7 @@ from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
 from utils.demo_mode import *
 from utils.role_skill_gap_service import *
+from utils.placement_readiness_dashboard_service import PlacementReadinessDashboardService
 from utils.weak_topics_service import get_student_weak_topics, update_weak_topic_status
 from utils.ats_score_service import evaluate_resume_ats_score
 from utils.format_checker import *
@@ -6002,6 +6003,141 @@ def api_get_qotd_archive():
         "archive": archive,
         "count": len(archive)
     }), 200
+
+
+@analysis_bp.route("/readiness", methods=["GET"])
+@analysis_bp.route("/placement-readiness", methods=["GET"])
+@analysis_bp.route("/overview", methods=["GET"])
+def placement_readiness_overview_view():
+    """
+    Renders the consolidated Placement Readiness Dashboard (#PlacementReadinessDashboard).
+    Summarizes student progress across:
+    - Resume score (ATS readiness)
+    - Skill coverage for the target role
+    - Interview practice completed
+    - Open to-dos & roadmap progress
+    Calculates overall readiness percentage with documented weighting (30/30/25/15).
+    Links each card to its feature with a suggested next step and shows empty states for unused features.
+    """
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or getattr(g, "user_id", None)
+        or "default_student"
+    ).strip()
+
+    analysis_id = request.args.get("analysis_id")
+
+    readiness_data = PlacementReadinessDashboardService.get_readiness_overview(
+        student_id=student_id,
+        analysis_id=analysis_id
+    )
+
+    return render_template(
+        "placement_readiness_overview.html",
+        readiness_data=readiness_data,
+        readiness_data_json=json.dumps(readiness_data),
+        student_id=student_id,
+        analysis_id=readiness_data.get("analysis_id")
+    )
+
+
+@analysis_bp.route("/api/readiness/summary", methods=["GET"])
+@analysis_bp.route("/api/placement-readiness", methods=["GET"])
+def api_placement_readiness_summary():
+    """
+    API endpoint returning JSON summary of student placement readiness,
+    documented weighting breakdown, feature cards, and suggested next steps.
+    """
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or getattr(g, "user_id", None)
+        or "default_student"
+    ).strip()
+
+    analysis_id = request.args.get("analysis_id")
+
+    try:
+        readiness_data = PlacementReadinessDashboardService.get_readiness_overview(
+            student_id=student_id,
+            analysis_id=analysis_id
+        )
+        return jsonify({
+            "status": "success",
+            "success": True,
+            "data": readiness_data,
+            **readiness_data
+        }), 200
+    except Exception as exc:
+        logger.error(f"Error computing placement readiness summary for {student_id}: {exc}")
+        return jsonify({
+            "status": "error",
+            "success": False,
+            "error": str(exc)
+        }), 500
+
+
+@analysis_bp.route("/api/readiness/todos/seed", methods=["POST"])
+def api_readiness_seed_todos():
+    """
+    Seeds default daily preparation tasks for the student if none exist,
+    turning the empty to-do state into actionable progress.
+    """
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or getattr(g, "user_id", None)
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    if payload.get("student_id"):
+        student_id = str(payload["student_id"]).strip()
+
+    try:
+        tasks = PlacementReadinessDashboardService.seed_default_tasks_if_empty(student_id)
+        return jsonify({
+            "status": "success",
+            "success": True,
+            "message": "Initialized daily preparation tasks successfully.",
+            "tasks": tasks,
+            "count": len(tasks)
+        }), 200
+    except Exception as exc:
+        logger.error(f"Error seeding daily tasks for {student_id}: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+
+
+@analysis_bp.route("/api/readiness/todos/toggle", methods=["POST"])
+def api_readiness_toggle_todo():
+    """Toggles completion status of a daily preparation task."""
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or getattr(g, "user_id", None)
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    task_id = payload.get("task_id")
+    if not task_id:
+        return jsonify({"status": "error", "success": False, "error": "Missing task_id."}), 400
+
+    try:
+        from utils.daily_prep_service import DailyPrepDashboardService
+        res = DailyPrepDashboardService.toggle_task(student_id, int(task_id))
+        return jsonify({
+            "status": "success",
+            "success": True,
+            **res
+        }), 200
+    except Exception as exc:
+        logger.error(f"Error toggling task {task_id}: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+
 
 
 
