@@ -1523,5 +1523,17 @@ def api_accessible_chart_data():
         rows=rows,
         description=desc,
     )
+    return jsonify(res), 200
+
+
+@jobs_bp.route("/api/accessibility/dialog-config", methods=["POST"])
+@csrf.exempt
+def api_dialog_accessibility_config():
+    """Generates accessible dialog metadata including return-focus targets (#830)."""
+    from utils.focus_restoration import get_accessible_dialog_config
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    d_id = payload.get("dialog_id", "")
+    t_id = payload.get("trigger_element_id", "")
+    res = get_accessible_dialog_config(dialog_id=d_id, trigger_element_id=t_id)
     status_code = 200 if res["success"] else 400
     return jsonify(res), status_code
