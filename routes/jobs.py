@@ -1450,7 +1450,42 @@ def api_feature_privacy_controls():
         status_code = 200 if res["success"] else 400
         return jsonify(res), status_code
 
-    res = get_student_feature_controls(student_id=student_id)
+@jobs_bp.route("/api/analysis/private-research", methods=["POST"])
+@csrf.exempt
+def api_private_research_analysis():
+    """Processes resume in private research mode with zero text retention and transparency disclosure (#824)."""
+    from utils.private_research_mode import process_private_resume_analysis
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("resume_text", "")
+    role = payload.get("target_role", "Software Engineer")
+    pii = payload.get("enable_pii_redaction", True)
+    res = process_private_resume_analysis(resume_text=text, target_role=role, enable_pii_redaction=pii)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/trash/delete", methods=["POST"])
+@csrf.exempt
+def api_soft_delete_item():
+    """Moves an application, resume, or note to soft deletion with recovery grace period (#827)."""
+    from utils.soft_deletion_service import soft_delete_record
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    r_id = payload.get("record_id", "")
+    i_type = payload.get("item_type", "application")
+    title = payload.get("title")
+    res = soft_delete_record(student_id=student_id, record_id=r_id, item_type=i_type, title=title)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/trash", methods=["GET"])
+@csrf.exempt
+def api_list_trash():
+    """Lists recoverable soft-deleted items (#827)."""
+    from utils.soft_deletion_service import list_recoverable_deletions
+    student_id = flask_session.get("user_id") or "default_student"
+    res = list_recoverable_deletions(student_id=student_id)
     return jsonify(res), 200
 
 
