@@ -1412,3 +1412,20 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/projects/impact-score", methods=["POST", "GET"])
+@csrf.exempt
+def api_project_impact_score():
+    """Explains factors behind a project impact / quality rating (#820)."""
+    from utils.project_impact_explainer import evaluate_project_impact_score
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        title = payload.get("project_title", "Campus Project")
+        evidence = payload.get("evidence", {})
+        res = evaluate_project_impact_score(project_title=title, evidence=evidence)
+        return jsonify(res), 200
+
+    title = request.args.get("project_title", "Sample Engineering Project")
+    res = evaluate_project_impact_score(project_title=title)
+    return jsonify(res), 200
