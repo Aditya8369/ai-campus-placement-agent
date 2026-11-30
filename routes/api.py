@@ -486,5 +486,28 @@ def api_request_size_diagnostics_endpoint():
     return jsonify(summary), 200
 
 
+@api_bp.route("/api/admin/migrations/verify", methods=["GET"], endpoint="api_verify_migrations_legacy")
+@api_bp.route("/api/v1/admin/migrations/verify", methods=["GET"], endpoint="api_verify_migrations_v1")
+def api_verify_migrations_endpoint():
+    """
+    Deployment verification API checking database schema compatibility (#789).
+    Returns whether all required migrations are applied and warns of mismatches.
+    """
+    from utils.migration_verifier import verify_deployment_migrations
+    secret = request.args.get("secret") or request.headers.get("X-Admin-Secret")
+    is_admin = (
+        flask_session.get("user_role") in ["admin", "coordinator"]
+        or flask_session.get("is_admin") is True
+        or (secret and secret == config.ADMIN_SECRET_KEY)
+    )
+    if not is_admin:
+        return jsonify({"status": "error", "message": "Admin authorization required."}), 403
+
+    result = verify_deployment_migrations()
+    status_code = 200 if result["verified"] else 409
+    return jsonify(result), status_code
+
+
+
 
 
