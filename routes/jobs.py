@@ -1412,3 +1412,16 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/reports/search", methods=["POST"])
+@csrf.exempt
+def api_search_saved_reports():
+    """Searches inside saved resume reports, interview notes, and application descriptions (#822)."""
+    from utils.saved_reports_search import search_saved_documents
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    query = payload.get("query", "")
+    documents = payload.get("documents", [])
+    res = search_saved_documents(query=query, documents=documents)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
