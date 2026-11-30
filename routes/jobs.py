@@ -1414,23 +1414,27 @@ def api_internships_saved_convert(saved_id):
 
 
 
-@jobs_bp.route("/api/homepage/summary", methods=["GET", "POST"])
+@jobs_bp.route("/api/assessment/soft-skills", methods=["POST", "GET"])
 @csrf.exempt
-def api_homepage_summary():
-    """Returns a concise personalized homepage summary for the student (#808)."""
-    from utils.personalized_homepage_summary import build_personalized_homepage_summary
-    student_id = flask_session.get("user_id") or "default_student"
-    payload = request.get_json(silent=True) or request.args.to_dict()
-    profile_data = payload.get("profile_data")
-    applications = payload.get("applications")
-    tasks = payload.get("tasks")
-    recent_analyses = payload.get("recent_analyses")
-
-    result = build_personalized_homepage_summary(
-        student_id=student_id,
-        profile_data=profile_data,
-        applications=applications,
-        tasks=tasks,
-        recent_analyses=recent_analyses,
-    )
+def api_soft_skills_assessment():
+    """Evaluates student self-assessed soft skill scores and returns feedback (#806)."""
+    from utils.soft_skills_assessor import assess_soft_skills
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    scores_raw = payload.get("scores", {})
+    if isinstance(scores_raw, str):
+        import json as _json
+        try:
+            scores_raw = _json.loads(scores_raw)
+        except Exception:
+            scores_raw = {}
+    student_name = payload.get("student_name", "")
+    result = assess_soft_skills(scores=scores_raw, student_name=student_name)
     return jsonify(result), 200
+
+
+@jobs_bp.route("/api/assessment/soft-skills/categories", methods=["GET"])
+@csrf.exempt
+def api_soft_skills_categories():
+    """Returns the list of assessable soft skill categories (#806)."""
+    from utils.soft_skills_assessor import list_soft_skill_categories
+    return jsonify(list_soft_skill_categories()), 200
