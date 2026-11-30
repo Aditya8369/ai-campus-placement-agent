@@ -282,9 +282,10 @@ def create_app(config_override=None) -> Flask:
             "api_get_retry_record_item",
             "api_replay_retry_record",
             "api_cancel_retry_record",
-            "deployment_recovery_view",
-            "api_deployment_recovery_legacy",
-            "api_deployment_recovery_v1",
+            "api_warmup_legacy",
+            "api_warmup_v1",
+            "api_coldstart_diagnostics_legacy",
+            "api_coldstart_diagnostics_v1",
         }
 
         user_id = flask_session.get("user_id")

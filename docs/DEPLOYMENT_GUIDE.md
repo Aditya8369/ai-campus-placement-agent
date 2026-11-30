@@ -11,6 +11,13 @@ The AI Campus Placement Agent is a Python Flask WSGI application configured to r
 - **WSGI Entrypoint (`api/index.py`)**: Exposes the Flask application instance (`app`) to Vercel's Python Serverless Runtime.
 - **Routing Configuration (`vercel.json`)**: Declares `api/index.py` as a Python serverless function and uses a catch-all route to forward incoming HTTP requests to it. This preserves the original request path for Flask route matching; a generic rewrite would expose `/api/index.py` to Flask and cause every request to be treated as an unauthenticated API call.
 - **Serverless Ephemeral Storage**: When deployed on Vercel (`VERCEL=1`), the default paths for SQLite, file uploads, PDF reports, and backups point to `/tmp`. Each function instance has its own scratch space, so these files can disappear between invocations and cannot serve as a shared production datastore.
+- **Cold-Start & Warm-Up Monitoring (Issue #788)**:
+  - In serverless environments, inactive functions scale to zero. When a new request arrives, a cold start occurs while the runtime initializes Python, imports dependencies, and connects to the database, which can take several seconds.
+  - The application provides a lightweight warm-up endpoint: `/api/warmup` (also aliased under `/api/v1/warmup`).
+  - Warm-up requests measure initialization duration, verify basic database readiness without heavy migrations, and record invocation lifecycle metrics.
+  - `vercel.json` includes automated cron scheduling (`*/5 * * * *`) targeting `/api/warmup` to keep serverless containers primed during peak campus placement hours.
+  - Diagnostics on container uptime and cold starts are available at `/api/diagnostics/coldstart`.
+
 
 ### Durable SQLite & Production PostgreSQL Persistence (Issue #786)
 
