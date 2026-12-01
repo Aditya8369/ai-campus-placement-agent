@@ -217,7 +217,8 @@ class SelfIntroductionAgent:
             skills_str = ", ".join(context["skills"][:8]) if context["skills"] else "software engineering fundamentals, problem-solving, and clean code"
             strengths_str = "; ".join(context["strengths"][:4]) if context["strengths"] else "fast learner, structured analytical approach"
 
-            user_prompt = prompts.SELF_INTRO_USER_PROMPT_TEMPLATE.format(
+            rendered = prompts.render_prompt(
+                "self_intro",
                 company_name=company,
                 role_title=role,
                 candidate_name=context["candidate_name"],
@@ -229,13 +230,16 @@ class SelfIntroductionAgent:
             )
 
             raw_response = generate_json_response(
-                system_instruction=prompts.SELF_INTRO_SYSTEM_INSTRUCTION,
-                prompt=user_prompt,
+                system_instruction=rendered.system_instruction,
+                prompt=rendered.user_prompt,
                 feature="interview",
             )
 
             if isinstance(raw_response, dict) and "scripts" in raw_response:
-                return self._finalize_scripts_payload(raw_response, company, role, context)
+                finalized = self._finalize_scripts_payload(raw_response, company, role, context)
+                finalized["prompt_version"] = rendered.version
+                finalized["prompt_template"] = rendered.name
+                return finalized
 
         except Exception as ai_err:
             logger.warning("Gemini self-intro generation failed; falling back to deterministic builder: %s", ai_err)
@@ -476,7 +480,8 @@ class SelfIntroductionAgent:
                 ctx = self.extract_resume_context(analysis_record)
                 resume_ctx = f"Skills: {', '.join(ctx['skills'][:5])}; Summary: {ctx['resume_summary'][:150]}"
 
-            practice_prompt = prompts.SELF_INTRO_PRACTICE_USER_PROMPT_TEMPLATE.format(
+            rendered_practice = prompts.render_prompt(
+                "self_intro_practice",
                 company_name=company_name,
                 role_title=role_title,
                 resume_context=resume_ctx or "Engineering candidate resume data.",
@@ -486,8 +491,8 @@ class SelfIntroductionAgent:
             )
 
             raw_ai = generate_json_response(
-                system_instruction=prompts.SELF_INTRO_PRACTICE_SYSTEM_INSTRUCTION,
-                prompt=practice_prompt,
+                system_instruction=rendered_practice.system_instruction,
+                prompt=rendered_practice.user_prompt,
                 feature="interview",
             )
 
@@ -496,6 +501,8 @@ class SelfIntroductionAgent:
                 raw_ai["word_count"] = word_count
                 raw_ai["estimated_speaking_seconds"] = sec
                 raw_ai["formatted_time"] = timing["formatted_time"]
+                raw_ai["prompt_version"] = rendered_practice.version
+                raw_ai["prompt_template"] = rendered_practice.name
                 return raw_ai
 
         except Exception as e:

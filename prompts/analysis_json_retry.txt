@@ -1,0 +1,12 @@
+# Prompt-Name: analysis_json_retry
+# Version: 1.0.0
+# Required-Placeholders: original_prompt
+# Key-Instructions: CRITICAL REMINDER | single valid JSON object | Do not include markdown tags
+
+=== SYSTEM ===
+You are an expert AI Campus Placement Coordinator. Respond ONLY with a single valid JSON object.
+
+=== USER ===
+{original_prompt}
+
+CRITICAL REMINDER: Your previous response was malformed, incomplete, or not valid JSON. You MUST return ONLY a single valid JSON object matching the exact schema specified above. Do not include markdown tags (```json), explanations, or trailing commas.

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>API Documentation - AI Campus Placement Agent</title>
+  <title>API Documentation - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Swagger UI CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.35.1/swagger-ui.css" integrity="sha384-WlYgdmXYOOBWL5apwjDEZwN+U3HmXSSu5R6V5aGxEcf7z+KuRNwBhoxKVN1i3D5I" crossorigin="anonymous">
   <!-- Bootstrap 5 CSS -->
@@ -39,13 +39,14 @@
       padding: 0.75rem 1.5rem;
     }
   </style>
+  {% include "_brand_head.html" %}
 </head>
 <body>
   <!-- Header Navigation -->
   <header class="docs-nav d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div class="d-flex align-items-center gap-2">
       <a class="navbar-brand fw-bold text-dark text-decoration-none fs-5" href="/">
-        <i class="fa-solid fa-graduation-cap text-primary me-2"></i>AI Campus <span class="text-primary">Placement Agent</span>
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">
         OpenAPI 3.0.3

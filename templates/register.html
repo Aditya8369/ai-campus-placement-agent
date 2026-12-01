@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Register | AI Campus Placement Agent</title>
+    <title>Register | {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
 </head>
 <body class="bg-light">
     <!-- Accessibility Skip-to-Content Link -->
@@ -16,7 +17,7 @@
     <nav class="navbar bg-white border-bottom py-3">
         <div class="container">
             <a class="navbar-brand fw-bold" href="/">
-                🎓 AI Campus Placement Agent
+                {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
             </a>
         </div>
     </nav>
@@ -36,8 +37,22 @@
                 {% endif %}
             {% endwith %}
 
+            {% if invited_info %}
+                <div class="alert alert-info rounded-3 py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-envelope-circle-check text-primary"></i>
+                    <div>
+                        <strong>Placement Invitation:</strong> Onboarding for
+                        {% if invited_info.branch %}<strong>{{ invited_info.branch }}</strong>{% endif %}
+                        {% if invited_info.graduation_year %}Class of {{ invited_info.graduation_year }}{% endif %}.
+                    </div>
+                </div>
+            {% endif %}
+
             <form method="POST" action="{{ url_for('register') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                {% if invite_token %}
+                    <input type="hidden" name="invite_token" value="{{ invite_token }}"/>
+                {% endif %}
                 <div class="mb-3">
                     <label for="regName" class="form-label">Full Name</label>
                     <input type="text" id="regName" name="name" class="form-control"
@@ -124,14 +139,38 @@
                     {% include 'captcha_widget.html' %}
                 {% endif %}
 
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="acceptTerms" name="accept_terms" value="1" required>
+                    <label class="form-check-label small text-secondary" for="acceptTerms">
+                        I agree to the <a href="{{ url_for('terms_of_service') }}" target="_blank" rel="noopener noreferrer" class="text-primary fw-semibold text-decoration-underline">Terms of Service</a> and acknowledge the <a href="{{ url_for('privacy_policy') }}" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-underline">Privacy Notice</a>.
+                    </label>
+                </div>
+
                 <button type="submit" class="btn btn-primary w-100 rounded-pill py-2">
                     Create Account
                 </button>
             </form>
 
+            {% if google_oauth_enabled %}
+            <div class="d-flex align-items-center my-3">
+                <hr class="flex-grow-1">
+                <span class="px-2 small text-muted">or</span>
+                <hr class="flex-grow-1">
+            </div>
+            <a href="{{ url_for('google_oauth_start') }}" class="btn btn-outline-dark w-100 rounded-pill py-2 d-flex align-items-center justify-content-center gap-2" id="btnGoogleRegister">
+                <i class="fa-brands fa-google text-danger" aria-hidden="true"></i>
+                <span>Continue with Google</span>
+            </a>
+            {% endif %}
+
             <p class="text-center mt-4 mb-0">
                 Already have an account?
                 <a href="{{ url_for('login') }}">Login</a>
+            </p>
+            <p class="text-center mt-2 mb-0 small text-muted">
+                <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-2">Terms of Service</a>
+                &bull;
+                <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline ms-2">Privacy Notice</a>
             </p>
         </div>
     </main>
