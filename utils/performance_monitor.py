@@ -313,6 +313,11 @@ class MonitoredCursor(sqlite3.Cursor):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=1)
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql, dur_ms)
+            except Exception:
+                pass
 
     def executemany(self, sql: str, seq_of_parameters):
         start = time.perf_counter()
@@ -322,6 +327,11 @@ class MonitoredCursor(sqlite3.Cursor):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=max(1, count))
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql, dur_ms)
+            except Exception:
+                pass
 
 
 class MonitoredConnection(sqlite3.Connection):
@@ -339,6 +349,11 @@ class MonitoredConnection(sqlite3.Connection):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=1)
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql, dur_ms)
+            except Exception:
+                pass
 
     def executemany(self, sql: str, *args, **kwargs):
         start = time.perf_counter()
@@ -347,6 +362,11 @@ class MonitoredConnection(sqlite3.Connection):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=1)
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql, dur_ms)
+            except Exception:
+                pass
 
     def executescript(self, sql_script: str):
         start = time.perf_counter()
@@ -355,6 +375,11 @@ class MonitoredConnection(sqlite3.Connection):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=1)
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql_script, dur_ms)
+            except Exception:
+                pass
 
 
 # ==============================================================================
@@ -401,14 +426,16 @@ def get_performance_summary(
             where_clauses.append("primary_bottleneck = ?")
             params.append(bottleneck.strip().lower())
 
-        if time_range == "1h":
-            where_clauses.append("timestamp >= datetime('now', '-1 hour')")
-        elif time_range == "24h":
-            where_clauses.append("timestamp >= datetime('now', '-24 hours')")
-        elif time_range == "7d":
-            where_clauses.append("timestamp >= datetime('now', '-7 days')")
-        elif time_range == "30d":
-            where_clauses.append("timestamp >= datetime('now', '-30 days')")
+        time_deltas = {
+            "1h": dt.timedelta(hours=1),
+            "24h": dt.timedelta(hours=24),
+            "7d": dt.timedelta(days=7),
+            "30d": dt.timedelta(days=30),
+        }
+        if time_range in time_deltas:
+            cutoff_ts = (dt.datetime.now(dt.timezone.utc) - time_deltas[time_range]).strftime("%Y-%m-%d %H:%M:%S")
+            where_clauses.append("timestamp >= ?")
+            params.append(cutoff_ts)
 
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
 
@@ -592,12 +619,15 @@ def export_performance_metrics_csv(
             where_clauses.append("primary_bottleneck = ?")
             params.append(bottleneck.strip().lower())
 
-        if time_range == "1h":
-            where_clauses.append("timestamp >= datetime('now', '-1 hour')")
-        elif time_range == "24h":
-            where_clauses.append("timestamp >= datetime('now', '-24 hours')")
-        elif time_range == "7d":
-            where_clauses.append("timestamp >= datetime('now', '-7 days')")
+        time_deltas = {
+            "1h": dt.timedelta(hours=1),
+            "24h": dt.timedelta(hours=24),
+            "7d": dt.timedelta(days=7),
+        }
+        if time_range in time_deltas:
+            cutoff_ts = (dt.datetime.now(dt.timezone.utc) - time_deltas[time_range]).strftime("%Y-%m-%d %H:%M:%S")
+            where_clauses.append("timestamp >= ?")
+            params.append(cutoff_ts)
 
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
 

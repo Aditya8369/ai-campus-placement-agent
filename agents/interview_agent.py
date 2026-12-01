@@ -366,20 +366,24 @@ class InterviewAgent:
                 "interviewer_style_badge": style_cfg["badge_class"],
                 "interviewer_style_icon": style_cfg["icon"],
                 "probing_follow_up": probing_follow_up,
+                "prompt_version": prompts.get_prompt_version("interview_eval"),
+                "prompt_template": "interview_eval",
             }
 
         safe_answer = sanitize_untrusted_text(answer.strip(), max_length=5000)
         encapsulated_answer = encapsulate_untrusted_input(safe_answer, document_type="candidate_interview_answer")
 
-        prompt = prompts.INTERVIEW_EVAL_USER_PROMPT_TEMPLATE.format(
+        rendered = prompts.render_prompt(
+            "interview_eval",
             question_type=question_type,
             question=question,
-            candidate_answer=encapsulated_answer
+            candidate_answer=encapsulated_answer,
         )
+        prompt = rendered.user_prompt
         if style_cfg.get("prompt_fragment"):
             prompt += f"\n\n{style_cfg['prompt_fragment']}"
 
-        system_instruction = prompts.INTERVIEW_EVAL_SYSTEM_INSTRUCTION
+        system_instruction = rendered.system_instruction
         if style_cfg.get("system_instruction_addon"):
             system_instruction += f"\n\n{style_cfg['system_instruction_addon']}"
 
@@ -494,6 +498,8 @@ class InterviewAgent:
                 "interviewer_style_badge": style_cfg["badge_class"],
                 "interviewer_style_icon": style_cfg["icon"],
                 "probing_follow_up": probing_follow_up,
+                "prompt_version": rendered.version,
+                "prompt_template": rendered.name,
             }
 
         except Exception as e:
@@ -540,6 +546,8 @@ class InterviewAgent:
                 "interviewer_style_badge": style_cfg["badge_class"],
                 "interviewer_style_icon": style_cfg["icon"],
                 "probing_follow_up": probing_follow_up,
+                "prompt_version": rendered.version,
+                "prompt_template": rendered.name,
             }
 
     def calculate_session_summary(self, answers_list: List[Dict[str, Any]]) -> Dict[str, Any]:

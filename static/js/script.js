@@ -194,6 +194,92 @@ document.addEventListener("DOMContentLoaded", () => {
     return `<pre class="mb-0 small">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
   }
 
+  document.addEventListener("DOMContentLoaded", () => {
+    const selectedRatings = {};
+
+    function getCsrfToken() {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.getAttribute("content") : "";
+    }
+
+    async function sendAnonymousFeedback(sectionName, rating, reason, statusEl) {
+      try {
+        const response = await fetch("/api/feedback/section", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          // Strictly send ONLY section_name, rating, and optional short reason
+          body: JSON.stringify({
+            section_name: sectionName,
+            rating,
+            reason: reason || "",
+          }),
+        });
+        const data = await response.json();
+        if (!statusEl) return;
+
+        statusEl.classList.remove("d-none", "text-danger", "text-success");
+        if (!response.ok || !data.success) {
+          statusEl.classList.add("text-danger");
+          statusEl.textContent = data.message || "Could not record feedback.";
+          return;
+        }
+
+        statusEl.classList.add("text-success");
+        statusEl.textContent =
+          "Anonymous rating saved (section, rating & prompt version only).";
+      } catch (err) {
+        if (statusEl) {
+          statusEl.classList.remove("d-none", "text-success");
+          statusEl.classList.add("text-danger");
+          statusEl.textContent = "Network error while saving feedback.";
+        }
+      }
+    }
+
+    document.addEventListener("click", async (event) => {
+      const thumbBtn = event.target.closest(".btn-section-thumb");
+      if (thumbBtn) {
+        const section = thumbBtn.dataset.section;
+        const rating = thumbBtn.dataset.rating;
+        selectedRatings[section] = rating;
+
+        const widget = thumbBtn.closest(".section-feedback-widget");
+        if (widget) {
+          widget.querySelectorAll(".btn-section-thumb").forEach((btn) => {
+            btn.classList.remove("active");
+          });
+          thumbBtn.classList.add("active");
+        }
+
+        const reasonBox = document.getElementById(`feedback-reason-box-${section}`);
+        if (reasonBox) {
+          reasonBox.classList.remove("d-none");
+        }
+
+        const statusEl = document.getElementById(`feedback-status-${section}`);
+        await sendAnonymousFeedback(section, rating, "", statusEl);
+        return;
+      }
+
+      const submitReasonBtn = event.target.closest(".btn-submit-section-feedback");
+      if (submitReasonBtn) {
+        const section = submitReasonBtn.dataset.section;
+        const rating = selectedRatings[section];
+        if (!rating) return;
+
+        const reasonInput = document.getElementById(`feedback-reason-input-${section}`);
+        const statusEl = document.getElementById(`feedback-status-${section}`);
+        const reasonText = reasonInput ? reasonInput.value.trim() : "";
+
+        submitReasonBtn.disabled = true;
+        await sendAnonymousFeedback(section, rating, reasonText, statusEl);
+        submitReasonBtn.disabled = false;
+      }
+    });
+  });
   document.addEventListener("click", async (event) => {
     const btn = event.target.closest(".retry-section-btn");
     if (!btn) return;
@@ -1263,7 +1349,7 @@ function initCompanyExplorer() {
                 if (titleEl) titleEl.textContent = `${company} Eligibility: ${el.overall_status}`;
                 if (badgeEl) {
                   badgeEl.textContent = el.overall_status;
-                  badgeEl.className = "badge rounded-pill px-3 py-1 " + 
+                  badgeEl.className = "badge rounded-pill px-3 py-1 " +
                     (el.overall_status === "Eligible" ? "bg-success" : (el.overall_status === "Not Eligible" ? "bg-danger" : "bg-warning text-dark"));
                 }
                 if (listEl) {
@@ -4815,7 +4901,7 @@ function initProgressTracker() {
               boxWidth: 12,
               font: { size: 12, family: "'Outfit', sans-serif", weight: "500" },
               color: tokens.textColor,
-              generateLabels: function(chart) {
+              generateLabels: function (chart) {
                 const markers = ["●", "◆", "▲"];
                 return chart.data.datasets.map((ds, i) => ({
                   text: `${markers[i] || "■"} ${ds.label}`,

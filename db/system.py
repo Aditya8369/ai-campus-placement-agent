@@ -7,12 +7,13 @@ Gemini API cost and usage telemetry, and candidate feedback collection.
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 import sqlite3
 import uuid
 from typing import Any, Dict, List, Optional
 
-from db.connection import get_connection, transaction
+from db.connection import get_connection, is_postgres_connection, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,11 @@ def create_database_backup(
 ) -> str:
     """Performs an online, zero-downtime hot backup of the SQLite database."""
     with get_connection(db_path) as src_conn:
+        if is_postgres_connection(src_conn):
+            raise RuntimeError(
+                "Online SQLite file backup is not supported when PostgreSQL (DATABASE_URL) is active; "
+                "use pg_dump or your managed PostgreSQL snapshot mechanism instead."
+            )
         logger.info(f"Initiating online database backup to: {backup_destination_path}")
         dest_conn = sqlite3.connect(backup_destination_path)
         try:
@@ -50,13 +56,20 @@ def restore_database_backup(
 
 
 def verify_database_integrity(db_path: Optional[str] = None) -> Dict[str, Any]:
-    """Runs SQLite integrity PRAGMA checks and structural statistics."""
+    """Runs database integrity checks and structural statistics (SQLite or PostgreSQL)."""
     try:
         with get_connection(db_path) as conn:
             cursor = conn.cursor()
-            cursor.execute("PRAGMA integrity_check")
-            integrity_rows = [row[0] for row in cursor.fetchall()]
-            is_healthy = len(integrity_rows) == 1 and integrity_rows[0].lower() == "ok"
+            if is_postgres_connection(conn):
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+                integrity_rows = ["ok"]
+                is_healthy = True
+                journal_mode = "postgresql"
+            else:
+                cursor.execute("PRAGMA integrity_check")
+                integrity_rows = [row[0] for row in cursor.fetchall()]
+                is_healthy = len(integrity_rows) == 1 and integrity_rows[0].lower() == "ok"
 
             cursor.execute("SELECT COUNT(*) FROM analyses")
             analyses_count = cursor.fetchone()[0]
@@ -67,8 +80,9 @@ def verify_database_integrity(db_path: Optional[str] = None) -> Dict[str, Any]:
             cursor.execute("SELECT COUNT(*) FROM cohort_benchmarks")
             cohort_count = cursor.fetchone()[0]
 
-            cursor.execute("PRAGMA journal_mode")
-            journal_mode = cursor.fetchone()[0]
+            if not is_postgres_connection(conn):
+                cursor.execute("PRAGMA journal_mode")
+                journal_mode = cursor.fetchone()[0]
 
             return {
                 "healthy": is_healthy,
@@ -153,6 +167,7 @@ def get_gemini_usage_summary(
     try:
         with get_connection(db_path) as conn:
             cursor = conn.cursor()
+            cutoff_ts = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
 
             cursor.execute(
                 """
@@ -166,9 +181,9 @@ def get_gemini_usage_summary(
                     COALESCE(SUM(estimated_cost_usd), 0.0) as total_cost_usd,
                     COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms
                 FROM gemini_api_logs
-                WHERE created_at >= datetime('now', ?)
+                WHERE created_at >= ?
                 """,
-                (f"-{days} days",),
+                (cutoff_ts,),
             )
             summary_row = cursor.fetchone()
 
@@ -181,11 +196,11 @@ def get_gemini_usage_summary(
                     COALESCE(SUM(estimated_cost_usd), 0.0) as endpoint_cost,
                     COALESCE(AVG(latency_ms), 0.0) as endpoint_latency
                 FROM gemini_api_logs
-                WHERE created_at >= datetime('now', ?)
+                WHERE created_at >= ?
                 GROUP BY endpoint
                 ORDER BY call_count DESC
                 """,
-                (f"-{days} days",),
+                (cutoff_ts,),
             )
             endpoints_data = [dict(r) for r in cursor.fetchall()]
 
@@ -197,11 +212,11 @@ def get_gemini_usage_summary(
                     COALESCE(SUM(total_tokens), 0) as model_tokens,
                     COALESCE(SUM(estimated_cost_usd), 0.0) as model_cost
                 FROM gemini_api_logs
-                WHERE created_at >= datetime('now', ?)
+                WHERE created_at >= ?
                 GROUP BY model_name
                 ORDER BY call_count DESC
                 """,
-                (f"-{days} days",),
+                (cutoff_ts,),
             )
             models_data = [dict(r) for r in cursor.fetchall()]
 

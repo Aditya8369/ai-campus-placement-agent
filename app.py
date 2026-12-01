@@ -4,11 +4,22 @@ Exports `app = create_app()` for WSGI servers and local development (#553).
 """
 
 import os
+import json
+import uuid
 import sys
 import logging
 import click
-from flask import jsonify
-from routes import create_app
+from flask import Flask, Response, jsonify, render_template, request, sessionfrom routes import create_app
+from utils.application_tracker import (
+    APPLICATION_STATUSES,
+    ApplicationTrackerError,
+    create_application,
+    delete_application,
+    export_applications_json,
+    import_applications_json,
+    list_applications,
+    update_application,
+)
 from routes.common import (
     APPLICATION_STAGES,
     WALKTHROUGH_STEPS_CATALOG,
@@ -24,8 +35,15 @@ from routes.common import (
     get_valid_password_reset_token,
     extract_text_from_file,
 )
+from utils.gd_coach import (
+    GD_CATEGORIES,
+    GDCoachError,
+    evaluate_gd_response,
+    get_topics_by_category,
+)
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
-
+from utils.section_feedback import SectionFeedbackError, record_anonymous_feedback
+from utils.summarize_feedback import summarize_section_feedback
 logger = logging.getLogger(__name__)
 
 app = create_app()
@@ -90,7 +108,40 @@ __all__ = [
     "extract_text_from_file",
 ]
 
+@app.route("/api/feedback/section", methods=["POST"])
+@limiter.limit(getattr(Config, "RATE_LIMIT_DEFAULT", "100/minute"))
+def api_submit_section_feedback():
+    """
+    Records anonymous thumbs-up / thumbs-down feedback for an individual report section.
+    Accepts ONLY section_name, rating, and optional short reason; never stores
+    resume text, analysis IDs, session IDs, or personal details.
+    """
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        stored = record_anonymous_feedback(
+            section_name=payload.get("section_name", ""),
+            rating=payload.get("rating", ""),
+            reason=payload.get("reason", ""),
+        )
+        return (
+            jsonify(
+                {
+                    "success": True,
+                    "message": "Thank you! Your anonymous section rating was recorded.",
+                    "feedback": stored,
+                }
+            ),
+            201,
+        )
+    except SectionFeedbackError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
 
+
+@app.route("/api/feedback/summary", methods=["GET"])
+def api_get_section_feedback_summary():
+    prompt_version = request.args.get("prompt_version") or None
+    summary = summarize_section_feedback(prompt_version=prompt_version)
+    return jsonify({"success": True, "summary": summary}), 200
 @app.cli.command("reset-demo")
 @click.option("--db-path", default=None, help="Optional SQLite database path override.")
 def reset_demo_cli(db_path: str | None) -> None:
@@ -107,7 +158,26 @@ def reset_demo_cli(db_path: str | None) -> None:
         f"(preserved {summary['preserved_real_analyses_count']} real user analyses)."
     )
 
+@app.route("/outreach-generator", methods=["GET"])
+def outreach_generator_page():
+    return render_template("outreach.html", templates=OUTREACH_TEMPLATES)
 
+
+@app.route("/api/generate-outreach", methods=["POST"])
+@limiter.limit(getattr(Config, "RATE_LIMIT_OUTREACH", "20/hour"))
+def api_generate_outreach():
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        draft = generate_outreach_draft(
+            template_key=payload.get("template", ""),
+            company=payload.get("company", ""),
+            role=payload.get("role", ""),
+            recipient_name=payload.get("recipient_name", ""),
+            key_points=payload.get("key_points", ""),
+        )
+        return jsonify({"success": True, **draft}), 200
+    except OutreachGeneratorError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
 @app.route("/api/dev/reset-demo", methods=["POST"])
 def api_reset_demo():
     """
