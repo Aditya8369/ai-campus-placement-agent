@@ -1,0 +1,259 @@
+"""
+Google Gemini LLM Provider Implementation (#983).
+
+Wraps the Google GenAI SDK (`google-genai`) behind the `LLMProvider` interface while
+preserving full compatibility with `utils.gemini.get_gemini_client` (including existing
+test monkeypatches) and `config.GEMINI_API_KEY` / `config.GEMINI_MODEL`.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Callable, Dict, Iterator, Optional
+
+import config
+from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from utils.llm.errors import AIAuthError, scrub_api_key
+
+logger = logging.getLogger(__name__)
+
+_PLACEHOLDER_KEY = "YOUR_GEMINI_API_KEY_HERE"
+
+
+def build_gemini_client(timeout: Optional[float] = None) -> Any:
+    """
+    Constructs a live `google.genai.Client` using `config.GEMINI_API_KEY`.
+    Raises `AIAuthError` if credentials are missing or left as template placeholders.
+    """
+    api_key = getattr(config, "GEMINI_API_KEY", "")
+    if not api_key or api_key == _PLACEHOLDER_KEY:
+        logger.error("GEMINI_API_KEY is not configured in .env file.")
+        raise AIAuthError("Missing Gemini API Key. Please set GEMINI_API_KEY in your .env file.")
+
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError as imp_err:
+        raise AIAuthError(
+            "google-genai SDK is not installed. Install google-genai or configure another LLM_PROVIDER."
+        ) from imp_err
+
+    timeout_sec = timeout if timeout is not None else getattr(config, "GEMINI_REQUEST_TIMEOUT", 30.0)
+    timeout_ms = int(timeout_sec * 1000) if timeout_sec else None
+
+    try:
+        http_options = types.HttpOptions(timeout=timeout_ms) if timeout_ms else None
+        return genai.Client(api_key=api_key, http_options=http_options)
+    except Exception as init_err:
+        clean_init_err = scrub_api_key(str(init_err))
+        logger.warning(
+            "Could not initialize genai.Client with http_options (%s); falling back to standard client init.",
+            clean_init_err,
+        )
+        return genai.Client(api_key=api_key)
+
+
+class GeminiProvider(LLMProvider):
+    """Default LLM provider backed by Google Gemini (`google-genai` SDK)."""
+
+    provider_name = "gemini"
+
+    def __init__(
+        self,
+        model: Optional[str] = None,
+        client_factory: Optional[Callable[[Optional[float]], Any]] = None,
+    ):
+        self._explicit_model = model
+        self._client_factory = client_factory
+
+    @property
+    def default_model(self) -> str:
+        return self._explicit_model or getattr(config, "GEMINI_MODEL", "gemini-2.5-flash")
+
+    def is_configured(self) -> bool:
+        api_key = getattr(config, "GEMINI_API_KEY", "") or ""
+        return bool(api_key.strip()) and api_key.strip() != _PLACEHOLDER_KEY
+
+    def _resolve_client(self, timeout: Optional[float] = None) -> Any:
+        if self._client_factory is not None:
+            try:
+                return self._client_factory(timeout=timeout)
+            except TypeError:
+                return self._client_factory()
+
+        # Delegate through `utils.gemini.get_gemini_client` when available so tests
+        # monkeypatching `utils.gemini.get_gemini_client` work without changes.
+        try:
+            from utils import gemini as gemini_mod
+
+            factory = getattr(gemini_mod, "get_gemini_client", build_gemini_client)
+        except Exception:
+            factory = build_gemini_client
+
+        try:
+            return factory(timeout=timeout)
+        except TypeError:
+            return factory()
+
+    def _build_generate_config(
+        self,
+        request: LLMRequest,
+        *,
+        json_mode: bool,
+    ) -> Any:
+        timeout_sec = (
+            request.timeout
+            if request.timeout is not None
+            else getattr(config, "GEMINI_REQUEST_TIMEOUT", 30.0)
+        )
+        timeout_ms = int(timeout_sec * 1000) if timeout_sec else None
+
+        cfg_kwargs: Dict[str, Any] = {
+            "system_instruction": request.system_instruction,
+            "temperature": request.temperature,
+        }
+        if json_mode:
+            cfg_kwargs["response_mime_type"] = "application/json"
+            if request.schema_hint:
+                cfg_kwargs["response_json_schema"] = request.schema_hint
+
+        try:
+            from google.genai import types
+
+            if timeout_ms:
+                try:
+                    cfg_kwargs["http_options"] = types.HttpOptions(timeout=timeout_ms)
+                except Exception:
+                    pass
+            try:
+                return types.GenerateContentConfig(**cfg_kwargs)
+            except Exception:
+                # Fallback if older google-genai version rejects response_json_schema
+                cfg_kwargs.pop("response_json_schema", None)
+                return types.GenerateContentConfig(**cfg_kwargs)
+        except ImportError:
+            cfg_kwargs.pop("http_options", None)
+            cfg_kwargs.pop("response_json_schema", None)
+            return cfg_kwargs
+
+    @staticmethod
+    def _extract_usage(response: Any) -> TokenUsage:
+        prompt_tokens = 0
+        candidate_tokens = 0
+        total_tokens = 0
+        try:
+            usage_meta = getattr(response, "usage_metadata", None)
+            if usage_meta:
+                prompt_tokens = getattr(usage_meta, "prompt_token_count", 0) or 0
+                candidate_tokens = getattr(usage_meta, "candidates_token_count", 0) or 0
+                total_tokens = getattr(usage_meta, "total_token_count", 0) or (
+                    prompt_tokens + candidate_tokens
+                )
+        except Exception:
+            pass
+        return TokenUsage(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=candidate_tokens,
+            total_tokens=total_tokens,
+        )
+
+    def _prepare_prompt(self, request: LLMRequest) -> str:
+        prompt = request.prompt
+        if request.schema_hint and not isinstance(request.schema_hint, str):
+            # Include schema hint compactly if SDK fallback drops response_json_schema
+            try:
+                from google.genai import types
+
+                fields = getattr(types.GenerateContentConfig, "model_fields", {})
+                if "response_json_schema" not in fields:
+                    schema_str = json.dumps(request.schema_hint)
+                    return f"{prompt}\n\nExpected JSON schema:\n{schema_str}"
+            except Exception:
+                pass
+        return prompt
+
+    def generate_text(self, request: LLMRequest) -> LLMResponse:
+        model = request.model or self.default_model
+        client = self._resolve_client(timeout=request.timeout)
+        cfg = self._build_generate_config(request, json_mode=False)
+        response = client.models.generate_content(
+            model=model,
+            contents=request.prompt,
+            config=cfg,
+        )
+        raw_text = getattr(response, "text", "") or ""
+        return LLMResponse(
+            text=raw_text,
+            usage=self._extract_usage(response),
+            model=model,
+            provider=self.provider_name,
+            raw_response=response,
+        )
+
+    def generate_json(self, request: LLMRequest) -> LLMResponse:
+        model = request.model or self.default_model
+        client = self._resolve_client(timeout=request.timeout)
+        cfg = self._build_generate_config(request, json_mode=True)
+        effective_prompt = self._prepare_prompt(request)
+        response = client.models.generate_content(
+            model=model,
+            contents=effective_prompt,
+            config=cfg,
+        )
+        raw_text = getattr(response, "text", "") or ""
+        return LLMResponse(
+            text=raw_text,
+            usage=self._extract_usage(response),
+            model=model,
+            provider=self.provider_name,
+            raw_response=response,
+        )
+
+    def stream_text(self, request: LLMRequest) -> Iterator[str]:
+        model = request.model or self.default_model
+        client = self._resolve_client(timeout=request.timeout)
+        cfg = self._build_generate_config(request, json_mode=True)
+        stream = client.models.generate_content_stream(
+            model=model,
+            contents=request.prompt,
+            config=cfg,
+        )
+        for chunk in stream:
+            chunk_text = getattr(chunk, "text", "") or ""
+            if chunk_text:
+                yield chunk_text
+
+    def health_check(self, timeout: Optional[float] = None) -> Dict[str, Any]:
+        model_name = self.default_model
+        if not self.is_configured():
+            return {
+                "provider": "Google Gemini",
+                "model": model_name,
+                "configured": False,
+                "status": "degraded",
+                "mode": "demo_fallback",
+                "message": (
+                    "Live Gemini API key is not configured. The platform is running with "
+                    "deterministic scoring heuristics and synthetic demo mode."
+                ),
+            }
+
+        client = self._resolve_client(timeout=timeout)
+        if client is not None:
+            return {
+                "provider": "Google Gemini",
+                "model": model_name,
+                "configured": True,
+                "status": "operational",
+                "mode": "live",
+                "message": "AI multi-agent coordinator and evaluators ready.",
+            }
+        return {
+            "provider": "Google Gemini",
+            "model": model_name,
+            "configured": True,
+            "status": "degraded",
+            "mode": "demo_fallback",
+            "message": "Client initialized in fallback mode.",
+        }

@@ -23,14 +23,13 @@ from typing import Dict, Any, List, Optional
 
 logger = logging.getLogger(__name__)
 
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "instance", "placement_agent.db")
+_DEFAULT_DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "instance", "placement_agent.db")
+DB_PATH = _DEFAULT_DB_PATH
 
 
-def _get_db_connection() -> sqlite3.Connection:
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+def _get_db_connection():
+    from db.connection import connect_service_db
+    return connect_service_db(DB_PATH, _DEFAULT_DB_PATH)
 
 
 def init_public_status_tables():

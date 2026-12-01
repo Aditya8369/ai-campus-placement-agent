@@ -7,8 +7,9 @@ WORKDIR /app
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    FLASK_APP=app.py \
-    FLASK_DEBUG=0
+    FLASK_APP=wsgi.py \
+    FLASK_DEBUG=0 \
+    APP_ENV=production
 
 # Install system dependencies
 RUN apt-get update && \
@@ -36,5 +37,5 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/')" || exit 1
 
-# Run the application
-CMD ["python", "app.py"]
+# Run the application using production WSGI server with debug mode disabled
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "wsgi:app"]

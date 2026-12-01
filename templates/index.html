@@ -4,37 +4,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1a73e8">
+  <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#1a73e8' }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="AI Campus">
+  <meta name="apple-mobile-web-app-title" content="{{ branding.short_name if branding is defined else 'AI Campus' }}">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>AI Campus Placement Agent - virtual placement mentor</title>
+  <title>{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} - virtual placement mentor</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem("placement_motion_pref") || "system";
+        var sys = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var isRed = pref === "reduce" || (pref === "system" && sys);
+        document.documentElement.setAttribute("data-motion-pref", pref);
+        document.documentElement.setAttribute("data-reduced-motion", isRed ? "true" : "false");
+        if (isRed) {
+          document.documentElement.classList.add("reduced-motion");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  {% include "_brand_head.html" %}
 </head>
 
-<body>
+<body class="home-page">
   <!-- Accessibility Skip-to-Content Link -->
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Navigation -->
   
 <!-- Redesigned Responsive Navigation -->
-<nav class="navbar navbar-expand-xl navbar-light bg-white border-bottom sticky-top py-2"
+<nav class="navbar navbar-expand-xxl app-navbar home-navbar sticky-top"
   aria-label="Main navigation">
-  <div class="container">
+  <div class="container app-navbar-container">
 
     <!-- Brand -->
-    <a class="navbar-brand navbar-brand-custom fw-bold fs-5" href="/">
-      <i class="fa-solid fa-graduation-cap text-primary me-1"></i>
-      AI Campus <span class="text-primary">Placement Agent</span>
+    <a class="navbar-brand navbar-brand-custom app-brand" href="/">
+      {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
     </a>
 
     <!-- Mobile Navigation Toggle -->
@@ -49,7 +64,7 @@
     <div class="collapse navbar-collapse" id="mainNavbar">
 
       <!-- Main Navigation Groups -->
-      <ul class="navbar-nav me-auto ms-xl-3 my-3 my-xl-0 gap-xl-1">
+      <ul class="navbar-nav me-auto ms-xl-3 my-3 my-xl-0 gap-xl-1 app-nav-links">
 
         <!-- Platform -->
         <li class="nav-item dropdown">
@@ -198,7 +213,7 @@
       </ul>
 
       <!-- Right Side Actions -->
-      <div class="d-flex flex-column flex-xl-row align-items-stretch align-items-xl-center gap-2 pb-3 pb-xl-0">
+      <div class="d-flex flex-column flex-xl-row align-items-stretch align-items-xl-center gap-2 pb-3 pb-xl-0 app-nav-tools home-nav-tools">
 
         <!-- Language Selector -->
         <div class="dropdown">
@@ -247,6 +262,39 @@
           <i class="fa-solid fa-moon"></i>
         </button>
 
+        <!-- Motion Preference Selector (#task-reduced-motion) -->
+        <div class="dropdown d-inline-block">
+          <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 motion-toggle-btn dropdown-toggle"
+            type="button" id="motionPrefDropdown" data-bs-toggle="dropdown" aria-expanded="false"
+            title="Motion preferences: System, Reduced, or Standard" aria-label="Motion preference settings">
+            <i class="fa-solid fa-person-running me-1" id="motionNavIcon"></i>
+            <span class="small d-none d-md-inline" id="motionNavLabel">Motion</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 motion-dropdown-menu" aria-labelledby="motionPrefDropdown">
+            <li><h6 class="dropdown-header"><i class="fa-solid fa-sliders me-1"></i> Motion Preference</h6></li>
+            <li>
+              <button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="system">
+                <span><i class="fa-solid fa-desktop me-2 text-secondary"></i> System Default (Auto)</span>
+                <i class="fa-solid fa-check small text-primary d-none motion-check" data-for="system"></i>
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="reduce">
+                <span><i class="fa-solid fa-person-walking me-2 text-warning"></i> Reduced Motion</span>
+                <i class="fa-solid fa-check small text-primary d-none motion-check" data-for="reduce"></i>
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="allow">
+                <span><i class="fa-solid fa-person-running me-2 text-success"></i> Standard Motion</span>
+                <i class="fa-solid fa-check small text-primary d-none motion-check" data-for="allow"></i>
+              </button>
+            </li>
+            <li><hr class="dropdown-divider my-1"></li>
+            <li><span class="dropdown-item-text text-muted small py-1" style="font-size: 0.75rem;">Disables animations while keeping progress indicators visible.</span></li>
+          </ul>
+        </div>
+
         <!-- Authentication -->
         {% if session.get('user_id') %}
         <div class="d-flex flex-column flex-xl-row align-items-stretch align-items-xl-center gap-2">
@@ -292,112 +340,269 @@
   </div>
 </nav>
 
+  {% include "announcement_banner.html" %}
 
   <!-- Main Content -->
   <main id="main-content" tabindex="-1">
 
+  <!-- Hero Section -->
+  <section class="hero-section home-hero">
+    <div class="container">
+      <div class="row align-items-center home-hero-grid">
+        <div class="col-lg-6 home-hero-copy">
+          <div class="home-eyebrow"><span class="home-eyebrow-mark"></span> A smarter path to campus placements</div>
+          <h1 class="hero-title">{{ _t('hero_title', 'Get placement-ready, one focused step at a time.') }}</h1>
+          <p class="hero-subtitle">
+            {{ _t('hero_subtitle', 'Turn your resume into a clear preparation plan. Understand your role fit, close skill gaps, and practice for interviews with AI-guided feedback.') }}
+          </p>
+          <div class="home-hero-proof">
+            <span><i class="fa-solid fa-check" aria-hidden="true"></i>{{ _t('hero_badge_ats', 'Resume & ATS insights') }}</span>
+            <span><i class="fa-solid fa-check" aria-hidden="true"></i>{{ _t('hero_badge_projects', 'Role-focused skill plans') }}</span>
+            <span><i class="fa-solid fa-check" aria-hidden="true"></i>{{ _t('hero_badge_interview', 'Interactive interview practice') }}</span>
+          </div>
+          <div class="home-hero-actions">
+            <a href="#analysisForm" class="btn btn-primary home-primary-cta">Get started <i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i></a>
+            <a href="#features" class="btn home-secondary-cta">Explore the platform</a>
+          </div>
+          <a href="{{ url_for('demo_mode_view') }}" class="home-demo-link" id="btnHeroTrySampleResume"
+            title="Explore full placement evaluation with a bundled sample resume and job description (No login or AI call required)">
+            <i class="fa-solid fa-circle-play me-1" aria-hidden="true"></i> Try the sample analysis <span>No login required</span>
+          </a>
+        </div>
+
+        <div class="col-lg-6 home-hero-visual">
+          <div class="home-product-preview" aria-label="Illustration of the platform preparation workflow">
+            <div class="home-preview-topbar">
+              <div class="home-preview-brand"><span class="home-preview-brand-icon"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span> Placement workspace</div>
+              <span class="home-preview-live"><span></span> Your next steps</span>
+            </div>
+            <div class="home-preview-body">
+              <div class="home-preview-kicker">A clearer preparation path</div>
+              <h2>From resume review to interview practice</h2>
+              <p class="home-preview-intro">Bring your preparation into one focused workflow.</p>
+              <div class="home-preview-flow">
+                <div class="home-preview-step">
+                  <span class="home-preview-step-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span>
+                  <div><strong>Understand your resume</strong><span>ATS signals, strengths, and practical feedback</span></div>
+                  <i class="fa-solid fa-arrow-right home-preview-arrow" aria-hidden="true"></i>
+                </div>
+                <div class="home-preview-step">
+                  <span class="home-preview-step-icon"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></span>
+                  <div><strong>Focus on the right skills</strong><span>Role matching and skill-gap guidance</span></div>
+                  <i class="fa-solid fa-arrow-right home-preview-arrow" aria-hidden="true"></i>
+                </div>
+                <div class="home-preview-step">
+                  <span class="home-preview-step-icon"><i class="fa-solid fa-comments" aria-hidden="true"></i></span>
+                  <div><strong>Practice with purpose</strong><span>Roadmaps, company prep, and mock interviews</span></div>
+                  <i class="fa-solid fa-check home-preview-complete" aria-hidden="true"></i>
+                </div>
+              </div>
+            </div>
+            <div class="home-preview-footer"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Built around your goals and preparation data</div>
+          </div>
+          <div class="home-preview-caption"><span></span> Your preparation tools, connected in one place</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- First-Time User Walkthrough Banner (#350) -->
-  <div class="container pt-3" id="userWalkthroughBannerContainer">
-    <div class="card glass-card border-primary border-opacity-25 shadow-sm p-4 mb-3 rounded-4 {{ 'd-none' if walkthrough_dismissed else '' }}" id="userWalkthroughBanner" role="region" aria-label="First-time user walkthrough">
+  <div class="container home-walkthrough-container" id="userWalkthroughBannerContainer">
+    <div class="card glass-card border-primary border-opacity-25 p-4 mb-3 rounded-4 {{ 'd-none' if walkthrough_dismissed or session.get('user_id') else '' }}" id="userWalkthroughBanner" data-walkthrough-dismissed="{{ 'true' if walkthrough_dismissed else 'false' }}" data-walkthrough-account="{{ session.get('user_id') or '' }}" role="region" aria-label="First-time user walkthrough">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div class="d-flex align-items-center gap-2">
           <span class="badge bg-primary text-white rounded-pill px-3 py-1 fw-semibold">
-            <i class="fa-solid fa-compass me-1"></i> Quick Walkthrough
+            <i class="fa-solid fa-compass me-1" aria-hidden="true"></i> Quick Walkthrough
           </span>
-          <h5 class="fw-bold mb-0 text-dark">Welcome to AI Campus Placement Agent</h5>
+          <h2 class="h5 fw-bold mb-0 text-dark">Welcome to {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</h2>
         </div>
         <div class="d-flex align-items-center gap-2">
           <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 btn-open-walkthrough" data-bs-toggle="modal" data-bs-target="#userWalkthroughModal" id="btnLaunchWalkthroughModal">
-            <i class="fa-solid fa-play me-1"></i> Interactive Tour
+            <i class="fa-solid fa-play me-1" aria-hidden="true"></i> Interactive Tour
           </button>
-          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnDismissWalkthroughBanner" aria-label="Dismiss walkthrough banner">
-            <i class="fa-solid fa-xmark me-1"></i> Skip
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnDismissWalkthroughBanner" aria-label="Hide walkthrough banner for this account">
+            <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i> Skip
           </button>
         </div>
       </div>
       <p class="text-secondary small mb-3">
         New here? Explore the 4 core areas of the platform designed to guide your preparation from resume screening to final job offer.
       </p>
-
-      <!-- 4 Core Areas Grid -->
       <div class="row g-3">
         {% for step in walkthrough_steps %}
         <div class="col-md-6 col-lg-3">
-          <div class="p-3 bg-white rounded-4 border h-100 shadow-xs d-flex flex-column justify-content-between walkthrough-card">
+          <div class="p-3 bg-white rounded-4 border h-100 d-flex flex-column justify-content-between walkthrough-card">
             <div>
               <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="badge bg-{{ step.color }}-subtle text-{{ step.color }} border border-{{ step.color }}-subtle rounded-pill px-2 py-1 small fw-semibold">
-                  Step {{ step.step_number }}
-                </span>
-                <i class="fa-solid {{ step.icon }} text-{{ step.color }} fs-4"></i>
+                <span class="badge bg-{{ step.color }}-subtle text-{{ step.color }} border border-{{ step.color }}-subtle rounded-pill px-2 py-1 small fw-semibold">Step {{ step.step_number }}</span>
+                <i class="fa-solid {{ step.icon }} text-{{ step.color }} fs-4" aria-hidden="true"></i>
               </div>
-              <h6 class="fw-bold text-dark mb-1">{{ step.title }}</h6>
+              <h3 class="h6 fw-bold text-dark mb-1">{{ step.title }}</h3>
               <p class="text-muted small mb-3">{{ step.short_desc }}</p>
             </div>
-            <div>
-              {% if step.target_element %}
-              <button type="button" class="btn btn-sm btn-outline-{{ step.color }} rounded-pill w-100 btn-walkthrough-nav" data-target="{{ step.target_element }}">
-                {{ step.action_text }} <i class="fa-solid fa-arrow-down ms-1"></i>
-              </button>
-              {% else %}
-              <a href="{{ step.action_url }}" class="btn btn-sm btn-outline-{{ step.color }} rounded-pill w-100">
-                {{ step.action_text }} <i class="fa-solid fa-arrow-right ms-1"></i>
-              </a>
-              {% endif %}
-            </div>
+            {% if step.target_element %}
+            <button type="button" class="btn btn-sm btn-outline-{{ step.color }} rounded-pill w-100 btn-walkthrough-nav" data-target="{{ step.target_element }}">{{ step.action_text }} <i class="fa-solid fa-arrow-down ms-1" aria-hidden="true"></i></button>
+            {% else %}
+            <a href="{{ step.action_url }}" class="btn btn-sm btn-outline-{{ step.color }} rounded-pill w-100">{{ step.action_text }} <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i></a>
+            {% endif %}
           </div>
         </div>
         {% endfor %}
       </div>
-
-      <!-- Recommended Next Step Callout -->
       <div class="p-3 bg-light rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
         <div class="d-flex align-items-center gap-2">
-          <i class="fa-solid fa-lightbulb text-warning fs-5"></i>
-          <span class="small text-secondary">
-            <strong class="text-dark">Recommended Next Step:</strong> Upload your PDF or DOCX resume below in the Workspace to evaluate your placement readiness score.
-          </span>
+          <i class="fa-solid fa-lightbulb text-warning fs-5" aria-hidden="true"></i>
+          <span class="small text-secondary"><strong class="text-dark">Recommended Next Step:</strong> Upload your PDF or DOCX resume below in the Workspace to evaluate your placement readiness score.</span>
         </div>
         <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 text-nowrap btn-walkthrough-nav" data-target="analysisForm" id="btnWalkthroughNextStep">
-          Start with Resume <i class="fa-solid fa-arrow-down ms-1"></i>
+          Start with Resume <i class="fa-solid fa-arrow-down ms-1" aria-hidden="true"></i>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Hero Section -->
-  <section class="hero-section">
+  <section class="home-steps-section" id="how-it-works" aria-labelledby="howItWorksTitle">
     <div class="container">
-      <div class="row align-items-center">
-        <div class="col-lg-6 mb-5 mb-lg-0">
-          <h1 class="hero-title">{{ _t('hero_title', 'Prepare Smart. Get Placed Faster.') }}</h1>
-          <p class="hero-subtitle">
-            {{ _t('hero_subtitle', 'An intelligent multi-agent placement mentor that analyzes your resume, checks job description matches, suggests projects to bridge skill gaps, generates study roadmaps, and conducts interactive mock interviews.') }}
-          </p>
-          <div class="d-flex flex-wrap gap-3">
-            <div class="d-flex align-items-center gap-2 text-secondary me-3">
-              <i class="fa-solid fa-check text-success"></i> {{ _t('hero_badge_ats', 'ATS Score Analysis') }}
-            </div>
-            <div class="d-flex align-items-center gap-2 text-secondary me-3">
-              <i class="fa-solid fa-check text-success"></i> {{ _t('hero_badge_projects', 'Skill Gap Projects') }}
-            </div>
-            <div class="d-flex align-items-center gap-2 text-secondary">
-              <i class="fa-solid fa-check text-success"></i> {{ _t('hero_badge_interview', 'Live AI Mock Interviews') }}
-            </div>
-          </div>
-          <div class="mt-4">
-            <a href="{{ url_for('demo_mode_view') }}" class="btn btn-outline-success rounded-pill px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm" id="btnHeroTrySampleResume" title="Explore full placement evaluation with a bundled sample resume and job description (No login or AI call required)">
-              <i class="fa-solid fa-flask-vial text-success"></i>
-              <span>Try with a sample resume</span>
-              <span class="badge bg-success text-white rounded-pill px-2 py-0 small">Instant Demo</span>
-            </a>
-          </div>
-        </div>
+      <div class="home-section-heading">
+        <span class="home-section-eyebrow">A practical workflow</span>
+        <h2 id="howItWorksTitle">Make your next step clear</h2>
+        <p>Start with the materials you already have. Build your preparation from real resume and role insights.</p>
+      </div>
+      <div class="home-steps-grid">
+        <article class="home-step-card">
+          <span class="home-step-number">01</span>
+          <div class="home-step-icon"><i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i></div>
+          <h3>Review your resume</h3>
+          <p>Upload a PDF or DOCX, choose a saved resume, or paste your resume text for analysis.</p>
+          <a href="#analysisForm">Start with your resume <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i></a>
+        </article>
+        <article class="home-step-card">
+          <span class="home-step-number">02</span>
+          <div class="home-step-icon"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i></div>
+          <h3>See where you stand</h3>
+          <p>Explore ATS feedback, role alignment, skill gaps, and recommendations from your analysis.</p>
+          <span class="home-step-note">Insights based on your analysis</span>
+        </article>
+        <article class="home-step-card">
+          <span class="home-step-number">03</span>
+          <div class="home-step-icon"><i class="fa-solid fa-route" aria-hidden="true"></i></div>
+          <h3>Prepare with direction</h3>
+          <p>Use your roadmap, company preparation, and interview practice to focus your next steps.</p>
+          <a href="/companies">Explore company preparation <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i></a>
+        </article>
+      </div>
+    </div>
+  </section>
 
+  <section class="home-features-section features-section" id="features" aria-labelledby="featuresTitle">
+    <div class="container">
+      <div class="home-section-heading home-section-heading-left">
+        <span class="home-section-eyebrow">One connected platform</span>
+        <h2 id="featuresTitle">{{ _t('features_heading', 'Everything you need to prepare with confidence') }}</h2>
+        <p>Move from evaluation to focused practice without losing sight of your goals.</p>
+      </div>
+      <div class="row g-3 home-feature-grid">
+        <div class="col-md-6 col-xl-4">
+          <article class="home-feature-card">
+            <span class="home-feature-icon"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i></span>
+            <h3>{{ _t('feature_resume_title', 'Resume analysis') }}</h3>
+            <p>{{ _t('feature_resume_desc', 'Review resume formatting, projects, experience, ATS compatibility, and targeted improvements.') }}</p>
+            <a href="#analysisForm" aria-label="Start resume analysis">Analyze your resume <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </article>
+        </div>
+        <div class="col-md-6 col-xl-4">
+          <article class="home-feature-card">
+            <span class="home-feature-icon"><i class="fa-solid fa-code-branch" aria-hidden="true"></i></span>
+            <h3>{{ _t('feature_job_title', 'Job description matching') }}</h3>
+            <p>{{ _t('feature_job_desc', 'Compare skills and projects with a target role and understand where your experience aligns.') }}</p>
+            <a href="#analysisForm" aria-label="Match your resume to a role">Match your resume <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </article>
+        </div>
+        <div class="col-md-6 col-xl-4">
+          <article class="home-feature-card">
+            <span class="home-feature-icon"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></span>
+            <h3>{{ _t('feature_skill_title', 'Skill-gap guidance') }}</h3>
+            <p>{{ _t('feature_skill_desc', 'Identify missing skills, understand their priority, and explore learning pathways and projects.') }}</p>
+            <a href="#analysisForm" aria-label="Find your skill gaps">Find your focus areas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </article>
+        </div>
+        <div class="col-md-6 col-xl-4">
+          <article class="home-feature-card">
+            <span class="home-feature-icon"><i class="fa-solid fa-calendar-week" aria-hidden="true"></i></span>
+            <h3>{{ _t('feature_roadmap_title', 'Personalized preparation roadmaps') }}</h3>
+            <p>{{ _t('feature_roadmap_desc', 'Build a six-week preparation curriculum with estimated study time, practice, and checkpoints.') }}</p>
+            <a href="/role-preparation">Explore role preparation <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </article>
+        </div>
+        <div class="col-md-6 col-xl-4">
+          <article class="home-feature-card">
+            <span class="home-feature-icon"><i class="fa-solid fa-comments" aria-hidden="true"></i></span>
+            <h3>{{ _t('feature_interview_title', 'Mock interview practice') }}</h3>
+            <p>{{ _t('feature_interview_desc', 'Practice tailored questions and receive feedback on your answers and communication.') }}</p>
+            <a href="/interview/question-bank">Explore interview practice <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </article>
+        </div>
+        <div class="col-md-6 col-xl-4">
+          <article class="home-feature-card">
+            <span class="home-feature-icon"><i class="fa-solid fa-briefcase" aria-hidden="true"></i></span>
+            <h3>Application tracking</h3>
+            <p>Organize applications, follow their progress, and keep placement activities together.</p>
+            <a href="/applications">Open application tracker <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="home-companies-section" id="companies" aria-labelledby="companiesTitle">
+    <div class="container">
+      <div class="home-companies-layout">
+        <div>
+          <span class="home-section-eyebrow">Company preparation</span>
+          <h2 id="companiesTitle">Prepare for the companies on your list</h2>
+          <p>Explore company profiles, hiring guidance, eligibility, and preparation checklists already available in the platform.</p>
+        </div>
+        <div class="home-company-list" aria-label="Companies supported by the platform">
+          {% for company in companies[:10] %}
+          <span class="home-company-chip">{{ company }}</span>
+          {% endfor %}
+          <a class="home-company-link" href="/companies">Browse companies <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="home-privacy-section" aria-labelledby="privacyHighlightsTitle">
+    <div class="container">
+      <div class="home-privacy-card">
+        <div class="home-privacy-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></div>
+        <div class="home-privacy-copy">
+          <span class="home-section-eyebrow">Privacy by design</span>
+          <h2 id="privacyHighlightsTitle">Your preparation stays yours</h2>
+          <p>Resume contact details are redacted before AI processing, temporary uploads are removed after analysis, and consent is requested before submission.</p>
+          <a href="{{ url_for('privacy_policy') }}">Read the privacy notice <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i></a>
+        </div>
+        <div class="home-privacy-points">
+          <span><i class="fa-solid fa-check" aria-hidden="true"></i> Resume data redaction</span>
+          <span><i class="fa-solid fa-check" aria-hidden="true"></i> Temporary upload cleanup</span>
+          <span><i class="fa-solid fa-check" aria-hidden="true"></i> Explicit processing consent</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="home-workspace-section" id="analysis-workspace" aria-labelledby="workspaceSectionTitle">
+    <div class="container">
+      <div class="home-workspace-intro">
+        <span class="home-section-eyebrow">Your next step starts here</span>
+        <h2 id="workspaceSectionTitle">Turn your resume into a preparation plan</h2>
+        <p>Use your own resume, a saved version, or pasted text. Your analysis options and privacy controls are below.</p>
+      </div>
+      <div class="row">
         <!-- Upload Form Container -->
-        <div class="col-lg-6">
-          <div class="card glass-card p-4">
-            <h4 class="fw-bold mb-4 text-center">{{ _t('workspace_title', 'Placement Analysis Workspace') }}</h4>
+        <div class="col-12 col-xl-10 mx-auto">
+          <div class="card glass-card home-workspace-card p-4 p-lg-5">
+            <h3 class="fw-bold mb-4 text-center">{{ _t('workspace_title', 'Placement Analysis Workspace') }}</h3>
 
             <!-- Form Reset Confirmation Alert -->
             <div id="formResetAlert" class="alert alert-success alert-dismissible fade show d-none p-2 px-3 small d-flex align-items-center justify-content-between rounded-3 mb-3" role="alert">
@@ -464,7 +669,7 @@
               <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
-            <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data">
+            <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data" data-lock-scope="{{ session.get('user_id') or 'guest' }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
               <!-- Resume Input Selector (Tabs) -->
@@ -482,6 +687,12 @@
                     <button class="nav-link active py-2" id="pdf-tab" data-bs-toggle="pill" data-bs-target="#pdf-pane"
                       type="button" role="tab" aria-controls="pdf-pane" aria-selected="true">
                       <i class="fa-solid fa-file-arrow-up me-1"></i> Upload PDF / DOCX
+                    </button>
+                  </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link py-2" id="library-tab" data-bs-toggle="pill" data-bs-target="#library-pane"
+                      type="button" role="tab" aria-controls="library-pane" aria-selected="false">
+                      <i class="fa-solid fa-folder-open me-1"></i> My Resumes ({{ stored_resumes|length if stored_resumes else 0 }})
                     </button>
                   </li>
                   <li class="nav-item" role="presentation">
@@ -529,7 +740,7 @@
                             <i class="fa-solid fa-file-pdf" id="previewFileIcon"></i>
                           </div>
                           <div>
-                            <h6 class="fw-bold mb-1 text-truncate text-dark" id="previewFileName" style="max-width: 320px;">resume.pdf</h6>
+                            <div class="fw-bold mb-1 text-truncate text-dark" id="previewFileName" style="max-width: 320px;">resume.pdf</div>
                             <div class="d-flex align-items-center gap-2 text-muted small">
                               <span id="previewFileSize">0 KB</span>
                               <span>&bull;</span>
@@ -564,6 +775,52 @@
                       <span id="uploadTypeErrorMessage">Unsupported file type. Please upload a PDF or DOCX file.</span>
                     </div>
                   </div>
+
+                  <!-- Resume Library Selector Pane (#842) -->
+                  <div class="tab-pane fade" id="library-pane" role="tabpanel" aria-labelledby="library-tab" tabindex="0">
+                    <div class="card border rounded-3 p-3 bg-light shadow-sm">
+                      <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <span class="small fw-semibold text-secondary">
+                          <i class="fa-solid fa-bookmark me-1 text-primary"></i> Choose from your saved resumes
+                        </span>
+                        <a href="/resumes" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1" style="font-size: 0.78rem;">
+                          <i class="fa-solid fa-sliders me-1"></i> Manage Library ({{ stored_resumes|length if stored_resumes else 0 }}/5)
+                        </a>
+                      </div>
+
+                      {% if stored_resumes and stored_resumes|length > 0 %}
+                      <div class="row g-2 mt-1" id="storedResumesRadioGroup">
+                        {% for sr in stored_resumes %}
+                        <div class="col-12">
+                          <label class="p-2 border rounded-3 bg-white w-100 d-flex align-items-center justify-content-between cursor-pointer stored-resume-option mb-0" style="cursor: pointer;">
+                            <div class="d-flex align-items-center gap-2">
+                              <input type="radio" name="stored_resume_id" value="{{ sr.id }}" data-resume-label="{{ sr.label }}" data-resume-words="{{ sr.word_count }}" class="form-check-input mt-0" id="stored_resume_{{ sr.id }}">
+                              <div>
+                                <span class="fw-bold small text-dark d-block">{{ sr.label }}</span>
+                                <span class="badge bg-secondary-subtle text-secondary small" style="font-size: 0.7rem;">Focus: {{ sr.role_focus }}</span>
+                                <span class="text-muted small ms-2" style="font-size: 0.7rem;">&bull; {{ sr.word_count }} words &bull; {{ sr.created_at[:10] }}</span>
+                              </div>
+                            </div>
+                            <span class="badge bg-primary-subtle text-primary border rounded-pill px-2 py-1 small">Stored</span>
+                          </label>
+                        </div>
+                        {% endfor %}
+                      </div>
+                      <div class="form-text small mt-2">
+                        <i class="fa-solid fa-circle-info text-info me-1"></i> Selecting a stored resume will run evaluation directly without uploading again.
+                      </div>
+                      {% else %}
+                      <div class="text-center py-4 text-muted">
+                        <i class="fa-regular fa-folder-open fs-2 mb-2 d-block text-secondary"></i>
+                        <p class="small mb-2">No stored resumes found in your library yet.</p>
+                        <a href="/resumes" class="btn btn-sm btn-primary rounded-pill px-3">
+                          <i class="fa-solid fa-plus me-1"></i> Add Stored Resume to Library
+                        </a>
+                      </div>
+                      {% endif %}
+                    </div>
+                  </div>
+
                   <div class="tab-pane fade" id="text-pane" role="tabpanel" aria-labelledby="text-tab" tabindex="0">
                     <textarea name="resume_text" id="resumeTextInput" rows="5" class="form-control rounded-3"
                       aria-label="Paste complete resume text here"
@@ -626,7 +883,7 @@
                   </div>
                   <div id="roleTemplatePreview" class="border rounded-3 p-3 bg-light d-none mb-2">
                     <div class="d-flex justify-content-between align-items-start mb-2">
-                      <h6 class="fw-bold mb-0 text-primary" id="rolePreviewTitle">Role Title</h6>
+                      <div class="fw-bold mb-0 text-primary" id="rolePreviewTitle">Role Title</div>
                       <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Predefined Campus Benchmark</span>
                     </div>
                     <p class="small text-muted mb-2" id="rolePreviewDescription"></p>
@@ -650,16 +907,42 @@
 
                 <!-- Mode 2: Custom Job Description Textarea & Saved Descriptions -->
                 <div id="customJdSection" class="d-none">
-                  <div class="d-flex justify-content-end mb-2">
-                    {% if session.get('user_id') %}
-                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnSaveJobDescription" data-bs-toggle="modal" data-bs-target="#saveJobDescriptionModal" title="Save this job description to your private library">
-                      <i class="fa-solid fa-bookmark me-1"></i> Save job description
+                  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnToggleImportUrl" data-bs-toggle="collapse" data-bs-target="#importUrlCollapse" aria-expanded="false" aria-controls="importUrlCollapse" title="Import job description from a public web link">
+                      <i class="fa-solid fa-link me-1"></i> Import from link
                     </button>
-                    {% else %}
-                    <a href="{{ url_for('login', next=url_for('index')) }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Log in to save job descriptions to your private library">
-                      <i class="fa-solid fa-bookmark me-1"></i> Save job description
-                    </a>
-                    {% endif %}
+                    <div>
+                      {% if session.get('user_id') %}
+                      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnSaveJobDescription" data-bs-toggle="modal" data-bs-target="#saveJobDescriptionModal" title="Save this job description to your private library">
+                        <i class="fa-solid fa-bookmark me-1"></i> Save job description
+                      </button>
+                      {% else %}
+                      <a href="{{ url_for('login', next=url_for('index')) }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Log in to save job descriptions to your private library">
+                        <i class="fa-solid fa-bookmark me-1"></i> Save job description
+                      </a>
+                      {% endif %}
+                    </div>
+                  </div>
+
+                  <!-- Import from link collapsible box (#689) -->
+                  <div class="collapse mb-3" id="importUrlCollapse">
+                    <div class="card card-body bg-light border p-3 rounded-3 shadow-sm">
+                      <label for="importUrlInput" class="form-label small fw-semibold text-secondary mb-1">
+                        <i class="fa-solid fa-globe me-1 text-primary"></i> Paste Job Posting URL
+                      </label>
+                      <div class="input-group">
+                        <input type="url" id="importUrlInput" class="form-control rounded-start-3" placeholder="https://careers.example.com/job/software-engineer" aria-label="Job posting URL">
+                        <button class="btn btn-primary rounded-end-3 px-3" type="button" id="btnFetchJobUrl">
+                          <span id="fetchUrlSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+                          <span id="fetchUrlBtnText"><i class="fa-solid fa-cloud-arrow-down me-1"></i> Fetch & Extract</span>
+                        </button>
+                      </div>
+                      <div id="importUrlAlert" class="alert py-2 px-3 mt-2 small d-none rounded-2" role="alert"></div>
+                      <div class="d-flex justify-content-between align-items-center mt-1 text-muted small flex-wrap gap-1">
+                        <span><i class="fa-solid fa-shield-halved me-1 text-success"></i> Only public web links allowed. SSRF protected.</span>
+                        <span><i class="fa-solid fa-pen-to-square me-1"></i> Text appears below for review</span>
+                      </div>
+                    </div>
                   </div>
                   {% if session.get('user_id') %}
                   <div class="input-group mb-2">
@@ -678,7 +961,7 @@
                     <a href="{{ url_for('saved_job_descriptions_view') }}" class="btn btn-outline-primary">Manage</a>
                   </div>
                   {% endif %}
-                  <textarea name="job_description" id="jdInput" rows="4" class="form-control rounded-3"
+                  <textarea name="job_description" id="jdInput" rows="4" class="form-control rounded-3" aria-label="Job description or target role benchmark"
                     placeholder="Paste the job post description here to check your matching compatibility..."></textarea>
                   <div class="d-flex justify-content-between align-items-center mt-1 px-1">
                     <span id="jdFeedback" class="small text-muted">
@@ -690,6 +973,44 @@
                   </div>
                   <div id="jdCharLimitWarning" class="alert alert-warning py-1 px-2 mt-1 small d-none rounded-2">
                     <i class="fa-solid fa-circle-exclamation me-1"></i> You have reached the recommended character limit for job descriptions.
+                  </div>
+
+                  <!-- Job Description Quality Checker Feedback (#602) -->
+                  <div id="jdQualityCheckerPanel" class="mt-2 d-none">
+                    <div class="card border rounded-3 p-3 bg-light-subtle shadow-xs">
+                      <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                          <i class="fa-solid fa-clipboard-check text-primary fs-5"></i>
+                          <div class="fw-bold text-dark mb-0">Job Description Quality: <span id="jdQualityScore">0</span>/100</div>
+                        </div>
+                        <span id="jdQualityBadge" class="badge rounded-pill px-3 py-1 bg-secondary">Evaluating</span>
+                      </div>
+                      <p class="small text-secondary mb-2" id="jdQualityExplanation">Checking job description clarity and completeness...</p>
+                      
+                      <div id="jdMissingWarningBox" class="alert alert-warning py-2 px-3 small rounded-3 mb-2 d-none">
+                        <div class="d-flex align-items-start gap-2">
+                          <i class="fa-solid fa-triangle-exclamation text-warning mt-1"></i>
+                          <div>
+                            <strong id="jdMissingTitle">Notice:</strong>
+                            <span id="jdMissingText">Short or incomplete descriptions may produce weaker matching results.</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div id="jdSuggestionsBox" class="p-2 border rounded-3 bg-white small text-muted d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                          <strong class="text-primary"><i class="fa-solid fa-lightbulb me-1"></i> Suggested Example Text:</strong>
+                          <button type="button" id="btnAppendJdExample" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0" style="font-size: 0.75rem;">
+                            + Insert Example
+                          </button>
+                        </div>
+                        <pre class="mb-0 text-wrap font-monospace small" id="jdExampleTextSnippet" style="max-height: 120px; overflow-y: auto; font-size: 0.78rem;"></pre>
+                      </div>
+
+                      <div class="text-muted small mt-2" style="font-size: 0.75rem;">
+                        <i class="fa-solid fa-circle-info me-1"></i> You may proceed anytime with your analysis. This quality assessment is advisory and the text is not stored without your consent.
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -807,7 +1128,7 @@
                 </button>
               </div>
 
-              <!-- Rate Limit Remaining Indicator & Live Countdown Notice (#652) -->
+              <!-- Rate Limit Remaining Indicator & Live Countdown Notice (#652, #923) -->
               {% set analyze_quota = rate_limit_status('analyze') %}
               <div class="d-flex align-items-center justify-content-between mt-2 px-1 flex-wrap gap-2">
                 <div id="analyzeRateLimitIndicator" class="small text-muted d-flex align-items-center gap-1"
@@ -822,14 +1143,30 @@
                     <span class="rate-limit-label">{{ _t('rate_limit_analyses_left', 'analyses left this hour') }}</span>
                   </span>
                 </div>
+                {% if analyze_quota.daily_limit is defined %}
+                <div id="analyzeDailyQuotaIndicator" class="small text-muted d-flex align-items-center gap-1"
+                     data-daily-limit="{{ analyze_quota.daily_limit }}"
+                     data-daily-remaining="{{ analyze_quota.daily_remaining }}"
+                     data-daily-used="{{ analyze_quota.daily_used }}"
+                     title="Daily AI quota resets at midnight in {{ analyze_quota.timezone or 'local time' }}">
+                  <i class="fa-solid fa-calendar-day text-info"></i>
+                  <span>Daily quota: <strong class="text-dark">{{ analyze_quota.daily_remaining }}</strong> / {{ analyze_quota.daily_limit }} left</span>
+                </div>
+                {% endif %}
               </div>
 
-              <div id="analyzeRateLimitNotice" class="alert alert-warning border-warning-subtle rounded-3 mt-2 py-2 px-3 small {% if analyze_quota.remaining > 0 %}d-none{% endif %}" role="alert" aria-live="polite">
+              {% set is_daily_exhausted = (analyze_quota.daily_remaining is defined and analyze_quota.daily_remaining <= 0) %}
+              <div id="analyzeRateLimitNotice" class="alert alert-warning border-warning-subtle rounded-3 mt-2 py-2 px-3 small {% if analyze_quota.remaining > 0 and not is_daily_exhausted %}d-none{% endif %}" role="alert" aria-live="polite">
                 <div class="d-flex align-items-center gap-2">
                   <i class="fa-solid fa-hourglass-half text-warning fs-5"></i>
                   <div>
+                    {% if is_daily_exhausted %}
+                    <span id="analyzeRateLimitMessage" class="fw-medium">Daily AI analysis limit reached.</span>
+                    <span class="fw-bold ms-1">Resets at midnight (in {{ (analyze_quota.daily_reset_seconds // 3600) }}h {{ ((analyze_quota.daily_reset_seconds % 3600) // 60) }}m)</span>
+                    {% else %}
                     <span id="analyzeRateLimitMessage" class="fw-medium">Rate limit reached.</span>
                     <span id="analyzeCountdownWrapper" class="fw-bold ms-1">You can try again in <span id="analyzeCountdownTimer">{% if analyze_quota.reset_seconds > 0 %}{{ (analyze_quota.reset_seconds // 60) }}:{{ "%02d"|format(analyze_quota.reset_seconds % 60) }}{% else %}0:00{% endif %}</span></span>
+                    {% endif %}
                   </div>
                 </div>
               </div>
@@ -850,65 +1187,41 @@
     </div>
   </section>
 
-  <!-- Multi-Agent Features Section -->
-  <section class="py-5 border-top bg-white">
-    <div class="container">
-      <h3 class="fw-bold text-center mb-5">{{ _t('features_heading', 'Powered by Specialized AI Agents') }}</h3>
-      <div class="row g-4">
+  </main>
 
-        <div class="col-md-4">
-          <div class="card h-100 border-0 bg-light p-4 rounded-4">
-            <div class="mb-3 text-primary fs-2"><i class="fa-solid fa-file-invoice"></i></div>
-            <h5 class="fw-bold">{{ _t('feature_resume_title', 'Resume Analysis Agent') }}</h5>
-            <p class="text-secondary small mb-0">{{ _t('feature_resume_desc', 'Analyzes resume formatting, projects, experiences, and calculates an ATS compatibility score with targeted improvements.') }}</p>
-          </div>
+  <dialog id="analysisReviewDialog" class="rounded-4 border shadow p-0" aria-labelledby="analysisReviewTitle" aria-describedby="analysisReviewPrivacy" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: 0; overflow: auto;">
+    <div class="p-4">
+      <h2 class="h4" id="analysisReviewTitle" tabindex="-1">Review your placement analysis</h2>
+      <p id="analysisReviewPrivacy" class="small text-body-secondary">Personal resume text may be processed by the Gemini AI service after you confirm. <a href="{{ url_for('privacy_policy') }}">Privacy Notice</a></p>
+      <dl class="mb-3">
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Resume</dt><dd class="mb-0" data-review-value="resume"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="resume" aria-label="Edit resume">Edit</button>
         </div>
-
-        <div class="col-md-4">
-          <div class="card h-100 border-0 bg-light p-4 rounded-4">
-            <div class="mb-3 text-primary fs-2"><i class="fa-solid fa-code-merge"></i></div>
-            <h5 class="fw-bold">{{ _t('feature_job_title', 'Job Matching Agent') }}</h5>
-            <p class="text-secondary small mb-0">{{ _t('feature_job_desc', 'Compares your skills and projects with target role job descriptions, generating exact match percentages and priority adjustments.') }}</p>
-          </div>
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Companies</dt><dd class="mb-0" data-review-value="companies"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="companies" aria-label="Edit companies">Edit</button>
         </div>
-
-        <div class="col-md-4">
-          <div class="card h-100 border-0 bg-light p-4 rounded-4">
-            <div class="mb-3 text-primary fs-2"><i class="fa-solid fa-triangle-exclamation"></i></div>
-            <h5 class="fw-bold">{{ _t('feature_skill_title', 'Skill Gap Agent') }}</h5>
-            <p class="text-secondary small mb-0">{{ _t('feature_skill_desc', 'Checks for missing skills, rates importance/learning complexity, and recommends custom learning pathways and micro-projects.') }}</p>
-          </div>
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Job description</dt><dd class="mb-0" data-review-value="job"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="job" aria-label="Edit job description">Edit</button>
         </div>
-
-        <div class="col-md-4">
-          <div class="card h-100 border-0 bg-light p-4 rounded-4">
-            <div class="mb-3 text-primary fs-2"><i class="fa-solid fa-route"></i></div>
-            <h5 class="fw-bold">{{ _t('feature_roadmap_title', 'Learning Roadmap Agent') }}</h5>
-            <p class="text-secondary small mb-0">{{ _t('feature_roadmap_desc', 'Compiles a personalized 6-week preparation curriculum with estimated learning times, coding challenges, and weekly checkpoints.') }}</p>
-          </div>
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Profile identifier</dt><dd class="mb-0" data-review-value="profile"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="profile" aria-label="Edit profile identifier">Edit</button>
         </div>
-
-        <div class="col-md-4">
-          <div class="card h-100 border-0 bg-light p-4 rounded-4">
-            <div class="mb-3 text-primary fs-2"><i class="fa-solid fa-comments"></i></div>
-            <h5 class="fw-bold">{{ _t('feature_interview_title', 'Mock Interview Agent') }}</h5>
-            <p class="text-secondary small mb-0">{{ _t('feature_interview_desc', 'Generates tailored interview questions and evaluates your answers in real time with scoring.') }}</p>
-          </div>
+        <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-top">
+          <div class="text-break"><dt>Resume correction</dt><dd class="mb-0" data-review-value="correction"></dd></div>
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-review-edit="correction" aria-label="Edit resume correction">Edit</button>
         </div>
-
-        <div class="col-md-4">
-          <div class="card h-100 border-0 bg-light p-4 rounded-4">
-            <div class="mb-3 text-primary fs-2"><i class="fa-solid fa-circle-nodes"></i></div>
-            <h5 class="fw-bold">Coordinator Orchestrator</h5>
-            <p class="text-secondary small mb-0">Coordinates the workflow in a single API call to prevent rate limiting,
-              feeding outputs into specialized agents for validation.</p>
-          </div>
-        </div>
-
+      </dl>
+      <p class="small text-danger" id="analysisReviewStatus" role="status" hidden></p>
+      <div class="d-flex flex-wrap justify-content-end gap-2">
+        <button type="button" id="btnCancelAnalysisReview" class="btn btn-outline-secondary">Cancel</button>
+        <button type="button" id="btnConfirmAnalysisReview" class="btn btn-primary">Confirm and continue</button>
       </div>
     </div>
-  </section>
-  </main>
+  </dialog>
 
   <!-- Agent Progress Panel Overlay (Hidden by Default) -->
   <div id="progressOverlay" class="progress-overlay d-none" role="region" aria-label="Analysis processing status">
@@ -933,12 +1246,25 @@
 
       <!-- Live Stream Error Alert -->
       <div id="progressErrorAlert" class="alert alert-danger d-none text-start mb-3" role="alert">
-        <div class="d-flex align-items-center mb-1">
-          <i class="fa-solid fa-triangle-exclamation text-danger me-2"></i>
-          <span class="fw-semibold">Failed at step: <span id="progressErrorStepName">Resume Analysis</span></span>
+        <div class="d-flex align-items-center justify-content-between mb-1">
+          <div class="d-flex align-items-center">
+            <i class="fa-solid fa-triangle-exclamation text-danger me-2"></i>
+            <span class="fw-semibold">Failed at step: <span id="progressErrorStepName">Resume Analysis</span></span>
+          </div>
+          <span id="retryRecordStatusBadge" class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2 py-1 small d-none">
+            <i class="fa-solid fa-clock-rotate-left me-1"></i> Ready to Replay
+          </span>
         </div>
-        <div id="progressErrorMessage" class="small mb-3"></div>
-        <div class="d-flex justify-content-end gap-2">
+        <div id="progressErrorMessage" class="small mb-2"></div>
+        <div id="retryRecordMetaInfo" class="small text-muted mb-3 d-none">
+          <i class="fa-regular fa-clock me-1"></i>
+          <span id="retryRecordExpiryText">Expires in 15m</span> &bull;
+          <span id="retryRecordAttemptsText">Attempt 0 of 3</span>
+        </div>
+        <div class="d-flex justify-content-end gap-2 flex-wrap">
+          <a href="#" class="btn btn-sm btn-outline-primary rounded-pill px-3 d-none" id="btnViewPartialDashboard">
+            <i class="fa-solid fa-gauge-high me-1"></i> View Saved Sections
+          </a>
           <button type="button" class="btn btn-sm btn-danger text-white rounded-pill px-3" id="btnRetryAnalysis">
             <i class="fa-solid fa-rotate-right me-1"></i> Retry
           </button>
@@ -976,7 +1302,20 @@
       </ul>
       <p class="text-muted small mb-0" id="progressFooterNote">Please stand by. Multi-agent processing in progress...</p>
 
-      <!-- Cancel Analysis Action (#465) -->
+      <!-- Streamed Sections Live Preview Container (#764) -->
+      <div id="streamedSectionsContainer" class="d-none text-start mt-3 pt-3 border-top" aria-live="polite">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="small fw-semibold text-secondary">
+            <i class="fa-solid fa-bolt text-warning me-1"></i> Generated Sections (Live Stream)
+          </span>
+          <span class="badge bg-primary-subtle text-primary rounded-pill small" id="streamedSectionsCounter">0 ready</span>
+        </div>
+        <div id="streamedSectionsCards" class="d-flex flex-column gap-2" style="max-height: 240px; overflow-y: auto;">
+          <!-- Dynamically populated as each section completes -->
+        </div>
+      </div>
+
+      <!-- Cancel Analysis Action (#465, #764) -->
       <div class="mt-4 pt-3 border-top">
         <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-4" id="btnCancelAnalysis">
           <i class="fa-solid fa-ban me-1"></i> Cancel Analysis
@@ -990,8 +1329,8 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content rounded-4 border-0 shadow">
         <div class="modal-header border-0 pb-0">
-          <h5 class="modal-title fw-bold" id="companyModalLabel"><i class="fa-solid fa-building text-primary me-2"></i>
-            Company Hiring Guide</h5>
+          <h4 class="modal-title fw-bold" id="companyModalLabel"><i class="fa-solid fa-building text-primary me-2"></i>
+            Company Hiring Guide</h4>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body p-4" id="companyModalBody">
@@ -1003,7 +1342,7 @@
 
   <!-- Interactive First-Time User Walkthrough Modal (#350) -->
   <div class="modal fade" id="userWalkthroughModal" tabindex="-1" aria-labelledby="userWalkthroughModalLabel" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
       <div class="modal-content rounded-4 border-0 shadow">
         <div class="modal-header border-0 pb-0">
           <div class="d-flex align-items-center gap-2">
@@ -1018,7 +1357,7 @@
           </p>
 
           <!-- Step Indicators Bar -->
-          <div class="d-flex justify-content-between align-items-center gap-1 mb-4 p-2 bg-light rounded-pill border">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-4 p-2 bg-light rounded-4 border">
             {% for step in walkthrough_steps %}
             <button type="button" class="btn btn-sm rounded-pill flex-fill walkthrough-step-indicator {{ 'btn-primary text-white' if loop.first else 'btn-outline-secondary' }}" data-step="{{ step.step_number }}" id="btnStepIndicator{{ step.step_number }}">
               <span class="d-none d-sm-inline">{{ loop.index }}. </span>{{ step.title.split(' ')[0] }}
@@ -1051,7 +1390,7 @@
                 <p class="text-secondary mb-3">{{ step.long_desc }}</p>
 
                 <div class="p-3 bg-light rounded-3 border mb-3">
-                  <h6 class="fw-bold text-dark small mb-2"><i class="fa-solid fa-star text-warning me-1"></i> Key Capabilities:</h6>
+                  <h5 class="fw-bold text-dark small mb-2"><i class="fa-solid fa-star text-warning me-1"></i> Key Capabilities:</h5>
                   <ul class="small text-muted mb-0 ps-3">
                     {% if step.id == 'resume_analysis' %}
                     <li>Instant ATS scoring (0-100) and grammar check.</li>
@@ -1093,10 +1432,11 @@
         </div>
 
         <div class="modal-footer border-0 pt-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal" id="btnDismissWalkthroughModal">
-              Skip Walkthrough
+              Skip for now
             </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnHideWalkthroughModal">Hide welcome banner</button>
             <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none small" id="btnResetWalkthroughState" title="Show the banner on the home page again">
               <i class="fa-solid fa-rotate-left me-1"></i> Reset Walkthrough
             </button>
@@ -1142,12 +1482,14 @@
   <footer class="bg-white border-top py-4 mt-auto">
     <div class="container text-center text-secondary small">
       <div class="mb-2">
-        © 2026 AI Campus Placement Agent. Built by Deepika Gandla.
+        {{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}
       </div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
+        <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
         <a href="{{ url_for('system_status_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-heart-pulse me-1"></i>System Status</a>
         <a href="{{ url_for('api_docs_ui') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-book-open me-1"></i>API Documentation</a>
+        <a href="{{ url_for('contributors.contributors_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-users me-1"></i>Contributors</a>
         <a href="https://github.com/deepikagandla74/ai-campus-placement-agent" target="_blank" rel="noopener noreferrer" class="text-secondary text-decoration-underline">GitHub</a>
       </div>
     </div>
@@ -1418,12 +1760,90 @@
           });
         }
       }
+
+      // Job Description Quality Checker (#602)
+      const jdInputEl = document.getElementById("jdInput");
+      const jdPanel = document.getElementById("jdQualityCheckerPanel");
+      const jdScoreEl = document.getElementById("jdQualityScore");
+      const jdBadgeEl = document.getElementById("jdQualityBadge");
+      const jdExplEl = document.getElementById("jdQualityExplanation");
+      const jdWarnBox = document.getElementById("jdMissingWarningBox");
+      const jdMissingText = document.getElementById("jdMissingText");
+      const jdSuggBox = document.getElementById("jdSuggestionsBox");
+      const jdSnippet = document.getElementById("jdExampleTextSnippet");
+      const btnAppendEx = document.getElementById("btnAppendJdExample");
+      let lastSuggestedText = "";
+      let jdCheckTimeout = null;
+
+      async function checkJdQuality() {
+        if (!jdInputEl || !jdPanel) return;
+        const text = jdInputEl.value.trim();
+        if (text.length < 5) {
+          jdPanel.classList.add("d-none");
+          return;
+        }
+        jdPanel.classList.remove("d-none");
+        try {
+          const resp = await fetch("/api/job-description/check-quality", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ job_description: text })
+          });
+          const data = await resp.json();
+          if (data.success && data.report) {
+            const r = data.report;
+            if (jdScoreEl) jdScoreEl.textContent = r.quality_score;
+            if (jdBadgeEl) {
+              jdBadgeEl.textContent = r.quality_rating;
+              jdBadgeEl.className = "badge rounded-pill px-3 py-1 " + 
+                (r.quality_score >= 75 ? "bg-success" : (r.quality_score >= 50 ? "bg-warning text-dark" : "bg-danger"));
+            }
+            if (jdExplEl) jdExplEl.textContent = r.plain_explanation;
+            if (r.warning_message) {
+              if (jdWarnBox) jdWarnBox.classList.remove("d-none");
+              if (jdMissingText) jdMissingText.textContent = r.warning_message;
+            } else {
+              if (jdWarnBox) jdWarnBox.classList.add("d-none");
+            }
+            if (r.suggested_examples && r.suggested_examples.length > 0) {
+              lastSuggestedText = r.suggested_examples.join("\n\n");
+              if (jdSnippet) jdSnippet.textContent = lastSuggestedText;
+              if (jdSuggBox) jdSuggBox.classList.remove("d-none");
+            } else {
+              if (jdSuggBox) jdSuggBox.classList.add("d-none");
+            }
+          }
+        } catch (e) {
+          console.debug("JD quality check error:", e);
+        }
+      }
+
+      if (jdInputEl) {
+        jdInputEl.addEventListener("input", () => {
+          clearTimeout(jdCheckTimeout);
+          jdCheckTimeout = setTimeout(checkJdQuality, 400);
+        });
+      }
+
+      if (btnAppendEx && jdInputEl) {
+        btnAppendEx.addEventListener("click", () => {
+          if (lastSuggestedText) {
+            jdInputEl.value = (jdInputEl.value.trim() + "\n\n" + lastSuggestedText).trim();
+            checkJdQuality();
+          }
+        });
+      }
     });
   </script>
+  <!-- Keyboard Shortcuts Help Modal (#691) -->
+  {% include "shortcuts_help_modal.html" %}
+
   <!-- Custom JS -->
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/analysis.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/tracker.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/dashboard.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
   <!-- PWA Service Worker Registration -->
@@ -1437,6 +1857,7 @@
       });
     }
   </script>
+  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
 </body>
 
 </html>
