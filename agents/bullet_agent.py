@@ -213,17 +213,18 @@ class BulletOptimizerAgent:
             try:
                 safe_bullet = sanitize_untrusted_text(clean_bullet, max_length=1000)
                 encapsulated_bullet = encapsulate_untrusted_input(safe_bullet, document_type="resume_bullet")
-                user_prompt = prompts.BULLET_OPTIMIZER_PROMPT_TEMPLATE.format(
+                rendered = prompts.render_prompt(
+                    "bullet_optimizer",
                     original_bullet=encapsulated_bullet,
                     company_name=company_name or "General",
                     role_target=role_target or "Software Engineer",
-                    context=context or "Technical college project or internship experience."
+                    context=context or "Technical college project or internship experience.",
                 )
 
                 response_json = generate_json_response(
-                    system_instruction=build_secure_system_instruction(prompts.BULLET_OPTIMIZER_SYSTEM_INSTRUCTION),
-                    prompt=user_prompt,
-                    feature="analysis"
+                    system_instruction=build_secure_system_instruction(rendered.system_instruction),
+                    prompt=rendered.user_prompt,
+                    feature="analysis",
                 )
                 response_json = redact_sensitive_information(response_json)
 
@@ -255,7 +256,9 @@ class BulletOptimizerAgent:
                         "original_score": original_score,
                         "company_name": company_name,
                         "role_target": role_target,
-                        "rewrites": enriched_rewrites
+                        "rewrites": enriched_rewrites,
+                        "prompt_version": rendered.version,
+                        "prompt_template": rendered.name,
                     }
             except Exception as e:
                 logger.warning(f"BulletOptimizerAgent: Gemini call failed ({e}). Using algorithmic fallback.")

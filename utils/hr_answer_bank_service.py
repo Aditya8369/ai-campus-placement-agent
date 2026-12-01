@@ -575,15 +575,8 @@ class HRAnswerBankService:
         Note: NEVER rewrites the full answer unless explicitly instructed.
         """
         from utils.gemini import get_gemini_client
+        from utils.prompt_loader import render_prompt
         import config
-
-        system_instruction = (
-            "You are an expert HR Interview Coach and Campus Placement Evaluator. "
-            "Analyze the student's prepared answer to the HR interview question. "
-            "CRITICAL RULE: Do NOT rewrite the student's whole answer. Your job is strictly to "
-            "provide review feedback covering clarity, length assessment, red flags, and concise actionable suggestions. "
-            "Respond ONLY with a valid JSON object matching the exact schema specified."
-        )
 
         prompt_payload = {
             "question": question,
@@ -600,20 +593,11 @@ class HRAnswerBankService:
         if custom_instructions:
             prompt_payload["additional_student_note"] = custom_instructions
 
-        full_prompt = (
-            f"{system_instruction}\n\n"
-            f"Candidate Submission:\n{json.dumps(prompt_payload, indent=2)}\n\n"
-            "Return JSON matching:\n"
-            "{\n"
-            '  "clarity_score": <int 0-100>,\n'
-            '  "clarity_feedback": "<brief analysis of clarity and tone>",\n'
-            '  "length_assessment": "<assessment of word count and pacing (e.g. Optimal, Too Brief, Too Verbose)>",\n'
-            '  "length_feedback": "<actionable pacing recommendation>",\n'
-            '  "red_flags_detected": ["<list of any red flags, clichés, or warnings, or empty list if none>"],\n'
-            '  "strengths": ["<1-3 key positive aspects of the answer>"],\n'
-            '  "suggestions": ["<2-4 actionable bullet points to improve without rewriting>"]\n'
-            "}"
+        rendered = render_prompt(
+            "hr_answer_review",
+            candidate_submission_json=json.dumps(prompt_payload, indent=2),
         )
+        full_prompt = f"{rendered.system_instruction}\n\n{rendered.user_prompt}"
 
         try:
             client = get_gemini_client()
@@ -630,6 +614,9 @@ class HRAnswerBankService:
 
             raw_text = getattr(response, "text", "") or ""
             parsed = cls._parse_review_json(raw_text)
+            if isinstance(parsed, dict):
+                parsed["prompt_version"] = rendered.version
+                parsed["prompt_template"] = rendered.name
             return parsed
         except Exception as e:
             logger.warning(

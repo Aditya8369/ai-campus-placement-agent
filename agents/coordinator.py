@@ -129,13 +129,17 @@ class CoordinatorAgent:
         encapsulated_jd = encapsulate_untrusted_input(job_desc_str, document_type="job_description")
 
         # 4. Format the user prompt combining all parameters and hardened system instruction
-        user_prompt = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.format(
+        rendered_prompt = prompts.render_prompt(
+            "analysis",
             company_name=company_name,
             company_details=company_profile_str,
             job_description=encapsulated_jd,
-            resume_text=encapsulated_resume
+            resume_text=encapsulated_resume,
         )
-        secure_system_instruction = build_secure_system_instruction(prompts.ANALYSIS_SYSTEM_INSTRUCTION)
+        user_prompt = rendered_prompt.user_prompt
+        prompt_version = rendered_prompt.version
+        prompt_template_name = rendered_prompt.name
+        secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
 
         # 5. Call the Gemini API with structured JSON configs, with one-time retry for format failures
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
@@ -151,16 +155,11 @@ class CoordinatorAgent:
                 f"CoordinatorAgent: Primary AI JSON generation failed ({fmt_err}). "
                 "Retrying once with strict JSON schema reminder prompt."
             )
-            reminder_prompt = (
-                user_prompt +
-                "\n\nCRITICAL REMINDER: Your previous response was malformed, incomplete, or not valid JSON. "
-                "You MUST return ONLY a single valid JSON object matching the exact schema specified above. "
-                "Do not include markdown tags (```json), explanations, or trailing commas."
-            )
+            retry_rendered = prompts.render_prompt("analysis_json_retry", original_prompt=user_prompt)
             try:
                 raw_json_response = generate_json_response(
                     system_instruction=secure_system_instruction,
-                    prompt=reminder_prompt,
+                    prompt=retry_rendered.user_prompt,
                     feature="analysis"
                 )
             except AIResponseFormatError:
@@ -203,6 +202,7 @@ class CoordinatorAgent:
 
         processed_resume = self.resume_agent.process(resume_block)
         processed_resume["status"] = section_status["resume_analysis"]
+        processed_resume["prompt_version"] = prompt_version
 
         if on_progress:
             on_progress("step3", "JobMatchAgent", f"Benchmarking technical capabilities against {company_name} hiring criteria...", 50)
@@ -320,6 +320,9 @@ class CoordinatorAgent:
             "section_status": section_status,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
+            "prompt_version": prompt_version,
+            "prompt_template": prompt_template_name,
+            "prompt_versions": {prompt_template_name: prompt_version},
             "security_warning": security_warning,
             "warning": security_warning,
             "security_audit": {
@@ -383,13 +386,17 @@ class CoordinatorAgent:
         job_desc_str = sanitized_jd if sanitized_jd.strip() else "None provided. Assume General Software Development Engineer Role."
         encapsulated_jd = encapsulate_untrusted_input(job_desc_str, document_type="job_description")
 
-        user_prompt = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.format(
+        rendered_prompt = prompts.render_prompt(
+            "analysis",
             company_name=company_name,
             company_details=company_profile_str,
             job_description=encapsulated_jd,
-            resume_text=encapsulated_resume
+            resume_text=encapsulated_resume,
         )
-        secure_system_instruction = build_secure_system_instruction(prompts.ANALYSIS_SYSTEM_INSTRUCTION)
+        user_prompt = rendered_prompt.user_prompt
+        prompt_version = rendered_prompt.version
+        prompt_template_name = rendered_prompt.name
+        secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
 
         completed_sections: Dict[str, Any] = {}
         section_status: Dict[str, str] = {
@@ -572,6 +579,9 @@ class CoordinatorAgent:
             "section_status": section_status,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
+            "prompt_version": prompt_version,
+            "prompt_template": prompt_template_name,
+            "prompt_versions": {prompt_template_name: prompt_version},
             "streaming": True,
             "completed_sections": list(completed_sections.keys()),
             "security_audit": {
