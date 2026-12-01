@@ -25,7 +25,8 @@ from routes.common import (
     extract_text_from_file,
 )
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
-
+from utils.section_feedback import SectionFeedbackError, record_anonymous_feedback
+from utils.summarize_feedback import summarize_section_feedback
 logger = logging.getLogger(__name__)
 
 app = create_app()
@@ -90,7 +91,40 @@ __all__ = [
     "extract_text_from_file",
 ]
 
+@app.route("/api/feedback/section", methods=["POST"])
+@limiter.limit(getattr(Config, "RATE_LIMIT_DEFAULT", "100/minute"))
+def api_submit_section_feedback():
+    """
+    Records anonymous thumbs-up / thumbs-down feedback for an individual report section.
+    Accepts ONLY section_name, rating, and optional short reason; never stores
+    resume text, analysis IDs, session IDs, or personal details.
+    """
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        stored = record_anonymous_feedback(
+            section_name=payload.get("section_name", ""),
+            rating=payload.get("rating", ""),
+            reason=payload.get("reason", ""),
+        )
+        return (
+            jsonify(
+                {
+                    "success": True,
+                    "message": "Thank you! Your anonymous section rating was recorded.",
+                    "feedback": stored,
+                }
+            ),
+            201,
+        )
+    except SectionFeedbackError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
 
+
+@app.route("/api/feedback/summary", methods=["GET"])
+def api_get_section_feedback_summary():
+    prompt_version = request.args.get("prompt_version") or None
+    summary = summarize_section_feedback(prompt_version=prompt_version)
+    return jsonify({"success": True, "summary": summary}), 200
 @app.cli.command("reset-demo")
 @click.option("--db-path", default=None, help="Optional SQLite database path override.")
 def reset_demo_cli(db_path: str | None) -> None:
