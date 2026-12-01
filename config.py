@@ -38,6 +38,8 @@ class Config:
     SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "1500.0"))
     SLOW_DB_THRESHOLD_MS = float(os.getenv("SLOW_DB_THRESHOLD_MS", "100.0"))
     PERF_WINDOW_SIZE = int(os.getenv("PERF_WINDOW_SIZE", "250"))
+    SLOW_QUERY_LOGGING_ENABLED = os.getenv("SLOW_QUERY_LOGGING_ENABLED", "false").lower() in ("true", "1", "yes")
+    SLOW_QUERY_THRESHOLD_MS = float(os.getenv("SLOW_QUERY_THRESHOLD_MS", "100.0"))
 # Base project directory
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -199,6 +201,12 @@ PERFORMANCE_MONITORING_ENABLED = os.getenv("PERFORMANCE_MONITORING_ENABLED", "tr
 SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "500.0"))
 PERFORMANCE_RETENTION_DAYS = int(os.getenv("PERFORMANCE_RETENTION_DAYS", "30"))
 EXCLUDE_STATIC_PERFORMANCE = os.getenv("EXCLUDE_STATIC_PERFORMANCE", "true").lower() in ("true", "1", "yes")
+
+# Slow Query Logging Configurations (#926)
+# Off by default. When enabled, queries exceeding the threshold are logged
+# with their query shape and elapsed duration (parameter values are strictly excluded).
+SLOW_QUERY_LOGGING_ENABLED = os.getenv("SLOW_QUERY_LOGGING_ENABLED", "false").lower() in ("true", "1", "yes")
+SLOW_QUERY_THRESHOLD_MS = float(os.getenv("SLOW_QUERY_THRESHOLD_MS", "100.0"))
 
 # Inactive Account Lifecycle & Retention Settings (#888)
 # Default is 0 (off / disabled). When set to a positive integer (e.g. 365),

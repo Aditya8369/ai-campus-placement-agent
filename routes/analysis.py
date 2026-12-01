@@ -2057,8 +2057,27 @@ def dashboard(analysis_id: str) -> str:
             "student_skills_leveraged": []
         }
 
+    try:
+        from utils.skill_quiz_service import (
+            build_verified_skill_lookup,
+            get_verified_badge_for_skill,
+        )
+
+        verified_skill_lookup = build_verified_skill_lookup(student_id)
+
+        def get_verified_badge(skill_name: str):
+            return get_verified_badge_for_skill(skill_name, verified_skill_lookup)
+    except Exception as vsk_err:
+        logger.warning(f"Error loading verified skills for dashboard: {vsk_err}")
+        verified_skill_lookup = {}
+
+        def get_verified_badge(skill_name: str):
+            return None
+
     return render_template(
         "dashboard.html",
+        verified_skill_lookup=verified_skill_lookup,
+        get_verified_badge=get_verified_badge,
         portfolio_recommendations=portfolio_recommendations,
         portfolio_recommendations_json=json.dumps(portfolio_recommendations),
         study_weekly_data=study_weekly_data,
