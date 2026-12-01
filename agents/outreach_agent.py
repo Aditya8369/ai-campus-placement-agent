@@ -114,7 +114,8 @@ class OutreachGeneratorAgent:
             encapsulated_jd = encapsulate_untrusted_input(safe_jd, document_type="job_description")
             safe_exp = sanitize_untrusted_text(experience_context[:600])
 
-            prompt = prompts.OUTREACH_USER_PROMPT_TEMPLATE.format(
+            rendered_outreach = prompts.render_prompt(
+                "outreach",
                 company_name=company_name,
                 role_title=inferred_role,
                 tone=norm_tone,
@@ -124,12 +125,12 @@ class OutreachGeneratorAgent:
                 strengths=", ".join(strengths[:4]) if strengths else "Strong fundamentals, analytical mindset",
                 resume_summary=resume_summary,
                 ats_score=ats_score,
-                experience_context=safe_exp
+                experience_context=safe_exp,
             )
 
             raw_outreach = generate_json_response(
-                prompt=prompt,
-                system_instruction=build_secure_system_instruction(prompts.OUTREACH_SYSTEM_INSTRUCTION),
+                prompt=rendered_outreach.user_prompt,
+                system_instruction=build_secure_system_instruction(rendered_outreach.system_instruction),
                 feature="outreach"
             )
 
@@ -942,51 +943,19 @@ class OutreachGeneratorAgent:
             role_title = self._infer_role_title("", job_description)
             norm_tone = "friendly" if str(tone).lower().strip() in ("friendly", "enthusiastic") else "formal"
 
-            system_instruction = (
-                "You are an expert career advisor and technical recruiter. "
-                "You write compelling, tailored 3 to 4 paragraph cover letters for students and graduates. "
-                "CRITICAL CONSTRAINT: You MUST strictly use ONLY skills, technologies, projects, experiences, and education "
-                "explicitly mentioned in the candidate's resume text below. "
-                "Do NOT fabricate, invent, assume, or extrapolate any skills, tools, previous employers, degrees, or quantitative metrics. "
-                "If the job description mentions a skill or technology NOT present in the candidate's resume, DO NOT claim the candidate has it. "
-                "The letter must be exactly 3 to 4 concise paragraphs plus formal/friendly salutation and sign-off. "
-                "Return valid JSON only."
+            rendered_cl = prompts.render_prompt(
+                "cover_letter",
+                resume_text=resume_text[:4000],
+                job_description=job_description[:4000],
+                company_name=target_company,
+                role_title=role_title,
+                tone=norm_tone,
             )
-
-            prompt = f"""
-Write a tailored 3 to 4 paragraph cover letter for this candidate based STRICTLY on their resume facts and the target job description.
-
-Candidate Resume Text:
-\"\"\"
-{resume_text[:4000]}
-\"\"\"
-
-Target Job Description:
-\"\"\"
-{job_description[:4000]}
-\"\"\"
-
-Company Name: {target_company}
-Target Role: {role_title}
-Tone: {norm_tone} (formal or friendly)
-
-Requirements:
-1. Exactly 3 to 4 paragraphs between the salutation and sign-off.
-2. Tone: {norm_tone}.
-3. STRICT FACTUAL GROUNDING: NEVER claim any skill, experience, company, or metric that is missing from the resume.
-4. Highlight skills from the resume that genuinely match the job description.
-
-Return ONLY valid JSON matching this schema:
-{{
-  "cover_letter": "Salutation\\n\\nParagraph 1\\n\\nParagraph 2\\n\\nParagraph 3\\n\\nParagraph 4\\n\\nSign-off",
-  "matched_skills": ["skill1", "skill2"],
-  "paragraph_count": 4,
-  "word_count": 250,
-  "tone": "{norm_tone}",
-  "company_name": "{target_company}"
-}}
-"""
-            data = generate_json_response(system_instruction=system_instruction, prompt=prompt, feature="outreach")
+            data = generate_json_response(
+                system_instruction=rendered_cl.system_instruction,
+                prompt=rendered_cl.user_prompt,
+                feature="outreach",
+            )
             if not isinstance(data, dict):
                 return None
 
@@ -1007,7 +976,9 @@ Return ONLY valid JSON matching this schema:
                 "paragraph_count": max(3, min(4, len(paras) - 2 if len(paras) > 2 else len(paras))),
                 "paragraphs_count": max(3, min(4, len(paras) - 2 if len(paras) > 2 else len(paras))),
                 "word_count": len(cover_letter.split()),
-                "source": "ai"
+                "source": "ai",
+                "prompt_version": rendered_cl.version,
+                "prompt_template": rendered_cl.name,
             }
         except Exception as e:
             logger.warning(f"Gemini LLM call failed in generate_tailored_cover_letter: {e}. Falling back to rule-based engine.")
