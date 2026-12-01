@@ -967,6 +967,33 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
+def _migration_020_email_change_cancel_and_audit(cursor: sqlite3.Cursor) -> None:
+    """Ensure pending_email_changes supports cancel_token_hash and reversible security tracking (#995)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS pending_email_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            old_email TEXT NOT NULL,
+            new_email TEXT NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            cancel_token_hash TEXT,
+            expires_at INTEGER NOT NULL,
+            used_at INTEGER,
+            reverted_at INTEGER,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cols = {row[1] for row in cursor.execute("PRAGMA table_info(pending_email_changes)").fetchall()}
+    if "cancel_token_hash" not in cols:
+        cursor.execute("ALTER TABLE pending_email_changes ADD COLUMN cancel_token_hash TEXT")
+    if "reverted_at" not in cols:
+        cursor.execute("ALTER TABLE pending_email_changes ADD COLUMN reverted_at INTEGER")
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_pec_cancel_token "
+        "ON pending_email_changes (cancel_token_hash) WHERE cancel_token_hash IS NOT NULL"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -987,6 +1014,7 @@ MIGRATIONS: List[Migration] = [
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
+    Migration("020_email_change_cancel_and_audit", "Add cancel_token_hash and security revert support on pending_email_changes", _migration_020_email_change_cancel_and_audit),
 ]
 
 

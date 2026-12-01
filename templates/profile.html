@@ -180,7 +180,10 @@
                   <input type="text" id="profileFullName" name="full_name" class="form-control" value="{{ profile.full_name or '' }}" placeholder="e.g. Alex Johnson">
                 </div>
                 <div class="col-md-6">
-                  <label for="profileEmail" class="form-label small fw-semibold">Email Address *</label>
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label for="profileEmail" class="form-label small fw-semibold mb-0">Email Address *</label>
+                    <a href="/settings/email" class="small text-primary text-decoration-underline">Change Email</a>
+                  </div>
                   <input type="email" id="profileEmail" name="email" class="form-control" value="{{ profile.email or '' }}" placeholder="alex@university.edu">
                 </div>
               </div>

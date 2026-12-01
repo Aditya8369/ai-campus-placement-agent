@@ -230,6 +230,8 @@ def create_app(config_override=None) -> Flask:
             "login",
             "register",
             "verify_email",
+            "verify_email_change_token",
+            "cancel_email_change_by_token",
             "resend_verification",
             "forgot_password",
             "reset_password",
