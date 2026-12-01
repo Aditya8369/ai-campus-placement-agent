@@ -18,22 +18,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
-  {% include "_brand_head.html" %}
-  <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
-  <script>
-    (function () {
-      try {
-        var pref = localStorage.getItem("placement_motion_pref") || "system";
-        var sys = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var isRed = pref === "reduce" || (pref === "system" && sys);
-        document.documentElement.setAttribute("data-motion-pref", pref);
-        document.documentElement.setAttribute("data-reduced-motion", isRed ? "true" : "false");
-        if (isRed) {
-          document.documentElement.classList.add("reduced-motion");
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
 </head>
 <body class="app-body">
   <nav class="navbar navbar-expand-lg app-navbar sticky-top" aria-label="Main navigation">

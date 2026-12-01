@@ -652,6 +652,24 @@ body {
   border-color: var(--table-border) !important;
 }
 
+[data-bs-theme="dark"] .table-striped > tbody > tr:nth-of-type(odd) > * {
+  background-color: rgba(255, 255, 255, 0.03);
+  color: var(--table-color);
+}
+
+/* Report & Document Previews in Dark Mode */
+[data-bs-theme="dark"] .preview-container,
+[data-bs-theme="dark"] .report-preview {
+  background-color: var(--surface-secondary) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-color) !important;
+}
+
+[data-bs-theme="dark"] .resume-preview-sheet {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+}
+
 /* Forms in dark mode (#158) */
 [data-bs-theme="dark"] .form-control,
 [data-bs-theme="dark"] .form-select {

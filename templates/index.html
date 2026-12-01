@@ -18,22 +18,7 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
-  <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
-  <script>
-    (function () {
-      try {
-        var pref = localStorage.getItem("placement_motion_pref") || "system";
-        var sys = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var isRed = pref === "reduce" || (pref === "system" && sys);
-        document.documentElement.setAttribute("data-motion-pref", pref);
-        document.documentElement.setAttribute("data-reduced-motion", isRed ? "true" : "false");
-        if (isRed) {
-          document.documentElement.classList.add("reduced-motion");
-        }
-      } catch (e) {}
-    })();
-  </script>
-  {% include "_brand_head.html" %}
+  <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
 </head>
 
 <body class="home-page">
@@ -256,10 +241,15 @@
           <i class="fa-solid fa-compass me-1"></i> Tour
         </button>
 
-        <!-- Theme Toggle -->
+        <!-- Theme Toggle & Mode Selector (Light / Dark / System) -->
+        <select class="form-select form-select-sm theme-mode-select" style="width: auto;" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
         <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn"
           type="button" title="Toggle theme" aria-label="Toggle theme mode">
-          <i class="fa-solid fa-moon"></i>
+          <i class="fa-solid fa-desktop"></i>
         </button>
 
         <!-- Motion Preference Selector (#task-reduced-motion) -->
@@ -680,6 +670,9 @@
                   <i class="fa-solid fa-shield-halved text-primary fs-5 flex-shrink-0"></i>
                   <div>
                     <strong>Privacy Note:</strong> Phone numbers, emails, and street addresses are automatically redacted before sending text to AI models. Temporary uploaded files are deleted after analysis finishes or fails. Only your placement preparation results are saved to your account.
+                    <div class="mt-1">
+                      <span id="activeProviderBadge" class="badge bg-white text-dark border rounded-pill px-2 py-1 d-none"></span>
+                    </div>
                   </div>
                 </div>
                 <ul class="nav nav-pills nav-fill mb-2" id="resumeTab" role="tablist">
@@ -1847,6 +1840,22 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/dashboard.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
+  <script>
+    (function () {
+      fetch("/api/ai-provider")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (info) {
+          var badge = document.getElementById("activeProviderBadge");
+          if (!info || !badge) return;
+          var label = info.is_local
+            ? "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination
+            : "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination;
+          badge.textContent = label;
+          badge.classList.remove("d-none");
+        })
+        .catch(function () {});
+    })();
+  </script>
   <!-- PWA Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {

@@ -396,6 +396,34 @@ def analyze():
             flash(validation_error, "error")
             return redirect(url_for("index"))
 
+        # Enforce per-session AI quota & global daily cap (never blocks rule-based features)
+        from utils.ai_quota_service import ai_quota_manager, get_flask_quota_session_id
+        quota_allowed, quota_status = ai_quota_manager.check_and_consume(
+            get_flask_quota_session_id(), is_ai_call=True
+        )
+        if not quota_allowed:
+            is_ajax = request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            status_code = quota_status.get("http_status", 429)
+            msg = quota_status.get("message") or "AI analysis quota reached."
+            if is_ajax:
+                return jsonify({
+                    "success": False,
+                    "error": "Service Maintenance" if status_code == 503 else "Quota Exceeded",
+                    "maintenance": quota_status.get("global_cap_reached", False),
+                    "message": msg,
+                    "quota": quota_status,
+                }), status_code
+            if status_code == 503:
+                flash(msg, "error")
+                return redirect(url_for("index"))
+            return make_response(render_template(
+                "429.html",
+                message=msg,
+                retry_after=quota_status.get("session_reset_seconds", 60),
+                retry_after_seconds=quota_status.get("session_reset_seconds", 60),
+                scope="ai_quota",
+            ), 429)
+
         # Section-by-section approval support (#601)
         # If user approved or corrected individual sections, reassemble them into the analysis input
         approved_sections_json = request.form.get("approved_sections")
@@ -711,6 +739,21 @@ def start_analysis_async():
         extracted_resume_text, resume_filename, file_uuid, validation_error = _extract_and_validate_resume(request)
         if validation_error:
             return jsonify({"success": False, "error": validation_error}), 400
+
+        # Enforce per-session AI quota & global daily cap
+        from utils.ai_quota_service import ai_quota_manager, get_flask_quota_session_id
+        quota_allowed, quota_status = ai_quota_manager.check_and_consume(
+            get_flask_quota_session_id(), is_ai_call=True
+        )
+        if not quota_allowed:
+            status_code = quota_status.get("http_status", 429)
+            return jsonify({
+                "success": False,
+                "error": "Service Maintenance" if status_code == 503 else "Quota Exceeded",
+                "maintenance": quota_status.get("global_cap_reached", False),
+                "message": quota_status.get("message") or "AI analysis quota reached.",
+                "quota": quota_status,
+            }), status_code
 
         selected_company = request.form.get("company", "General").strip()
         job_description = request.form.get("job_description", "").strip()

@@ -215,139 +215,69 @@ pytest tests/test_deployment.py -v --no-cov
 ### CI/CD Integration
 The check is automatically run as part of the GitHub Actions CI workflow (`.github/workflows/ci.yml`) under the `environment-diagnostics` job before tests or builds proceed.
 
-
-### Production session secret
-
-Vercel deployments (including previews) and other hosts with `FLASK_ENV=production`
-fail startup if the session secret is missing, shorter than 32 UTF-8 bytes, a
-repeated single character, or a recognizable example placeholder. These checks
-reject obvious mistakes; they do not measure a key's entropy. Generate a random
-key with `python -c "import secrets; print(secrets.token_hex(32))"`, then configure
-`FLASK_SECRET_KEY` in the host's secret settings and redeploy. Never commit or log
-the value.
-
-The legacy `SECRET_KEY` environment name remains supported when
-`FLASK_SECRET_KEY` is unset; an explicitly configured canonical key takes
-precedence and must itself pass validation. `DEFAULT_SECRET_KEY` is a local
-development fallback only and cannot satisfy production configuration. Set
-`FLASK_ENV=production` explicitly on non-Vercel production hosts. Local
-development retains its existing fallback.
-
-Keep the configured key stable across instances and restarts. Changing it
-invalidates existing signed sessions, so plan a key change as a session reset.
-
 ---
 
-## 6. Resume Privacy, File Cleanup & Text Encryption (#922)
+## 6. Self-Hosting with Docker
 
-### Automatic Upload File Cleanup
-To minimize document retention and protect sensitive candidate data:
-- Uploaded PDF and DOCX files are deleted from the server immediately after text extraction finishes.
-- Cleanup occurs on both successful extractions and on failure/error paths (e.g. invalid file, corrupted PDF, password protection, scanning error, or unexpected exception).
-- **Development Debugging**: To retain uploaded files on disk during development or testing, set `KEEP_UPLOAD_FILES=true` in your `.env`. This option is strictly ignored in `production` environments to avoid leaking sensitive files.
+The repository includes a multi-stage `Dockerfile` (`python:3.11-slim` base, non-root `appuser`, `/healthz` health check) and `.dockerignore` so secrets and local databases are never baked into image layers.
 
-### Stored Resume Text Encryption at Rest
-Resume text stored in the database (`analyses` and `student_resumes` tables) can be encrypted at rest using Fernet symmetric encryption (`AES-128-CBC` with `HMAC-SHA256`).
-
-- **Disabled by default**: For backwards compatibility with existing installations, encryption is disabled by default (`RESUME_ENCRYPTION_ENABLED=false`). Existing plaintexts remain readable without alteration.
-- **Prefix Isolation**: Encrypted values are stored with the prefix `enc::v1::`. When retrieving records, unencrypted legacy entries are returned as-is, ensuring zero downtime or corruption during upgrades.
-
-### Enabling Encryption
-1. Generate a 32-byte URL-safe base64 Fernet key:
-   ```bash
-   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-   ```
-2. Configure the following variables in `.env` or Vercel:
-   ```bash
-   RESUME_ENCRYPTION_ENABLED=true
-   RESUME_TEXT_ENCRYPTION_KEY=<generated-key>
-   ```
-
-### Key Rotation Procedure
-To rotate the encryption key without disrupting access to previously encrypted resume records:
-1. Generate a new key for `RESUME_TEXT_ENCRYPTION_KEY`.
-2. Move the previous active key into `RESUME_TEXT_FALLBACK_KEYS`. If multiple keys have been retired, list them separated by commas:
-   ```bash
-   RESUME_TEXT_ENCRYPTION_KEY=<new-primary-key>
-   RESUME_TEXT_FALLBACK_KEYS=<old-key-1>,<old-key-2>
-   ```
-3. Deploy the application with the updated configuration.
-4. **How decryption works during rotation**: The application attempts decryption with the primary key first. If decryption fails, it sequentially tries each key in `RESUME_TEXT_FALLBACK_KEYS`.
-5. Any newly analyzed or updated resume will automatically be encrypted using the new primary key.
-
----
-
-## 7. Multi-Worker PostgreSQL Deployment & Docker Compose Example (#927)
-
-For campus deployments serving multiple Gunicorn workers or high concurrent traffic, switch from single-writer local SQLite to PostgreSQL by setting `DATABASE_URL` (no application code changes required).
-
-### Environment Settings
-
-| Variable | Default | Description |
-|---|---|---|
-| `DATABASE_URL` | `""` (unset) | Primary connection URI (`postgresql://user:password@host:5432/dbname` or `sqlite:///path/to/db.sqlite`). When unset, local SQLite (`DATABASE_PATH`) is used exactly as before. |
-| `POSTGRES_URL` | `""` (unset) | Alternate PostgreSQL connection URI fallback checked if `DATABASE_URL` is unset. |
-| `WEB_CONCURRENCY` | auto | Number of Gunicorn workers (safe to scale above `1` once `DATABASE_URL` points to PostgreSQL). |
-
-If `DATABASE_URL` points to PostgreSQL and the database is unreachable, credentials fail, or the driver (`psycopg2` / `psycopg`) is missing, `db.connection.create_connection()` raises `DatabaseConnectionError` (with sanitized credentials) rather than silently falling back to an empty local SQLite file. Invalid URL schemes raise `DatabaseConfigurationError`.
-
-### Schema Creation & Migrations
-
-Migrations in `db/migrations.py` (`init_db()` / `run_migrations()`) and `utils/migrations.py` run cleanly on both SQLite and PostgreSQL:
-- DDL statements automatically convert SQLite idioms (`INTEGER PRIMARY KEY AUTOINCREMENT`, `COLLATE NOCASE`, `DATETIME`, `BLOB`) into PostgreSQL equivalents (`SERIAL PRIMARY KEY`, `TIMESTAMP`, `BYTEA`).
-- Column and table introspection uses `db.connection.get_table_columns()` and `db.connection.table_exists()` instead of SQLite-only `PRAGMA` or `sqlite_master` queries.
-
-### Docker Compose Example (`docker-compose.postgres.yml`)
-
-The repository includes [docker-compose.postgres.yml](../docker-compose.postgres.yml) for running a multi-worker Gunicorn container backed by PostgreSQL 16:
-
-```yaml
-version: '3.8'
-
-services:
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: placement_agent
-      POSTGRES_USER: placement
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-placement_dev_password}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U placement -d placement_agent"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  web:
-    build: .
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "5000:5000"
-    environment:
-      - APP_ENV=production
-      - FLASK_ENV=production
-      - FLASK_DEBUG=0
-      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - DATABASE_URL=postgresql://placement:${POSTGRES_PASSWORD:-placement_dev_password}@postgres:5432/placement_agent
-      - WEB_CONCURRENCY=4
-    volumes:
-      - ./uploads:/app/uploads
-      - ./reports:/app/reports
-
-volumes:
-  postgres_data:
+### 1. Build from a Clean Clone
+```bash
+git clone https://github.com/deepikagandla74/ai-campus-placement-agent.git
+cd ai-campus-placement-agent
+docker build -t ai-campus-placement:latest .
 ```
 
-Start the stack with:
+### 2. Run with Runtime Environment Variables
+Pass `GEMINI_API_KEY`, `FLASK_SECRET_KEY`, and optional settings at **runtime** using `-e` or `--env-file` (never bake `.env` into the image):
 
 ```bash
-export FLASK_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))")
-export GEMINI_API_KEY=your_gemini_api_key
-docker compose -f docker-compose.postgres.yml up -d --build
+# Create your local runtime env file from the template
+cp .env.example .env
+# Edit .env to set FLASK_SECRET_KEY and GEMINI_API_KEY
+
+docker run -d \
+  --name campus-placement \
+  -p 5000:5000 \
+  --env-file .env \
+  -e FLASK_ENV=production \
+  -v "$(pwd)/uploads:/app/uploads" \
+  -v "$(pwd)/reports:/app/reports" \
+  ai-campus-placement:latest
 ```
+
+### 3. Verify Container Health & Logs
+```bash
+# Check container health status (uses /healthz)
+docker inspect --format='{{.State.Health.Status}}' campus-placement
+
+# Probe the health endpoint directly
+curl http://localhost:5000/healthz
+
+# View logs
+docker logs -f campus-placement
+```
+
+To stop and remove the container:
+```bash
+docker stop campus-placement && docker rm campus-placement
+```
+
+---
+
+## 7. Free Hosting Option (Render Free Web Service)
+
+You can host the Docker container for free on [Render](https://render.com/) for a college pilot or demo:
+
+1. Push your fork/repository to GitHub.
+2. In the Render Dashboard, click **New +** -> **Web Service** and connect your GitHub repository.
+3. Select **Runtime: Docker** (Render automatically detects the root `Dockerfile` and honors the `PORT` environment variable).
+4. Choose the **Free** instance type.
+5. Under **Environment Variables**, add:
+   - `FLASK_SECRET_KEY`: a long random string
+   - `GEMINI_API_KEY`: your Google Gemini API key
+   - `FLASK_ENV`: `production`
+6. Under **Health Check Path**, set `/healthz`.
+7. Click **Create Web Service**. Once deployed, verify `https://<your-service>.onrender.com/healthz` returns HTTP `200`.
 
 

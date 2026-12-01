@@ -1,92 +1,144 @@
 /**
  * Theme Management Module (static/js/modules/theme.js)
  * ====================================================
- * Manages dark/light theme switching, system preferences sync (#158),
+ * Manages light / dark / system theme switching (#158),
+ * defaults to system preference, remembers choice for the session,
  * and prevents flash of unstyled content (FOUC).
  */
 
-// Early theme resolution to prevent flash of unstyled content (FOUC) (#158)
-try {
-  const initialTheme = (function () {
-    const stored = localStorage.getItem("theme");
-    if (stored === "dark" || stored === "light") return stored;
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  })();
-  document.documentElement.setAttribute("data-bs-theme", initialTheme);
-} catch (e) {
-  // Graceful fallback
+const SESSION_KEY = "themePreference";
+const VALID_PREFS = new Set(["light", "dark", "system"]);
+
+export function getThemePreference() {
+  try {
+    const stored = sessionStorage.getItem(SESSION_KEY);
+    if (stored && VALID_PREFS.has(stored)) {
+      return stored;
+    }
+  } catch (e) {
+    // Graceful fallback
+  }
+  return "system";
 }
 
-/**
- * Resolves preferred color scheme based on stored user choice,
- * defaulting to the system preference (prefers-color-scheme) (#158).
- * @returns {string}
- */
-export function getPreferredTheme() {
-  const storedTheme = localStorage.getItem("theme");
-  if (storedTheme === "dark" || storedTheme === "light") {
-    return storedTheme;
+export function resolveTheme(preference = getThemePreference()) {
+  if (preference === "dark" || preference === "light") {
+    return preference;
   }
-  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+  if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
     return "dark";
   }
   return "light";
 }
 
+// Early theme resolution to prevent flash of unstyled content (FOUC) (#158)
+try {
+  const initialPref = getThemePreference();
+  const initialTheme = resolveTheme(initialPref);
+  document.documentElement.setAttribute("data-bs-theme", initialTheme);
+  document.documentElement.setAttribute("data-theme-preference", initialPref);
+} catch (e) {
+  // Graceful fallback
+}
+
 /**
- * Sets the active theme on document root and updates all icon toggles.
+ * Resolves preferred color scheme based on session choice,
+ * defaulting to the system preference (prefers-color-scheme).
+ * @returns {string}
+ */
+export function getPreferredTheme() {
+  return resolveTheme(getThemePreference());
+}
+
+/**
+ * Sets the active theme on document root and updates all toggles/selects.
  * @param {string} theme - 'dark' or 'light'
  */
-export function setTheme(theme) {
+export function setTheme(theme, preference = getThemePreference()) {
   document.documentElement.setAttribute("data-bs-theme", theme);
-  const toggleBtns = document.querySelectorAll(".theme-toggle-btn");
-  toggleBtns.forEach((btn) => updateThemeIcon(btn, theme));
+  document.documentElement.setAttribute("data-theme-preference", preference);
+
+  document.querySelectorAll(".theme-toggle-btn").forEach((btn) => updateThemeIcon(btn, theme, preference));
+  document.querySelectorAll(".theme-mode-select").forEach((sel) => {
+    if (sel.value !== preference) {
+      sel.value = preference;
+    }
+  });
+
+  if (typeof window !== "undefined" && typeof window.CustomEvent === "function") {
+    try {
+      window.dispatchEvent(new CustomEvent("themechange", { detail: { theme, preference } }));
+    } catch (e) {
+      // Ignore
+    }
+  }
+}
+
+export function setThemePreference(preference) {
+  const pref = VALID_PREFS.has(preference) ? preference : "system";
+  try {
+    sessionStorage.setItem(SESSION_KEY, pref);
+  } catch (e) {
+    // Ignore storage error
+  }
+  const resolved = resolveTheme(pref);
+  setTheme(resolved, pref);
+  return { preference: pref, theme: resolved };
 }
 
 /**
  * Updates theme toggle button icon and accessible title.
  * @param {HTMLElement} btn
  * @param {string} theme
+ * @param {string} preference
  */
-export function updateThemeIcon(btn, theme) {
-  if (theme === "dark") {
-    btn.innerHTML = '<i class="fa-solid fa-sun text-warning"></i>';
-    btn.title = "Switch to Light Mode";
+export function updateThemeIcon(btn, theme, preference = getThemePreference()) {
+  if (preference === "system") {
+    btn.innerHTML = '<i class="fa-solid fa-desktop text-primary"></i>';
+    btn.title = `Theme: System (${theme}) — click for Light`;
+  } else if (theme === "dark") {
+    btn.innerHTML = '<i class="fa-solid fa-moon text-info"></i>';
+    btn.title = "Theme: Dark — click for System";
   } else {
-    btn.innerHTML = '<i class="fa-solid fa-moon text-secondary"></i>';
-    btn.title = "Switch to Dark Mode";
+    btn.innerHTML = '<i class="fa-solid fa-sun text-warning"></i>';
+    btn.title = "Theme: Light — click for Dark";
   }
+  btn.setAttribute("aria-label", btn.title);
 }
 
 /**
- * Initializes click listeners on theme toggle buttons and syncs system changes.
+ * Initializes listeners on theme selects & toggle buttons and syncs system changes.
  */
 export function initThemeToggle() {
-  const currentTheme = getPreferredTheme();
-  setTheme(currentTheme);
+  const pref = getThemePreference();
+  setTheme(resolveTheme(pref), pref);
 
-  const toggleBtns = document.querySelectorAll(".theme-toggle-btn");
-  toggleBtns.forEach((btn) => {
-    if (btn.dataset.themeToggleInitialized === "true") return;
-    btn.dataset.themeToggleInitialized = "true";
-    btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      const activeTheme = document.documentElement.getAttribute("data-bs-theme") || "light";
-      const newTheme = activeTheme === "dark" ? "light" : "dark";
-      localStorage.setItem("theme", newTheme);
-      setTheme(newTheme);
+  document.querySelectorAll(".theme-mode-select").forEach((sel) => {
+    if (sel.dataset.themeBound === "1") return;
+    sel.dataset.themeBound = "1";
+    sel.addEventListener("change", (e) => {
+      setThemePreference(e.target.value);
     });
   });
 
-  // Listen to live system preference changes when user hasn't explicitly stored a choice
-  if (window.matchMedia) {
+  document.querySelectorAll(".theme-toggle-btn").forEach((btn) => {
+    if (btn.dataset.themeBound === "1") return;
+    btn.dataset.themeBound = "1";
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      const current = getThemePreference();
+      const next = current === "system" ? "light" : current === "light" ? "dark" : "system";
+      setThemePreference(next);
+    });
+  });
+
+  if (window.matchMedia && !window.__themeMediaBound) {
+    window.__themeMediaBound = true;
     try {
       const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      const handleSystemChange = (e) => {
-        if (!localStorage.getItem("theme")) {
-          setTheme(e.matches ? "dark" : "light");
+      const handleSystemChange = () => {
+        if (getThemePreference() === "system") {
+          setTheme(resolveTheme("system"), "system");
         }
       };
       if (typeof mediaQuery.addEventListener === "function") {
@@ -100,7 +152,6 @@ export function initThemeToggle() {
   }
 }
 
-// Auto-initialize when loaded as standalone module
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initThemeToggle);
