@@ -4309,6 +4309,157 @@ def redact_resume_pii_endpoint():
     }), 200
 
 
+@analysis_bp.route("/resume/mentor-share", methods=["GET"])
+def mentor_share_anonymizer_view():
+    """
+    Renders the Mentor-Share Resume Anonymizer & Review Screen (#1061).
+    Separate from pre-AI-call PII redaction: lets students strip personal
+    contact details (name, email, phone, address, profile links), review
+    and edit every replacement, and export as text or Markdown.
+    """
+    from utils.mentor_share_anonymizer import MENTOR_SHARE_WARNING
+
+    analysis_id = request.args.get("analysis_id", "").strip()
+    initial_text = ""
+    known_name = ""
+
+    if analysis_id:
+        try:
+            record = get_analysis(analysis_id)
+            if record and _is_student_authorized(record):
+                results = record.get("results") or {}
+                cand_info = results.get("candidate_info") or {}
+                resume_analysis = results.get("resume_analysis") or {}
+                known_name = (
+                    record.get("candidate_name")
+                    or cand_info.get("name")
+                    or cand_info.get("candidate_name")
+                    or ""
+                )
+                initial_text = (
+                    record.get("resume_text")
+                    or results.get("extracted_resume_text")
+                    or results.get("resume_text")
+                    or resume_analysis.get("summary")
+                    or ""
+                )
+        except Exception as exc:
+            logger.warning(f"Failed to preload analysis {analysis_id} for mentor-share: {exc}")
+
+    return render_template(
+        "mentor_share_anonymizer.html",
+        analysis_id=analysis_id,
+        initial_text=initial_text,
+        known_name=known_name,
+        mentor_warning=MENTOR_SHARE_WARNING,
+    )
+
+
+@analysis_bp.route("/api/resume/mentor-share/detect", methods=["POST"])
+@csrf.exempt
+def api_mentor_share_detect():
+    """
+    Detects name, email, phone, address, and profile links in a resume and
+    returns an anonymized copy + editable replacement list (#1061).
+    """
+    from utils.mentor_share_anonymizer import anonymize_for_mentor_share
+
+    text_to_scan = ""
+    known_name = None
+
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        text_to_scan = data.get("text", "")
+        known_name = data.get("known_name") or None
+        analysis_id = (data.get("analysis_id") or "").strip()
+        if not text_to_scan and analysis_id:
+            record = get_analysis(analysis_id)
+            if record and _is_student_authorized(record):
+                results = record.get("results") or {}
+                cand_info = results.get("candidate_info") or {}
+                text_to_scan = (
+                    record.get("resume_text")
+                    or results.get("extracted_resume_text")
+                    or results.get("resume_text")
+                    or ""
+                )
+                if not known_name:
+                    known_name = record.get("candidate_name") or cand_info.get("name")
+    elif "resume" in request.files:
+        uploaded_file = request.files["resume"]
+        if uploaded_file and uploaded_file.filename != "":
+            try:
+                text_to_scan, _, _, err = _extract_and_validate_resume(request)
+                if err:
+                    return jsonify({"success": False, "error": err}), 400
+            except Exception as exc:
+                return jsonify({"success": False, "error": f"Failed to extract text: {str(exc)}"}), 400
+    else:
+        text_to_scan = request.form.get("text", "")
+        known_name = request.form.get("known_name") or None
+
+    if not text_to_scan or not text_to_scan.strip():
+        return jsonify({
+            "success": False,
+            "error": "Please paste resume text or upload a resume file first."
+        }), 400
+
+    result = anonymize_for_mentor_share(text_to_scan, known_name=known_name)
+    return jsonify(result), 200
+
+
+@analysis_bp.route("/api/resume/mentor-share/apply", methods=["POST"])
+@csrf.exempt
+def api_mentor_share_apply():
+    """
+    Applies student-edited placeholders and toggles to produce an updated
+    anonymized resume copy (#1061).
+    """
+    from utils.mentor_share_anonymizer import apply_mentor_replacements
+
+    data = request.get_json(silent=True) or {}
+    raw_text = data.get("text", "")
+    replacements = data.get("replacements") or []
+
+    if not raw_text or not raw_text.strip():
+        return jsonify({"success": False, "error": "Resume text is required."}), 400
+
+    result = apply_mentor_replacements(raw_text, replacements)
+    return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/api/resume/mentor-share/export", methods=["POST"])
+@csrf.exempt
+def api_mentor_share_export():
+    """
+    Exports the reviewed anonymized resume copy as plain text (.txt) or
+    Markdown (.md) for sharing with seniors or mentors (#1061).
+    """
+    from utils.mentor_share_anonymizer import export_mentor_share_copy
+
+    data = request.get_json(silent=True) or request.form
+    anonymized_text = data.get("anonymized_text", "")
+    export_format = data.get("format", "txt")
+    include_note = bool(data.get("include_header_note", False))
+
+    if not anonymized_text or not str(anonymized_text).strip():
+        return jsonify({"success": False, "error": "No anonymized resume text to export."}), 400
+
+    exported = export_mentor_share_copy(
+        str(anonymized_text),
+        export_format=str(export_format),
+        include_header_note=include_note,
+    )
+
+    buffer = io.BytesIO(exported["content"].encode("utf-8"))
+    return send_file(
+        buffer,
+        mimetype=exported["mimetype"],
+        as_attachment=True,
+        download_name=exported["filename"],
+    )
+
+
 @analysis_bp.route("/api/interview/practice/history", methods=["GET"])
 def api_practice_history():
     """Retrieves chronological practice session history for the logged-in student."""
