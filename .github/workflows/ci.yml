@@ -210,6 +210,10 @@ jobs:
         env:
           FLASK_SECRET_KEY: ci-compilation-token-test
 
+      - name: Validate Skill Verification Quiz Question Bank Schema
+        run: |
+          python scripts/validate_skill_quizzes.py --strict
+
   matrix-testing:
     name: Automated Test Matrix (Python ${{ matrix.python-version }} on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
