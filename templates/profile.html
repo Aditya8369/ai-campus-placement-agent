@@ -94,6 +94,9 @@
         </p>
       </div>
       <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
+        <a href="/portfolio/settings" class="btn btn-outline-success btn-sm rounded-pill">
+          <i class="fa-solid fa-share-nodes me-1"></i> Public Portfolio
+        </a>
         <a href="/career-preferences" class="btn btn-outline-primary btn-sm rounded-pill">
           <i class="fa-solid fa-compass me-1"></i> Career Preferences
         </a>
@@ -247,8 +250,27 @@
               </div>
 
               <div class="mb-3">
-                <label for="profileSkills" class="form-label small fw-semibold">Key Technical Skills (Comma-separated, at least 3)</label>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label for="profileSkills" class="form-label small fw-semibold mb-0">Key Technical Skills (Comma-separated, at least 3)</label>
+                  <a href="/skills-verification" class="small text-decoration-none fw-semibold text-success">
+                    <i class="fa-solid fa-shield-check me-1"></i>Verify Skills with 10-Question Quiz
+                  </a>
+                </div>
                 <input type="text" id="profileSkills" name="skills" class="form-control" value="{{ skills_csv }}" placeholder="Python, SQL, React, Docker">
+                {% if claimed_skills_status is defined and claimed_skills_status %}
+                <div class="d-flex flex-wrap gap-2 mt-2" id="profileClaimedSkillsStatus">
+                  {% for sk in claimed_skills_status %}
+                  <span class="badge rounded-pill px-2 py-1 {{ 'bg-success-subtle text-success border border-success-subtle' if sk.verified else 'bg-light text-dark border' }}">
+                    {{ sk.name }}
+                    {% if sk.verified %}
+                    <span class="ms-1 fw-bold skill-verified-badge" title="Verified until {{ sk.verified.expires_at[:10] }}">
+                      <i class="fa-solid fa-shield-check"></i> Verified
+                    </span>
+                    {% endif %}
+                  </span>
+                  {% endfor %}
+                </div>
+                {% endif %}
               </div>
 
               <div class="row g-3 mb-4">

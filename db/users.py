@@ -10,13 +10,12 @@ import json
 import logging
 import os
 import secrets
-import sqlite3
 import time
 import uuid
 from typing import Any, Dict, List, Optional
 
 import config
-from db.connection import get_connection, transaction
+from db.connection import get_connection, is_integrity_error, table_exists, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +37,9 @@ def create_user(
                 (user_id, name.strip(), email.strip().lower(), password_hash)
             )
         return True
-    except sqlite3.IntegrityError:
-        return False
     except Exception as exc:
+        if is_integrity_error(exc):
+            return False
         logger.error(f"Error creating user: {exc}")
         raise
 
@@ -50,7 +49,7 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT * FROM users WHERE email = ?",
+            "SELECT * FROM users WHERE LOWER(email) = ?",
             (email.strip().lower(),)
         )
         row = cursor.fetchone()
@@ -620,8 +619,7 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
         ]
 
         for table in cascade_tables:
-            cursor.execute(f"SELECT name FROM sqlite_master WHERE type='table' AND name='{table}'")
-            if cursor.fetchone():
+            if table_exists(cursor, table):
                 try:
                     cursor.execute(f"DELETE FROM {table} WHERE student_id = ?", (student_id,))
                     deleted_counts[table] = cursor.rowcount

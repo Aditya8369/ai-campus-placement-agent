@@ -13,11 +13,29 @@ class Config:
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
+    DATABASE_URL = (
+        os.getenv("DATABASE_URL")
+        or os.getenv("POSTGRES_URL")
+        or os.getenv("POSTGRES_PRISMA_URL")
+        or ""
+    ).strip()
 
+    # Structured Logging Configuration (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+    LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
+    # Prompt Version & User-Isolated Analysis Cache Settings
+    PROMPT_VERSION = os.getenv("PROMPT_VERSION", "2026.12.1")
+    ANALYSIS_CACHE_ENABLED = os.getenv("ANALYSIS_CACHE_ENABLED", "true").lower() == "true"
+    ANALYSIS_CACHE_TTL_SECONDS = int(os.getenv("ANALYSIS_CACHE_TTL_SECONDS", "86400"))
     # Environment & Demo Isolation Controls (fail-closed outside development/test)
     APP_ENV = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
     ALLOW_DEMO_RESET = os.getenv("ALLOW_DEMO_RESET", "true").lower() == "true"
 
+    # Performance Monitoring Configuration
+    PERF_MONITORING_ENABLED = os.getenv("PERF_MONITORING_ENABLED", "true").lower() == "true"
+    SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "1500.0"))
+    SLOW_DB_THRESHOLD_MS = float(os.getenv("SLOW_DB_THRESHOLD_MS", "100.0"))
+    PERF_WINDOW_SIZE = int(os.getenv("PERF_WINDOW_SIZE", "250"))
     # Flask Debug Configuration (fail-closed in production)
     _raw_debug = os.getenv("FLASK_DEBUG", "").strip().lower()
     _is_prod = (
@@ -38,6 +56,8 @@ class Config:
     SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "1500.0"))
     SLOW_DB_THRESHOLD_MS = float(os.getenv("SLOW_DB_THRESHOLD_MS", "100.0"))
     PERF_WINDOW_SIZE = int(os.getenv("PERF_WINDOW_SIZE", "250"))
+    SLOW_QUERY_LOGGING_ENABLED = os.getenv("SLOW_QUERY_LOGGING_ENABLED", "false").lower() in ("true", "1", "yes")
+    SLOW_QUERY_THRESHOLD_MS = float(os.getenv("SLOW_QUERY_THRESHOLD_MS", "100.0"))
 # Base project directory
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -59,6 +79,12 @@ else:
 UPLOAD_FOLDER = STORAGE_DIR / "uploads"
 REPORT_FOLDER = STORAGE_DIR / "reports"
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(STORAGE_DIR / "placement_agent.db")))
+DATABASE_URL = (
+    os.getenv("DATABASE_URL")
+    or os.getenv("POSTGRES_URL")
+    or os.getenv("POSTGRES_PRISMA_URL")
+    or ""
+).strip()
 DEV_DATABASE_PATH = STORAGE_DIR / "placement_agent_dev.db"
 BACKUP_DIR = STORAGE_DIR / "backups"
 
@@ -81,6 +107,14 @@ except (PermissionError, OSError):
 
 # API & Security Keys
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", os.getenv("AI_PROVIDER", "gemini")).strip().lower() or "gemini"
+AI_PROVIDER = LLM_PROVIDER
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+LLM_API_KEY = os.getenv("LLM_API_KEY", OPENAI_API_KEY)
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", OPENAI_BASE_URL).strip()
+LLM_MODEL = os.getenv("LLM_MODEL", OPENAI_MODEL).strip()
 FLASK_SECRET_KEY = os.getenv("FLASK_SECRET_KEY") or os.getenv("SECRET_KEY")
 if IS_VERCEL or os.getenv("FLASK_ENV", "").strip().lower() == "production":
     # A serverless deployment must never sign sessions with the shared local default.
@@ -100,7 +134,7 @@ elif not FLASK_SECRET_KEY:
 ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
 
 # Centralized model setting
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 # Centralized debug mode & environment setting (fail-closed in production)
 APP_ENV = Config.APP_ENV
@@ -143,6 +177,7 @@ RATE_LIMIT_INTERVIEW = os.getenv("RATE_LIMIT_INTERVIEW", "30/hour")
 RATE_LIMIT_BATCH = os.getenv("RATE_LIMIT_BATCH", "10/hour")
 RATE_LIMIT_OUTREACH = os.getenv("RATE_LIMIT_OUTREACH", "20/hour")
 RATE_LIMIT_STAR = os.getenv("RATE_LIMIT_STAR", "30/hour")
+RATE_LIMIT_CSP_REPORT = os.getenv("RATE_LIMIT_CSP_REPORT", "30/minute")
 RATE_LIMIT_DEFAULT = os.getenv("RATE_LIMIT_DEFAULT", "100/minute")
 
 RATE_LIMITS = {
@@ -154,8 +189,13 @@ RATE_LIMITS = {
     "generate_outreach": RATE_LIMIT_OUTREACH,
     "outreach": RATE_LIMIT_OUTREACH,
     "star_eval": RATE_LIMIT_STAR,
+    "csp_report": RATE_LIMIT_CSP_REPORT,
     "default": RATE_LIMIT_DEFAULT,
 }
+
+# Content-Security-Policy Report-Only Configurations (#928)
+CSP_REPORT_ONLY_ENABLED = os.getenv("CSP_REPORT_ONLY_ENABLED", "true").lower() in ("true", "1", "yes")
+CSP_REPORT_MAX_BYTES = int(os.getenv("CSP_REPORT_MAX_BYTES", "16384"))
 
 # Scanned / Image-Only PDF Detection & OCR Fallback (Issue #154)
 # Detects image-only / scanned PDFs where PyPDF2 extracts fewer than MIN_PDF_TEXT_CHARS.
@@ -199,6 +239,12 @@ PERFORMANCE_MONITORING_ENABLED = os.getenv("PERFORMANCE_MONITORING_ENABLED", "tr
 SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "500.0"))
 PERFORMANCE_RETENTION_DAYS = int(os.getenv("PERFORMANCE_RETENTION_DAYS", "30"))
 EXCLUDE_STATIC_PERFORMANCE = os.getenv("EXCLUDE_STATIC_PERFORMANCE", "true").lower() in ("true", "1", "yes")
+
+# Slow Query Logging Configurations (#926)
+# Off by default. When enabled, queries exceeding the threshold are logged
+# with their query shape and elapsed duration (parameter values are strictly excluded).
+SLOW_QUERY_LOGGING_ENABLED = os.getenv("SLOW_QUERY_LOGGING_ENABLED", "false").lower() in ("true", "1", "yes")
+SLOW_QUERY_THRESHOLD_MS = float(os.getenv("SLOW_QUERY_THRESHOLD_MS", "100.0"))
 
 # Inactive Account Lifecycle & Retention Settings (#888)
 # Default is 0 (off / disabled). When set to a positive integer (e.g. 365),
@@ -264,6 +310,14 @@ class Config:
     GEMINI_API_KEY = GEMINI_API_KEY
     GEMINI_MODEL = GEMINI_MODEL
     GEMINI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
+    LLM_PROVIDER = LLM_PROVIDER
+    AI_PROVIDER = AI_PROVIDER
+    OPENAI_API_KEY = OPENAI_API_KEY
+    OPENAI_BASE_URL = OPENAI_BASE_URL
+    OPENAI_MODEL = OPENAI_MODEL
+    LLM_API_KEY = LLM_API_KEY
+    LLM_BASE_URL = LLM_BASE_URL
+    LLM_MODEL = LLM_MODEL
     RATE_LIMIT_ENABLED = RATE_LIMIT_ENABLED
     RATE_LIMIT_DEFAULT = RATE_LIMIT_DEFAULT
     MAX_PLACEMENT_BATCH_SIZE = MAX_PLACEMENT_BATCH_SIZE

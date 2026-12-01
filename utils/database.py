@@ -13,21 +13,12 @@ from config import Config
 
 logger = logging.getLogger(__name__)
 
-def get_db_connection() -> sqlite3.Connection:
+def get_db_connection() -> Any:
     """
-    Establishes and returns a connection to the SQLite database.
-    Sets row_factory to sqlite3.Row for dictionary-like access.
-    Configures WAL mode and busy timeout to avoid database lock errors.
-    Instruments query execution timing safely (#task-performance-monitoring).
+    Establishes and returns a connection to the configured database (SQLite by default,
+    or PostgreSQL when DATABASE_URL / POSTGRES_URL is set).
     """
-    db_path = getattr(config, "DATABASE_PATH", None) or getattr(Config, "DATABASE_PATH", "placement_agent.db")
-    try:
-        from utils.performance_monitor import MonitoredConnection
-        conn = sqlite3.connect(db_path, timeout=10.0, factory=MonitoredConnection)
-    except Exception:
-        conn = sqlite3.connect(db_path, timeout=10.0)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return create_connection()
 
 def get_analysis_by_id(analysis_id: str) -> Optional[Dict[str, Any]]:
     conn = get_db_connection()
@@ -2381,9 +2372,10 @@ def _seed_cohort_benchmarks(cursor: sqlite3.Cursor) -> None:
         ("peer-24", "VeloceBytes_41", "Civil Engineering", 2026, 58, 55, 56.3, "General", 2, "Bronze"),
     ]
     cursor.executemany("""
-        INSERT OR IGNORE INTO cohort_benchmarks 
+        INSERT INTO cohort_benchmarks 
         (id, student_handle, department, grad_year, ats_score, job_match_score, overall_score, target_company, skills_count, tier)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (id) DO NOTHING
     """, seed_peers)
     logger.info(f"Seeded {len(seed_peers)} default peer cohort benchmark records.")
 
@@ -2965,9 +2957,10 @@ def create_user(user_id: str, name: str, email: str, password_hash: str) -> bool
         )
         conn.commit()
         return True
-    except sqlite3.IntegrityError:
-        return False
     except Exception as exc:
+        from db.connection import is_integrity_error
+        if is_integrity_error(exc):
+            return False
         logger.error(f"Error creating user: {exc}")
         raise
     finally:
@@ -2980,7 +2973,7 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
     try:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT * FROM users WHERE email = ?",
+            "SELECT * FROM users WHERE LOWER(email) = ?",
             (email.strip().lower(),)
         )
         row = cursor.fetchone()
@@ -6665,6 +6658,8 @@ def get_gemini_usage_summary(days: int = 30) -> Dict[str, Any]:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
+        from datetime import timedelta
+        cutoff_ts = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
 
         cursor.execute("""
             SELECT
@@ -6677,8 +6672,8 @@ def get_gemini_usage_summary(days: int = 30) -> Dict[str, Any]:
                 COALESCE(SUM(estimated_cost_usd), 0.0) as total_cost_usd,
                 COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms
             FROM gemini_api_logs
-            WHERE created_at >= datetime('now', ?)
-        """, (f"-{days} days",))
+            WHERE created_at >= ?
+        """, (cutoff_ts,))
         summary_row = cursor.fetchone()
 
         cursor.execute("""
@@ -6689,10 +6684,10 @@ def get_gemini_usage_summary(days: int = 30) -> Dict[str, Any]:
                 COALESCE(SUM(estimated_cost_usd), 0.0) as endpoint_cost,
                 COALESCE(AVG(latency_ms), 0.0) as endpoint_latency
             FROM gemini_api_logs
-            WHERE created_at >= datetime('now', ?)
+            WHERE created_at >= ?
             GROUP BY endpoint
             ORDER BY call_count DESC
-        """, (f"-{days} days",))
+        """, (cutoff_ts,))
         endpoints_data = [dict(r) for r in cursor.fetchall()]
 
         cursor.execute("""
@@ -6702,10 +6697,10 @@ def get_gemini_usage_summary(days: int = 30) -> Dict[str, Any]:
                 COALESCE(SUM(total_tokens), 0) as model_tokens,
                 COALESCE(SUM(estimated_cost_usd), 0.0) as model_cost
             FROM gemini_api_logs
-            WHERE created_at >= datetime('now', ?)
+            WHERE created_at >= ?
             GROUP BY model_name
             ORDER BY call_count DESC
-        """, (f"-{days} days",))
+        """, (cutoff_ts,))
         models_data = [dict(r) for r in cursor.fetchall()]
 
         cursor.execute("""

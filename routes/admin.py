@@ -1539,3 +1539,49 @@ def api_admin_quota_audit_logs():
     from utils.daily_quota_service import daily_quota_service
     logs = daily_quota_service.get_audit_logs(target_user_id=target_user_id, limit=limit)
     return jsonify({"success": True, "logs": logs, "count": len(logs)}), 200
+
+
+# =====================================================================
+# CONTENT-SECURITY-POLICY VIOLATION REPORTS ADMIN VIEW (#928)
+# =====================================================================
+
+@admin_bp.route("/admin/csp-violations", methods=["GET"])
+def admin_csp_violations_view():
+    """
+    Renders the administrative CSP violation summary dashboard (#928).
+    Shows grouped `(directive, blocked_host, count)` records without PII or query strings.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.csp_report_service import get_csp_violation_summaries
+
+    directive_filter = request.args.get("directive", "").strip() or None
+    data = get_csp_violation_summaries(directive_filter=directive_filter)
+    return render_template("admin_csp_violations.html", data=data)
+
+
+@admin_bp.route("/api/admin/csp-violations", methods=["GET"])
+def api_admin_csp_violations():
+    """Returns grouped CSP violation summaries in JSON for administrators (#928)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.csp_report_service import get_csp_violation_summaries
+
+    directive_filter = request.args.get("directive", "").strip() or None
+    limit = request.args.get("limit", 200, type=int) or 200
+    data = get_csp_violation_summaries(directive_filter=directive_filter, limit=limit)
+    return jsonify({"success": True, **data}), 200
+
+
+@admin_bp.route("/api/admin/csp-violations/clear", methods=["POST"])
+def api_admin_clear_csp_violations():
+    """Clears stored CSP violation summary counts (#928)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.csp_report_service import clear_csp_violation_summaries
+
+    deleted = clear_csp_violation_summaries()
+    return jsonify({"success": True, "deleted": deleted}), 200

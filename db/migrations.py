@@ -9,7 +9,7 @@ import logging
 import sqlite3
 from typing import Callable, List, NamedTuple, Optional
 
-from db.connection import get_connection, transaction
+from db.connection import get_table_columns, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -242,8 +242,7 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_job_app_contacts_app ON job_application_contacts (application_id, student_id)")
 
     # Ensure deadline_date (#477) and metadata columns are verified in job_applications
-    cursor.execute("PRAGMA table_info(job_applications)")
-    app_cols = {col[1] for col in cursor.fetchall()}
+    app_cols = set(get_table_columns(cursor, "job_applications"))
     for col_name, col_def in [
         ("location", "TEXT DEFAULT 'Remote'"),
         ("job_type", "TEXT DEFAULT 'Full-Time'"),
@@ -377,8 +376,7 @@ def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> Non
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_experiences_student ON interview_experiences (student_id, created_at DESC)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_experiences_helpful ON interview_experiences (helpful_count DESC, interview_date DESC)")
 
-    cursor.execute("PRAGMA table_info(interview_experiences)")
-    exp_col_names = {row["name"] for row in cursor.fetchall()}
+    exp_col_names = set(get_table_columns(cursor, "interview_experiences"))
     if "helpful_count" not in exp_col_names:
         cursor.execute("ALTER TABLE interview_experiences ADD COLUMN helpful_count INTEGER NOT NULL DEFAULT 0")
 
@@ -680,8 +678,7 @@ def _migration_008_reports_and_sharing(cursor: sqlite3.Cursor) -> None:
 
 def _migration_009_student_profile_college(cursor: sqlite3.Cursor) -> None:
     """Add college column to student_profiles table (#654)."""
-    cursor.execute("PRAGMA table_info(student_profiles)")
-    cols = [col[1] for col in cursor.fetchall()]
+    cols = get_table_columns(cursor, "student_profiles")
     if "college" not in cols:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN college TEXT")
 
@@ -763,8 +760,7 @@ def _migration_011_deprecated_api_metrics(cursor: sqlite3.Cursor) -> None:
 
 def _migration_012_student_profile_backlogs(cursor: sqlite3.Cursor) -> None:
     """Add the backlogs field to existing student profiles (#844)."""
-    cursor.execute("PRAGMA table_info(student_profiles)")
-    existing_cols = {row[1] for row in cursor.fetchall()}
+    existing_cols = set(get_table_columns(cursor, "student_profiles"))
     if "backlogs" not in existing_cols:
         cursor.execute(
             "ALTER TABLE student_profiles ADD COLUMN backlogs INTEGER DEFAULT 0"
@@ -773,8 +769,7 @@ def _migration_012_student_profile_backlogs(cursor: sqlite3.Cursor) -> None:
 
 def _migration_014_saved_questions_score_tracking(cursor: sqlite3.Cursor) -> None:
     """Adds last_score and good_score_count columns to bookmarked_interview_questions (#846)."""
-    cursor.execute("PRAGMA table_info(bookmarked_interview_questions)")
-    existing_cols = {row[1] for row in cursor.fetchall()}
+    existing_cols = set(get_table_columns(cursor, "bookmarked_interview_questions"))
     if "last_score" not in existing_cols:
         cursor.execute("ALTER TABLE bookmarked_interview_questions ADD COLUMN last_score REAL")
     if "good_score_count" not in existing_cols:

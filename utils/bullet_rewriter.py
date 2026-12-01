@@ -665,19 +665,20 @@ def rewrite_weak_bullets(
             document_type="weak_resume_bullets"
         )
 
-        user_prompt = prompts.BULLET_REWRITE_USER_PROMPT_TEMPLATE.format(
+        rendered = prompts.render_prompt(
+            "bullet_rewrite",
             company_name=company_name or "Target Company",
             target_role=target_role or "Software Engineer",
-            bullets_json=encapsulated_json
+            bullets_json=encapsulated_json,
         )
 
         system_instruction = build_secure_system_instruction(
-            prompts.BULLET_REWRITE_SYSTEM_INSTRUCTION
+            rendered.system_instruction
         )
 
         response_json = generate_json_response(
             system_instruction=system_instruction,
-            prompt=user_prompt,
+            prompt=rendered.user_prompt,
             feature="analysis"
         )
 
@@ -716,7 +717,9 @@ def rewrite_weak_bullets(
                         "task": ai_match.get("task", ""),
                         "measurable_result": ai_match.get("measurable_result", ""),
                         "suggested_rewrite": sanitized_rewrite,
-                        "suggested_rewrite_formatted": format_placeholders_for_display(sanitized_rewrite)
+                        "suggested_rewrite_formatted": format_placeholders_for_display(sanitized_rewrite),
+                        "prompt_version": rendered.version,
+                        "prompt_template": rendered.name,
                     })
                 else:
                     # Fallback for this individual item
@@ -732,7 +735,9 @@ def rewrite_weak_bullets(
                         **b,
                         **fallback,
                         "suggested_rewrite": sanitized_rewrite,
-                        "suggested_rewrite_formatted": format_placeholders_for_display(sanitized_rewrite)
+                        "suggested_rewrite_formatted": format_placeholders_for_display(sanitized_rewrite),
+                        "prompt_version": rendered.version,
+                        "prompt_template": rendered.name,
                     })
 
             if len(rewritten_results) == len(weak_bullets):
@@ -828,9 +833,24 @@ def get_bullet_rewrites_for_analysis(analysis_record: Dict[str, Any]) -> Dict[st
         target_role=target_role
     )
 
+    # Post-process with deterministic grounding check (#982)
+    from utils.grounding_checker import check_bullet_grounding
+    flagged_count = 0
+    for item in rewritten_bullets:
+        grounding = check_bullet_grounding(
+            bullet_text=item.get("suggested_rewrite", ""),
+            resume_text=resume_text,
+        )
+        item["grounding_check"] = grounding
+        if not grounding["is_grounded"]:
+            flagged_count += 1
+            item["suggested_rewrite"] = grounding["text"]
+            item["suggested_rewrite_formatted"] = format_placeholders_for_display(grounding["text"])
+
     return {
         "has_bullets": bool(rewritten_bullets),
         "bullets": rewritten_bullets,
         "total_detected": len(candidate_bullets),
+        "flagged_ungrounded_count": flagged_count,
         "empty_message": ""
     }

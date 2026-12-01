@@ -2912,10 +2912,23 @@ def aptitude_view():
     Supports Quantitative Aptitude, Logical Reasoning, and Verbal Ability tests
     with timed countdowns, auto-submit on timeout, and per-topic diagnostics.
     """
+    from utils.formula_sheet_service import (
+        get_formula_sheet_for_topic,
+        get_formula_sheets_by_category,
+    )
+
     student_id = flask_session.get("user_id") or "default_student"
     summary = get_student_aptitude_summary(student_id)
     recent_attempts = get_student_aptitude_attempts(student_id, limit=10)
     weak_topics = get_student_weak_aptitude_topics(student_id)
+    for wt in weak_topics:
+        sheet = get_formula_sheet_for_topic(wt.get("topic", ""))
+        wt["formula_sheet_slug"] = sheet["slug"] if sheet else None
+        wt["formula_sheet_url"] = sheet["url"] if sheet else None
+
+    formula_sheets_by_category = get_formula_sheets_by_category()
+    selected_category = (request.args.get("category") or "all").strip()
+    selected_topic = (request.args.get("topic") or "").strip()
 
     return render_template(
         "aptitude.html",
@@ -2923,7 +2936,52 @@ def aptitude_view():
         summary=summary,
         recent_attempts=recent_attempts,
         weak_topics=weak_topics,
+        formula_sheets_by_category=formula_sheets_by_category,
+        selected_category=selected_category,
+        selected_topic=selected_topic,
         student_id=student_id
+    )
+
+
+@interview_bp.route("/aptitude/formulas", methods=["GET"])
+def aptitude_formula_index_view():
+    """Render browsable index of printable formula sheets across all aptitude topics (#990)."""
+    from utils.formula_sheet_service import (
+        get_formula_sheets_by_category,
+        load_all_formula_sheets,
+    )
+
+    all_sheets = load_all_formula_sheets()
+    sheets_by_category = get_formula_sheets_by_category()
+    return render_template(
+        "aptitude_formula_index.html",
+        sheets_by_category=sheets_by_category,
+        category_labels=VALID_CATEGORIES,
+        total_sheets=len(all_sheets),
+    )
+
+
+@interview_bp.route("/aptitude/formulas/<topic_slug>", methods=["GET"])
+def aptitude_formula_sheet_view(topic_slug: str):
+    """Render a single printable aptitude formula sheet & shortcut reference (#990)."""
+    from utils.formula_sheet_service import (
+        get_formula_sheet_by_slug,
+        get_formula_sheets_by_category,
+    )
+
+    sheet = get_formula_sheet_by_slug(topic_slug)
+    if sheet is None:
+        return jsonify({"status": "error", "message": "Formula sheet not found."}), 404
+
+    by_category = get_formula_sheets_by_category()
+    related_sheets = [
+        item for item in by_category.get(sheet["category"], [])
+        if item["slug"] != sheet["slug"]
+    ]
+    return render_template(
+        "aptitude_formula_sheet.html",
+        sheet=sheet,
+        related_sheets=related_sheets,
     )
 
 
