@@ -918,50 +918,98 @@ def _migration_018_peer_accountability_groups(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_progress_student ON peer_group_member_progress (student_id)")
 
 
-def _migration_019_daily_user_ai_quotas(cursor: sqlite3.Cursor) -> None:
-    """Create daily_user_ai_usage, user_ai_quota_overrides, and ai_quota_audit_logs tables (#923)."""
+def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
+    """Create announcements, user dismissals, and audit log tables (#924)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS daily_user_ai_usage (
+        CREATE TABLE IF NOT EXISTS announcements (
             id TEXT PRIMARY KEY,
-            user_id TEXT NOT NULL,
-            operation TEXT NOT NULL,
-            usage_date TEXT NOT NULL,
-            used_count INTEGER NOT NULL DEFAULT 0,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(user_id, operation, usage_date)
-        )
-    """)
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_daily_quota_user_date ON daily_user_ai_usage(user_id, usage_date)")
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS user_ai_quota_overrides (
-            id TEXT PRIMARY KEY,
-            user_id TEXT NOT NULL,
-            operation TEXT NOT NULL,
-            custom_limit INTEGER NOT NULL,
-            created_by TEXT,
+            text TEXT NOT NULL,
+            severity TEXT NOT NULL DEFAULT 'info',
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            link_url TEXT,
+            link_label TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_by TEXT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(user_id, operation)
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_quota_override_user ON user_ai_quota_overrides(user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcements_window ON announcements (is_active, start_time, end_time)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements (created_at DESC)")
 
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS ai_quota_audit_logs (
+        CREATE TABLE IF NOT EXISTS announcement_dismissals (
             id TEXT PRIMARY KEY,
+            announcement_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            dismissed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(announcement_id, user_id),
+            FOREIGN KEY (announcement_id) REFERENCES announcements(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_dismissals_user ON announcement_dismissals (user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_dismissals_announcement ON announcement_dismissals (announcement_id)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_audit_logs (
+            id TEXT PRIMARY KEY,
+            announcement_id TEXT NOT NULL,
             admin_id TEXT NOT NULL,
             action TEXT NOT NULL,
-            target_user_id TEXT NOT NULL,
-            operation TEXT NOT NULL,
             details TEXT,
-            previous_value TEXT,
-            new_value TEXT,
+            ip_address TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_quota_audit_target ON ai_quota_audit_logs(target_user_id)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_quota_audit_created ON ai_quota_audit_logs(created_at DESC)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_ann ON announcement_audit_logs (announcement_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_admin ON announcement_audit_logs (admin_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
+
+
+def _migration_020_skill_verification_quizzes(cursor: sqlite3.Cursor) -> None:
+    """Create verified skill badge records and quiz attempt cooldown tracking tables."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS skill_verifications (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            skill_key TEXT NOT NULL,
+            skill_name TEXT NOT NULL,
+            quiz_id TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            total_questions INTEGER NOT NULL DEFAULT 10,
+            pass_mark INTEGER NOT NULL DEFAULT 7,
+            verified_at TIMESTAMP NOT NULL,
+            expires_at TIMESTAMP NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(student_id, skill_key)
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS skill_quiz_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            skill_key TEXT NOT NULL,
+            skill_name TEXT NOT NULL,
+            question_ids_json TEXT NOT NULL DEFAULT '[]',
+            score INTEGER,
+            total_questions INTEGER NOT NULL DEFAULT 10,
+            pass_mark INTEGER NOT NULL DEFAULT 7,
+            passed INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'started',
+            started_at TIMESTAMP NOT NULL,
+            completed_at TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_skill_verifications_student_expires "
+        "ON skill_verifications (student_id, expires_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_skill_quiz_attempts_cooldown "
+        "ON skill_quiz_attempts (student_id, skill_key, completed_at DESC)"
+    )
 
 
 def _migration_020_performance_indexes(cursor: sqlite3.Cursor) -> None:

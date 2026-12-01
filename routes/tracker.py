@@ -387,13 +387,25 @@ def api_leaderboard():
     }), 200
 
 
+def _get_skill_quiz_student_id() -> str:
+    """Resolve current student identifier for skill assessment and quiz routes."""
+    user_dict = flask_session.get("user")
+    if isinstance(user_dict, dict) and user_dict.get("id"):
+        return str(user_dict["id"])
+    return str(
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+
+
 @tracker_bp.route("/skills-assessment", methods=["GET", "POST"])
 def skills_assessment_view():
     """
     Renders and manages candidate technical skills self-assessment module.
     Allows students to log and review competencies across languages, frameworks, and CS fundamentals.
     """
-    student_id = (flask_session.get("user", {}).get("id") or flask_session.get("user_id") or flask_session.get("student_id") or "default_student")
+    student_id = _get_skill_quiz_student_id()
     catalog = get_default_technical_skills_catalog()
 
     if request.method == "POST":
@@ -440,6 +452,19 @@ def skills_assessment_view():
 
     avg_score = round(total_score / len(assessments)) if assessments else 0
 
+    from utils.skill_quiz_service import (
+        build_verified_skill_lookup,
+        get_verified_badge_for_skill,
+        get_verified_skills_for_student,
+    )
+
+    verified_skills = get_verified_skills_for_student(student_id)
+    verified_lookup = build_verified_skill_lookup(student_id)
+    for item in assessments:
+        item["verified_info"] = get_verified_badge_for_skill(
+            item.get("skill_name", ""), verified_lookup
+        )
+
     return render_template(
         "skills_assessment.html",
         catalog=catalog,
@@ -447,6 +472,8 @@ def skills_assessment_view():
         category_summary=category_summary,
         avg_score=avg_score,
         total_skills=len(assessments),
+        verified_count=len(verified_skills),
+        verified_skills=verified_skills,
         student_id=student_id
     )
 
@@ -513,6 +540,110 @@ def api_skills_assessment():
             "status": "success" if deleted else "not_found",
             "message": f"Deleted skill '{skill_name}'" if deleted else "Skill entry not found"
         }), 200 if deleted else 404
+
+
+@tracker_bp.route("/skills-verification", methods=["GET"])
+def skills_verification_view():
+    """
+    Renders the Skill Verification Quizzes hub where students take 10-question
+    multiple-choice assessments to earn an expiring 'Verified' skill marker (#989).
+    """
+    from utils.skill_quiz_service import (
+        get_quiz_catalog,
+        get_verified_skills_for_student,
+    )
+
+    student_id = _get_skill_quiz_student_id()
+    quiz_catalog = get_quiz_catalog(student_id=student_id)
+    verified_skills = get_verified_skills_for_student(student_id)
+    selected_skill = (request.args.get("skill") or "").strip()
+
+    return render_template(
+        "skill_verification_quiz.html",
+        quiz_catalog=quiz_catalog,
+        verified_skills=verified_skills,
+        selected_skill=selected_skill,
+        student_id=student_id,
+    )
+
+
+@tracker_bp.route("/api/skills-quiz/catalog", methods=["GET"])
+def api_skills_quiz_catalog():
+    """Return available skill verification quizzes and cooldown/verification status."""
+    from utils.skill_quiz_service import get_quiz_catalog
+
+    student_id = _get_skill_quiz_student_id()
+    return jsonify({
+        "status": "success",
+        "skills": get_quiz_catalog(student_id=student_id),
+    }), 200
+
+
+@tracker_bp.route("/api/skills-quiz/<skill_key>/start", methods=["POST"])
+def api_skills_quiz_start(skill_key: str):
+    """Start a randomized 10-question verification quiz while enforcing 7-day cooldown."""
+    from utils.skill_quiz_service import RetakeLimitError, start_quiz
+
+    student_id = _get_skill_quiz_student_id()
+    try:
+        quiz_payload = start_quiz(student_id=student_id, skill_identifier=skill_key)
+    except RetakeLimitError as exc:
+        return jsonify({
+            "status": "error",
+            "code": "retake_limit",
+            "message": str(exc),
+            "next_attempt_at": exc.next_attempt_at,
+            "remaining_seconds": exc.remaining_seconds,
+        }), 429
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 404
+
+    return jsonify({"status": "success", "quiz": quiz_payload}), 200
+
+
+@tracker_bp.route("/api/skills-quiz/<attempt_id>/submit", methods=["POST"])
+def api_skills_quiz_submit(attempt_id: str):
+    """Submit answers for an in-progress verification quiz and award verified badge on pass."""
+    from utils.skill_quiz_service import RetakeLimitError, submit_quiz
+
+    student_id = _get_skill_quiz_student_id()
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"status": "error", "message": "JSON request body is required."}), 400
+
+    answers = payload.get("answers", payload)
+    try:
+        result = submit_quiz(
+            student_id=student_id,
+            attempt_id=attempt_id,
+            answers=answers,
+        )
+    except PermissionError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 403
+    except RetakeLimitError as exc:
+        return jsonify({
+            "status": "error",
+            "code": "retake_limit",
+            "message": str(exc),
+            "next_attempt_at": exc.next_attempt_at,
+            "remaining_seconds": exc.remaining_seconds,
+        }), 429
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+
+    return jsonify({"status": "success", "result": result}), 200
+
+
+@tracker_bp.route("/api/skills-quiz/status", methods=["GET"])
+def api_skills_quiz_status():
+    """Return active (non-expired) verified skills for the current student."""
+    from utils.skill_quiz_service import get_verified_skills_for_student
+
+    student_id = _get_skill_quiz_student_id()
+    return jsonify({
+        "status": "success",
+        "verified_skills": get_verified_skills_for_student(student_id),
+    }), 200
 
 
 @tracker_bp.route("/tracker", methods=["GET"])

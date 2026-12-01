@@ -1415,29 +1415,122 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
-@jobs_bp.route("/api/placement-drives/explain-match", methods=["POST"])
+
+
+@jobs_bp.route("/api/reports/search", methods=["POST"])
 @csrf.exempt
-def api_explain_placement_drive_match():
-    """
-    Evaluates candidate eligibility and skill fit for a placement drive (#802).
-    """
-    from utils.drive_matching_explanation import explain_drive_match
+def api_search_saved_reports():
+    """Searches inside saved resume reports, interview notes, and application descriptions (#822)."""
+    from utils.saved_reports_search import search_saved_documents
     payload = request.get_json(silent=True) or request.form.to_dict()
+    query = payload.get("query", "")
+    documents = payload.get("documents", [])
+    res = search_saved_documents(query=query, documents=documents)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
 
 
-    candidate_profile = payload.get("candidate_profile") or {}
-    drive_criteria = payload.get("drive_criteria") or {}
-
-    # Default to session user if profile not fully provided
+@jobs_bp.route("/api/privacy/feature-controls", methods=["GET", "POST"])
+@csrf.exempt
+def api_feature_privacy_controls():
+    """Manages student per-feature data usage controls (#826)."""
+    from utils.per_feature_privacy_controls import get_student_feature_controls, update_student_feature_controls
     student_id = flask_session.get("user_id") or "default_student"
-    if not candidate_profile.get("student_id"):
-        candidate_profile["student_id"] = student_id
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        category = payload.get("data_category", "")
+        feature = payload.get("feature_name", "")
+        enabled = payload.get("enabled", True)
+        res = update_student_feature_controls(
+            student_id=student_id,
+            data_category=category,
+            feature_name=feature,
+            enabled=enabled,
+        )
+        status_code = 200 if res["success"] else 400
+        return jsonify(res), status_code
 
-    result = explain_drive_match(
-        candidate_profile=candidate_profile,
-        drive_criteria=drive_criteria,
+@jobs_bp.route("/api/analysis/private-research", methods=["POST"])
+@csrf.exempt
+def api_private_research_analysis():
+    """Processes resume in private research mode with zero text retention and transparency disclosure (#824)."""
+    from utils.private_research_mode import process_private_resume_analysis
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("resume_text", "")
+    role = payload.get("target_role", "Software Engineer")
+    pii = payload.get("enable_pii_redaction", True)
+    res = process_private_resume_analysis(resume_text=text, target_role=role, enable_pii_redaction=pii)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/trash/delete", methods=["POST"])
+@csrf.exempt
+def api_soft_delete_item():
+    """Moves an application, resume, or note to soft deletion with recovery grace period (#827)."""
+    from utils.soft_deletion_service import soft_delete_record
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    r_id = payload.get("record_id", "")
+    i_type = payload.get("item_type", "application")
+    title = payload.get("title")
+    res = soft_delete_record(student_id=student_id, record_id=r_id, item_type=i_type, title=title)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/trash", methods=["GET"])
+@csrf.exempt
+def api_list_trash():
+    """Lists recoverable soft-deleted items (#827)."""
+    from utils.soft_deletion_service import list_recoverable_deletions
+    student_id = flask_session.get("user_id") or "default_student"
+    res = list_recoverable_deletions(student_id=student_id)
+    return jsonify(res), 200
+
+
+@jobs_bp.route("/api/data-export/freshness", methods=["GET", "POST"])
+@csrf.exempt
+def api_data_export_freshness():
+    """Returns data ownership metrics, export freshness, and record counts (#828)."""
+    from utils.data_export_freshness import evaluate_export_freshness
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    r_id = payload.get("record_id")
+    if r_id:
+        res = restore_soft_deleted_record(student_id=student_id, record_id=r_id)
+    else:
+        res = cancel_all_pending_deletions(student_id=student_id)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/charts/accessible-data", methods=["POST"])
+@csrf.exempt
+def api_accessible_chart_data():
+    """Generates accessible text tables and downloadable CSV data for visual charts (#829)."""
+    from utils.accessible_chart_downloader import convert_chart_to_accessible_formats
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    c_id = payload.get("chart_id", "chart_default")
+    title = payload.get("chart_title", "Chart Data")
+    headers = payload.get("headers", ["Category", "Value"])
+    rows = payload.get("rows", [])
+    desc = payload.get("description")
+    res = convert_chart_to_accessible_formats(
+        chart_id=c_id,
+        chart_title=title,
+        headers=headers,
+        rows=rows,
+        description=desc,
     )
-    return jsonify(result), 200
+    return jsonify(res), 200
 
 
-
+@jobs_bp.route("/api/health/audit-routes-templates", methods=["GET"])
+@csrf.exempt
+def api_audit_routes_templates():
+    """Runs a health check auditing registered routes and critical templates (#831)."""
+    from flask import current_app
+    from utils.route_template_health_checker import audit_routes_and_templates
+    res = audit_routes_and_templates(app=current_app)
+    return jsonify(res), 200
