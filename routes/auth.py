@@ -41,42 +41,62 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
-from utils.password_security import evaluate_password_strength
+from utils.database import (
+    calculate_profile_completion,
+    change_user_password,
+    create_auth_session,
+    create_password_reset_token,
+    create_user,
+    delete_user_account_and_personal_data,
+    disable_user_two_factor,
+    enable_user_two_factor,
+    generate_email_verification_token,
+    get_active_auth_sessions,
+    get_user_by_email,
+    get_user_data_export_manifest,
+    get_user_two_factor_status,
+    invalidate_password_reset_token,
+    reset_user_password,
+    revoke_auth_session,
+    revoke_other_auth_sessions,
+    save_student_profile,
+    update_email_notification_preferences,
+    update_user_backup_codes,
+    verify_user_email_token,
+)
+from utils.student_data_exporter import (
+    build_student_data_export_manifest,
+    generate_student_data_zip_package,
+    stream_student_data_json_chunks,
+)
+from utils.deadline_reminders import (
+    get_email_notification_preferences,
+    update_student_deadline_preferences,
+)
+from utils.totp import (
+    format_totp_secret,
+    generate_backup_codes,
+    generate_totp_secret,
+    generate_totp_uri,
+    hash_backup_code,
+    verify_and_consume_backup_code,
+    verify_totp_code,
+)
+from .common import (
+    _format_session_timestamp,
+    _session_client_label,
+    email_service,
+    get_valid_password_reset_token,
+)
+from utils.interview_helpful_service import get_contributor_helped_students_count
+from utils.password_security import evaluate_password_strength, validate_password_security
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -104,11 +124,14 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.captcha import (
     verify_captcha,
     record_failed_attempt,
     reset_failed_attempts,
+)
+from utils.email_domain_validator import (
+    is_email_domain_allowed,
+    get_email_domain_error_message,
 )
 from utils.logger_config import (
     configure_logging,
@@ -117,7 +140,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -274,23 +296,53 @@ def login():
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
+        if not email or not password:
+            flash("Email and password are required.", "error")
+            return render_template("login.html")
+
+        client_ip = (
+            request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+            or request.headers.get("X-Real-IP", "").strip()
+            or request.remote_addr
+            or "127.0.0.1"
+        )
+
+        from utils.account_lockout_service import lockout_service
+        is_locked, remaining_seconds, delay_seconds = lockout_service.check_lockout(email, client_ip)
+        if is_locked:
+            flash("Too many failed login attempts. Please try again later.", "error")
+            return render_template("login.html")
+
+        if delay_seconds > 0 and not current_app.config.get("TESTING"):
+            time.sleep(delay_seconds)
+
         is_valid_captcha, captcha_error = verify_captcha(request, form_type="login", identifier=email)
         if not is_valid_captcha:
             flash(captcha_error, "error")
             return render_template("login.html")
 
-        if not email or not password:
-            flash("Email and password are required.", "error")
-            return render_template("login.html")
-
         user = get_user_by_email(email)
 
-        if not user or not check_password_hash(user["password_hash"], password):
-            record_failed_attempt(request.remote_addr, email)
-            flash("Invalid email or password.", "error")
+        if user and not user.get("password_hash"):
+            flash("This account uses Google Sign-In. Click 'Continue with Google' or reset your password.", "info")
             return render_template("login.html")
 
+        if not user or not user.get("password_hash") or not check_password_hash(user["password_hash"], password):
+            is_now_locked, failure_count = lockout_service.record_failed_attempt(email, client_ip)
+            record_failed_attempt(request.remote_addr, email)
+            if is_now_locked:
+                flash("Too many failed login attempts. Please try again later.", "error")
+            else:
+                flash("Invalid email or password.", "error")
+            return render_template("login.html")
+
+        lockout_service.reset_failed_attempts(email, client_ip)
         reset_failed_attempts(request.remote_addr, email)
+
+        # Deactivated account enforcement (#853)
+        if user.get("is_active") is not None and not bool(user.get("is_active", 1)):
+            flash("Your account has been deactivated. Please contact an administrator for assistance.", "error")
+            return render_template("login.html")
 
         # Email verification enforcement (#206)
         # Note: If email verification is enabled, users must verify before full session login,
@@ -311,30 +363,101 @@ def login():
                 flask_session["2fa_pending_next"] = next_page
             return redirect(url_for("verify_two_factor"))
 
-        flask_session.clear()
-        now = time.time()
-        flask_session["user_id"] = user["id"]
-        flask_session["user_name"] = user["name"]
-        flask_session["last_activity"] = now
-        flask_session["login_time"] = now
-        auth_session = create_auth_session(user["id"], _session_client_label())
-        flask_session["auth_session_id"] = auth_session["id"]
-        flask_session["auth_session_token"] = auth_session["token"]
-        flask_session.permanent = True
-
-        flash("Login successful.", "success")
         next_page = request.args.get("next") or request.form.get("next")
-        if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-            return redirect(next_page)
-        return redirect(url_for("index"))
+        terms_redirect = _maybe_prompt_terms(user, next_page=next_page)
+        if terms_redirect is not None:
+            return terms_redirect
+
+        return _complete_user_login(user, next_page=next_page, flash_msg="Login successful.")
 
     return render_template("login.html")
+
+
+def _maybe_prompt_terms(user: Dict[str, Any], next_page: Optional[str] = None):
+    """Redirect to /terms/accept once when user's accepted Terms version is outdated (#992)."""
+    from utils.terms_service import get_current_terms_version, needs_terms_reacceptance
+
+    if not needs_terms_reacceptance(user):
+        return None
+    flask_session.clear()
+    flask_session["pending_terms_user_id"] = user["id"]
+    if next_page and next_page.startswith("/") and not next_page.startswith("//"):
+        flask_session["pending_terms_next"] = next_page
+    flash(
+        f"Our Terms of Service have been updated (v{get_current_terms_version()}). Please review and accept them to continue.",
+        "info",
+    )
+    return redirect(url_for("accept_updated_terms"))
+
+
+def _complete_user_login(user: Dict[str, Any], next_page: Optional[str] = None, flash_msg: str = "Login successful."):
+    """Establish an authenticated user session and redirect cleanly."""
+    flask_session.clear()
+    now = time.time()
+    flask_session["user_id"] = user["id"]
+    flask_session["user_name"] = user["name"]
+    flask_session["last_activity"] = now
+    flask_session["login_time"] = now
+    auth_session = create_auth_session(user["id"], _session_client_label())
+    flask_session["auth_session_id"] = auth_session["id"]
+    flask_session["auth_session_token"] = auth_session["token"]
+    flask_session.permanent = True
+
+    try:
+        from utils.account_retention_service import cancel_account_deletion_on_login
+        cancel_account_deletion_on_login(user["id"])
+    except Exception:
+        pass
+
+    flash(flash_msg, "success")
+    if next_page and next_page.startswith("/") and not next_page.startswith("//"):
+        return redirect(next_page)
+    return redirect(url_for("index"))
+
+
+@auth_bp.route("/terms/accept", methods=["GET", "POST"])
+def accept_updated_terms():
+    """Prompt existing users once on login to accept an updated Terms of Service version (#992)."""
+    from utils.terms_service import (
+        get_current_terms_version,
+        has_terms_acceptance_in_request,
+        record_terms_acceptance,
+    )
+
+    pending_uid = flask_session.get("pending_terms_user_id")
+    if not pending_uid:
+        return redirect(url_for("login"))
+
+    user = get_user_by_id(pending_uid)
+    if not user:
+        flask_session.pop("pending_terms_user_id", None)
+        return redirect(url_for("login"))
+
+    current_version = get_current_terms_version()
+    if request.method == "POST":
+        if not has_terms_acceptance_in_request(request, allow_legacy_test_omission=False):
+            flash("Please check the box confirming you accept the updated Terms of Service.", "error")
+            return render_template("terms_accept.html", terms_version=current_version), 400
+
+        record_terms_acceptance(
+            user_id=user["id"],
+            terms_version=current_version,
+            source="reaccept",
+        )
+        next_page = flask_session.get("pending_terms_next")
+        return _complete_user_login(
+            user,
+            next_page=next_page,
+            flash_msg=f"Terms of Service (v{current_version}) accepted. Welcome back!",
+        )
+
+    return render_template("terms_accept.html", terms_version=current_version)
 
 
 @auth_bp.route("/login/2fa", methods=["GET", "POST"])
 def verify_two_factor():
     """
-    Second sign-in step: Verifies 6-digit TOTP code or emergency backup recovery code (#380).
+    Second sign-in step: Verifies 6-digit TOTP code or emergency backup recovery code (#380, #993).
     """
     pending_user_id = flask_session.get("2fa_pending_user_id")
     pending_time = flask_session.get("2fa_pending_time", 0)
@@ -354,6 +477,11 @@ def verify_two_factor():
         flash("Two-factor authentication is not active on this account.", "error")
         return redirect(url_for("login"))
 
+    if user.get("is_active") is not None and not bool(user.get("is_active", 1)):
+        flask_session.clear()
+        flash("Your account has been deactivated. Please contact an administrator for assistance.", "error")
+        return redirect(url_for("login"))
+
     email = user.get("email", "")
     parts = email.split("@")
     if len(parts) == 2 and len(parts[0]) > 2:
@@ -364,6 +492,31 @@ def verify_two_factor():
         masked_email = email
 
     if request.method == "POST":
+        from utils.two_factor_policy import check_two_factor_rate_limit
+
+        allowed, retry_after = check_two_factor_rate_limit(
+            scope="login_2fa",
+            identifier=f"{_client_ip_for_2fa()}:{user['id']}",
+            max_attempts=5,
+            window_seconds=300,
+        )
+        if not allowed:
+            _log_2fa_security_event(
+                user["id"],
+                "Blocked excessive two-factor authentication attempts.",
+                status="Blocked",
+            )
+            flash(
+                "Too many two-factor verification attempts. Please wait a few minutes before trying again.",
+                "error",
+            )
+            resp = make_response(
+                render_template("login_two_factor.html", masked_email=masked_email),
+                429,
+            )
+            resp.headers["Retry-After"] = str(max(1, int(round(retry_after))))
+            return resp
+
         totp_code = (request.form.get("code") or "").strip()
         backup_code = (request.form.get("backup_code") or "").strip()
 
@@ -375,17 +528,13 @@ def verify_two_factor():
 
             if is_valid_rec:
                 logger.info("User %s signed in using an account recovery code (#406).", user["id"])
+                _log_2fa_security_event(
+                    user["id"],
+                    "Signed in using a one-time two-factor recovery code.",
+                    status="Warning",
+                )
                 next_page = flask_session.get("2fa_pending_next")
-                flask_session.clear()
-                now = time.time()
-                flask_session["user_id"] = user["id"]
-                flask_session["user_name"] = user["name"]
-                flask_session["last_activity"] = now
-                flask_session["login_time"] = now
-                auth_session = create_auth_session(user["id"], _session_client_label())
-                flask_session["auth_session_id"] = auth_session["id"]
-                flask_session["auth_session_token"] = auth_session["token"]
-                flask_session.permanent = True
+                _finalize_2fa_login_session(user)
 
                 flash(
                     f"Signed in using an emergency recovery code. This code has been consumed. {rec_msg}",
@@ -401,18 +550,14 @@ def verify_two_factor():
             if is_valid:
                 update_user_backup_codes(user["id"], remaining_hashes)
                 logger.info("User %s signed in using a backup recovery code.", user["id"])
+                _log_2fa_security_event(
+                    user["id"],
+                    "Signed in using a one-time two-factor recovery code.",
+                    status="Warning",
+                )
 
                 next_page = flask_session.get("2fa_pending_next")
-                flask_session.clear()
-                now = time.time()
-                flask_session["user_id"] = user["id"]
-                flask_session["user_name"] = user["name"]
-                flask_session["last_activity"] = now
-                flask_session["login_time"] = now
-                auth_session = create_auth_session(user["id"], _session_client_label())
-                flask_session["auth_session_id"] = auth_session["id"]
-                flask_session["auth_session_token"] = auth_session["token"]
-                flask_session.permanent = True
+                _finalize_2fa_login_session(user)
 
                 remaining_count = len(remaining_hashes)
                 flash(
@@ -424,6 +569,11 @@ def verify_two_factor():
                     return redirect(next_page)
                 return redirect(url_for("index"))
             else:
+                _log_2fa_security_event(
+                    user["id"],
+                    "Failed two-factor backup recovery code verification attempt.",
+                    status="Failed",
+                )
                 flash("Invalid or already used backup recovery code. Please check your saved codes.", "error")
                 return render_template("login_two_factor.html", masked_email=masked_email)
 
@@ -435,22 +585,20 @@ def verify_two_factor():
         secret = user.get("two_factor_secret", "")
         if verify_totp_code(secret, totp_code):
             next_page = flask_session.get("2fa_pending_next")
-            flask_session.clear()
-            now = time.time()
-            flask_session["user_id"] = user["id"]
-            flask_session["user_name"] = user["name"]
-            flask_session["last_activity"] = now
-            flask_session["login_time"] = now
-            auth_session = create_auth_session(user["id"], _session_client_label())
-            flask_session["auth_session_id"] = auth_session["id"]
-            flask_session["auth_session_token"] = auth_session["token"]
-            flask_session.permanent = True
-
-            flash("Two-factor authentication verified successfully. Welcome back!", "success")
-            if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-                return redirect(next_page)
-            return redirect(url_for("index"))
+            terms_redirect = _maybe_prompt_terms(user, next_page=next_page)
+            if terms_redirect is not None:
+                return terms_redirect
+            return _complete_user_login(
+                user,
+                next_page=next_page,
+                flash_msg="Two-factor authentication verified successfully. Welcome back!",
+            )
         else:
+            _log_2fa_security_event(
+                user["id"],
+                "Failed two-factor TOTP verification attempt.",
+                status="Failed",
+            )
             flash("Invalid verification code. Please check your authenticator app and try again.", "error")
             return render_template("login_two_factor.html", masked_email=masked_email)
 
@@ -493,6 +641,20 @@ def setup_two_factor():
         return redirect(url_for("two_factor_settings"))
 
     if request.method == "POST":
+        from utils.two_factor_policy import check_two_factor_rate_limit
+
+        allowed, retry_after = check_two_factor_rate_limit(
+            scope="setup_2fa",
+            identifier=f"{_client_ip_for_2fa()}:{user_id}",
+            max_attempts=10,
+            window_seconds=300,
+        )
+        if not allowed:
+            flash("Too many setup verification attempts. Please wait a moment and try again.", "error")
+            resp = make_response(redirect(url_for("setup_two_factor")), 429)
+            resp.headers["Retry-After"] = str(max(1, int(round(retry_after))))
+            return resp
+
         verification_code = (request.form.get("code") or "").strip()
         current_password = request.form.get("password") or ""
 
@@ -533,9 +695,11 @@ def setup_two_factor():
         # Hash emergency recovery codes and persist to database
         hashed_codes = [hash_backup_code(c) for c in raw_codes]
         enable_user_two_factor(user_id, secret, hashed_codes)
+        _log_2fa_security_event(user_id, "Two-factor authentication (TOTP) enabled.", status="Success")
 
         flask_session.pop("pending_2fa_secret", None)
         flask_session.pop("pending_2fa_raw_codes", None)
+        flask_session.pop("require_2fa_setup", None)
 
         flash("Two-factor authentication has been successfully enabled! Be sure you have saved your recovery codes.", "success")
         return redirect(url_for("two_factor_settings"))
@@ -573,6 +737,27 @@ def disable_two_factor():
         flash("Two-factor authentication is not currently enabled.", "info")
         return redirect(url_for("two_factor_settings"))
 
+    from utils.two_factor_policy import check_two_factor_rate_limit, is_admin_2fa_required
+
+    if user.get("role") == "admin" and is_admin_2fa_required():
+        flash(
+            "Administrator policy requires Two-Factor Authentication for admin accounts; it cannot be disabled while required.",
+            "warning",
+        )
+        return redirect(url_for("two_factor_settings"))
+
+    allowed, retry_after = check_two_factor_rate_limit(
+        scope="disable_2fa",
+        identifier=f"{_client_ip_for_2fa()}:{user_id}",
+        max_attempts=5,
+        window_seconds=300,
+    )
+    if not allowed:
+        flash("Too many verification attempts while trying to disable 2FA. Please wait before retrying.", "error")
+        resp = make_response(redirect(url_for("two_factor_settings")), 429)
+        resp.headers["Retry-After"] = str(max(1, int(round(retry_after))))
+        return resp
+
     password = request.form.get("password") or ""
     verification_code = (request.form.get("code") or "").strip()
 
@@ -583,10 +768,16 @@ def disable_two_factor():
         is_verified = True
 
     if not is_verified:
+        _log_2fa_security_event(
+            user_id,
+            "Failed attempt to disable two-factor authentication.",
+            status="Failed",
+        )
         flash("Verification failed. Please enter your correct account password or a valid 6-digit code to disable two-factor authentication.", "error")
         return redirect(url_for("two_factor_settings"))
 
     disable_user_two_factor(user_id)
+    _log_2fa_security_event(user_id, "Two-factor authentication disabled.", status="Warning")
     flash("Two-factor authentication has been disabled. Your account is now protected by password only.", "warning")
     return redirect(url_for("two_factor_settings"))
 
@@ -614,6 +805,7 @@ def regenerate_backup_codes():
     new_raw_codes = generate_backup_codes(8)
     new_hashed_codes = [hash_backup_code(c) for c in new_raw_codes]
     update_user_backup_codes(user_id, new_hashed_codes)
+    _log_2fa_security_event(user_id, "Regenerated emergency two-factor backup recovery codes.", status="Success")
 
     return render_template(
         "two_factor_recovery_codes.html",
@@ -786,6 +978,7 @@ def profile_view():
         department = request.form.get("department", "").strip()
         grad_year_raw = request.form.get("grad_year", "").strip()
         cgpa_raw = request.form.get("cgpa", "").strip()
+        backlogs_raw = request.form.get("backlogs", "").strip()
         target_role = request.form.get("target_role", "").strip()
         target_company = request.form.get("target_company", "").strip()
         skills_raw = request.form.get("skills", "").strip()
@@ -804,8 +997,20 @@ def profile_view():
 
         try:
             cgpa = float(cgpa_raw) if cgpa_raw else None
+            if cgpa is not None:
+                if cgpa < 0.0 or cgpa > 10.0:
+                    flash("CGPA must be between 0.0 and 10.0.", "error")
+                    return redirect("/profile")
         except ValueError:
             cgpa = None
+
+        try:
+            backlogs = int(backlogs_raw) if backlogs_raw else 0
+            if backlogs < 0:
+                flash("Active backlogs cannot be negative.", "error")
+                return redirect("/profile")
+        except ValueError:
+            backlogs = 0
 
         skills = [s.strip() for s in skills_raw.split(",") if s.strip()] if skills_raw else []
 
@@ -817,6 +1022,7 @@ def profile_view():
             department=department,
             grad_year=grad_year,
             cgpa=cgpa,
+            backlogs=backlogs,
             target_role=target_role,
             target_company=target_company,
             skills=skills,
@@ -843,14 +1049,35 @@ def profile_view():
         session_item["last_seen_display"] = _format_session_timestamp(session_item.get("last_seen_at"))
         sessions.append(session_item)
 
+    helped_students_count = get_contributor_helped_students_count(student_id)
+
+    from utils.skill_quiz_service import (
+        build_verified_skill_lookup,
+        get_verified_badge_for_skill,
+        get_verified_skills_for_student,
+    )
+
+    verified_skills = get_verified_skills_for_student(student_id)
+    verified_lookup = build_verified_skill_lookup(student_id)
+    claimed_skills_status = [
+        {
+            "name": s,
+            "verified": get_verified_badge_for_skill(s, verified_lookup),
+        }
+        for s in completion_info["profile"].get("skills", [])
+    ]
+
     return render_template(
         "profile.html",
         completion=completion_info,
         profile=completion_info["profile"],
         skills_csv=skills_csv,
+        verified_skills=verified_skills,
+        claimed_skills_status=claimed_skills_status,
         student_id=student_id,
         sessions=sessions,
-        current_session_id=current_session_id
+        current_session_id=current_session_id,
+        helped_students_count=helped_students_count,
     )
 
 
@@ -867,9 +1094,12 @@ def api_profile_completion():
         or "default_student"
     )
     data = calculate_profile_completion(student_id=student_id)
+    helped_students_count = get_contributor_helped_students_count(student_id)
+    data["helped_students_count"] = helped_students_count
     return jsonify({
         "status": "success",
-        "data": data
+        "data": data,
+        "helped_students_count": helped_students_count,
     }), 200
 
 
@@ -983,11 +1213,15 @@ def account_change_password():
         flash(msg, "error")
         return redirect(next_url)
 
-    if len(new_password) < 8:
-        msg = "New password must be at least 8 characters long."
+    valid, pwd_err = validate_password_security(
+        new_password,
+        email=user.get("email"),
+        name=user.get("name"),
+    )
+    if not valid:
         if is_json:
-            return jsonify({"status": "error", "success": False, "error": msg}), 400
-        flash(msg, "error")
+            return jsonify({"status": "error", "success": False, "error": pwd_err}), 400
+        flash(pwd_err, "error")
         return redirect(next_url)
 
     if new_password != confirm_password:
@@ -1247,11 +1481,14 @@ def reset_password(token):
             flash("Passwords do not match.", "error")
             return render_template("reset_password.html", token=token)
 
-        if len(new_password) < 8:
-            flash(
-                "Password must contain at least 8 characters.",
-                "error"
-            )
+        user = get_user_by_id(reset_record.get("user_id")) if reset_record else None
+        valid, pwd_err = validate_password_security(
+            new_password,
+            email=user.get("email") if user else None,
+            name=user.get("name") if user else None,
+        )
+        if not valid:
+            flash(pwd_err, "error")
             return render_template("reset_password.html", token=token)
 
         # Hash the new password before storing it
@@ -1279,39 +1516,153 @@ def reset_password(token):
     return render_template("reset_password.html", token=token)
 
 
+@auth_bp.route("/invite/accept/<token>", methods=["GET"])
+def accept_invite_view(token: str):
+    """Deep-link shortcut for student invitation acceptance (#690)."""
+    return redirect(url_for("register", invite_token=token))
+
+
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
+    invite_token = (
+        request.form.get("invite_token")
+        if request.method == "POST"
+        else request.args.get("invite_token")
+    )
+    invite_token = (invite_token or "").strip()
+    invited_info = None
+
+    if invite_token:
+        from utils.student_invitation_service import verify_invitation_token
+        token_check = verify_invitation_token(invite_token)
+        if not token_check.get("valid"):
+            flash(token_check.get("error", "Invalid or expired invitation link."), "error")
+        else:
+            invited_info = token_check.get("invitation")
+
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         college = request.form.get("college", "").strip()
 
+        # If registered via invite, re-verify token
+        if invite_token:
+            from utils.student_invitation_service import verify_invitation_token
+            token_check = verify_invitation_token(invite_token)
+            if not token_check.get("valid"):
+                flash(token_check.get("error", "This invitation link is no longer valid."), "error")
+                return render_template(
+                    "register.html",
+                    name=name,
+                    email=email,
+                    college=college,
+                    invite_token=invite_token,
+                )
+            invited_info = token_check.get("invitation")
+
         is_valid_captcha, captcha_error = verify_captcha(request, form_type="register", identifier=email)
         if not is_valid_captcha:
             flash(captcha_error, "error")
-            return render_template("register.html")
+            return render_template(
+                "register.html",
+                name=name,
+                email=email,
+                college=college,
+                invite_token=invite_token,
+                invited_info=invited_info,
+            )
 
         if not name or not email or not password:
             flash("All fields are required.", "error")
-            return render_template("register.html", name=name, email=email, college=college)
+            return render_template(
+                "register.html",
+                name=name,
+                email=email,
+                college=college,
+                invite_token=invite_token,
+                invited_info=invited_info,
+            )
 
         if not is_email_domain_allowed(email):
             flash(get_email_domain_error_message(), "error")
-            return render_template("register.html", name=name, email=email, college=college)
+            return render_template(
+                "register.html",
+                name=name,
+                email=email,
+                college=college,
+                invite_token=invite_token,
+                invited_info=invited_info,
+            )
 
-        if len(password) < 8:
-            flash("Password must be at least 8 characters long.", "error")
-            return render_template("register.html", name=name, email=email, college=college)
+        valid, pwd_err = validate_password_security(password, email=email, name=name)
+        if not valid:
+            flash(pwd_err, "error")
+            return render_template(
+                "register.html",
+                name=name,
+                email=email,
+                college=college,
+                invite_token=invite_token,
+                invited_info=invited_info,
+            )
+
+        from utils.terms_service import (
+            get_current_terms_version,
+            has_terms_acceptance_in_request,
+            record_terms_acceptance,
+        )
+
+        if not has_terms_acceptance_in_request(request):
+            flash("Please agree to the Terms of Service before creating an account.", "error")
+            return render_template(
+                "register.html",
+                name=name,
+                email=email,
+                college=college,
+                invite_token=invite_token,
+                invited_info=invited_info,
+            ), 400
 
         password_hash = generate_password_hash(password)
         user_id = str(uuid.uuid4())
+        terms_version = get_current_terms_version()
+        accepted_ts = datetime.now(timezone.utc).isoformat()
 
-        created = create_user(user_id, name, email, password_hash)
+        created = create_user(
+            user_id,
+            name,
+            email,
+            password_hash,
+            terms_version_accepted=terms_version,
+            terms_accepted_at=accepted_ts,
+        )
 
         if not created:
             flash("An account with this email already exists.", "error")
-            return render_template("register.html", name=name, email=email, college=college)
+            return render_template(
+                "register.html",
+                name=name,
+                email=email,
+                college=college,
+                invite_token=invite_token,
+                invited_info=invited_info,
+            )
+
+        record_terms_acceptance(
+            user_id=user_id,
+            terms_version=terms_version,
+            source="registration",
+        )
+
+        # Consume single-use invitation token (#690)
+        if invite_token and invited_info:
+            from utils.student_invitation_service import accept_invitation_token
+            accept_invitation_token(
+                invite_token,
+                registered_user_id=user_id,
+                ip_address=request.remote_addr,
+            )
 
         # Initialize student profile with optional college (#654)
         save_student_profile(
@@ -1320,6 +1671,18 @@ def register():
             email=email,
             college=college if college else None,
         )
+
+        # Enroll batch profile if specified on invitation (#690, #514)
+        if invited_info and (invited_info.get("branch") or invited_info.get("graduation_year")):
+            from utils.batch_analytics_service import BatchAnalyticsService
+            try:
+                BatchAnalyticsService.enroll_student_profile(
+                    user_id=user_id,
+                    graduation_year=int(invited_info.get("graduation_year") or 2026),
+                    department=invited_info.get("branch") or "Computer Science",
+                )
+            except Exception as batch_err:
+                logger.warning(f"Could not enroll batch profile from invitation: {batch_err}")
 
         # Initialize email preferences and verification token (#186, #206)
         update_email_notification_preferences(student_id=user_id, email=email, email_enabled=True)
@@ -1339,7 +1702,15 @@ def register():
         flash("Registration successful! A verification link has been sent to your email. Please verify your account before logging in.", "success")
         return redirect(url_for("login"))
 
-    return render_template("register.html")
+    initial_name = invited_info.get("name") if invited_info else ""
+    initial_email = invited_info.get("email") if invited_info else ""
+    return render_template(
+        "register.html",
+        name=initial_name,
+        email=initial_email,
+        invite_token=invite_token,
+        invited_info=invited_info,
+    )
 
 
 @auth_bp.route("/api/auth/password-strength", methods=["POST"])
@@ -1731,11 +2102,65 @@ def api_user_storage_quota():
 # EMAIL ADDRESS CHANGE WITH VERIFICATION ROUTES (#405)
 # =====================================================================
 
+def _dispatch_email_change_notifications(user: Optional[Dict[str, Any]], details: Dict[str, Any]) -> None:
+    """Send verification email to the new address and cancel-and-secure alert to the old address (#995)."""
+    raw_token = details.get("verification_token")
+    cancel_token = details.get("cancel_token")
+    old_email = details.get("old_email")
+    new_email = details.get("new_email")
+    new_email_masked = details.get("new_email_masked") or ""
+    if not raw_token or not new_email:
+        return
+
+    student_name = (user or {}).get("name") or "Student"
+    base_url = getattr(request, "host_url", "http://localhost:5000")
+    try:
+        email_service.send_email_change_verification_email(
+            recipient_email=new_email,
+            student_name=student_name,
+            verification_token=raw_token,
+            base_url=base_url,
+        )
+    except Exception as mail_err:
+        logger.warning("Failed to send verification email to new address: %s", mail_err)
+
+    if old_email and cancel_token:
+        try:
+            email_service.send_email_change_security_alert_email(
+                old_email=old_email,
+                student_name=student_name,
+                new_email_masked=new_email_masked,
+                cancel_token=cancel_token,
+                base_url=base_url,
+            )
+        except Exception as alert_err:
+            logger.warning("Failed to send security alert email to old address: %s", alert_err)
+
+
+def _record_email_change_security_event(user_id: Optional[str], description: str, status: str = "Success") -> None:
+    """Record email change security events without disrupting user flow."""
+    if not user_id:
+        return
+    try:
+        from utils.security_activity_service import record_security_event
+
+        record_security_event(
+            user_id=user_id,
+            event_type="EMAIL_CHANGE",
+            description=description,
+            ip_address=request.remote_addr,
+            user_agent=request.headers.get("User-Agent"),
+            status=status,
+        )
+    except Exception as exc:
+        logger.warning("Could not record email change security event: %s", exc)
+
+
 @auth_bp.route("/settings/email", methods=["GET", "POST"])
 def request_email_change_view():
     """
-    Renders and handles email address change requests for authenticated users (#405).
-    Sends a verification link to the new address. The old email remains active until confirmed.
+    Renders and handles email address change requests for authenticated users (#405, #995).
+    Sends a verification link to the new address and a security alert with cancel link to the old address.
     """
     user_id = flask_session.get("user_id")
     if not user_id:
@@ -1752,18 +2177,24 @@ def request_email_change_view():
         new_email = (request.form.get("new_email") or "").strip()
         confirm_password = (request.form.get("confirm_password") or "").strip()
 
-        # Check password authorization if user has password
+        # Require password authorization if user has password
         if user and user.get("password_hash"):
             if not confirm_password or not check_password_hash(user["password_hash"], confirm_password):
                 flash("Incorrect password. Please enter your current password to authorize this change.", "error")
                 pending = EmailChangeService.get_pending_request(user_id)
-                return render_template("change_email.html", current_email=current_email, pending_request=pending)
+                return render_template("change_email.html", current_email=current_email, pending_request=pending), 403
 
-        success, msg, raw_token = EmailChangeService.request_email_change(user_id, new_email)
-        if success:
-            flash(msg, "success")
+        if new_email and not is_email_domain_allowed(new_email):
+            flash(get_email_domain_error_message(), "error")
+            pending = EmailChangeService.get_pending_request(user_id)
+            return render_template("change_email.html", current_email=current_email, pending_request=pending), 400
+
+        details = EmailChangeService.request_email_change_with_details(user_id, new_email)
+        if details["success"]:
+            _dispatch_email_change_notifications(user, details)
+            flash(details["message"], "success")
         else:
-            flash(msg, "error")
+            flash(details["message"], "error")
 
         return redirect(url_for("auth.request_email_change_view"))
 
@@ -1780,6 +2211,7 @@ def cancel_email_change_request():
 
     from utils.email_change_service import EmailChangeService
     EmailChangeService.cancel_pending_request(user_id)
+    _record_email_change_security_event(user_id, "Pending email change request cancelled by user.", status="Warning")
     flash("Pending email change request cancelled.", "info")
     return redirect(url_for("auth.request_email_change_view"))
 
@@ -1787,53 +2219,97 @@ def cancel_email_change_request():
 @auth_bp.route("/verify-email-change/<token>", methods=["GET"])
 def verify_email_change_token(token):
     """
-    Validates email change token and updates user's email upon success (#405).
-    Shows clear messages for expired or already-used tokens.
+    Validates email change token, updates email atomically, and ends other active sessions (#405, #995).
     """
     from utils.email_change_service import EmailChangeService
-    result = EmailChangeService.verify_email_change(token)
+
+    current_session_id = flask_session.get("auth_session_id")
+    result = EmailChangeService.verify_email_change(
+        token, current_session_id=current_session_id
+    )
+    if result.get("success"):
+        _record_email_change_security_event(
+            result.get("user_id"),
+            f"Verified email change from {result.get('old_email')} to {result.get('new_email')}; ended other sessions.",
+            status="Success",
+        )
+
+    return render_template("verify_email_change.html", result=result)
+
+
+@auth_bp.route("/cancel-email-change/<token>", methods=["GET"])
+def cancel_email_change_by_token(token):
+    """
+    Secures account via the cancel link sent to the old address:
+    cancels/reverts email change and signs out all active sessions (#995).
+    """
+    from utils.email_change_service import EmailChangeService
+
+    result = EmailChangeService.cancel_and_secure_by_token(token)
+    if result.get("success"):
+        _record_email_change_security_event(
+            result.get("user_id"),
+            "Email change cancelled via old-address security alert; all sessions revoked.",
+            status="Warning",
+        )
+        flask_session.clear()
 
     return render_template("verify_email_change.html", result=result)
 
 
 @auth_bp.route("/api/user/email-change/request", methods=["POST"])
 def api_request_email_change():
-    """API endpoint to request an email change (#405)."""
+    """API endpoint to request an email change with password check and notifications (#405, #995)."""
     user_id = flask_session.get("user_id")
     if not user_id:
         return jsonify({"success": False, "error": "Authentication required"}), 401
 
     payload = request.get_json(silent=True) or request.form.to_dict()
-    new_email = payload.get("new_email")
-    confirm_password = payload.get("confirm_password")
+    new_email = (payload.get("new_email") or "").strip()
+    confirm_password = payload.get("confirm_password") or ""
 
     from db.users import get_user_by_id
     from utils.email_change_service import EmailChangeService
 
     user = get_user_by_id(user_id)
-    if user and user.get("password_hash") and confirm_password:
-        if not check_password_hash(user["password_hash"], confirm_password):
-            return jsonify({"success": False, "error": "Incorrect password"}), 403
+    if user and user.get("password_hash"):
+        if not confirm_password or not check_password_hash(user["password_hash"], confirm_password):
+            return jsonify({"success": False, "error": "Incorrect or missing current password"}), 403
 
-    success, msg, raw_token = EmailChangeService.request_email_change(user_id, new_email)
-    if not success:
-        return jsonify({"success": False, "error": msg}), 400
+    if new_email and not is_email_domain_allowed(new_email):
+        return jsonify({"success": False, "error": get_email_domain_error_message()}), 400
+
+    details = EmailChangeService.request_email_change_with_details(user_id, new_email)
+    if not details["success"]:
+        return jsonify({"success": False, "error": details["message"]}), 400
+
+    _dispatch_email_change_notifications(user, details)
 
     return jsonify({
         "success": True,
-        "message": msg,
-        "verification_token": raw_token
+        "message": details["message"],
+        "verification_token": details["verification_token"],
     }), 200
 
 
 @auth_bp.route("/api/user/email-change/verify", methods=["POST"])
 def api_verify_email_change():
-    """API endpoint to confirm and verify email change token (#405)."""
+    """API endpoint to confirm email change token and revoke other active sessions (#405, #995)."""
     payload = request.get_json(silent=True) or request.form.to_dict()
     token = payload.get("token")
 
     from utils.email_change_service import EmailChangeService
-    result = EmailChangeService.verify_email_change(token)
+
+    current_session_id = flask_session.get("auth_session_id")
+    result = EmailChangeService.verify_email_change(
+        token, current_session_id=current_session_id
+    )
+    if result.get("success"):
+        _record_email_change_security_event(
+            result.get("user_id"),
+            f"Verified email change from {result.get('old_email')} to {result.get('new_email')}; ended other sessions.",
+            status="Success",
+        )
     status_code = 200 if result["success"] else 400
 
     return jsonify(result), status_code

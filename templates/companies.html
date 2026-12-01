@@ -4,13 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Company Hiring Profiles & Search - AI Campus Placement Agent</title>
+  <title>Company Hiring Profiles & Search - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
 </head>
 <body class="bg-light">
 
@@ -18,7 +19,7 @@
   <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
     <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
       <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        <i class="fa-solid fa-graduation-cap"></i> AI Campus <span class="d-inline">Placement Agent</span>
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
@@ -122,7 +123,7 @@
           </div>
 
           <!-- Process / Round Query -->
-          <div class="col-md-8 col-sm-6">
+          <div class="col-md-5 col-sm-6">
             <label for="processInput" class="form-label small fw-semibold text-secondary">Hiring Process & Assessment Rounds</label>
             <div class="input-group">
               <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-solid fa-list-ol"></i></span>
@@ -137,12 +138,34 @@
             </div>
           </div>
 
+          <!-- Eligibility Filter Toggle (#844) -->
+          <div class="col-md-3 col-sm-6 d-flex flex-column justify-content-end">
+            <div class="form-check form-switch mb-2">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+                id="eligibleOnlySwitch"
+                name="eligible_only"
+                value="true"
+                {% if eligible_only %}checked{% endif %}
+                onchange="this.form.submit()"
+              >
+              <label class="form-check-label small fw-semibold text-dark" for="eligibleOnlySwitch">
+                <i class="fa-solid fa-user-check text-success me-1"></i> Only companies I am eligible for
+              </label>
+            </div>
+            <small class="text-muted" style="font-size: 0.72rem;">
+              Based on profile CGPA, backlogs & branch.
+            </small>
+          </div>
+
           <!-- Actions -->
           <div class="col-md-4 col-sm-6 d-flex align-items-end gap-2">
             <button type="submit" class="btn btn-primary rounded-3 flex-grow-1">
               <i class="fa-solid fa-filter me-1"></i> Apply Filters
             </button>
-            {% if search_query or tier_filter != 'All' or industry_filter != 'All' or tech_filter != 'All' or process_query %}
+            {% if search_query or tier_filter != 'All' or industry_filter != 'All' or tech_filter != 'All' or process_query or eligible_only %}
             <a href="/companies" class="btn btn-outline-secondary rounded-3" title="Reset all filters">
               <i class="fa-solid fa-rotate-left"></i> Reset
             </a>
@@ -152,9 +175,14 @@
       </form>
 
       <!-- Active Filter Badges -->
-      {% if search_query or tier_filter != 'All' or industry_filter != 'All' or tech_filter != 'All' or process_query %}
+      {% if search_query or tier_filter != 'All' or industry_filter != 'All' or tech_filter != 'All' or process_query or eligible_only %}
       <div class="d-flex flex-wrap align-items-center gap-2 pt-3 mt-3 border-top">
         <span class="small text-muted fw-semibold me-1">Active Filters:</span>
+        {% if eligible_only %}
+        <span class="badge bg-success-subtle text-success border border-success-subtle p-2 rounded-pill">
+          <i class="fa-solid fa-check-circle me-1"></i> Eligible Drives Only
+        </span>
+        {% endif %}
         {% if search_query %}
         <span class="badge bg-light text-dark border p-2 rounded-pill">
           Query: "{{ search_query }}"
@@ -234,7 +262,49 @@
               <i class="fa-solid fa-indian-rupee-sign me-1"></i> {{ company.typical_ctc_range }}
             </span>
             {% endif %}
+            <!-- Eligibility Status Badge (#844) -->
+            {% if company.eligibility %}
+              {% if company.eligibility.status == 'eligible' %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill" title="{{ company.eligibility.reason }}">
+                <i class="fa-solid fa-circle-check me-1"></i> Eligible
+              </span>
+              {% elif company.eligibility.status == 'not_eligible' or company.eligibility.status == 'not eligible' %}
+              <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill" title="{{ company.eligibility.reason }}">
+                <i class="fa-solid fa-circle-xmark me-1"></i> Not Eligible
+              </span>
+              {% else %}
+              <span class="badge bg-secondary-subtle text-secondary border rounded-pill" title="{{ company.eligibility.reason }}">
+                <i class="fa-solid fa-circle-question me-1"></i> Unknown Eligibility
+              </span>
+              {% endif %}
+            {% endif %}
           </div>
+
+          <!-- Eligibility criteria & explanation notice (#844) -->
+          {% if company.eligibility %}
+          <div class="mb-3 p-2.5 rounded-3 bg-light border border-light-subtle small">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-semibold text-secondary" style="font-size: 0.76rem;">
+                <i class="fa-solid fa-shield-halved me-1 text-primary"></i> Drive Eligibility:
+              </span>
+              {% if company.eligibility.status == 'eligible' %}
+              <span class="text-success fw-bold" style="font-size: 0.72rem;">Meets Criteria</span>
+              {% elif company.eligibility.status in ('not_eligible', 'not eligible') %}
+              <span class="text-danger fw-bold text-truncate" style="font-size: 0.72rem; max-width: 140px;" title="{{ company.eligibility.reason }}">{{ company.eligibility.reason }}</span>
+              {% else %}
+              <span class="text-muted" style="font-size: 0.72rem;">Criteria Unconfirmed</span>
+              {% endif %}
+            </div>
+            <div class="text-muted" style="font-size: 0.72rem; line-height: 1.3;">
+              {% if company.min_cgpa or company.eligibility.min_cgpa %}Min CGPA: <b>{{ company.min_cgpa or company.eligibility.min_cgpa }}</b> | {% endif %}
+              {% if company.max_backlogs is not none or company.eligibility.max_backlogs is not none %}Max Backlogs: <b>{{ company.max_backlogs if company.max_backlogs is not none else company.eligibility.max_backlogs }}</b> | {% endif %}
+              Branches: <b>{{ (company.branches or company.eligibility.branches or ['All']) | join(', ') }}</b>
+            </div>
+            <div class="text-secondary mt-1 fst-italic" style="font-size: 0.68rem;">
+              * {{ company.eligibility.drive_disclaimer or "Criteria vary by drive." }}
+            </div>
+          </div>
+          {% endif %}
 
           <!-- Overview -->
           <p class="text-secondary small mb-3 flex-grow-1" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
@@ -274,7 +344,7 @@
           {% endif %}
 
           <!-- Card Actions Footer -->
-          <div class="d-flex gap-2 pt-3 border-top mt-auto">
+          <div class="d-flex gap-2 pt-3 border-top mt-auto align-items-center">
             <button
               type="button"
               class="btn btn-outline-primary btn-sm rounded-3 flex-grow-1"
@@ -282,6 +352,18 @@
               data-bs-target="#companyModal{{ loop.index }}"
             >
               <i class="fa-solid fa-circle-info me-1"></i> View Profile
+            </button>
+            <!-- Follow / Unfollow Watchlist Button (#916) -->
+            <button
+              type="button"
+              class="btn btn-sm rounded-3 follow-company-btn {% if company.is_followed %}btn-success{% else %}btn-outline-secondary{% endif %}"
+              data-company-id="{{ company.id or company.company_name }}"
+              data-company-name="{{ company.company_name }}"
+              data-followed="{{ 'true' if company.is_followed else 'false' }}"
+              title="{{ 'Unfollow company' if company.is_followed else 'Follow company to receive update alerts' }}"
+            >
+              <i class="fa-{% if company.is_followed %}solid{% else %}regular{% endif %} fa-bookmark"></i>
+              <span class="d-none d-sm-inline ms-1">{{ 'Following' if company.is_followed else 'Follow' }}</span>
             </button>
             <a
               href="/company/{{ company.company_name }}/cheat-sheet"
@@ -299,7 +381,7 @@
             </a>
             {% if company.careers_url or company.website_url %}
             <a
-              href="{{ company.careers_url or company.website_url }}"
+              href="{{ (company.careers_url or company.website_url)|safe_url }}"
               target="_blank"
               rel="noopener noreferrer"
               class="btn btn-outline-secondary btn-sm rounded-3"
@@ -393,6 +475,50 @@
                 </div>
                 {% endif %}
 
+                <!-- Frequently Asked Interview Questions (#694) -->
+                {% if company.frequently_asked_questions and company.frequently_asked_questions|length > 0 %}
+                <div class="mb-4">
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <h6 class="fw-bold mb-0 text-dark">
+                      <i class="fa-solid fa-clipboard-question text-primary me-2"></i>Frequently Asked Interview Questions
+                    </h6>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1 small">
+                      Top {{ company.frequently_asked_questions|length }}
+                    </span>
+                  </div>
+                  <p class="small text-muted mb-2">
+                    Extracted from approved candidate interview experiences for {{ company.company_name }}.
+                  </p>
+                  <div class="list-group list-group-flush border rounded-3 overflow-hidden">
+                    {% for faq in company.frequently_asked_questions %}
+                    <div class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 p-3 bg-white">
+                      <div class="d-flex align-items-start gap-2">
+                        <span class="badge bg-light text-dark border rounded-circle d-flex align-items-center justify-content-center" style="width: 24px; height: 24px; font-size: 0.75rem;">
+                          {{ loop.index }}
+                        </span>
+                        <div>
+                          <span class="fw-semibold text-dark d-block">{{ faq.question }}</span>
+                          <div class="d-flex align-items-center gap-2 mt-1">
+                            <span class="badge bg-info-subtle text-info border rounded-pill small py-0.5 px-2">
+                              {{ faq.round }}
+                            </span>
+                            <span class="text-muted small">
+                              <i class="fa-solid fa-users me-1 text-secondary"></i>Asked in {{ faq.count }} {% if faq.count == 1 %}experience{% else %}experiences{% endif %}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="ms-auto mt-2 mt-sm-0">
+                        <a href="{{ faq.practice_url }}" class="btn btn-outline-primary btn-sm rounded-pill px-3 text-nowrap">
+                          <i class="fa-solid fa-play me-1"></i> Practice
+                        </a>
+                      </div>
+                    </div>
+                    {% endfor %}
+                  </div>
+                </div>
+                {% endif %}
+
                 <!-- Verification Source & Season Status -->
                 {% if company.enriched %}
                 <div class="p-3 border rounded-3 bg-light mb-2">
@@ -411,6 +537,9 @@
               </div>
 
               <div class="modal-footer border-top p-3 bg-light">
+                <a href="/interview-experiences?company={{ company.company_name }}" class="btn btn-outline-primary rounded-3">
+                  <i class="fa-solid fa-comments me-1"></i> Interview Experiences
+                </a>
                 <a href="/company/{{ company.company_name }}/cheat-sheet" class="btn btn-success rounded-3">
                   <i class="fa-solid fa-file-pdf me-1"></i> Download Cheat Sheet
                 </a>
@@ -421,7 +550,7 @@
                   <i class="fa-solid fa-pen-to-square me-1"></i> Suggest Update
                 </a>
                 {% if company.careers_url or company.website_url %}
-                <a href="{{ company.careers_url or company.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary rounded-3">
+                <a href="{{ (company.careers_url or company.website_url)|safe_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary rounded-3">
                   <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Official Careers
                 </a>
                 {% endif %}
@@ -468,5 +597,42 @@
 
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.follow-company-btn').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const compId = btn.getAttribute('data-company-id');
+        const compName = btn.getAttribute('data-company-name');
+        const isFollowed = btn.getAttribute('data-followed') === 'true';
+
+        const endpoint = isFollowed
+          ? `/api/companies/${encodeURIComponent(compId)}/unfollow`
+          : `/api/companies/${encodeURIComponent(compId)}/follow`;
+
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ company_name: compName })
+          });
+          const data = await res.json();
+          if (res.ok && (data.status === 'success' || data.status === 'already_following')) {
+            const nextFollowed = !isFollowed;
+            btn.setAttribute('data-followed', nextFollowed ? 'true' : 'false');
+            btn.className = `btn btn-sm rounded-3 follow-company-btn ${nextFollowed ? 'btn-success' : 'btn-outline-secondary'}`;
+            btn.innerHTML = `<i class="fa-${nextFollowed ? 'solid' : 'regular'} fa-bookmark"></i> <span class="d-none d-sm-inline ms-1">${nextFollowed ? 'Following' : 'Follow'}</span>`;
+            btn.title = nextFollowed ? 'Unfollow company' : 'Follow company to receive update alerts';
+          } else {
+            alert(data.message || 'Action failed.');
+          }
+        } catch (err) {
+          alert('Failed to connect to server.');
+        }
+      });
+    });
+  });
+  </script>
 </body>
 </html>

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campus Urgent Announcements | Admin Portal</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <!-- FontAwesome Icons -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <!-- Custom CSS -->
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+
+  <!-- Top Navigation Bar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fs-5 fw-bold text-white text-truncate" href="/admin/announcements">
+        <i class="fa-solid fa-bullhorn text-warning me-2"></i>Admin &bull; Urgent Announcements
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/admin/feature-flags" class="btn btn-outline-info btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-flag me-1"></i> Feature Flags
+        </a>
+        <a href="/admin/invitations" class="btn btn-outline-light btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-envelope-open-text me-1"></i> Invitations
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 text-white">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <div class="container py-4 my-2">
+    <!-- Header Summary -->
+    <div class="row align-items-center mb-4 g-3">
+      <div class="col-md-8">
+        <h1 class="h3 fw-bold mb-1"><i class="fa-solid fa-bullhorn text-primary me-2"></i>Urgent News &amp; Announcements</h1>
+        <p class="text-muted mb-0">Broadcast critical notifications, drive alerts, and maintenance windows to all students with time-window scheduling and dismissal tracking.</p>
+      </div>
+      <div class="col-md-4 text-md-end">
+        <span class="badge bg-primary px-3 py-2 fs-6 rounded-pill">Total: {{ total_count }}</span>
+        <span class="badge bg-success px-3 py-2 fs-6 rounded-pill ms-1">Active: {{ active_count }}</span>
+      </div>
+    </div>
+
+    <!-- Alert Message Area -->
+    <div id="statusAlert" class="alert d-none" role="alert"></div>
+
+    <div class="row g-4">
+      <!-- Create Announcement Form -->
+      <div class="col-lg-5">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-header bg-white py-3 border-bottom">
+            <h5 class="card-title fw-bold mb-0"><i class="fa-solid fa-plus-circle text-success me-2"></i>Create New Announcement</h5>
+          </div>
+          <div class="card-body">
+            <form id="createAnnouncementForm">
+              <div class="mb-3">
+                <label for="announcementText" class="form-label fw-semibold">Announcement Message <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="announcementText" name="text" rows="3" maxlength="500" required placeholder="e.g. Google placement drive tomorrow at 10 AM in Auditorium 2. Bring printed resume."></textarea>
+                <div class="form-text d-flex justify-content-between">
+                  <span>HTML characters are automatically escaped for security.</span>
+                  <span id="charCount">0/500</span>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Severity <span class="text-danger">*</span></label>
+                <div class="d-flex gap-3">
+                  <div class="form-check">
+                    <input class="form-check-input" type="radio" name="severity" id="severityInfo" value="info" checked>
+                    <label class="form-check-label text-info fw-semibold" for="severityInfo">
+                      <i class="fa-solid fa-circle-info me-1"></i> Info (Standard)
+                    </label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="radio" name="severity" id="severityWarning" value="warning">
+                    <label class="form-check-label text-warning fw-semibold" for="severityWarning">
+                      <i class="fa-solid fa-triangle-exclamation me-1"></i> Warning (Urgent)
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row g-2 mb-3">
+                <div class="col-sm-6">
+                  <label for="startTime" class="form-label fw-semibold">Start Time <span class="text-danger">*</span></label>
+                  <input type="datetime-local" class="form-control" id="startTime" name="start_time" required>
+                </div>
+                <div class="col-sm-6">
+                  <label for="endTime" class="form-label fw-semibold">End Time <span class="text-danger">*</span></label>
+                  <input type="datetime-local" class="form-control" id="endTime" name="end_time" required>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label for="linkUrl" class="form-label fw-semibold">Optional Action Link URL</label>
+                <input type="text" class="form-control" id="linkUrl" name="link_url" maxlength="500" placeholder="e.g. /companies or https://campus.edu/drive">
+                <div class="form-text">Must start with http://, https://, or /</div>
+              </div>
+
+              <div class="mb-3">
+                <label for="linkLabel" class="form-label fw-semibold">Link Label (Optional)</label>
+                <input type="text" class="form-control" id="linkLabel" name="link_label" maxlength="100" placeholder="e.g. View Drive Details">
+              </div>
+
+              <div class="form-check form-switch mb-4">
+                <input class="form-check-input" type="checkbox" id="isActive" name="is_active" checked>
+                <label class="form-check-label fw-semibold" for="isActive">Enable Immediately</label>
+              </div>
+
+              <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold" id="submitBtn">
+                <i class="fa-solid fa-paper-plane me-1"></i> Schedule &amp; Publish Announcement
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Announcements List -->
+      <div class="col-lg-7">
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="card-title fw-bold mb-0"><i class="fa-solid fa-list me-2"></i>All Announcements</h5>
+            <button class="btn btn-sm btn-outline-secondary" onclick="window.location.reload()"><i class="fa-solid fa-rotate me-1"></i> Refresh</button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Severity</th>
+                    <th>Message &amp; Link</th>
+                    <th>Time Window (UTC)</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="announcementsTableBody">
+                  {% if announcements %}
+                    {% for a in announcements %}
+                    <tr id="row-{{ a.id }}">
+                      <td>
+                        <span class="badge rounded-pill bg-{{ 'warning text-dark' if a.severity == 'warning' else 'info text-dark' }}">
+                          <i class="fa-solid {{ 'fa-triangle-exclamation' if a.severity == 'warning' else 'fa-circle-info' }} me-1"></i>
+                          {{ a.severity | capitalize }}
+                        </span>
+                      </td>
+                      <td>
+                        <div class="fw-semibold text-break">{{ a.text }}</div>
+                        {% if a.link_url %}
+                          <small><a href="{{ a.link_url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-underline">{{ a.link_label or a.link_url }}</a></small>
+                        {% endif %}
+                      </td>
+                      <td class="small text-muted text-nowrap">
+                        <div><i class="fa-solid fa-play fa-2xs me-1 text-success"></i>{{ a.start_time }}</div>
+                        <div><i class="fa-solid fa-stop fa-2xs me-1 text-danger"></i>{{ a.end_time }}</div>
+                      </td>
+                      <td>
+                        <span class="badge {{ 'bg-success' if a.is_active else 'bg-secondary' }}">
+                          {{ 'Active' if a.is_active else 'Inactive' }}
+                        </span>
+                      </td>
+                      <td class="text-end text-nowrap">
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteAnnouncement('{{ a.id }}')" title="Delete announcement">
+                          <i class="fa-solid fa-trash"></i>
+                        </button>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr>
+                      <td colspan="5" class="text-center py-4 text-muted">
+                        <i class="fa-solid fa-bell-slash fa-2x mb-2 d-block opacity-50"></i>
+                        No announcements created yet.
+                      </td>
+                    </tr>
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audit Trail -->
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white py-3 border-bottom">
+            <h6 class="card-title fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left me-2"></i>Admin Audit Log</h6>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+              <table class="table table-sm table-striped align-middle mb-0 small">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Admin</th>
+                    <th>Action</th>
+                    <th>Target ID</th>
+                    <th>IP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% if audit_logs %}
+                    {% for log in audit_logs %}
+                    <tr>
+                      <td class="text-nowrap text-muted">{{ log.created_at }}</td>
+                      <td><span class="badge bg-light text-dark border">{{ log.admin_id }}</span></td>
+                      <td>
+                        <span class="badge {{ 'bg-success' if log.action == 'create' else ('bg-danger' if log.action == 'delete' else 'bg-secondary') }}">
+                          {{ log.action }}
+                        </span>
+                      </td>
+                      <td class="font-monospace text-truncate" style="max-width: 140px;" title="{{ log.announcement_id }}">{{ log.announcement_id }}</td>
+                      <td class="text-muted">{{ log.ip_address or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr>
+                      <td colspan="5" class="text-center py-3 text-muted">No audit log entries recorded.</td>
+                    </tr>
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script>
+    // Character counter
+    const textarea = document.getElementById('announcementText');
+    const charCount = document.getElementById('charCount');
+    textarea.addEventListener('input', () => {
+      charCount.textContent = `${textarea.value.length}/500`;
+    });
+
+    // Default start_time to now and end_time to +24 hours
+    const now = new Date();
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const toLocalISO = (d) => {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    document.getElementById('startTime').value = toLocalISO(now);
+    document.getElementById('endTime').value = toLocalISO(tomorrow);
+
+    function showAlert(msg, isSuccess = true) {
+      const el = document.getElementById('statusAlert');
+      el.className = `alert alert-${isSuccess ? 'success' : 'danger'} alert-dismissible fade show`;
+      el.innerHTML = `${msg} <button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+      el.classList.remove('d-none');
+    }
+
+    // Submit form handler
+    document.getElementById('createAnnouncementForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const data = {
+        text: form.text.value.trim(),
+        severity: form.severity.value,
+        start_time: form.start_time.value,
+        end_time: form.end_time.value,
+        link_url: form.link_url.value.trim() || null,
+        link_label: form.link_label.value.trim() || null,
+        is_active: form.is_active.checked
+      };
+
+      try {
+        const res = await fetch('/api/admin/announcements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          showAlert('Announcement scheduled and published successfully!');
+          setTimeout(() => window.location.reload(), 1200);
+        } else {
+          showAlert(json.error || 'Failed to create announcement.', false);
+        }
+      } catch (err) {
+        showAlert('Network or server error creating announcement.', false);
+      }
+    });
+
+    async function deleteAnnouncement(id) {
+      if (!confirm('Are you sure you want to permanently delete this announcement?')) return;
+      try {
+        const res = await fetch(`/api/admin/announcements/${id}`, {
+          method: 'DELETE'
+        });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          showAlert('Announcement deleted.');
+          const row = document.getElementById(`row-${id}`);
+          if (row) row.remove();
+        } else {
+          showAlert(json.error || 'Failed to delete announcement.', false);
+        }
+      } catch (err) {
+        showAlert('Network or server error deleting announcement.', false);
+      }
+    }
+  </script>
+</body>
+</html>
