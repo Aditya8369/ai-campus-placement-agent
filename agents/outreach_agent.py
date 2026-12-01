@@ -91,6 +91,14 @@ class OutreachGeneratorAgent:
         # Detect role title if omitted
         inferred_role = self._infer_role_title(role_title, job_description)
 
+        resume_text = (
+            analysis_record.get("resume_text")
+            or results.get("extracted_resume_text")
+            or results.get("resume_text")
+            or resume_summary
+            or ""
+        )
+
         # Attempt LLM generation
         try:
             company_details_str = ""
@@ -134,15 +142,19 @@ class OutreachGeneratorAgent:
                 matched_skills=matched_skills
             )
             if validated:
-                validated["prompt_version"] = rendered_outreach.version
-                validated["prompt_template"] = rendered_outreach.name
-                return redact_sensitive_information(validated)
+                sanitized = redact_sensitive_information(validated)
+                return self._attach_cover_letter_grounding(
+                    sanitized,
+                    resume_text=resume_text,
+                    job_description=job_description,
+                    company_name=company_name,
+                )
 
         except Exception as e:
             logger.warning(f"LLM outreach generation failed or offline ({e}). Using heuristic generator.")
 
         # Fallback to deterministic heuristic generation
-        return self._generate_heuristic_outreach(
+        fallback_outreach = self._generate_heuristic_outreach(
             company_name=company_name,
             role_title=inferred_role,
             tone=norm_tone,
@@ -150,6 +162,12 @@ class OutreachGeneratorAgent:
             strengths=strengths,
             resume_summary=resume_summary,
             ats_score=ats_score
+        )
+        return self._attach_cover_letter_grounding(
+            fallback_outreach,
+            resume_text=resume_text,
+            job_description=job_description,
+            company_name=company_name,
         )
 
     def _infer_role_title(self, user_role: str, jd: str) -> str:
@@ -614,15 +632,53 @@ class OutreachGeneratorAgent:
             resume_facts=resume_facts
         )
         if ai_res:
-            return ai_res
+            return self._attach_cover_letter_grounding(
+                ai_res,
+                resume_text=clean_resume,
+                job_description=clean_jd,
+                company_name=company_name or "",
+            )
 
         # 2. Fall back to deterministic heuristic letter
-        return self._generate_heuristic_cover_letter(
+        heuristic_res = self._generate_heuristic_cover_letter(
             resume_facts=resume_facts,
             job_description=clean_jd,
             company_name=company_name or "",
             tone=tone
         )
+        return self._attach_cover_letter_grounding(
+            heuristic_res,
+            resume_text=clean_resume,
+            job_description=clean_jd,
+            company_name=company_name or "",
+        )
+
+    @staticmethod
+    def _attach_cover_letter_grounding(
+        result: Dict[str, Any],
+        resume_text: str,
+        job_description: str = "",
+        company_name: str = "",
+    ) -> Dict[str, Any]:
+        """Post-processes generated cover letter with deterministic grounding check (#982)."""
+        if not isinstance(result, dict):
+            return result
+        cover_text = result.get("cover_letter", "")
+        if not cover_text:
+            return result
+        try:
+            from utils.grounding_checker import check_cover_letter_grounding
+            grounding = check_cover_letter_grounding(
+                cover_letter_text=cover_text,
+                resume_text=resume_text,
+                job_description=job_description,
+                target_company=company_name,
+            )
+            result["cover_letter"] = grounding["text"]
+            result["grounding_check"] = grounding
+        except Exception as err:
+            logger.debug(f"Cover letter grounding check failed softly: {err}")
+        return result
 
     def _extract_resume_facts(self, resume_text: str) -> Dict[str, Any]:
         """

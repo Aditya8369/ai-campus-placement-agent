@@ -241,8 +241,12 @@ class BulletOptimizerAgent:
                         fid = rw.get("flavor_id", ["metric", "technical", "leadership"][idx % 3])
                         meta = flavor_metadata.get(fid, {"icon": "fa-wand-magic-sparkles", "badge_class": "info", "tag": "Optimized"})
                         boost = int(rw.get("impact_score_boost", 20))
+                        rewritten_text = rw.get("rewritten_bullet", "")
+                        grounding = self._apply_bullet_grounding(rewritten_text, clean_bullet)
                         enriched_rewrites.append({
                             **rw,
+                            "rewritten_bullet": grounding["text"],
+                            "grounding_check": grounding,
                             "flavor_id": fid,
                             "icon": meta["icon"],
                             "badge_class": meta["badge_class"],
@@ -257,8 +261,7 @@ class BulletOptimizerAgent:
                         "company_name": company_name,
                         "role_target": role_target,
                         "rewrites": enriched_rewrites,
-                        "prompt_version": rendered.version,
-                        "prompt_template": rendered.name,
+                        "has_ungrounded_claims": any(not r["grounding_check"]["is_grounded"] for r in enriched_rewrites),
                     }
             except Exception as e:
                 logger.warning(f"BulletOptimizerAgent: Gemini call failed ({e}). Using algorithmic fallback.")
@@ -270,6 +273,10 @@ class BulletOptimizerAgent:
             role_target=role_target,
             original_score=original_score
         )
+        for rw in fallback_rewrites:
+            grounding = self._apply_bullet_grounding(rw.get("rewritten_bullet", ""), clean_bullet)
+            rw["rewritten_bullet"] = grounding["text"]
+            rw["grounding_check"] = grounding
 
         return {
             "success": True,
@@ -277,6 +284,13 @@ class BulletOptimizerAgent:
             "original_score": original_score,
             "company_name": company_name,
             "role_target": role_target,
-            "rewrites": fallback_rewrites
+            "rewrites": fallback_rewrites,
+            "has_ungrounded_claims": any(not r["grounding_check"]["is_grounded"] for r in fallback_rewrites),
         }
+
+    @staticmethod
+    def _apply_bullet_grounding(rewritten_text: str, resume_input: str) -> Dict[str, Any]:
+        """Runs deterministic grounding check against candidate bullet text (#982)."""
+        from utils.grounding_checker import check_bullet_grounding
+        return check_bullet_grounding(bullet_text=rewritten_text, resume_text=resume_input)
 
