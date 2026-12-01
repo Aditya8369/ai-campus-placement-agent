@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}{{ sheet.topic }} Formula Sheet - AI Campus Placement{% endblock %}
+
+{% block content %}
+<style>
+  .formula-sheet-surface {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 0.75rem;
+    padding: 2rem;
+  }
+  .formula-section-heading {
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0.45rem 0.75rem;
+    border-left: 4px solid #0d6efd;
+    background-color: #f8f9fa;
+    border-radius: 0.25rem;
+  }
+  .formula-section-heading:first-child {
+    margin-top: 0;
+  }
+  .formula-section-example {
+    border-left-color: #198754;
+    background-color: #f2faf5;
+  }
+  .formula-section-trap {
+    border-left-color: #dc3545;
+    background-color: #fdf3f4;
+  }
+  .formula-list,
+  .formula-steps {
+    padding-left: 1.35rem;
+    margin-bottom: 1rem;
+  }
+  .formula-list li,
+  .formula-steps li {
+    margin-bottom: 0.45rem;
+    line-height: 1.55;
+  }
+  .formula-sheet-surface code {
+    background-color: #f1f3f5;
+    color: #b02a37;
+    padding: 0.12rem 0.35rem;
+    border-radius: 0.25rem;
+    font-size: 0.92em;
+  }
+  @media print {
+    @page {
+      margin: 1.3cm;
+      size: auto;
+    }
+    .no-print,
+    .d-print-none {
+      display: none !important;
+    }
+    .formula-sheet-surface {
+      border: none !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+    }
+    .formula-section-heading {
+      break-after: avoid;
+      page-break-after: avoid;
+      border-left: 4px solid #000000 !important;
+      background-color: #f2f2f2 !important;
+      color: #000000 !important;
+    }
+    .formula-list li,
+    .formula-steps li,
+    .formula-paragraph {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .formula-sheet-surface code {
+      border: 1px solid #adb5bd !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+  }
+</style>
+
+<div class="container py-4">
+  <!-- Non-print action toolbar -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-3 border-bottom d-print-none no-print">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a href="/aptitude/formulas" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> All Formula Sheets
+      </a>
+      <a href="/aptitude?category={{ sheet.category|urlencode }}&topic={{ sheet.topic|urlencode }}" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-stopwatch me-1"></i> Practice {{ sheet.topic }}
+      </a>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="btnPrintFormulaSheet" onclick="window.print()">
+      <i class="fa-solid fa-print me-1"></i> Print / Save as PDF
+    </button>
+  </div>
+
+  <!-- Printable Formula Sheet -->
+  <article class="formula-sheet-surface shadow-sm" id="printableFormulaSheet">
+    <header class="pb-3 mb-3 border-bottom">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+          {{ sheet.category_label }}
+        </span>
+        <span class="text-muted small">AI Campus Placement &bull; Printable Shortcut Reference</span>
+      </div>
+      <h1 class="h3 fw-bold text-dark mb-0">{{ sheet.title }}</h1>
+    </header>
+
+    <div class="formula-sheet-body">
+      {{ sheet.html_content|safe }}
+    </div>
+  </article>
+
+  <!-- Related Sheets in Same Category (hidden in print) -->
+  {% if related_sheets %}
+  <section class="mt-4 d-print-none no-print">
+    <h5 class="fw-bold text-dark mb-3">More {{ sheet.category_label }} Formula Sheets</h5>
+    <div class="d-flex flex-wrap gap-2">
+      {% for rel in related_sheets %}
+      <a href="{{ rel.url }}" class="btn btn-sm btn-outline-secondary rounded-pill">
+        <i class="fa-solid fa-file-lines me-1"></i>{{ rel.topic }}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
