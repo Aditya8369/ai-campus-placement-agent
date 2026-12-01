@@ -194,6 +194,50 @@ document.addEventListener("DOMContentLoaded", () => {
     return `<pre class="mb-0 small">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
   }
 
+  document.addEventListener("DOMContentLoaded", () => {
+    const regenBtn = document.getElementById("btnRegenerateAnalysis");
+    if (!regenBtn) return;
+
+    regenBtn.addEventListener("click", async () => {
+      const analysisId = regenBtn.dataset.analysisId;
+      if (!analysisId) return;
+
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+      regenBtn.disabled = true;
+      const originalLabel = regenBtn.textContent;
+      regenBtn.textContent = "Regenerating...";
+
+      try {
+        const response = await fetch(
+          `/api/analysis/${encodeURIComponent(analysisId)}/regenerate`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
+            },
+            body: JSON.stringify({ bypass_cache: true }),
+          }
+        );
+
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          alert(data.message || "Failed to regenerate analysis.");
+          regenBtn.disabled = false;
+          regenBtn.textContent = originalLabel;
+          return;
+        }
+
+        window.location.reload();
+      } catch (err) {
+        alert("Network error while regenerating analysis. Please try again.");
+        regenBtn.disabled = false;
+        regenBtn.textContent = originalLabel;
+      }
+    });
+  });
   document.addEventListener("click", async (event) => {
     const btn = event.target.closest(".retry-section-btn");
     if (!btn) return;
@@ -1263,7 +1307,7 @@ function initCompanyExplorer() {
                 if (titleEl) titleEl.textContent = `${company} Eligibility: ${el.overall_status}`;
                 if (badgeEl) {
                   badgeEl.textContent = el.overall_status;
-                  badgeEl.className = "badge rounded-pill px-3 py-1 " + 
+                  badgeEl.className = "badge rounded-pill px-3 py-1 " +
                     (el.overall_status === "Eligible" ? "bg-success" : (el.overall_status === "Not Eligible" ? "bg-danger" : "bg-warning text-dark"));
                 }
                 if (listEl) {
@@ -4815,7 +4859,7 @@ function initProgressTracker() {
               boxWidth: 12,
               font: { size: 12, family: "'Outfit', sans-serif", weight: "500" },
               color: tokens.textColor,
-              generateLabels: function(chart) {
+              generateLabels: function (chart) {
                 const markers = ["●", "◆", "▲"];
                 return chart.data.datasets.map((ds, i) => ({
                   text: `${markers[i] || "■"} ${ds.label}`,
