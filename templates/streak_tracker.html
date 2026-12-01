@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Placement Readiness Weekly Digest & Streak Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <style>
+        .heatmap-grid {
+            display: grid;
+            grid-template-columns: repeat(14, minmax(18px, 1fr));
+            gap: 6px;
+        }
+
+        .heatmap-cell {
+            aspect-ratio: 1 / 1;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+        }
+
+        .heatmap-level-0 {
+            background-color: #ebedf0;
+        }
+
+        .heatmap-level-1 {
+            background-color: #9be9a8;
+        }
+
+        .heatmap-level-2 {
+            background-color: #40c463;
+        }
+
+        .heatmap-level-3 {
+            background-color: #30a14e;
+        }
+
+        .heatmap-level-4 {
+            background-color: #216e39;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/streak-tracker" class="btn btn-primary btn-sm">Streak & Weekly Digest</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Placement Readiness Weekly Digest & Streak Tracker</h1>
+                <p class="text-muted mb-0">
+                    Combines your daily check-ins with read-only activity timestamps across mock interviews, GD
+                    sessions, flashcards, and analyses.
+                </p>
+            </div>
+            <a href="/api/streak/export.md" id="btnDownloadMarkdownDigest"
+                class="btn btn-outline-primary btn-sm text-nowrap">
+                Download Markdown Summary (.md)
+            </a>
+        </div>
+
+        <div id="streakAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Streak KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card border-primary shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase fw-bold text-primary">Current Streak</div>
+                            <div class="small text-muted">Consecutive active days</div>
+                        </div>
+                        <span id="statCurrentStreak" class="display-6 fw-bold text-primary">
+                            {{ digest.streaks.current_streak_days }}d
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card border-success shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase fw-bold text-success">Longest Streak</div>
+                            <div class="small text-muted">Personal best run</div>
+                        </div>
+                        <span id="statLongestStreak" class="display-6 fw-bold text-success">
+                            {{ digest.streaks.longest_streak_days }}d
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase fw-bold text-muted">Weekly Goal Progress</div>
+                            <div class="small text-muted">{{ digest.week_window.start }} → {{ digest.week_window.end }}
+                            </div>
+                        </div>
+                        <span id="statWeeklyOverallPct" class="display-6 fw-bold">
+                            {{ digest.overall_weekly_completion_pct }}%
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Visual Activity Heatmap (84 Days) -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">1. 12-Week Placement Activity Heatmap</h2>
+                <div class="d-flex align-items-center gap-1 small text-muted">
+                    <span>Less</span>
+                    <span class="heatmap-cell heatmap-level-0 d-inline-block" style="width: 14px; height: 14px;"></span>
+                    <span class="heatmap-cell heatmap-level-1 d-inline-block" style="width: 14px; height: 14px;"></span>
+                    <span class="heatmap-cell heatmap-level-2 d-inline-block" style="width: 14px; height: 14px;"></span>
+                    <span class="heatmap-cell heatmap-level-3 d-inline-block" style="width: 14px; height: 14px;"></span>
+                    <span class="heatmap-cell heatmap-level-4 d-inline-block" style="width: 14px; height: 14px;"></span>
+                    <span>More</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="activityHeatmapGrid" class="heatmap-grid" role="img"
+                    aria-label="12-week daily preparation activity heatmap">
+                    {% for day in digest.heatmap_days %}
+                    <div class="heatmap-cell heatmap-level-{{ day.level }}"
+                        title="{{ day.date }} ({{ day.weekday }}): {{ day.count }} activity item(s), {{ day.minutes }} check-in mins">
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <div class="row g-4">
+            <!-- Weekly Target Completion Bars -->
+            <div class="col-lg-6">
+                <section class="card shadow-sm h-100">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">2. Weekly Target Completion Bars</h2>
+                    </div>
+                    <div class="card-body vstack gap-3" id="weeklyProgressBarsContainer">
+                        {% for bar in digest.weekly_progress_bars %}
+                        <div data-goal-key="{{ bar.key }}">
+                            <div class="d-flex justify-content-between align-items-center small mb-1">
+                                <span class="fw-semibold">{{ bar.label }}</span>
+                                <span class="goal-ratio-text">{{ bar.completed }} / {{ bar.target }} ({{
+                                    bar.completion_pct }}%)</span>
+                            </div>
+                            <div class="progress" style="height: 12px;" role="progressbar" aria-label="{{ bar.label }}"
+                                aria-valuenow="{{ bar.completion_pct }}" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar {% if bar.is_met %}bg-success{% else %}bg-primary{% endif %}"
+                                    style="width: {{ bar.completion_pct }}%;"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+
+                        <hr class="my-2">
+                        <form id="weeklyGoalsForm" class="row g-2 align-items-end">
+                            <div class="col-6 col-sm-3">
+                                <label for="goalCheckins" class="form-label small fw-semibold">Check-Ins</label>
+                                <input type="number" min="1" max="50" class="form-control form-control-sm"
+                                    id="goalCheckins" name="daily_checkins"
+                                    value="{{ digest.weekly_goals.daily_checkins }}">
+                            </div>
+                            <div class="col-6 col-sm-3">
+                                <label for="goalAnalyses" class="form-label small fw-semibold">Analyses</label>
+                                <input type="number" min="1" max="50" class="form-control form-control-sm"
+                                    id="goalAnalyses" name="analyses" value="{{ digest.weekly_goals.analyses }}">
+                            </div>
+                            <div class="col-6 col-sm-3">
+                                <label for="goalPractice" class="form-label small fw-semibold">Interviews/GD</label>
+                                <input type="number" min="1" max="50" class="form-control form-control-sm"
+                                    id="goalPractice" name="practice_sessions"
+                                    value="{{ digest.weekly_goals.practice_sessions }}">
+                            </div>
+                            <div class="col-6 col-sm-3">
+                                <label for="goalDsa" class="form-label small fw-semibold">DSA/CS</label>
+                                <input type="number" min="1" max="50" class="form-control form-control-sm" id="goalDsa"
+                                    name="dsa_reviews" value="{{ digest.weekly_goals.dsa_reviews }}">
+                            </div>
+                            <div class="col-12 d-flex justify-content-end mt-2">
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Update Weekly
+                                    Targets</button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Log Daily Prep Check-In -->
+            <div class="col-lg-6">
+                <section class="card shadow-sm h-100">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">3. Log Daily Prep Check-In</h2>
+                    </div>
+                    <div class="card-body">
+                        <form id="dailyCheckinForm" class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="checkinCategory" class="form-label fw-semibold">Focus Area</label>
+                                <select id="checkinCategory" name="category" class="form-select">
+                                    {% for code, label in categories.items() %}
+                                    <option value="{{ code }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="checkinMinutes" class="form-label fw-semibold">Minutes Practiced</label>
+                                <input type="number" min="5" max="720" step="5" class="form-control" id="checkinMinutes"
+                                    name="minutes_spent" value="45" required>
+                            </div>
+                            <div class="col-12">
+                                <label for="checkinNote" class="form-label fw-semibold">Session Note (Optional)</label>
+                                <input type="text" class="form-control" id="checkinNote" name="note" maxlength="300"
+                                    placeholder="e.g., Solved 3 graph problems and revised OS deadlocks">
+                            </div>
+                            <div class="col-12 d-flex justify-content-end">
+                                <button type="submit" id="btnLogCheckin" class="btn btn-primary">
+                                    Log Today’s Check-In
+                                </button>
+                            </div>
+                        </form>
+
+                        <h3 class="h6 fw-bold border-top pt-3 mb-2">Recent Check-Ins</h3>
+                        <ul class="list-group list-group-flush small" id="recentCheckinsList">
+                            {% if digest.recent_checkins %}
+                            {% for item in digest.recent_checkins %}
+                            <li class="list-group-item px-0">
+                                <strong>{{ item.checkin_date }}</strong> • {{ item.category_label }} ({{
+                                item.minutes_spent }} mins)
+                                {% if item.note %}<div class="text-muted">{{ item.note }}</div>{% endif %}
+                            </li>
+                            {% endfor %}
+                            {% else %}
+                            <li class="list-group-item px-0 text-muted">No daily check-ins recorded yet.</li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/streak_tracker.js') }}"></script>
+</body>
+
+</html>
