@@ -35,6 +35,11 @@ from routes.common import (
     get_valid_password_reset_token,
     extract_text_from_file,
 )
+from utils.intro_builder import (
+    DURATION_TIERS,
+    IntroBuilderError,
+    generate_introduction_versions,
+)
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 def _resolve_user_id() -> str:
     if session.get("user_id"):
@@ -123,107 +128,50 @@ def reset_demo_cli(db_path: str | None) -> None:
         f"(preserved {summary['preserved_real_analyses_count']} real user analyses)."
     )
 
-@app.route("/applications", methods=["GET"])
-def applications_tracker_page():
-    user_id = _resolve_user_id()
-    applications = list_applications(user_id=user_id, status_filter="all", sort_by="deadline", sort_dir="asc")
-    urgent_count = sum(1 for item in applications if item.get("is_due_within_3_days"))
+@app.route("/intro-builder", methods=["GET"])
+def intro_builder_page():
+    analysis_id = (request.args.get("analysis_id") or "").strip()
+    prefill_resume = ""
+    prefill_role = ""
+    prefill_company = ""
+
+    if analysis_id:
+        record = get_analysis_by_id(analysis_id)
+        if record:
+            prefill_resume = record.get("resume_text") or ""
+            prefill_role = record.get("target_role") or ""
+            prefill_company = record.get("company_name") or ""
+
+    recent_analyses = list_recent_analyses(limit=10)
     return render_template(
-        "applications.html",
-        applications=applications,
-        statuses=APPLICATION_STATUSES,
-        urgent_count=urgent_count,
+        "intro_builder.html",
+        tiers=DURATION_TIERS,
+        recent_analyses=recent_analyses,
+        prefill_resume=prefill_resume,
+        prefill_role=prefill_role,
+        prefill_company=prefill_company,
     )
 
 
-@app.route("/api/applications", methods=["GET"])
-def api_list_applications():
-    user_id = _resolve_user_id()
-    status_filter = request.args.get("status", "all")
-    sort_by = request.args.get("sort_by", "deadline")
-    sort_dir = request.args.get("sort_dir", "asc")
-    try:
-        items = list_applications(
-            user_id=user_id,
-            status_filter=status_filter,
-            sort_by=sort_by,
-            sort_dir=sort_dir,
-        )
-        return jsonify({"success": True, "applications": items}), 200
-    except ApplicationTrackerError as exc:
-        return jsonify({"success": False, "message": exc.message}), exc.status_code
-
-
-@app.route("/api/applications", methods=["POST"])
-def api_create_application():
-    user_id = _resolve_user_id()
+@app.route("/api/intro/generate", methods=["POST"])
+def api_generate_introduction():
     payload = request.get_json(silent=True) or request.form.to_dict()
+    resume_text = (payload.get("resume_text") or "").strip()
+    analysis_id = (payload.get("analysis_id") or "").strip()
+
+    if not resume_text and analysis_id:
+        record = get_analysis_by_id(analysis_id)
+        if record:
+            resume_text = record.get("resume_text") or ""
+
     try:
-        created = create_application(user_id=user_id, data=payload)
-        return jsonify({"success": True, "application": created}), 201
-    except ApplicationTrackerError as exc:
-        return jsonify({"success": False, "message": exc.message}), exc.status_code
-
-
-@app.route("/api/applications/<app_id>", methods=["PATCH", "PUT"])
-def api_update_application(app_id: str):
-    user_id = _resolve_user_id()
-    payload = request.get_json(silent=True) or {}
-    try:
-        updated = update_application(user_id=user_id, app_id=app_id, updates=payload)
-        return jsonify({"success": True, "application": updated}), 200
-    except ApplicationTrackerError as exc:
-        return jsonify({"success": False, "message": exc.message}), exc.status_code
-
-
-@app.route("/api/applications/<app_id>", methods=["DELETE"])
-def api_delete_application(app_id: str):
-    user_id = _resolve_user_id()
-    deleted = delete_application(user_id=user_id, app_id=app_id)
-    if not deleted:
-        return jsonify({"success": False, "message": "Application not found."}), 404
-    return jsonify({"success": True}), 200
-
-
-@app.route("/api/applications/export", methods=["GET"])
-def api_export_applications():
-    user_id = _resolve_user_id()
-    exported = export_applications_json(user_id=user_id)
-    if request.args.get("download") == "true":
-        return Response(
-            json.dumps(exported, indent=2, ensure_ascii=False),
-            mimetype="application/json",
-            headers={
-                "Content-Disposition": "attachment; filename=campus_applications.json"
-            },
+        result = generate_introduction_versions(
+            resume_text=resume_text,
+            target_role=payload.get("target_role", ""),
+            company_name=payload.get("company_name", ""),
         )
-    return jsonify(exported), 200
-
-
-@app.route("/api/applications/import", methods=["POST"])
-def api_import_applications():
-    user_id = _resolve_user_id()
-    replace_existing = str(request.args.get("replace", "false")).lower() == "true"
-
-    if "file" in request.files and request.files["file"].filename:
-        raw_content = request.files["file"].read().decode("utf-8", errors="replace")
-        replace_existing = request.form.get("replace_existing") in ("true", "1", "on")
-    else:
-        body = request.get_json(silent=True)
-        if body is None:
-            return jsonify({"success": False, "message": "No JSON file or payload provided."}), 400
-        if isinstance(body, dict) and "replace_existing" in body:
-            replace_existing = bool(body["replace_existing"])
-        raw_content = body
-
-    try:
-        summary = import_applications_json(
-            user_id=user_id,
-            raw_payload=raw_content,
-            replace_existing=replace_existing,
-        )
-        return jsonify({"success": True, **summary}), 200
-    except ApplicationTrackerError as exc:
+        return jsonify({"success": True, **result}), 200
+    except IntroBuilderError as exc:
         return jsonify({"success": False, "message": exc.message}), exc.status_code
 @app.route("/api/dev/reset-demo", methods=["POST"])
 def api_reset_demo():

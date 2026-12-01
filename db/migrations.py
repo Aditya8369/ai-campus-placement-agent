@@ -967,6 +967,51 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
+def _migration_020_skill_verification_quizzes(cursor: sqlite3.Cursor) -> None:
+    """Create verified skill badge records and quiz attempt cooldown tracking tables."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS skill_verifications (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            skill_key TEXT NOT NULL,
+            skill_name TEXT NOT NULL,
+            quiz_id TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            total_questions INTEGER NOT NULL DEFAULT 10,
+            pass_mark INTEGER NOT NULL DEFAULT 7,
+            verified_at TIMESTAMP NOT NULL,
+            expires_at TIMESTAMP NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(student_id, skill_key)
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS skill_quiz_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            skill_key TEXT NOT NULL,
+            skill_name TEXT NOT NULL,
+            question_ids_json TEXT NOT NULL DEFAULT '[]',
+            score INTEGER,
+            total_questions INTEGER NOT NULL DEFAULT 10,
+            pass_mark INTEGER NOT NULL DEFAULT 7,
+            passed INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'started',
+            started_at TIMESTAMP NOT NULL,
+            completed_at TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_skill_verifications_student_expires "
+        "ON skill_verifications (student_id, expires_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_skill_quiz_attempts_cooldown "
+        "ON skill_quiz_attempts (student_id, skill_key, completed_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -987,6 +1032,7 @@ MIGRATIONS: List[Migration] = [
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
+    Migration("020_skill_verification_quizzes", "Create skill verifications and quiz attempt cooldown tables", _migration_020_skill_verification_quizzes),
 ]
 
 
