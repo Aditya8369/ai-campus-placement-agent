@@ -4,11 +4,22 @@ Exports `app = create_app()` for WSGI servers and local development (#553).
 """
 
 import os
+import json
+import uuid
 import sys
 import logging
 import click
-from flask import jsonify
-from routes import create_app
+from flask import Flask, Response, jsonify, render_template, request, sessionfrom routes import create_app
+from utils.application_tracker import (
+    APPLICATION_STATUSES,
+    ApplicationTrackerError,
+    create_application,
+    delete_application,
+    export_applications_json,
+    import_applications_json,
+    list_applications,
+    update_application,
+)
 from routes.common import (
     APPLICATION_STAGES,
     WALKTHROUGH_STEPS_CATALOG,
@@ -25,7 +36,12 @@ from routes.common import (
     extract_text_from_file,
 )
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
-
+def _resolve_user_id() -> str:
+    if session.get("user_id"):
+        return str(session["user_id"])
+    new_uid = f"user-{uuid.uuid4().hex}"
+    session["user_id"] = new_uid
+    return new_uid
 logger = logging.getLogger(__name__)
 
 app = create_app()
@@ -107,7 +123,108 @@ def reset_demo_cli(db_path: str | None) -> None:
         f"(preserved {summary['preserved_real_analyses_count']} real user analyses)."
     )
 
+@app.route("/applications", methods=["GET"])
+def applications_tracker_page():
+    user_id = _resolve_user_id()
+    applications = list_applications(user_id=user_id, status_filter="all", sort_by="deadline", sort_dir="asc")
+    urgent_count = sum(1 for item in applications if item.get("is_due_within_3_days"))
+    return render_template(
+        "applications.html",
+        applications=applications,
+        statuses=APPLICATION_STATUSES,
+        urgent_count=urgent_count,
+    )
 
+
+@app.route("/api/applications", methods=["GET"])
+def api_list_applications():
+    user_id = _resolve_user_id()
+    status_filter = request.args.get("status", "all")
+    sort_by = request.args.get("sort_by", "deadline")
+    sort_dir = request.args.get("sort_dir", "asc")
+    try:
+        items = list_applications(
+            user_id=user_id,
+            status_filter=status_filter,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+        )
+        return jsonify({"success": True, "applications": items}), 200
+    except ApplicationTrackerError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@app.route("/api/applications", methods=["POST"])
+def api_create_application():
+    user_id = _resolve_user_id()
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        created = create_application(user_id=user_id, data=payload)
+        return jsonify({"success": True, "application": created}), 201
+    except ApplicationTrackerError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@app.route("/api/applications/<app_id>", methods=["PATCH", "PUT"])
+def api_update_application(app_id: str):
+    user_id = _resolve_user_id()
+    payload = request.get_json(silent=True) or {}
+    try:
+        updated = update_application(user_id=user_id, app_id=app_id, updates=payload)
+        return jsonify({"success": True, "application": updated}), 200
+    except ApplicationTrackerError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@app.route("/api/applications/<app_id>", methods=["DELETE"])
+def api_delete_application(app_id: str):
+    user_id = _resolve_user_id()
+    deleted = delete_application(user_id=user_id, app_id=app_id)
+    if not deleted:
+        return jsonify({"success": False, "message": "Application not found."}), 404
+    return jsonify({"success": True}), 200
+
+
+@app.route("/api/applications/export", methods=["GET"])
+def api_export_applications():
+    user_id = _resolve_user_id()
+    exported = export_applications_json(user_id=user_id)
+    if request.args.get("download") == "true":
+        return Response(
+            json.dumps(exported, indent=2, ensure_ascii=False),
+            mimetype="application/json",
+            headers={
+                "Content-Disposition": "attachment; filename=campus_applications.json"
+            },
+        )
+    return jsonify(exported), 200
+
+
+@app.route("/api/applications/import", methods=["POST"])
+def api_import_applications():
+    user_id = _resolve_user_id()
+    replace_existing = str(request.args.get("replace", "false")).lower() == "true"
+
+    if "file" in request.files and request.files["file"].filename:
+        raw_content = request.files["file"].read().decode("utf-8", errors="replace")
+        replace_existing = request.form.get("replace_existing") in ("true", "1", "on")
+    else:
+        body = request.get_json(silent=True)
+        if body is None:
+            return jsonify({"success": False, "message": "No JSON file or payload provided."}), 400
+        if isinstance(body, dict) and "replace_existing" in body:
+            replace_existing = bool(body["replace_existing"])
+        raw_content = body
+
+    try:
+        summary = import_applications_json(
+            user_id=user_id,
+            raw_payload=raw_content,
+            replace_existing=replace_existing,
+        )
+        return jsonify({"success": True, **summary}), 200
+    except ApplicationTrackerError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
 @app.route("/api/dev/reset-demo", methods=["POST"])
 def api_reset_demo():
     """
