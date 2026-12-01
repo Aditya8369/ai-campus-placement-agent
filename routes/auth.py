@@ -936,11 +936,29 @@ def profile_view():
 
     helped_students_count = get_contributor_helped_students_count(student_id)
 
+    from utils.skill_quiz_service import (
+        build_verified_skill_lookup,
+        get_verified_badge_for_skill,
+        get_verified_skills_for_student,
+    )
+
+    verified_skills = get_verified_skills_for_student(student_id)
+    verified_lookup = build_verified_skill_lookup(student_id)
+    claimed_skills_status = [
+        {
+            "name": s,
+            "verified": get_verified_badge_for_skill(s, verified_lookup),
+        }
+        for s in completion_info["profile"].get("skills", [])
+    ]
+
     return render_template(
         "profile.html",
         completion=completion_info,
         profile=completion_info["profile"],
         skills_csv=skills_csv,
+        verified_skills=verified_skills,
+        claimed_skills_status=claimed_skills_status,
         student_id=student_id,
         sessions=sessions,
         current_session_id=current_session_id,
