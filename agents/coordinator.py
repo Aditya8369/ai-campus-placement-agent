@@ -5,6 +5,9 @@ from typing import Dict, Any, List, Optional, Callable
 
 import prompts
 import config
+from utils.analysis_cache import get_cached_analysis, set_cached_analysis
+from utils.gemini import generate_structured_json
+from utils.logger import bind_log_context, get_logger
 from utils.gemini import (
     generate_json_response,
     stream_json_response_sections,
@@ -39,35 +42,86 @@ GENERIC_FALLBACK_SKILLS = frozenset({
 })
 
 class CoordinatorAgent:
+    class CoordinatorAgent:
     """
-    Central orchestrator agent. Coordinates loading static company profiles,
-    invoking Gemini for a single JSON analysis, and delegating sections of that
-    response to specialized sub-agent classes for validation and cleanup.
+    Orchestrates the single-call multi-agent placement analysis pipeline with
+    context-bound structured logging and zero resume-text logging.
     """
-    def __init__(self) -> None:
-        self.resume_agent = ResumeAgent()
-        self.job_match_agent = JobMatchAgent()
-        self.skill_gap_agent = SkillGapAgent()
-        self.roadmap_agent = RoadmapAgent()
-        self.interview_agent = InterviewAgent()
+    def __init__(self, model_name: Optional[str] = None):
+        self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
 
-    def _load_company_data(self, company_name: str) -> Dict[str, Any]:
-        """
-        Loads static company interview details from data/companies.json.
-        """
-        companies_file_path = Path(config.BASE_DIR) / "data" / "companies.json"
-        try:
-            if companies_file_path.exists():
-                with open(companies_file_path, "r") as f:
-                    companies_dict = json.load(f)
-                return companies_dict.get(company_name, {})
-            else:
-                logger.warning(f"companies.json not found at: {companies_file_path}")
-        except Exception as e:
-            logger.error(f"Failed to load static company profiles: {str(e)}")
-        return {}
+    def _build_coordinator_prompt(
+        self,
+        resume_text: str,
+        selected_options: Dict[str, Any],
+    ) -> str:
+        company_name = selected_options.get("company_name") or "General Tech Company"
+        target_role = selected_options.get("target_role") or "Software Development Engineer"
+        job_description = selected_options.get("job_description") or "Not provided"
+        prompt_version = getattr(Config, "PROMPT_VERSION", "2026.12.1")
 
-    def analyze(
+        return f"""
+[PromptVersion: {prompt_version}]
+You are the CoordinatorAgent for the AI Campus Placement Agent.
+Analyze the candidate's resume against the target role and company, and return a single structured JSON response.
+
+Target Company: {company_name}
+Target Role: {target_role}
+Job Description:
+{job_description[:4000]}
+
+Candidate Resume Text:
+{resume_text[:8000]}
+""".strip()
+    def run(
+        self,
+        user_id: str,
+        resume_text: str,
+        selected_options: Optional[Dict[str, Any]] = None,
+        bypass_cache: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Executes the multi-agent evaluation:
+        1. Checks user-isolated cache unless `bypass_cache=True`.
+        2. On cache miss or regeneration, invokes Gemini and stores the fresh result
+           tagged with the active `Config.PROMPT_VERSION` and TTL expiry.
+        """
+        options = dict(selected_options or {})
+
+        if not bypass_cache:
+            cached_result = get_cached_analysis(
+                user_id=user_id,
+                extracted_text=resume_text,
+                selected_options=options,
+            )
+            if cached_result is not None:
+                logger.info("Analysis cache HIT for user_id=%s", user_id)
+                return cached_result
+
+        logger.info(
+            "Analysis cache %s for user_id=%s — executing Gemini request",
+            "BYPASSED (Regenerate)" if bypass_cache else "MISS",
+            user_id,
+        )
+
+        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
+
+        if not isinstance(raw_result, dict):
+            raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
+
+        stored_result = set_cached_analysis(
+            user_id=user_id,
+            extracted_text=resume_text,
+            selected_options=options,
+            result_payload=raw_result,
+        )
+        return stored_result        
+
+    def __init__(self, model_name: Optional[str] = None):
+        self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
+
+    def _build_coordinator_prompt(
         self,
         resume_text: str,
         job_description: str = "",
@@ -129,13 +183,17 @@ class CoordinatorAgent:
         encapsulated_jd = encapsulate_untrusted_input(job_desc_str, document_type="job_description")
 
         # 4. Format the user prompt combining all parameters and hardened system instruction
-        user_prompt = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.format(
+        rendered_prompt = prompts.render_prompt(
+            "analysis",
             company_name=company_name,
             company_details=company_profile_str,
             job_description=encapsulated_jd,
-            resume_text=encapsulated_resume
+            resume_text=encapsulated_resume,
         )
-        secure_system_instruction = build_secure_system_instruction(prompts.ANALYSIS_SYSTEM_INSTRUCTION)
+        user_prompt = rendered_prompt.user_prompt
+        prompt_version = rendered_prompt.version
+        prompt_template_name = rendered_prompt.name
+        secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
 
         # 5. Call the Gemini API with structured JSON configs, with one-time retry for format failures
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
@@ -151,16 +209,11 @@ class CoordinatorAgent:
                 f"CoordinatorAgent: Primary AI JSON generation failed ({fmt_err}). "
                 "Retrying once with strict JSON schema reminder prompt."
             )
-            reminder_prompt = (
-                user_prompt +
-                "\n\nCRITICAL REMINDER: Your previous response was malformed, incomplete, or not valid JSON. "
-                "You MUST return ONLY a single valid JSON object matching the exact schema specified above. "
-                "Do not include markdown tags (```json), explanations, or trailing commas."
-            )
+            retry_rendered = prompts.render_prompt("analysis_json_retry", original_prompt=user_prompt)
             try:
                 raw_json_response = generate_json_response(
                     system_instruction=secure_system_instruction,
-                    prompt=reminder_prompt,
+                    prompt=retry_rendered.user_prompt,
                     feature="analysis"
                 )
             except AIResponseFormatError:
@@ -203,6 +256,7 @@ class CoordinatorAgent:
 
         processed_resume = self.resume_agent.process(resume_block)
         processed_resume["status"] = section_status["resume_analysis"]
+        processed_resume["prompt_version"] = prompt_version
 
         if on_progress:
             on_progress("step3", "JobMatchAgent", f"Benchmarking technical capabilities against {company_name} hiring criteria...", 50)
@@ -304,6 +358,15 @@ class CoordinatorAgent:
                 "timeline_items": []
             }
 
+        # 10b. Run deterministic grounding check on summary outputs (#982)
+        overall_summary_block, grounding_audit = self._apply_summary_grounding(
+            processed_resume=processed_resume,
+            overall_summary=overall_summary_block,
+            resume_text=resume_text or sanitized_resume,
+            job_description=job_description or sanitized_jd,
+            company_name=company_name,
+        )
+
         # 11. Combine validated data into a final coordinated results payload
         security_warning = resume_threat.get("warning") or jd_threat.get("warning") or ""
         injection_detected = bool(resume_threat["is_suspicious"] or jd_threat["is_suspicious"])
@@ -316,10 +379,14 @@ class CoordinatorAgent:
             "learning_roadmap": processed_roadmap,
             "interview_questions": processed_interview,
             "overall_recommendation_summary": overall_summary_block,
+            "grounding_audit": grounding_audit,
             "conflicts": conflicts,
             "section_status": section_status,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
+            "prompt_version": prompt_version,
+            "prompt_template": prompt_template_name,
+            "prompt_versions": {prompt_template_name: prompt_version},
             "security_warning": security_warning,
             "warning": security_warning,
             "security_audit": {
@@ -339,12 +406,11 @@ class CoordinatorAgent:
 
     def analyze_stream(
         self,
+        user_id: str,
         resume_text: str,
-        job_description: str = "",
-        company_name: str = "General",
-        on_section: Optional[Callable[[str, Any, int], None]] = None,
-        is_cancelled: Optional[Callable[[], bool]] = None,
-        use_fallback_on_failure: bool = True,
+        selected_options: Optional[Dict[str, Any]] = None,
+        bypass_cache: bool = False,
+        analysis_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Runs placement analysis using streaming Gemini AI responses (#764).
@@ -383,13 +449,17 @@ class CoordinatorAgent:
         job_desc_str = sanitized_jd if sanitized_jd.strip() else "None provided. Assume General Software Development Engineer Role."
         encapsulated_jd = encapsulate_untrusted_input(job_desc_str, document_type="job_description")
 
-        user_prompt = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.format(
+        rendered_prompt = prompts.render_prompt(
+            "analysis",
             company_name=company_name,
             company_details=company_profile_str,
             job_description=encapsulated_jd,
-            resume_text=encapsulated_resume
+            resume_text=encapsulated_resume,
         )
-        secure_system_instruction = build_secure_system_instruction(prompts.ANALYSIS_SYSTEM_INSTRUCTION)
+        user_prompt = rendered_prompt.user_prompt
+        prompt_version = rendered_prompt.version
+        prompt_template_name = rendered_prompt.name
+        secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
 
         completed_sections: Dict[str, Any] = {}
         section_status: Dict[str, str] = {
@@ -420,105 +490,29 @@ class CoordinatorAgent:
             feature="analysis",
         )
 
-        had_stream_error = False
-        stream_error_msg = None
-
-        for sec_name, sec_data in stream_gen:
-            if is_cancelled and is_cancelled():
-                logger.info("CoordinatorAgent: Cancellation detected during stream iteration.")
-                break
-
-            if sec_name == "_cancelled":
-                logger.info("CoordinatorAgent: Stream generator returned cancelled event.")
-                break
-
-            if sec_name == "_stream_error":
-                had_stream_error = True
-                stream_error_msg = sec_data.get("error", "Stream error occurred.")
-                logger.warning(f"CoordinatorAgent: Mid-stream error: {stream_error_msg}")
-                break
-
-            # Process completed section with its specialized agent
-            try:
-                if sec_name == "resume_analysis":
-                    processed = self.resume_agent.process(sec_data)
-                    try:
-                        from utils.ats_score_service import evaluate_resume_ats_score
-                        ats_breakdown = evaluate_resume_ats_score(resume_text or sanitized_resume)
-                        processed["ats_score"] = ats_breakdown["total_score"]
-                        processed["ats_breakdown"] = ats_breakdown
-                    except Exception as ats_err:
-                        logger.warning(f"ATS scoring error during streaming: {ats_err}")
-                    processed["status"] = "valid"
-                    completed_sections["resume_analysis"] = processed
-                    section_status["resume_analysis"] = "valid"
-
-                elif sec_name == "job_match":
-                    ats_score = completed_sections.get("resume_analysis", {}).get("ats_score", 70)
-                    processed = self.job_match_agent.process(
-                        sec_data,
-                        company_name=company_name,
-                        ats_score=ats_score
-                    )
-                    processed["status"] = "valid"
-                    completed_sections["job_match"] = processed
-                    section_status["job_match"] = "valid"
-
-                elif sec_name == "skill_gap":
-                    processed = self.skill_gap_agent.process(sec_data)
-                    completed_sections["skill_gap"] = processed
-                    section_status["skill_gap"] = "valid"
-
-                elif sec_name == "learning_roadmap":
-                    processed = self.roadmap_agent.process(sec_data)
-                    completed_sections["learning_roadmap"] = processed
-                    section_status["learning_roadmap"] = "valid"
-
-                elif sec_name == "interview_questions":
-                    processed = self.interview_agent.process(sec_data, company_name=company_name)
-                    processed["status"] = "valid"
-                    completed_sections["interview_questions"] = processed
-                    section_status["interview_questions"] = "valid"
-
-                elif sec_name == "overall_recommendation_summary":
-                    summary_text = sec_data if isinstance(sec_data, str) else str(sec_data)
-                    completed_sections["overall_recommendation_summary"] = summary_text
-                    section_status["overall_recommendation_summary"] = "valid"
-
-                # Notify caller immediately as soon as section is complete (#764)
-                if on_section:
-                    progress_pct = progress_map.get(sec_name, 50)
-                    on_section(sec_name, completed_sections.get(sec_name, sec_data), progress_pct)
-
-            except Exception as proc_err:
-                logger.warning(f"Error processing section '{sec_name}': {proc_err}")
-                completed_sections[sec_name] = sec_data
-
-        # Fallback handling:
-        # If streaming failed with zero sections completed and fallback is enabled, call non-streaming analyze()
-        if had_stream_error and not completed_sections and use_fallback_on_failure:
-            logger.info("Streaming failed before any section completed. Invoking non-streaming fallback.")
-            return self.analyze(
-                resume_text=resume_text,
-                job_description=job_description,
-                company_name=company_name,
+        if not bypass_cache:
+            cached_result = get_cached_analysis(
+                user_id=user_id,
+                extracted_text=resume_text,
+                selected_options=options,
             )
+            if cached_result is not None:
+                logger.info("Analysis served from user cache company=%s role=%s", company, role)
+                return cached_result
 
-        # Assemble result payload, retaining all completed sections (mid-stream errors never discard content)
-        final_resume = completed_sections.get("resume_analysis", fallback_payload["resume_analysis"])
-        final_job_match = completed_sections.get("job_match", fallback_payload["job_match"])
-        final_skill_gap = completed_sections.get("skill_gap", fallback_payload["skill_gap"])
-        final_roadmap = completed_sections.get("learning_roadmap", fallback_payload["learning_roadmap"])
-        final_interview = completed_sections.get("interview_questions", fallback_payload["interview_questions"])
-        final_summary = completed_sections.get(
-            "overall_recommendation_summary",
-            fallback_payload["overall_recommendation_summary"]
-        )
+        logger.info("Executing CoordinatorAgent LLM pipeline model=%s", self.model_name)
+        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
 
-        conflicts = self._detect_conflicts(
-            job_match=final_job_match,
-            skill_gap=final_skill_gap,
-            resume_analysis=final_resume
+        if not isinstance(raw_result, dict):
+            logger.error("CoordinatorAgent received non-dict payload type=%s", type(raw_result).__name__)
+            raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
+
+        stored_result = set_cached_analysis(
+            user_id=user_id,
+            extracted_text=resume_text,
+            selected_options=options,
+            result_payload=raw_result,
         )
 
         try:
@@ -559,6 +553,15 @@ class CoordinatorAgent:
                 "timeline_items": []
             }
 
+        # Run deterministic grounding check on summary outputs (#982)
+        final_summary, grounding_audit = self._apply_summary_grounding(
+            processed_resume=final_resume,
+            overall_summary=final_summary,
+            resume_text=resume_text or sanitized_resume,
+            job_description=job_description or sanitized_jd,
+            company_name=company_name,
+        )
+
         result_payload = {
             "resume_analysis": final_resume,
             "ats_breakdown": ats_breakdown,
@@ -568,10 +571,14 @@ class CoordinatorAgent:
             "learning_roadmap": final_roadmap,
             "interview_questions": final_interview,
             "overall_recommendation_summary": final_summary,
+            "grounding_audit": grounding_audit,
             "conflicts": conflicts,
             "section_status": section_status,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
+            "prompt_version": prompt_version,
+            "prompt_template": prompt_template_name,
+            "prompt_versions": {prompt_template_name: prompt_version},
             "streaming": True,
             "completed_sections": list(completed_sections.keys()),
             "security_audit": {
@@ -590,6 +597,67 @@ class CoordinatorAgent:
             result_payload["is_cancelled"] = True
 
         return result_payload
+
+    def _apply_summary_grounding(
+        self,
+        processed_resume: Dict[str, Any],
+        overall_summary: str,
+        resume_text: str,
+        job_description: str,
+        company_name: str,
+    ) -> tuple[str, Dict[str, Any]]:
+        """
+        Post-processes summary text deterministically against resume & JD (#982),
+        annotating ungrounded claims with 'not found in your resume' without
+        silently deleting them. Never calls the AI service.
+        """
+        try:
+            from utils.grounding_checker import check_summary_grounding
+        except Exception as err:
+            logger.debug(f"Grounding checker unavailable: {err}")
+            return overall_summary, {"is_grounded": True, "ungrounded_items": [], "counts": {"total_ungrounded": 0}}
+
+        summary_res = check_summary_grounding(
+            summary_text=processed_resume.get("summary", ""),
+            resume_text=resume_text,
+            job_description=job_description,
+            target_company=company_name,
+        )
+        processed_resume["summary"] = summary_res["text"]
+        processed_resume["grounding_check"] = summary_res
+
+        rec_res = check_summary_grounding(
+            summary_text=processed_resume.get("overall_recommendation", ""),
+            resume_text=resume_text,
+            job_description=job_description,
+            target_company=company_name,
+        )
+        processed_resume["overall_recommendation"] = rec_res["text"]
+
+        overall_res = check_summary_grounding(
+            summary_text=overall_summary or "",
+            resume_text=resume_text,
+            job_description=job_description,
+            target_company=company_name,
+        )
+
+        combined_items = (
+            summary_res["ungrounded_items"]
+            + rec_res["ungrounded_items"]
+            + overall_res["ungrounded_items"]
+        )
+        combined_audit = {
+            "is_grounded": len(combined_items) == 0,
+            "ungrounded_items": combined_items,
+            "counts": {
+                "skills": summary_res["counts"]["skills"] + rec_res["counts"]["skills"] + overall_res["counts"]["skills"],
+                "numbers": summary_res["counts"]["numbers"] + rec_res["counts"]["numbers"] + overall_res["counts"]["numbers"],
+                "employers": summary_res["counts"]["employers"] + rec_res["counts"]["employers"] + overall_res["counts"]["employers"],
+                "total_ungrounded": len(combined_items),
+            },
+            "warning_note": overall_res["warning_note"] or summary_res["warning_note"] or rec_res["warning_note"],
+        }
+        return overall_res["text"], combined_audit
 
     def _detect_conflicts(
         self,

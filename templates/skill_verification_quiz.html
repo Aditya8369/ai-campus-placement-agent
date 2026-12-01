@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Skill Verification Quizzes - AI Campus Placement Agent</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        <i class="fa-solid fa-graduation-cap"></i> AI Campus <span class="d-inline">Placement Agent</span>
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/profile" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-user me-1"></i> Profile
+        </a>
+        <a href="/skills-assessment" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-award me-1"></i> Self-Assessment
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4" id="main-content" tabindex="-1">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 pb-2 border-bottom">
+      <div>
+        <h2 class="h3 fw-bold text-primary mb-1">
+          <i class="fa-solid fa-shield-check me-2"></i>Skill Verification Quizzes
+        </h2>
+        <p class="text-muted small mb-0">
+          Pass a 10-question randomized assessment (&ge; 7/10) to earn a <strong>Verified</strong> badge valid for 12 months. Retakes are limited to once every 7 days per skill.
+        </p>
+      </div>
+      <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
+        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2" id="verifiedCountBadge">
+          <i class="fa-solid fa-circle-check me-1"></i>
+          {{ verified_skills|length }} Verified Skill{{ '' if verified_skills|length == 1 else 's' }}
+        </span>
+      </div>
+    </div>
+
+    <div id="quizAlertContainer" class="mb-3"></div>
+
+    <!-- Active Quiz Player -->
+    <section id="activeQuizSection" class="card border-0 shadow-sm mb-4 d-none" aria-live="polite">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="fw-bold mb-0 text-primary" id="activeQuizTitle">Skill Verification Quiz</h5>
+          <small class="text-muted" id="activeQuizMeta">10 Questions &bull; Pass mark: 7/10</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-light text-dark border" id="quizProgressBadge">0 / 10 answered</span>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" id="cancelQuizBtn">
+            Exit View
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        <form id="activeQuizForm">
+          <div id="quizQuestionsContainer" class="d-flex flex-column gap-4"></div>
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <button type="submit" class="btn btn-primary rounded-pill px-4" id="submitQuizBtn">
+              <i class="fa-solid fa-paper-plane me-1"></i> Submit Quiz Answers
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Submission Result & Review -->
+    <section id="quizResultSection" class="card border-0 shadow-sm mb-4 d-none" aria-live="polite">
+      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0" id="resultTitle">Quiz Result</h5>
+        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="backToCatalogBtn">
+          Back to Skill Quizzes
+        </button>
+      </div>
+      <div class="card-body">
+        <div id="resultSummaryBanner" class="alert mb-4"></div>
+        <div id="resultReviewContainer" class="d-flex flex-column gap-3"></div>
+      </div>
+    </section>
+
+    <!-- Quiz Catalog Grid -->
+    <section id="quizCatalogSection">
+      <div class="row g-3">
+        {% for item in quiz_catalog %}
+        <div class="col-md-6 col-lg-4">
+          <div class="card border-0 shadow-sm h-100 {{ 'border-primary border-2' if selected_skill and (selected_skill|lower == item.skill_key or selected_skill|lower == item.skill_name|lower) else '' }}">
+            <div class="card-body d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <span class="badge bg-light text-secondary border small mb-1">{{ item.category }}</span>
+                  <h5 class="fw-bold text-dark mb-0">{{ item.skill_name }}</h5>
+                </div>
+                {% if item.is_verified %}
+                <span class="badge bg-success text-white rounded-pill px-2 py-1 skill-verified-badge">
+                  <i class="fa-solid fa-shield-check me-1"></i>Verified
+                </span>
+                {% elif item.expired %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1">
+                  Expired
+                </span>
+                {% else %}
+                <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-2 py-1">
+                  Unverified
+                </span>
+                {% endif %}
+              </div>
+
+              <p class="text-muted small flex-grow-1 mb-3">{{ item.description }}</p>
+
+              <div class="small text-secondary mb-3">
+                <div><i class="fa-solid fa-list-ol me-1 text-primary"></i> {{ item.question_count }} Randomized MCQs (Pass: {{ item.pass_mark }}/{{ item.question_count }})</div>
+                {% if item.is_verified and item.expires_at %}
+                <div class="text-success mt-1"><i class="fa-solid fa-calendar-check me-1"></i> Verified until {{ item.expires_at[:10] }}</div>
+                {% elif item.expired %}
+                <div class="text-warning-emphasis mt-1"><i class="fa-solid fa-clock-rotate-left me-1"></i> Previous marker expired; retake to renew</div>
+                {% endif %}
+                {% if item.last_attempt_score is not none %}
+                <div class="mt-1"><i class="fa-solid fa-chart-simple me-1"></i> Last score: {{ item.last_attempt_score }}/{{ item.question_count }}</div>
+                {% endif %}
+              </div>
+
+              <div class="mt-auto">
+                {% if item.can_attempt %}
+                <button type="button"
+                        class="btn btn-primary btn-sm w-100 rounded-pill btn-start-quiz"
+                        data-skill-key="{{ item.skill_key }}"
+                        data-skill-name="{{ item.skill_name }}">
+                  <i class="fa-solid fa-play me-1"></i>
+                  {{ 'Renew Verification Quiz' if item.is_verified or item.expired else 'Start 10-Question Quiz' }}
+                </button>
+                {% else %}
+                <button type="button" class="btn btn-outline-secondary btn-sm w-100 rounded-pill" disabled>
+                  <i class="fa-solid fa-hourglass-half me-1"></i>
+                  Retake available {{ item.next_attempt_at[:10] if item.next_attempt_at else 'in 7 days' }}
+                </button>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script>
+    (function () {
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      const catalogSection = document.getElementById('quizCatalogSection');
+      const activeSection = document.getElementById('activeQuizSection');
+      const resultSection = document.getElementById('quizResultSection');
+      const alertContainer = document.getElementById('quizAlertContainer');
+      const questionsContainer = document.getElementById('quizQuestionsContainer');
+      const progressBadge = document.getElementById('quizProgressBadge');
+      const quizForm = document.getElementById('activeQuizForm');
+      const submitBtn = document.getElementById('submitQuizBtn');
+
+      let activeAttemptId = null;
+      let totalQuestions = 10;
+
+      function showAlert(message, variant) {
+        alertContainer.textContent = '';
+        const box = document.createElement('div');
+        box.className = `alert alert-${variant || 'info'} alert-dismissible fade show`;
+        box.setAttribute('role', 'alert');
+        box.textContent = message;
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        closeBtn.setAttribute('aria-label', 'Close');
+        box.appendChild(closeBtn);
+        alertContainer.appendChild(box);
+      }
+
+      function updateProgress() {
+        const checkedCount = questionsContainer.querySelectorAll('input[type="radio"]:checked').length;
+        progressBadge.textContent = `${checkedCount} / ${totalQuestions} answered`;
+      }
+
+      function renderQuiz(quiz) {
+        activeAttemptId = quiz.attempt_id;
+        totalQuestions = quiz.total_questions || quiz.questions.length;
+        document.getElementById('activeQuizTitle').textContent = `${quiz.skill_name} Verification Quiz`;
+        document.getElementById('activeQuizMeta').textContent = `${totalQuestions} Randomized Questions • Pass mark: ${quiz.pass_mark}/${totalQuestions}`;
+        questionsContainer.textContent = '';
+
+        quiz.questions.forEach((q, idx) => {
+          const card = document.createElement('div');
+          card.className = 'p-3 bg-white border rounded-3';
+
+          const heading = document.createElement('div');
+          heading.className = 'fw-semibold text-dark mb-2';
+          heading.textContent = `Q${idx + 1}. ${q.question}`;
+          card.appendChild(heading);
+
+          const diffBadge = document.createElement('span');
+          diffBadge.className = 'badge bg-light text-secondary border small mb-2';
+          diffBadge.textContent = q.difficulty;
+          card.appendChild(diffBadge);
+
+          const optsWrap = document.createElement('div');
+          optsWrap.className = 'd-flex flex-column gap-2 mt-1';
+
+          q.options.forEach((optText, optIdx) => {
+            const label = document.createElement('label');
+            label.className = 'd-flex align-items-start gap-2 p-2 rounded border bg-light-subtle';
+            label.style.cursor = 'pointer';
+
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = q.id;
+            radio.value = String(optIdx);
+            radio.className = 'form-check-input mt-1 flex-shrink-0';
+            radio.addEventListener('change', updateProgress);
+
+            const span = document.createElement('span');
+            span.className = 'small text-dark';
+            span.textContent = optText;
+
+            label.appendChild(radio);
+            label.appendChild(span);
+            optsWrap.appendChild(label);
+          });
+
+          card.appendChild(optsWrap);
+          questionsContainer.appendChild(card);
+        });
+
+        updateProgress();
+        catalogSection.classList.add('d-none');
+        resultSection.classList.add('d-none');
+        activeSection.classList.remove('d-none');
+      }
+
+      function renderResult(result) {
+        activeSection.classList.add('d-none');
+        resultSection.classList.remove('d-none');
+
+        const summary = document.getElementById('resultSummaryBanner');
+        summary.className = result.passed ? 'alert alert-success mb-4' : 'alert alert-warning mb-4';
+        summary.textContent = '';
+
+        const title = document.createElement('div');
+        title.className = 'fw-bold fs-6 mb-1';
+        title.textContent = result.passed
+          ? `Passed! ${result.skill_name} is now Verified (${result.score}/${result.total_questions}).`
+          : `Not Verified Yet (${result.score}/${result.total_questions}). Pass mark is ${result.pass_mark}/${result.total_questions}.`;
+        summary.appendChild(title);
+
+        const detail = document.createElement('div');
+        detail.className = 'small';
+        detail.textContent = result.passed
+          ? `Your Verified badge is valid until ${(result.expires_at || '').slice(0, 10)}. Next retake available after ${(result.next_attempt_at || '').slice(0, 10)}.`
+          : `You can retake the ${result.skill_name} quiz after 7 days (${(result.next_attempt_at || '').slice(0, 10)}).`;
+        summary.appendChild(detail);
+
+        const reviewBox = document.getElementById('resultReviewContainer');
+        reviewBox.textContent = '';
+        (result.review || []).forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = `p-3 rounded-3 border ${item.is_correct ? 'border-success-subtle bg-success-subtle' : 'border-danger-subtle bg-light'}`;
+
+          const qLine = document.createElement('div');
+          qLine.className = 'fw-semibold small mb-1';
+          qLine.textContent = `Q${idx + 1}. ${item.question} — ${item.is_correct ? 'Correct' : 'Incorrect'}`;
+          row.appendChild(qLine);
+
+          const ansLine = document.createElement('div');
+          ansLine.className = 'small text-secondary mb-1';
+          const chosenText = item.selected_index !== null && item.selected_index !== undefined
+            ? item.options[item.selected_index]
+            : 'No answer selected';
+          const rightText = item.options[item.correct_index];
+          ansLine.textContent = `Your answer: ${chosenText} | Correct answer: ${rightText}`;
+          row.appendChild(ansLine);
+
+          const expLine = document.createElement('div');
+          expLine.className = 'small text-muted';
+          expLine.textContent = item.explanation;
+          row.appendChild(expLine);
+
+          reviewBox.appendChild(row);
+        });
+      }
+
+      document.querySelectorAll('.btn-start-quiz').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const skillKey = btn.getAttribute('data-skill-key');
+          btn.disabled = true;
+          try {
+            const resp = await fetch(`/api/skills-quiz/${encodeURIComponent(skillKey)}/start`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+              },
+              body: JSON.stringify({}),
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+              showAlert(data.message || 'Unable to start quiz right now.', 'warning');
+              return;
+            }
+            renderQuiz(data.quiz);
+          } catch (err) {
+            showAlert('Network error starting quiz. Please try again.', 'danger');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+
+      quizForm.addEventListener('submit', async (evt) => {
+        evt.preventDefault();
+        if (!activeAttemptId) return;
+        const answers = {};
+        questionsContainer.querySelectorAll('input[type="radio"]:checked').forEach((radio) => {
+          answers[radio.name] = Number(radio.value);
+        });
+        submitBtn.disabled = true;
+        try {
+          const resp = await fetch(`/api/skills-quiz/${encodeURIComponent(activeAttemptId)}/submit`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrfToken,
+            },
+            body: JSON.stringify({ answers }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            showAlert(data.message || 'Unable to submit quiz answers.', 'danger');
+            return;
+          }
+          renderResult(data.result);
+        } catch (err) {
+          showAlert('Network error submitting quiz answers.', 'danger');
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+
+      document.getElementById('cancelQuizBtn').addEventListener('click', () => {
+        activeSection.classList.add('d-none');
+        catalogSection.classList.remove('d-none');
+      });
+
+      document.getElementById('backToCatalogBtn').addEventListener('click', () => {
+        window.location.reload();
+      });
+    })();
+  </script>
+</body>
+
+</html>

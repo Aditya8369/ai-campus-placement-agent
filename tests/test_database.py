@@ -1,7 +1,14 @@
+import sqlite3
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
+from threading import Barrier
+
+import pytest
 
 import config
+from db import connection
 from utils.database import (
     create_interview_session,
     delete_analysis,
@@ -59,6 +66,72 @@ def test_database_lifecycle(monkeypatch):
         updated_session = get_interview_session(analysis_id)
         assert updated_session["completed"] == 1
         assert len(updated_session["answers"]) == 1
+
+
+@pytest.fixture
+def file_database(tmp_path, monkeypatch):
+    for variable in ("DATABASE_URL", "POSTGRES_URL", "POSTGRES_PRISMA_URL"):
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr(config, "DATABASE_PATH", tmp_path / "placement.sqlite")
+    init_db()
+
+
+def _save_analysis_for_writer(index):
+    analysis_id = f"analysis-{index}"
+    save_analysis(
+        analysis_id=analysis_id,
+        resume_filename="resume.pdf",
+        company_name=f"Company {index}",
+        job_description="Software Engineer",
+        results_dict={"resume_analysis": {"ats_score": 70 + index}},
+        student_id=f"student-{index}",
+    )
+    return analysis_id
+
+
+def test_concurrent_analysis_writes_commit_all_rows(file_database):
+    worker_count = 4
+    start_together = Barrier(worker_count)
+
+    def save_from_worker(index):
+        start_together.wait(timeout=10)
+        return _save_analysis_for_writer(index)
+
+    with ThreadPoolExecutor(max_workers=worker_count) as workers:
+        futures = [workers.submit(save_from_worker, index) for index in range(worker_count)]
+        saved_ids = [future.result(timeout=30) for future in futures]
+
+    for index, analysis_id in enumerate(saved_ids):
+        record = get_analysis(analysis_id)
+        assert record is not None
+        assert record["student_id"] == f"student-{index}"
+        assert record["company_name"] == f"Company {index}"
+        assert record["results"]["resume_analysis"]["ats_score"] == 70 + index
+
+
+def test_contended_analysis_write_raises_and_can_be_retried(file_database, monkeypatch):
+    open_connection = connection.create_connection
+
+    def open_without_waiting(db_path=None):
+        conn = open_connection(db_path)
+        conn.execute("PRAGMA busy_timeout = 0")
+        return conn
+
+    _save_analysis_for_writer(0)
+    with closing(open_connection()) as lock_holder:
+        lock_holder.execute("BEGIN IMMEDIATE")
+        monkeypatch.setattr(connection, "create_connection", open_without_waiting)
+        try:
+            with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+                _save_analysis_for_writer(1)
+        finally:
+            lock_holder.rollback()
+
+    assert get_analysis("analysis-1") is None
+    assert get_analysis("analysis-0")["results"]["resume_analysis"]["ats_score"] == 70
+
+    retried_id = _save_analysis_for_writer(1)
+    assert get_analysis(retried_id)["results"]["resume_analysis"]["ats_score"] == 71
 
 
 def test_recent_analyses_and_deletion(monkeypatch):

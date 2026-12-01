@@ -110,7 +110,8 @@ class FollowUpNoteAgent:
                     "without inventing any fictional details or claims."
                 )
 
-            prompt = prompts.FOLLOW_UP_NOTE_USER_PROMPT_TEMPLATE.format(
+            rendered = prompts.render_prompt(
+                "follow_up_note",
                 company_name=company,
                 role_title=role,
                 note_type=norm_type,
@@ -120,8 +121,8 @@ class FollowUpNoteAgent:
             )
 
             raw_response = generate_json_response(
-                prompt=prompt,
-                system_instruction=prompts.FOLLOW_UP_NOTE_SYSTEM_INSTRUCTION,
+                prompt=rendered.user_prompt,
+                system_instruction=rendered.system_instruction,
                 feature="outreach",
             )
 
@@ -147,6 +148,8 @@ class FollowUpNoteAgent:
                     "draft": f"Subject: {subject}\n\n{body}",
                     "word_count": word_count,
                     "interview_detail": safe_detail,
+                    "prompt_version": rendered.version,
+                    "prompt_template": rendered.name,
                 }
         except Exception as e:
             logger.warning(f"LLM note generation failed or offline ({e}). Using heuristic generator.")

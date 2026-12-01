@@ -494,6 +494,8 @@ def evaluate_aptitude_submission(
     score_percentage = round((correct_count / total_questions) * 100.0, 1) if total_questions > 0 else 0.0
 
     # Format topic accuracy and detect weak topics (<60% accuracy)
+    from utils.formula_sheet_service import get_formula_sheet_for_topic
+
     topic_accuracy = {}
     weak_topics = []
     all_topic_summaries = []
@@ -503,13 +505,18 @@ def evaluate_aptitude_submission(
         corr = data["correct"]
         acc = round((corr / tot) * 100.0, 1) if tot > 0 else 0.0
         is_weak = (acc < WEAK_TOPIC_THRESHOLD_PCT)
+        sheet = get_formula_sheet_for_topic(topic_name)
+        sheet_slug = sheet["slug"] if sheet else None
+        sheet_url = sheet["url"] if sheet else None
         topic_accuracy[topic_name] = {
             "topic": topic_name,
             "category": data["category"],
             "total": tot,
             "correct": corr,
             "accuracy_percentage": acc,
-            "is_weak": is_weak
+            "is_weak": is_weak,
+            "formula_sheet_slug": sheet_slug,
+            "formula_sheet_url": sheet_url,
         }
         topic_summary = {
             "topic": topic_name,
@@ -518,6 +525,8 @@ def evaluate_aptitude_submission(
             "correct": corr,
             "accuracy_percentage": acc,
             "is_weak": is_weak,
+            "formula_sheet_slug": sheet_slug,
+            "formula_sheet_url": sheet_url,
             "recommendation": f"Accuracy in {topic_name} is {acc}%. Strengthen foundational concepts and practice speed drills."
         }
         all_topic_summaries.append(topic_summary)

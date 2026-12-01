@@ -1054,11 +1054,29 @@ def profile_view():
 
     helped_students_count = get_contributor_helped_students_count(student_id)
 
+    from utils.skill_quiz_service import (
+        build_verified_skill_lookup,
+        get_verified_badge_for_skill,
+        get_verified_skills_for_student,
+    )
+
+    verified_skills = get_verified_skills_for_student(student_id)
+    verified_lookup = build_verified_skill_lookup(student_id)
+    claimed_skills_status = [
+        {
+            "name": s,
+            "verified": get_verified_badge_for_skill(s, verified_lookup),
+        }
+        for s in completion_info["profile"].get("skills", [])
+    ]
+
     return render_template(
         "profile.html",
         completion=completion_info,
         profile=completion_info["profile"],
         skills_csv=skills_csv,
+        verified_skills=verified_skills,
+        claimed_skills_status=claimed_skills_status,
         student_id=student_id,
         sessions=sessions,
         current_session_id=current_session_id,
@@ -2055,11 +2073,65 @@ def api_user_storage_quota():
 # EMAIL ADDRESS CHANGE WITH VERIFICATION ROUTES (#405)
 # =====================================================================
 
+def _dispatch_email_change_notifications(user: Optional[Dict[str, Any]], details: Dict[str, Any]) -> None:
+    """Send verification email to the new address and cancel-and-secure alert to the old address (#995)."""
+    raw_token = details.get("verification_token")
+    cancel_token = details.get("cancel_token")
+    old_email = details.get("old_email")
+    new_email = details.get("new_email")
+    new_email_masked = details.get("new_email_masked") or ""
+    if not raw_token or not new_email:
+        return
+
+    student_name = (user or {}).get("name") or "Student"
+    base_url = getattr(request, "host_url", "http://localhost:5000")
+    try:
+        email_service.send_email_change_verification_email(
+            recipient_email=new_email,
+            student_name=student_name,
+            verification_token=raw_token,
+            base_url=base_url,
+        )
+    except Exception as mail_err:
+        logger.warning("Failed to send verification email to new address: %s", mail_err)
+
+    if old_email and cancel_token:
+        try:
+            email_service.send_email_change_security_alert_email(
+                old_email=old_email,
+                student_name=student_name,
+                new_email_masked=new_email_masked,
+                cancel_token=cancel_token,
+                base_url=base_url,
+            )
+        except Exception as alert_err:
+            logger.warning("Failed to send security alert email to old address: %s", alert_err)
+
+
+def _record_email_change_security_event(user_id: Optional[str], description: str, status: str = "Success") -> None:
+    """Record email change security events without disrupting user flow."""
+    if not user_id:
+        return
+    try:
+        from utils.security_activity_service import record_security_event
+
+        record_security_event(
+            user_id=user_id,
+            event_type="EMAIL_CHANGE",
+            description=description,
+            ip_address=request.remote_addr,
+            user_agent=request.headers.get("User-Agent"),
+            status=status,
+        )
+    except Exception as exc:
+        logger.warning("Could not record email change security event: %s", exc)
+
+
 @auth_bp.route("/settings/email", methods=["GET", "POST"])
 def request_email_change_view():
     """
-    Renders and handles email address change requests for authenticated users (#405).
-    Sends a verification link to the new address. The old email remains active until confirmed.
+    Renders and handles email address change requests for authenticated users (#405, #995).
+    Sends a verification link to the new address and a security alert with cancel link to the old address.
     """
     user_id = flask_session.get("user_id")
     if not user_id:
@@ -2076,18 +2148,24 @@ def request_email_change_view():
         new_email = (request.form.get("new_email") or "").strip()
         confirm_password = (request.form.get("confirm_password") or "").strip()
 
-        # Check password authorization if user has password
+        # Require password authorization if user has password
         if user and user.get("password_hash"):
             if not confirm_password or not check_password_hash(user["password_hash"], confirm_password):
                 flash("Incorrect password. Please enter your current password to authorize this change.", "error")
                 pending = EmailChangeService.get_pending_request(user_id)
-                return render_template("change_email.html", current_email=current_email, pending_request=pending)
+                return render_template("change_email.html", current_email=current_email, pending_request=pending), 403
 
-        success, msg, raw_token = EmailChangeService.request_email_change(user_id, new_email)
-        if success:
-            flash(msg, "success")
+        if new_email and not is_email_domain_allowed(new_email):
+            flash(get_email_domain_error_message(), "error")
+            pending = EmailChangeService.get_pending_request(user_id)
+            return render_template("change_email.html", current_email=current_email, pending_request=pending), 400
+
+        details = EmailChangeService.request_email_change_with_details(user_id, new_email)
+        if details["success"]:
+            _dispatch_email_change_notifications(user, details)
+            flash(details["message"], "success")
         else:
-            flash(msg, "error")
+            flash(details["message"], "error")
 
         return redirect(url_for("auth.request_email_change_view"))
 
@@ -2104,6 +2182,7 @@ def cancel_email_change_request():
 
     from utils.email_change_service import EmailChangeService
     EmailChangeService.cancel_pending_request(user_id)
+    _record_email_change_security_event(user_id, "Pending email change request cancelled by user.", status="Warning")
     flash("Pending email change request cancelled.", "info")
     return redirect(url_for("auth.request_email_change_view"))
 
@@ -2111,53 +2190,97 @@ def cancel_email_change_request():
 @auth_bp.route("/verify-email-change/<token>", methods=["GET"])
 def verify_email_change_token(token):
     """
-    Validates email change token and updates user's email upon success (#405).
-    Shows clear messages for expired or already-used tokens.
+    Validates email change token, updates email atomically, and ends other active sessions (#405, #995).
     """
     from utils.email_change_service import EmailChangeService
-    result = EmailChangeService.verify_email_change(token)
+
+    current_session_id = flask_session.get("auth_session_id")
+    result = EmailChangeService.verify_email_change(
+        token, current_session_id=current_session_id
+    )
+    if result.get("success"):
+        _record_email_change_security_event(
+            result.get("user_id"),
+            f"Verified email change from {result.get('old_email')} to {result.get('new_email')}; ended other sessions.",
+            status="Success",
+        )
+
+    return render_template("verify_email_change.html", result=result)
+
+
+@auth_bp.route("/cancel-email-change/<token>", methods=["GET"])
+def cancel_email_change_by_token(token):
+    """
+    Secures account via the cancel link sent to the old address:
+    cancels/reverts email change and signs out all active sessions (#995).
+    """
+    from utils.email_change_service import EmailChangeService
+
+    result = EmailChangeService.cancel_and_secure_by_token(token)
+    if result.get("success"):
+        _record_email_change_security_event(
+            result.get("user_id"),
+            "Email change cancelled via old-address security alert; all sessions revoked.",
+            status="Warning",
+        )
+        flask_session.clear()
 
     return render_template("verify_email_change.html", result=result)
 
 
 @auth_bp.route("/api/user/email-change/request", methods=["POST"])
 def api_request_email_change():
-    """API endpoint to request an email change (#405)."""
+    """API endpoint to request an email change with password check and notifications (#405, #995)."""
     user_id = flask_session.get("user_id")
     if not user_id:
         return jsonify({"success": False, "error": "Authentication required"}), 401
 
     payload = request.get_json(silent=True) or request.form.to_dict()
-    new_email = payload.get("new_email")
-    confirm_password = payload.get("confirm_password")
+    new_email = (payload.get("new_email") or "").strip()
+    confirm_password = payload.get("confirm_password") or ""
 
     from db.users import get_user_by_id
     from utils.email_change_service import EmailChangeService
 
     user = get_user_by_id(user_id)
-    if user and user.get("password_hash") and confirm_password:
-        if not check_password_hash(user["password_hash"], confirm_password):
-            return jsonify({"success": False, "error": "Incorrect password"}), 403
+    if user and user.get("password_hash"):
+        if not confirm_password or not check_password_hash(user["password_hash"], confirm_password):
+            return jsonify({"success": False, "error": "Incorrect or missing current password"}), 403
 
-    success, msg, raw_token = EmailChangeService.request_email_change(user_id, new_email)
-    if not success:
-        return jsonify({"success": False, "error": msg}), 400
+    if new_email and not is_email_domain_allowed(new_email):
+        return jsonify({"success": False, "error": get_email_domain_error_message()}), 400
+
+    details = EmailChangeService.request_email_change_with_details(user_id, new_email)
+    if not details["success"]:
+        return jsonify({"success": False, "error": details["message"]}), 400
+
+    _dispatch_email_change_notifications(user, details)
 
     return jsonify({
         "success": True,
-        "message": msg,
-        "verification_token": raw_token
+        "message": details["message"],
+        "verification_token": details["verification_token"],
     }), 200
 
 
 @auth_bp.route("/api/user/email-change/verify", methods=["POST"])
 def api_verify_email_change():
-    """API endpoint to confirm and verify email change token (#405)."""
+    """API endpoint to confirm email change token and revoke other active sessions (#405, #995)."""
     payload = request.get_json(silent=True) or request.form.to_dict()
     token = payload.get("token")
 
     from utils.email_change_service import EmailChangeService
-    result = EmailChangeService.verify_email_change(token)
+
+    current_session_id = flask_session.get("auth_session_id")
+    result = EmailChangeService.verify_email_change(
+        token, current_session_id=current_session_id
+    )
+    if result.get("success"):
+        _record_email_change_security_event(
+            result.get("user_id"),
+            f"Verified email change from {result.get('old_email')} to {result.get('new_email')}; ended other sessions.",
+            status="Success",
+        )
     status_code = 200 if result["success"] else 400
 
     return jsonify(result), status_code
