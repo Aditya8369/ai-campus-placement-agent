@@ -1,0 +1,842 @@
+{
+  "schema_version": "1.0",
+  "default_pass_mark": 7,
+  "retake_cooldown_days": 7,
+  "validity_days": 365,
+  "skills": [
+    {
+      "skill_key": "python",
+      "skill_name": "Python",
+      "category": "Programming Languages",
+      "pass_mark": 7,
+      "description": "Core Python semantics, data structures, scoping, iterators, exceptions, and performance fundamentals.",
+      "questions": [
+        {
+          "id": "py_01",
+          "question": "Why should mutable objects like [] or {} be avoided as default function parameter values in Python?",
+          "options": [
+            "They raise a SyntaxError in Python 3.10+",
+            "The default object is evaluated once at function definition time and shared across calls",
+            "Python deep-copies default lists on every call, making functions slower",
+            "Mutable defaults automatically turn local variables into globals"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Default arguments are evaluated once when def executes, so mutating a list default persists across calls unless None is used as a sentinel."
+        },
+        {
+          "id": "py_02",
+          "question": "What is the average-case time complexity of membership testing (`x in container`) for a Python `set` compared to a `list`?",
+          "options": [
+            "O(1) for both set and list",
+            "O(log n) for set and O(n) for list",
+            "O(1) for set and O(n) for list",
+            "O(n) for set and O(1) for list"
+          ],
+          "correct_index": 2,
+          "difficulty": "easy",
+          "explanation": "A Python set is backed by a hash table giving O(1) average lookup, while a list scans linearly in O(n)."
+        },
+        {
+          "id": "py_03",
+          "question": "Which statement accurately describes the difference between `(x * 2 for x in nums)` and `[x * 2 for x in nums]`?",
+          "options": [
+            "The generator expression evaluates elements lazily on demand, whereas the list comprehension materializes all items immediately",
+            "The generator expression sorts items before yielding them",
+            "List comprehensions cannot filter elements with an if clause",
+            "Generator expressions can be indexed directly with [0]"
+          ],
+          "correct_index": 0,
+          "difficulty": "easy",
+          "explanation": "Generator expressions yield one item at a time with O(1) extra memory, unlike list comprehensions which build the full list in memory."
+        },
+        {
+          "id": "py_04",
+          "question": "In Python, what does the `is` operator compare that differs from `==`?",
+          "options": [
+            "Type compatibility only",
+            "Object identity (whether two references point to the same object in memory)",
+            "Case-insensitive string equality",
+            "Structural equality of nested containers"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "`is` checks identity (`id(a) == id(b)`), whereas `==` invokes `__eq__` to compare values."
+        },
+        {
+          "id": "py_05",
+          "question": "What happens when a `with open(...) as f:` context manager block exits due to a raised exception?",
+          "options": [
+            "The file handle stays open until garbage collection runs",
+            "The `__exit__` method still executes so the file is closed reliably",
+            "Python suppresses the exception automatically and closes the file",
+            "The file changes are rolled back atomically on disk"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Context managers guarantee `__exit__` is invoked on both normal completion and exceptions, ensuring deterministic resource cleanup."
+        },
+        {
+          "id": "py_06",
+          "question": "How does `@functools.wraps(func)` help when writing a Python decorator?",
+          "options": [
+            "It caches return values of the decorated function automatically",
+            "It preserves metadata such as `__name__`, `__doc__`, and `__wrapped__` on the wrapper function",
+            "It makes the decorated function thread-safe across CPython threads",
+            "It validates parameter type annotations at runtime"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "`functools.wraps` copies the wrapped function's metadata (`__name__`, `__doc__`, `__annotations__`, `__wrapped__`) onto the wrapper."
+        },
+        {
+          "id": "py_07",
+          "question": "When is the `else` clause of a Python `try / except / else / finally` block executed?",
+          "options": [
+            "Only when an exception was caught and handled by `except`",
+            "Whenever the `try` block raises no exception",
+            "After `finally` completes, regardless of errors",
+            "Only if `finally` explicitly returns True"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "The `else` block runs only if the `try` suite completed without raising an exception, keeping exception handlers narrowly scoped."
+        },
+        {
+          "id": "py_08",
+          "question": "What is the main implication of CPython's Global Interpreter Lock (GIL) for CPU-bound Python threads?",
+          "options": [
+            "Only one thread executes Python bytecode at a time per process, so CPU-bound work rarely speeds up with `threading`",
+            "I/O-bound network requests cannot run concurrently under `threading`",
+            "Multiprocessing processes also share the same GIL",
+            "Pure Python threads cannot share objects in heap memory"
+          ],
+          "correct_index": 0,
+          "difficulty": "hard",
+          "explanation": "In CPython, the GIL serializes bytecode execution across threads in one process; CPU-bound tasks use `multiprocessing` or C extensions that release the GIL, while I/O releases it."
+        },
+        {
+          "id": "py_09",
+          "question": "Why does `copy.copy(nested_list)` sometimes appear to leak mutations when inner lists are modified?",
+          "options": [
+            "`copy.copy` converts inner lists into tuples",
+            "`copy.copy` creates a shallow copy that copies only outer references, sharing the nested inner objects",
+            "`copy.copy` mutates the original list during iteration",
+            "`copy.copy` ignores elements beyond index 1"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "A shallow copy creates a new outer container holding references to the same inner objects; `copy.deepcopy` recursively duplicates nested objects."
+        },
+        {
+          "id": "py_10",
+          "question": "Which special method makes a custom Python class usable as a key in a `dict` or element in a `set` alongside `__eq__`?",
+          "options": [
+            "`__repr__`",
+            "`__hash__`",
+            "`__iter__`",
+            "`__lt__`"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Hashable objects must implement a consistent `__hash__` such that `a == b` implies `hash(a) == hash(b)`."
+        }
+      ]
+    },
+    {
+      "skill_key": "sql",
+      "skill_name": "SQL",
+      "category": "Databases",
+      "pass_mark": 7,
+      "description": "Relational queries, joins, grouping vs filtering, indexing, transactions, and query correctness.",
+      "questions": [
+        {
+          "id": "sql_01",
+          "question": "What is the key difference between `WHERE` and `HAVING` in a SQL `SELECT` query?",
+          "options": [
+            "`WHERE` filters rows before grouping (`GROUP BY`), whereas `HAVING` filters groups after aggregation",
+            "`HAVING` runs before `FROM` and `JOIN` clauses",
+            "`WHERE` only works on numeric columns and `HAVING` only works on strings",
+            "They are interchangeable aliases in ANSI SQL"
+          ],
+          "correct_index": 0,
+          "difficulty": "easy",
+          "explanation": "`WHERE` filters individual input rows prior to `GROUP BY`, while `HAVING` filters grouped results using aggregate conditions."
+        },
+        {
+          "id": "sql_02",
+          "question": "What does a `LEFT JOIN` between table `students` and table `applications` guarantee?",
+          "options": [
+            "Only students who have at least one application appear",
+            "All rows from `students` appear, with NULLs in `applications` columns when no match exists",
+            "Cartesian product of every student with every application",
+            "Duplicate rows from `applications` are automatically deduplicated"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "`LEFT JOIN` preserves all rows from the left table (`students`) and emits NULL values for non-matching columns of the right table."
+        },
+        {
+          "id": "sql_03",
+          "question": "Why does `SELECT * FROM users WHERE email = NULL` usually return zero rows in SQL?",
+          "options": [
+            "`=` is invalid syntax on text columns",
+            "Comparisons with NULL evaluate to UNKNOWN (not TRUE); `IS NULL` must be used instead",
+            "NULL values are stored in a separate system table",
+            "SQL replaces NULL with empty strings before comparison"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "SQL uses three-valued logic where any `= NULL` comparison yields UNKNOWN; rows pass `WHERE` only when the predicate evaluates to TRUE, so `IS NULL` is required."
+        },
+        {
+          "id": "sql_04",
+          "question": "How does `UNION ALL` differ from `UNION`?",
+          "options": [
+            "`UNION ALL` removes duplicate rows while `UNION` preserves them",
+            "`UNION ALL` keeps all rows including duplicates without sorting/deduplicating, making it faster when duplicates are acceptable or impossible",
+            "`UNION ALL` joins tables horizontally by primary key",
+            "`UNION ALL` ignores mismatched column counts"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "`UNION` performs duplicate elimination (typically via sort or hash), whereas `UNION ALL` concatenates result sets directly."
+        },
+        {
+          "id": "sql_05",
+          "question": "Why might adding a composite B-tree index on `(department_id, created_at)` NOT speed up `WHERE created_at >= '2026-01-01'` alone?",
+          "options": [
+            "B-tree indexes do not support date columns",
+            "Without constraining the leading column `department_id`, a standard B-tree index cannot seek directly by `created_at`",
+            "Composite indexes only speed up `INSERT` statements",
+            "SQL prohibits inequality predicates on composite indexes"
+          ],
+          "correct_index": 1,
+          "difficulty": "hard",
+          "explanation": "B-tree indexes are ordered lexicographically by their leftmost prefix; skipping the leading key prevents efficient range seeks in most engines."
+        },
+        {
+          "id": "sql_06",
+          "question": "In SQL window functions like `ROW_NUMBER() OVER (PARTITION BY dept ORDER BY salary DESC)`, how is a `RANK()` different from `DENSE_RANK()` on tied values?",
+          "options": [
+            "`RANK()` leaves gaps after ties (1, 1, 3), whereas `DENSE_RANK()` produces consecutive integers (1, 1, 2)",
+            "`DENSE_RANK()` drops tied rows completely",
+            "`RANK()` requires a `GROUP BY` clause on `dept`",
+            "They produce identical sequences whenever `ORDER BY` is present"
+          ],
+          "correct_index": 0,
+          "difficulty": "medium",
+          "explanation": "On ties, both assign the same rank, but `RANK()` skips numbers equal to the tie count while `DENSE_RANK()` advances by 1."
+        },
+        {
+          "id": "sql_07",
+          "question": "Which ACID property guarantees that a committed transaction's updates survive a sudden database crash or power failure?",
+          "options": [
+            "Atomicity",
+            "Consistency",
+            "Isolation",
+            "Durability"
+          ],
+          "correct_index": 3,
+          "difficulty": "easy",
+          "explanation": "Durability ensures that once a transaction commits (typically persisted via write-ahead logging), its changes remain permanent despite crashes."
+        },
+        {
+          "id": "sql_08",
+          "question": "When calculating `COUNT(email)` versus `COUNT(*)`, what is the difference if some rows have `email IS NULL`?",
+          "options": [
+            "`COUNT(email)` skips rows where `email` is NULL, while `COUNT(*)` counts all matching rows",
+            "`COUNT(*)` skips rows containing any NULL column",
+            "Both return the exact same integer",
+            "`COUNT(email)` raises an error on NULL values"
+          ],
+          "correct_index": 0,
+          "difficulty": "easy",
+          "explanation": "`COUNT(column)` ignores NULL values in that column, whereas `COUNT(*)` counts every row in the group."
+        },
+        {
+          "id": "sql_09",
+          "question": "Why should user-supplied values always be passed via parameterized queries (`?` / `$1`) instead of string formatting in SQL?",
+          "options": [
+            "Parameterized queries bypass primary key constraints",
+            "They separate SQL syntax from data parameters, preventing SQL injection and enabling query plan reuse",
+            "String-formatted queries cannot use `ORDER BY`",
+            "Database drivers automatically cache query results forever for parameterized queries"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Prepared/parameterized queries bind arguments safely as data literals rather than executable SQL syntax, eliminating SQL injection."
+        },
+        {
+          "id": "sql_10",
+          "question": "What problem is caused by calling `SELECT ... WHERE id = ?` inside a loop for every parent row instead of using a `JOIN` or `WHERE parent_id IN (...)`?",
+          "options": [
+            "Deadlock escalation across read-only views",
+            "The N+1 query problem, multiplying database round-trips linearly with result size",
+            "Loss of foreign key referential integrity",
+            "Implicit conversion of inner joins into cross joins"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Executing one initial query plus one per-row follow-up query produces N+1 round-trips, which degrades latency dramatically at scale."
+        }
+      ]
+    },
+    {
+      "skill_key": "javascript",
+      "skill_name": "JavaScript",
+      "category": "Frontend & Web",
+      "pass_mark": 7,
+      "description": "Asynchronous JavaScript, event loop, closures, equality semantics, DOM safety, and modern ES features.",
+      "questions": [
+        {
+          "id": "js_01",
+          "question": "In the browser JavaScript event loop, which queue drains completely right after the current synchronous call stack finishes and before the next `setTimeout(..., 0)` callback?",
+          "options": [
+            "The macrotask (timer) queue",
+            "The microtask queue (e.g., Promise `.then`/`.catch`/`.finally` continuations)",
+            "The WebWorker worker pool",
+            "The animation frame queue before DOM parsing"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Promise reactions run in the microtask queue, which is drained completely after the current script/task before the next macrotask like `setTimeout`."
+        },
+        {
+          "id": "js_02",
+          "question": "What does `const obj = { a: 1 }; obj.a = 2;` do in strict JavaScript?",
+          "options": [
+            "Throws a TypeError because `const` makes properties deeply immutable",
+            "Succeeds and updates `obj.a` to 2, because `const` prevents reassigning the binding `obj`, not mutating properties",
+            "Silently ignores the assignment",
+            "Creates a copy of `obj` on the stack"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "`const` prevents rebinding the identifier (`obj = ...`), while object properties remain mutable unless `Object.freeze()` is applied."
+        },
+        {
+          "id": "js_03",
+          "question": "Why is `textContent` preferred over `innerHTML` when displaying untrusted user-submitted strings in the DOM?",
+          "options": [
+            "`textContent` parses HTML tags faster without CSS layout",
+            "`textContent` treats the string strictly as literal text and does not parse HTML or execute inline scripts, preventing XSS",
+            "`innerHTML` is deprecated in HTML5",
+            "`textContent` automatically sends escaped strings to `fetch()`"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Inserting untrusted strings into `innerHTML` interprets markup and event-handler attributes (XSS risk), whereas `textContent` inserts plain text nodes."
+        },
+        {
+          "id": "js_04",
+          "question": "What is a closure in JavaScript?",
+          "options": [
+            "A block statement that destroys local variables immediately on declaration",
+            "A function bundled together with lexical references to its surrounding scope even after the outer function has returned",
+            "An async function that never resolves",
+            "A syntax for sealing prototype chains"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "JavaScript functions retain access to variables in their lexical environment when defined, enabling private state and factory functions."
+        },
+        {
+          "id": "js_05",
+          "question": "How does `Promise.all([p1, p2, p3])` behave if `p2` rejects before `p1` resolves?",
+          "options": [
+            "It waits for all promises and returns an array of status objects",
+            "It rejects immediately with `p2`'s rejection reason without waiting for the remaining promises to settle",
+            "It retries `p2` once automatically",
+            "It ignores rejected promises and resolves with `[p1, undefined, p3]`"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "`Promise.all` fails fast on the first rejection; use `Promise.allSettled` when you need every outcome regardless of rejections."
+        },
+        {
+          "id": "js_06",
+          "question": "What is the key difference between `===` and `==` in JavaScript?",
+          "options": [
+            "`===` checks both value and type without implicit type coercion, while `==` performs type coercion",
+            "`==` compares object structure recursively while `===` compares keys only",
+            "`===` is only valid for numbers and booleans",
+            "`NaN === NaN` evaluates to true"
+          ],
+          "correct_index": 0,
+          "difficulty": "easy",
+          "explanation": "Strict equality (`===`) does not coerce operands of different types, avoiding surprises like `'' == 0` being true."
+        },
+        {
+          "id": "js_07",
+          "question": "Why does `fetch('/api/items')` NOT throw a rejected Promise when the server returns HTTP `404` or `500`?",
+          "options": [
+            "Because `fetch` resolves as soon as HTTP response headers arrive; only network failures or aborts reject, so callers must check `response.ok`",
+            "Because `fetch` retries 404 responses silently until HTTP 200",
+            "Because browsers convert HTTP 500 into an empty JSON array",
+            "Because `fetch` only supports synchronous XMLHttpRequest under the hood"
+          ],
+          "correct_index": 0,
+          "difficulty": "medium",
+          "explanation": "`fetch` considers any valid HTTP response (including 4xx/5xx) a resolved Response; checking `if (!res.ok)` is required before parsing."
+        },
+        {
+          "id": "js_08",
+          "question": "How do arrow functions differ from regular `function` declarations regarding `this` binding?",
+          "options": [
+            "Arrow functions dynamically bind `this` to the clicked DOM element",
+            "Arrow functions inherit `this` lexically from their enclosing scope and ignore `.call()` / `.bind()` `this` overrides",
+            "Arrow functions cannot access `this` at all and always throw ReferenceError",
+            "Arrow functions always set `this` to `globalThis` regardless of context"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Arrow functions have no `this` binding of their own and instead capture `this` from the enclosing lexical scope."
+        },
+        {
+          "id": "js_09",
+          "question": "What does event delegation on a parent container achieve compared to attaching listeners to hundreds of list items?",
+          "options": [
+            "It disables bubbling so child elements cannot be clicked",
+            "A single listener on the parent handles bubbled events via `event.target.closest(...)`, reducing memory usage and supporting dynamically added items",
+            "It prevents `preventDefault()` from running inside the callback",
+            "It forces CSS reflows on every mouseover"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Event delegation leverages DOM event bubbling so one ancestor listener cleanly handles dynamic children."
+        },
+        {
+          "id": "js_10",
+          "question": "What is the result of `0 ?? 'fallback'` versus `0 || 'fallback'` in modern JavaScript?",
+          "options": [
+            "Both return `'fallback'`",
+            "`??` returns `0` (only null/undefined trigger fallback), whereas `||` returns `'fallback'` because `0` is falsy",
+            "Both return `0`",
+            "`0 ?? 'fallback'` throws a SyntaxError for numeric left operands"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Nullish coalescing (`??`) falls back only on `null` or `undefined`, preserving valid falsy values like `0`, `false`, and `''`."
+        }
+      ]
+    },
+    {
+      "skill_key": "dsa",
+      "skill_name": "Data Structures & Algorithms",
+      "category": "CS Fundamentals",
+      "pass_mark": 7,
+      "description": "Asymptotic complexity, hash tables, trees, graphs, sorting, and classic algorithmic trade-offs.",
+      "questions": [
+        {
+          "id": "dsa_01",
+          "question": "What is the worst-case time complexity of binary search on a sorted array of `n` elements?",
+          "options": [
+            "O(1)",
+            "O(log n)",
+            "O(n)",
+            "O(n log n)"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Each comparison halves the remaining search interval, reaching the target or empty range in at most O(log n) steps."
+        },
+        {
+          "id": "dsa_02",
+          "question": "Which data structure naturally powers Breadth-First Search (BFS) level-order traversal?",
+          "options": [
+            "LIFO Stack",
+            "FIFO Queue",
+            "Disjoint Set Union only",
+            "Max-Heap"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "BFS explores vertices in order of distance from the source by enqueuing newly discovered neighbors into a FIFO queue."
+        },
+        {
+          "id": "dsa_03",
+          "question": "When is Dijkstra's shortest-path algorithm guaranteed NOT to be safe to use directly?",
+          "options": [
+            "On sparse directed graphs",
+            "When the graph contains negative-weight edges",
+            "When edges have non-integer positive weights",
+            "When the graph contains cycles of positive total weight"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Dijkstra's greedy relaxation assumes finalized vertices cannot later become shorter through subsequent edges, which fails if edges can have negative weights."
+        },
+        {
+          "id": "dsa_04",
+          "question": "What is the worst-case time complexity of Quicksort, and how is it commonly avoided in practice?",
+          "options": [
+            "O(n log n); avoided with merge steps",
+            "O(n^2) when pivots consistently split subarrays badly (e.g. already sorted input with naive pivot); avoided via randomized or median-of-three pivot selection",
+            "O(2^n); avoided with memoization",
+            "O(n); avoided by reversing the array"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Adversarial pivot choices create unbalanced partitions leading to O(n^2) steps; random or median-of-three pivots keep expected complexity at O(n log n)."
+        },
+        {
+          "id": "dsa_05",
+          "question": "Which operation takes O(log n) worst-case time in a binary min-heap of `n` items?",
+          "options": [
+            "Reading the minimum element without removing it",
+            "Removing the minimum element (`pop` / `extract_min`)",
+            "Searching for an arbitrary element by value",
+            "Building a heap from an unsorted array with bottom-up heapify"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Peeking min is O(1) and bottom-up heap construction is O(n), while removing the minimum requires sifting down a replacement element in O(log n)."
+        },
+        {
+          "id": "dsa_06",
+          "question": "In Dynamic Programming, what two properties must a problem exhibit to benefit from memoization or tabulation?",
+          "options": [
+            "Sorted input and greedy exchange property",
+            "Optimal substructure and overlapping subproblems",
+            "Planar graph embedding and bipartite edges",
+            "Constant branching factor and immutable inputs"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Dynamic programming avoids recomputing shared subproblems (overlapping subproblems) when optimal answers compose from subproblem optima (optimal substructure)."
+        },
+        {
+          "id": "dsa_07",
+          "question": "Why is a Trie (prefix tree) often chosen over a hash map for autocomplete prefix queries over `m`-length strings?",
+          "options": [
+            "Tries support finding all keys sharing a length-`p` prefix in time proportional to prefix length + matches rather than scanning unrelated keys",
+            "Tries always use less RAM per character than sorted arrays",
+            "Hash maps cannot store variable-length strings",
+            "Tries sort integers in O(1) time"
+          ],
+          "correct_index": 0,
+          "difficulty": "medium",
+          "explanation": "A Trie indexes shared character prefixes directly so prefix lookup descends `p` edges and traverses only the matching subtree."
+        },
+        {
+          "id": "dsa_08",
+          "question": "Which graph representation gives topological ordering in O(V + E) time using in-degree counts and a queue?",
+          "options": [
+            "Floyd-Warshall algorithm",
+            "Kahn's algorithm",
+            "Prim's minimum spanning tree algorithm",
+            "Quickselect"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Kahn's algorithm repeatedly pops vertices with in-degree 0 from a queue and decrements neighbors' in-degrees in O(V + E)."
+        },
+        {
+          "id": "dsa_09",
+          "question": "What combines O(1) average `get` and `put` operations in an LRU (Least Recently Used) Cache?",
+          "options": [
+            "A binary search tree paired with a stack",
+            "A hash map mapping keys to nodes inside a doubly linked list",
+            "Two nested priority queues",
+            "A singly linked list alone without extra pointers"
+          ],
+          "correct_index": 1,
+          "difficulty": "hard",
+          "explanation": "A hash map locates nodes in O(1) while a doubly linked list moves accessed nodes to the front and evicts the tail in O(1)."
+        },
+        {
+          "id": "dsa_10",
+          "question": "Why can two-pointer techniques solve 'Two Sum on a sorted array' in O(n) time and O(1) extra space?",
+          "options": [
+            "Sorting makes every adjacent pair equal to the target",
+            "Sorted order guarantees moving the left pointer increases the sum and moving the right pointer decreases the sum monotonically",
+            "Binary trees require O(n) auxiliary stacks",
+            "It eliminates the need to inspect either endpoint"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "In a sorted array, comparing `a[l] + a[r]` to the target safely discards an impossible candidate index at each step."
+        }
+      ]
+    },
+    {
+      "skill_key": "docker",
+      "skill_name": "Docker",
+      "category": "DevOps & Tooling",
+      "pass_mark": 7,
+      "description": "Container images, Dockerfile layer caching, multi-stage builds, volumes, networking, and runtime hygiene.",
+      "questions": [
+        {
+          "id": "docker_01",
+          "question": "Why should `COPY requirements.txt .` and `RUN pip install ...` come BEFORE `COPY . .` in a Dockerfile?",
+          "options": [
+            "`pip` refuses to run after source files are copied",
+            "It leverages Docker layer caching so code edits do not invalidate and re-run dependency installation",
+            "`COPY . .` strips execute permissions from `requirements.txt`",
+            "Docker always builds instructions from bottom to top"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Docker invalidates cache for an instruction and all subsequent layers once a layer changes; copying dependency manifests first preserves install cache."
+        },
+        {
+          "id": "docker_02",
+          "question": "What is the primary benefit of a multi-stage Dockerfile build?",
+          "options": [
+            "It runs multiple databases inside one container automatically",
+            "Build tools and intermediate artifacts stay in builder stages while only runtime artifacts reach the smaller final image",
+            "It forces all images to inherit directly from `ubuntu:latest`",
+            "It disables layer hashing during `docker push`"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Multi-stage builds compile/bundle in a build stage and copy only needed binaries/artifacts into a lean final runtime stage, shrinking image size and attack surface."
+        },
+        {
+          "id": "docker_03",
+          "question": "What is the key difference between `CMD` and `ENTRYPOINT` in a Dockerfile?",
+          "options": [
+            "`ENTRYPOINT` defines the fixed executable while `CMD` supplies default arguments that are easily overridden on `docker run`",
+            "`CMD` runs at build time (`docker build`) while `ENTRYPOINT` runs at runtime",
+            "`ENTRYPOINT` can only launch shell scripts, never binaries",
+            "They cannot be combined in the same Dockerfile"
+          ],
+          "correct_index": 0,
+          "difficulty": "medium",
+          "explanation": "Using exec-form `ENTRYPOINT` plus `CMD` sets a stable base command whose default flags/args can be overridden cleanly via `docker run <image> <args>`."
+        },
+        {
+          "id": "docker_04",
+          "question": "Why should files written by a container that must survive container deletion be stored in a Docker volume or bind mount?",
+          "options": [
+            "Container writable layers are ephemeral and removed when the container is removed",
+            "Docker images rewrite `/var` every 60 seconds",
+            "Containers are strictly read-only at runtime by default",
+            "Docker volumes compress logs into JPEG artifacts"
+          ],
+          "correct_index": 0,
+          "difficulty": "easy",
+          "explanation": "A container's read-write layer is tied to its lifecycle; named volumes or bind mounts persist data outside the container lifecycle."
+        },
+        {
+          "id": "docker_05",
+          "question": "What purpose does a `.dockerignore` file serve during `docker build`?",
+          "options": [
+            "It prevents containers from opening outbound TCP connections",
+            "It excludes large or sensitive paths (like `.git`, `.venv`, `.env`) from the build context sent to the daemon",
+            "It uninstalls unused base image layers after running",
+            "It disables root privileges inside running containers"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "`.dockerignore` keeps unnecessary directories and secrets out of the build context, speeding builds and avoiding accidental inclusion."
+        },
+        {
+          "id": "docker_06",
+          "question": "In Docker Compose, how do two services `web` and `db` on the same Compose network typically reach each other?",
+          "options": [
+            "Via `localhost` inside `web` container",
+            "Using the service name (e.g. `db`) resolved automatically by Docker's embedded DNS server",
+            "By hardcoding the host laptop's Wi-Fi IP address",
+            "Via `/etc/fstab` mount points"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Each container has its own network namespace (`localhost` is itself), while Compose's user-defined bridge provides automatic DNS resolution by service name."
+        },
+        {
+          "id": "docker_07",
+          "question": "Why does running containers as a non-root `USER` strengthen security?",
+          "options": [
+            "It automatically encrypts all environment variables at rest",
+            "It limits potential damage according to least privilege if an attacker escapes or compromises the app process",
+            "It triples CPU clock allocation from the Linux kernel",
+            "It skips image signature verification cleanly"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "Running as root inside a container increases blast radius upon container breakout or host bind-mount misconfigurations; non-root `USER` enforces least privilege."
+        },
+        {
+          "id": "docker_08",
+          "question": "Why is the exec form `CMD [\"python\", \"app.py\"]` generally preferred over the shell form `CMD python app.py`?",
+          "options": [
+            "Exec form runs the process directly as PID 1 so Unix signals like `SIGTERM` reach the app for graceful shutdown",
+            "Shell form is deprecated and raises a build error",
+            "Exec form automatically creates a Python virtualenv",
+            "Shell form prevents writing to `stdout`"
+          ],
+          "correct_index": 0,
+          "difficulty": "hard",
+          "explanation": "Shell form wraps the command in `/bin/sh -c`, which often fails to forward `SIGTERM` cleanly on `docker stop`, leading to slow SIGKILL timeouts."
+        },
+        {
+          "id": "docker_09",
+          "question": "What happens if you install packages in one `RUN` layer and delete `/var/cache` in a SEPARATE later `RUN` layer?",
+          "options": [
+            "The deleted files still exist in the earlier read-only image layer, so the final image size barely shrinks",
+            "Docker retroactively edits earlier image layers and shrinks them automatically",
+            "The container fails to boot with a missing inode error",
+            "Docker automatically converts all `RUN` commands into one layer"
+          ],
+          "correct_index": 0,
+          "difficulty": "medium",
+          "explanation": "Image layers are immutable and stacked via union filesystem whiteouts; cleaning caches in the same `RUN` command prevents bloating earlier layers."
+        },
+        {
+          "id": "docker_10",
+          "question": "What does `-p 8080:5000` accomplish when running `docker run -p 8080:5000 myapp`?",
+          "options": [
+            "Allocates 8080 MB RAM and 5000 CPU shares",
+            "Publishes host port 8080 and forwards traffic to container port 5000",
+            "Binds container port 8080 to container port 5000 internally",
+            "Limits container outbound bandwidth to 8080 Kbps"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "The `-p HOST_PORT:CONTAINER_PORT` flag maps host port 8080 to container port 5000."
+        }
+      ]
+    },
+    {
+      "skill_key": "git",
+      "skill_name": "Git",
+      "category": "DevOps & Tooling",
+      "pass_mark": 7,
+      "description": "Branching, merging vs rebasing, staging workflows, undoing commits safely, and inspecting repository history.",
+      "questions": [
+        {
+          "id": "git_01",
+          "question": "What is the fundamental difference between `git fetch` and `git pull`?",
+          "options": [
+            "`git fetch` downloads remote commits and updates remote-tracking refs without modifying your current branch; `git pull` fetches and then integrates (merges/rebases) into your checked-out branch",
+            "`git pull` only fetches tags, whereas `git fetch` downloads working-tree untracked files",
+            "`git fetch` pushes local branches before downloading",
+            "They behave identically in all configurations"
+          ],
+          "correct_index": 0,
+          "difficulty": "easy",
+          "explanation": "`git fetch` updates remote-tracking references like `origin/main` safely without altering local working branches, while `git pull` also merges or rebases."
+        },
+        {
+          "id": "git_02",
+          "question": "Why should you avoid `git push --force` on a shared branch like `main` without team coordination?",
+          "options": [
+            "It deletes `.gitignore` on GitHub",
+            "Rewriting published commit hashes breaks teammates' local histories and can overwrite their commits (unless `--force-with-lease` or feature-branch PRs are used carefully)",
+            "It disables SSH authentication permanently",
+            "It converts all tracked files to binary blobs"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "Force-pushing rewrites commit history that others may have already based work on; shared branches should use new commits (`git revert`) or protected PR rules."
+        },
+        {
+          "id": "git_03",
+          "question": "Which command safely undoes an already-pushed commit on a shared branch by creating a new inverse commit?",
+          "options": [
+            "`git reset --hard HEAD~1`",
+            "`git revert <commit>`",
+            "`git commit --amend`",
+            "`git clean -fd`"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "`git revert` appends a new commit recording the inverse diff, preserving history for collaborators rather than rewriting it."
+        },
+        {
+          "id": "git_04",
+          "question": "What does the Git staging area (index) represent?",
+          "options": [
+            "A backup copy stored on the remote origin server",
+            "The snapshot prepared by `git add` that will form the tree of the next `git commit`",
+            "A temporary folder exclusively for merge conflict backups",
+            "The commit history log in `.git/logs/HEAD`"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "The index lets you compose atomic commits by choosing which modifications from the working tree belong in the next commit."
+        },
+        {
+          "id": "git_05",
+          "question": "How does `git rebase main` while on a feature branch differ from `git merge main`?",
+          "options": [
+            "Rebase replays your feature commits on top of the current tip of `main`, producing linear history with new commit SHA-1/256 IDs instead of a merge commit",
+            "Rebase permanently deletes all commits on `main`",
+            "Merge rewrites every commit SHA across the entire repository",
+            "Rebase cannot encounter merge conflicts"
+          ],
+          "correct_index": 0,
+          "difficulty": "medium",
+          "explanation": "Rebasing re-applies branch commits onto a new base commit, yielding new commit hashes and linear history rather than a two-parent merge commit."
+        },
+        {
+          "id": "git_06",
+          "question": "What does `git reset --soft HEAD~1` do?",
+          "options": [
+            "Moves HEAD back one commit while keeping both the working directory and the staging area changes intact",
+            "Deletes uncommitted changes in the working directory permanently",
+            "Deletes the remote branch `origin/HEAD`",
+            "Stages untracked `.env` files automatically"
+          ],
+          "correct_index": 0,
+          "difficulty": "medium",
+          "explanation": "`--soft` moves the branch pointer without altering the index or working tree, leaving the undone commit's changes staged."
+        },
+        {
+          "id": "git_07",
+          "question": "Suppose you mistakenly ran `git reset --hard HEAD~2` locally and lost two recent commits. Which local Git feature usually lets you recover their commit hashes?",
+          "options": [
+            "`git blame`",
+            "`git reflog`",
+            "`git archive`",
+            "`git gc --prune=now`"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "The local reflog tracks recent `HEAD` and branch tip movements, allowing recovery of unreachable commits before garbage collection prunes them."
+        },
+        {
+          "id": "git_08",
+          "question": "If you add a filename to `.gitignore` AFTER it has already been tracked in Git, what happens?",
+          "options": [
+            "Git immediately removes the file from past commits and stops tracking it",
+            "Git continues tracking changes to that file until you run `git rm --cached <file>`",
+            "Git deletes the file from your local disk automatically",
+            "Git blocks future commits on all branches"
+          ],
+          "correct_index": 1,
+          "difficulty": "medium",
+          "explanation": "`.gitignore` only ignores untracked paths; files already present in the index must be untracked via `git rm --cached`."
+        },
+        {
+          "id": "git_09",
+          "question": "Which command searches commit history via binary search to pinpoint the commit that introduced a regression?",
+          "options": [
+            "`git cherry-pick`",
+            "`git bisect`",
+            "`git stash`",
+            "`git shortlog`"
+          ],
+          "correct_index": 1,
+          "difficulty": "easy",
+          "explanation": "`git bisect` performs binary search across commits between known `good` and `bad` revisions to locate the regression in O(log N) checkouts."
+        },
+        {
+          "id": "git_10",
+          "question": "Why does `git cherry-pick <sha>` create a DIFFERENT commit hash on your current branch?",
+          "options": [
+            "Because Git modifies source code formatting during cherry-pick",
+            "Because commit hashes depend on parent commit IDs and commit metadata/timestamps, which differ on the target branch",
+            "Because cherry-pick strips commit messages",
+            "Because cherry-pick ignores additions and only copies deletions"
+          ],
+          "correct_index": 1,
+          "difficulty": "hard",
+          "explanation": "A Git commit hash hashes the tree, parent commit(s), author/committer metadata, and message, so applying the diff onto another parent creates a distinct commit ID."
+        }
+      ]
+    }
+  ]
+}
