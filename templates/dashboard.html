@@ -42,32 +42,60 @@
   <!-- Accessibility Skip-to-Content Link -->
   <a href="#dashboardContainer" class="skip-link">Skip to main content</a>
 
-  <!-- Dashboard Cache Indicator & Regenerate Action Bar -->
-  <div
-    class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 p-3 rounded border bg-body-tertiary">
-    <div class="d-flex align-items-center gap-2">
-      {% set cache_info = result.get('_cache', {}) %}
-      {% if cache_info.get('hit') %}
-      <span id="analysisCacheBadge" class="badge bg-info text-dark"
-        title="Prompt Version: {{ cache_info.get('prompt_version', 'N/A') }}">
-        Cached Result (Expires: {{ cache_info.get('expires_at', '')[:16].replace('T', ' ') }} UTC)
+  <!-- Reusable Anonymous Section Feedback Footer (Include inside each section card) -->
+  {% macro section_feedback_widget(section_key, section_label) %}
+  <div class="card-footer bg-body-tertiary border-top section-feedback-widget" data-section="{{ section_key }}">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <span class="small text-muted">Was this {{ section_label }} helpful?</span>
+        <button type="button" class="btn btn-outline-success btn-sm btn-section-thumb" data-section="{{ section_key }}"
+          data-rating="up" aria-label="Thumbs up for {{ section_label }}">
+          👍 Helpful
+        </button>
+        <button type="button" class="btn btn-outline-danger btn-sm btn-section-thumb" data-section="{{ section_key }}"
+          data-rating="down" aria-label="Thumbs down for {{ section_label }}">
+          👎 Needs Work
+        </button>
+      </div>
+      <span class="small text-muted feedback-privacy-note">
+        Anonymous — stores only section, rating & prompt version (never your resume).
       </span>
-      {% else %}
-      <span id="analysisCacheBadge" class="badge bg-success">
-        Fresh AI Analysis (Prompt {{ cache_info.get('prompt_version', config.PROMPT_VERSION) }})
-      </span>
-      {% endif %}
     </div>
 
-    {% if not analysis.id.startswith('demo-') %}
-    <div class="d-flex align-items-center gap-2">
-      <button type="button" id="btnRegenerateAnalysis" class="btn btn-outline-secondary btn-sm"
-        data-analysis-id="{{ analysis.id }}" title="Bypass cached results and run a fresh Gemini AI evaluation">
-        Regenerate
-      </button>
+    <!-- Optional Short Reason Drawer (Revealed after clicking Thumbs Up or Thumbs Down) -->
+    <div class="mt-2 d-none feedback-reason-box" id="feedback-reason-box-{{ section_key }}">
+      <div class="input-group input-group-sm">
+        <label class="visually-hidden" for="feedback-reason-input-{{ section_key }}">
+          Optional short reason for {{ section_label }}
+        </label>
+        <input type="text" class="form-control feedback-reason-input" id="feedback-reason-input-{{ section_key }}"
+          maxlength="200" placeholder="Optional short reason (max 200 chars, no personal info)...">
+        <button type="button" class="btn btn-primary btn-submit-section-feedback" data-section="{{ section_key }}">
+          Submit Feedback
+        </button>
+      </div>
     </div>
-    {% endif %}
+
+    <div class="small mt-2 d-none feedback-status-msg" id="feedback-status-{{ section_key }}" role="status"
+      aria-live="polite"></div>
   </div>
+  {% endmacro %}
+
+  <!-- Attach inside each section card in dashboard.html -->
+  <!-- Example inside #section-card-skill_gaps: -->
+  {{ section_feedback_widget('skill_gaps', 'Skill Gap Matrix') }}
+
+  <!-- Example inside #section-card-roadmap: -->
+  {{ section_feedback_widget('roadmap', '6-Week Study Roadmap') }}
+
+  <!-- Example inside #section-card-interview_questions: -->
+  {{ section_feedback_widget('interview_questions', 'Interview Questions') }}
+
+  <!-- Example inside #section-card-resume_analysis: -->
+  {{ section_feedback_widget('resume_analysis', 'Resume Analysis') }}
+
+  <!-- Example inside #section-card-job_match: -->
+  {{ section_feedback_widget('job_match', 'Job Match Breakdown') }}
   <!-- Navigation -->
   <nav class="navbar navbar-expand-lg app-navbar sticky-top dashboard-navbar" aria-label="Main navigation">
     <div class="container app-navbar-container">
