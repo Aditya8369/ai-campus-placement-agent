@@ -680,6 +680,9 @@
                   <i class="fa-solid fa-shield-halved text-primary fs-5 flex-shrink-0"></i>
                   <div>
                     <strong>Privacy Note:</strong> Phone numbers, emails, and street addresses are automatically redacted before sending text to AI models. Temporary uploaded files are deleted after analysis finishes or fails. Only your placement preparation results are saved to your account.
+                    <div class="mt-1">
+                      <span id="activeProviderBadge" class="badge bg-white text-dark border rounded-pill px-2 py-1 d-none"></span>
+                    </div>
                   </div>
                 </div>
                 <ul class="nav nav-pills nav-fill mb-2" id="resumeTab" role="tablist">
@@ -1846,6 +1849,22 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/dashboard.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
+  <script>
+    (function () {
+      fetch("/api/ai-provider")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (info) {
+          var badge = document.getElementById("activeProviderBadge");
+          if (!info || !badge) return;
+          var label = info.is_local
+            ? "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination
+            : "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination;
+          badge.textContent = label;
+          badge.classList.remove("d-none");
+        })
+        .catch(function () {});
+    })();
+  </script>
   <!-- PWA Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
