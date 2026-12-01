@@ -35,10 +35,11 @@ from routes.common import (
     get_valid_password_reset_token,
     extract_text_from_file,
 )
-from utils.intro_builder import (
-    DURATION_TIERS,
-    IntroBuilderError,
-    generate_introduction_versions,
+from utils.gd_coach import (
+    GD_CATEGORIES,
+    GDCoachError,
+    evaluate_gd_response,
+    get_topics_by_category,
 )
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 def _resolve_user_id() -> str:
@@ -111,7 +112,43 @@ __all__ = [
     "extract_text_from_file",
 ]
 
+@app.route("/group-discussion", methods=["GET"])
+def group_discussion_page():
+    initial_bundle = get_topics_by_category(category="technology", pick_random=False)
+    return render_template(
+        "group_discussion.html",
+        categories=GD_CATEGORIES,
+        initial_bundle=initial_bundle,
+    )
 
+
+@app.route("/api/gd/topics", methods=["GET"])
+def api_gd_topics():
+    category = request.args.get("category", "technology")
+    pick_random = str(request.args.get("random", "false")).lower() in ("true", "1")
+    try:
+        bundle = get_topics_by_category(category=category, pick_random=pick_random)
+        return jsonify({"success": True, **bundle}), 200
+    except GDCoachError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@app.route("/api/gd/evaluate", methods=["POST"])
+def api_gd_evaluate():
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        result = evaluate_gd_response(
+            topic=payload.get("topic", ""),
+            category=payload.get("category", "technology"),
+            points_for=payload.get("points_for", ""),
+            points_against=payload.get("points_against", ""),
+            points_neutral=payload.get("points_neutral", ""),
+            timed_mode=bool(payload.get("timed_mode", False)),
+            seconds_used=payload.get("seconds_used"),
+        )
+        return jsonify({"success": True, "evaluation": result}), 200
+    except GDCoachError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
 @app.cli.command("reset-demo")
 @click.option("--db-path", default=None, help="Optional SQLite database path override.")
 def reset_demo_cli(db_path: str | None) -> None:
