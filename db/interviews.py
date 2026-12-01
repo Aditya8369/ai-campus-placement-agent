@@ -81,9 +81,15 @@ def save_interview_session(
 
         cursor.execute(
             """
-            INSERT OR REPLACE INTO interviews (
+            INSERT INTO interviews (
                 id, analysis_id, current_question_index, questions_json, answers_json, completed
             ) VALUES (?, ?, 0, ?, ?, 1)
+            ON CONFLICT(id) DO UPDATE SET
+                analysis_id = excluded.analysis_id,
+                current_question_index = excluded.current_question_index,
+                questions_json = excluded.questions_json,
+                answers_json = excluded.answers_json,
+                completed = excluded.completed
             """,
             (session_id, effective_analysis_id, json.dumps(questions_payload), json.dumps([])),
         )

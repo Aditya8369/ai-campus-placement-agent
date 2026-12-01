@@ -139,14 +139,38 @@
                     {% include 'captcha_widget.html' %}
                 {% endif %}
 
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="acceptTerms" name="accept_terms" value="1" required>
+                    <label class="form-check-label small text-secondary" for="acceptTerms">
+                        I agree to the <a href="{{ url_for('terms_of_service') }}" target="_blank" rel="noopener noreferrer" class="text-primary fw-semibold text-decoration-underline">Terms of Service</a> and acknowledge the <a href="{{ url_for('privacy_policy') }}" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-underline">Privacy Notice</a>.
+                    </label>
+                </div>
+
                 <button type="submit" class="btn btn-primary w-100 rounded-pill py-2">
                     Create Account
                 </button>
             </form>
 
+            {% if google_oauth_enabled %}
+            <div class="d-flex align-items-center my-3">
+                <hr class="flex-grow-1">
+                <span class="px-2 small text-muted">or</span>
+                <hr class="flex-grow-1">
+            </div>
+            <a href="{{ url_for('google_oauth_start') }}" class="btn btn-outline-dark w-100 rounded-pill py-2 d-flex align-items-center justify-content-center gap-2" id="btnGoogleRegister">
+                <i class="fa-brands fa-google text-danger" aria-hidden="true"></i>
+                <span>Continue with Google</span>
+            </a>
+            {% endif %}
+
             <p class="text-center mt-4 mb-0">
                 Already have an account?
                 <a href="{{ url_for('login') }}">Login</a>
+            </p>
+            <p class="text-center mt-2 mb-0 small text-muted">
+                <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-2">Terms of Service</a>
+                &bull;
+                <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline ms-2">Privacy Notice</a>
             </p>
         </div>
     </main>

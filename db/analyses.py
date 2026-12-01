@@ -6,13 +6,14 @@ and section feedback.
 """
 
 import csv
+from datetime import datetime, timedelta, timezone
 from io import StringIO
 import json
 import logging
 from typing import Any, Dict, List, Optional
 import uuid
 
-from db.connection import get_connection, transaction
+from db.connection import get_connection, get_table_columns, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -77,12 +78,21 @@ def save_analysis(
             )
             version_number = cursor.fetchone()[0]
 
-        cursor.execute("PRAGMA table_info(analyses)")
-        col_names = [c[1] for c in cursor.fetchall()]
+        col_names = get_table_columns(cursor, "analyses")
         if "stored_resume_id" in col_names and "stored_resume_label" in col_names and "target_role" in col_names:
             cursor.execute("""
-                INSERT OR REPLACE INTO analyses (id, resume_filename, company_name, job_description, results_json, student_id, version_number, target_role, stored_resume_id, stored_resume_label)
+                INSERT INTO analyses (id, resume_filename, company_name, job_description, results_json, student_id, version_number, target_role, stored_resume_id, stored_resume_label)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    resume_filename = excluded.resume_filename,
+                    company_name = excluded.company_name,
+                    job_description = excluded.job_description,
+                    results_json = excluded.results_json,
+                    student_id = excluded.student_id,
+                    version_number = excluded.version_number,
+                    target_role = excluded.target_role,
+                    stored_resume_id = excluded.stored_resume_id,
+                    stored_resume_label = excluded.stored_resume_label
             """, (
                 analysis_id,
                 resume_filename,
@@ -97,8 +107,16 @@ def save_analysis(
             ))
         elif "target_role" in col_names:
             cursor.execute("""
-                INSERT OR REPLACE INTO analyses (id, resume_filename, company_name, job_description, results_json, student_id, version_number, target_role)
+                INSERT INTO analyses (id, resume_filename, company_name, job_description, results_json, student_id, version_number, target_role)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    resume_filename = excluded.resume_filename,
+                    company_name = excluded.company_name,
+                    job_description = excluded.job_description,
+                    results_json = excluded.results_json,
+                    student_id = excluded.student_id,
+                    version_number = excluded.version_number,
+                    target_role = excluded.target_role
             """, (
                 analysis_id,
                 resume_filename,
@@ -111,8 +129,15 @@ def save_analysis(
             ))
         else:
             cursor.execute("""
-                INSERT OR REPLACE INTO analyses (id, resume_filename, company_name, job_description, results_json, student_id, version_number)
+                INSERT INTO analyses (id, resume_filename, company_name, job_description, results_json, student_id, version_number)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    resume_filename = excluded.resume_filename,
+                    company_name = excluded.company_name,
+                    job_description = excluded.job_description,
+                    results_json = excluded.results_json,
+                    student_id = excluded.student_id,
+                    version_number = excluded.version_number
             """, (
                 analysis_id,
                 resume_filename,
@@ -246,8 +271,7 @@ def get_previous_analysis(
     effective_student_id = (student_id or "default_student").strip()
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("PRAGMA table_info(analyses)")
-        col_names = {c[1] for c in cursor.fetchall()}
+        col_names = set(get_table_columns(cursor, "analyses"))
         has_role_col = "target_role" in col_names
 
         query = ["SELECT * FROM analyses WHERE student_id = ? AND version_number < ?"]
@@ -293,8 +317,7 @@ def get_previous_analysis_for_target(
     effective_student_id = (student_id or "default_student").strip()
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("PRAGMA table_info(analyses)")
-        cols = {c[1] for c in cursor.fetchall()}
+        cols = set(get_table_columns(cursor, "analyses"))
         has_role_col = "target_role" in cols
 
         query = ["SELECT * FROM analyses WHERE student_id = ?"]
@@ -347,8 +370,7 @@ def get_student_versions_for_target(
     effective_student_id = (student_id or "default_student").strip()
     with get_connection() as conn:
         cursor = conn.cursor()
-        cursor.execute("PRAGMA table_info(analyses)")
-        cols = {c[1] for c in cursor.fetchall()}
+        cols = set(get_table_columns(cursor, "analyses"))
         has_role_col = "target_role" in cols
 
         query = ["SELECT * FROM analyses WHERE student_id = ?"]
@@ -681,12 +703,13 @@ def get_analysis_section_feedback_summary(days: int = 30) -> Dict[str, Any]:
     """Aggregates section feedback metrics over the specified days."""
     with get_connection() as conn:
         cursor = conn.cursor()
+        cutoff_str = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
         cursor.execute("""
             SELECT section, rating, COUNT(*) as cnt
             FROM analysis_section_feedback
-            WHERE created_at >= datetime('now', '-' || ? || ' days')
+            WHERE created_at >= ?
             GROUP BY section, rating
-        """, (days,))
+        """, (cutoff_str,))
         rows = cursor.fetchall()
 
         by_section: Dict[str, Any] = {}

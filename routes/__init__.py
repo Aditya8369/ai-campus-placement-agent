@@ -98,6 +98,7 @@ from .reports import reports_bp
 from .admin import admin_bp
 from .api import api_bp
 from .email_preview import email_preview_bp
+from .portfolio import portfolio_bp
 from .pwa import PWA_ENDPOINTS, pwa_bp
 
 logger = logging.getLogger(__name__)
@@ -230,11 +231,15 @@ def create_app(config_override=None) -> Flask:
             "login",
             "register",
             "verify_email",
+            "verify_email_change_token",
+            "cancel_email_change_by_token",
             "resend_verification",
             "forgot_password",
             "reset_password",
             "dev_email_preview_view",
             "privacy_policy",
+            "terms_of_service",
+            "accept_updated_terms",
             "contributors_page",
             "healthz",
             "health",
@@ -267,6 +272,8 @@ def create_app(config_override=None) -> Flask:
             "api_aptitude_weak_topics",
             "verify_two_factor",
             "view_shared_report",
+            "view_public_portfolio",
+            "report_public_portfolio",
             "resume_templates_gallery",
             "resume_templates_gallery_by_uuid",
             "api_resume_preview",
@@ -287,6 +294,7 @@ def create_app(config_override=None) -> Flask:
             "api_warmup_v1",
             "api_coldstart_diagnostics_legacy",
             "api_coldstart_diagnostics_v1",
+            "api_csp_report",
         }
 
         user_id = flask_session.get("user_id")
@@ -843,6 +851,8 @@ def create_app(config_override=None) -> Flask:
                 frame_sources.extend(["https://newassets.hcaptcha.com", "https://*.hcaptcha.com"])
                 connect_sources.extend(["https://api.hcaptcha.com", "https://newassets.hcaptcha.com"])
                 style_sources.append("https://newassets.hcaptcha.com")
+        else:
+            provider = ""
 
         csp_directives = [
             "default-src 'self'",
@@ -855,6 +865,17 @@ def create_app(config_override=None) -> Flask:
             "frame-ancestors 'self'",
         ]
         response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
+        report_only_enabled = current_app.config.get(
+            "CSP_REPORT_ONLY_ENABLED",
+            getattr(config, "CSP_REPORT_ONLY_ENABLED", True),
+        )
+        if report_only_enabled:
+            from utils.csp_report_service import build_csp_report_only_header
+            response.headers["Content-Security-Policy-Report-Only"] = build_csp_report_only_header(
+                report_uri="/api/csp-report",
+                captcha_provider=provider,
+                captcha_enabled=is_captcha_enabled(),
+            )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -993,6 +1014,7 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
+    app.register_blueprint(portfolio_bp)
     app.register_blueprint(pwa_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)

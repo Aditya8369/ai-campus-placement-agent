@@ -1080,6 +1080,84 @@ class EmailNotificationService:
             plain_text=data["plain_text"],
         )
 
+    def send_email_change_verification_email(
+        self,
+        recipient_email: str,
+        student_name: str,
+        verification_token: str,
+        base_url: str = "http://localhost:5000",
+    ) -> bool:
+        """Send confirmation link to the student's new email address (#995)."""
+        import html
+
+        clean_base = (base_url or self.base_url).rstrip("/")
+        verify_url = f"{clean_base}/verify-email-change/{verification_token}"
+        safe_name = html.escape(student_name or "Student")
+        body_html = f"""
+            <p>Hello {safe_name},</p>
+            <p>You requested to change the email address associated with your account to this address.</p>
+            <p>Click the button below within <strong>24 hours</strong> to confirm this change. Your previous email remains active until you verify.</p>
+            <p>If you did not request this update, you can safely ignore this message.</p>
+        """
+        plain_text = (
+            f"Hello {student_name or 'Student'},\n\n"
+            f"Confirm your email address change within 24 hours:\n{verify_url}\n\n"
+            "If you did not request this change, you can ignore this email.\n"
+        )
+        html_content = self._format_html_layout(
+            title="Confirm Your New Email Address",
+            headline="Verify Your New Email Address",
+            body_content=body_html,
+            cta_url=verify_url,
+            cta_text="Confirm New Email Address",
+        )
+        return self.send_email(
+            recipient_email=recipient_email,
+            subject="Verify your new email address",
+            html_content=html_content,
+            plain_text=plain_text,
+        )
+
+    def send_email_change_security_alert_email(
+        self,
+        old_email: str,
+        student_name: str,
+        new_email_masked: str,
+        cancel_token: str,
+        base_url: str = "http://localhost:5000",
+    ) -> bool:
+        """Notify the old email address with a cancel-and-secure link (#995)."""
+        import html
+
+        clean_base = (base_url or self.base_url).rstrip("/")
+        cancel_url = f"{clean_base}/cancel-email-change/{cancel_token}"
+        safe_name = html.escape(student_name or "Student")
+        safe_masked = html.escape(new_email_masked or "another email address")
+        body_html = f"""
+            <p>Hello {safe_name},</p>
+            <p>A request was made to change the email address on your account to <strong>{safe_masked}</strong>.</p>
+            <p>If this was you, no action is needed here. Once verified, other active sessions will be signed out automatically.</p>
+            <p><strong>Did not make this change?</strong> Click below immediately to cancel the email change, revert your address if already applied, and sign out all active sessions.</p>
+        """
+        plain_text = (
+            f"Security Alert for {student_name or 'Student'},\n\n"
+            f"An email change to {new_email_masked} was requested on your account.\n"
+            f"If you did NOT request this, cancel and secure your account immediately:\n{cancel_url}\n"
+        )
+        html_content = self._format_html_layout(
+            title="Security Alert: Email Change Requested",
+            headline="Email Change Requested on Your Account",
+            body_content=body_html,
+            cta_url=cancel_url,
+            cta_text="Cancel & Secure Account",
+        )
+        return self.send_email(
+            recipient_email=old_email,
+            subject="Security notice: email change requested on your account",
+            html_content=html_content,
+            plain_text=plain_text,
+        )
+
     def send_inactive_account_warning(
         self,
         recipient_email: str,

@@ -418,8 +418,16 @@ def analyze_resume_timeline(
                 "is_dismissed": flag_id in dismissed_set,
             })
 
-        # Check future dates (start date is > current month + 6 months, or end date > current year + 6)
-        if item.start_date.year > CURRENT_YEAR + 1:
+        # Check future dates (start date well in the future, or unframed/far-future end date)
+        future_end_cutoff = CURRENT_YEAR + 5 if item.section == "education" else CURRENT_YEAR + 1
+        has_future_start = item.start_date.year > CURRENT_YEAR + 1
+        has_future_end = (not item.end_date.is_present) and (item.end_date.year > future_end_cutoff)
+        if has_future_start or has_future_end:
+            future_detail = (
+                f"a start date ({item.start_date.format_display()})"
+                if has_future_start
+                else f"an end date ({item.end_date.format_display()})"
+            )
             flag_id = make_flag_id("future_date", f"{item.title}:{item.raw_line}")
             flags.append({
                 "flag_id": flag_id,
@@ -430,7 +438,7 @@ def analyze_resume_timeline(
                 "line": item.raw_line,
                 "line_number": item.line_number,
                 "explanation": (
-                    f"This entry lists a start date ({item.start_date.format_display()}) well in the future."
+                    f"This entry lists {future_detail} well in the future."
                 ),
                 "suggestion": (
                     "If this represents an upcoming graduation or committed offer, consider prefixing "

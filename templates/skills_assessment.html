@@ -48,6 +48,9 @@
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill">
           <i class="fa-solid fa-arrow-left me-1"></i> Dashboard
         </a>
+        <a href="/skills-verification" class="btn btn-outline-success btn-sm rounded-pill">
+          <i class="fa-solid fa-shield-check me-1"></i> Verify Skills (Quizzes)
+        </a>
         <button class="btn btn-primary btn-sm rounded-pill" data-bs-toggle="modal" data-bs-target="#addSkillModal">
           <i class="fa-solid fa-plus-circle me-1"></i> Add / Update Skill
         </button>
@@ -134,7 +137,15 @@
                 <tbody>
                   {% for item in assessments %}
                   <tr>
-                    <td class="fw-semibold text-dark">{{ item.skill_name }}</td>
+                    <td class="fw-semibold text-dark">
+                      {{ item.skill_name }}
+                      {% if item.verified_info %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle ms-2 skill-verified-badge"
+                            title="Verified via quiz ({{ item.verified_info.score }}/{{ item.verified_info.total_questions }}), expires {{ item.verified_info.expires_at[:10] }}">
+                        <i class="fa-solid fa-shield-check me-1"></i>Verified
+                      </span>
+                      {% endif %}
+                    </td>
                     <td>
                       <span class="badge bg-light text-dark border">{{ item.category }}</span>
                     </td>

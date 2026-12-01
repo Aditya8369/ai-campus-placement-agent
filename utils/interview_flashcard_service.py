@@ -34,7 +34,8 @@ from typing import Dict, Any, List, Optional, Tuple, Union
 
 logger = logging.getLogger(__name__)
 
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "instance", "placement_agent.db")
+_DEFAULT_DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "instance", "placement_agent.db")
+DB_PATH = _DEFAULT_DB_PATH
 
 LOW_SCORE_THRESHOLD = 70.0  # Percentage out of 100 (or 7.0 out of 10)
 DEFAULT_EASE_FACTOR = 2.5
@@ -54,12 +55,9 @@ RATING_MAP = {
 }
 
 
-def _get_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
-    target_path = db_path or DB_PATH
-    os.makedirs(os.path.dirname(target_path), exist_ok=True)
-    conn = sqlite3.connect(target_path)
-    conn.row_factory = sqlite3.Row
-    return conn
+def _get_db_connection(db_path: Optional[str] = None):
+    from db.connection import connect_service_db
+    return connect_service_db(db_path or DB_PATH, _DEFAULT_DB_PATH)
 
 
 def init_flashcard_tables(db_path: Optional[str] = None):
