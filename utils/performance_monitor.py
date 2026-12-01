@@ -313,6 +313,11 @@ class MonitoredCursor(sqlite3.Cursor):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=1)
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql, dur_ms)
+            except Exception:
+                pass
 
     def executemany(self, sql: str, seq_of_parameters):
         start = time.perf_counter()
@@ -322,6 +327,11 @@ class MonitoredCursor(sqlite3.Cursor):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=max(1, count))
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql, dur_ms)
+            except Exception:
+                pass
 
 
 class MonitoredConnection(sqlite3.Connection):
@@ -339,6 +349,11 @@ class MonitoredConnection(sqlite3.Connection):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=1)
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql, dur_ms)
+            except Exception:
+                pass
 
     def executemany(self, sql: str, *args, **kwargs):
         start = time.perf_counter()
@@ -347,6 +362,11 @@ class MonitoredConnection(sqlite3.Connection):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=1)
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql, dur_ms)
+            except Exception:
+                pass
 
     def executescript(self, sql_script: str):
         start = time.perf_counter()
@@ -355,6 +375,11 @@ class MonitoredConnection(sqlite3.Connection):
         finally:
             dur_ms = (time.perf_counter() - start) * 1000.0
             record_db_timing(dur_ms, query_count=1)
+            try:
+                from utils.slow_query_logger import record_slow_query
+                record_slow_query(sql_script, dur_ms)
+            except Exception:
+                pass
 
 
 # ==============================================================================
