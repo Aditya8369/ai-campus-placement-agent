@@ -967,6 +967,29 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
+def _migration_020_csp_violations(cursor: sqlite3.Cursor) -> None:
+    """Create compact, de-duplicated CSP violation summary table (#928)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS csp_violation_summaries (
+            id TEXT PRIMARY KEY,
+            directive TEXT NOT NULL,
+            blocked_host TEXT NOT NULL,
+            hit_count INTEGER NOT NULL DEFAULT 1,
+            first_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(directive, blocked_host)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_csp_violations_count "
+        "ON csp_violation_summaries (hit_count DESC, last_seen_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_csp_violations_directive "
+        "ON csp_violation_summaries (directive)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -987,6 +1010,7 @@ MIGRATIONS: List[Migration] = [
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
+    Migration("020_csp_violations", "Create compact de-duplicated CSP violation summary table", _migration_020_csp_violations),
 ]
 
 

@@ -143,6 +143,7 @@ RATE_LIMIT_INTERVIEW = os.getenv("RATE_LIMIT_INTERVIEW", "30/hour")
 RATE_LIMIT_BATCH = os.getenv("RATE_LIMIT_BATCH", "10/hour")
 RATE_LIMIT_OUTREACH = os.getenv("RATE_LIMIT_OUTREACH", "20/hour")
 RATE_LIMIT_STAR = os.getenv("RATE_LIMIT_STAR", "30/hour")
+RATE_LIMIT_CSP_REPORT = os.getenv("RATE_LIMIT_CSP_REPORT", "30/minute")
 RATE_LIMIT_DEFAULT = os.getenv("RATE_LIMIT_DEFAULT", "100/minute")
 
 RATE_LIMITS = {
@@ -154,8 +155,13 @@ RATE_LIMITS = {
     "generate_outreach": RATE_LIMIT_OUTREACH,
     "outreach": RATE_LIMIT_OUTREACH,
     "star_eval": RATE_LIMIT_STAR,
+    "csp_report": RATE_LIMIT_CSP_REPORT,
     "default": RATE_LIMIT_DEFAULT,
 }
+
+# Content-Security-Policy Report-Only Configurations (#928)
+CSP_REPORT_ONLY_ENABLED = os.getenv("CSP_REPORT_ONLY_ENABLED", "true").lower() in ("true", "1", "yes")
+CSP_REPORT_MAX_BYTES = int(os.getenv("CSP_REPORT_MAX_BYTES", "16384"))
 
 # Scanned / Image-Only PDF Detection & OCR Fallback (Issue #154)
 # Detects image-only / scanned PDFs where PyPDF2 extracts fewer than MIN_PDF_TEXT_CHARS.

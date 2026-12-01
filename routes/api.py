@@ -38,6 +38,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.csrf import csrf
 import config
 from db import migrations as migration_registry
 from utils.email_service import EmailNotificationService
@@ -517,6 +518,47 @@ def api_coldstart_diagnostics_endpoint():
     from utils.coldstart_monitor import get_coldstart_diagnostics
     diagnostics = get_coldstart_diagnostics()
     return jsonify(diagnostics), 200
+
+
+@api_bp.route("/api/csp-report", methods=["POST"], endpoint="api_csp_report")
+@csrf.exempt
+@rate_limit(scope="csp_report", max_requests=30, window_seconds=60, is_api=True)
+def api_csp_report_endpoint():
+    """
+    Receives, size-limits, validates, and stores de-duplicated CSP violation summaries (#928).
+    Never stores full URLs with query strings or user identifiers.
+    """
+    from utils.csp_report_service import (
+        CSPReportTooLargeError,
+        CSPReportValidationError,
+        get_max_report_bytes,
+        parse_csp_report_payload,
+        record_csp_violations,
+    )
+
+    max_bytes = get_max_report_bytes()
+    if request.content_length is not None and request.content_length > max_bytes:
+        return jsonify({
+            "success": False,
+            "error": f"CSP violation report payload exceeds maximum allowed size ({max_bytes} bytes).",
+        }), 413
+
+    raw_bytes = request.get_data(cache=False, as_text=False)
+    try:
+        items = parse_csp_report_payload(raw_bytes)
+        recorded = record_csp_violations(items)
+        return jsonify({
+            "success": True,
+            "recorded": len(recorded),
+            "summaries": recorded,
+        }), 202
+    except CSPReportTooLargeError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 413
+    except CSPReportValidationError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Unexpected error recording CSP violation report")
+        return jsonify({"success": False, "error": "Failed to store CSP violation report."}), 500
 
 
 

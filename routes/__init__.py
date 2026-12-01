@@ -287,6 +287,7 @@ def create_app(config_override=None) -> Flask:
             "api_warmup_v1",
             "api_coldstart_diagnostics_legacy",
             "api_coldstart_diagnostics_v1",
+            "api_csp_report",
         }
 
         user_id = flask_session.get("user_id")
@@ -832,6 +833,8 @@ def create_app(config_override=None) -> Flask:
                 frame_sources.extend(["https://newassets.hcaptcha.com", "https://*.hcaptcha.com"])
                 connect_sources.extend(["https://api.hcaptcha.com", "https://newassets.hcaptcha.com"])
                 style_sources.append("https://newassets.hcaptcha.com")
+        else:
+            provider = ""
 
         csp_directives = [
             "default-src 'self'",
@@ -844,6 +847,17 @@ def create_app(config_override=None) -> Flask:
             "frame-ancestors 'self'",
         ]
         response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
+        report_only_enabled = current_app.config.get(
+            "CSP_REPORT_ONLY_ENABLED",
+            getattr(config, "CSP_REPORT_ONLY_ENABLED", True),
+        )
+        if report_only_enabled:
+            from utils.csp_report_service import build_csp_report_only_header
+            response.headers["Content-Security-Policy-Report-Only"] = build_csp_report_only_header(
+                report_uri="/api/csp-report",
+                captcha_provider=provider,
+                captcha_enabled=is_captcha_enabled(),
+            )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
