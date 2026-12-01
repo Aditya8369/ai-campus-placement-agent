@@ -2381,6 +2381,28 @@ def get_bullet_rewrites_api(analysis_id: str):
         return jsonify({"error": str(e), "has_bullets": False, "bullets": []}), 500
 
 
+@analysis_bp.route("/resume/phrasing-linter", methods=["GET"])
+def phrasing_linter_view():
+    """Renders the local rule-based Weak Phrasing Linter page (no AI calls)."""
+    from utils.weak_phrasing_linter import RULES_CATALOG
+    return render_template("phrasing_linter.html", rules=RULES_CATALOG)
+
+
+@analysis_bp.route("/api/resume/lint-phrasing", methods=["POST"])
+@csrf.exempt
+def api_lint_resume_phrasing():
+    """Runs local rule-based weak phrasing detection without any AI calls."""
+    from utils.weak_phrasing_linter import lint_resume_phrasing
+
+    data = request.get_json(silent=True) or request.form
+    text = data.get("text", "")
+    if not text or not str(text).strip():
+        return jsonify({"success": False, "error": "Please provide resume text to check."}), 400
+
+    result = lint_resume_phrasing(str(text))
+    return jsonify(result), 200
+
+
 @analysis_bp.route("/api/tasks/dependencies", methods=["GET", "POST"])
 def api_task_dependencies():
     """
