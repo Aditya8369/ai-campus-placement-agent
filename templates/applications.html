@@ -1,20 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Job Application Tracker - AI Campus Placement Agent</title>
-  <!-- Bootstrap 5 CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
-  <!-- FontAwesome Icons -->
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
-  <!-- Custom CSS -->
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Application Tracker — AI Campus Placement Agent</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
-<body class="bg-light">
-  <!-- Accessibility Skip-to-Content Link -->
-  <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Navigation -->
   <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
@@ -70,304 +64,123 @@
     </div>
   </nav>
 
-  <!-- Main Container -->
-  <main class="container py-4 py-md-5" id="main-content" tabindex="-1">
-    <!-- Header Banner -->
-    <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 mb-4">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-        <div>
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fw-bold text-uppercase small mb-2 d-inline-block">
-            <i class="fa-solid fa-clipboard-list me-1"></i> Placement Workflow Management
-          </span>
-          <h2 class="fw-bold mt-1 mb-2">Job Application Tracker</h2>
-          <p class="text-secondary mb-0">
-            Provide a structured way to monitor and track your job applications through every recruitment stage.
-          </p>
-        </div>
+  <main class="container pb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        <h1 class="h3 mb-1">Campus Placement Application Tracker</h1>
+        <p class="text-muted mb-0">
+          Track off-campus and on-campus drives, deadlines within the next 3 days, and interview stages.
+        </p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/api/applications/export?download=true" id="btnExportApplicationsJson"
+          class="btn btn-outline-primary btn-sm">
+          Export JSON
+        </a>
+        <label for="inputImportApplicationsJson" class="btn btn-outline-secondary btn-sm mb-0">
+          Import JSON
+        </label>
+        <input type="file" id="inputImportApplicationsJson" accept=".json,application/json" class="d-none">
+      </div>
+    </div>
+
+    <div id="trackerAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+    <!-- Add Application Form -->
+    <section class="card mb-4 shadow-sm">
+      <div class="card-header">
+        <h2 class="h5 mb-0">Record New Application</h2>
+      </div>
+      <div class="card-body">
+        <form id="applicationTrackerForm" class="row g-3">
+          <div class="col-md-4">
+            <label for="appCompany" class="form-label">Company <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="appCompany" name="company" placeholder="e.g., Google" required>
+          </div>
+          <div class="col-md-4">
+            <label for="appRole" class="form-label">Role <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="appRole" name="role" placeholder="e.g., SDE-1" required>
+          </div>
+          <div class="col-md-4">
+            <label for="appStatus" class="form-label">Status</label>
+            <select class="form-select" id="appStatus" name="status">
+              {% for key, label in statuses.items() %}
+              <option value="{{ key }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="appLink" class="form-label">Job / Portal Link</label>
+            <input type="url" class="form-control" id="appLink" name="link"
+              placeholder="https://careers.example.com/jobs/123">
+          </div>
+          <div class="col-md-6">
+            <label for="appDeadline" class="form-label">Application / OA Deadline</label>
+            <input type="date" class="form-control" id="appDeadline" name="deadline">
+          </div>
+          <div class="col-12">
+            <label for="appNotes" class="form-label">Notes</label>
+            <textarea class="form-control" id="appNotes" name="notes" rows="2"
+              placeholder="Referral contact, OA pattern, or preparation notes..."></textarea>
+          </div>
+          <div class="col-12 d-flex justify-content-end">
+            <button type="submit" class="btn btn-primary">Add Application</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Filter Controls & Sortable Table -->
+    <section class="card shadow-sm">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div class="d-flex align-items-center gap-2">
-          <span class="badge bg-light text-primary border border-primary-subtle p-2 px-3 rounded-pill">
-            <i class="fa-solid fa-user-graduate me-1"></i> Student ID: {{ student_id }}
-          </span>
-          <button class="btn btn-primary rounded-pill px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#newApplicationModal">
-            <i class="fa-solid fa-plus me-1"></i> Add Application
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Live Toast Alert Container -->
-    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
-      <div id="liveFeedbackToast" class="toast align-items-center text-bg-primary border-0 shadow" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-          <div class="toast-body d-flex align-items-center gap-2" id="toastMessage">
-            <i class="fa-solid fa-circle-check"></i> Application updated successfully.
-          </div>
-          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pipeline Stage Summary Metrics Cards -->
-    <section class="mb-4" aria-label="Pipeline Stages Overview">
-      <div class="row g-3">
-        <!-- Total -->
-        <div class="col-6 col-md-4 col-lg-2">
-          <a href="/applications?student_id={{ student_id }}&status=All" class="text-decoration-none">
-            <div class="card border-0 shadow-sm stage-stat-card p-3 text-center h-100 bg-white border-top border-4 border-secondary">
-              <div class="text-muted small fw-semibold text-uppercase">Total</div>
-              <div class="fs-3 fw-bold text-dark mt-1" id="stat-total">{{ stage_counts.Total if stage_counts else all_count }}</div>
-              <div class="small text-secondary"><i class="fa-solid fa-folder-open me-1"></i>All Records</div>
-            </div>
-          </a>
-        </div>
-        <!-- Applied -->
-        <div class="col-6 col-md-4 col-lg-2">
-          <a href="/applications?student_id={{ student_id }}&status=Applied" class="text-decoration-none">
-            <div class="card border-0 shadow-sm stage-stat-card p-3 text-center h-100 bg-white border-top border-4 border-info">
-              <div class="text-info small fw-semibold text-uppercase">Applied</div>
-              <div class="fs-3 fw-bold text-dark mt-1" id="stat-applied">{{ stage_counts.Applied if stage_counts else 0 }}</div>
-              <div class="small text-secondary"><i class="fa-solid fa-paper-plane me-1"></i>Sent</div>
-            </div>
-          </a>
-        </div>
-        <!-- Assessment -->
-        <div class="col-6 col-md-4 col-lg-2">
-          <a href="/applications?student_id={{ student_id }}&status=Assessment" class="text-decoration-none">
-            <div class="card border-0 shadow-sm stage-stat-card p-3 text-center h-100 bg-white border-top border-4 border-warning">
-              <div class="text-warning small fw-semibold text-uppercase">Assessment</div>
-              <div class="fs-3 fw-bold text-dark mt-1" id="stat-assessment">{{ stage_counts.Assessment if stage_counts else 0 }}</div>
-              <div class="small text-secondary"><i class="fa-solid fa-list-check me-1"></i>Testing</div>
-            </div>
-          </a>
-        </div>
-        <!-- Interview -->
-        <div class="col-6 col-md-4 col-lg-2">
-          <a href="/applications?student_id={{ student_id }}&status=Interview" class="text-decoration-none">
-            <div class="card border-0 shadow-sm stage-stat-card p-3 text-center h-100 bg-white border-top border-4 border-primary">
-              <div class="text-primary small fw-semibold text-uppercase">Interview</div>
-              <div class="fs-3 fw-bold text-dark mt-1" id="stat-interview">{{ stage_counts.Interview if stage_counts else 0 }}</div>
-              <div class="small text-secondary"><i class="fa-solid fa-comments me-1"></i>Rounds</div>
-            </div>
-          </a>
-        </div>
-        <!-- Selected -->
-        <div class="col-6 col-md-4 col-lg-2">
-          <a href="/applications?student_id={{ student_id }}&status=Selected" class="text-decoration-none">
-            <div class="card border-0 shadow-sm stage-stat-card p-3 text-center h-100 bg-white border-top border-4 border-success">
-              <div class="text-success small fw-semibold text-uppercase">Selected</div>
-              <div class="fs-3 fw-bold text-dark mt-1" id="stat-selected">{{ stage_counts.Selected if stage_counts else 0 }}</div>
-              <div class="small text-secondary"><i class="fa-solid fa-award me-1"></i>Offers</div>
-            </div>
-          </a>
-        </div>
-        <!-- Rejected -->
-        <div class="col-6 col-md-4 col-lg-2">
-          <a href="/applications?student_id={{ student_id }}&status=Rejected" class="text-decoration-none">
-            <div class="card border-0 shadow-sm stage-stat-card p-3 text-center h-100 bg-white border-top border-4 border-danger">
-              <div class="text-danger small fw-semibold text-uppercase">Rejected</div>
-              <div class="fs-3 fw-bold text-dark mt-1" id="stat-rejected">{{ stage_counts.Rejected if stage_counts else 0 }}</div>
-              <div class="small text-secondary"><i class="fa-solid fa-circle-xmark me-1"></i>Archived</div>
-            </div>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- Personal Application Funnel Analytics -->
-    <section class="card border-0 shadow-sm rounded-4 p-4 mb-4" aria-labelledby="funnelAnalyticsHeading">
-      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-        <div>
-          <span class="text-primary fw-semibold text-uppercase small">Your Search Progress</span>
-          <h4 class="fw-bold mb-1" id="funnelAnalyticsHeading">
-            <i class="fa-solid fa-chart-line text-primary me-2"></i>Personal Application Funnel
-          </h4>
-          <p class="text-secondary small mb-0">
-            Based only on your {{ funnel_analytics.total_applications }} tracked application record{{ '' if funnel_analytics.total_applications == 1 else 's' }}.
-          </p>
-        </div>
-        {% if funnel_analytics.has_enough_data %}
-          <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">
-            <i class="fa-solid fa-chart-simple me-1"></i>Rates based on {{ funnel_analytics.sample_size }} applications
-          </span>
-        {% endif %}
-      </div>
-
-      {% if funnel_analytics.total_applications == 0 %}
-        <div class="p-4 rounded-4 bg-light text-center text-secondary">
-          <i class="fa-solid fa-seedling fa-2x text-primary mb-2"></i>
-          <h6 class="fw-bold text-dark">Your funnel will appear here</h6>
-          <p class="small mb-3">Add applications to see how your search is progressing from application to interview and offer.</p>
-          <button class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#newApplicationModal">
-            <i class="fa-solid fa-plus me-1"></i> Add your first application
-          </button>
-        </div>
-      {% else %}
-        <div class="row g-3 mb-3">
-          <div class="col-6 col-md-3">
-            <div class="p-3 rounded-3 bg-light border h-100">
-              <div class="small text-muted">Applications</div>
-              <div class="fs-4 fw-bold text-dark">{{ funnel_analytics.total_applications }}</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-3">
-            <div class="p-3 rounded-3 bg-light border h-100">
-              <div class="small text-muted">Reached interview</div>
-              <div class="fs-4 fw-bold text-primary">{{ funnel_analytics.interview_count }}</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-3">
-            <div class="p-3 rounded-3 bg-light border h-100">
-              <div class="small text-muted">Offers (Selected)</div>
-              <div class="fs-4 fw-bold text-success">{{ funnel_analytics.offer_count }}</div>
-            </div>
-          </div>
-          <div class="col-6 col-md-3">
-            <div class="p-3 rounded-3 bg-light border h-100">
-              <div class="small text-muted">Interview / offer rates</div>
-              {% if funnel_analytics.has_enough_data %}
-                <div class="fw-bold text-dark">{{ funnel_analytics.interview_rate }}% / {{ funnel_analytics.offer_rate }}%</div>
-              {% else %}
-                <div class="fw-bold text-secondary">Not enough data</div>
-              {% endif %}
-            </div>
-          </div>
-        </div>
-        <div class="small text-secondary">
-          <i class="fa-solid fa-circle-info text-primary me-1"></i>
-          {{ funnel_analytics.calculation_note }}
-          {{ funnel_analytics.reliability_note }}
-        </div>
-      {% endif %}
-    </section>
-
-    <!-- Changes waiting to be sent (#933) -->
-    <section id="offlineQueuePanel" class="card border-warning rounded-4 p-3 mb-4 d-none" data-student-id="{{ student_id }}" aria-labelledby="offlineQueueTitle">
-      <div class="d-flex align-items-center justify-content-between mb-2">
-        <h2 class="h6 fw-bold mb-0" id="offlineQueueTitle">Changes not yet saved to your account</h2>
-        <button type="button" class="btn btn-sm btn-warning d-none" id="btnRetryQueue">Retry failed changes</button>
-      </div>
-      <ul class="list-group list-group-flush" id="offlineQueueList" aria-live="polite"></ul>
-    </section>
-
-    <!-- Advanced Search & Multi-Parameter Filter Toolbar -->
-    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-      <form method="GET" action="/applications" class="row g-3 align-items-end" id="filterForm">
-        <input type="hidden" name="student_id" value="{{ student_id }}">
-        
-        <!-- Search Field -->
-        <div class="col-md-4">
-          <label for="search" class="form-label fw-semibold small">Search Role or Company</label>
-          <div class="input-group">
-            <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-            <input type="text" class="form-control rounded-end-3" id="search" name="search" value="{{ search_query }}" placeholder="e.g. Google, Software Engineer...">
-          </div>
-        </div>
-
-        <!-- Location Filter -->
-        <div class="col-6 col-md-2">
-          <label for="location" class="form-label fw-semibold small">Location</label>
-          <select class="form-select rounded-3" id="location" name="location">
-            <option value="All" {% if location_filter == 'All' %}selected{% endif %}>All Locations</option>
-            <option value="Remote" {% if location_filter == 'Remote' %}selected{% endif %}>Remote</option>
-            <option value="Bangalore" {% if location_filter == 'Bangalore' %}selected{% endif %}>Bangalore</option>
-            <option value="Hyderabad" {% if location_filter == 'Hyderabad' %}selected{% endif %}>Hyderabad</option>
-            <option value="Pune" {% if location_filter == 'Pune' %}selected{% endif %}>Pune</option>
-            <option value="Delhi NCR" {% if location_filter == 'Delhi NCR' %}selected{% endif %}>Delhi NCR</option>
-          </select>
-        </div>
-
-        <!-- Job Type Filter -->
-        <div class="col-6 col-md-2">
-          <label for="job_type" class="form-label fw-semibold small">Job Type</label>
-          <select class="form-select rounded-3" id="job_type" name="job_type">
-            <option value="All" {% if job_type_filter == 'All' %}selected{% endif %}>All Types</option>
-            <option value="Full-Time" {% if job_type_filter == 'Full-Time' %}selected{% endif %}>Full-Time</option>
-            <option value="Internship" {% if job_type_filter == 'Internship' %}selected{% endif %}>Internship</option>
-            <option value="Contract" {% if job_type_filter == 'Contract' %}selected{% endif %}>Contract</option>
-          </select>
-        </div>
-
-        <!-- Experience Level Filter -->
-        <div class="col-6 col-md-2">
-          <label for="experience_level" class="form-label fw-semibold small">Experience</label>
-          <select class="form-select rounded-3" id="experience_level" name="experience_level">
-            <option value="All" {% if exp_filter == 'All' %}selected{% endif %}>All Levels</option>
-            <option value="Entry-Level" {% if exp_filter == 'Entry-Level' %}selected{% endif %}>Entry-Level (Fresher)</option>
-            <option value="Mid-Level" {% if exp_filter == 'Mid-Level' %}selected{% endif %}>Mid-Level</option>
-          </select>
-        </div>
-
-        <!-- Sort By -->
-        <div class="col-6 col-md-2">
-          <label for="sort" class="form-label fw-semibold small">Sort By</label>
-          <select class="form-select rounded-3" id="sort" name="sort">
-            <option value="recent" {% if sort_by == 'recent' %}selected{% endif %}>Recently Added</option>
-            <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Oldest First</option>
-            <option value="company" {% if sort_by == 'company' %}selected{% endif %}>Company (A-Z)</option>
-          </select>
-        </div>
-
-        <!-- Status Filter Pills Row -->
-        <div class="col-12 pt-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div class="d-flex align-items-center flex-wrap gap-1">
-            <span class="small fw-semibold text-muted me-1">Stage Filter:</span>
-            <a href="/applications?student_id={{ student_id }}&status=All&search={{ search_query }}&location={{ location_filter }}&job_type={{ job_type_filter }}&sort={{ sort_by }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 {{ 'active' if current_status == 'All' }}">All</a>
-            <a href="/applications?student_id={{ student_id }}&status=Applied&search={{ search_query }}&location={{ location_filter }}&job_type={{ job_type_filter }}&sort={{ sort_by }}" class="btn btn-sm btn-outline-info rounded-pill px-3 {{ 'active' if current_status == 'Applied' }}">Applied</a>
-            <a href="/applications?student_id={{ student_id }}&status=Assessment&search={{ search_query }}&location={{ location_filter }}&job_type={{ job_type_filter }}&sort={{ sort_by }}" class="btn btn-sm btn-outline-warning rounded-pill px-3 {{ 'active' if current_status == 'Assessment' }}">Assessment</a>
-            <a href="/applications?student_id={{ student_id }}&status=Interview&search={{ search_query }}&location={{ location_filter }}&job_type={{ job_type_filter }}&sort={{ sort_by }}" class="btn btn-sm btn-outline-primary rounded-pill px-3 {{ 'active' if current_status == 'Interview' }}">Interview</a>
-            <a href="/applications?student_id={{ student_id }}&status=Selected&search={{ search_query }}&location={{ location_filter }}&job_type={{ job_type_filter }}&sort={{ sort_by }}" class="btn btn-sm btn-outline-success rounded-pill px-3 {{ 'active' if current_status == 'Selected' }}">Selected</a>
-            <a href="/applications?student_id={{ student_id }}&status=Rejected&search={{ search_query }}&location={{ location_filter }}&job_type={{ job_type_filter }}&sort={{ sort_by }}" class="btn btn-sm btn-outline-danger rounded-pill px-3 {{ 'active' if current_status == 'Rejected' }}">Rejected</a>
-          </div>
-
-          <div class="d-flex gap-2">
-            <a href="/applications?student_id={{ student_id }}" class="btn btn-sm btn-light border rounded-pill px-3">
-              <i class="fa-solid fa-rotate-left me-1"></i> Reset
-            </a>
-            <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3">
-              <i class="fa-solid fa-filter me-1"></i> Apply Filters
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-
-    <!-- Application View & Pipeline Container -->
-    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-      <!-- Toolbar with Title & View Mode Switcher -->
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <div>
-          <h5 class="fw-bold mb-0 text-dark">Tracked Application Pipeline</h5>
-          <span class="badge bg-secondary rounded-pill mt-1" id="recordCountBadge">
-            {% if pagination %}Showing {{ applications|length }} of {{ pagination.total_records }} matching{% else %}{{ applications|length }} of {{ all_count }} matching{% endif %}
+          <h2 class="h5 mb-0">Tracked Applications</h2>
+          <span id="urgentDeadlineCounter" class="badge bg-warning text-dark">
+            {{ urgent_count }} Due Within 3 Days
           </span>
         </div>
 
-        <!-- View Toggle (Table View vs Pipeline Board) -->
-        <div class="btn-group" role="group" aria-label="Application tracker view modes">
-          <button type="button" class="btn btn-sm btn-outline-primary active" id="btnViewTable" aria-pressed="true">
-            <i class="fa-solid fa-table-list me-1"></i> Table View
-          </button>
-          <button type="button" class="btn btn-sm btn-outline-primary" id="btnViewKanban" aria-pressed="false">
-            <i class="fa-solid fa-table-columns me-1"></i> Pipeline Board
-          </button>
+        <div class="d-flex align-items-center gap-2">
+          <label for="filterApplicationStatus" class="form-label mb-0 text-nowrap">Filter Status:</label>
+          <select id="filterApplicationStatus" class="form-select form-select-sm">
+            <option value="all" selected>All Statuses</option>
+            {% for key, label in statuses.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
         </div>
       </div>
 
-      {% if applications %}
-      <!-- 1. Table View -->
-      <div id="tableViewContainer" class="table-responsive">
+      <div class="table-responsive">
         <table class="table table-hover align-middle mb-0" id="applicationsTable">
-          <thead class="table-light">
+          <thead>
             <tr>
-              <th style="width: 38px;" class="text-center">
-                <input type="checkbox" class="form-check-input" id="bulkSelectAll" aria-label="Select all applications" title="Select all applications">
+              <th>
+                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
+                  data-sort="company">
+                  Company <span class="sort-indicator" aria-hidden="true">↕</span>
+                </button>
               </th>
-              <th>Company &amp; Location</th>
-              <th>Role &amp; Type</th>
-              <th>Date Applied</th>
-              <th>Current Stage</th>
-              <th>Submitted Materials</th>
-              <th>Details &amp; Notes</th>
+              <th>
+                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
+                  data-sort="role">
+                  Role <span class="sort-indicator" aria-hidden="true">↕</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
+                  data-sort="status">
+                  Status <span class="sort-indicator" aria-hidden="true">↕</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
+                  data-sort="deadline">
+                  Deadline <span class="sort-indicator" aria-hidden="true">↑</span>
+                </button>
+              </th>
+              <th>Link</th>
+              <th>Notes</th>
               <th class="text-end">Actions</th>
             </tr>
           </thead>
@@ -475,87 +288,17 @@
                 </td>
               </tr>
             {% endfor %}
+            {% else %}
+            <tr id="emptyApplicationsRow">
+              <td colspan="7" class="text-center text-muted py-4">
+                No placement applications recorded yet. Add your first target company above or import a JSON backup.
+              </td>
+            </tr>
+            {% endif %}
           </tbody>
         </table>
-        {% include "pagination.html" %}
       </div>
-
-      <!-- 2. Pipeline Board (Kanban View) -->
-      <div id="kanbanViewContainer" class="d-none">
-        <div class="kanban-board-container">
-          <!-- Column: Applied -->
-          <div class="kanban-column" id="kanban-column-Applied">
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-info border-2">
-              <span class="fw-bold text-dark small text-uppercase">
-                <i class="fa-solid fa-paper-plane text-info me-1"></i> Applied
-              </span>
-              <span class="badge bg-info-subtle text-info rounded-pill count-pill">0</span>
-            </div>
-            <div class="kanban-cards-wrapper" data-stage="Applied"></div>
-          </div>
-
-          <!-- Column: Assessment -->
-          <div class="kanban-column" id="kanban-column-Assessment">
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-warning border-2">
-              <span class="fw-bold text-dark small text-uppercase">
-                <i class="fa-solid fa-list-check text-warning me-1"></i> Assessment
-              </span>
-              <span class="badge bg-warning-subtle text-warning rounded-pill count-pill">0</span>
-            </div>
-            <div class="kanban-cards-wrapper" data-stage="Assessment"></div>
-          </div>
-
-          <!-- Column: Interview -->
-          <div class="kanban-column" id="kanban-column-Interview">
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-primary border-2">
-              <span class="fw-bold text-dark small text-uppercase">
-                <i class="fa-solid fa-comments text-primary me-1"></i> Interview
-              </span>
-              <span class="badge bg-primary-subtle text-primary rounded-pill count-pill">0</span>
-            </div>
-            <div class="kanban-cards-wrapper" data-stage="Interview"></div>
-          </div>
-
-          <!-- Column: Selected -->
-          <div class="kanban-column" id="kanban-column-Selected">
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-success border-2">
-              <span class="fw-bold text-dark small text-uppercase">
-                <i class="fa-solid fa-award text-success me-1"></i> Selected
-              </span>
-              <span class="badge bg-success-subtle text-success rounded-pill count-pill">0</span>
-            </div>
-            <div class="kanban-cards-wrapper" data-stage="Selected"></div>
-          </div>
-
-          <!-- Column: Rejected -->
-          <div class="kanban-column" id="kanban-column-Rejected">
-            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-danger border-2">
-              <span class="fw-bold text-dark small text-uppercase">
-                <i class="fa-solid fa-circle-xmark text-danger me-1"></i> Rejected
-              </span>
-              <span class="badge bg-danger-subtle text-danger rounded-pill count-pill">0</span>
-            </div>
-            <div class="kanban-cards-wrapper" data-stage="Rejected"></div>
-          </div>
-        </div>
-      </div>
-
-      {% else %}
-      <div class="text-center py-5">
-        <i class="fa-solid fa-filter-circle-xmark fa-3x text-secondary opacity-50 mb-3"></i>
-        <h5 class="fw-bold text-muted">No Applications Match Your Filters</h5>
-        <p class="text-muted mb-3">Try adjusting your search keywords, location filters, or reset filters to see all applications.</p>
-        <div class="d-flex justify-content-center gap-2">
-          <a href="/applications?student_id={{ student_id }}" class="btn btn-outline-primary rounded-pill px-4">
-            <i class="fa-solid fa-rotate-left me-1"></i> View All Applications
-          </a>
-          <button class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#newApplicationModal">
-            <i class="fa-solid fa-plus me-1"></i> Add New Application
-          </button>
-        </div>
-      </div>
-      {% endif %}
-    </div>
+    </section>
   </main>
 
   <!-- Import Applications Modal -->
@@ -1830,4 +1573,5 @@
     })();
   </script>
 </body>
+
 </html>
