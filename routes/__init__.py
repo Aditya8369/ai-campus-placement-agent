@@ -532,6 +532,17 @@ def create_app(config_override=None) -> Flask:
             "active_announcements": announcements,
         }
 
+    @app.context_processor
+    def inject_branding():
+        """
+        Injects white-label college branding configuration into all Jinja templates (#991).
+        """
+        from utils.branding_service import get_branding_config
+
+        return {
+            "branding": get_branding_config(),
+        }
+
     @app.url_defaults
     def add_static_version(endpoint, values):
         """Append deterministic content hash query string (?v=...) to static asset URLs (#857)."""

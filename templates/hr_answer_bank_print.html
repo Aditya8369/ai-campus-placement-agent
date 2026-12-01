@@ -60,6 +60,7 @@
       }
     }
   </style>
+  {% include "_brand_head.html" %}
 </head>
 <body>
 
@@ -167,7 +168,7 @@
 
     <!-- Footer Note -->
     <div class="mt-5 pt-3 border-top text-center text-muted small">
-      AI Campus Placement Agent &bull; HR Answer Bank &bull; For Student Practice Only
+      {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} &bull; HR Answer Bank &bull; For Student Practice Only
     </div>
   </div>
 

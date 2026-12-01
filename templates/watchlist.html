@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}My Company Watchlist - AI Campus Placement Agent{% endblock %}
+{% block title %}My Company Watchlist - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">

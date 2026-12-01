@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Deployment Maintenance & Recovery - AI Campus Placement Agent</title>
+  <title>Deployment Maintenance & Recovery - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <style>
     :root {
       --bg-color: #f8fafc;
@@ -73,6 +73,7 @@
     .btn-outline:hover { background: var(--code-bg); }
     .footer { text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-top: auto; padding-top: 2rem; }
   </style>
+  {% include "_brand_head.html" %}
 </head>
 <body>
   <div class="container">
@@ -81,7 +82,7 @@
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary);"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
         Deployment Maintenance & Recovery
       </h1>
-      <p>AI Campus Placement Agent &bull; Self-Contained Deployment Safe Guard</p>
+      <p>{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} &bull; Self-Contained Deployment Safe Guard</p>
     </div>
 
     <div class="card">
@@ -168,7 +169,7 @@
     </div>
 
     <div class="footer">
-      Generated securely by AI Campus Placement Agent Recovery Subsystem &bull; Reference ID: {{ status.reference_id }}
+      Generated securely by {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} Recovery Subsystem &bull; Reference ID: {{ status.reference_id }}
     </div>
   </div>
 </body>

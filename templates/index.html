@@ -4,14 +4,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1a73e8">
+  <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#1a73e8' }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="AI Campus">
+  <meta name="apple-mobile-web-app-title" content="{{ branding.short_name if branding is defined else 'AI Campus' }}">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>AI Campus Placement Agent - virtual placement mentor</title>
+  <title>{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} - virtual placement mentor</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
@@ -33,6 +33,7 @@
       } catch (e) {}
     })();
   </script>
+  {% include "_brand_head.html" %}
 </head>
 
 <body class="home-page">
@@ -48,8 +49,7 @@
 
     <!-- Brand -->
     <a class="navbar-brand navbar-brand-custom app-brand" href="/">
-      <i class="fa-solid fa-graduation-cap text-primary me-1"></i>
-      AI Campus <span class="text-primary">Placement Agent</span>
+      {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
     </a>
 
     <!-- Mobile Navigation Toggle -->
@@ -414,7 +414,7 @@
           <span class="badge bg-primary text-white rounded-pill px-3 py-1 fw-semibold">
             <i class="fa-solid fa-compass me-1" aria-hidden="true"></i> Quick Walkthrough
           </span>
-          <h2 class="h5 fw-bold mb-0 text-dark">Welcome to AI Campus Placement Agent</h2>
+          <h2 class="h5 fw-bold mb-0 text-dark">Welcome to {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</h2>
         </div>
         <div class="d-flex align-items-center gap-2">
           <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 btn-open-walkthrough" data-bs-toggle="modal" data-bs-target="#userWalkthroughModal" id="btnLaunchWalkthroughModal">
@@ -1482,7 +1482,7 @@
   <footer class="bg-white border-top py-4 mt-auto">
     <div class="container text-center text-secondary small">
       <div class="mb-2">
-        © 2026 AI Campus Placement Agent. Built by Deepika Gandla.
+        {{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}
       </div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>

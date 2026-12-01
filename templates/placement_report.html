@@ -264,13 +264,14 @@
       }
     }
   </style>
+  {% include "_brand_head.html" %}
 </head>
 
 <body>
   <a class="skip-link" href="#report-content">Skip to report content</a>
   <div class="container">
     <header class="report-header">
-      <p class="meta">AI Campus Placement Agent</p>
+      <p class="meta">{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</p>
       <h1>Placement Readiness Report</h1>
       {% if customization and customization.student_name %}
       <p class="meta" id="reportCandidateName">
