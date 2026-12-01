@@ -4529,10 +4529,18 @@
                 </div>
                 <div class="d-flex flex-wrap gap-2 mt-2" id="matchedSkillsBadgeContainer">
                   {% for skill in sc.matched_skills %}
+                  {% set matched_verified = get_verified_badge(skill) if get_verified_badge is defined else None %}
                   <span
                     class="badge bg-white text-success border border-success-subtle py-2 px-3 rounded-pill d-inline-flex align-items-center gap-1 shadow-xs skill-badge-pill">
                     <i class="fa-solid fa-check small"></i>
                     <span>{{ skill }}</span>
+                    {% if matched_verified %}
+                    <span class="badge bg-success text-white rounded-pill ms-1 skill-verified-badge"
+                      style="font-size: 0.65rem;"
+                      title="Verified via quiz ({{ matched_verified.score }}/{{ matched_verified.total_questions }}), expires {{ matched_verified.expires_at[:10] }}">
+                      <i class="fa-solid fa-shield-check me-1"></i>Verified
+                    </span>
+                    {% endif %}
                     <button type="button" class="btn btn-sm btn-link p-0 text-success ms-1 btn-copy-suggestion"
                       data-copy-text="{{ skill|e }}" title="Copy skill" aria-label="Copy skill">
                       <i class="fa-regular fa-copy small"></i>
@@ -4978,9 +4986,15 @@
           </div>
           <div class="d-flex flex-wrap gap-1" id="roleMatchedSkillsList">
             {% for m in role_gap_analysis.matched_skills|default([]) %}
+            {% set role_m_verified = get_verified_badge(m.skill) if get_verified_badge is defined else None %}
             <span
               class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 small">
               <i class="fa-solid fa-check small me-1"></i>{{ m.skill }}
+              {% if role_m_verified %}
+              <span class="badge bg-success text-white rounded-pill ms-1 skill-verified-badge"
+                style="font-size: 0.65rem;"
+                title="Verified until {{ role_m_verified.expires_at[:10] }}">Verified</span>
+              {% endif %}
               <span class="opacity-75 ms-1 fw-normal" style="font-size: 0.75rem;">({{ m.type }})</span>
             </span>
             {% else %}
@@ -5153,7 +5167,15 @@
                     data-skill="{{ gap.skill }}" aria-label="Assume I learn {{ gap.skill }}"
                     title="Tick to assume learned and simulate match boost">
                   <div>
+                    {% set gap_verified = get_verified_badge(gap.skill) if get_verified_badge is defined else None %}
                     <b class="text-primary">{{ gap.skill }}</b>
+                    {% if gap_verified %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle ms-1 skill-verified-badge"
+                      style="font-size: 0.7rem;"
+                      title="Verified until {{ gap_verified.expires_at[:10] }}">
+                      <i class="fa-solid fa-shield-check me-1"></i>Verified
+                    </span>
+                    {% endif %}
                     {% if gap.is_required %}
                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1"
                       style="font-size: 0.7rem;">Required</span>

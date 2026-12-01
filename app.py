@@ -24,6 +24,11 @@ from routes.common import (
     get_valid_password_reset_token,
     extract_text_from_file,
 )
+from utils.intro_builder import (
+    DURATION_TIERS,
+    IntroBuilderError,
+    generate_introduction_versions,
+)
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 
 logger = logging.getLogger(__name__)
