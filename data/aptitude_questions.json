@@ -159,7 +159,6 @@
     "answer": "7.5 hours",
     "explanation": "Net work per hour = (1/10) + (1/15) - (1/30) = (3 + 2 - 1) / 30 = 4/30 = 2/15. Time required to fill the reservoir = 15 / 2 = 7.5 hours (7 hours 30 minutes)."
   },
-
   {
     "id": "logical_01",
     "category": "logical_reasoning",
@@ -320,7 +319,6 @@
     "answer": "Three intersecting circles overlapping in pairs and in the center",
     "explanation": "An individual can be an engineer, a programmer, and a musician simultaneously, or belong to any combination of two, or only one. Thus, three overlapping intersecting circles accurately depicts the relation."
   },
-
   {
     "id": "verbal_01",
     "category": "verbal_ability",
@@ -480,5 +478,293 @@
     ],
     "answer": "had had",
     "explanation": "In past hypothetical third conditionals, the condition clause requires past perfect ('had had') while the outcome clause takes 'would have + past participle'."
+  },
+  {
+    "id": "quant_11",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Permutations and Combinations",
+    "difficulty": "hard",
+    "question": "In how many distinct ways can 4 boys and 3 girls be seated in a row such that no two girls sit adjacent to each other?",
+    "options": [
+      "1440",
+      "720",
+      "2880",
+      "5040"
+    ],
+    "answer": "1440",
+    "explanation": "Seat the 4 boys first in 4! = 24 ways. This creates 5 gaps (_ B1 _ B2 _ B3 _ B4 _). Choose 3 gaps for the 3 girls in 5P3 = 5 * 4 * 3 = 60 ways. Total seating arrangements = 24 * 60 = 1440."
+  },
+  {
+    "id": "quant_12",
+    "category": "quantitative",
+    "category_label": "Quantitative Aptitude",
+    "topic": "Probability",
+    "difficulty": "hard",
+    "question": "A bag contains 5 red, 4 blue, and 3 green marbles. If 3 marbles are drawn simultaneously at random, what is the probability that all 3 marbles are of different colors?",
+    "options": [
+      "3/11",
+      "4/11",
+      "5/22",
+      "6/11"
+    ],
+    "answer": "3/11",
+    "explanation": "Total marbles = 5 + 4 + 3 = 12. Total ways to choose 3 marbles = 12C3 = (12 * 11 * 10) / (3 * 2 * 1) = 220. Ways to choose 1 of each color = 5C1 * 4C1 * 3C1 = 5 * 4 * 3 = 60. Probability = 60 / 220 = 3/11."
+  },
+  {
+    "id": "dsa_01",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Arrays and Strings",
+    "difficulty": "easy",
+    "question": "What is the worst-case time complexity to access an element by its index in a contiguous array?",
+    "options": [
+      "O(1)",
+      "O(log n)",
+      "O(n)",
+      "O(n log n)"
+    ],
+    "answer": "O(1)",
+    "explanation": "Arrays store elements in contiguous memory locations. Using the base address and element size, any index can be computed directly using address arithmetic in constant time O(1)."
+  },
+  {
+    "id": "dsa_02",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Linked Lists",
+    "difficulty": "easy",
+    "question": "What is the time complexity to insert a new node at the beginning of a singly linked list with a given head pointer?",
+    "options": [
+      "O(1)",
+      "O(n)",
+      "O(log n)",
+      "O(n^2)"
+    ],
+    "answer": "O(1)",
+    "explanation": "Inserting at the head requires creating a node, pointing its next reference to the current head, and updating the head pointer. This takes constant time O(1) without traversing the list."
+  },
+  {
+    "id": "dsa_03",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Linked Lists",
+    "difficulty": "medium",
+    "question": "In Floyd's Cycle-Finding Algorithm for detecting a loop in a linked list, if the slow pointer moves 1 step at a time, how many steps does the fast pointer move per iteration?",
+    "options": [
+      "1 step",
+      "2 steps",
+      "3 steps",
+      "log n steps"
+    ],
+    "answer": "2 steps",
+    "explanation": "Floyd's algorithm uses a slow pointer moving 1 step and a fast pointer moving 2 steps. If a cycle exists, the relative speed difference of 1 step per iteration guarantees they will meet inside the loop in O(n) time."
+  },
+  {
+    "id": "dsa_04",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Stacks and Queues",
+    "difficulty": "easy",
+    "question": "Which data structure follows the Last-In, First-Out (LIFO) access principle and is standard for evaluating postfix expressions and matching parentheses?",
+    "options": [
+      "Queue",
+      "Stack",
+      "Heap",
+      "Binary Search Tree"
+    ],
+    "answer": "Stack",
+    "explanation": "A Stack operates on the LIFO principle, where the most recently pushed element is the first to be popped. This makes it ideal for balanced parentheses checking, expression evaluation, and call stack management."
+  },
+  {
+    "id": "dsa_05",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Stacks and Queues",
+    "difficulty": "medium",
+    "question": "In a circular queue implemented using an array of size N, what condition indicates that the queue is completely full (assuming one slot is kept empty to distinguish from empty state)?",
+    "options": [
+      "(rear + 1) % N == front",
+      "rear == front",
+      "(front + 1) % N == rear",
+      "rear == N - 1"
+    ],
+    "answer": "(rear + 1) % N == front",
+    "explanation": "In a circular array implementation with capacity N, keeping one empty slot allows full vs empty disambiguation: the queue is full when (rear + 1) % N == front, while rear == front represents an empty queue."
+  },
+  {
+    "id": "dsa_06",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Binary Trees",
+    "difficulty": "easy",
+    "question": "What is the maximum number of nodes in a binary tree of height h (where height of a root-only tree is 0)?",
+    "options": [
+      "2^h",
+      "2^(h + 1) - 1",
+      "2^h - 1",
+      "h^2"
+    ],
+    "answer": "2^(h + 1) - 1",
+    "explanation": "A full binary tree has 1 node at level 0, 2 at level 1, ..., 2^h at level h. The sum of this geometric series 1 + 2 + 4 + ... + 2^h is 2^(h+1) - 1."
+  },
+  {
+    "id": "dsa_07",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Binary Search Trees",
+    "difficulty": "medium",
+    "question": "Which tree traversal on a valid Binary Search Tree (BST) produces the keys in strictly ascending sorted order?",
+    "options": [
+      "Pre-order Traversal",
+      "In-order Traversal",
+      "Post-order Traversal",
+      "Level-order Traversal"
+    ],
+    "answer": "In-order Traversal",
+    "explanation": "In-order traversal visits the left subtree, then the root, then the right subtree. Because every key in the left subtree is less than the root and every key in the right subtree is greater, in-order produces elements in ascending sorted order."
+  },
+  {
+    "id": "dsa_08",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Binary Search Trees",
+    "difficulty": "hard",
+    "question": "What is the worst-case time complexity to search for a key in a standard unbalanced Binary Search Tree containing n keys?",
+    "options": [
+      "O(1)",
+      "O(log n)",
+      "O(n)",
+      "O(n log n)"
+    ],
+    "answer": "O(n)",
+    "explanation": "When elements are inserted into a BST in already sorted order, the tree degenerates into a linear linked list (skewed tree) of height n - 1, resulting in O(n) search time."
+  },
+  {
+    "id": "dsa_09",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Hash Tables",
+    "difficulty": "easy",
+    "question": "What is the average-case time complexity of inserting and retrieving a key in a hash table with a good hash function?",
+    "options": [
+      "O(1)",
+      "O(log n)",
+      "O(n)",
+      "O(n^2)"
+    ],
+    "answer": "O(1)",
+    "explanation": "With a uniform hash function and appropriate load factor, key-value pairs distribute evenly across buckets, giving constant average-case O(1) lookup and insertion time."
+  },
+  {
+    "id": "dsa_10",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Heaps and Priority Queues",
+    "difficulty": "medium",
+    "question": "What is the time complexity to insert a new element into a binary max-heap with n elements?",
+    "options": [
+      "O(1)",
+      "O(log n)",
+      "O(n)",
+      "O(n log n)"
+    ],
+    "answer": "O(log n)",
+    "explanation": "Insertion places the element at the next available leaf position and bubbles it up (sift-up) along the tree height. Since a complete binary tree with n nodes has height O(log n), insertion takes O(log n) time."
+  },
+  {
+    "id": "dsa_11",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Searching and Sorting",
+    "difficulty": "easy",
+    "question": "What is the minimum condition required to execute Binary Search on an array?",
+    "options": [
+      "The array must contain only integers",
+      "The array must be sorted in order",
+      "The array size must be a power of two",
+      "The array must not contain duplicate values"
+    ],
+    "answer": "The array must be sorted in order",
+    "explanation": "Binary search relies on comparing the target with the middle element and discarding half of the search space. This logic requires the elements to be sorted in ascending or descending order."
+  },
+  {
+    "id": "dsa_12",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Searching and Sorting",
+    "difficulty": "medium",
+    "question": "Which of the following sorting algorithms guarantees O(n log n) time complexity in the worst, average, and best cases?",
+    "options": [
+      "Quick Sort",
+      "Merge Sort",
+      "Bubble Sort",
+      "Selection Sort"
+    ],
+    "answer": "Merge Sort",
+    "explanation": "Merge sort divides the array into halves recursively (O(log n) levels) and merges them in O(n) time at each level, ensuring consistent O(n log n) complexity regardless of input distribution."
+  },
+  {
+    "id": "dsa_13",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Searching and Sorting",
+    "difficulty": "hard",
+    "question": "Which of the following sorting algorithms is stable and has a best-case time complexity of O(n) on an already sorted array?",
+    "options": [
+      "Quick Sort",
+      "Selection Sort",
+      "Insertion Sort",
+      "Heap Sort"
+    ],
+    "answer": "Insertion Sort",
+    "explanation": "Insertion sort maintains the relative order of duplicate elements (stable). When the input is already sorted, the inner while loop terminates in 1 comparison per element, yielding O(n) best-case time."
+  },
+  {
+    "id": "dsa_14",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Stacks and Queues",
+    "difficulty": "hard",
+    "question": "When implementing a Queue using two Stacks (Stack1 for enqueue, Stack2 for dequeue), what is the amortized time complexity per dequeue operation across a sequence of operations?",
+    "options": [
+      "O(1)",
+      "O(log n)",
+      "O(n)",
+      "O(n^2)"
+    ],
+    "answer": "O(1)",
+    "explanation": "Each element is pushed to Stack1 once, transferred to Stack2 once, and popped from Stack2 once. Even though a single transfer operation may take O(n), each element experiences at most 3 operations, yielding O(1) amortized time."
+  },
+  {
+    "id": "dsa_15",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Time and Space Complexity",
+    "difficulty": "easy",
+    "question": "What is the time complexity of the following code snippet: for (int i = 0; i < n; i++) { for (int j = 0; j < n; j++) { sum += 1; } }?",
+    "options": [
+      "O(n)",
+      "O(n log n)",
+      "O(n^2)",
+      "O(2^n)"
+    ],
+    "answer": "O(n^2)",
+    "explanation": "The outer loop runs n times, and for each iteration the inner loop executes n times. Total operations = n * n = n^2, resulting in O(n^2) quadratic time complexity."
+  },
+  {
+    "id": "dsa_16",
+    "category": "data_structures",
+    "category_label": "Basic Data Structures",
+    "topic": "Time and Space Complexity",
+    "difficulty": "medium",
+    "question": "What is the auxiliary space complexity of a standard recursive Depth First Search (DFS) on a tree of height h?",
+    "options": [
+      "O(1)",
+      "O(h)",
+      "O(n^2)",
+      "O(n!)"
+    ],
+    "answer": "O(h)",
+    "explanation": "The recursive call stack consumes memory proportional to the maximum call depth at any time, which corresponds to the height of the tree h. Thus the auxiliary space is O(h)."
   }
 ]

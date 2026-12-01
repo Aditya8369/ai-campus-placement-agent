@@ -32,6 +32,8 @@ In contrast, the **AI Campus Placement Agent** implements a **Coordinated Multi-
 
 ## System Architecture & Workflow
 
+For a detailed architectural breakdown including sequence diagrams of resume analysis, the multi-agent execution pipeline, interview state machines, and relational database schemas, refer to the [System Architecture Guide](docs/architecture.md). For details on secret detection and static AST vulnerability scans in CI, see the [Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md).
+
 ```mermaid
 graph TD
     User([Student User]) -->|Uploads PDF Resume / Pastes Job Desc / Selects Company| FlaskApp[Flask Web Server]
@@ -326,12 +328,37 @@ GEMINI_API_KEY=AIzaSy...your-gemini-api-key-here
 ```
 > **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git.
 
-#### 6. Start the Flask Application
-Run the main server script:
+#### 6. Start the Application
+
+##### Development Startup (Safe Default)
+Run the development startup script (debug mode is disabled by default for safety):
 ```bash
 python app.py
 ```
-On initial startup, the SQLite database at `data/campus_agent.db` is initialized automatically if it does not already exist.
+
+##### Development Startup with Debug Mode
+When debugging locally, you can explicitly activate Flask's interactive debugger and reloader:
+```bash
+# Using CLI flag
+python app.py --debug
+
+# Or using environment variable
+FLASK_DEBUG=1 python app.py
+```
+> [!NOTE]
+> When debug mode is active in development, the server automatically binds strictly to `127.0.0.1` (localhost) rather than `0.0.0.0` to prevent exposing the interactive Werkzeug debugging console across your local network.
+
+##### Production Startup (WSGI Server)
+Never run `app.py` directly or enable debug mode in production. For production deployments, use the dedicated WSGI entrypoint (`wsgi.py`) served via Gunicorn or Docker:
+```bash
+# Using Gunicorn with production configuration
+gunicorn --config gunicorn.conf.py wsgi:app
+
+# Or using Docker / Docker Compose
+docker compose up --build
+```
+> [!IMPORTANT]
+> The application enforces **fail-closed security** in production (`APP_ENV=production`, `FLASK_ENV=production`, or `VERCEL=1`). Debug mode is strictly disabled (`DEBUG=False`), overriding any `--debug` arguments or `FLASK_DEBUG=1` environment variables to protect against interactive code execution and internal stack trace leakage.
 
 #### 7. Access the Application
 Open your web browser and navigate to:
@@ -451,6 +478,22 @@ Verify resume text extraction and structured section parsing across all supporte
 ```bash
 pytest tests/test_resume_parser.py
 ```
+
+---
+
+## Performance Monitoring & Latency Breakdown (#task-performance-monitoring)
+
+To diagnose slow requests in production without risking user privacy, the application includes safe, automated performance monitoring:
+
+- **Component Latency Breakdown**: Decomposes request duration into four distinct operational subsystems:
+  - **Database (`db_duration_ms`)**: Query execution time and statement counts via monitored SQLite connections.
+  - **AI Service (`ai_duration_ms`)**: Latency of upstream Gemini API calls and invocation counts.
+  - **File Processing (`file_duration_ms`)**: PDF and DOCX text extraction and normalization duration.
+  - **Template Rendering (`render_duration_ms`)**: Jinja template rendering duration.
+- **Primary Bottleneck Identification**: Automatically diagnoses whether delays stem from the `ai_service`, `database`, `file_processing`, `rendering`, or general `application` logic.
+- **W3C Server-Timing Headers**: Returns standard `Server-Timing` response headers (`total`, `db`, `ai`, `file`, `render`) for instant browser DevTools observability.
+- **Admin Observability Dashboard**: Accessible at `/admin/performance` and via JSON API at `/api/admin/performance-metrics`, featuring endpoint aggregation tables, bottleneck distribution graphs, and CSV telemetry exports.
+- **Strict Privacy Assurance**: Never logs or stores resume text, candidate responses, passwords, authorization tokens, or session secrets. All URL query strings are sanitized.
 
 ---
 
@@ -639,6 +682,41 @@ The following features are being considered:
 
 ---
 
+## Behavioural Story Bank: Save STAR Stories Linked to Competencies (#687)
+
+To help candidates master behavioral interview rounds without starting from scratch each time or forgetting their best past experiences, the platform includes a dedicated **My Stories** bank:
+
+- **Structured STAR Framework**: Record stories organized across **Situation, Task, Action, and Result** with titles and competency tags.
+- **Core Competency Tagging**: Pre-configured with core placement behavioral competencies:
+  - `Teamwork` (collaboration, peer conflict resolution)
+  - `Leadership` (mentoring, ownership, driving initiatives)
+  - `Problem Solving` (debugging, analytical troubleshooting, overcoming obstacles)
+  - `Failure` (learning from mistakes, setbacks, missed deadlines)
+  - `Initiative` (proactive opportunities, innovations without being asked)
+  - Custom user tags (e.g. `conflict resolution`, `deadline pressure`, `adaptability`).
+- **Live Completeness & Word Count Intelligence**:
+  - Live completeness indicator tracking which of the 4 STAR parts are filled (`4/4 Complete`).
+  - Word count meter with recommended 150–300 word interview length benchmark (ideal for natural 2-minute answers).
+- **In-Interview Prompt Integration**:
+  - During mock interviews, the **"Use one of my stories"** action analyzes the current question text and surfaces matching stories ranked by relevance.
+  - Serves as a **prompt/reference talking point only**—never automatically pastes or submits text, encouraging genuine vocal articulation.
+- **Strict Privacy & Owner Isolation**:
+  - Stories are strictly private to each candidate. Cross-user access, editing, or deletion is strictly blocked.
+
+---
+
+## HR Question Answer Bank: Write and Refine Answers (#920)
+
+HR rounds often repeat predictable questions (strengths, weaknesses, why this company, where do you see yourself). To help students prepare polished, consistent answers instead of improvising under pressure, the platform provides a dedicated **HR Answer Bank**:
+
+- **20 Common Curated HR Questions**: Pre-loaded with 20 essential placement HR interview questions categorized across Introduction, Self-Assessment, Motivation, Career Goals, Work Ethic, Teamwork, Adaptability, and Closing.
+- **Answer Editor with Live Word Count & Speaking Time**: Write, edit, and save personal answers per question. Displays real-time word counting and estimated speaking time (calculated at an articulate standard speaking rate of ~130 words per minute).
+- **Optional AI Review (Clarity, Length & Red Flags)**: Request AI review feedback on any single saved answer. Evaluates clarity score, pacing/length assessment, and flags common clichés (e.g. "perfectionist") or negative remarks—*never* rewriting the student's answer without explicit request.
+- **Printable Page Export**: Export the answer bank to a clean, formatted printable sheet or PDF (`/interview/hr-answer-bank/print`) for offline reading and on-the-go drive revision.
+- **Strict Data Isolation**: Answers are saved per student and per question; only the authenticated owner can access, review, edit, or delete their answers.
+
+---
+
 ## Company Interview Cheat Sheet (One-Page Revision PDF)
 
 To help candidates quickly revise on the way to campus drives, a downloadable one-page printable cheat sheet is available for every recruiter in `data/companies.json`:
@@ -770,6 +848,31 @@ All JSON exports adhere to a versioned, stable JSON schema (`v1.0`):
 
 ---
 
+## Keyboard Shortcuts & Accessibility (#691)
+
+The platform provides a lightweight, accessible keyboard navigation layer and modal help dialog to enable efficient navigation without relying solely on the mouse:
+
+### Global Navigation Sequences
+Press <kbd>g</kbd> followed by the destination key:
+- <kbd>g</kbd> then <kbd>d</kbd> : Jump to **Dashboard** (`/`)
+- <kbd>g</kbd> then <kbd>i</kbd> : Jump to **Mock Interview Practice** (`/interview`)
+- <kbd>g</kbd> then <kbd>t</kbd> : Jump to **Applications Tracker** (`/applications`)
+- <kbd>g</kbd> then <kbd>c</kbd> : Jump to **Coding Practice** (`/coding-practice`)
+
+### Actions & Search
+- <kbd>/</kbd> : Focus the primary search input on the current page (or navigate to `/search`)
+- <kbd>?</kbd> : Open the **Keyboard Shortcuts Help Dialog** (accessible with `role="dialog"`, `aria-modal="true"`, and Tab focus trapping)
+- <kbd>Esc</kbd> : Close open modal dialogs or offcanvas drawers and restore focus to the triggering element
+- <kbd>Ctrl</kbd> + <kbd>Enter</kbd> : Submit active form answers or run code editor problem evaluation
+
+### Accessibility Guarantees
+- **Form Protection**: All shortcuts are automatically ignored whenever focus is within an `<input>`, `<textarea>`, `<select>`, or `contenteditable` code editor.
+- **Modifier Key Safety**: Shortcuts do not trigger when modifier keys (<kbd>Ctrl</kbd>, <kbd>Alt</kbd>, <kbd>Meta</kbd>) are active, preventing any conflict with browser navigation or operating system commands.
+- **Screen Reader & Keyboard Friendly**: The help dialog follows WCAG 2.1 AA specifications with explicit focus traps, descriptive ARIA labels, and keyboard dismissibility.
+- **REST Endpoint**: Platform bindings are also retrievable programmatically via `GET /api/shortcuts`.
+
+---
+
 ## Privacy & Data Protection
 
 The AI Campus Placement Agent is committed to transparent, student-friendly data practices:
@@ -874,6 +977,16 @@ Here are solutions to the most common setup and runtime issues:
 
 ---
 
+## Security & Dependency Management
+
+We take application security and dependency hygiene seriously:
+- **Automated Dual-Ecosystem Scans**: CI workflows audit Python (`requirements.txt`) and JavaScript (`package.json`) dependencies on every pull request and weekly schedule.
+- **OWASP ZAP Baseline Security Scan (#890)**: Automated passive baseline scanning in CI against core public and authenticated routes to guard against missing security headers, insecure cookies, and injection vulnerabilities. See [docs/ZAP_SECURITY_SCAN.md](docs/ZAP_SECURITY_SCAN.md).
+- **Maintainer Guide**: See [docs/DEPENDENCY_SECURITY.md](docs/DEPENDENCY_SECURITY.md) for step-by-step instructions on reviewing, remediating, and managing time-limited exemptions.
+- **Security Policy & Responsible Disclosure**: See [SECURITY.md](SECURITY.md) for reporting vulnerabilities privately.
+
+---
+
 ## Contributing
 
 We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
@@ -882,9 +995,54 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guid
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+3. Install pre-commit hooks (`pip install pre-commit && pre-commit install`)
+4. Ensure code formatting and linting pass (`black --check .` and `flake8 .`)
+5. Commit your changes (`git commit -m 'Add amazing feature'`)
+6. Push to the branch (`git push origin feature/amazing-feature`)
+7. Open a Pull Request
+
+For detailed formatting, linting, and pre-commit instructions, see [CONTRIBUTING.md](CONTRIBUTING.md#code-formatting-linting--pre-commit-hooks).
+
+### Reproducible Local Development Seed Command (#task-seed-command)
+
+To explore dashboards, job application pipelines, mock interviews, and reports without needing to manually upload resumes or configure API keys, contributors can populate their local setup with safe synthetic sample data:
+
+```bash
+# Seed an isolated local development database (placement_agent_dev.db)
+python utils/seed_data.py
+# or using Flask CLI:
+flask seed run
+
+# Run the application targeting the development database
+# Linux / macOS
+export DATABASE_PATH="placement_agent_dev.db" && python app.py
+# Windows (PowerShell)
+$env:DATABASE_PATH="placement_agent_dev.db"; python app.py
+
+# Or seed your primary local database directly
+python utils/seed_data.py --app-db
+# or
+flask seed run --app-db
+```
+
+#### Contributor Test Logins
+- **Student Account**: `contributor.demo@seed.local` | Password: `Password123!`
+- **Administrator Account**: `admin.demo@seed.local` | Password: `AdminPassword123!`
+
+#### Data Safety & Reset
+- **Clear Distinction**: All synthetic data is prefixed with `[SEED]`, uses the `@seed.local` email domain, and uses `seed_*` identifiers.
+- **Inspect Seed Data Status**:
+  ```bash
+  python utils/seed_data.py --status
+  # or
+  flask seed status
+  ```
+- **Safe Reset**: Purges *only* synthetic seed records while leaving all user-created data intact:
+  ```bash
+  python utils/seed_data.py --reset
+  # or
+  flask seed reset
+  ```
 
 ---
 
@@ -894,6 +1052,14 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guid
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
 ---
+
+## Progressive Web App
+
+The app can be installed from the browser. `/manifest.json`, `/sw.js` and `/offline` are served
+from the site root without login, because browsers reject a service worker script that redirects.
+The worker caches static assets only, never personal pages or API responses, and shows the offline
+page when navigation fails. When a new version takes over, open pages offer a **Refresh** button.
+To check installability, run a Lighthouse audit from Chrome DevTools.
 
 ## License
 

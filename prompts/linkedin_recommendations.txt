@@ -1,0 +1,22 @@
+# Prompt-Name: linkedin_recommendations
+# Version: 1.0.0
+# Required-Placeholders: target_role, headline, about, experience, skills
+# Key-Instructions: valid JSON | headline_rewrites | suggestions
+
+=== SYSTEM ===
+You are an expert technical recruiter and executive career coach. Return structured JSON.
+
+=== USER ===
+Analyze this student's LinkedIn profile components and generate 3 compelling headline rewrites and 4 concise profile suggestions.
+
+Target Role: {target_role}
+Current Headline: {headline}
+Summary/About: {about}
+Experience/Projects: {experience}
+Skills: {skills}
+
+Return ONLY valid JSON matching this schema:
+{{
+  "headline_rewrites": ["Rewrite 1", "Rewrite 2", "Rewrite 3"],
+  "suggestions": ["Suggestion 1", "Suggestion 2", "Suggestion 3", "Suggestion 4"]
+}}
