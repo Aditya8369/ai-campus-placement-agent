@@ -28,7 +28,7 @@ import logging
 from typing import Dict, Any, List, Optional, Tuple
 
 import config
-from prompts import GD_EVALUATION_SYSTEM_INSTRUCTION, GD_EVALUATION_USER_PROMPT_TEMPLATE
+from utils.prompt_loader import render_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -349,21 +349,22 @@ def evaluate_gd_contribution(
     c_type = contribution_type.strip().lower() if contribution_type else "opening"
     desc = topic_description or "Campus placement group discussion round."
 
-    user_prompt = GD_EVALUATION_USER_PROMPT_TEMPLATE.format(
+    rendered = render_prompt(
+        "gd_evaluation",
         category=clean_cat,
         topic_title=topic_title,
         topic_description=desc,
         contribution_type=c_type,
         word_count=word_count,
-        contribution_text=contribution_text.strip()
+        contribution_text=contribution_text.strip(),
     )
 
     # 3. Invoke Gemini AI via generate_json_response
     try:
         from utils.gemini import generate_json_response
         ai_resp = generate_json_response(
-            system_instruction=GD_EVALUATION_SYSTEM_INSTRUCTION,
-            prompt=user_prompt,
+            system_instruction=rendered.system_instruction,
+            prompt=rendered.user_prompt,
             feature="group_discussion"
         )
 
@@ -389,7 +390,9 @@ def evaluate_gd_contribution(
                 "missed_counterpoint": ai_resp.get("missed_counterpoint", "Consider opposing economic and logistical constraints."),
                 "summary_verdict": ai_resp.get("summary_verdict", "Constructive contribution suitable for campus placement discussion."),
                 "word_count": word_count,
-                "is_fallback": False
+                "is_fallback": False,
+                "prompt_version": rendered.version,
+                "prompt_template": rendered.name,
             }
         elif isinstance(ai_resp, dict) and "content_score" in ai_resp:
             # Flattened format compatibility
@@ -408,7 +411,9 @@ def evaluate_gd_contribution(
                 "missed_counterpoint": ai_resp.get("missed_counterpoint", ""),
                 "summary_verdict": ai_resp.get("summary_verdict", ""),
                 "word_count": word_count,
-                "is_fallback": False
+                "is_fallback": False,
+                "prompt_version": rendered.version,
+                "prompt_template": rendered.name,
             }
         else:
             logger.warning(f"Gemini returned unrecognized GD response structure: {ai_resp}. Falling back to rule-based engine.")

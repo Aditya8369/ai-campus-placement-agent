@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>CSP Violation Reports | Admin Portal</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <!-- FontAwesome Icons -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <!-- Custom CSS -->
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fs-5 fw-bold text-white text-truncate" href="/admin/csp-violations">
+        <i class="fa-solid fa-shield-halved text-info me-2"></i>Admin &bull; CSP Violation Summary
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/admin/announcements" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-bullhorn me-1"></i> Announcements
+        </a>
+        <a href="/admin/feature-flags" class="btn btn-outline-info btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-flag me-1"></i> Feature Flags
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 text-white">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container py-4 my-2">
+    <div class="row align-items-center mb-4 g-3">
+      <div class="col-md-8">
+        <h1 class="h3 fw-bold mb-1">
+          <i class="fa-solid fa-shield-virus text-primary me-2"></i>Content-Security-Policy (Report-Only) Violations
+        </h1>
+        <p class="text-muted mb-0">
+          Compact, de-duplicated summary grouped by violated directive and blocked host. Query strings, paths, and user identifiers are never stored.
+        </p>
+      </div>
+      <div class="col-md-4 text-md-end">
+        <button id="clearCspBtn" type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-trash-can me-1"></i> Clear Summary
+        </button>
+      </div>
+    </div>
+
+    <div id="statusAlert" class="alert d-none" role="alert"></div>
+
+    <!-- Summary Metrics -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body">
+            <div class="text-muted small fw-semibold text-uppercase">Total Violation Hits</div>
+            <div class="fs-2 fw-bold text-primary mt-1">{{ data.total_hits }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body">
+            <div class="text-muted small fw-semibold text-uppercase">Unique Rules Blocked</div>
+            <div class="fs-2 fw-bold text-dark mt-1">{{ data.unique_rules }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-body">
+            <div class="text-muted small fw-semibold text-uppercase">Directives Affected</div>
+            <div class="fs-2 fw-bold text-warning mt-1">{{ data.directives_affected }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Candidate Report-Only Policy -->
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <span class="fw-bold"><i class="fa-solid fa-file-shield text-info me-2"></i>Active Candidate Report-Only Policy</span>
+        {% if data.report_only_enabled %}
+        <span class="badge bg-success">Report-Only Active</span>
+        {% else %}
+        <span class="badge bg-secondary">Disabled</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <code class="d-block p-2 bg-light rounded border text-break small">{{ data.candidate_policy }}</code>
+      </div>
+    </div>
+
+    <!-- Directive Breakdown + Filter -->
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-bold"><i class="fa-solid fa-table-list text-primary me-2"></i>Grouped Violations (Directive &times; Blocked Host)</span>
+        <form method="GET" action="/admin/csp-violations" class="d-flex align-items-center gap-2">
+          <label for="directiveFilter" class="form-label mb-0 small text-muted">Directive:</label>
+          <select id="directiveFilter" name="directive" class="form-select form-select-sm" style="width: auto;">
+            <option value="">All directives</option>
+            {% for d in data.directive_breakdown %}
+            <option value="{{ d.directive }}" {% if data.active_filter == d.directive %}selected{% endif %}>
+              {{ d.directive }} ({{ d.total_hits }})
+            </option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+          {% if data.active_filter %}
+          <a href="/admin/csp-violations" class="btn btn-sm btn-outline-secondary">Reset</a>
+          {% endif %}
+        </form>
+      </div>
+      <div class="card-body p-0">
+        {% if data.summaries %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Directive</th>
+                <th scope="col">Blocked Host / Source</th>
+                <th scope="col" class="text-end">Count</th>
+                <th scope="col">First Seen (UTC)</th>
+                <th scope="col">Last Seen (UTC)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in data.summaries %}
+              <tr>
+                <td><span class="badge bg-dark-subtle text-dark border">{{ row.directive }}</span></td>
+                <td><code>{{ row.blocked_host }}</code></td>
+                <td class="text-end fw-bold">{{ row.hit_count }}</td>
+                <td class="small text-muted">{{ row.first_seen_at }}</td>
+                <td class="small text-muted">{{ row.last_seen_at }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-muted">
+          <i class="fa-solid fa-circle-check text-success fs-3 mb-2 d-block"></i>
+          No Content-Security-Policy violations recorded yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const clearBtn = document.getElementById('clearCspBtn');
+      const alertBox = document.getElementById('statusAlert');
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+      function showAlert(msg, ok) {
+        alertBox.textContent = msg;
+        alertBox.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger');
+      }
+
+      if (clearBtn) {
+        clearBtn.addEventListener('click', async function () {
+          if (!confirm('Clear all grouped CSP violation summary records?')) return;
+          try {
+            const res = await fetch('/api/admin/csp-violations/clear', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+              }
+            });
+            const json = await res.json();
+            if (res.ok && json.success) {
+              showAlert('Cleared ' + (json.deleted || 0) + ' violation summary rows.', true);
+              setTimeout(() => window.location.reload(), 900);
+            } else {
+              showAlert(json.error || 'Failed to clear CSP violations.', false);
+            }
+          } catch (err) {
+            showAlert('Network error clearing CSP violation summaries.', false);
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Analysis History - AI Campus Placement Agent</title>
+  <title>Analysis History - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
@@ -22,6 +22,7 @@
       box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
     }
   </style>
+  {% include "_brand_head.html" %}
 </head>
 
 <body class="bg-light min-vh-100 d-flex flex-column">
@@ -32,7 +33,7 @@
   <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Main navigation">
     <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
       <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        <i class="fa-solid fa-graduation-cap"></i> AI Campus <span class="d-inline">Placement Agent</span>
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
@@ -146,9 +147,14 @@
                 <strong>Role:</strong> <span class="analysis-role">{{ analysis.target_role|default('Software Engineer') }}</span>
               </div>
 
-              <!-- Resume Filename -->
+              <!-- Resume Filename & Library Label (#842) -->
               <div class="small text-muted mb-3 text-truncate" title="{{ analysis.resume_filename }}">
                 <i class="fa-solid fa-file-pdf text-danger me-1"></i> {{ analysis.resume_filename }}
+                {% if analysis.stored_resume_label %}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-1 px-2 py-0" style="font-size: 0.68rem;" title="Selected from My Resumes library">
+                  <i class="fa-solid fa-folder-open me-1"></i>{{ analysis.stored_resume_label }}
+                </span>
+                {% endif %}
               </div>
 
               <!-- Scores -->
@@ -211,9 +217,10 @@
 
   <footer class="bg-white border-top py-3 text-center text-muted small mt-auto">
     <div class="container">
-      <div class="mb-1">&copy; 2026 AI Campus Placement Agent &bull; Powered by Gemini AI</div>
+      <div class="mb-1">{{ branding.footer_text if branding is defined else '&copy; AI Campus Placement Agent &bull; Powered by Gemini AI' }}</div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
+        <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
         <a href="https://github.com/deepikagandla74/ai-campus-placement-agent" target="_blank" rel="noopener noreferrer" class="text-secondary text-decoration-underline">GitHub</a>
       </div>
     </div>

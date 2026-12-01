@@ -390,18 +390,56 @@ def _has_privacy_consent(req) -> bool:
     return str(raw).strip().lower() in ("true", "1", "on", "yes")
 
 
-def _extract_and_validate_resume(req):
+def _extract_and_validate_resume(req, *, upload_folder=None):
     """
-    Validates uploaded resume file or pasted text from Flask request.
+    Validates uploaded resume file, stored library resume, or pasted text from Flask request.
     Returns a tuple of (extracted_text, filename, file_uuid, error_message).
+    A caller-provided temporary folder limits extraction to uploaded files and skips
+    retained state for a metadata-only preview.
     """
-    pasted_text = req.form.get("resume_text", "").strip()
+    stored_resume_id = req.form.get("stored_resume_id", "").strip() if upload_folder is None else ""
+    pasted_text = req.form.get("resume_text", "").strip() if upload_folder is None else ""
     uploaded_file = req.files.get("resume")
     file_uuid = str(uuid.uuid4())
 
     jd_text = req.form.get("job_description", "").strip()
-    if jd_text:
+    if jd_text and upload_folder is None:
         register_sensitive_text(jd_text)
+
+    # 1. Stored Library Resume Selection (#842)
+    if stored_resume_id:
+        student_id = flask_session.get("user_id") or flask_session.get("student_id")
+        if not student_id:
+            return None, None, None, "You must be signed in to select a stored resume."
+        try:
+            from utils.resume_library_service import resume_library_service
+            stored_resume = resume_library_service.get_resume(stored_resume_id, student_id)
+            if not stored_resume:
+                return None, None, None, "Selected stored resume was not found in your library."
+
+            extracted_text = stored_resume["extracted_text"]
+            resume_filename = stored_resume["resume_filename"] or f"{stored_resume['label']}.pdf"
+            register_sensitive_text(extracted_text)
+
+            # Persist copy in upload folder so subsequent file operations can read it
+            try:
+                os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
+                text_path = os.path.join(config.UPLOAD_FOLDER, f"{file_uuid}_resume.txt")
+                with open(text_path, "w", encoding="utf-8") as f:
+                    f.write(extracted_text)
+            except Exception as e:
+                logger.warning(f"Could not persist stored resume text copy: {e}")
+
+            # Store attribution in request context or session for analysis persistence
+            flask_session["active_stored_resume_id"] = stored_resume["id"]
+            flask_session["active_stored_resume_label"] = stored_resume["label"]
+
+            return extracted_text, resume_filename, file_uuid, None
+        except PermissionError as pe:
+            return None, None, None, str(pe)
+        except Exception as e:
+            logger.error(f"Error retrieving stored resume {stored_resume_id}: {e}")
+            return None, None, None, "Failed to load selected stored resume."
 
     if pasted_text:
         pasted_text = normalize_resume_text(pasted_text, store_raw=True, text_id=file_uuid)
@@ -444,11 +482,23 @@ def _extract_and_validate_resume(req):
             return None, None, None, "The uploaded file is empty. Please upload a valid resume."
 
         if file_size > max_bytes:
+            from utils.request_size_diagnostics import log_size_failure, format_size_bytes
+            err_info = {
+                "field": "resume",
+                "field_type": "file",
+                "filename": uploaded_file.filename,
+                "max_allowed_size_bytes": max_bytes,
+                "max_allowed_size": f"{max_mb} MB",
+                "received_size_bytes": file_size,
+                "received_size": format_size_bytes(file_size),
+                "message": f"The uploaded file for 'resume' ('{uploaded_file.filename}', {format_size_bytes(file_size)}) exceeds the maximum allowed size of {max_mb} MB.",
+            }
+            log_size_failure(err_info, req)
             return (
                 None,
                 None,
                 None,
-                f"The uploaded file exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file.",
+                f"The uploaded file for 'resume' exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file.",
             )
 
         # Verify real content type (magic bytes) before saving and parsing (Issue #153)
@@ -474,16 +524,31 @@ def _extract_and_validate_resume(req):
 
         resume_filename = uploaded_file.filename
         safe_name = secure_filename(f"{file_uuid}_{uploaded_file.filename}")
-        saved_file_path = os.path.join(config.UPLOAD_FOLDER, safe_name)
+        saved_file_path = os.path.join(upload_folder or config.UPLOAD_FOLDER, safe_name)
         uploaded_file.save(saved_file_path)
-        logger.info(f"Uploaded resume saved locally at: {saved_file_path}")
+        if upload_folder is None:
+            logger.info(f"Uploaded resume saved locally at: {saved_file_path}")
+
+        # Check whether uploaded files should be kept for debugging in development (#922)
+        app_env = getattr(config, "APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
+        is_dev = app_env in ("development", "dev", "test", "testing") or getattr(config, "DEBUG", False)
+        keep_files = getattr(config, "KEEP_UPLOAD_FILES", False) and is_dev
+
         try:
             extracted_resume_text = extract_text_from_file(saved_file_path)
-            register_sensitive_text(extracted_resume_text)
+            if upload_folder is None:
+                register_sensitive_text(extracted_resume_text)
+            # Delete original file immediately as soon as extraction finishes unless configured to keep (#922)
+            if not keep_files and os.path.exists(saved_file_path):
+                try:
+                    os.remove(saved_file_path)
+                    logger.info(f"Cleaned up original uploaded resume file: {saved_file_path}")
+                except Exception as del_err:
+                    logger.warning(f"Could not remove uploaded file {saved_file_path}: {del_err}")
             return extracted_resume_text, resume_filename, file_uuid, None
         except ScannedPDFError as spe:
             logger.warning(f"Scanned or image-only PDF rejected: {spe}")
-            if os.path.exists(saved_file_path):
+            if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
@@ -491,7 +556,7 @@ def _extract_and_validate_resume(req):
             return None, None, None, str(spe)
         except PasswordProtectedPDFError as ppe:
             logger.warning("Password-protected PDF rejected without logging credentials.")
-            if os.path.exists(saved_file_path):
+            if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
@@ -499,7 +564,7 @@ def _extract_and_validate_resume(req):
             return None, None, None, str(ppe)
         except ValueError as ve:
             logger.warning(f"Validation error reading resume file: {ve}")
-            if os.path.exists(saved_file_path):
+            if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
@@ -507,7 +572,7 @@ def _extract_and_validate_resume(req):
             return None, None, None, str(ve)
         except Exception as err:
             logger.error(f"Unexpected error reading resume file: {err}")
-            if os.path.exists(saved_file_path):
+            if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
@@ -619,8 +684,21 @@ def _read_application_import_csv(uploaded_file):
     if not uploaded_file.filename.lower().endswith(".csv"):
         raise ValueError("Only CSV files are supported.")
     uploaded_file.seek(0, os.SEEK_END)
-    if uploaded_file.tell() > APPLICATION_IMPORT_MAX_BYTES:
-        raise ValueError("CSV files must be 5 MB or smaller.")
+    file_size = uploaded_file.tell()
+    if file_size > APPLICATION_IMPORT_MAX_BYTES:
+        from utils.request_size_diagnostics import log_size_failure, format_size_bytes
+        err_info = {
+            "field": "csv_file",
+            "field_type": "file",
+            "filename": uploaded_file.filename,
+            "max_allowed_size_bytes": APPLICATION_IMPORT_MAX_BYTES,
+            "max_allowed_size": format_size_bytes(APPLICATION_IMPORT_MAX_BYTES),
+            "received_size_bytes": file_size,
+            "received_size": format_size_bytes(file_size),
+            "message": f"The uploaded CSV file for 'csv_file' ('{uploaded_file.filename}', {format_size_bytes(file_size)}) exceeds the maximum allowed size of {format_size_bytes(APPLICATION_IMPORT_MAX_BYTES)}.",
+        }
+        log_size_failure(err_info)
+        raise ValueError(f"CSV files must be {format_size_bytes(APPLICATION_IMPORT_MAX_BYTES)} or smaller.")
     uploaded_file.seek(0)
     try:
         content = uploaded_file.read().decode("utf-8-sig")
