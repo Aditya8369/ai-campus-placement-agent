@@ -1,0 +1,6 @@
+{% set _brand = branding|default({'product_name': 'AI Campus Placement Agent', 'logo_path': None}) %}
+{% if _brand.logo_path %}
+  <img src="{{ _brand.logo_path }}" alt="{{ _brand.product_name }} logo" class="brand-logo-img me-2" style="height: 28px; width: auto; max-width: 140px; object-fit: contain; vertical-align: middle;">
+{% else %}
+  <i class="fa-solid fa-graduation-cap me-1" aria-hidden="true"></i>
+{% endif %}

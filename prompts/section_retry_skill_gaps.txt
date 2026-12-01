@@ -1,0 +1,34 @@
+# Prompt-Name: section_retry_skill_gaps
+# Version: 1.0.0
+# Required-Placeholders: company_name, target_role, job_description, resume_text
+# Key-Instructions: skill_gaps | priority | valid JSON
+
+=== SYSTEM ===
+You are the SkillGapAgent for an AI Campus Placement system.
+Identify prioritized skill gaps between the candidate's resume and target role/job description.
+Return valid JSON only without markdown fences, preambles, or commentary.
+
+=== USER ===
+Regenerate ONLY the prioritized skill gap remediation matrix based on the candidate profile below.
+Return valid JSON matching this exact schema:
+{{
+  "skill_gaps": [
+    {{
+      "skill": "string",
+      "importance": "High | Medium | Low",
+      "learning_time": "string",
+      "priority": "High | Medium | Low",
+      "learning_resource": "string",
+      "project_suggestion": "string"
+    }}
+  ]
+}}
+
+Target Company: {company_name}
+Target Role: {target_role}
+
+Job Description:
+{job_description}
+
+Candidate Resume Text:
+{resume_text}

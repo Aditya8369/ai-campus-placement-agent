@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>STAR Behavioral Story Bank — AI Campus Placement Agent</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/star-bank" class="btn btn-primary btn-sm">STAR Story Bank</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">STAR Behavioral Story Bank & Metric Detector</h1>
+                <p class="text-muted mb-0">
+                    Organize project and internship stories into <strong>Situation, Task, Action, Result</strong>, map
+                    them to leadership competencies, and spot missing quantified outcomes.
+                </p>
+            </div>
+
+            <!-- JSON Backup & Restore Controls -->
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/api/star-stories/export?download=true" id="btnBackupStarJson"
+                    class="btn btn-outline-primary btn-sm">
+                    Backup JSON
+                </a>
+                <label for="inputRestoreStarJson" class="btn btn-outline-secondary btn-sm mb-0">
+                    Restore JSON
+                </label>
+                <input type="file" id="inputRestoreStarJson" accept=".json,application/json" class="d-none">
+            </div>
+        </div>
+
+        <div id="starAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Create STAR Story Form -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0">1. Add a Behavioral STAR Story</h2>
+                <span id="liveMetricDetectorBadge" class="badge bg-secondary">Metric Detector: Waiting for Result</span>
+            </div>
+            <div class="card-body">
+                <form id="starStoryForm" class="vstack gap-3">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="starTitle" class="form-label fw-semibold">Story Title <span
+                                    class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="starTitle" name="title"
+                                placeholder="e.g., Optimizing Distributed Queue Latency Under Hackathon Deadline"
+                                required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <span class="form-label fw-semibold d-block">Competency Tags <span
+                                    class="text-danger">*</span></span>
+                            <div class="d-flex flex-wrap gap-2" id="starCompetencyGroup">
+                                {% for code, label in competencies.items() %}
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input star-comp-checkbox" type="checkbox"
+                                        id="comp-{{ code }}" value="{{ code }}">
+                                    <label class="form-check-label small" for="comp-{{ code }}">{{ label }}</label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="starSituation" class="form-label fw-semibold">S — Situation <span
+                                    class="text-danger">*</span></label>
+                            <textarea class="form-control star-field" id="starSituation" name="situation" rows="3"
+                                placeholder="What was the context, team setup, or system bottleneck?"
+                                required></textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="starTask" class="form-label fw-semibold">T — Task <span
+                                    class="text-danger">*</span></label>
+                            <textarea class="form-control star-field" id="starTask" name="task" rows="3"
+                                placeholder="What specific goal or responsibility were you assigned?"
+                                required></textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="starAction" class="form-label fw-semibold">A — Action <span
+                                    class="text-danger">*</span></label>
+                            <textarea class="form-control star-field" id="starAction" name="action" rows="4"
+                                placeholder="What concrete steps did YOU take? (Use active 'I' statements)"
+                                required></textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="starResult" class="form-label fw-semibold">R — Result (Include Metrics) <span
+                                    class="text-danger">*</span></label>
+                            <textarea class="form-control star-field" id="starResult" name="result" rows="4"
+                                placeholder="What was the measurable outcome? (e.g., Cut p95 latency by 38%, handled 12,000 req/min)"
+                                required></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Live Weakness / Metric Detector Warning Box -->
+                    <div id="liveDetectorPanel" class="alert alert-warning py-2 small d-none mb-0" role="status"
+                        aria-live="polite"></div>
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" id="btnSaveStarStory" class="btn btn-primary">
+                            Save STAR Story
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Stored Stories & Filter Bar -->
+        <section class="card shadow-sm">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="h5 mb-0">2. Saved Story Bank</h2>
+                    <span id="missingMetricsCounter" class="badge bg-warning text-dark">
+                        {{ missing_metrics_count }} Missing Quantified Outcomes
+                    </span>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" id="filterMissingMetricsOnly">
+                        <label class="form-check-label small" for="filterMissingMetricsOnly">
+                            Flagged Missing Metrics Only
+                        </label>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="filterCompetencySelect"
+                            class="form-label mb-0 small fw-semibold text-nowrap">Competency:</label>
+                        <select id="filterCompetencySelect" class="form-select form-select-sm">
+                            <option value="all" selected>All Competencies</option>
+                            {% for code, label in competencies.items() %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body vstack gap-3" id="starStoriesListContainer">
+                {% if stories %}
+                {% for story in stories %}
+                <article
+                    class="border rounded p-3 {% if not story.diagnostics.has_quantified_outcome %}border-warning{% endif %}"
+                    data-story-id="{{ story.id }}">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <h3 class="h6 fw-bold mb-1">{{ story.title }}</h3>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for lbl in story.competency_labels %}
+                                <span class="badge bg-secondary">{{ lbl }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            {% if story.diagnostics.has_quantified_outcome %}
+                            <span class="badge bg-success">Quantified Outcome Verified</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">Missing Quantified Outcome</span>
+                            {% endif %}
+                            <button type="button" class="btn btn-outline-danger btn-sm btn-delete-star"
+                                data-id="{{ story.id }}" aria-label="Delete story {{ story.title }}">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 small mb-2">
+                        <div class="col-md-6"><strong>Situation:</strong> {{ story.situation }}</div>
+                        <div class="col-md-6"><strong>Task:</strong> {{ story.task }}</div>
+                        <div class="col-md-6"><strong>Action:</strong> {{ story.action }}</div>
+                        <div class="col-md-6"><strong>Result:</strong> {{ story.result }}</div>
+                    </div>
+
+                    {% if story.diagnostics.warnings %}
+                    <div class="alert alert-warning py-2 px-3 small mb-0">
+                        <strong>Weakness / Metric Detector:</strong> {{ story.diagnostics.warnings | join(' ') }}
+                    </div>
+                    {% endif %}
+                </article>
+                {% endfor %}
+                {% else %}
+                <p class="text-center text-muted py-4 mb-0" id="emptyStarBankMsg">
+                    No STAR stories saved yet. Add your first behavioral story above or restore a JSON backup.
+                </p>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/star_bank.js') }}"></script>
+</body>
+
+</html>

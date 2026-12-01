@@ -107,7 +107,11 @@ from db.system import (
 
 @pytest.fixture
 def temp_db(tmp_path, monkeypatch):
-    """Provides a fresh temporary SQLite database initialized with all migrations."""
+    """Provides a fresh temporary SQLite database (or clean PostgreSQL schema) initialized with all migrations."""
+    from utils.persistent_db import is_persistent_database_configured
+    if is_persistent_database_configured():
+        init_db()
+        return None
     db_file = str(tmp_path / "test_repo.db")
     import config
     monkeypatch.setattr(config, "DATABASE_PATH", db_file)
@@ -625,5 +629,10 @@ def test_streaks_cohorts_system(temp_db, tmp_path):
     assert integrity["healthy"] is True
 
     backup_path = str(tmp_path / "backup.db")
-    res = create_database_backup(backup_path)
-    assert os.path.exists(res)
+    from utils.persistent_db import is_persistent_database_configured
+    if is_persistent_database_configured():
+        with pytest.raises(RuntimeError, match="pg_dump"):
+            create_database_backup(backup_path)
+    else:
+        res = create_database_backup(backup_path)
+        assert os.path.exists(res)

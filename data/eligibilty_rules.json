@@ -1,0 +1,237 @@
+{
+    "schema_version": "1.0",
+    "borderline_cgpa_margin": 0.3,
+    "default_rule": {
+        "min_cgpa": 6.5,
+        "min_tenth_pct": 60.0,
+        "min_twelfth_pct": 60.0,
+        "max_active_backlogs": 0,
+        "allowed_branches": [
+            "CSE",
+            "IT",
+            "ECE",
+            "EEE",
+            "AI_DS"
+        ],
+        "role_track": "Software Development / Associate Engineer"
+    },
+    "companies": {
+        "Google": {
+            "min_cgpa": 8.0,
+            "min_tenth_pct": 75.0,
+            "min_twelfth_pct": 75.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "AI_DS"
+            ],
+            "role_track": "Software Engineering (SWE)"
+        },
+        "Microsoft": {
+            "min_cgpa": 7.5,
+            "min_tenth_pct": 70.0,
+            "min_twelfth_pct": 70.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "AI_DS"
+            ],
+            "role_track": "Software Engineer (SDE-1)"
+        },
+        "Amazon": {
+            "min_cgpa": 7.0,
+            "min_tenth_pct": 65.0,
+            "min_twelfth_pct": 65.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "AI_DS"
+            ],
+            "role_track": "SDE-1"
+        },
+        "Adobe": {
+            "min_cgpa": 7.5,
+            "min_tenth_pct": 70.0,
+            "min_twelfth_pct": 70.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "AI_DS"
+            ],
+            "role_track": "Member of Technical Staff"
+        },
+        "Flipkart": {
+            "min_cgpa": 7.0,
+            "min_tenth_pct": 65.0,
+            "min_twelfth_pct": 65.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "AI_DS"
+            ],
+            "role_track": "SDE-1"
+        },
+        "Zoho": {
+            "min_cgpa": 6.5,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "MECH",
+                "CIVIL",
+                "AI_DS"
+            ],
+            "role_track": "Member Technical Staff"
+        },
+        "TCS": {
+            "min_cgpa": 6.0,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 1,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "MECH",
+                "CIVIL",
+                "AI_DS"
+            ],
+            "role_track": "TCS Ninja / Digital / Prime"
+        },
+        "Infosys": {
+            "min_cgpa": 6.5,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "MECH",
+                "CIVIL",
+                "AI_DS"
+            ],
+            "role_track": "Systems Engineer / Specialist Programmer"
+        },
+        "Accenture": {
+            "min_cgpa": 6.5,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "MECH",
+                "CIVIL",
+                "AI_DS"
+            ],
+            "role_track": "Associate Software Engineer (ASE)"
+        },
+        "Capgemini": {
+            "min_cgpa": 6.0,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "AI_DS"
+            ],
+            "role_track": "Analyst / Senior Analyst"
+        },
+        "Wipro": {
+            "min_cgpa": 6.0,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 1,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "MECH",
+                "AI_DS"
+            ],
+            "role_track": "Project Engineer (Elite / Turbo)"
+        },
+        "Cognizant": {
+            "min_cgpa": 6.5,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "AI_DS"
+            ],
+            "role_track": "GenC / GenC Next"
+        },
+        "Deloitte": {
+            "min_cgpa": 6.5,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "AI_DS"
+            ],
+            "role_track": "Analyst (Consulting / Technology)"
+        },
+        "HCLTech": {
+            "min_cgpa": 6.5,
+            "min_tenth_pct": 65.0,
+            "min_twelfth_pct": 65.0,
+            "max_active_backlogs": 0,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "AI_DS"
+            ],
+            "role_track": "Graduate Engineer Trainee"
+        },
+        "Tech Mahindra": {
+            "min_cgpa": 6.0,
+            "min_tenth_pct": 60.0,
+            "min_twelfth_pct": 60.0,
+            "max_active_backlogs": 1,
+            "allowed_branches": [
+                "CSE",
+                "IT",
+                "ECE",
+                "EEE",
+                "MECH",
+                "AI_DS"
+            ],
+            "role_track": "Associate Software Engineer"
+        }
+    }
+}
