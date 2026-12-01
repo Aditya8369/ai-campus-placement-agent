@@ -4,11 +4,22 @@ Exports `app = create_app()` for WSGI servers and local development (#553).
 """
 
 import os
+import json
+import uuid
 import sys
 import logging
 import click
-from flask import jsonify
-from routes import create_app
+from flask import Flask, Response, jsonify, render_template, request, sessionfrom routes import create_app
+from utils.application_tracker import (
+    APPLICATION_STATUSES,
+    ApplicationTrackerError,
+    create_application,
+    delete_application,
+    export_applications_json,
+    import_applications_json,
+    list_applications,
+    update_application,
+)
 from routes.common import (
     APPLICATION_STAGES,
     WALKTHROUGH_STEPS_CATALOG,
@@ -30,7 +41,12 @@ from utils.intro_builder import (
     generate_introduction_versions,
 )
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
-
+def _resolve_user_id() -> str:
+    if session.get("user_id"):
+        return str(session["user_id"])
+    new_uid = f"user-{uuid.uuid4().hex}"
+    session["user_id"] = new_uid
+    return new_uid
 logger = logging.getLogger(__name__)
 
 app = create_app()
