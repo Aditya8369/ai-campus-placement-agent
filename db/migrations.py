@@ -962,170 +962,26 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
-def _migration_020_skill_verification_quizzes(cursor: sqlite3.Cursor) -> None:
-    """Create verified skill badge records and quiz attempt cooldown tracking tables."""
+def _migration_020_csp_violations(cursor: sqlite3.Cursor) -> None:
+    """Create compact, de-duplicated CSP violation summary table (#928)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS skill_verifications (
+        CREATE TABLE IF NOT EXISTS csp_violation_summaries (
             id TEXT PRIMARY KEY,
-            student_id TEXT NOT NULL,
-            skill_key TEXT NOT NULL,
-            skill_name TEXT NOT NULL,
-            quiz_id TEXT NOT NULL,
-            score INTEGER NOT NULL,
-            total_questions INTEGER NOT NULL DEFAULT 10,
-            pass_mark INTEGER NOT NULL DEFAULT 7,
-            verified_at TIMESTAMP NOT NULL,
-            expires_at TIMESTAMP NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(student_id, skill_key)
-        )
-    """)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS skill_quiz_attempts (
-            id TEXT PRIMARY KEY,
-            student_id TEXT NOT NULL,
-            skill_key TEXT NOT NULL,
-            skill_name TEXT NOT NULL,
-            question_ids_json TEXT NOT NULL DEFAULT '[]',
-            score INTEGER,
-            total_questions INTEGER NOT NULL DEFAULT 10,
-            pass_mark INTEGER NOT NULL DEFAULT 7,
-            passed INTEGER NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'started',
-            started_at TIMESTAMP NOT NULL,
-            completed_at TIMESTAMP
+            directive TEXT NOT NULL,
+            blocked_host TEXT NOT NULL,
+            hit_count INTEGER NOT NULL DEFAULT 1,
+            first_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            last_seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(directive, blocked_host)
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_skill_verifications_student_expires "
-        "ON skill_verifications (student_id, expires_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_csp_violations_count "
+        "ON csp_violation_summaries (hit_count DESC, last_seen_at DESC)"
     )
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_skill_quiz_attempts_cooldown "
-        "ON skill_quiz_attempts (student_id, skill_key, completed_at DESC)"
-    )
-
-
-def _migration_020_performance_indexes(cursor: sqlite3.Cursor) -> None:
-    """Add composite indexes for frequently filtered and sorted list queries (#926)."""
-    # 1. Analyses list queries: user ID, created date, company, role, versions
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_analyses_student_created "
-        "ON analyses (student_id, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_analyses_student_company_created "
-        "ON analyses (student_id, company_name, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_analyses_student_role_created "
-        "ON analyses (student_id, target_role, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_analyses_student_version_desc "
-        "ON analyses (student_id, version_number DESC, created_at DESC)"
-    )
-
-    # 2. Tracker entries (job_applications): user ID, status, company, date
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_job_apps_student_status_appdate "
-        "ON job_applications (student_id, status, application_date DESC, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_job_apps_student_company_appdate "
-        "ON job_applications (student_id, company_name, application_date DESC, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_job_apps_student_company_asc "
-        "ON job_applications (student_id, company_name ASC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_job_apps_student_created "
-        "ON job_applications (student_id, created_at DESC)"
-    )
-
-    # 3. Interview sessions and notes
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_interviews_analysis_id "
-        "ON interviews (analysis_id)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_interviews_analysis_completed "
-        "ON interviews (analysis_id, completed)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_prep_notes_student_cat_created "
-        "ON interview_preparation_notes (student_id, category, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_prep_notes_student_created "
-        "ON interview_preparation_notes (student_id, created_at DESC)"
-    )
-
-    # 4. In-app notifications: user ID, read status, created date, category
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS in_app_notifications (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            student_id TEXT NOT NULL,
-            title TEXT NOT NULL,
-            message TEXT NOT NULL,
-            category TEXT DEFAULT 'system_alert',
-            priority TEXT DEFAULT 'normal',
-            action_url TEXT,
-            is_read INTEGER DEFAULT 0,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_ian_student_read_created "
-        "ON in_app_notifications (student_id, is_read, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_ian_student_created "
-        "ON in_app_notifications (student_id, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_ian_student_cat_created "
-        "ON in_app_notifications (student_id, category, created_at DESC)"
-    )
-
-    # 5. Notification delivery logs
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS notification_delivery_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            student_id TEXT NOT NULL,
-            channel TEXT NOT NULL,
-            masked_recipient TEXT NOT NULL,
-            template_name TEXT NOT NULL,
-            subject TEXT NOT NULL,
-            status TEXT NOT NULL,
-            error_summary TEXT,
-            dispatched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-            latency_ms INTEGER DEFAULT 0
-        )
-    """)
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_ndl_student_dispatched "
-        "ON notification_delivery_logs (student_id, dispatched_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_ndl_student_status_dispatched "
-        "ON notification_delivery_logs (student_id, status, dispatched_at DESC)"
-    )
-
-    # 6. Activity log and practice attempts
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_activity_log_student_created "
-        "ON preparation_activity_log (student_id, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_coding_subm_student_comp_date "
-        "ON coding_submissions (student_id, company_name, submitted_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_perf_aptitude_student_cat_date "
-        "ON aptitude_attempts (student_id, test_category, created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_csp_violations_directive "
+        "ON csp_violation_summaries (directive)"
     )
 
 
@@ -1148,8 +1004,8 @@ MIGRATIONS: List[Migration] = [
     Migration("016_faculty_interventions", "Create faculty intervention tables", _migration_016_faculty_interventions),
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
-    Migration("019_daily_user_ai_quotas", "Create daily user AI usage, quota overrides, and audit log tables", _migration_019_daily_user_ai_quotas),
-    Migration("020_performance_indexes", "Create performance indexes for common filters and sorts across list pages", _migration_020_performance_indexes),
+    Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
+    Migration("020_csp_violations", "Create compact de-duplicated CSP violation summary table", _migration_020_csp_violations),
 ]
 
 
