@@ -107,7 +107,26 @@ def reset_demo_cli(db_path: str | None) -> None:
         f"(preserved {summary['preserved_real_analyses_count']} real user analyses)."
     )
 
+@app.route("/outreach-generator", methods=["GET"])
+def outreach_generator_page():
+    return render_template("outreach.html", templates=OUTREACH_TEMPLATES)
 
+
+@app.route("/api/generate-outreach", methods=["POST"])
+@limiter.limit(getattr(Config, "RATE_LIMIT_OUTREACH", "20/hour"))
+def api_generate_outreach():
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        draft = generate_outreach_draft(
+            template_key=payload.get("template", ""),
+            company=payload.get("company", ""),
+            role=payload.get("role", ""),
+            recipient_name=payload.get("recipient_name", ""),
+            key_points=payload.get("key_points", ""),
+        )
+        return jsonify({"success": True, **draft}), 200
+    except OutreachGeneratorError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
 @app.route("/api/dev/reset-demo", methods=["POST"])
 def api_reset_demo():
     """
