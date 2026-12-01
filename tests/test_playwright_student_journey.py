@@ -148,6 +148,7 @@ def test_playwright_complete_student_journey(live_server_url, sample_resume_pdf,
     page.fill("#regEmail", test_email)
     page.fill("#regPassword", test_password)
     page.fill("#regCollege", "National Institute of Technology")
+    page.check("#acceptTerms")
     page.click("button[type='submit']")
 
     # Successful registration redirects to /login

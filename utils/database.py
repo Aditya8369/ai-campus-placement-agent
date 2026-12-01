@@ -2943,18 +2943,41 @@ def get_student_interview_performance_analytics(student_id: str = "default_stude
     }
 
 
-def create_user(user_id: str, name: str, email: str, password_hash: str) -> bool:
-    """Create a new user account."""
+def create_user(
+    user_id: str,
+    name: str,
+    email: str,
+    password_hash: str,
+    terms_version_accepted: Optional[str] = None,
+    terms_accepted_at: Optional[str] = None,
+) -> bool:
+    """Create a new user account, optionally storing Terms of Service acceptance (#992)."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO users (id, name, email, password_hash)
-            VALUES (?, ?, ?, ?)
-            """,
-            (user_id, name.strip(), email.strip().lower(), password_hash)
-        )
+        if terms_version_accepted is not None:
+            cursor.execute(
+                """
+                INSERT INTO users (id, name, email, password_hash, terms_version_accepted, terms_accepted_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    name.strip(),
+                    email.strip().lower(),
+                    password_hash,
+                    terms_version_accepted,
+                    terms_accepted_at,
+                ),
+            )
+        else:
+            cursor.execute(
+                """
+                INSERT INTO users (id, name, email, password_hash)
+                VALUES (?, ?, ?, ?)
+                """,
+                (user_id, name.strip(), email.strip().lower(), password_hash),
+            )
         conn.commit()
         return True
     except Exception as exc:

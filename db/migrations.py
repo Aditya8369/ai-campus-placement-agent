@@ -962,17 +962,27 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
-def _migration_020_google_oauth_support(cursor: sqlite3.Cursor) -> None:
-    """Add Google OAuth subject linking fields without storing any OAuth tokens (#994)."""
+def _migration_020_terms_of_service_acceptance(cursor: sqlite3.Cursor) -> None:
+    """Add Terms of Service acceptance tracking columns to users and audit log table (#992)."""
     cursor.execute("PRAGMA table_info(users)")
     existing_cols = {row[1] for row in cursor.fetchall()}
-    if "auth_provider" not in existing_cols:
-        cursor.execute("ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'password'")
-    if "google_sub" not in existing_cols:
-        cursor.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+    if "terms_version_accepted" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN terms_version_accepted TEXT")
+    if "terms_accepted_at" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN terms_accepted_at TIMESTAMP")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS terms_acceptances (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            terms_version TEXT NOT NULL,
+            accepted_at TIMESTAMP NOT NULL,
+            source TEXT NOT NULL DEFAULT 'registration'
+        )
+    """)
     cursor.execute(
-        "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub "
-        "ON users (google_sub) WHERE google_sub IS NOT NULL"
+        "CREATE INDEX IF NOT EXISTS idx_terms_acceptances_user_version "
+        "ON terms_acceptances (user_id, terms_version, accepted_at DESC)"
     )
 
 
@@ -996,7 +1006,7 @@ MIGRATIONS: List[Migration] = [
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
-    Migration("020_google_oauth_support", "Add auth_provider and google_sub columns on users without storing OAuth tokens", _migration_020_google_oauth_support),
+    Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
 ]
 
 

@@ -356,6 +356,21 @@ def privacy_policy():
     return render_template("privacy.html")
 
 
+@analysis_bp.route("/terms", methods=["GET"])
+def terms_of_service():
+    """
+    Renders the plain-language Terms of Service detailing acceptable use,
+    AI-generated content limitations, account suspension, and contact details (#992).
+    """
+    from utils.terms_service import TERMS_CONTACT_EMAIL, get_current_terms_version
+
+    return render_template(
+        "terms.html",
+        terms_version=get_current_terms_version(),
+        contact_email=TERMS_CONTACT_EMAIL,
+    )
+
+
 @analysis_bp.route("/analyze", methods=["POST"])
 @rate_limit(scope="analyze_submission", is_api=False)
 def analyze():
