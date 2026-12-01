@@ -41,6 +41,13 @@ from utils.gd_coach import (
     evaluate_gd_response,
     get_topics_by_category,
 )
+from utils.database import save_analysis
+from utils.pdf_reader import ResumeExtractionError, extract_resume_input
+from utils.resume_section_parser import (
+    MAX_PASTED_RESUME_CHARS,
+    assemble_resume_from_sections,
+    parse_resume_sections,
+)
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 from utils.section_feedback import SectionFeedbackError, record_anonymous_feedback
 from utils.summarize_feedback import summarize_section_feedback
@@ -48,7 +55,115 @@ logger = logging.getLogger(__name__)
 
 app = create_app()
 
+def _resolve_user_id() -> str:
+    if session.get("user_id"):
+        return str(session["user_id"])
+    new_uid = f"sess-{uuid.uuid4().hex[:12]}"
+    session["user_id"] = new_uid
+    return new_uid
 
+
+@app.route("/", methods=["GET"])
+def index():
+    return render_template(
+        "index.html",
+        max_pasted_chars=MAX_PASTED_RESUME_CHARS,
+    )
+
+
+@app.route("/api/resume/preview", methods=["POST"])
+def api_preview_resume_sections():
+    """
+    Extracts text from an uploaded PDF/DOCX (including LinkedIn 'Save to PDF')
+    or pasted text, parses Experience, Education, Skills, Summary, and Projects,
+    and returns editable section blocks so the user can review and correct any
+    parsing mistakes before running AI analysis.
+    """
+    uploaded_file = request.files.get("resume_file")
+    pasted_text = request.form.get("pasted_resume_text")
+    if pasted_text is None and request.is_json:
+        body = request.get_json(silent=True) or {}
+        pasted_text = body.get("pasted_resume_text")
+
+    try:
+        extracted_text = extract_resume_input(
+            uploaded_file=uploaded_file,
+            pasted_text=pasted_text,
+        )
+        parsed_preview = parse_resume_sections(extracted_text)
+        return (
+            jsonify(
+                {
+                    "success": True,
+                    "extracted_text": extracted_text,
+                    "char_count": len(extracted_text),
+                    **parsed_preview,
+                }
+            ),
+            200,
+        )
+    except ResumeExtractionError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@app.route("/analyze", methods=["POST"])
+def analyze_resume():
+    user_id = _resolve_user_id()
+    analysis_id = f"ana-{uuid.uuid4().hex[:10]}"
+
+    uploaded_file = request.files.get("resume_file")
+    pasted_text = request.form.get("pasted_resume_text") or request.form.get("resume_text")
+    corrected_sections_raw = (request.form.get("corrected_sections_json") or "").strip()
+
+    try:
+        if corrected_sections_raw:
+            corrected_sections = json.loads(corrected_sections_raw)
+            resume_text = assemble_resume_from_sections(
+                sections=corrected_sections,
+                fallback_text=pasted_text or "",
+            )
+            if not resume_text:
+                return jsonify({"success": False, "message": "Corrected resume sections cannot be empty."}), 400
+        else:
+            resume_text = extract_resume_input(
+                uploaded_file=uploaded_file,
+                pasted_text=pasted_text,
+            )
+    except (ResumeExtractionError, json.JSONDecodeError) as exc:
+        msg = exc.message if isinstance(exc, ResumeExtractionError) else "Invalid section preview payload."
+        return jsonify({"success": False, "message": msg}), 400
+
+    company_name = (request.form.get("company_name") or "").strip()
+    target_role = (request.form.get("target_role") or "").strip()
+    job_description = (request.form.get("job_description") or "").strip()
+    redact_pii = request.form.get("redact_pii") in ("true", "1", "on", True)
+    bypass_cache = request.form.get("bypass_cache") in ("true", "1", "on", True)
+
+    selected_options = {
+        "company_name": company_name,
+        "target_role": target_role,
+        "job_description": job_description,
+        "redact_pii": redact_pii,
+    }
+
+    coordinator = CoordinatorAgent()
+    result_payload = coordinator.run(
+        user_id=user_id,
+        resume_text=resume_text,
+        selected_options=selected_options,
+        bypass_cache=bypass_cache,
+        analysis_id=analysis_id,
+    )
+
+    save_analysis(
+        analysis_id=analysis_id,
+        company_name=company_name,
+        target_role=target_role,
+        resume_text=resume_text,
+        job_description=job_description,
+        result_payload=result_payload,
+    )
+    return redirect(url_for("view_dashboard", analysis_id=analysis_id))
 def get_startup_debug_mode() -> bool:
     """
     Safely determines whether Flask debug mode should be enabled during startup (#DisableDebug).
