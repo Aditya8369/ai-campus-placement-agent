@@ -126,7 +126,8 @@ Candidate Resume Text:
         resume_text: str,
         job_description: str = "",
         company_name: str = "General",
-        on_progress: Optional[Any] = None
+        on_progress: Optional[Any] = None,
+        response_language: str = "en",
     ) -> Dict[str, Any]:
         """
         Runs the placement preparation analysis workflow using a single Gemini model call.
@@ -190,10 +191,14 @@ Candidate Resume Text:
             job_description=encapsulated_jd,
             resume_text=encapsulated_resume,
         )
-        user_prompt = rendered_prompt.user_prompt
-        prompt_version = rendered_prompt.version
-        prompt_template_name = rendered_prompt.name
-        secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
+        secure_system_instruction = build_secure_system_instruction(prompts.ANALYSIS_SYSTEM_INSTRUCTION)
+        try:
+            from utils.i18n import get_ai_language_instruction
+            lang_directive = get_ai_language_instruction(response_language)
+            if lang_directive:
+                secure_system_instruction = secure_system_instruction + "\n" + lang_directive
+        except Exception:
+            pass
 
         # 5. Call the Gemini API with structured JSON configs, with one-time retry for format failures
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
