@@ -20,6 +20,12 @@ from utils.application_tracker import (
     list_applications,
     update_application,
 )
+from utils.database import get_analysis_by_id, list_recent_analyses
+from utils.resume_builder import (
+    ResumeBuilderError,
+    extract_builder_prefill_from_analysis,
+    generate_single_column_docx,
+)
 from routes.common import (
     APPLICATION_STAGES,
     WALKTHROUGH_STEPS_CATALOG,
@@ -107,7 +113,48 @@ __all__ = [
     "get_valid_password_reset_token",
     "extract_text_from_file",
 ]
+@app.route("/resume-builder", methods=["GET"])
+def resume_builder_page():
+    recent_analyses = list_recent_analyses(limit=15, include_demo=True)
+    requested_analysis_id = (request.args.get("analysis_id") or "").strip()
 
+    target_record = None
+    if requested_analysis_id:
+        target_record = get_analysis_by_id(requested_analysis_id)
+    elif recent_analyses:
+        target_record = get_analysis_by_id(recent_analyses[0]["id"])
+
+    prefill = extract_builder_prefill_from_analysis(target_record)
+    return render_template(
+        "resume_builder.html",
+        prefill=prefill,
+        recent_analyses=recent_analyses,
+    )
+
+
+@app.route("/api/resume-builder/export-docx", methods=["POST"])
+def api_export_resume_docx():
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        docx_bytes = generate_single_column_docx(payload)
+    except ResumeBuilderError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+    raw_name = (
+        (payload.get("contact") or {}).get("full_name")
+        if isinstance(payload.get("contact"), dict)
+        else payload.get("full_name")
+    ) or "Resume"
+    safe_slug = re.sub(r"[^A-Za-z0-9_-]+", "_", str(raw_name).strip()).strip("_") or "Resume"
+    filename = f"{safe_slug}_ATS_Resume.docx"
+
+    return Response(
+        docx_bytes,
+        mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )
 @app.route("/api/feedback/section", methods=["POST"])
 @limiter.limit(getattr(Config, "RATE_LIMIT_DEFAULT", "100/minute"))
 def api_submit_section_feedback():
