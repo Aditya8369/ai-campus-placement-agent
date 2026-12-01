@@ -351,10 +351,12 @@ def analyze():
             }), 202
 
         # Synchronous execution fallback (preserves 100% test compatibility)
+        selected_locale = flask_session.get("locale", "en")
         analysis_payload = coordinator_agent.analyze(
             resume_text=extracted_resume_text,
             job_description=job_description,
-            company_name=selected_company
+            company_name=selected_company,
+            response_language=selected_locale,
         )
         if isinstance(analysis_payload, dict):
             analysis_payload["extracted_resume_text"] = extracted_resume_text
