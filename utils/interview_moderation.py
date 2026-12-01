@@ -211,7 +211,29 @@ def moderate_interview_experience(
         # Fetch updated record
         cursor.execute("SELECT * FROM interview_experiences WHERE id = ?", (experience_id,))
         updated = cursor.fetchone()
-        return _format_experience_row(updated)
+        formatted = _format_experience_row(updated)
+
+        # Notify company followers if an experience was newly approved (#916)
+        if action == "approve" and current_status != "approved":
+            try:
+                from utils.company_watchlist_service import CompanyWatchlistService
+                from utils.company_profile_manager import get_company_profile_by_name
+                comp_name = formatted.get("company_name", "").strip()
+                if comp_name:
+                    comp_prof = get_company_profile_by_name(comp_name)
+                    comp_id = comp_prof["id"] if comp_prof else comp_name
+                    role_title = formatted.get("role_title") or formatted.get("job_role") or "Software Engineer"
+                    CompanyWatchlistService().notify_followers_of_change(
+                        company_id=comp_id,
+                        company_name=comp_name,
+                        change_type="approved_experience",
+                        change_summary=f"New approved interview experience published for {comp_name} ({role_title}).",
+                        details={"experience_id": experience_id, "role": role_title}
+                    )
+            except Exception:
+                pass
+
+        return formatted
 
 
 def get_experience_moderation_logs(experience_id: Optional[str] = None) -> List[Dict[str, Any]]:

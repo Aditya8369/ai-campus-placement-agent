@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Aptitude Formula Sheets &amp; Shortcut References - AI Campus Placement{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom d-print-none">
+    <div>
+      <h2 class="fw-bold text-primary mb-1">
+        <i class="fa-solid fa-book-bookmark me-2"></i>Aptitude Formula Sheets &amp; Shortcuts
+      </h2>
+      <p class="text-muted mb-0">
+        Printable topic-by-topic cheat sheets featuring core formulas, worked examples, and common exam traps across all {{ total_sheets }} aptitude topics.
+      </p>
+    </div>
+    <div class="d-flex gap-2 mt-2 mt-sm-0">
+      <a href="/aptitude" class="btn btn-outline-primary">
+        <i class="fa-solid fa-stopwatch me-1"></i> Back to Aptitude Practice
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    {% for cat_key, sheets in sheets_by_category.items() %}
+    <div class="col-12">
+      <div class="card border-0 shadow-sm bg-white p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom">
+          <div>
+            <h4 class="fw-bold text-dark mb-0">
+              {{ category_labels.get(cat_key, cat_key|replace('_', ' ')|title) }}
+            </h4>
+            <small class="text-muted">{{ sheets|length }} printable reference sheets</small>
+          </div>
+          <a href="/aptitude?category={{ cat_key|urlencode }}" class="btn btn-sm btn-outline-secondary rounded-pill">
+            <i class="fa-solid fa-bolt me-1"></i> Practice {{ category_labels.get(cat_key, cat_key|replace('_', ' ')|title) }}
+          </a>
+        </div>
+
+        <div class="row g-3">
+          {% for sheet in sheets %}
+          <div class="col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-light-subtle">
+              <div>
+                <h6 class="fw-bold text-dark mb-1">{{ sheet.topic }}</h6>
+                <p class="small text-muted mb-3">Includes core shortcuts, one worked example, and common trap.</p>
+              </div>
+              <div class="d-flex gap-2">
+                <a href="{{ sheet.url }}" class="btn btn-sm btn-primary flex-grow-1">
+                  <i class="fa-solid fa-file-lines me-1"></i> Open &amp; Print
+                </a>
+                <a href="/aptitude?category={{ sheet.category|urlencode }}&topic={{ sheet.topic|urlencode }}"
+                   class="btn btn-sm btn-outline-secondary"
+                   title="Practice {{ sheet.topic }}">
+                  <i class="fa-solid fa-play"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
