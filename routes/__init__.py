@@ -540,6 +540,16 @@ def create_app(config_override=None) -> Flask:
             "active_announcements": announcements,
         }
 
+    @app.context_processor
+    def inject_google_oauth_flag():
+        """Expose optional Google OAuth availability flag to login and registration templates (#994)."""
+        try:
+            from utils.google_oauth_service import is_google_oauth_configured
+            enabled = is_google_oauth_configured()
+        except Exception:
+            enabled = False
+        return {"google_oauth_enabled": enabled}
+
     @app.url_defaults
     def add_static_version(endpoint, values):
         """Append deterministic content hash query string (?v=...) to static asset URLs (#857)."""

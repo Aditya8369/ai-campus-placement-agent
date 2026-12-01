@@ -79,6 +79,18 @@
                 </button>
             </form>
 
+            {% if google_oauth_enabled %}
+            <div class="d-flex align-items-center my-3">
+                <hr class="flex-grow-1">
+                <span class="px-2 small text-muted">or</span>
+                <hr class="flex-grow-1">
+            </div>
+            <a href="{{ url_for('google_oauth_start') }}" class="btn btn-outline-dark w-100 rounded-pill py-2 d-flex align-items-center justify-content-center gap-2" id="btnGoogleSignIn">
+                <i class="fa-brands fa-google text-danger" aria-hidden="true"></i>
+                <span>Continue with Google</span>
+            </a>
+            {% endif %}
+
             <p class="text-center mt-4 mb-1">
                 Don't have an account?
                 <a href="{{ url_for('register') }}">Register</a>

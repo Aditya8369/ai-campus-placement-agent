@@ -731,6 +731,11 @@ def api_enroll_student_batch():
 
 def _check_admin_access() -> bool:
     """Verifies that the current requester has administrative credentials."""
+    from utils.two_factor_policy import is_admin_2fa_required
+
+    if flask_session.get("require_2fa_setup") and is_admin_2fa_required():
+        return False
+
     admin_session = (
         flask_session.get("is_admin")
         or (flask_session.get("user", {}).get("role") == "admin")
@@ -1096,6 +1101,8 @@ def admin_feature_flags_view():
     enabled_count = sum(1 for f in flags if f["is_enabled"])
     disabled_count = len(flags) - enabled_count
 
+    from utils.two_factor_policy import is_admin_2fa_required
+
     return render_template(
         "admin_feature_flags.html",
         flags=flags,
@@ -1103,7 +1110,50 @@ def admin_feature_flags_view():
         enabled_count=enabled_count,
         disabled_count=disabled_count,
         total_count=len(flags),
+        require_admin_2fa=is_admin_2fa_required(),
     )
+
+
+@admin_bp.route("/api/admin/security/require-2fa", methods=["GET", "POST"])
+@admin_bp.route("/admin/security/require-2fa", methods=["POST"])
+def api_admin_require_2fa_setting():
+    """Get or update the policy requiring Two-Factor Authentication for admin accounts (#993)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.two_factor_policy import is_admin_2fa_required, set_admin_2fa_required
+
+    if request.method == "GET":
+        return jsonify({"success": True, "require_admin_2fa": is_admin_2fa_required()}), 200
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    raw_val = payload.get("require_admin_2fa")
+    if raw_val is None:
+        raw_val = payload.get("require_2fa")
+    if raw_val is None:
+        raw_val = payload.get("enabled")
+    if raw_val is None:
+        return jsonify({"success": False, "error": "Missing 'require_admin_2fa' boolean setting."}), 400
+
+    if isinstance(raw_val, str):
+        new_val = raw_val.strip().lower() in ("true", "1", "yes", "on")
+    else:
+        new_val = bool(raw_val)
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    saved_val = set_admin_2fa_required(new_val, updated_by=str(admin_id))
+
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify({"success": True, "require_admin_2fa": saved_val}), 200
+
+    flash(
+        f"Admin Two-Factor Authentication requirement {'enabled' if saved_val else 'disabled'}.",
+        "success",
+    )
+    return redirect(url_for("admin.admin_feature_flags_view"))
 
 
 @admin_bp.route("/api/admin/feature-flags", methods=["GET"])

@@ -323,7 +323,11 @@ def login():
 
         user = get_user_by_email(email)
 
-        if not user or not check_password_hash(user["password_hash"], password):
+        if user and not user.get("password_hash"):
+            flash("This account uses Google Sign-In. Click 'Continue with Google' or reset your password.", "info")
+            return render_template("login.html")
+
+        if not user or not user.get("password_hash") or not check_password_hash(user["password_hash"], password):
             is_now_locked, failure_count = lockout_service.record_failed_attempt(email, client_ip)
             record_failed_attempt(request.remote_addr, email)
             if is_now_locked:
@@ -453,7 +457,7 @@ def accept_updated_terms():
 @auth_bp.route("/login/2fa", methods=["GET", "POST"])
 def verify_two_factor():
     """
-    Second sign-in step: Verifies 6-digit TOTP code or emergency backup recovery code (#380).
+    Second sign-in step: Verifies 6-digit TOTP code or emergency backup recovery code (#380, #993).
     """
     pending_user_id = flask_session.get("2fa_pending_user_id")
     pending_time = flask_session.get("2fa_pending_time", 0)
@@ -488,6 +492,31 @@ def verify_two_factor():
         masked_email = email
 
     if request.method == "POST":
+        from utils.two_factor_policy import check_two_factor_rate_limit
+
+        allowed, retry_after = check_two_factor_rate_limit(
+            scope="login_2fa",
+            identifier=f"{_client_ip_for_2fa()}:{user['id']}",
+            max_attempts=5,
+            window_seconds=300,
+        )
+        if not allowed:
+            _log_2fa_security_event(
+                user["id"],
+                "Blocked excessive two-factor authentication attempts.",
+                status="Blocked",
+            )
+            flash(
+                "Too many two-factor verification attempts. Please wait a few minutes before trying again.",
+                "error",
+            )
+            resp = make_response(
+                render_template("login_two_factor.html", masked_email=masked_email),
+                429,
+            )
+            resp.headers["Retry-After"] = str(max(1, int(round(retry_after))))
+            return resp
+
         totp_code = (request.form.get("code") or "").strip()
         backup_code = (request.form.get("backup_code") or "").strip()
 
@@ -499,23 +528,13 @@ def verify_two_factor():
 
             if is_valid_rec:
                 logger.info("User %s signed in using an account recovery code (#406).", user["id"])
+                _log_2fa_security_event(
+                    user["id"],
+                    "Signed in using a one-time two-factor recovery code.",
+                    status="Warning",
+                )
                 next_page = flask_session.get("2fa_pending_next")
-                flask_session.clear()
-                now = time.time()
-                flask_session["user_id"] = user["id"]
-                flask_session["user_name"] = user["name"]
-                flask_session["last_activity"] = now
-                flask_session["login_time"] = now
-                auth_session = create_auth_session(user["id"], _session_client_label())
-                flask_session["auth_session_id"] = auth_session["id"]
-                flask_session["auth_session_token"] = auth_session["token"]
-                flask_session.permanent = True
-
-                try:
-                    from utils.account_retention_service import cancel_account_deletion_on_login
-                    cancel_account_deletion_on_login(user["id"])
-                except Exception:
-                    pass
+                _finalize_2fa_login_session(user)
 
                 flash(
                     f"Signed in using an emergency recovery code. This code has been consumed. {rec_msg}",
@@ -531,24 +550,14 @@ def verify_two_factor():
             if is_valid:
                 update_user_backup_codes(user["id"], remaining_hashes)
                 logger.info("User %s signed in using a backup recovery code.", user["id"])
+                _log_2fa_security_event(
+                    user["id"],
+                    "Signed in using a one-time two-factor recovery code.",
+                    status="Warning",
+                )
 
                 next_page = flask_session.get("2fa_pending_next")
-                flask_session.clear()
-                now = time.time()
-                flask_session["user_id"] = user["id"]
-                flask_session["user_name"] = user["name"]
-                flask_session["last_activity"] = now
-                flask_session["login_time"] = now
-                auth_session = create_auth_session(user["id"], _session_client_label())
-                flask_session["auth_session_id"] = auth_session["id"]
-                flask_session["auth_session_token"] = auth_session["token"]
-                flask_session.permanent = True
-
-                try:
-                    from utils.account_retention_service import cancel_account_deletion_on_login
-                    cancel_account_deletion_on_login(user["id"])
-                except Exception:
-                    pass
+                _finalize_2fa_login_session(user)
 
                 remaining_count = len(remaining_hashes)
                 flash(
@@ -560,6 +569,11 @@ def verify_two_factor():
                     return redirect(next_page)
                 return redirect(url_for("index"))
             else:
+                _log_2fa_security_event(
+                    user["id"],
+                    "Failed two-factor backup recovery code verification attempt.",
+                    status="Failed",
+                )
                 flash("Invalid or already used backup recovery code. Please check your saved codes.", "error")
                 return render_template("login_two_factor.html", masked_email=masked_email)
 
@@ -580,6 +594,11 @@ def verify_two_factor():
                 flash_msg="Two-factor authentication verified successfully. Welcome back!",
             )
         else:
+            _log_2fa_security_event(
+                user["id"],
+                "Failed two-factor TOTP verification attempt.",
+                status="Failed",
+            )
             flash("Invalid verification code. Please check your authenticator app and try again.", "error")
             return render_template("login_two_factor.html", masked_email=masked_email)
 
@@ -622,6 +641,20 @@ def setup_two_factor():
         return redirect(url_for("two_factor_settings"))
 
     if request.method == "POST":
+        from utils.two_factor_policy import check_two_factor_rate_limit
+
+        allowed, retry_after = check_two_factor_rate_limit(
+            scope="setup_2fa",
+            identifier=f"{_client_ip_for_2fa()}:{user_id}",
+            max_attempts=10,
+            window_seconds=300,
+        )
+        if not allowed:
+            flash("Too many setup verification attempts. Please wait a moment and try again.", "error")
+            resp = make_response(redirect(url_for("setup_two_factor")), 429)
+            resp.headers["Retry-After"] = str(max(1, int(round(retry_after))))
+            return resp
+
         verification_code = (request.form.get("code") or "").strip()
         current_password = request.form.get("password") or ""
 
@@ -662,9 +695,11 @@ def setup_two_factor():
         # Hash emergency recovery codes and persist to database
         hashed_codes = [hash_backup_code(c) for c in raw_codes]
         enable_user_two_factor(user_id, secret, hashed_codes)
+        _log_2fa_security_event(user_id, "Two-factor authentication (TOTP) enabled.", status="Success")
 
         flask_session.pop("pending_2fa_secret", None)
         flask_session.pop("pending_2fa_raw_codes", None)
+        flask_session.pop("require_2fa_setup", None)
 
         flash("Two-factor authentication has been successfully enabled! Be sure you have saved your recovery codes.", "success")
         return redirect(url_for("two_factor_settings"))
@@ -702,6 +737,27 @@ def disable_two_factor():
         flash("Two-factor authentication is not currently enabled.", "info")
         return redirect(url_for("two_factor_settings"))
 
+    from utils.two_factor_policy import check_two_factor_rate_limit, is_admin_2fa_required
+
+    if user.get("role") == "admin" and is_admin_2fa_required():
+        flash(
+            "Administrator policy requires Two-Factor Authentication for admin accounts; it cannot be disabled while required.",
+            "warning",
+        )
+        return redirect(url_for("two_factor_settings"))
+
+    allowed, retry_after = check_two_factor_rate_limit(
+        scope="disable_2fa",
+        identifier=f"{_client_ip_for_2fa()}:{user_id}",
+        max_attempts=5,
+        window_seconds=300,
+    )
+    if not allowed:
+        flash("Too many verification attempts while trying to disable 2FA. Please wait before retrying.", "error")
+        resp = make_response(redirect(url_for("two_factor_settings")), 429)
+        resp.headers["Retry-After"] = str(max(1, int(round(retry_after))))
+        return resp
+
     password = request.form.get("password") or ""
     verification_code = (request.form.get("code") or "").strip()
 
@@ -712,10 +768,16 @@ def disable_two_factor():
         is_verified = True
 
     if not is_verified:
+        _log_2fa_security_event(
+            user_id,
+            "Failed attempt to disable two-factor authentication.",
+            status="Failed",
+        )
         flash("Verification failed. Please enter your correct account password or a valid 6-digit code to disable two-factor authentication.", "error")
         return redirect(url_for("two_factor_settings"))
 
     disable_user_two_factor(user_id)
+    _log_2fa_security_event(user_id, "Two-factor authentication disabled.", status="Warning")
     flash("Two-factor authentication has been disabled. Your account is now protected by password only.", "warning")
     return redirect(url_for("two_factor_settings"))
 
@@ -743,6 +805,7 @@ def regenerate_backup_codes():
     new_raw_codes = generate_backup_codes(8)
     new_hashed_codes = [hash_backup_code(c) for c in new_raw_codes]
     update_user_backup_codes(user_id, new_hashed_codes)
+    _log_2fa_security_event(user_id, "Regenerated emergency two-factor backup recovery codes.", status="Success")
 
     return render_template(
         "two_factor_recovery_codes.html",
