@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="AI Campus">
+  <meta name="app-version" content="1.0.0">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -1148,7 +1149,10 @@
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('system_status_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-heart-pulse me-1"></i>System Status</a>
         <a href="{{ url_for('api_docs_ui') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-book-open me-1"></i>API Documentation</a>
-        <a href="https://github.com/deepikagandla74/ai-campus-placement-agent" target="_blank" rel="noopener noreferrer" class="text-secondary text-decoration-underline">GitHub</a>
+        <a href="https://github.com/deepikagandla74/ai-campus-placement-agent" target="_blank" rel="noopener noreferrer" class="text-secondary text-decoration-underline me-3">GitHub</a>
+        <button type="button" id="btnReportProblem" class="btn btn-link btn-sm text-danger text-decoration-underline p-0 align-baseline">
+          <i class="fa-solid fa-bug me-1"></i>Report a problem
+        </button>
       </div>
     </div>
   </footer>
@@ -1421,6 +1425,7 @@
     });
   </script>
   <!-- Custom JS -->
+  <script src="{{ url_for('static', filename='js/report_problem.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/analysis.js') }}"></script>
