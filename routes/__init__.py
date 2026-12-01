@@ -98,6 +98,7 @@ from .reports import reports_bp
 from .admin import admin_bp
 from .api import api_bp
 from .email_preview import email_preview_bp
+from .portfolio import portfolio_bp
 from .pwa import PWA_ENDPOINTS, pwa_bp
 
 logger = logging.getLogger(__name__)
@@ -267,6 +268,8 @@ def create_app(config_override=None) -> Flask:
             "api_aptitude_weak_topics",
             "verify_two_factor",
             "view_shared_report",
+            "view_public_portfolio",
+            "report_public_portfolio",
             "resume_templates_gallery",
             "resume_templates_gallery_by_uuid",
             "api_resume_preview",
@@ -996,6 +999,7 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
+    app.register_blueprint(portfolio_bp)
     app.register_blueprint(pwa_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
