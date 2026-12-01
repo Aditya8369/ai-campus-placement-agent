@@ -691,5 +691,86 @@ def api_compare_coding_performance():
     return jsonify({"status": "success", "metrics": result}), 200
 
 
+@coding_practice_bp.route("/coding-practice/topics", methods=["GET"])
+def dsa_topics_checklist_view():
+    """Renders the interactive DSA & Algorithm Topic Checklist page."""
+    from utils.dsa_checklist_service import build_checklist_view
+
+    selected_role = request.args.get("role", "sde").strip().lower()
+    saved_statuses = flask_session.get("dsa_topic_statuses") or {}
+    checklist = build_checklist_view(statuses=saved_statuses, selected_role=selected_role)
+    return render_template(
+        "dsa_topics_checklist.html",
+        checklist=checklist,
+        checklist_json=json.dumps(checklist),
+    )
+
+
+@coding_practice_bp.route("/api/coding-practice/topics", methods=["GET"])
+def api_dsa_topics_checklist():
+    """Returns DSA topics, role priorities, and current progress summary."""
+    from utils.dsa_checklist_service import build_checklist_view
+
+    selected_role = request.args.get("role", "sde").strip().lower()
+    saved_statuses = flask_session.get("dsa_topic_statuses") or {}
+    checklist = build_checklist_view(statuses=saved_statuses, selected_role=selected_role)
+    return jsonify({"success": True, **checklist}), 200
+
+
+@coding_practice_bp.route("/api/coding-practice/topics/export", methods=["POST"])
+@csrf.exempt
+def api_export_dsa_topics_progress():
+    """Exports the student's DSA topic statuses as a downloadable JSON file."""
+    from utils.dsa_checklist_service import export_progress_json
+
+    data = request.get_json(silent=True) or {}
+    statuses = data.get("statuses") or flask_session.get("dsa_topic_statuses") or {}
+    selected_role = data.get("selected_role") or "sde"
+
+    payload = export_progress_json(statuses=statuses, selected_role=selected_role)
+    buf = io.BytesIO(json.dumps(payload, indent=2).encode("utf-8"))
+    return send_file(
+        buf,
+        mimetype="application/json",
+        as_attachment=True,
+        download_name="dsa_topic_progress.json",
+    )
+
+
+@coding_practice_bp.route("/api/coding-practice/topics/restore", methods=["POST"])
+@csrf.exempt
+def api_restore_dsa_topics_progress():
+    """Validates and restores DSA topic progress from an uploaded JSON file or payload."""
+    from utils.dsa_checklist_service import validate_and_restore_progress, build_checklist_view
+
+    current_statuses = flask_session.get("dsa_topic_statuses") or {}
+    raw_payload: Any = None
+
+    if "file" in request.files and request.files["file"].filename:
+        raw_payload = request.files["file"].read()
+    elif request.is_json:
+        raw_payload = request.get_json(silent=True)
+    else:
+        raw_payload = request.form.get("payload", "")
+
+    result = validate_and_restore_progress(raw_payload, current_statuses=current_statuses)
+    if not result["success"]:
+        return jsonify(result), 400
+
+    flask_session["dsa_topic_statuses"] = result["statuses"]
+    checklist = build_checklist_view(
+        statuses=result["statuses"],
+        selected_role=result.get("selected_role", "sde"),
+    )
+    return jsonify({
+        "success": True,
+        "restored_count": result["restored_count"],
+        "selected_role": result["selected_role"],
+        "statuses": result["statuses"],
+        "checklist": checklist,
+    }), 200
+
+
+
 
 
