@@ -35,10 +35,11 @@ from routes.common import (
     get_valid_password_reset_token,
     extract_text_from_file,
 )
-from utils.intro_builder import (
-    DURATION_TIERS,
-    IntroBuilderError,
-    generate_introduction_versions,
+from utils.gd_coach import (
+    GD_CATEGORIES,
+    GDCoachError,
+    evaluate_gd_response,
+    get_topics_by_category,
 )
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 from utils.section_feedback import SectionFeedbackError, record_anonymous_feedback
