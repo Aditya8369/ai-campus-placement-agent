@@ -9,6 +9,7 @@ flag dismissal, and REST API endpoints.
 import json
 import pytest
 from utils.resume_timeline_service import (
+    CURRENT_YEAR,
     ResumeDate,
     parse_single_date,
     parse_date_range,
@@ -297,6 +298,95 @@ class TestResumeTimelineAnalysis:
         assert dismissed_result["dismissed_flags_count"] == 1
         assert dismissed_result["has_active_flags"] is False
         assert dismissed_result["flags"][0]["is_dismissed"] is True
+
+    def test_future_start_and_end_dates_flagged(self):
+        future_exp_start = CURRENT_YEAR + 3
+        future_exp_end = CURRENT_YEAR + 4
+        future_role_end = CURRENT_YEAR + 3
+        normal_grad_end = CURRENT_YEAR + 2
+        far_future_grad_end = CURRENT_YEAR + 8
+
+        resume = f"""
+        EDUCATION
+        State University | B.S. Computer Science
+        Aug 2023 - May {normal_grad_end}
+
+        Future Academy | M.S. Robotics
+        Aug 2024 - May {far_future_grad_end}
+
+        EXPERIENCE
+        Past Co | Junior Engineer
+        Jan 2024 - Dec {future_role_end}
+
+        Tomorrow Labs | Staff Architect
+        Jan {future_exp_start} - Dec {future_exp_end}
+
+        Current Corp | Software Engineer
+        Jan 2024 - Present
+        """
+        analysis = analyze_resume_timeline(resume)
+        future_flags = [f for f in analysis["flags"] if f["type"] == "future_date"]
+
+        assert analysis["summary"]["future_count"] == 3
+        assert len(future_flags) == 3
+        assert all(f["severity"] == "info" for f in future_flags)
+        assert all(f.get("line") for f in future_flags)
+
+        flagged_lines = "\n".join(f["line"] for f in future_flags)
+        assert str(far_future_grad_end) in flagged_lines
+        assert str(future_role_end) in flagged_lines
+        assert str(future_exp_start) in flagged_lines
+        assert str(normal_grad_end) not in flagged_lines
+        assert "Present" not in flagged_lines
+
+    def test_unparseable_dates_skipped_safely_in_full_analysis(self):
+        resume = """
+        EDUCATION
+        City College | B.S. Engineering
+        2019 - 2023
+
+        Workshop Certificate | Machine Learning
+        Springtime - Anytime
+
+        EXPERIENCE
+        Acme Corp | Software Engineer
+        Jan 2024 - Present
+
+        Mystery Startup | Consultant
+        TBD - Ongoing Soonish
+
+        PROJECTS
+        Open Source CLI
+        Feb 2023 - Present
+        """
+        analysis = analyze_resume_timeline(resume)
+        assert len(analysis["timeline_items"]) == 3
+        raw_lines = " ".join(it["raw_line"] for it in analysis["timeline_items"])
+        assert "Springtime" not in raw_lines
+        assert "Soonish" not in raw_lines
+        assert analysis["flags"] == []
+        assert analysis["summary"]["gaps_count"] == 0
+        assert analysis["summary"]["overlaps_count"] == 0
+        assert analysis["summary"]["future_count"] == 0
+
+    def test_project_section_dates_and_present_parsed(self):
+        resume = """
+        EXPERIENCE
+        Acme Corp | Software Engineer
+        Jan 2024 - Present
+
+        PROJECTS
+        AI Resume Checker | Python, Flask
+        Mar 2024 - Present
+        """
+        items = extract_timeline_items_from_text(resume)
+        sections = [item.section for item in items]
+        assert "experience" in sections
+        assert "project" in sections
+
+        analysis = analyze_resume_timeline(resume)
+        assert analysis["summary"]["overlaps_count"] == 0
+        assert analysis["summary"]["gaps_count"] == 0
 
 
 class TestResumeTimelineApi:

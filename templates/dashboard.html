@@ -3722,6 +3722,11 @@
                     {{ timeline.summary.inverted_count }} Inverted
                   </span>
                   {% endif %}
+                  {% if timeline.summary and timeline.summary.future_count > 0 %}
+                  <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle rounded-pill small">
+                    {{ timeline.summary.future_count }} Future Date{{ 's' if timeline.summary.future_count != 1 else '' }}
+                  </span>
+                  {% endif %}
                 </div>
               </div>
             </div>
