@@ -44,12 +44,76 @@ class CoordinatorAgent:
     invoking Gemini for a single JSON analysis, and delegating sections of that
     response to specialized sub-agent classes for validation and cleanup.
     """
-    def __init__(self) -> None:
-        self.resume_agent = ResumeAgent()
-        self.job_match_agent = JobMatchAgent()
-        self.skill_gap_agent = SkillGapAgent()
-        self.roadmap_agent = RoadmapAgent()
-        self.interview_agent = InterviewAgent()
+    def __init__(self, model_name: Optional[str] = None):
+        self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
+
+    def _build_coordinator_prompt(
+        self,
+        resume_text: str,
+        selected_options: Dict[str, Any],
+    ) -> str:
+        company_name = selected_options.get("company_name") or "General Tech Company"
+        target_role = selected_options.get("target_role") or "Software Development Engineer"
+        job_description = selected_options.get("job_description") or "Not provided"
+        prompt_version = getattr(Config, "PROMPT_VERSION", "2026.12.1")
+
+        return f"""
+[PromptVersion: {prompt_version}]
+You are the CoordinatorAgent for the AI Campus Placement Agent.
+Analyze the candidate's resume against the target role and company, and return a single structured JSON response.
+
+Target Company: {company_name}
+Target Role: {target_role}
+Job Description:
+{job_description[:4000]}
+
+Candidate Resume Text:
+{resume_text[:8000]}
+""".strip()
+    def run(
+        self,
+        user_id: str,
+        resume_text: str,
+        selected_options: Optional[Dict[str, Any]] = None,
+        bypass_cache: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Executes the multi-agent evaluation:
+        1. Checks user-isolated cache unless `bypass_cache=True`.
+        2. On cache miss or regeneration, invokes Gemini and stores the fresh result
+           tagged with the active `Config.PROMPT_VERSION` and TTL expiry.
+        """
+        options = dict(selected_options or {})
+
+        if not bypass_cache:
+            cached_result = get_cached_analysis(
+                user_id=user_id,
+                extracted_text=resume_text,
+                selected_options=options,
+            )
+            if cached_result is not None:
+                logger.info("Analysis cache HIT for user_id=%s", user_id)
+                return cached_result
+
+        logger.info(
+            "Analysis cache %s for user_id=%s — executing Gemini request",
+            "BYPASSED (Regenerate)" if bypass_cache else "MISS",
+            user_id,
+        )
+
+        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
+
+        if not isinstance(raw_result, dict):
+            raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
+
+        stored_result = set_cached_analysis(
+            user_id=user_id,
+            extracted_text=resume_text,
+            selected_options=options,
+            result_payload=raw_result,
+        )
+        return stored_result        
 
     def _load_company_data(self, company_name: str) -> Dict[str, Any]:
         """
