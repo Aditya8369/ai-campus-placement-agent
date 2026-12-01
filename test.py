@@ -6,8 +6,6 @@ Executes pytest unit test suite, and checks Gemini API connectivity if an API ke
 import subprocess
 import sys
 
-import config
-
 
 def run_tests():
     print("Running automated unit test suite via pytest...")
@@ -18,19 +16,17 @@ def run_tests():
 
     print("All unit tests passed successfully!")
 
-    api_key = config.GEMINI_API_KEY
-    if not api_key or api_key == "YOUR_GEMINI_API_KEY_HERE":
-        print("Notice: GEMINI_API_KEY is not configured. Skipping live Gemini API check.")
+    from utils.gemini import generate_text_response, is_ai_configured
+
+    if not is_ai_configured():
+        print("Notice: Active LLM provider is not configured. Skipping live API check.")
         return 0
 
     try:
-        from google import genai
-
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(model=config.GEMINI_MODEL, contents="Say hello")
-        print("Gemini API connection test succeeded:", response.text)
+        response = generate_text_response("Reply with a brief greeting.", "Say hello", max_retries=0)
+        print("LLM provider connection test succeeded:", response.text)
     except Exception as e:
-        print(f"Warning: Gemini API live check could not connect: {e}")
+        print(f"Warning: LLM provider live check could not connect: {e}")
 
     return 0
 

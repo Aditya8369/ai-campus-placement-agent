@@ -74,6 +74,7 @@
               <li><a href="/aptitude" class="dropdown-item{% if request.path.startswith('/aptitude') %} active{% endif %}"{% if request.path.startswith('/aptitude') %} aria-current="page"{% endif %}><i class="fa-solid fa-stopwatch me-2" aria-hidden="true"></i>Aptitude practice</a></li>
               <li><a href="/group-discussion" class="dropdown-item{% if request.path.startswith('/group-discussion') %} active{% endif %}"{% if request.path.startswith('/group-discussion') %} aria-current="page"{% endif %}><i class="fa-solid fa-users-rectangle me-2" aria-hidden="true"></i>Group discussion</a></li>
               <li><a href="/stories" class="dropdown-item{% if request.path.startswith('/stories') %} active{% endif %}"{% if request.path.startswith('/stories') %} aria-current="page"{% endif %} title="My STAR Behavioural Stories Bank"><i class="fa-solid fa-star me-2" aria-hidden="true"></i>My stories</a></li>
+              <li><a href="/reflections" class="dropdown-item{% if request.path.startswith('/reflections') or request.path.startswith('/tracker/reflections') %} active{% endif %}"{% if request.path.startswith('/reflections') or request.path.startswith('/tracker/reflections') %} aria-current="page"{% endif %} title="Post-Round Interview Reflections Journal"><i class="fa-solid fa-lightbulb me-2" aria-hidden="true"></i>Reflections journal</a></li>
             </ul>
           </li>
           <li class="nav-item">

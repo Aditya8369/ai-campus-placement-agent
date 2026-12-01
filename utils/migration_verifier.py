@@ -52,13 +52,10 @@ def verify_deployment_migrations(
     ]
 
     try:
-        from db.connection import get_connection
+        from db.connection import get_connection, list_tables
         with get_connection(db_path=target_db) as conn:
             cursor = conn.cursor()
-            cursor.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            )
-            existing_tables = {row[0] for row in cursor.fetchall()}
+            existing_tables = set(list_tables(cursor))
             for table in core_tables:
                 if table not in existing_tables:
                     missing_core_tables.append(table)

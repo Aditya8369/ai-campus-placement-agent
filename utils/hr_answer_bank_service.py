@@ -565,7 +565,7 @@ class HRAnswerBankService:
         custom_instructions: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        Internal helper to generate AI review using utils.gemini.get_gemini_client.
+        Internal helper to generate AI review through the configured LLM provider.
         Evaluates:
         - clarity: feedback on articulate structure, flow, and delivery tone.
         - length: feedback on word count (recommended ~100-250 words / ~1-2 mins speaking time).
@@ -574,9 +574,7 @@ class HRAnswerBankService:
         - clarity_score: integer score out of 100.
         Note: NEVER rewrites the full answer unless explicitly instructed.
         """
-        from utils.gemini import get_gemini_client
-        from utils.prompt_loader import render_prompt
-        import config
+        from utils.gemini import generate_json_response
 
         prompt_payload = {
             "question": question,
@@ -600,23 +598,14 @@ class HRAnswerBankService:
         full_prompt = f"{rendered.system_instruction}\n\n{rendered.user_prompt}"
 
         try:
-            client = get_gemini_client()
-            cfg = {
-                "temperature": 0.2,
-                "response_mime_type": "application/json",
-            }
-            model_name = getattr(config, "GEMINI_MODEL", "gemini-2.5-flash")
-            response = client.models.generate_content(
-                model=model_name,
-                contents=full_prompt,
-                config=cfg,
+            parsed = generate_json_response(
+                system_instruction=system_instruction,
+                prompt=full_prompt,
+                max_retries=0,
+                feature="interview",
             )
-
-            raw_text = getattr(response, "text", "") or ""
-            parsed = cls._parse_review_json(raw_text)
-            if isinstance(parsed, dict):
-                parsed["prompt_version"] = rendered.version
-                parsed["prompt_template"] = rendered.name
+            if not isinstance(parsed, dict):
+                raise ValueError("AI review output was not a JSON object")
             return parsed
         except Exception as e:
             logger.warning(

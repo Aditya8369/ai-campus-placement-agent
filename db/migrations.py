@@ -9,7 +9,7 @@ import logging
 import sqlite3
 from typing import Callable, List, NamedTuple, Optional
 
-from db.connection import get_connection, transaction
+from db.connection import get_table_columns, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -242,8 +242,7 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_job_app_contacts_app ON job_application_contacts (application_id, student_id)")
 
     # Ensure deadline_date (#477) and metadata columns are verified in job_applications
-    cursor.execute("PRAGMA table_info(job_applications)")
-    app_cols = {col[1] for col in cursor.fetchall()}
+    app_cols = set(get_table_columns(cursor, "job_applications"))
     for col_name, col_def in [
         ("location", "TEXT DEFAULT 'Remote'"),
         ("job_type", "TEXT DEFAULT 'Full-Time'"),
@@ -377,8 +376,7 @@ def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> Non
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_experiences_student ON interview_experiences (student_id, created_at DESC)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_experiences_helpful ON interview_experiences (helpful_count DESC, interview_date DESC)")
 
-    cursor.execute("PRAGMA table_info(interview_experiences)")
-    exp_col_names = {row["name"] for row in cursor.fetchall()}
+    exp_col_names = set(get_table_columns(cursor, "interview_experiences"))
     if "helpful_count" not in exp_col_names:
         cursor.execute("ALTER TABLE interview_experiences ADD COLUMN helpful_count INTEGER NOT NULL DEFAULT 0")
 
@@ -680,8 +678,7 @@ def _migration_008_reports_and_sharing(cursor: sqlite3.Cursor) -> None:
 
 def _migration_009_student_profile_college(cursor: sqlite3.Cursor) -> None:
     """Add college column to student_profiles table (#654)."""
-    cursor.execute("PRAGMA table_info(student_profiles)")
-    cols = [col[1] for col in cursor.fetchall()]
+    cols = get_table_columns(cursor, "student_profiles")
     if "college" not in cols:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN college TEXT")
 
@@ -763,8 +760,7 @@ def _migration_011_deprecated_api_metrics(cursor: sqlite3.Cursor) -> None:
 
 def _migration_012_student_profile_backlogs(cursor: sqlite3.Cursor) -> None:
     """Add the backlogs field to existing student profiles (#844)."""
-    cursor.execute("PRAGMA table_info(student_profiles)")
-    existing_cols = {row[1] for row in cursor.fetchall()}
+    existing_cols = set(get_table_columns(cursor, "student_profiles"))
     if "backlogs" not in existing_cols:
         cursor.execute(
             "ALTER TABLE student_profiles ADD COLUMN backlogs INTEGER DEFAULT 0"
@@ -773,8 +769,7 @@ def _migration_012_student_profile_backlogs(cursor: sqlite3.Cursor) -> None:
 
 def _migration_014_saved_questions_score_tracking(cursor: sqlite3.Cursor) -> None:
     """Adds last_score and good_score_count columns to bookmarked_interview_questions (#846)."""
-    cursor.execute("PRAGMA table_info(bookmarked_interview_questions)")
-    existing_cols = {row[1] for row in cursor.fetchall()}
+    existing_cols = set(get_table_columns(cursor, "bookmarked_interview_questions"))
     if "last_score" not in existing_cols:
         cursor.execute("ALTER TABLE bookmarked_interview_questions ADD COLUMN last_score REAL")
     if "good_score_count" not in existing_cols:
@@ -967,48 +962,47 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
-def _migration_020_skill_verification_quizzes(cursor: sqlite3.Cursor) -> None:
-    """Create verified skill badge records and quiz attempt cooldown tracking tables."""
+def _migration_020_application_reflections(cursor: sqlite3.Cursor) -> None:
+    """Create application_rounds and application_round_reflections tables (#986)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS skill_verifications (
+        CREATE TABLE IF NOT EXISTS application_rounds (
             id TEXT PRIMARY KEY,
+            application_id TEXT NOT NULL,
             student_id TEXT NOT NULL,
-            skill_key TEXT NOT NULL,
-            skill_name TEXT NOT NULL,
-            quiz_id TEXT NOT NULL,
-            score INTEGER NOT NULL,
-            total_questions INTEGER NOT NULL DEFAULT 10,
-            pass_mark INTEGER NOT NULL DEFAULT 7,
-            verified_at TIMESTAMP NOT NULL,
-            expires_at TIMESTAMP NOT NULL,
+            round_name TEXT NOT NULL,
+            round_number INTEGER NOT NULL DEFAULT 1,
+            status TEXT NOT NULL DEFAULT 'scheduled',
+            completed_at TIMESTAMP,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(student_id, skill_key)
-        )
-    """)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS skill_quiz_attempts (
-            id TEXT PRIMARY KEY,
-            student_id TEXT NOT NULL,
-            skill_key TEXT NOT NULL,
-            skill_name TEXT NOT NULL,
-            question_ids_json TEXT NOT NULL DEFAULT '[]',
-            score INTEGER,
-            total_questions INTEGER NOT NULL DEFAULT 10,
-            pass_mark INTEGER NOT NULL DEFAULT 7,
-            passed INTEGER NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'started',
-            started_at TIMESTAMP NOT NULL,
-            completed_at TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_skill_verifications_student_expires "
-        "ON skill_verifications (student_id, expires_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_app_rounds_app_student ON application_rounds (application_id, student_id, round_number ASC)"
+    )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS application_round_reflections (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            application_id TEXT NOT NULL,
+            round_id TEXT NOT NULL UNIQUE,
+            round_name TEXT NOT NULL DEFAULT '',
+            company_name TEXT NOT NULL DEFAULT '',
+            role_title TEXT NOT NULL DEFAULT '',
+            went_well TEXT NOT NULL DEFAULT '',
+            what_was_hard TEXT NOT NULL DEFAULT '',
+            topics_to_revise_json TEXT NOT NULL DEFAULT '[]',
+            confidence_rating INTEGER NOT NULL DEFAULT 3,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reflections_student_created ON application_round_reflections (student_id, updated_at DESC)"
     )
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_skill_quiz_attempts_cooldown "
-        "ON skill_quiz_attempts (student_id, skill_key, completed_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_reflections_app_student ON application_round_reflections (application_id, student_id)"
     )
 
 
@@ -1032,7 +1026,7 @@ MIGRATIONS: List[Migration] = [
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
-    Migration("020_skill_verification_quizzes", "Create skill verifications and quiz attempt cooldown tables", _migration_020_skill_verification_quizzes),
+    Migration("020_application_reflections", "Create application_rounds and application_round_reflections tables", _migration_020_application_reflections),
 ]
 
 

@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import sqlite3
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -182,13 +181,10 @@ def get_resources_for_skill(skill_name: str) -> List[Dict[str, Any]]:
 # Database User Progress Tracking
 # ==============================================================================
 
-def get_db_connection() -> sqlite3.Connection:
-    """Returns database connection based on config.DATABASE_PATH."""
-    import config
-    db_path = config.DATABASE_PATH
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    return conn
+def get_db_connection() -> Any:
+    """Returns database connection (SQLite by default or PostgreSQL via DATABASE_URL)."""
+    from db.connection import create_connection
+    return create_connection()
 
 
 def get_user_resource_progress(user_id: str) -> Dict[str, str]:

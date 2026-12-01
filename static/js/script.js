@@ -195,46 +195,88 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    const regenBtn = document.getElementById("btnRegenerateAnalysis");
-    if (!regenBtn) return;
+    const selectedRatings = {};
 
-    regenBtn.addEventListener("click", async () => {
-      const analysisId = regenBtn.dataset.analysisId;
-      if (!analysisId) return;
+    function getCsrfToken() {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.getAttribute("content") : "";
+    }
 
-      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-      const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
-
-      regenBtn.disabled = true;
-      const originalLabel = regenBtn.textContent;
-      regenBtn.textContent = "Regenerating...";
-
+    async function sendAnonymousFeedback(sectionName, rating, reason, statusEl) {
       try {
-        const response = await fetch(
-          `/api/analysis/${encodeURIComponent(analysisId)}/regenerate`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
-            },
-            body: JSON.stringify({ bypass_cache: true }),
-          }
-        );
-
+        const response = await fetch("/api/feedback/section", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          // Strictly send ONLY section_name, rating, and optional short reason
+          body: JSON.stringify({
+            section_name: sectionName,
+            rating,
+            reason: reason || "",
+          }),
+        });
         const data = await response.json();
+        if (!statusEl) return;
+
+        statusEl.classList.remove("d-none", "text-danger", "text-success");
         if (!response.ok || !data.success) {
-          alert(data.message || "Failed to regenerate analysis.");
-          regenBtn.disabled = false;
-          regenBtn.textContent = originalLabel;
+          statusEl.classList.add("text-danger");
+          statusEl.textContent = data.message || "Could not record feedback.";
           return;
         }
 
-        window.location.reload();
+        statusEl.classList.add("text-success");
+        statusEl.textContent =
+          "Anonymous rating saved (section, rating & prompt version only).";
       } catch (err) {
-        alert("Network error while regenerating analysis. Please try again.");
-        regenBtn.disabled = false;
-        regenBtn.textContent = originalLabel;
+        if (statusEl) {
+          statusEl.classList.remove("d-none", "text-success");
+          statusEl.classList.add("text-danger");
+          statusEl.textContent = "Network error while saving feedback.";
+        }
+      }
+    }
+
+    document.addEventListener("click", async (event) => {
+      const thumbBtn = event.target.closest(".btn-section-thumb");
+      if (thumbBtn) {
+        const section = thumbBtn.dataset.section;
+        const rating = thumbBtn.dataset.rating;
+        selectedRatings[section] = rating;
+
+        const widget = thumbBtn.closest(".section-feedback-widget");
+        if (widget) {
+          widget.querySelectorAll(".btn-section-thumb").forEach((btn) => {
+            btn.classList.remove("active");
+          });
+          thumbBtn.classList.add("active");
+        }
+
+        const reasonBox = document.getElementById(`feedback-reason-box-${section}`);
+        if (reasonBox) {
+          reasonBox.classList.remove("d-none");
+        }
+
+        const statusEl = document.getElementById(`feedback-status-${section}`);
+        await sendAnonymousFeedback(section, rating, "", statusEl);
+        return;
+      }
+
+      const submitReasonBtn = event.target.closest(".btn-submit-section-feedback");
+      if (submitReasonBtn) {
+        const section = submitReasonBtn.dataset.section;
+        const rating = selectedRatings[section];
+        if (!rating) return;
+
+        const reasonInput = document.getElementById(`feedback-reason-input-${section}`);
+        const statusEl = document.getElementById(`feedback-status-${section}`);
+        const reasonText = reasonInput ? reasonInput.value.trim() : "";
+
+        submitReasonBtn.disabled = true;
+        await sendAnonymousFeedback(section, rating, reasonText, statusEl);
+        submitReasonBtn.disabled = false;
       }
     });
   });
