@@ -14,10 +14,22 @@ class Config:
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
 
+    # Structured Logging Configuration (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+    LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
+    # Prompt Version & User-Isolated Analysis Cache Settings
+    PROMPT_VERSION = os.getenv("PROMPT_VERSION", "2026.12.1")
+    ANALYSIS_CACHE_ENABLED = os.getenv("ANALYSIS_CACHE_ENABLED", "true").lower() == "true"
+    ANALYSIS_CACHE_TTL_SECONDS = int(os.getenv("ANALYSIS_CACHE_TTL_SECONDS", "86400"))
     # Environment & Demo Isolation Controls (fail-closed outside development/test)
     APP_ENV = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
     ALLOW_DEMO_RESET = os.getenv("ALLOW_DEMO_RESET", "true").lower() == "true"
 
+    # Performance Monitoring Configuration
+    PERF_MONITORING_ENABLED = os.getenv("PERF_MONITORING_ENABLED", "true").lower() == "true"
+    SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "1500.0"))
+    SLOW_DB_THRESHOLD_MS = float(os.getenv("SLOW_DB_THRESHOLD_MS", "100.0"))
+    PERF_WINDOW_SIZE = int(os.getenv("PERF_WINDOW_SIZE", "250"))
     # Flask Debug Configuration (fail-closed in production)
     _raw_debug = os.getenv("FLASK_DEBUG", "").strip().lower()
     _is_prod = (
