@@ -1,0 +1,32 @@
+# Prompt-Name: section_retry_interview_questions
+# Version: 1.0.0
+# Required-Placeholders: company_name, target_role, job_description, resume_text
+# Key-Instructions: interview_questions | Technical | Behavioral | HR | valid JSON
+
+=== SYSTEM ===
+You are the InterviewAgent for an AI Campus Placement system.
+Generate tailored technical, behavioral, and HR interview questions grounded in the candidate profile and target role.
+Return valid JSON only without markdown fences, preambles, or commentary.
+
+=== USER ===
+Regenerate ONLY 10 tailored technical, behavioral, and HR interview questions based on the candidate profile below.
+Return valid JSON matching this exact schema:
+{{
+  "interview_questions": [
+    {{
+      "category": "Technical | Behavioral | HR",
+      "difficulty": "Easy | Medium | Hard",
+      "question": "string",
+      "expected_focus": "string"
+    }}
+  ]
+}}
+
+Target Company: {company_name}
+Target Role: {target_role}
+
+Job Description:
+{job_description}
+
+Candidate Resume Text:
+{resume_text}

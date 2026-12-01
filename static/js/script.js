@@ -94,7 +94,140 @@ if (typeof window !== "undefined") {
   window.initChartAccessibility = initChartAccessibility;
   window.toggleChartTableView = toggleChartTableView;
 }
+document.addEventListener("DOMContentLoaded", () => {
+  const modeUploadRadio = document.getElementById("modeUploadFile");
+  const modePasteRadio = document.getElementById("modePasteText");
+  const uploadPanel = document.getElementById("uploadResumePanel");
+  const pastePanel = document.getElementById("pasteResumePanel");
+  const fileInput = document.getElementById("resumeFileInput");
+  const pastedTextarea = document.getElementById("pastedResumeTextarea");
+  const charCounter = document.getElementById("pastedCharCounter");
 
+  const previewBtn = document.getElementById("btnPreviewSections");
+  const previewCard = document.getElementById("detectedSectionsPreviewCard");
+  const previewAlert = document.getElementById("previewAlertBox");
+  const formatBadge = document.getElementById("detectedFormatBadge");
+  const warningsBox = document.getElementById("sectionDetectionWarnings");
+  const analysisForm = document.getElementById("resumeAnalysisForm");
+  const correctedSectionsHidden = document.getElementById("correctedSectionsJson");
+
+  function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") : "";
+  }
+
+  function showPreviewAlert(type, message) {
+    if (!previewAlert) return;
+    previewAlert.className = `alert alert-${type}`;
+    previewAlert.textContent = message;
+  }
+
+  function syncInputMode() {
+    const isPaste = Boolean(modePasteRadio && modePasteRadio.checked);
+    if (uploadPanel) uploadPanel.classList.toggle("d-none", isPaste);
+    if (pastePanel) pastePanel.classList.toggle("d-none", !isPaste);
+    if (isPaste && fileInput) {
+      fileInput.value = "";
+    }
+    if (!isPaste && pastedTextarea) {
+      pastedTextarea.value = "";
+      updateCharCounter();
+    }
+  }
+
+  function updateCharCounter() {
+    if (!pastedTextarea || !charCounter) return;
+    const maxLen = parseInt(pastedTextarea.getAttribute("maxlength") || "15000", 10);
+    const currentLen = pastedTextarea.value.length;
+    charCounter.textContent = `${currentLen.toLocaleString()} / ${maxLen.toLocaleString()} characters`;
+    charCounter.classList.toggle("text-danger", currentLen >= maxLen);
+  }
+
+  if (modeUploadRadio) modeUploadRadio.addEventListener("change", syncInputMode);
+  if (modePasteRadio) modePasteRadio.addEventListener("change", syncInputMode);
+  if (pastedTextarea) pastedTextarea.addEventListener("input", updateCharCounter);
+
+  if (previewBtn) {
+    previewBtn.addEventListener("click", async () => {
+      const formData = new FormData();
+      const isPaste = Boolean(modePasteRadio && modePasteRadio.checked);
+
+      if (isPaste) {
+        formData.append("pasted_resume_text", pastedTextarea ? pastedTextarea.value : "");
+      } else if (fileInput && fileInput.files && fileInput.files[0]) {
+        formData.append("resume_file", fileInput.files[0]);
+      } else {
+        showPreviewAlert("warning", "Please select a PDF/DOCX file or paste your resume text first.");
+        return;
+      }
+
+      previewBtn.disabled = true;
+      const origLabel = previewBtn.textContent;
+      previewBtn.textContent = "Parsing Sections...";
+
+      try {
+        const resp = await fetch("/api/resume/preview", {
+          method: "POST",
+          headers: {
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          body: formData,
+        });
+        const data = await resp.json();
+
+        if (!resp.ok || !data.success) {
+          showPreviewAlert("danger", data.message || "Could not parse resume sections.");
+          return;
+        }
+
+        if (previewAlert) previewAlert.classList.add("d-none");
+        if (previewCard) previewCard.classList.remove("d-none");
+
+        if (formatBadge) {
+          formatBadge.textContent = data.is_linkedin_pdf
+            ? "LinkedIn 'Save to PDF' Detected"
+            : "Standard Resume Layout";
+        }
+
+        if (warningsBox) {
+          if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+            warningsBox.textContent = data.warnings.join(" ");
+            warningsBox.classList.remove("d-none");
+          } else {
+            warningsBox.classList.add("d-none");
+          }
+        }
+
+        const sections = data.sections || {};
+        document.querySelectorAll(".preview-section-field").forEach((field) => {
+          const secKey = field.dataset.section;
+          field.value = sections[secKey] || "";
+        });
+
+        previewCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (err) {
+        showPreviewAlert("danger", "Network error while previewing resume sections.");
+      } finally {
+        previewBtn.disabled = false;
+        previewBtn.textContent = origLabel;
+      }
+    });
+  }
+
+  // Serialize edited preview sections before submitting /analyze
+  if (analysisForm) {
+    analysisForm.addEventListener("submit", () => {
+      if (!previewCard || previewCard.classList.contains("d-none") || !correctedSectionsHidden) {
+        return;
+      }
+      const editedSections = {};
+      document.querySelectorAll(".preview-section-field").forEach((field) => {
+        editedSections[field.dataset.section] = field.value || "";
+      });
+      correctedSectionsHidden.value = JSON.stringify(editedSections);
+    });
+  }
+});
 // Bootstrap on DOMContentLoaded
 document.addEventListener("DOMContentLoaded", () => {
   const statusBanner = document.getElementById("aiRetryStatusBanner");
@@ -194,6 +327,92 @@ document.addEventListener("DOMContentLoaded", () => {
     return `<pre class="mb-0 small">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
   }
 
+  document.addEventListener("DOMContentLoaded", () => {
+    const selectedRatings = {};
+
+    function getCsrfToken() {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.getAttribute("content") : "";
+    }
+
+    async function sendAnonymousFeedback(sectionName, rating, reason, statusEl) {
+      try {
+        const response = await fetch("/api/feedback/section", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          // Strictly send ONLY section_name, rating, and optional short reason
+          body: JSON.stringify({
+            section_name: sectionName,
+            rating,
+            reason: reason || "",
+          }),
+        });
+        const data = await response.json();
+        if (!statusEl) return;
+
+        statusEl.classList.remove("d-none", "text-danger", "text-success");
+        if (!response.ok || !data.success) {
+          statusEl.classList.add("text-danger");
+          statusEl.textContent = data.message || "Could not record feedback.";
+          return;
+        }
+
+        statusEl.classList.add("text-success");
+        statusEl.textContent =
+          "Anonymous rating saved (section, rating & prompt version only).";
+      } catch (err) {
+        if (statusEl) {
+          statusEl.classList.remove("d-none", "text-success");
+          statusEl.classList.add("text-danger");
+          statusEl.textContent = "Network error while saving feedback.";
+        }
+      }
+    }
+
+    document.addEventListener("click", async (event) => {
+      const thumbBtn = event.target.closest(".btn-section-thumb");
+      if (thumbBtn) {
+        const section = thumbBtn.dataset.section;
+        const rating = thumbBtn.dataset.rating;
+        selectedRatings[section] = rating;
+
+        const widget = thumbBtn.closest(".section-feedback-widget");
+        if (widget) {
+          widget.querySelectorAll(".btn-section-thumb").forEach((btn) => {
+            btn.classList.remove("active");
+          });
+          thumbBtn.classList.add("active");
+        }
+
+        const reasonBox = document.getElementById(`feedback-reason-box-${section}`);
+        if (reasonBox) {
+          reasonBox.classList.remove("d-none");
+        }
+
+        const statusEl = document.getElementById(`feedback-status-${section}`);
+        await sendAnonymousFeedback(section, rating, "", statusEl);
+        return;
+      }
+
+      const submitReasonBtn = event.target.closest(".btn-submit-section-feedback");
+      if (submitReasonBtn) {
+        const section = submitReasonBtn.dataset.section;
+        const rating = selectedRatings[section];
+        if (!rating) return;
+
+        const reasonInput = document.getElementById(`feedback-reason-input-${section}`);
+        const statusEl = document.getElementById(`feedback-status-${section}`);
+        const reasonText = reasonInput ? reasonInput.value.trim() : "";
+
+        submitReasonBtn.disabled = true;
+        await sendAnonymousFeedback(section, rating, reasonText, statusEl);
+        submitReasonBtn.disabled = false;
+      }
+    });
+  });
   document.addEventListener("click", async (event) => {
     const btn = event.target.closest(".retry-section-btn");
     if (!btn) return;
@@ -1263,7 +1482,7 @@ function initCompanyExplorer() {
                 if (titleEl) titleEl.textContent = `${company} Eligibility: ${el.overall_status}`;
                 if (badgeEl) {
                   badgeEl.textContent = el.overall_status;
-                  badgeEl.className = "badge rounded-pill px-3 py-1 " + 
+                  badgeEl.className = "badge rounded-pill px-3 py-1 " +
                     (el.overall_status === "Eligible" ? "bg-success" : (el.overall_status === "Not Eligible" ? "bg-danger" : "bg-warning text-dark"));
                 }
                 if (listEl) {
@@ -4815,7 +5034,7 @@ function initProgressTracker() {
               boxWidth: 12,
               font: { size: 12, family: "'Outfit', sans-serif", weight: "500" },
               color: tokens.textColor,
-              generateLabels: function(chart) {
+              generateLabels: function (chart) {
                 const markers = ["●", "◆", "▲"];
                 return chart.data.datasets.map((ds, i) => ({
                   text: `${markers[i] || "■"} ${ds.label}`,

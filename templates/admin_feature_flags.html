@@ -60,6 +60,30 @@
       </div>
     </div>
 
+    <!-- Admin Security Policy: Mandatory 2FA Toggle (#993) -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+      <div class="card-body p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h5 class="fw-bold text-dark mb-1">
+            <i class="fa-solid fa-shield-halved text-primary me-2"></i>Require 2FA for Admin Accounts
+          </h5>
+          <p class="text-muted small mb-0">
+            When enabled, administrator accounts must configure Two-Factor Authentication (TOTP) before accessing admin endpoints.
+          </p>
+        </div>
+        <form method="POST" action="/admin/security/require-2fa" class="d-flex align-items-center gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <input type="hidden" name="require_admin_2fa" value="{{ 'false' if require_admin_2fa else 'true' }}">
+          <span class="badge rounded-pill px-3 py-2 {{ 'bg-success-subtle text-success border border-success-subtle' if require_admin_2fa else 'bg-secondary-subtle text-secondary border' }}">
+            {{ 'Required' if require_admin_2fa else 'Optional' }}
+          </span>
+          <button type="submit" class="btn btn-sm rounded-pill {{ 'btn-outline-danger' if require_admin_2fa else 'btn-primary' }}">
+            {{ 'Make Optional' if require_admin_2fa else 'Require Admin 2FA' }}
+          </button>
+        </form>
+      </div>
+    </div>
+
     <!-- Quick Metrics Overview -->
     <div class="row g-3 mb-4">
       <div class="col-12 col-sm-4">
