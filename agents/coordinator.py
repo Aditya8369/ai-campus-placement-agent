@@ -5,6 +5,9 @@ from typing import Dict, Any, List, Optional, Callable
 
 import prompts
 import config
+from utils.analysis_cache import get_cached_analysis, set_cached_analysis
+from utils.gemini import generate_structured_json
+from utils.logger import bind_log_context, get_logger
 from utils.gemini import (
     generate_json_response,
     stream_json_response_sections,
@@ -39,10 +42,10 @@ GENERIC_FALLBACK_SKILLS = frozenset({
 })
 
 class CoordinatorAgent:
+    class CoordinatorAgent:
     """
-    Central orchestrator agent. Coordinates loading static company profiles,
-    invoking Gemini for a single JSON analysis, and delegating sections of that
-    response to specialized sub-agent classes for validation and cleanup.
+    Orchestrates the single-call multi-agent placement analysis pipeline with
+    context-bound structured logging and zero resume-text logging.
     """
     def __init__(self, model_name: Optional[str] = None):
         self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
@@ -115,23 +118,10 @@ Candidate Resume Text:
         )
         return stored_result        
 
-    def _load_company_data(self, company_name: str) -> Dict[str, Any]:
-        """
-        Loads static company interview details from data/companies.json.
-        """
-        companies_file_path = Path(config.BASE_DIR) / "data" / "companies.json"
-        try:
-            if companies_file_path.exists():
-                with open(companies_file_path, "r") as f:
-                    companies_dict = json.load(f)
-                return companies_dict.get(company_name, {})
-            else:
-                logger.warning(f"companies.json not found at: {companies_file_path}")
-        except Exception as e:
-            logger.error(f"Failed to load static company profiles: {str(e)}")
-        return {}
+    def __init__(self, model_name: Optional[str] = None):
+        self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
 
-    def analyze(
+    def _build_coordinator_prompt(
         self,
         resume_text: str,
         job_description: str = "",
@@ -416,12 +406,11 @@ Candidate Resume Text:
 
     def analyze_stream(
         self,
+        user_id: str,
         resume_text: str,
-        job_description: str = "",
-        company_name: str = "General",
-        on_section: Optional[Callable[[str, Any, int], None]] = None,
-        is_cancelled: Optional[Callable[[], bool]] = None,
-        use_fallback_on_failure: bool = True,
+        selected_options: Optional[Dict[str, Any]] = None,
+        bypass_cache: bool = False,
+        analysis_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Runs placement analysis using streaming Gemini AI responses (#764).
@@ -501,105 +490,29 @@ Candidate Resume Text:
             feature="analysis",
         )
 
-        had_stream_error = False
-        stream_error_msg = None
-
-        for sec_name, sec_data in stream_gen:
-            if is_cancelled and is_cancelled():
-                logger.info("CoordinatorAgent: Cancellation detected during stream iteration.")
-                break
-
-            if sec_name == "_cancelled":
-                logger.info("CoordinatorAgent: Stream generator returned cancelled event.")
-                break
-
-            if sec_name == "_stream_error":
-                had_stream_error = True
-                stream_error_msg = sec_data.get("error", "Stream error occurred.")
-                logger.warning(f"CoordinatorAgent: Mid-stream error: {stream_error_msg}")
-                break
-
-            # Process completed section with its specialized agent
-            try:
-                if sec_name == "resume_analysis":
-                    processed = self.resume_agent.process(sec_data)
-                    try:
-                        from utils.ats_score_service import evaluate_resume_ats_score
-                        ats_breakdown = evaluate_resume_ats_score(resume_text or sanitized_resume)
-                        processed["ats_score"] = ats_breakdown["total_score"]
-                        processed["ats_breakdown"] = ats_breakdown
-                    except Exception as ats_err:
-                        logger.warning(f"ATS scoring error during streaming: {ats_err}")
-                    processed["status"] = "valid"
-                    completed_sections["resume_analysis"] = processed
-                    section_status["resume_analysis"] = "valid"
-
-                elif sec_name == "job_match":
-                    ats_score = completed_sections.get("resume_analysis", {}).get("ats_score", 70)
-                    processed = self.job_match_agent.process(
-                        sec_data,
-                        company_name=company_name,
-                        ats_score=ats_score
-                    )
-                    processed["status"] = "valid"
-                    completed_sections["job_match"] = processed
-                    section_status["job_match"] = "valid"
-
-                elif sec_name == "skill_gap":
-                    processed = self.skill_gap_agent.process(sec_data)
-                    completed_sections["skill_gap"] = processed
-                    section_status["skill_gap"] = "valid"
-
-                elif sec_name == "learning_roadmap":
-                    processed = self.roadmap_agent.process(sec_data)
-                    completed_sections["learning_roadmap"] = processed
-                    section_status["learning_roadmap"] = "valid"
-
-                elif sec_name == "interview_questions":
-                    processed = self.interview_agent.process(sec_data, company_name=company_name)
-                    processed["status"] = "valid"
-                    completed_sections["interview_questions"] = processed
-                    section_status["interview_questions"] = "valid"
-
-                elif sec_name == "overall_recommendation_summary":
-                    summary_text = sec_data if isinstance(sec_data, str) else str(sec_data)
-                    completed_sections["overall_recommendation_summary"] = summary_text
-                    section_status["overall_recommendation_summary"] = "valid"
-
-                # Notify caller immediately as soon as section is complete (#764)
-                if on_section:
-                    progress_pct = progress_map.get(sec_name, 50)
-                    on_section(sec_name, completed_sections.get(sec_name, sec_data), progress_pct)
-
-            except Exception as proc_err:
-                logger.warning(f"Error processing section '{sec_name}': {proc_err}")
-                completed_sections[sec_name] = sec_data
-
-        # Fallback handling:
-        # If streaming failed with zero sections completed and fallback is enabled, call non-streaming analyze()
-        if had_stream_error and not completed_sections and use_fallback_on_failure:
-            logger.info("Streaming failed before any section completed. Invoking non-streaming fallback.")
-            return self.analyze(
-                resume_text=resume_text,
-                job_description=job_description,
-                company_name=company_name,
+        if not bypass_cache:
+            cached_result = get_cached_analysis(
+                user_id=user_id,
+                extracted_text=resume_text,
+                selected_options=options,
             )
+            if cached_result is not None:
+                logger.info("Analysis served from user cache company=%s role=%s", company, role)
+                return cached_result
 
-        # Assemble result payload, retaining all completed sections (mid-stream errors never discard content)
-        final_resume = completed_sections.get("resume_analysis", fallback_payload["resume_analysis"])
-        final_job_match = completed_sections.get("job_match", fallback_payload["job_match"])
-        final_skill_gap = completed_sections.get("skill_gap", fallback_payload["skill_gap"])
-        final_roadmap = completed_sections.get("learning_roadmap", fallback_payload["learning_roadmap"])
-        final_interview = completed_sections.get("interview_questions", fallback_payload["interview_questions"])
-        final_summary = completed_sections.get(
-            "overall_recommendation_summary",
-            fallback_payload["overall_recommendation_summary"]
-        )
+        logger.info("Executing CoordinatorAgent LLM pipeline model=%s", self.model_name)
+        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
 
-        conflicts = self._detect_conflicts(
-            job_match=final_job_match,
-            skill_gap=final_skill_gap,
-            resume_analysis=final_resume
+        if not isinstance(raw_result, dict):
+            logger.error("CoordinatorAgent received non-dict payload type=%s", type(raw_result).__name__)
+            raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
+
+        stored_result = set_cached_analysis(
+            user_id=user_id,
+            extracted_text=resume_text,
+            selected_options=options,
+            result_payload=raw_result,
         )
 
         try:

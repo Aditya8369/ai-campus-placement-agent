@@ -43,6 +43,152 @@ from utils.llm.service import (
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+# ==============================================================================
+# Sensitive Information & API Key Scrubbing (#497)
+# ==============================================================================
+
+GOOGLE_API_KEY_PATTERN = re.compile(r"\bAIza[0-9A-Za-z\-_]{25,}\b")
+URL_API_KEY_PATTERN = re.compile(r"([?&](?:key|api_key|token)=)[^&\s'\"]+", re.IGNORECASE)
+HEADER_API_KEY_PATTERN = re.compile(r"(?i)(?:x-goog-api-key|authorization|bearer)\s*[:=]\s*['\"]?([A-Za-z0-9_\-\.]{16,})['\"]?")
+ASSIGNED_API_KEY_PATTERN = re.compile(r"(?i)(?:api[_-]?key|secret[_-]?key|access[_-]?token)\s*[:=]\s*['\"]?([A-Za-z0-9_\-]{16,})['\"]?")
+
+def generate_structured_json(
+    prompt: str,
+    model: Optional[str] = None,
+    max_retries: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Executes a structured JSON call against the Gemini API with exponential backoff
+    and privacy-safe structured logging (never logs API keys or prompt/resume text).
+    """
+    api_key = (os.getenv("GEMINI_API_KEY") or getattr(Config, "GEMINI_API_KEY", "")).strip()
+    if not api_key:
+        logger.error("GEMINI_API_KEY is missing; cannot execute outbound AI call.")
+        raise RuntimeError("GEMINI_API_KEY is not configured.")
+
+    target_model = model or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
+    attempts = int(max_retries or os.getenv("GEMINI_RETRY_ATTEMPTS", "3"))
+    base_delay = float(os.getenv("GEMINI_RETRY_INITIAL_DELAY", "1.0"))
+    backoff_factor = float(os.getenv("GEMINI_RETRY_BACKOFF_FACTOR", "2.0"))
+    max_delay = float(os.getenv("GEMINI_RETRY_MAX_DELAY", "10.0"))
+
+    client = genai.Client(api_key=api_key)
+    last_exc: Optional[Exception] = None
+
+    for attempt in range(1, attempts + 1):
+        try:
+            logger.debug(
+                "Dispatching Gemini structured JSON call model=%s attempt=%d/%d prompt_chars=%d",
+                target_model,
+                attempt,
+                attempts,
+                len(prompt or ""),
+            )
+            response = client.models.generate_content(
+                model=target_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                ),
+            )
+            raw_text = (response.text or "").strip()
+            parsed = json.loads(raw_text)
+            logger.info(
+                "Gemini structured JSON call succeeded model=%s attempt=%d",
+                target_model,
+                attempt,
+            )
+            return parsed
+        except Exception as exc:
+            last_exc = exc
+            err_type = type(exc).__name__
+            status_code = getattr(exc, "status_code", None)
+            is_transient = status_code in (429, 500, 502, 503, 504) or isinstance(
+                exc, (TimeoutError, ConnectionError)
+            )
+            if not is_transient or attempt >= attempts:
+                logger.error(
+                    "Gemini call failed permanently model=%s attempt=%d/%d error_type=%s status=%s",
+                    target_model,
+                    attempt,
+                    attempts,
+                    err_type,
+                    status_code,
+                )
+                break
+
+            sleep_sec = min(max_delay, base_delay * (backoff_factor ** (attempt - 1)))
+            sleep_sec += random.uniform(0.0, 0.35 * sleep_sec)
+            logger.warning(
+                "Transient Gemini error model=%s attempt=%d/%d status=%s; retrying in %.2fs",
+                target_model,
+                attempt,
+                attempts,
+                status_code,
+                sleep_sec,
+            )
+            time.sleep(sleep_sec)
+
+    raise RuntimeError("The AI service is temporarily unavailable. Please try again shortly.") from last_exc
+def scrub_api_key(val: Any) -> Any:
+    """
+    Scans and scrubs Google Gemini API keys, query parameters, auth headers,
+    and configured credentials from strings, dicts, lists, or exceptions (#497).
+    Guarantees the API key never appears in logs, traces, or the UI.
+    """
+    if val is None:
+        return ""
+    if isinstance(val, Exception):
+        val = str(val)
+    if isinstance(val, str):
+        cleaned = val
+        try:
+            from utils.prompt_security import redact_sensitive_information
+            cleaned = redact_sensitive_information(cleaned)
+        except Exception:
+            pass
+
+        cleaned = GOOGLE_API_KEY_PATTERN.sub("[REDACTED_SECRET]", cleaned)
+        cleaned = URL_API_KEY_PATTERN.sub(r"\g<1>[REDACTED_SECRET]", cleaned)
+        cleaned = HEADER_API_KEY_PATTERN.sub("[REDACTED_SECRET]", cleaned)
+        cleaned = ASSIGNED_API_KEY_PATTERN.sub("[REDACTED_SECRET]", cleaned)
+
+        known_secrets = [
+            getattr(config, "GEMINI_API_KEY", ""),
+            os.getenv("GEMINI_API_KEY", ""),
+        ]
+        for s in known_secrets:
+            if s and len(s) >= 8 and s != "YOUR_GEMINI_API_KEY_HERE":
+                cleaned = cleaned.replace(s, "[REDACTED_SECRET]")
+
+        return cleaned
+    elif isinstance(val, dict):
+        return {k: scrub_api_key(v) for k, v in val.items()}
+    elif isinstance(val, list):
+        return [scrub_api_key(item) for item in val]
+    elif isinstance(val, tuple):
+        return tuple(scrub_api_key(item) for item in val)
+    return val
+
+
+class _GeminiLoggingScrubFilter(logging.Filter):
+    """Logging filter ensuring logger output never exposes API keys or credentials (#497)."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            record.msg = scrub_api_key(record.msg)
+            if record.args:
+                if isinstance(record.args, dict):
+                    record.args = {k: scrub_api_key(v) for k, v in record.args.items()}
+                elif isinstance(record.args, (list, tuple)):
+                    record.args = tuple(scrub_api_key(a) for a in record.args)
+            if record.exc_text:
+                record.exc_text = scrub_api_key(record.exc_text)
+        except Exception:
+            pass
+        return True
+
 logger.addFilter(_GeminiLoggingScrubFilter())
 
 
