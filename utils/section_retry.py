@@ -229,7 +229,12 @@ def regenerate_failed_section(
         target_role=analysis_record.get("target_role") or "",
     )
 
-    model_name = getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
+    try:
+        from utils.llm.service import get_provider
+
+        model_name = get_provider().default_model
+    except Exception:
+        model_name = getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
     requested_at = datetime.now(timezone.utc).isoformat()
 
     logger.info(
