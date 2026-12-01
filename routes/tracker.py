@@ -1676,6 +1676,29 @@ def api_offers_compare():
         return jsonify({"success": False, "error": "Internal error comparing offers."}), 500
 
 
+@tracker_bp.route("/api/offers/compare-breakdown", methods=["POST"])
+@csrf.exempt
+def api_offers_compare_breakdown():
+    """
+    Compares 2 or 3 entered job offers with guaranteed vs. variable/one-time
+    pay separation, weighted qualitative factors, and financial disclaimer.
+    """
+    from utils.offer_comparison_service import compare_offer_breakdowns
+
+    payload = request.get_json(silent=True) or {}
+    offers = payload.get("offers") or []
+    factor_weights = payload.get("weights") or {}
+
+    try:
+        result = compare_offer_breakdowns(offers, factor_weights=factor_weights)
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error comparing offer breakdowns: {e}")
+        return jsonify({"success": False, "error": "Unable to compare offers."}), 500
+
+
 @tracker_bp.route("/offers/compare", methods=["GET"])
 def offers_compare_page():
     """
