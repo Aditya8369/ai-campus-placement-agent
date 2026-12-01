@@ -581,6 +581,41 @@ def generate_json_response(
             effective_feature = "analysis"
 
     total_attempts = max(1, retries + 1)
+
+    # Route to local LLM provider (e.g. Ollama) when configured via LLM_PROVIDER
+    try:
+        from utils.llm_provider import (
+            get_active_provider_name,
+            get_active_provider,
+            generate_validated_json,
+            LocalProviderConnectionError,
+            MalformedModelOutputError,
+        )
+        if get_active_provider_name() == "ollama":
+            effective_prompt = prompt
+            if getattr(config, "ENABLE_PII_REDACTION", True):
+                try:
+                    from utils.pii_redactor import redact_pii
+                    effective_prompt = redact_pii(prompt)
+                except Exception:
+                    pass
+            try:
+                return generate_validated_json(
+                    get_active_provider(),
+                    system_instruction=system_instruction,
+                    prompt=effective_prompt,
+                    max_format_retries=1,
+                    request_timeout=effective_timeout,
+                )
+            except LocalProviderConnectionError as conn_err:
+                raise AIServiceUnavailableError(str(conn_err)) from conn_err
+            except MalformedModelOutputError as fmt_err:
+                raise AIResponseFormatError(str(fmt_err)) from fmt_err
+    except (AIServiceUnavailableError, AIResponseFormatError):
+        raise
+    except Exception as prov_err:
+        logger.debug(f"Provider routing skipped/fallback to Gemini: {prov_err}")
+
     try:
         client = get_gemini_client(timeout=effective_timeout)
     except TypeError:

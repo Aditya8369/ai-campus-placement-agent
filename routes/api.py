@@ -182,6 +182,13 @@ def health_check():
     }), http_status
 
 
+@api_bp.route("/api/ai-provider", methods=["GET"], endpoint="api_ai_provider")
+def api_ai_provider():
+    """Returns active LLM provider metadata (local vs hosted) without exposing secrets."""
+    from utils.llm_provider import get_provider_info
+    return jsonify({"success": True, **get_provider_info()}), 200
+
+
 @api_bp.route("/status", methods=["GET"], endpoint="system_status_page")
 def system_status_page():
     """
