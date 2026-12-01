@@ -24,6 +24,11 @@ from routes.common import (
     get_valid_password_reset_token,
     extract_text_from_file,
 )
+from utils.intro_builder import (
+    DURATION_TIERS,
+    IntroBuilderError,
+    generate_introduction_versions,
+)
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 
 logger = logging.getLogger(__name__)
@@ -107,7 +112,51 @@ def reset_demo_cli(db_path: str | None) -> None:
         f"(preserved {summary['preserved_real_analyses_count']} real user analyses)."
     )
 
+@app.route("/intro-builder", methods=["GET"])
+def intro_builder_page():
+    analysis_id = (request.args.get("analysis_id") or "").strip()
+    prefill_resume = ""
+    prefill_role = ""
+    prefill_company = ""
 
+    if analysis_id:
+        record = get_analysis_by_id(analysis_id)
+        if record:
+            prefill_resume = record.get("resume_text") or ""
+            prefill_role = record.get("target_role") or ""
+            prefill_company = record.get("company_name") or ""
+
+    recent_analyses = list_recent_analyses(limit=10)
+    return render_template(
+        "intro_builder.html",
+        tiers=DURATION_TIERS,
+        recent_analyses=recent_analyses,
+        prefill_resume=prefill_resume,
+        prefill_role=prefill_role,
+        prefill_company=prefill_company,
+    )
+
+
+@app.route("/api/intro/generate", methods=["POST"])
+def api_generate_introduction():
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    resume_text = (payload.get("resume_text") or "").strip()
+    analysis_id = (payload.get("analysis_id") or "").strip()
+
+    if not resume_text and analysis_id:
+        record = get_analysis_by_id(analysis_id)
+        if record:
+            resume_text = record.get("resume_text") or ""
+
+    try:
+        result = generate_introduction_versions(
+            resume_text=resume_text,
+            target_role=payload.get("target_role", ""),
+            company_name=payload.get("company_name", ""),
+        )
+        return jsonify({"success": True, **result}), 200
+    except IntroBuilderError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
 @app.route("/api/dev/reset-demo", methods=["POST"])
 def api_reset_demo():
     """
