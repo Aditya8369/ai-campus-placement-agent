@@ -304,6 +304,15 @@ class CoordinatorAgent:
                 "timeline_items": []
             }
 
+        # 10b. Run deterministic grounding check on summary outputs (#982)
+        overall_summary_block, grounding_audit = self._apply_summary_grounding(
+            processed_resume=processed_resume,
+            overall_summary=overall_summary_block,
+            resume_text=resume_text or sanitized_resume,
+            job_description=job_description or sanitized_jd,
+            company_name=company_name,
+        )
+
         # 11. Combine validated data into a final coordinated results payload
         security_warning = resume_threat.get("warning") or jd_threat.get("warning") or ""
         injection_detected = bool(resume_threat["is_suspicious"] or jd_threat["is_suspicious"])
@@ -316,6 +325,7 @@ class CoordinatorAgent:
             "learning_roadmap": processed_roadmap,
             "interview_questions": processed_interview,
             "overall_recommendation_summary": overall_summary_block,
+            "grounding_audit": grounding_audit,
             "conflicts": conflicts,
             "section_status": section_status,
             "skill_evidence_mapping": evidence_mapping,
@@ -559,6 +569,15 @@ class CoordinatorAgent:
                 "timeline_items": []
             }
 
+        # Run deterministic grounding check on summary outputs (#982)
+        final_summary, grounding_audit = self._apply_summary_grounding(
+            processed_resume=final_resume,
+            overall_summary=final_summary,
+            resume_text=resume_text or sanitized_resume,
+            job_description=job_description or sanitized_jd,
+            company_name=company_name,
+        )
+
         result_payload = {
             "resume_analysis": final_resume,
             "ats_breakdown": ats_breakdown,
@@ -568,6 +587,7 @@ class CoordinatorAgent:
             "learning_roadmap": final_roadmap,
             "interview_questions": final_interview,
             "overall_recommendation_summary": final_summary,
+            "grounding_audit": grounding_audit,
             "conflicts": conflicts,
             "section_status": section_status,
             "skill_evidence_mapping": evidence_mapping,
@@ -590,6 +610,67 @@ class CoordinatorAgent:
             result_payload["is_cancelled"] = True
 
         return result_payload
+
+    def _apply_summary_grounding(
+        self,
+        processed_resume: Dict[str, Any],
+        overall_summary: str,
+        resume_text: str,
+        job_description: str,
+        company_name: str,
+    ) -> tuple[str, Dict[str, Any]]:
+        """
+        Post-processes summary text deterministically against resume & JD (#982),
+        annotating ungrounded claims with 'not found in your resume' without
+        silently deleting them. Never calls the AI service.
+        """
+        try:
+            from utils.grounding_checker import check_summary_grounding
+        except Exception as err:
+            logger.debug(f"Grounding checker unavailable: {err}")
+            return overall_summary, {"is_grounded": True, "ungrounded_items": [], "counts": {"total_ungrounded": 0}}
+
+        summary_res = check_summary_grounding(
+            summary_text=processed_resume.get("summary", ""),
+            resume_text=resume_text,
+            job_description=job_description,
+            target_company=company_name,
+        )
+        processed_resume["summary"] = summary_res["text"]
+        processed_resume["grounding_check"] = summary_res
+
+        rec_res = check_summary_grounding(
+            summary_text=processed_resume.get("overall_recommendation", ""),
+            resume_text=resume_text,
+            job_description=job_description,
+            target_company=company_name,
+        )
+        processed_resume["overall_recommendation"] = rec_res["text"]
+
+        overall_res = check_summary_grounding(
+            summary_text=overall_summary or "",
+            resume_text=resume_text,
+            job_description=job_description,
+            target_company=company_name,
+        )
+
+        combined_items = (
+            summary_res["ungrounded_items"]
+            + rec_res["ungrounded_items"]
+            + overall_res["ungrounded_items"]
+        )
+        combined_audit = {
+            "is_grounded": len(combined_items) == 0,
+            "ungrounded_items": combined_items,
+            "counts": {
+                "skills": summary_res["counts"]["skills"] + rec_res["counts"]["skills"] + overall_res["counts"]["skills"],
+                "numbers": summary_res["counts"]["numbers"] + rec_res["counts"]["numbers"] + overall_res["counts"]["numbers"],
+                "employers": summary_res["counts"]["employers"] + rec_res["counts"]["employers"] + overall_res["counts"]["employers"],
+                "total_ungrounded": len(combined_items),
+            },
+            "warning_note": overall_res["warning_note"] or summary_res["warning_note"] or rec_res["warning_note"],
+        }
+        return overall_res["text"], combined_audit
 
     def _detect_conflicts(
         self,

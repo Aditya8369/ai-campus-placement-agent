@@ -4229,6 +4229,13 @@
                   <i class="fa-solid fa-triangle-exclamation me-1"></i> {{ reason }}
                 </span>
                 {% endfor %}
+                {% if b.grounding_check and not b.grounding_check.is_grounded %}
+                <span
+                  class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill small"
+                  title="{{ b.grounding_check.warning_note }}">
+                  <i class="fa-solid fa-circle-exclamation me-1"></i> Claim not found in your resume
+                </span>
+                {% endif %}
               </div>
               <div class="d-flex align-items-center gap-3 flex-wrap small text-muted">
                 <div>

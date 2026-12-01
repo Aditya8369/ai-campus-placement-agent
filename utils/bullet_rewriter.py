@@ -828,9 +828,24 @@ def get_bullet_rewrites_for_analysis(analysis_record: Dict[str, Any]) -> Dict[st
         target_role=target_role
     )
 
+    # Post-process with deterministic grounding check (#982)
+    from utils.grounding_checker import check_bullet_grounding
+    flagged_count = 0
+    for item in rewritten_bullets:
+        grounding = check_bullet_grounding(
+            bullet_text=item.get("suggested_rewrite", ""),
+            resume_text=resume_text,
+        )
+        item["grounding_check"] = grounding
+        if not grounding["is_grounded"]:
+            flagged_count += 1
+            item["suggested_rewrite"] = grounding["text"]
+            item["suggested_rewrite_formatted"] = format_placeholders_for_display(grounding["text"])
+
     return {
         "has_bullets": bool(rewritten_bullets),
         "bullets": rewritten_bullets,
         "total_detected": len(candidate_bullets),
+        "flagged_ungrounded_count": flagged_count,
         "empty_message": ""
     }
