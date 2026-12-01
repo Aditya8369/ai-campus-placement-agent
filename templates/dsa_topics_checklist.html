@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block title %}DSA &amp; Algorithm Topic Checklist – AI Campus Placement{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h3 fw-bold text-primary mb-1">
+        <i class="fa-solid fa-list-check me-2"></i>DSA &amp; Algorithm Topic Checklist
+      </h1>
+      <p class="text-muted mb-0">
+        Track your coverage across core coding round topics, highlight priorities for your target role, and save or restore progress via JSON.
+      </p>
+    </div>
+    <a href="/coding-practice" class="btn btn-outline-secondary btn-sm">
+      <i class="fa-solid fa-code me-1"></i>Back to Coding Practice
+    </a>
+  </div>
+
+  <!-- Overall Progress & Controls -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+      <div class="row g-3 align-items-center mb-3">
+        <div class="col-md-4">
+          <label for="dsaRoleSelect" class="form-label fw-semibold small mb-1">Target Role (highlights priority topics)</label>
+          <select id="dsaRoleSelect" class="form-select form-select-sm">
+            {% for role in checklist.roles %}
+            <option value="{{ role.id }}" {% if role.id == checklist.selected_role %}selected{% endif %}>{{ role.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <div class="form-check mt-4">
+            <input class="form-check-input" type="checkbox" id="filterPriorityOnly">
+            <label class="form-check-label small fw-semibold" for="filterPriorityOnly">
+              Show priority topics for selected role only
+            </label>
+          </div>
+        </div>
+        <div class="col-md-4 d-flex flex-wrap justify-content-md-end gap-2 mt-md-4">
+          <button type="button" id="btnExportProgress" class="btn btn-success btn-sm">
+            <i class="fa-solid fa-download me-1"></i>Save Progress (JSON)
+          </button>
+          <label class="btn btn-outline-primary btn-sm mb-0" for="restoreFileInput">
+            <i class="fa-solid fa-upload me-1"></i>Restore Progress (JSON)
+          </label>
+          <input type="file" id="restoreFileInput" accept=".json,application/json" class="d-none">
+        </div>
+      </div>
+
+      <!-- Restore Error / Success Alerts -->
+      <div id="restoreErrorAlert" class="alert alert-danger d-none py-2 small mb-3" role="alert"></div>
+      <div id="restoreSuccessAlert" class="alert alert-success d-none py-2 small mb-3" role="status"></div>
+
+      <!-- Overall Progress Bar -->
+      <div class="d-flex justify-content-between align-items-center mb-1 small">
+        <span class="fw-semibold">Overall Topic Coverage</span>
+        <span id="dsaProgressStats" class="text-muted">0% (0 confident, 0 in progress, 0 not started)</span>
+      </div>
+      <div class="progress" style="height: 20px;" role="progressbar" aria-label="Overall DSA topic coverage" aria-valuemin="0" aria-valuemax="100">
+        <div id="dsaProgressBar" class="progress-bar bg-success fw-semibold" style="width: 0%;">0%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Topic Checklist Container -->
+  <div id="dsaTopicsList" class="row g-3"></div>
+</div>
+
+<script type="application/json" id="initialDsaChecklistData">{{ checklist_json | safe }}</script>
+<script>
+(function() {
+  const STORAGE_KEY = "dsa_topic_checklist_v1";
+  const initialData = JSON.parse(document.getElementById("initialDsaChecklistData").textContent);
+
+  let topics = initialData.topics || [];
+  let selectedRole = initialData.selected_role || "sde";
+  let statuses = {};
+
+  // Load saved local state if present
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed.statuses === "object") statuses = parsed.statuses;
+      if (parsed && parsed.selected_role) selectedRole = parsed.selected_role;
+    }
+  } catch (e) {}
+
+  const roleSelect = document.getElementById("dsaRoleSelect");
+  const priorityFilter = document.getElementById("filterPriorityOnly");
+  const listEl = document.getElementById("dsaTopicsList");
+  const progressBar = document.getElementById("dsaProgressBar");
+  const progressStats = document.getElementById("dsaProgressStats");
+  const errAlert = document.getElementById("restoreErrorAlert");
+  const okAlert = document.getElementById("restoreSuccessAlert");
+
+  roleSelect.value = selectedRole;
+
+  function saveLocal() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ selected_role: selectedRole, statuses: statuses }));
+    } catch (e) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function updateProgressBar() {
+    const total = topics.length;
+    let confident = 0, inProgress = 0, notStarted = 0;
+    topics.forEach(t => {
+      const st = statuses[t.id] || "not_started";
+      if (st === "confident") confident++;
+      else if (st === "in_progress") inProgress++;
+      else notStarted++;
+    });
+    const pct = total > 0 ? Math.round(((confident + 0.5 * inProgress) / total) * 100) : 0;
+    progressBar.style.width = pct + "%";
+    progressBar.textContent = pct + "%";
+    progressStats.textContent = `${pct}% (${confident} confident, ${inProgress} in progress, ${notStarted} not started)`;
+  }
+
+  function renderTopics() {
+    const onlyPriority = priorityFilter.checked;
+    const filtered = topics.filter(t => !onlyPriority || (t.priority_roles || []).includes(selectedRole));
+
+    listEl.innerHTML = filtered.map(t => {
+      const isPriority = (t.priority_roles || []).includes(selectedRole);
+      const st = statuses[t.id] || "not_started";
+      const cardBorder = isPriority ? "border-primary" : "border-0";
+      const subs = (t.subtopics || []).map(s => `<span class="badge bg-light text-secondary border me-1 mb-1">${escapeHtml(s)}</span>`).join("");
+      return `
+        <div class="col-md-6">
+          <div class="card shadow-sm h-100 ${cardBorder}">
+            <div class="card-body d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                  <h2 class="h6 fw-bold mb-0">${escapeHtml(t.name)}</h2>
+                  ${isPriority ? '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Priority for Role</span>' : ''}
+                </div>
+                <p class="small text-muted mb-2">${escapeHtml(t.description)}</p>
+                <div class="mb-3">${subs}</div>
+              </div>
+              <div class="btn-group btn-group-sm w-100" role="group" aria-label="Status for ${escapeHtml(t.name)}">
+                <button type="button" class="btn ${st === 'not_started' ? 'btn-secondary' : 'btn-outline-secondary'} status-btn" data-id="${escapeHtml(t.id)}" data-status="not_started">Not Started</button>
+                <button type="button" class="btn ${st === 'in_progress' ? 'btn-warning' : 'btn-outline-warning'} status-btn" data-id="${escapeHtml(t.id)}" data-status="in_progress">In Progress</button>
+                <button type="button" class="btn ${st === 'confident' ? 'btn-success' : 'btn-outline-success'} status-btn" data-id="${escapeHtml(t.id)}" data-status="confident">Confident</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    document.querySelectorAll(".status-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        statuses[btn.dataset.id] = btn.dataset.status;
+        saveLocal();
+        renderTopics();
+        updateProgressBar();
+      });
+    });
+
+    updateProgressBar();
+  }
+
+  roleSelect.addEventListener("change", () => {
+    selectedRole = roleSelect.value;
+    saveLocal();
+    renderTopics();
+  });
+
+  priorityFilter.addEventListener("change", renderTopics);
+
+  document.getElementById("btnExportProgress").addEventListener("click", async () => {
+    try {
+      const resp = await fetch("/api/coding-practice/topics/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ statuses: statuses, selected_role: selectedRole })
+      });
+      if (!resp.ok) throw new Error("Export failed");
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "dsa_topic_progress.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      errAlert.textContent = "Unable to export progress file.";
+      errAlert.classList.remove("d-none");
+    }
+  });
+
+  document.getElementById("restoreFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    errAlert.classList.add("d-none");
+    okAlert.classList.add("d-none");
+
+    try {
+      const text = await file.text();
+      const resp = await fetch("/api/coding-practice/topics/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: text
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        // Keep current statuses untouched on error!
+        errAlert.textContent = data.error || "Invalid progress file. Current progress was kept.";
+        errAlert.classList.remove("d-none");
+        return;
+      }
+      statuses = data.statuses || {};
+      if (data.selected_role) {
+        selectedRole = data.selected_role;
+        roleSelect.value = selectedRole;
+      }
+      saveLocal();
+      renderTopics();
+      okAlert.textContent = `Restored ${data.restored_count} topic status(es) successfully.`;
+      okAlert.classList.remove("d-none");
+    } catch (err) {
+      errAlert.textContent = "Could not read or validate the selected file. Current progress was kept.";
+      errAlert.classList.remove("d-none");
+    }
+  });
+
+  renderTopics();
+})();
+</script>
+{% endblock %}
