@@ -876,15 +876,21 @@ Here are solutions to the most common setup and runtime issues:
 
 ## Contributing
 
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, branch naming, commit style, and how to pick issues by level label.
+
+### Templates & Guides
+- **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Bug Report Template:** [.github/ISSUE_TEMPLATE/bug_report.md](.github/ISSUE_TEMPLATE/bug_report.md)
+- **Feature Request Template:** [.github/ISSUE_TEMPLATE/feature_request.md](.github/ISSUE_TEMPLATE/feature_request.md)
+- **Pull Request Template:** [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)
 
 ### Quick Start for Contributors
 
 1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+2. Create a feature branch (`git checkout -b feat/<issue>-short-description`)
+3. Commit your changes using Conventional Commits (`git commit -m 'feat: add amazing feature'`)
+4. Push to your fork (`git push origin feat/<issue>-short-description`)
+5. Open a Pull Request using the [PR template](.github/PULL_REQUEST_TEMPLATE.md)
 
 ---
 
