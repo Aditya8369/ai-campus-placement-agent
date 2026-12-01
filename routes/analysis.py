@@ -1597,6 +1597,22 @@ def dashboard(analysis_id: str) -> str:
             "summary": "Evidence cards could not be loaded."
         }
 
+    # Prepare Skill Category Radar Chart Data
+    try:
+        from utils.skill_radar_service import build_skill_radar_from_analysis
+        skill_radar = build_skill_radar_from_analysis(analysis_record, role_gap_analysis=role_gap_analysis)
+    except Exception as radar_err:
+        logger.warning(f"Error building skill radar data: {radar_err}")
+        skill_radar = {
+            "labels": [],
+            "resume_series": [],
+            "target_role_series": [],
+            "categories": [],
+            "total_matched": 0,
+            "total_missing": 0,
+            "accessible_summary": "Skill category breakdown unavailable.",
+        }
+
     return render_template(
         "dashboard.html",
         drive_reminder=drive_reminder,
@@ -1642,7 +1658,9 @@ def dashboard(analysis_id: str) -> str:
         ats_confidence=ats_confidence,
         ats_confidence_json=json.dumps(ats_confidence),
         resume_evidence=resume_evidence,
-        resume_evidence_json=json.dumps(resume_evidence)
+        resume_evidence_json=json.dumps(resume_evidence),
+        skill_radar=skill_radar,
+        skill_radar_json=json.dumps(skill_radar)
     )
 
 
