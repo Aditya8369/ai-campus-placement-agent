@@ -41,20 +41,23 @@ classifiers = [
 ]
 requires-python = ">=3.9"
 dependencies = [
-    "Flask==3.0.3",
+    "Flask==3.1.3",
     "Flask-WTF>=1.2.1",
     "google-genai>=0.2.0",
     "PyPDF2==3.0.1",
+    "beautifulsoup4>=4.12.0",
     "python-docx>=1.1.0",
-    "python-dotenv==1.0.1",
+    "python-dotenv==1.2.4",
     "reportlab==4.2.2",
     "python-dateutil>=2.8.2",
+    "gunicorn>=21.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
+    "hypothesis>=6.0.0",
     "black>=23.0.0",
     "flake8>=6.0.0",
     "mypy>=1.0.0",
@@ -80,10 +83,17 @@ extend-exclude = '''
   | \.git
   | \.hg
   | \.mypy_cache
+  | \.pytest_cache
   | \.tox
   | \.venv
+  | venv
   | build
   | dist
+  | node_modules
+  | htmlcov
+  | uploads
+  | backups
+  | \.zap
 )/
 '''
 
@@ -95,13 +105,59 @@ include_trailing_comma = true
 force_grid_wrap = 0
 use_parentheses = true
 ensure_newline_before_comments = true
+skip = [
+    ".git",
+    ".venv",
+    "venv",
+    ".mypy_cache",
+    ".pytest_cache",
+    "node_modules",
+    "htmlcov",
+    "uploads",
+    "backups",
+    "build",
+    "dist"
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+exclude = [
+    ".git",
+    ".venv",
+    "venv",
+    ".mypy_cache",
+    ".pytest_cache",
+    "node_modules",
+    "htmlcov",
+    "uploads",
+    "backups",
+    "build",
+    "dist",
+    "__pycache__"
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501", "E402", "F403", "F405"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
+warn_redundant_casts = true
 disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = false
 ignore_missing_imports = true
+follow_imports = "silent"
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -352,23 +352,27 @@ class CodingAssessmentAgent:
         diff = difficulty.strip() if difficulty else "Medium"
         cat = category.strip() if category else "Data Structures & Algorithms"
 
-        prompt = prompts.CODING_PROBLEM_PROMPT_TEMPLATE.format(
+        rendered_prob = prompts.render_prompt(
+            "coding_problem",
             company_name=target_company,
             difficulty=diff,
-            category=cat
+            category=cat,
         )
 
         try:
             logger.info(f"CodingAssessmentAgent: Requesting problem generation for {target_company} ({diff})")
             res = generate_json_response(
-                system_instruction=prompts.CODING_PROBLEM_SYSTEM_INSTRUCTION,
-                prompt=prompt,
+                system_instruction=rendered_prob.system_instruction,
+                prompt=rendered_prob.user_prompt,
                 feature="interview"
             )
 
             # Sanitize and validate generated problem structure
             if isinstance(res, dict) and "title" in res and "description" in res:
-                return self._sanitize_problem_payload(res, target_company, diff, cat)
+                sanitized_prob = self._sanitize_problem_payload(res, target_company, diff, cat)
+                sanitized_prob["prompt_version"] = rendered_prob.version
+                sanitized_prob["prompt_template"] = rendered_prob.name
+                return sanitized_prob
             else:
                 logger.warning("CodingAssessmentAgent: Gemini returned incomplete problem payload; using catalog.")
                 return self.get_fallback_problem(target_company, diff)
@@ -454,23 +458,27 @@ class CodingAssessmentAgent:
         test_cases = problem.get("test_cases", [])
         test_cases_str = json.dumps(test_cases, indent=2)
 
-        prompt = prompts.CODING_EVAL_PROMPT_TEMPLATE.format(
+        rendered_eval = prompts.render_prompt(
+            "coding_eval",
             problem_title=problem_title,
             problem_description=problem_desc,
             constraints=constraints_str,
             test_cases=test_cases_str,
             language=lang_normalized,
-            candidate_code=clean_code
+            candidate_code=clean_code,
         )
 
         try:
             logger.info(f"CodingAssessmentAgent: Evaluating {lang_normalized} solution for '{problem_title}'")
             res = generate_json_response(
-                system_instruction=prompts.CODING_EVAL_SYSTEM_INSTRUCTION,
-                prompt=prompt,
+                system_instruction=rendered_eval.system_instruction,
+                prompt=rendered_eval.user_prompt,
                 feature="interview"
             )
-            return self._sanitize_evaluation_payload(res, problem, lang_normalized, clean_code)
+            evaluated = self._sanitize_evaluation_payload(res, problem, lang_normalized, clean_code)
+            evaluated["prompt_version"] = rendered_eval.version
+            evaluated["prompt_template"] = rendered_eval.name
+            return evaluated
 
         except Exception as e:
             logger.warning(f"CodingAssessmentAgent: AI code evaluation fallback invoked ({str(e)})")

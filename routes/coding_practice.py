@@ -41,42 +41,38 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from utils.database import (
+    get_coding_bookmarks,
+    get_coding_submissions,
+    is_coding_bookmarked,
+    remove_coding_bookmark,
+    save_coding_bookmark,
+    save_coding_submission,
+)
+from utils.bookmark_folders import (
+    create_bookmark_folder,
+    delete_bookmark_folder,
+    get_bookmark_folder_by_id,
+    get_folder_bookmarks,
+    list_student_bookmark_folders,
+    move_bookmark_to_folder,
+    update_bookmark_folder,
+)
+from .common import (
+    _get_current_student_id,
+    _is_student_authorized,
+    coding_assessment_agent,
+    coding_practice_agent,
+    get_analysis,
+)
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -104,7 +100,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -112,7 +107,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +239,7 @@ def api_evaluate_code(analysis_id: str = None):
         }), 500
 
 
+@coding_practice_bp.route("/practice", methods=["GET", "POST"])
 @coding_practice_bp.route("/coding-practice", methods=["GET", "POST"])
 def coding_practice_view():
     """
@@ -683,43 +678,98 @@ def api_reset_spaced_repetition(problem_id):
         return jsonify({"status": "error", "message": str(e)}), 500
 
 
-@coding_practice_bp.route("/api/coding/languages", methods=["GET"])
-def api_get_supported_coding_languages():
-    """Lists supported programming languages and boilerplate (#614)."""
-    from utils.coding_language_service import get_supported_languages
-    return jsonify({
-        "status": "success",
-        "languages": get_supported_languages()
-    }), 200
-
-
-@coding_practice_bp.route("/api/coding/switch-language", methods=["POST"])
-def api_switch_coding_language():
-    """Saves per-language draft code and returns new language boilerplate (#614)."""
-    from utils.coding_language_service import is_language_supported, get_language_config
+@coding_practice_bp.route("/api/coding/performance/compare", methods=["POST"])
+def api_compare_coding_performance():
+    """Compares candidate solution runtime and memory against canonical baselines (#617)."""
+    from utils.coding_performance_service import compare_performance
     data = request.get_json(silent=True) or {}
-    lang_id = data.get("language", "").lower().strip()
     problem_id = data.get("problem_id", "default")
-    code = data.get("code", "")
+    runtime = data.get("runtime_ms")
+    memory = data.get("memory_mb")
 
-    if not is_language_supported(lang_id):
-        return jsonify({
-            "status": "error",
-            "message": f"Unsupported language: '{lang_id}'. Supported languages: Python, JavaScript, Java, C++."
-        }), 400
+    result = compare_performance(problem_id, runtime, memory)
+    return jsonify({"status": "success", "metrics": result}), 200
 
-    cfg = get_language_config(lang_id)
-    drafts = flask_session.get("coding_drafts", {})
-    key = f"{problem_id}_{lang_id}"
-    if code:
-        drafts[key] = code
-        flask_session["coding_drafts"] = drafts
 
+@coding_practice_bp.route("/coding-practice/topics", methods=["GET"])
+def dsa_topics_checklist_view():
+    """Renders the interactive DSA & Algorithm Topic Checklist page."""
+    from utils.dsa_checklist_service import build_checklist_view
+
+    selected_role = request.args.get("role", "sde").strip().lower()
+    saved_statuses = flask_session.get("dsa_topic_statuses") or {}
+    checklist = build_checklist_view(statuses=saved_statuses, selected_role=selected_role)
+    return render_template(
+        "dsa_topics_checklist.html",
+        checklist=checklist,
+        checklist_json=json.dumps(checklist),
+    )
+
+
+@coding_practice_bp.route("/api/coding-practice/topics", methods=["GET"])
+def api_dsa_topics_checklist():
+    """Returns DSA topics, role priorities, and current progress summary."""
+    from utils.dsa_checklist_service import build_checklist_view
+
+    selected_role = request.args.get("role", "sde").strip().lower()
+    saved_statuses = flask_session.get("dsa_topic_statuses") or {}
+    checklist = build_checklist_view(statuses=saved_statuses, selected_role=selected_role)
+    return jsonify({"success": True, **checklist}), 200
+
+
+@coding_practice_bp.route("/api/coding-practice/topics/export", methods=["POST"])
+@csrf.exempt
+def api_export_dsa_topics_progress():
+    """Exports the student's DSA topic statuses as a downloadable JSON file."""
+    from utils.dsa_checklist_service import export_progress_json
+
+    data = request.get_json(silent=True) or {}
+    statuses = data.get("statuses") or flask_session.get("dsa_topic_statuses") or {}
+    selected_role = data.get("selected_role") or "sde"
+
+    payload = export_progress_json(statuses=statuses, selected_role=selected_role)
+    buf = io.BytesIO(json.dumps(payload, indent=2).encode("utf-8"))
+    return send_file(
+        buf,
+        mimetype="application/json",
+        as_attachment=True,
+        download_name="dsa_topic_progress.json",
+    )
+
+
+@coding_practice_bp.route("/api/coding-practice/topics/restore", methods=["POST"])
+@csrf.exempt
+def api_restore_dsa_topics_progress():
+    """Validates and restores DSA topic progress from an uploaded JSON file or payload."""
+    from utils.dsa_checklist_service import validate_and_restore_progress, build_checklist_view
+
+    current_statuses = flask_session.get("dsa_topic_statuses") or {}
+    raw_payload: Any = None
+
+    if "file" in request.files and request.files["file"].filename:
+        raw_payload = request.files["file"].read()
+    elif request.is_json:
+        raw_payload = request.get_json(silent=True)
+    else:
+        raw_payload = request.form.get("payload", "")
+
+    result = validate_and_restore_progress(raw_payload, current_statuses=current_statuses)
+    if not result["success"]:
+        return jsonify(result), 400
+
+    flask_session["dsa_topic_statuses"] = result["statuses"]
+    checklist = build_checklist_view(
+        statuses=result["statuses"],
+        selected_role=result.get("selected_role", "sde"),
+    )
     return jsonify({
-        "status": "success",
-        "language": cfg,
-        "draft_code": drafts.get(key, cfg["default_boilerplate"])
+        "success": True,
+        "restored_count": result["restored_count"],
+        "selected_role": result["selected_role"],
+        "statuses": result["statuses"],
+        "checklist": checklist,
     }), 200
+
 
 
 
