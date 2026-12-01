@@ -967,6 +967,50 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
+def _migration_020_application_reflections(cursor: sqlite3.Cursor) -> None:
+    """Create application_rounds and application_round_reflections tables (#986)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS application_rounds (
+            id TEXT PRIMARY KEY,
+            application_id TEXT NOT NULL,
+            student_id TEXT NOT NULL,
+            round_name TEXT NOT NULL,
+            round_number INTEGER NOT NULL DEFAULT 1,
+            status TEXT NOT NULL DEFAULT 'scheduled',
+            completed_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_app_rounds_app_student ON application_rounds (application_id, student_id, round_number ASC)"
+    )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS application_round_reflections (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            application_id TEXT NOT NULL,
+            round_id TEXT NOT NULL UNIQUE,
+            round_name TEXT NOT NULL DEFAULT '',
+            company_name TEXT NOT NULL DEFAULT '',
+            role_title TEXT NOT NULL DEFAULT '',
+            went_well TEXT NOT NULL DEFAULT '',
+            what_was_hard TEXT NOT NULL DEFAULT '',
+            topics_to_revise_json TEXT NOT NULL DEFAULT '[]',
+            confidence_rating INTEGER NOT NULL DEFAULT 3,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reflections_student_created ON application_round_reflections (student_id, updated_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reflections_app_student ON application_round_reflections (application_id, student_id)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -987,6 +1031,7 @@ MIGRATIONS: List[Migration] = [
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
+    Migration("020_application_reflections", "Create application_rounds and application_round_reflections tables", _migration_020_application_reflections),
 ]
 
 

@@ -32,6 +32,9 @@
         <a href="/timeline" class="btn btn-outline-primary btn-sm rounded-pill px-3">
           <i class="fa-solid fa-timeline me-1"></i> Timeline
         </a>
+        <a href="/reflections" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-lightbulb me-1"></i> Reflections
+        </a>
         <div class="dropdown">
           <button class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-file-export me-1"></i> Export Data
@@ -456,6 +459,10 @@
                   <!-- Follow-up Note Helper (#847) -->
                   <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-1 btn-followup-note me-1" data-app-id="{{ app.id }}" data-company="{{ app.company_name }}" data-role="{{ app.role_title }}" title="Draft Follow-up Note" aria-label="Draft Follow-up Note for {{ app.company_name }}">
                     <i class="fa-solid fa-envelope-open-text"></i>
+                  </button>
+                  <!-- Rounds & Reflections (#986) -->
+                  <button class="btn btn-sm btn-outline-warning rounded-pill px-2 py-1 btn-round-reflections me-1" data-app-id="{{ app.id }}" data-company="{{ app.company_name }}" data-role="{{ app.role_title }}" title="Rounds & Reflections" aria-label="Rounds & Reflections for {{ app.company_name }}">
+                    <i class="fa-solid fa-lightbulb"></i>
                   </button>
                   <!-- Edit Details -->
                   <button class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 btn-edit-app me-1" data-app-id="{{ app.id }}" title="Edit application" aria-label="Edit application for {{ app.company_name }}">
@@ -945,6 +952,83 @@
     </div>
   </div>
 
+  <!-- Rounds & Post-Interview Reflection Modal (#986) -->
+  <div class="modal fade" id="roundReflectionsModal" tabindex="-1" aria-labelledby="roundReflectionsModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg rounded-4">
+        <div class="modal-header border-bottom">
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="roundReflectionsModalTitle">
+              <i class="fa-solid fa-lightbulb text-warning me-2"></i>Rounds &amp; Reflections
+            </h5>
+            <small class="text-muted" id="roundModalSubtitle"></small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-secondary border-0 py-2 px-3 small mb-3">
+            <i class="fa-solid fa-shield-halved me-1"></i>
+            Private to your account. Mark a round complete to log what went well, what was hard, topics to revise, and confidence rating.
+          </div>
+
+          <input type="hidden" id="reflectionAppId" value="">
+          <form id="addRoundForm" class="row g-2 align-items-center mb-3">
+            <div class="col-md-7">
+              <input type="text" class="form-control form-control-sm" id="newRoundNameInput" placeholder="Round name (e.g., Technical Round 1, HR Round)" maxlength="120" required>
+            </div>
+            <div class="col-md-3">
+              <div class="form-check form-check-sm">
+                <input class="form-check-input" type="checkbox" id="newRoundCompletedCheck" checked>
+                <label class="form-check-label small" for="newRoundCompletedCheck">Mark complete</label>
+              </div>
+            </div>
+            <div class="col-md-2 d-grid">
+              <button type="submit" class="btn btn-sm btn-primary rounded-pill">Add Round</button>
+            </div>
+          </form>
+
+          <div id="roundsListContainer" class="mb-3"></div>
+
+          <form id="roundReflectionForm" class="border-top pt-3 d-none">
+            <h6 class="fw-bold mb-2" id="reflectionFormHeading">Round Reflection</h6>
+            <input type="hidden" id="reflectionRoundId" value="">
+            <div class="mb-2">
+              <label for="reflectionWentWell" class="form-label small fw-semibold">What Went Well</label>
+              <textarea class="form-control form-control-sm" id="reflectionWentWell" rows="2" maxlength="2000"></textarea>
+            </div>
+            <div class="mb-2">
+              <label for="reflectionWhatWasHard" class="form-label small fw-semibold">What Was Hard</label>
+              <textarea class="form-control form-control-sm" id="reflectionWhatWasHard" rows="2" maxlength="2000"></textarea>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-8">
+                <label for="reflectionTopics" class="form-label small fw-semibold">Topics to Revise (comma-separated)</label>
+                <input type="text" class="form-control form-control-sm" id="reflectionTopics" placeholder="e.g., Dynamic Programming, SQL Indexing">
+              </div>
+              <div class="col-md-4">
+                <label for="reflectionConfidence" class="form-label small fw-semibold">Confidence (1–5)</label>
+                <select class="form-select form-select-sm" id="reflectionConfidence">
+                  <option value="1">1 - Very Low</option>
+                  <option value="2">2 - Low</option>
+                  <option value="3" selected>3 - Moderate</option>
+                  <option value="4">4 - Good</option>
+                  <option value="5">5 - Very Confident</option>
+                </select>
+              </div>
+            </div>
+            <div class="d-flex justify-content-end gap-2">
+              <button type="submit" class="btn btn-sm btn-success rounded-pill px-3">Save Reflection</button>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer border-top">
+          <a href="/reflections" class="btn btn-outline-primary btn-sm rounded-pill px-3 me-auto">View All Reflections</a>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Raw applications data payload for JavaScript client state -->
   <script id="applicationsDataJson" type="application/json">
     {{ applications|tojson|safe }}
@@ -1002,6 +1086,8 @@
       const editModal = editModalEl ? new bootstrap.Modal(editModalEl) : null;
       const followUpModalEl = document.getElementById("followUpNoteModal");
       const followUpModal = followUpModalEl ? new bootstrap.Modal(followUpModalEl) : null;
+      const roundModalEl = document.getElementById("roundReflectionsModal");
+      const roundModal = roundModalEl ? new bootstrap.Modal(roundModalEl) : null;
       const toastEl = document.getElementById("liveFeedbackToast");
       const toast = toastEl ? new bootstrap.Toast(toastEl, { delay: 3500 }) : null;
 
@@ -1099,6 +1185,9 @@
                   </button>
                   <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-0 btn-followup-note" data-app-id="${app.id}" data-company="${escapeHtml(app.company_name)}" data-role="${escapeHtml(app.role_title)}" title="Draft Follow-up Note" aria-label="Draft Follow-up Note">
                     <i class="fa-solid fa-envelope-open-text small"></i>
+                  </button>
+                  <button class="btn btn-sm btn-outline-warning rounded-pill px-2 py-0 btn-round-reflections" data-app-id="${app.id}" data-company="${escapeHtml(app.company_name)}" data-role="${escapeHtml(app.role_title)}" title="Rounds & Reflections" aria-label="Rounds & Reflections">
+                    <i class="fa-solid fa-lightbulb small"></i>
                   </button>
                 </div>
                 <button class="btn btn-sm btn-outline-danger rounded-circle p-0 px-1 btn-delete-app" data-app-id="${app.id}" title="Delete" aria-label="Delete">
@@ -1303,6 +1392,16 @@
             const company = btn.getAttribute("data-company") || "";
             const role = btn.getAttribute("data-role") || "";
             openFollowUpModal(appId, company, role);
+          };
+        });
+
+        // Rounds & Reflections opener (#986)
+        document.querySelectorAll(".btn-round-reflections").forEach(btn => {
+          btn.onclick = () => {
+            const appId = btn.getAttribute("data-app-id");
+            const company = btn.getAttribute("data-company") || "";
+            const role = btn.getAttribute("data-role") || "";
+            openRoundReflectionsModal(appId, company, role);
           };
         });
       }
@@ -1575,6 +1674,154 @@
         if (savedMode === "kanban") {
           setViewMode("kanban");
         }
+      }
+
+      // Open Rounds & Reflections Modal (#986)
+      async function openRoundReflectionsModal(appId, companyName, roleTitle) {
+        document.getElementById("reflectionAppId").value = appId || "";
+        const subEl = document.getElementById("roundModalSubtitle");
+        if (subEl) subEl.textContent = `${companyName} — ${roleTitle}`;
+        document.getElementById("roundReflectionForm")?.classList.add("d-none");
+        await loadRoundsForApp(appId);
+        if (roundModal) roundModal.show();
+      }
+
+      async function loadRoundsForApp(appId) {
+        const container = document.getElementById("roundsListContainer");
+        if (!container) return;
+        container.textContent = "Loading rounds...";
+        try {
+          const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds`);
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            container.textContent = data.error || "Unable to load rounds.";
+            return;
+          }
+          const rounds = data.rounds || [];
+          if (!rounds.length) {
+            container.innerHTML = `<div class="p-3 rounded bg-light small text-muted text-center">No rounds added yet. Add a round above and mark it complete to write a reflection.</div>`;
+            return;
+          }
+          container.innerHTML = "";
+          rounds.forEach(rnd => {
+            const card = document.createElement("div");
+            card.className = "border rounded-3 p-2 mb-2 bg-white d-flex flex-wrap justify-content-between align-items-center gap-2";
+
+            const left = document.createElement("div");
+            const title = document.createElement("span");
+            title.className = "fw-semibold small text-dark me-2";
+            title.textContent = `${rnd.round_number}. ${rnd.round_name}`;
+            const badge = document.createElement("span");
+            badge.className = rnd.is_completed
+              ? "badge bg-success-subtle text-success rounded-pill"
+              : "badge bg-secondary-subtle text-secondary rounded-pill";
+            badge.textContent = rnd.is_completed ? "Completed" : "Scheduled";
+            left.appendChild(title);
+            left.appendChild(badge);
+            if (rnd.reflection) {
+              const conf = document.createElement("span");
+              conf.className = "badge bg-primary-subtle text-primary rounded-pill ms-1";
+              conf.textContent = `Confidence ${rnd.reflection.confidence_rating}/5`;
+              left.appendChild(conf);
+            }
+
+            const right = document.createElement("div");
+            right.className = "d-flex gap-1";
+            if (!rnd.is_completed) {
+              const completeBtn = document.createElement("button");
+              completeBtn.type = "button";
+              completeBtn.className = "btn btn-sm btn-outline-success rounded-pill";
+              completeBtn.textContent = "Mark Complete";
+              completeBtn.onclick = async () => {
+                const r = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds/${encodeURIComponent(rnd.id)}/complete`, { method: "POST" });
+                if (r.ok) {
+                  await loadRoundsForApp(appId);
+                  openReflectionEditor(rnd);
+                }
+              };
+              right.appendChild(completeBtn);
+            } else {
+              const refBtn = document.createElement("button");
+              refBtn.type = "button";
+              refBtn.className = "btn btn-sm btn-outline-primary rounded-pill";
+              refBtn.textContent = rnd.reflection ? "Edit Reflection" : "Add Reflection";
+              refBtn.onclick = () => openReflectionEditor(rnd);
+              right.appendChild(refBtn);
+            }
+
+            card.appendChild(left);
+            card.appendChild(right);
+            container.appendChild(card);
+          });
+        } catch (err) {
+          container.textContent = "Network error loading rounds.";
+        }
+      }
+
+      function openReflectionEditor(rnd) {
+        const form = document.getElementById("roundReflectionForm");
+        if (!form) return;
+        form.classList.remove("d-none");
+        document.getElementById("reflectionRoundId").value = rnd.id;
+        document.getElementById("reflectionFormHeading").textContent = `Reflection for ${rnd.round_name}`;
+        const ref = rnd.reflection || {};
+        document.getElementById("reflectionWentWell").value = ref.went_well || "";
+        document.getElementById("reflectionWhatWasHard").value = ref.what_was_hard || "";
+        document.getElementById("reflectionTopics").value = Array.isArray(ref.topics_to_revise) ? ref.topics_to_revise.join(", ") : "";
+        document.getElementById("reflectionConfidence").value = String(ref.confidence_rating || 3);
+      }
+
+      const addRoundForm = document.getElementById("addRoundForm");
+      if (addRoundForm) {
+        addRoundForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const appId = document.getElementById("reflectionAppId").value;
+          const roundName = document.getElementById("newRoundNameInput").value.trim();
+          const completed = document.getElementById("newRoundCompletedCheck").checked;
+          if (!appId || !roundName) return;
+          const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ round_name: roundName, completed })
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            document.getElementById("newRoundNameInput").value = "";
+            await loadRoundsForApp(appId);
+            if (data.round && data.round.is_completed) {
+              openReflectionEditor(data.round);
+            }
+          } else {
+            showFeedback(data.error || "Could not add round.", false);
+          }
+        });
+      }
+
+      const roundReflectionForm = document.getElementById("roundReflectionForm");
+      if (roundReflectionForm) {
+        roundReflectionForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const appId = document.getElementById("reflectionAppId").value;
+          const roundId = document.getElementById("reflectionRoundId").value;
+          const payload = {
+            went_well: document.getElementById("reflectionWentWell").value.trim(),
+            what_was_hard: document.getElementById("reflectionWhatWasHard").value.trim(),
+            topics_to_revise: document.getElementById("reflectionTopics").value.trim(),
+            confidence_rating: parseInt(document.getElementById("reflectionConfidence").value, 10) || 3
+          };
+          const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds/${encodeURIComponent(roundId)}/reflection`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            showFeedback("Round reflection saved privately.");
+            await loadRoundsForApp(appId);
+          } else {
+            showFeedback(data.error || "Could not save reflection.", false);
+          }
+        });
       }
 
       // Initialize
