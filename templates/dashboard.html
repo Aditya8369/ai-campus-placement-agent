@@ -1442,6 +1442,64 @@
       </div>
     </div>
 
+    {% if result.github_evidence %}
+    <!-- GitHub Repository Evidence & Draft Resume Bullets -->
+    <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="githubEvidenceCard">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom gap-2">
+        <div>
+          <h5 class="fw-bold mb-1 text-dark">
+            <i class="fa-brands fa-github me-2"></i>GitHub Portfolio Evidence
+          </h5>
+          <p class="text-muted small mb-0">{{ result.github_evidence.message }}</p>
+        </div>
+        {% if result.github_evidence.recent_activity and result.github_evidence.recent_activity.latest_push %}
+        <span class="badge bg-light text-secondary border rounded-pill px-3 py-1">
+          Active repos (90d): {{ result.github_evidence.recent_activity.active_repos_90d }} &bull; Latest push: {{ result.github_evidence.recent_activity.latest_push }}
+        </span>
+        {% endif %}
+      </div>
+
+      {% if result.github_evidence.languages or result.github_evidence.topics %}
+      <div class="mb-3 d-flex flex-wrap gap-1">
+        {% for lang in result.github_evidence.languages %}
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">{{ lang }}</span>
+        {% endfor %}
+        {% for topic in result.github_evidence.topics %}
+        <span class="badge bg-secondary-subtle text-secondary border rounded-pill">#{{ topic }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if result.github_evidence.featured_repositories %}
+      <h6 class="fw-semibold small text-uppercase text-secondary mb-2">Top 3 Repositories to Feature</h6>
+      <div class="row g-3 mb-3">
+        {% for repo in result.github_evidence.featured_repositories %}
+        <div class="col-md-4">
+          <div class="border rounded-3 p-3 h-100 bg-white">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="text-primary">{{ repo.name }}</strong>
+              <span class="badge bg-light text-dark border">{{ repo.language }}</span>
+            </div>
+            <p class="small mb-0 text-dark"><strong>Draft Bullet:</strong> {{ repo.draft_bullet }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if result.github_evidence.flagged_repositories %}
+      <div class="alert alert-warning small mb-0">
+        <strong>Repositories needing polish:</strong>
+        <ul class="mb-0 mt-1">
+          {% for f in result.github_evidence.flagged_repositories %}
+          <li><code>{{ f.name }}</code>: {{ f.issues | join(', ') }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <!-- Online Aptitude Screening Readiness Card (#426) -->
     <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="aptitudeReadinessCard">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom gap-2">

@@ -360,6 +360,17 @@ def analyze():
             analysis_payload["extracted_resume_text"] = extracted_resume_text
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
+            github_username = (request.form.get("github_username") or "").strip()
+            if github_username:
+                try:
+                    from utils.github_resume_service import analyze_github_for_resume
+                    analysis_payload["github_evidence"] = analyze_github_for_resume(github_username)
+                except Exception:
+                    analysis_payload["github_evidence"] = {
+                        "success": False,
+                        "status": "error",
+                        "message": "Could not inspect public GitHub repositories right now.",
+                    }
 
         save_analysis(
             analysis_id=file_uuid,
@@ -1068,6 +1079,18 @@ def api_confirm_resume_analysis():
                 cleanup_temporary_upload(file_uuid=file_uuid)
             except Exception:
                 pass
+
+
+@analysis_bp.route("/api/resume/github-evidence", methods=["POST"])
+@csrf.exempt
+def api_resume_github_evidence():
+    """Fetches public GitHub repo suggestions & draft resume bullets without storing tokens or personal data."""
+    from utils.github_resume_service import analyze_github_for_resume
+
+    data = request.get_json(silent=True) or request.form
+    username = (data.get("github_username") or "").strip()
+    result = analyze_github_for_resume(username)
+    return jsonify(result), 200
 
 
 @analysis_bp.route("/dashboard/<analysis_id>")
