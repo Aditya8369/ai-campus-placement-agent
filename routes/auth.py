@@ -323,7 +323,11 @@ def login():
 
         user = get_user_by_email(email)
 
-        if not user or not check_password_hash(user["password_hash"], password):
+        if user and not user.get("password_hash"):
+            flash("This account uses Google Sign-In. Click 'Continue with Google' or reset your password.", "info")
+            return render_template("login.html")
+
+        if not user or not user.get("password_hash") or not check_password_hash(user["password_hash"], password):
             is_now_locked, failure_count = lockout_service.record_failed_attempt(email, client_ip)
             record_failed_attempt(request.remote_addr, email)
             if is_now_locked:
@@ -410,35 +414,98 @@ def login():
     return render_template("login.html")
 
 
-def _client_ip_for_2fa() -> str:
-    """Resolve requester IP safely for 2FA throttling and anonymized security logs."""
-    return (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or request.headers.get("X-Real-IP", "").strip()
-        or request.remote_addr
-        or "127.0.0.1"
+@auth_bp.route("/auth/google", methods=["GET"])
+def google_oauth_start():
+    """Initiate optional Google OAuth login using minimal `openid email profile` scopes (#994)."""
+    from utils.google_oauth_service import (
+        build_google_authorize_url,
+        get_configured_redirect_uri,
+        is_google_oauth_configured,
     )
 
+    if not is_google_oauth_configured():
+        flash("Google Sign-In is not configured on this deployment.", "warning")
+        return redirect(url_for("login"))
 
-def _log_2fa_security_event(user_id: str, description: str, status: str = "Success") -> None:
-    """Record 2FA lifecycle events to security activity log cleanly (#993)."""
+    state = secrets.token_urlsafe(24)
+    flask_session["google_oauth_state"] = state
+    next_page = (request.args.get("next") or "").strip()
+    if next_page and next_page.startswith("/") and not next_page.startswith("//"):
+        flask_session["google_oauth_next"] = next_page
+    else:
+        flask_session.pop("google_oauth_next", None)
+
+    callback_url = get_configured_redirect_uri(
+        url_for("google_oauth_callback", _external=True)
+    )
+    return redirect(build_google_authorize_url(redirect_uri=callback_url, state=state))
+
+
+@auth_bp.route("/auth/google/callback", methods=["GET"])
+def google_oauth_callback():
+    """
+    Handle Google OAuth callback, verify state, validate domain and verified email,
+    create or safely link account without storing any Google tokens (#994).
+    """
+    import hmac
+    from utils.google_oauth_service import (
+        exchange_code_for_userinfo,
+        find_or_provision_google_user,
+        get_configured_redirect_uri,
+        is_google_oauth_configured,
+    )
+
+    if not is_google_oauth_configured():
+        flash("Google Sign-In is not configured on this deployment.", "warning")
+        return redirect(url_for("login"))
+
+    oauth_error = (request.args.get("error") or "").strip()
+    if oauth_error:
+        flash("Google Sign-In was cancelled or denied.", "warning")
+        return redirect(url_for("login"))
+
+    expected_state = str(flask_session.pop("google_oauth_state", "") or "")
+    provided_state = str(request.args.get("state") or "")
+    if not expected_state or not provided_state or not hmac.compare_digest(
+        expected_state, provided_state
+    ):
+        flash("Invalid OAuth state parameter. Please try signing in again.", "error")
+        return redirect(url_for("login")), 400
+
+    code = (request.args.get("code") or "").strip()
+    if not code:
+        flash("Missing authorization code from Google.", "error")
+        return redirect(url_for("login")), 400
+
+    callback_url = get_configured_redirect_uri(
+        url_for("google_oauth_callback", _external=True)
+    )
     try:
-        from utils.security_activity_service import record_security_event
-
-        record_security_event(
-            user_id=user_id,
-            event_type="TWO_FACTOR_CHANGE",
-            description=description,
-            ip_address=_client_ip_for_2fa(),
-            user_agent=request.headers.get("User-Agent"),
-            status=status,
-        )
+        userinfo = exchange_code_for_userinfo(code=code, redirect_uri=callback_url)
     except Exception as exc:
-        logger.warning("Failed to write 2FA security activity event: %s", exc)
+        logger.warning("Google OAuth token/userinfo exchange failed: %s", exc)
+        flash("Could not complete Google Sign-In. Please try again or use your password.", "error")
+        return redirect(url_for("login"))
 
+    user, status_code, error_msg = find_or_provision_google_user(userinfo)
+    if user is None:
+        flash(error_msg or "Google Sign-In rejected.", "error")
+        if status_code == "blocked_domain":
+            return redirect(url_for("login")), 403
+        return redirect(url_for("login"))
 
-def _finalize_2fa_login_session(user: Dict[str, Any]) -> None:
-    """Establish authenticated Flask + tracked DB session after passing 2FA challenge."""
+    # Honor Two-Factor Authentication when enabled on linked accounts
+    if bool(user.get("two_factor_enabled", 0)):
+        next_page = flask_session.pop("google_oauth_next", None)
+        flask_session.clear()
+        flask_session["2fa_pending_user_id"] = user["id"]
+        flask_session["2fa_pending_email"] = user["email"]
+        flask_session["2fa_pending_time"] = time.time()
+        if next_page:
+            flask_session["2fa_pending_next"] = next_page
+        return redirect(url_for("verify_two_factor"))
+
+    next_page = flask_session.pop("google_oauth_next", None)
     flask_session.clear()
     now = time.time()
     flask_session["user_id"] = user["id"]
@@ -452,11 +519,17 @@ def _finalize_2fa_login_session(user: Dict[str, Any]) -> None:
     flask_session["auth_session_id"] = auth_session["id"]
     flask_session["auth_session_token"] = auth_session["token"]
     flask_session.permanent = True
+
     try:
         from utils.account_retention_service import cancel_account_deletion_on_login
         cancel_account_deletion_on_login(user["id"])
     except Exception:
         pass
+
+    flash("Signed in with Google successfully.", "success")
+    if next_page and next_page.startswith("/") and not next_page.startswith("//"):
+        return redirect(next_page)
+    return redirect(url_for("index"))
 
 
 @auth_bp.route("/login/2fa", methods=["GET", "POST"])
