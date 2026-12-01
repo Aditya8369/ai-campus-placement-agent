@@ -32,13 +32,19 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 from app import app
 from utils.database import init_db, save_analysis
 from utils.format_checker import (
+    build_format_summary,
     check_embedded_images,
+    check_headers_and_footers,
     check_multi_column_layout,
+    check_non_standard_headings,
     check_page_count,
     check_pdf_format_compatibility,
     check_resume_format_compatibility,
     check_tables_and_grids,
+    check_text_inside_images,
     check_text_legibility,
+    check_unusual_bullets,
+    detect_all_formatting_problems,
     get_or_compute_format_compatibility,
 )
 
@@ -456,3 +462,245 @@ def test_demo_mode_includes_format_compatibility(client):
     assert 'id="formatCompatibilityCard"' in html
     assert "Format Compatibility Check" in html
     assert "ATS-Friendly Layout" in html
+
+
+# ==============================================================================
+# TESTS FOR ATS FORMATTING PROBLEMS AUDIT (LOCATIONS, FIXES, SUMMARY)
+# ==============================================================================
+
+def test_headers_and_footers_detection_with_location_and_fix():
+    """Detects text placed in top header margin or footer margin, reporting where found and how to fix."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    # Draw text in top header margin (y > 760 on 792pt letter)
+    c.setFont("Helvetica", 9)
+    c.drawString(54, 775, "Alex Chen | Phone: 555-0199 | alex@example.com | LinkedIn: /in/alex")
+    # Draw main body content
+    c.setFont("Helvetica", 10)
+    c.drawString(54, 700, "PROFESSIONAL SUMMARY")
+    c.drawString(54, 680, "Software Engineer with experience in Python and distributed systems.")
+    # Draw footer margin (y < 35 on 792pt letter)
+    c.drawString(54, 25, "Confidential Resume - Page 1 of 1")
+    c.save()
+    buf.seek(0)
+
+    result = check_pdf_format_compatibility(buf.getvalue())
+    hf_problems = [p for p in result["problems"] if p["category"] == "headers_footers"]
+    assert len(hf_problems) >= 1
+
+    header_prob = next((p for p in hf_problems if "header" in p["name"].lower()), None)
+    assert header_prob is not None
+    assert "Page 1" in header_prob["where_found"]
+    assert "header" in header_prob["where_found"].lower()
+    assert "main document body" in header_prob["how_to_fix"].lower() or "body" in header_prob["how_to_fix"].lower()
+
+
+def test_non_standard_section_headings_detection_with_location_and_fix():
+    """Detects non-standard/creative headings ('Arsenal', 'Where I've Been') and suggests canonical ATS headings."""
+    resume_text = (
+        "Alex Chen\n"
+        "alex.chen@example.com\n\n"
+        "WHO I AM\n"
+        "Passionate full-stack developer with 3 years building cloud microservices.\n\n"
+        "ARSENAL\n"
+        "Python, React, TypeScript, Docker, Kubernetes, PostgreSQL, Redis, AWS\n\n"
+        "WHERE I'VE BEEN\n"
+        "Senior Backend Engineer at TechCorp leading payment processing services.\n\n"
+        "STUFF I BUILT\n"
+        "Built distributed task queue processing 5000 jobs per minute.\n\n"
+        "EDUCATION\n"
+        "B.S. in Computer Science, UC Berkeley, 2024\n"
+    )
+
+    result = check_resume_format_compatibility(resume_text)
+    heading_problems = [p for p in result["problems"] if p["category"] == "non_standard_headings"]
+
+    assert len(heading_problems) >= 3
+    found_headings = {p["heading"].lower(): p for p in heading_problems if "heading" in p}
+
+    assert "arsenal" in found_headings
+    arsenal_prob = found_headings["arsenal"]
+    assert "Line" in arsenal_prob["where_found"]
+    assert "Technical Skills" in arsenal_prob["how_to_fix"]
+
+    assert "where i've been" in found_headings
+    wib_prob = found_headings["where i've been"]
+    assert "Work Experience" in wib_prob["how_to_fix"]
+
+    assert "stuff i built" in found_headings
+    sib_prob = found_headings["stuff i built"]
+    assert "Projects" in sib_prob["how_to_fix"]
+
+
+def test_unusual_bullets_detection_with_location_and_fix():
+    """Detects unusual/decorative bullet symbols (➔, ★, ✓) and recommends standard bullets."""
+    resume_text = (
+        "Alex Chen\n"
+        "alex.chen@example.com\n\n"
+        "PROFESSIONAL EXPERIENCE\n"
+        "Software Engineer - CloudCorp (2023 - Present)\n"
+        "➔ Engineered microservices reducing latency by 45%\n"
+        "★ Led cross-functional team across 4 release cycles\n"
+        "✓ Automated test pipeline with 98% coverage\n"
+        "• Maintained clean containerized infrastructure\n"
+    )
+
+    result = check_resume_format_compatibility(resume_text)
+    bullet_problems = [p for p in result["problems"] if p["category"] == "unusual_bullets"]
+
+    assert len(bullet_problems) >= 3
+    symbols = [p["symbol"] for p in bullet_problems]
+    assert "➔" in symbols
+    assert "★" in symbols
+    assert "✓" in symbols
+
+    for p in bullet_problems:
+        assert "Line" in p["where_found"]
+        assert "bullet" in p["how_to_fix"].lower() or "round" in p["how_to_fix"].lower() or "hyphen" in p["how_to_fix"].lower()
+
+
+def test_text_inside_images_scanned_pdf_fails():
+    """A scanned resume (image present with low text count) triggers severity 'fail' and fail summary."""
+    # Create an image-heavy PDF with very few words (< 30)
+    img_buf = io.BytesIO()
+    img = Image.new("RGB", (200, 200), color=(100, 150, 220))
+    img.save(img_buf, format="PNG")
+    img_buf.seek(0)
+    reader = ImageReader(img_buf)
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    c.drawImage(reader, 50, 300, width=500, height=450)
+    c.drawString(54, 250, "Scanned Document")  # only 2 words extracted
+    c.save()
+    buf.seek(0)
+
+    result = check_pdf_format_compatibility(buf.getvalue())
+    assert result["summary"]["status"] == "fail"
+    assert result["overall_status"] == "fail"
+    assert "FAIL" in result["summary"]["badge"]
+    assert result["summary"]["counts"]["fail"] >= 1
+
+    img_problems = [p for p in result["problems"] if p["category"] == "text_inside_images"]
+    assert len(img_problems) >= 1
+    assert any(p["severity"] == "fail" for p in img_problems)
+    fail_prob = next(p for p in img_problems if p["severity"] == "fail")
+    assert "Page 1" in fail_prob["where_found"]
+    assert "Microsoft Word" in fail_prob["how_to_fix"] or "Google Docs" in fail_prob["how_to_fix"]
+
+
+def test_format_summary_pass_warning_and_fail_calculations():
+    """build_format_summary correctly calculates summary status, badges, and counts."""
+    # 1. Clean list -> pass
+    sum_pass = build_format_summary([])
+    assert sum_pass["status"] == "pass"
+    assert "PASS" in sum_pass["badge"]
+    assert sum_pass["counts"]["total_problems"] == 0
+    assert sum_pass["has_issues"] is False
+
+    # 2. Warning items -> warning
+    warn_prob = [{
+        "id": "tables",
+        "category": "tables",
+        "name": "Tables & Grids",
+        "severity": "warning",
+        "problem": "Table detected.",
+        "where_found": "Page 1",
+        "how_to_fix": "Use bullet points.",
+    }]
+    sum_warn = build_format_summary(warn_prob)
+    assert sum_warn["status"] == "warning"
+    assert "WARNING" in sum_warn["badge"]
+    assert sum_warn["counts"]["warning"] == 1
+    assert sum_warn["has_issues"] is True
+
+    # 3. Fail item -> fail
+    fail_prob = [{
+        "id": "text_inside_images",
+        "category": "text_inside_images",
+        "name": "Scanned Document",
+        "severity": "fail",
+        "problem": "Scanned page.",
+        "where_found": "Page 1",
+        "how_to_fix": "Export selectable text.",
+    }]
+    sum_fail = build_format_summary(fail_prob)
+    assert sum_fail["status"] == "fail"
+    assert "FAIL" in sum_fail["badge"]
+    assert sum_fail["counts"]["fail"] == 1
+
+
+def test_dashboard_renders_format_summary_banner_and_problems_breakdown(client):
+    """Dashboard HTML renders top Pass/Warning/Fail summary banner and problem cards with locations & fixes."""
+    analysis_id = str(uuid.uuid4())
+    save_analysis(
+        analysis_id=analysis_id,
+        resume_filename="format_test_resume.pdf",
+        company_name="Google",
+        job_description="Software Engineer",
+        results_dict={
+            "resume_analysis": {"ats_score": 75},
+            "format_compatibility": {
+                "overall_status": "warn",
+                "passed_count": 3,
+                "warn_count": 2,
+                "total_checks": 5,
+                "score_percentage": 60,
+                "summary": {
+                    "status": "warning",
+                    "badge": "WARNING - Formatting Issues Detected",
+                    "message": "Found 2 formatting issues that risk ATS parsing errors.",
+                    "counts": {"total_problems": 2, "fail": 0, "warning": 2, "pass": 4},
+                    "has_issues": True,
+                },
+                "problems": [
+                    {
+                        "id": "non_standard_headings",
+                        "category": "non_standard_headings",
+                        "name": "Non-Standard Section Heading",
+                        "severity": "warning",
+                        "problem": "Non-standard section heading 'Arsenal' detected.",
+                        "where_found": "Line 14, heading 'Arsenal'",
+                        "how_to_fix": "Rename 'Arsenal' to standard ATS heading 'Technical Skills'.",
+                    },
+                    {
+                        "id": "unusual_bullets",
+                        "category": "unusual_bullets",
+                        "name": "Unusual Bullet Character",
+                        "severity": "warning",
+                        "problem": "Unusual bullet character '➔' detected.",
+                        "where_found": "Line 22: glyph '➔'",
+                        "how_to_fix": "Replace decorative bullet '➔' with a standard round bullet (•) or hyphen (-).",
+                    },
+                ],
+                "checks": [
+                    {
+                        "id": "page_count",
+                        "name": "Page Count",
+                        "status": "pass",
+                        "explanation": "1 page detected.",
+                        "fix": "Keep within 1-2 pages.",
+                        "value": 1,
+                    },
+                ],
+            },
+        },
+        student_id="test_user_format_check",
+    )
+
+    resp = client.get(f"/dashboard/{analysis_id}")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+
+    assert 'id="formatCompatibilityCard"' in html
+    assert 'id="formatCompatibilitySummaryBanner"' in html
+    assert 'id="formatSummaryBadge"' in html
+    assert "WARNING" in html
+    assert 'id="formatProblemsListSection"' in html
+    assert "Detected Formatting Problems" in html
+    assert "Where it was found:" in html
+    assert "Line 14, heading 'Arsenal'" in html
+    assert "How to fix:" in html
+    assert "Rename 'Arsenal' to standard ATS heading 'Technical Skills'." in html
+    assert "Line 22: glyph '➔'" in html
+

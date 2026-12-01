@@ -1,0 +1,391 @@
+{% extends "base.html" %}
+
+{% block title %}Mentor-Safe Resume Anonymizer – AI Campus Placement{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h3 fw-bold text-primary mb-1">
+        <i class="fa-solid fa-user-shield me-2"></i>Mentor-Safe Resume Anonymizer
+      </h1>
+      <p class="text-muted mb-0">
+        Remove your name, email, phone, address, and profile links before sharing your resume with seniors or mentors for feedback.
+      </p>
+    </div>
+    {% if analysis_id %}
+    <a href="/dashboard/{{ analysis_id }}" class="btn btn-outline-secondary btn-sm">
+      <i class="fa-solid fa-arrow-left me-1"></i>Back to Dashboard
+    </a>
+    {% endif %}
+  </div>
+
+  <!-- Step 1: Input Resume -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white fw-semibold">
+      <i class="fa-solid fa-file-import me-2 text-primary"></i>1. Load or Paste Resume
+    </div>
+    <div class="card-body">
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label for="mentorFileInput" class="form-label fw-semibold small">Upload Resume File (PDF, DOCX, TXT, MD)</label>
+          <input type="file" id="mentorFileInput" class="form-control form-control-sm" accept=".pdf,.docx,.txt,.md">
+        </div>
+        <div class="col-md-6">
+          <label for="knownNameInput" class="form-label fw-semibold small">Your Name (optional hint to ensure full detection)</label>
+          <input type="text" id="knownNameInput" class="form-control form-control-sm" value="{{ known_name or '' }}" placeholder="e.g. Aarav Sharma">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="rawResumeInput" class="form-label fw-semibold small">Resume Text</label>
+        <textarea id="rawResumeInput" class="form-control font-monospace" rows="8" placeholder="Paste your resume text here...">{{ initial_text or '' }}</textarea>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="button" id="btnDetectDetails" class="btn btn-primary">
+          <i class="fa-solid fa-magnifying-glass me-1"></i>Detect Personal Details
+        </button>
+        <button type="button" id="btnLoadSample" class="btn btn-outline-secondary btn-sm">
+          Load Sample Resume
+        </button>
+        <span id="detectStatus" class="small text-muted ms-2"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Review Screen & Export -->
+  <div id="reviewSection" class="d-none">
+    <!-- Mandatory Warning Visible Before Export -->
+    <div id="mentorWarningAlert" class="alert alert-warning d-flex align-items-start shadow-sm mb-4" role="alert">
+      <i class="fa-solid fa-triangle-exclamation fs-4 me-3 mt-1 text-warning"></i>
+      <div>
+        <h2 class="h6 fw-bold mb-1">Please Review Carefully Before Sharing or Exporting</h2>
+        <p class="mb-0 small" id="mentorWarningText">{{ mentor_warning }}</p>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Replacements List -->
+      <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">
+              <i class="fa-solid fa-list-check me-2 text-primary"></i>2. Review &amp; Edit Replacements
+            </span>
+            <span id="replacementCountBadge" class="badge bg-primary rounded-pill">0 detected</span>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+              <table class="table table-sm align-middle mb-0" id="replacementsTable">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width: 36px;">Use</th>
+                    <th>Type</th>
+                    <th>Detected Value</th>
+                    <th>Placeholder</th>
+                  </tr>
+                </thead>
+                <tbody id="replacementsTableBody">
+                  <tr>
+                    <td colspan="4" class="text-center text-muted py-3">No personal details detected yet.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Add Custom Replacement -->
+            <hr class="my-3">
+            <h3 class="h6 fw-semibold mb-2">Add Missed Detail Manually</h3>
+            <div class="row g-2 align-items-center">
+              <div class="col-5">
+                <input type="text" id="customOriginalInput" class="form-control form-control-sm" placeholder="Text to hide (e.g. nickname)">
+              </div>
+              <div class="col-4">
+                <input type="text" id="customPlaceholderInput" class="form-control form-control-sm" value="[REDACTED]" placeholder="Placeholder">
+              </div>
+              <div class="col-3 d-grid">
+                <button type="button" id="btnAddCustomReplacement" class="btn btn-outline-primary btn-sm">
+                  <i class="fa-solid fa-plus me-1"></i>Add
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Anonymized Copy Preview & Export -->
+      <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-header bg-white fw-semibold">
+            <i class="fa-solid fa-eye me-2 text-primary"></i>3. Anonymized Copy &amp; Export
+          </div>
+          <div class="card-body d-flex flex-column">
+            <label for="anonymizedPreview" class="form-label small text-muted">
+              You can also edit this text directly before exporting:
+            </label>
+            <textarea id="anonymizedPreview" class="form-control font-monospace mb-3 flex-grow-1" rows="13"></textarea>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" id="btnExportTxt" class="btn btn-success">
+                <i class="fa-solid fa-file-lines me-1"></i>Export as Text (.txt)
+              </button>
+              <button type="button" id="btnExportMd" class="btn btn-primary">
+                <i class="fa-brands fa-markdown me-1"></i>Export as Markdown (.md)
+              </button>
+              <button type="button" id="btnCopyAnonymized" class="btn btn-outline-secondary">
+                <i class="fa-regular fa-copy me-1"></i>Copy Text
+              </button>
+            </div>
+            <span id="exportStatus" class="small text-success mt-2"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  let currentReplacements = [];
+  let currentRawText = "";
+
+  const rawInput = document.getElementById("rawResumeInput");
+  const knownNameInput = document.getElementById("knownNameInput");
+  const fileInput = document.getElementById("mentorFileInput");
+  const detectBtn = document.getElementById("btnDetectDetails");
+  const loadSampleBtn = document.getElementById("btnLoadSample");
+  const detectStatus = document.getElementById("detectStatus");
+  const reviewSection = document.getElementById("reviewSection");
+  const tableBody = document.getElementById("replacementsTableBody");
+  const countBadge = document.getElementById("replacementCountBadge");
+  const previewBox = document.getElementById("anonymizedPreview");
+  const exportStatus = document.getElementById("exportStatus");
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function categoryBadgeClass(cat) {
+    switch (cat) {
+      case "name": return "bg-primary";
+      case "email": return "bg-info text-dark";
+      case "phone": return "bg-warning text-dark";
+      case "address": return "bg-secondary";
+      case "profile_link": return "bg-dark";
+      default: return "bg-success";
+    }
+  }
+
+  function renderReplacementsTable() {
+    const activeCount = currentReplacements.filter(r => r.enabled).length;
+    countBadge.textContent = `${activeCount} / ${currentReplacements.length} active`;
+
+    if (!currentReplacements.length) {
+      tableBody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-3">No personal details detected automatically. You can add custom replacements below.</td></tr>`;
+      return;
+    }
+
+    tableBody.innerHTML = currentReplacements.map((item, idx) => `
+      <tr>
+        <td>
+          <input type="checkbox" class="form-check-input rep-toggle" data-idx="${idx}" ${item.enabled ? "checked" : ""} aria-label="Toggle replacement for ${escapeHtml(item.original)}">
+        </td>
+        <td>
+          <span class="badge ${categoryBadgeClass(item.category)}">${escapeHtml(item.label || item.category)}</span>
+          <div class="text-muted" style="font-size: 0.72rem;">Line ${item.line_number || 1}</div>
+        </td>
+        <td><code class="text-break">${escapeHtml(item.original)}</code></td>
+        <td>
+          <input type="text" class="form-control form-control-sm rep-placeholder" data-idx="${idx}" value="${escapeHtml(item.placeholder)}" aria-label="Placeholder for ${escapeHtml(item.original)}">
+        </td>
+      </tr>
+    `).join("");
+
+    document.querySelectorAll(".rep-toggle").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const idx = parseInt(cb.dataset.idx, 10);
+        currentReplacements[idx].enabled = cb.checked;
+        reapplyReplacements();
+      });
+    });
+
+    document.querySelectorAll(".rep-placeholder").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const idx = parseInt(inp.dataset.idx, 10);
+        currentReplacements[idx].placeholder = inp.value;
+        reapplyReplacements();
+      });
+    });
+  }
+
+  async function reapplyReplacements() {
+    if (!currentRawText) return;
+    try {
+      const resp = await fetch("/api/resume/mentor-share/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: currentRawText, replacements: currentReplacements })
+      });
+      const json = await resp.json();
+      if (json.success) {
+        previewBox.value = json.anonymized_text;
+        const activeCount = currentReplacements.filter(r => r.enabled).length;
+        countBadge.textContent = `${activeCount} / ${currentReplacements.length} active`;
+      }
+    } catch (err) {
+      console.error("Failed to reapply replacements:", err);
+    }
+  }
+
+  async function runDetection(useFile = false) {
+    detectStatus.textContent = "Scanning for personal details...";
+    try {
+      let resp;
+      if (useFile && fileInput.files.length > 0) {
+        const fd = new FormData();
+        fd.append("resume", fileInput.files[0]);
+        if (knownNameInput.value.trim()) fd.append("known_name", knownNameInput.value.trim());
+        resp = await fetch("/api/resume/mentor-share/detect", { method: "POST", body: fd });
+      } else {
+        const text = rawInput.value;
+        if (!text.trim()) {
+          detectStatus.textContent = "Please paste resume text or select a file first.";
+          return;
+        }
+        resp = await fetch("/api/resume/mentor-share/detect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: text,
+            known_name: knownNameInput.value.trim() || null
+          })
+        });
+      }
+
+      const json = await resp.json();
+      if (!resp.ok || !json.success) {
+        detectStatus.textContent = json.error || "Detection failed.";
+        return;
+      }
+
+      currentRawText = json.original_text || rawInput.value;
+      rawInput.value = currentRawText;
+      currentReplacements = json.replacements || [];
+      previewBox.value = json.anonymized_text || currentRawText;
+      if (json.warning) {
+        document.getElementById("mentorWarningText").textContent = json.warning;
+      }
+
+      renderReplacementsTable();
+      reviewSection.classList.remove("d-none");
+      detectStatus.textContent = `Found ${currentReplacements.length} personal detail(s).`;
+    } catch (err) {
+      console.error("Detection error:", err);
+      detectStatus.textContent = "Error scanning resume.";
+    }
+  }
+
+  detectBtn.addEventListener("click", () => runDetection(false));
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files.length > 0) runDetection(true);
+  });
+
+  loadSampleBtn.addEventListener("click", () => {
+    knownNameInput.value = "Aarav Sharma";
+    rawInput.value = [
+      "Aarav Sharma",
+      "Email: aarav.sharma@example.com | Phone: +91 98765 43210",
+      "Address: 42 MG Road, Indiranagar, Bengaluru 560038",
+      "LinkedIn: https://linkedin.com/in/aarav-sharma | GitHub: https://github.com/aaravsharma",
+      "",
+      "EDUCATION",
+      "B.Tech in Computer Science, NIT Surathkal (2022 - 2026)",
+      "",
+      "EXPERIENCE",
+      "Software Engineering Intern, Acme Tech (May 2025 - Jul 2025)",
+      "- Built REST APIs in Python and Flask, reducing latency by 30%."
+    ].join("\n");
+    runDetection(false);
+  });
+
+  document.getElementById("btnAddCustomReplacement").addEventListener("click", () => {
+    const origEl = document.getElementById("customOriginalInput");
+    const phEl = document.getElementById("customPlaceholderInput");
+    const orig = origEl.value.trim();
+    const ph = phEl.value.trim() || "[REDACTED]";
+    if (!orig) return;
+
+    currentReplacements.push({
+      id: `custom-${Date.now()}`,
+      category: "custom",
+      label: "Custom",
+      original: orig,
+      placeholder: ph,
+      enabled: true,
+      line_number: 1,
+      occurrences: currentRawText.split(orig).length - 1
+    });
+    origEl.value = "";
+    renderReplacementsTable();
+    reapplyReplacements();
+  });
+
+  async function exportCopy(format) {
+    const text = previewBox.value;
+    if (!text.trim()) return;
+    exportStatus.textContent = `Preparing ${format.toUpperCase()} download...`;
+    try {
+      const resp = await fetch("/api/resume/mentor-share/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          anonymized_text: text,
+          format: format,
+          include_header_note: format === "md"
+        })
+      });
+      if (!resp.ok) {
+        exportStatus.textContent = "Export failed.";
+        return;
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = format === "md" ? "Resume_Mentor_Review.md" : "Resume_Mentor_Review.txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      exportStatus.textContent = `Downloaded ${a.download}`;
+    } catch (err) {
+      console.error("Export failed:", err);
+      exportStatus.textContent = "Export failed.";
+    }
+  }
+
+  document.getElementById("btnExportTxt").addEventListener("click", () => exportCopy("txt"));
+  document.getElementById("btnExportMd").addEventListener("click", () => exportCopy("md"));
+  document.getElementById("btnCopyAnonymized").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(previewBox.value);
+      exportStatus.textContent = "Copied anonymized copy to clipboard.";
+    } catch (err) {
+      previewBox.select();
+      document.execCommand("copy");
+      exportStatus.textContent = "Copied anonymized copy to clipboard.";
+    }
+  });
+
+  // Auto-run if preloaded from analysis_id
+  if (rawInput.value.trim()) {
+    runDetection(false);
+  }
+})();
+</script>
+{% endblock %}
