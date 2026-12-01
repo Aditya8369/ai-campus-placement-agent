@@ -2933,5 +2933,290 @@ def api_get_weekly_study_data():
     return jsonify({"status": "success", "data": data}), 200
 
 
+# ==============================================================================
+# Application Round Reflections Journal (#986)
+# ==============================================================================
+
+def _resolve_reflection_owner() -> Tuple[Optional[str], Any]:
+    """
+    Resolves the authenticated owner strictly from the server session (#986).
+    Never trusts client-supplied student_id to access another user's private entries.
+    """
+    user_obj = flask_session.get("user")
+    session_uid = (
+        flask_session.get("user_id")
+        or (user_obj.get("id") if isinstance(user_obj, dict) else None)
+        or flask_session.get("student_id")
+    )
+
+    json_body = request.get_json(silent=True) if request.is_json else None
+    requested_sid = request.args.get("student_id") or (
+        json_body.get("student_id") if isinstance(json_body, dict) else request.form.get("student_id")
+    )
+
+    if not session_uid:
+        if current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+            session_uid = "default_student"
+        elif request.path.startswith("/api/") or request.is_json:
+            return None, (jsonify({"success": False, "error": "Authentication required."}), 401)
+        else:
+            return None, redirect(url_for("login", next=request.path))
+
+    if requested_sid and str(requested_sid).strip() != str(session_uid).strip():
+        return None, (
+            jsonify({"success": False, "error": "Only the owner can access their entries."}),
+            403,
+        )
+
+    return str(session_uid).strip(), None
+
+
+def _reflection_error_response(exc: Exception):
+    if isinstance(exc, PermissionError):
+        return jsonify({"success": False, "error": str(exc)}), 403
+    if isinstance(exc, LookupError):
+        return jsonify({"success": False, "error": str(exc)}), 404
+    if isinstance(exc, ValueError):
+        return jsonify({"success": False, "error": str(exc)}), 400
+    logger.error("Unexpected application reflections error: %s", exc)
+    return jsonify({"success": False, "error": "Failed to process reflection request."}), 500
+
+
+@tracker_bp.route("/reflections", methods=["GET"])
+@tracker_bp.route("/tracker/reflections", methods=["GET"])
+def reflections_journal_page():
+    """Renders the owner's private interview reflections & recurring revision topics page (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    dashboard = ApplicationReflectionsService.get_reflections_dashboard_data(owner_id)
+    apps = get_job_applications(student_id=owner_id)
+    resp = make_response(
+        render_template(
+            "reflections.html",
+            dashboard=dashboard,
+            applications=apps,
+            student_id=owner_id,
+        )
+    )
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    return resp
+
+
+@tracker_bp.route("/api/reflections", methods=["GET", "POST"])
+def api_reflections_collection():
+    """Lists owner-private reflections & recurring topic counts, or creates a round reflection (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    if request.method == "GET":
+        dashboard = ApplicationReflectionsService.get_reflections_dashboard_data(owner_id)
+        resp = jsonify({"success": True, **dashboard})
+        resp.headers["Cache-Control"] = "no-store, private"
+        return resp, 200
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    mark_complete_raw = payload.get("mark_complete", False)
+    mark_complete = (
+        mark_complete_raw.lower() in ("1", "true", "yes")
+        if isinstance(mark_complete_raw, str)
+        else bool(mark_complete_raw)
+    )
+
+    try:
+        reflection = ApplicationReflectionsService.save_reflection(
+            student_id=owner_id,
+            application_id=(payload.get("application_id") or "").strip() or None,
+            round_id=(payload.get("round_id") or "").strip() or None,
+            round_name=payload.get("round_name"),
+            went_well=payload.get("went_well", ""),
+            what_was_hard=payload.get("what_was_hard", ""),
+            topics_to_revise=payload.get("topics_to_revise"),
+            confidence_rating=payload.get("confidence_rating", 3),
+            mark_complete=mark_complete,
+        )
+        return jsonify({"success": True, "reflection": reflection}), 201
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/reflections/<reflection_id>", methods=["GET", "PUT", "PATCH", "DELETE"])
+def api_reflection_detail(reflection_id: str):
+    """Owner-only read, edit, or delete endpoint for a single reflection entry (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        if request.method == "GET":
+            reflection = ApplicationReflectionsService.get_reflection(owner_id, reflection_id)
+            resp = jsonify({"success": True, "reflection": reflection})
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp, 200
+
+        if request.method == "DELETE":
+            ApplicationReflectionsService.delete_reflection(owner_id, reflection_id)
+            return jsonify({"success": True, "message": "Reflection deleted."}), 200
+
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+
+        existing = ApplicationReflectionsService.get_reflection(owner_id, reflection_id)
+        updated = ApplicationReflectionsService.save_reflection(
+            student_id=owner_id,
+            reflection_id=reflection_id,
+            round_name=payload.get("round_name", existing["round_name"]),
+            went_well=payload.get("went_well", existing["went_well"]),
+            what_was_hard=payload.get("what_was_hard", existing["what_was_hard"]),
+            topics_to_revise=(
+                payload["topics_to_revise"]
+                if "topics_to_revise" in payload
+                else existing["topics_to_revise"]
+            ),
+            confidence_rating=payload.get("confidence_rating", existing["confidence_rating"]),
+        )
+        return jsonify({"success": True, "reflection": updated}), 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/applications/<app_id>/rounds", methods=["GET", "POST"])
+def api_application_rounds(app_id: str):
+    """Lists or adds interview/assessment rounds on a tracked application (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        if request.method == "GET":
+            rounds = ApplicationReflectionsService.list_rounds_with_reflections(owner_id, app_id)
+            resp = jsonify({"success": True, "application_id": app_id, "rounds": rounds})
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp, 200
+
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+        completed_raw = payload.get("completed", False)
+        completed = (
+            completed_raw.lower() in ("1", "true", "yes")
+            if isinstance(completed_raw, str)
+            else bool(completed_raw)
+        )
+        rnd = ApplicationReflectionsService.create_round(
+            student_id=owner_id,
+            application_id=app_id,
+            round_name=payload.get("round_name", ""),
+            completed=completed,
+        )
+        return jsonify({"success": True, "round": rnd}), 201
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/applications/<app_id>/rounds/<round_id>/complete", methods=["POST"])
+def api_complete_application_round(app_id: str, round_id: str):
+    """Marks a round on a tracked application as complete so a reflection can be recorded (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        rnd = ApplicationReflectionsService.mark_round_complete(
+            student_id=owner_id,
+            application_id=app_id,
+            round_id=round_id,
+        )
+        return jsonify({"success": True, "round": rnd, "can_reflect": True}), 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/applications/<app_id>/rounds/<round_id>/reflection", methods=["GET", "POST", "PUT"])
+def api_round_reflection_upsert(app_id: str, round_id: str):
+    """Reads, creates, or updates the private reflection for a completed round (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        if request.method == "GET":
+            rounds = ApplicationReflectionsService.list_rounds_with_reflections(owner_id, app_id)
+            match = next((r for r in rounds if r["id"] == round_id), None)
+            if not match:
+                return jsonify({"success": False, "error": "Interview round not found."}), 404
+            resp = jsonify({"success": True, "round": match, "reflection": match.get("reflection")})
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp, 200
+
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+        mark_complete_raw = payload.get("mark_complete", False)
+        mark_complete = (
+            mark_complete_raw.lower() in ("1", "true", "yes")
+            if isinstance(mark_complete_raw, str)
+            else bool(mark_complete_raw)
+        )
+        reflection = ApplicationReflectionsService.save_reflection(
+            student_id=owner_id,
+            application_id=app_id,
+            round_id=round_id,
+            round_name=payload.get("round_name"),
+            went_well=payload.get("went_well", ""),
+            what_was_hard=payload.get("what_was_hard", ""),
+            topics_to_revise=payload.get("topics_to_revise"),
+            confidence_rating=payload.get("confidence_rating", 3),
+            mark_complete=mark_complete,
+        )
+        status_code = 200 if request.method == "PUT" else 201
+        return jsonify({"success": True, "reflection": reflection}), status_code
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/applications/<app_id>/reflections", methods=["GET"])
+def api_application_reflections_list(app_id: str):
+    """Lists all rounds and private reflections for an owned tracked application (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        rounds = ApplicationReflectionsService.list_rounds_with_reflections(owner_id, app_id)
+        reflections = [r["reflection"] for r in rounds if r.get("reflection")]
+        resp = jsonify({
+            "success": True,
+            "application_id": app_id,
+            "rounds": rounds,
+            "reflections": reflections,
+        })
+        resp.headers["Cache-Control"] = "no-store, private"
+        return resp, 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+
 
 
