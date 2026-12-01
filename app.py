@@ -4,11 +4,22 @@ Exports `app = create_app()` for WSGI servers and local development (#553).
 """
 
 import os
+import json
+import uuid
 import sys
 import logging
 import click
-from flask import jsonify
-from routes import create_app
+from flask import Flask, Response, jsonify, render_template, request, sessionfrom routes import create_app
+from utils.application_tracker import (
+    APPLICATION_STATUSES,
+    ApplicationTrackerError,
+    create_application,
+    delete_application,
+    export_applications_json,
+    import_applications_json,
+    list_applications,
+    update_application,
+)
 from routes.common import (
     APPLICATION_STAGES,
     WALKTHROUGH_STEPS_CATALOG,
@@ -23,6 +34,11 @@ from routes.common import (
     get_db_connection,
     get_valid_password_reset_token,
     extract_text_from_file,
+)
+from utils.intro_builder import (
+    DURATION_TIERS,
+    IntroBuilderError,
+    generate_introduction_versions,
 )
 from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 from utils.section_feedback import SectionFeedbackError, record_anonymous_feedback
@@ -141,7 +157,26 @@ def reset_demo_cli(db_path: str | None) -> None:
         f"(preserved {summary['preserved_real_analyses_count']} real user analyses)."
     )
 
+@app.route("/outreach-generator", methods=["GET"])
+def outreach_generator_page():
+    return render_template("outreach.html", templates=OUTREACH_TEMPLATES)
 
+
+@app.route("/api/generate-outreach", methods=["POST"])
+@limiter.limit(getattr(Config, "RATE_LIMIT_OUTREACH", "20/hour"))
+def api_generate_outreach():
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        draft = generate_outreach_draft(
+            template_key=payload.get("template", ""),
+            company=payload.get("company", ""),
+            role=payload.get("role", ""),
+            recipient_name=payload.get("recipient_name", ""),
+            key_points=payload.get("key_points", ""),
+        )
+        return jsonify({"success": True, **draft}), 200
+    except OutreachGeneratorError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
 @app.route("/api/dev/reset-demo", methods=["POST"])
 def api_reset_demo():
     """

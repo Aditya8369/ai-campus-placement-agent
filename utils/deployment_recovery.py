@@ -48,11 +48,16 @@ def get_recovery_status() -> Dict[str, Any]:
         db_error = str(e)
         logger.debug(f"Database check failed during recovery status probe: {e}")
 
-    # Check secret keys
+    # Check secret keys & AI provider configuration
     flask_secret = os.getenv("FLASK_SECRET_KEY") or os.getenv("SECRET_KEY")
     secret_key_ok = bool(flask_secret and len(flask_secret.strip()) >= 16)
-    gemini_key = os.getenv("GEMINI_API_KEY", "")
-    ai_configured = bool(gemini_key and len(gemini_key.strip()) > 5)
+    try:
+        from utils.llm.service import is_ai_configured
+
+        ai_configured = is_ai_configured()
+    except Exception:
+        gemini_key = os.getenv("GEMINI_API_KEY", "")
+        ai_configured = bool(gemini_key and len(gemini_key.strip()) > 5)
 
     overall_healthy = db_ready and (pending_migrations == 0) and secret_key_ok
 

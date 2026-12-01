@@ -78,6 +78,37 @@ def reset_in_memory_session_comparisons():
         pass
 
 
+def _reset_postgres_tables_if_active() -> None:
+    """Truncates application tables on PostgreSQL so CI tests run isolated."""
+    url = (os.getenv("DATABASE_URL") or "").strip().lower()
+    if not url.startswith(("postgresql://", "postgres://")):
+        return
+    try:
+        from db.connection import create_connection, list_tables
+        from db.migrations import init_db
+        init_db()
+        with create_connection() as conn:
+            cur = conn.cursor()
+            tables = [t for t in list_tables(cur) if t != "schema_migrations"]
+            if tables:
+                quoted = ", ".join(f'"{t}"' for t in tables)
+                cur.execute(f"TRUNCATE TABLE {quoted} RESTART IDENTITY CASCADE")
+                from db.cohorts import _seed_cohort_benchmarks
+                _seed_cohort_benchmarks(cur)
+                conn.commit()
+    except Exception:
+        pass
+
+
+@pytest.fixture(autouse=True)
+def isolate_postgres_between_tests(request):
+    """When running tests against PostgreSQL in CI, reset table state between tests."""
+    mod_name = getattr(request.module, "__name__", "")
+    if not mod_name.endswith("test_serverless_db_persistence"):
+        _reset_postgres_tables_if_active()
+    yield
+
+
 
 class MockGeminiResponse:
     """Mock of google.genai.types.GenerateContentResponse."""

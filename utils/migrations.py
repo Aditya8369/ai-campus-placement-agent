@@ -4,6 +4,8 @@ import logging
 import sqlite3
 from typing import List, Dict, Any, Optional
 import config
+from db.connection import create_connection, is_postgres_connection
+from utils.persistent_db import is_persistent_database_configured
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +70,8 @@ def apply_migration(conn: sqlite3.Connection, migration: Dict[str, str]) -> bool
 
     cursor = conn.cursor()
     try:
-        cursor.execute("BEGIN TRANSACTION")
+        if not is_postgres_connection(conn):
+            cursor.execute("BEGIN TRANSACTION")
         cursor.executescript(sql_content)
         cursor.execute(
             "INSERT INTO schema_migrations (version, description) VALUES (?, ?)",
@@ -83,15 +86,25 @@ def apply_migration(conn: sqlite3.Connection, migration: Dict[str, str]) -> bool
         raise e
 
 
+def _use_postgres_target(db_path: Optional[str]) -> bool:
+    if not is_persistent_database_configured():
+        return False
+    default_db = getattr(config, "DATABASE_PATH", None)
+    return db_path is None or (default_db is not None and str(db_path) == str(default_db))
+
+
 def run_database_migrations(db_path: Optional[str] = None, migrations_directory: Optional[str] = None) -> Dict[str, Any]:
     """
     Main migration runner: discovers pending migrations, executes them sequentially,
     and returns migration execution summary metrics (#204).
     """
-    target_db = db_path or config.DATABASE_PATH
-    os.makedirs(os.path.dirname(os.path.abspath(target_db)), exist_ok=True)
-    conn = sqlite3.connect(target_db)
-    conn.row_factory = sqlite3.Row
+    if _use_postgres_target(db_path):
+        conn = create_connection(db_path)
+    else:
+        target_db = db_path or config.DATABASE_PATH
+        os.makedirs(os.path.dirname(os.path.abspath(target_db)), exist_ok=True)
+        conn = sqlite3.connect(target_db)
+        conn.row_factory = sqlite3.Row
 
     try:
         ensure_migration_table(conn)
@@ -123,16 +136,19 @@ def get_migration_status(db_path: Optional[str] = None, migrations_directory: Op
     """
     Reports current database schema version status against available disk migrations (#204).
     """
-    target_db = db_path or config.DATABASE_PATH
-    if not os.path.exists(target_db):
-        return {
-            "database_exists": False,
-            "applied_count": 0,
-            "pending_count": len(get_available_migrations(migrations_directory)),
-            "migrations": []
-        }
+    if _use_postgres_target(db_path):
+        conn = create_connection(db_path)
+    else:
+        target_db = db_path or config.DATABASE_PATH
+        if not os.path.exists(target_db):
+            return {
+                "database_exists": False,
+                "applied_count": 0,
+                "pending_count": len(get_available_migrations(migrations_directory)),
+                "migrations": []
+            }
 
-    conn = sqlite3.connect(target_db)
+        conn = sqlite3.connect(target_db)
     try:
         applied = set(get_applied_migrations(conn))
         available = get_available_migrations(migrations_directory)
