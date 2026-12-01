@@ -18,6 +18,7 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
 </head>
 
 <body>
@@ -241,10 +242,15 @@
           <i class="fa-solid fa-compass me-1"></i> Tour
         </button>
 
-        <!-- Theme Toggle -->
+        <!-- Theme Toggle & Mode Selector (Light / Dark / System) -->
+        <select class="form-select form-select-sm theme-mode-select" style="width: auto;" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
         <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn"
           type="button" title="Toggle theme" aria-label="Toggle theme mode">
-          <i class="fa-solid fa-moon"></i>
+          <i class="fa-solid fa-desktop"></i>
         </button>
 
         <!-- Authentication -->
