@@ -112,50 +112,25 @@ def reset_demo_cli(db_path: str | None) -> None:
         f"(preserved {summary['preserved_real_analyses_count']} real user analyses)."
     )
 
-@app.route("/intro-builder", methods=["GET"])
-def intro_builder_page():
-    analysis_id = (request.args.get("analysis_id") or "").strip()
-    prefill_resume = ""
-    prefill_role = ""
-    prefill_company = ""
-
-    if analysis_id:
-        record = get_analysis_by_id(analysis_id)
-        if record:
-            prefill_resume = record.get("resume_text") or ""
-            prefill_role = record.get("target_role") or ""
-            prefill_company = record.get("company_name") or ""
-
-    recent_analyses = list_recent_analyses(limit=10)
-    return render_template(
-        "intro_builder.html",
-        tiers=DURATION_TIERS,
-        recent_analyses=recent_analyses,
-        prefill_resume=prefill_resume,
-        prefill_role=prefill_role,
-        prefill_company=prefill_company,
-    )
+@app.route("/outreach-generator", methods=["GET"])
+def outreach_generator_page():
+    return render_template("outreach.html", templates=OUTREACH_TEMPLATES)
 
 
-@app.route("/api/intro/generate", methods=["POST"])
-def api_generate_introduction():
+@app.route("/api/generate-outreach", methods=["POST"])
+@limiter.limit(getattr(Config, "RATE_LIMIT_OUTREACH", "20/hour"))
+def api_generate_outreach():
     payload = request.get_json(silent=True) or request.form.to_dict()
-    resume_text = (payload.get("resume_text") or "").strip()
-    analysis_id = (payload.get("analysis_id") or "").strip()
-
-    if not resume_text and analysis_id:
-        record = get_analysis_by_id(analysis_id)
-        if record:
-            resume_text = record.get("resume_text") or ""
-
     try:
-        result = generate_introduction_versions(
-            resume_text=resume_text,
-            target_role=payload.get("target_role", ""),
-            company_name=payload.get("company_name", ""),
+        draft = generate_outreach_draft(
+            template_key=payload.get("template", ""),
+            company=payload.get("company", ""),
+            role=payload.get("role", ""),
+            recipient_name=payload.get("recipient_name", ""),
+            key_points=payload.get("key_points", ""),
         )
-        return jsonify({"success": True, **result}), 200
-    except IntroBuilderError as exc:
+        return jsonify({"success": True, **draft}), 200
+    except OutreachGeneratorError as exc:
         return jsonify({"success": False, "message": exc.message}), exc.status_code
 @app.route("/api/dev/reset-demo", methods=["POST"])
 def api_reset_demo():
