@@ -97,6 +97,12 @@ RATE_LIMITS = {
     "default": RATE_LIMIT_DEFAULT,
 }
 
+# AI Session Quota & Global Daily Cap Configurations
+AI_QUOTA_ENABLED = os.getenv("AI_QUOTA_ENABLED", "true").lower() in ("true", "1", "yes")
+AI_SESSION_QUOTA_LIMIT = int(os.getenv("AI_SESSION_QUOTA_LIMIT", "5"))
+AI_SESSION_QUOTA_WINDOW_SECONDS = int(os.getenv("AI_SESSION_QUOTA_WINDOW_SECONDS", "3600"))
+AI_GLOBAL_DAILY_CAP = int(os.getenv("AI_GLOBAL_DAILY_CAP", "250"))
+
 # Scanned / Image-Only PDF Detection & OCR Fallback (Issue #154)
 # Detects image-only / scanned PDFs where PyPDF2 extracts fewer than MIN_PDF_TEXT_CHARS.
 # Prevents meaningless analyses and wasted AI quota.

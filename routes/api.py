@@ -182,6 +182,14 @@ def health_check():
     }), http_status
 
 
+@api_bp.route("/api/ai-quota", methods=["GET"], endpoint="api_ai_quota")
+def api_ai_quota():
+    """Returns current session AI analysis quota and global daily cap status without consuming quota."""
+    from utils.ai_quota_service import ai_quota_manager, get_flask_quota_session_id
+    status = ai_quota_manager.get_status(get_flask_quota_session_id())
+    return jsonify({"success": True, **status}), 200
+
+
 @api_bp.route("/status", methods=["GET"], endpoint="system_status_page")
 def system_status_page():
     """

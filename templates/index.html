@@ -464,6 +464,15 @@
               <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
+            <!-- AI Quota & Global Maintenance Status -->
+            <div id="aiMaintenanceBanner" class="alert alert-warning d-none mb-3 rounded-3 border border-warning-subtle" role="alert">
+              <i class="fa-solid fa-wrench me-2"></i>
+              <span id="aiMaintenanceMessage"></span>
+            </div>
+            <div class="d-flex justify-content-end mb-2">
+              <span id="aiQuotaBadge" class="badge bg-light text-secondary border rounded-pill px-3 py-1 d-none"></span>
+            </div>
+
             <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
@@ -1426,6 +1435,31 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/analysis.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
+  <script>
+    (function () {
+      fetch("/api/ai-quota")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !data.enabled) return;
+          var badge = document.getElementById("aiQuotaBadge");
+          var banner = document.getElementById("aiMaintenanceBanner");
+          var msgEl = document.getElementById("aiMaintenanceMessage");
+          if (data.global_cap_reached && banner && msgEl) {
+            msgEl.textContent = data.maintenance_message || "AI analysis is temporarily paused for maintenance.";
+            banner.classList.remove("d-none");
+          }
+          if (badge) {
+            var text = "AI Quota: " + data.session_remaining + " / " + data.session_limit + " remaining";
+            if (data.session_remaining === 0 && data.session_reset_at) {
+              text += " (resets at " + data.session_reset_at + ")";
+            }
+            badge.textContent = text;
+            badge.classList.remove("d-none");
+          }
+        })
+        .catch(function () {});
+    })();
+  </script>
   <!-- PWA Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
