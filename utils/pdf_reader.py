@@ -26,6 +26,10 @@ from utils.text_cleaner import (
     get_raw_resume_text,
     clear_raw_text_cache,
 )
+from utils.resume_section_parser import (
+    ResumeParseValidationError,
+    validate_pasted_resume_text,
+)
 
 try:
     import docx
@@ -53,7 +57,120 @@ MAX_RESUME_FILE_SIZE_BYTES = getattr(
 PDF_MAGIC_BYTES = b"%PDF-"
 DOCX_MAGIC_BYTES = b"PK\x03\x04"
 
+class ResumeExtractionError(Exception):
+    """Raised when an uploaded resume file cannot be validated or parsed."""
 
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
+    if not file_bytes.startswith(b"%PDF-"):
+        raise ResumeExtractionError(
+            "The uploaded file is not a valid PDF document. Please upload a genuine PDF resume (.pdf)."
+        )
+    try:
+        reader = PdfReader(io.BytesIO(file_bytes))
+    except PdfReadError as exc:
+        raise ResumeExtractionError(
+            "The uploaded PDF is corrupted or unreadable. Please check the file and try again."
+        ) from exc
+
+    if reader.is_encrypted:
+        raise ResumeExtractionError(
+            "This PDF is password-protected. Please upload an unlocked copy of your resume or save/export the PDF without password protection, then try again."
+        )
+
+    pages_text = []
+    for page in reader.pages:
+        try:
+            page_txt = page.extract_text() or ""
+        except Exception:
+            page_txt = ""
+        if page_txt.strip():
+            pages_text.append(page_txt)
+
+    extracted = "\n".join(pages_text).strip()
+    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    if len(extracted) < min_chars:
+        raise ResumeExtractionError(
+            "The uploaded PDF appears to be scanned or image-based with no readable text. "
+            "Scanned images are not supported. Please upload a text-based PDF resume or paste your resume text directly."
+        )
+    return extracted
+
+
+def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
+    if not file_bytes.startswith(b"PK\x03\x04"):
+        raise ResumeExtractionError(
+            "The uploaded file is not a valid Word (.docx) document."
+        )
+    try:
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
+            if "word/document.xml" not in archive.namelist():
+                raise ResumeExtractionError("Corrupted DOCX archive: missing document.xml.")
+            xml_bytes = archive.read("word/document.xml")
+    except zipfile.BadZipFile as exc:
+        raise ResumeExtractionError("The uploaded DOCX file is corrupted.") from exc
+
+    root = ET.fromstring(xml_bytes)
+    paragraphs = []
+    for para in root.iter():
+        if para.tag.endswith("}p"):
+            runs = [node.text for node in para.iter() if node.tag.endswith("}t") and node.text]
+            if runs:
+                paragraphs.append("".join(runs))
+
+    extracted = "\n".join(paragraphs).strip()
+    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    if len(extracted) < min_chars:
+        raise ResumeExtractionError(
+            "Could not extract sufficient text from DOCX document: No extractable text found. "
+            "Please upload a text-based resume or paste your resume text directly."
+        )
+    return extracted
+
+
+def extract_resume_input(
+    uploaded_file=None,
+    pasted_text: Optional[str] = None,
+) -> str:
+    """
+    Resolves candidate resume text from either:
+      1. An uploaded `.pdf` or `.docx` file, OR
+      2. Pasted plain text (validated against MIN/MAX_PASTED_RESUME_CHARS).
+    """
+    if uploaded_file is not None and getattr(uploaded_file, "filename", ""):
+        filename = uploaded_file.filename.strip().lower()
+        file_bytes = uploaded_file.read()
+        if not file_bytes:
+            raise ResumeExtractionError("The uploaded file is empty. Please upload a valid resume.")
+
+        max_bytes = int(getattr(Config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
+        if len(file_bytes) > max_bytes:
+            raise ResumeExtractionError(
+                f"The uploaded file exceeds the maximum allowed size of {getattr(Config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
+            )
+
+        if filename.endswith(".pdf"):
+            return extract_text_from_pdf_bytes(file_bytes)
+        if filename.endswith(".docx"):
+            return extract_text_from_docx_bytes(file_bytes)
+        raise ResumeExtractionError(
+            "Unsupported file format. Only PDF (.pdf) and Word (.docx) resumes are supported."
+        )
+
+    if pasted_text is not None and pasted_text.strip():
+        try:
+            return validate_pasted_resume_text(pasted_text)
+        except ResumeParseValidationError as exc:
+            raise ResumeExtractionError(exc.message, status_code=exc.status_code) from exc
+
+    raise ResumeExtractionError(
+        "Please upload a supported resume file (.pdf or .docx) or paste your resume text."
+    )
 def validate_pdf_content(file_input: Union[str, bytes, io.BytesIO, Any]) -> Tuple[bool, str]:
     """
     Verifies that the provided input is genuine PDF content by inspecting the magic byte signature.

@@ -565,7 +565,7 @@ class HRAnswerBankService:
         custom_instructions: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        Internal helper to generate AI review using utils.gemini.get_gemini_client.
+        Internal helper to generate AI review through the configured LLM provider.
         Evaluates:
         - clarity: feedback on articulate structure, flow, and delivery tone.
         - length: feedback on word count (recommended ~100-250 words / ~1-2 mins speaking time).
@@ -574,16 +574,7 @@ class HRAnswerBankService:
         - clarity_score: integer score out of 100.
         Note: NEVER rewrites the full answer unless explicitly instructed.
         """
-        from utils.gemini import get_gemini_client
-        import config
-
-        system_instruction = (
-            "You are an expert HR Interview Coach and Campus Placement Evaluator. "
-            "Analyze the student's prepared answer to the HR interview question. "
-            "CRITICAL RULE: Do NOT rewrite the student's whole answer. Your job is strictly to "
-            "provide review feedback covering clarity, length assessment, red flags, and concise actionable suggestions. "
-            "Respond ONLY with a valid JSON object matching the exact schema specified."
-        )
+        from utils.gemini import generate_json_response
 
         prompt_payload = {
             "question": question,
@@ -600,36 +591,21 @@ class HRAnswerBankService:
         if custom_instructions:
             prompt_payload["additional_student_note"] = custom_instructions
 
-        full_prompt = (
-            f"{system_instruction}\n\n"
-            f"Candidate Submission:\n{json.dumps(prompt_payload, indent=2)}\n\n"
-            "Return JSON matching:\n"
-            "{\n"
-            '  "clarity_score": <int 0-100>,\n'
-            '  "clarity_feedback": "<brief analysis of clarity and tone>",\n'
-            '  "length_assessment": "<assessment of word count and pacing (e.g. Optimal, Too Brief, Too Verbose)>",\n'
-            '  "length_feedback": "<actionable pacing recommendation>",\n'
-            '  "red_flags_detected": ["<list of any red flags, clichés, or warnings, or empty list if none>"],\n'
-            '  "strengths": ["<1-3 key positive aspects of the answer>"],\n'
-            '  "suggestions": ["<2-4 actionable bullet points to improve without rewriting>"]\n'
-            "}"
+        rendered = render_prompt(
+            "hr_answer_review",
+            candidate_submission_json=json.dumps(prompt_payload, indent=2),
         )
+        full_prompt = f"{rendered.system_instruction}\n\n{rendered.user_prompt}"
 
         try:
-            client = get_gemini_client()
-            cfg = {
-                "temperature": 0.2,
-                "response_mime_type": "application/json",
-            }
-            model_name = getattr(config, "GEMINI_MODEL", "gemini-2.5-flash")
-            response = client.models.generate_content(
-                model=model_name,
-                contents=full_prompt,
-                config=cfg,
+            parsed = generate_json_response(
+                system_instruction=system_instruction,
+                prompt=full_prompt,
+                max_retries=0,
+                feature="interview",
             )
-
-            raw_text = getattr(response, "text", "") or ""
-            parsed = cls._parse_review_json(raw_text)
+            if not isinstance(parsed, dict):
+                raise ValueError("AI review output was not a JSON object")
             return parsed
         except Exception as e:
             logger.warning(
