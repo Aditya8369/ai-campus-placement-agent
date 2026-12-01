@@ -541,14 +541,15 @@ def create_app(config_override=None) -> Flask:
         }
 
     @app.context_processor
-    def inject_google_oauth_flag():
-        """Expose optional Google OAuth availability flag to login and registration templates (#994)."""
-        try:
-            from utils.google_oauth_service import is_google_oauth_configured
-            enabled = is_google_oauth_configured()
-        except Exception:
-            enabled = False
-        return {"google_oauth_enabled": enabled}
+    def inject_branding():
+        """
+        Injects white-label college branding configuration into all Jinja templates (#991).
+        """
+        from utils.branding_service import get_branding_config
+
+        return {
+            "branding": get_branding_config(),
+        }
 
     @app.url_defaults
     def add_static_version(endpoint, values):

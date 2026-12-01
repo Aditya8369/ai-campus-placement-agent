@@ -45,6 +45,7 @@
     .badge-cat-hr { background-color: #fef3c7; color: #b45309; }
     .badge-cat-general { background-color: #f3e8ff; color: #7e22ce; }
   </style>
+  {% include "_brand_head.html" %}
 </head>
 
 <body class="bg-light">
@@ -52,7 +53,7 @@
   <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
     <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
       <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        <i class="fa-solid fa-graduation-cap"></i> AI Campus <span class="d-inline">Placement Agent</span>
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">

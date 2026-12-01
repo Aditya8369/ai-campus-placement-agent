@@ -7,6 +7,7 @@ from email.mime.text import MIMEText
 from typing import Dict, Any, List, Optional, Tuple
 
 import config
+from utils.branding_service import get_branding_config
 from utils.output_localization import (
     DEFAULT_OUTPUT_LOCALE,
     output_text,
@@ -76,8 +77,11 @@ class EmailNotificationService:
         self.sender_email = getattr(
             config, "NOTIFICATION_SENDER_EMAIL", "placements@aicampus.edu"
         )
-        self.sender_name = "AI Campus Placement Agent"
         self.base_url = getattr(config, "BASE_URL", "http://localhost:5000").rstrip("/")
+
+    @property
+    def sender_name(self) -> str:
+        return str(get_branding_config().get("product_name") or "AI Campus Placement Agent")
 
     @property
     def default_preferences_url(self) -> str:
@@ -125,17 +129,36 @@ class EmailNotificationService:
         pref_url = preferences_url or self.default_preferences_url
         unsub_url = unsubscribe_url or self.default_unsubscribe_url
 
+        brand = get_branding_config()
+        brand_name = html.escape(str(brand.get("product_name") or "AI Campus Placement Agent"))
+        brand_footer = html.escape(str(brand.get("footer_text") or f"This email was sent by {brand_name}."))
+        primary_color = str(brand.get("primary_color") or "#4f46e5")
+        primary_dark = str(brand.get("primary_dark") or "#3730a3")
+        raw_logo = brand.get("logo_path")
+        logo_html = ""
+        if raw_logo:
+            logo_src = (
+                raw_logo
+                if str(raw_logo).startswith("https://")
+                else f"{self.base_url}{raw_logo}"
+            )
+            safe_logo_src = html.escape(logo_src, quote=True)
+            logo_html = (
+                f'<img src="{safe_logo_src}" alt="{brand_name} logo" '
+                f'style="max-height: 40px; max-width: 180px; margin-bottom: 10px; display: inline-block;"><br>'
+            )
+
         cta_block = ""
         if cta_url and cta_text:
             cta_block = f"""
             <div style="margin: 28px 0; text-align: center;">
-              <a href="{cta_url}" style="background-color: #4f46e5; color: #ffffff; padding: 13px 28px; text-decoration: none; border-radius: 9999px; font-weight: 600; display: inline-block; font-size: 15px; box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);">
+              <a href="{cta_url}" style="background-color: {primary_color}; color: #ffffff; padding: 13px 28px; text-decoration: none; border-radius: 9999px; font-weight: 600; display: inline-block; font-size: 15px; box-shadow: 0 2px 4px rgba(15, 23, 42, 0.2);">
                 {cta_text}
               </a>
             </div>
             <p style="font-size: 12px; color: #94a3b8; text-align: center; margin-top: -12px; margin-bottom: 0;">
               If the button above does not work, copy and paste this link into your browser:<br>
-              <a href="{cta_url}" style="color: #4f46e5; text-decoration: underline; word-break: break-all;">{cta_url}</a>
+              <a href="{cta_url}" style="color: {primary_color}; text-decoration: underline; word-break: break-all;">{cta_url}</a>
             </p>
             """
 
@@ -152,9 +175,10 @@ class EmailNotificationService:
     <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
       <!-- Header -->
       <tr>
-        <td style="background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%); background-color: #4f46e5; padding: 32px 24px; text-align: center; color: #ffffff;">
+        <td style="background: linear-gradient(135deg, {primary_color} 0%, {primary_dark} 100%); background-color: {primary_color}; padding: 32px 24px; text-align: center; color: #ffffff;">
+          {logo_html}
           <h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; color: #ffffff;">
-            AI Campus Placement Agent
+            {brand_name}
           </h1>
           {lang_notice_html}
         </td>
@@ -176,9 +200,10 @@ class EmailNotificationService:
       <!-- Footer -->
       <tr>
         <td style="background-color: #f1f5f9; padding: 22px 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; line-height: 1.6;">
-          <p style="margin: 0 0 8px 0;">This email was sent by AI Campus Placement Agent to keep you informed of your placement workflow.</p>
+          <p style="margin: 0 0 6px 0;">This email was sent by {brand_name} to keep you informed of your placement workflow.</p>
+          <p style="margin: 0 0 8px 0;">{brand_footer}</p>
           <p style="margin: 0;">
-            <a href="{pref_url}" style="color: #4f46e5; text-decoration: underline; font-weight: 500;">Notification Preferences</a>
+            <a href="{pref_url}" style="color: {primary_color}; text-decoration: underline; font-weight: 500;">Notification Preferences</a>
             <span style="color: #cbd5e1; margin: 0 8px;">|</span>
             <a href="{unsub_url}" style="color: #64748b; text-decoration: underline;">Unsubscribe</a>
           </p>
@@ -204,10 +229,13 @@ class EmailNotificationService:
         """
         pref_url = preferences_url or self.default_preferences_url
         unsub_url = unsubscribe_url or self.default_unsubscribe_url
+        brand = get_branding_config()
+        brand_name = str(brand.get("product_name") or "AI Campus Placement Agent")
+        brand_footer = str(brand.get("footer_text") or "")
 
         lines = [
             "=" * 50,
-            "AI Campus Placement Agent",
+            brand_name,
             "=" * 50,
             "",
             headline.strip(),
@@ -226,7 +254,8 @@ class EmailNotificationService:
 
         lines.extend([
             "-" * 50,
-            "This email was sent by AI Campus Placement Agent.",
+            f"This email was sent by {brand_name}.",
+            brand_footer,
             f"Notification Preferences: {pref_url}",
             f"Unsubscribe: {unsub_url}",
             "=" * 50,

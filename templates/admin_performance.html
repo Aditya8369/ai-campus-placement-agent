@@ -12,6 +12,7 @@
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
+  {% include "_brand_head.html" %}
 </head>
 <body class="bg-light d-flex flex-column min-vh-100">
 
@@ -19,7 +20,7 @@
   <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Admin Navigation">
     <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
       <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        <i class="fa-solid fa-graduation-cap"></i> AI Campus <span class="d-inline">Placement Agent</span>
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
         <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill fs-7 ms-2 py-1 px-2">
           <i class="fa-solid fa-shield-halved me-1"></i> Admin Portal
         </span>
@@ -400,7 +401,7 @@
   <!-- Footer -->
   <footer class="bg-white border-top py-3 mt-auto">
     <div class="container text-center text-secondary small">
-      AI Campus Placement Agent &bull; Safe Performance &amp; Latency Observability
+      {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} &bull; Safe Performance &amp; Latency Observability
     </div>
   </footer>
 
