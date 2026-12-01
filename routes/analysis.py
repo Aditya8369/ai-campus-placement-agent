@@ -2006,131 +2006,21 @@ def dashboard(analysis_id: str) -> str:
             "summary": "Evidence cards could not be loaded."
         }
 
-    # Prepare Resume Timeline & Date Consistency Review (#840)
+    # Prepare Skill Category Radar Chart Data
     try:
-        from utils.resume_timeline_service import analyze_resume_timeline
-        dismissed_timeline_ids = flask_session.get(f"dismissed_timeline_flags_{analysis_id}", [])
-        resume_timeline = analyze_resume_timeline(
-            raw_resume,
-            gap_threshold_months=6,
-            dismissed_flag_ids=dismissed_timeline_ids
-        )
-    except Exception as tl_err:
-        logger.warning(f"Error computing resume timeline review for dashboard: {tl_err}")
-        resume_timeline = {
-            "status": "error",
-            "has_flags": False,
-            "has_active_flags": False,
-            "total_flags": 0,
-            "active_flags_count": 0,
-            "dismissed_flags_count": 0,
-            "gap_threshold_months": 6,
-            "summary": {"gaps_count": 0, "overlaps_count": 0, "inverted_count": 0, "future_count": 0},
-            "flags": [],
-            "timeline_items": []
+        from utils.skill_radar_service import build_skill_radar_from_analysis
+        skill_radar = build_skill_radar_from_analysis(analysis_record, role_gap_analysis=role_gap_analysis)
+    except Exception as radar_err:
+        logger.warning(f"Error building skill radar data: {radar_err}")
+        skill_radar = {
+            "labels": [],
+            "resume_series": [],
+            "target_role_series": [],
+            "categories": [],
+            "total_matched": 0,
+            "total_missing": 0,
+            "accessible_summary": "Skill category breakdown unavailable.",
         }
-
-    # Prepare PDF Metadata & Filename Hygiene (#841)
-    try:
-        pdf_metadata_hygiene = get_or_compute_pdf_metadata_hygiene(analysis_record)
-    except Exception as meta_err:
-        logger.warning(f"Error evaluating PDF metadata hygiene for dashboard: {meta_err}")
-        pdf_metadata_hygiene = {
-            "has_warnings": False,
-            "warnings": [],
-            "metadata": {},
-            "filename": analysis_record.get("resume_filename") or "resume.pdf",
-            "clean_filename_pattern": "FirstName_LastName_Role.pdf",
-            "suggested_filename": "FirstName_LastName_Resume.pdf",
-            "has_any_metadata": False,
-            "is_clean": True,
-        }
-
-    # Prepare Resume Links Health Check Card (#845)
-    try:
-        from utils.resume_link_service import analyze_resume_links
-        resume_links = analyze_resume_links(
-            resume_text=raw_resume,
-            check_reachability=True,
-            user_id=student_id
-        )
-    except Exception as link_err:
-        logger.warning(f"Error checking resume links for dashboard: {link_err}")
-        resume_links = {
-            "total_links": 0,
-            "working_count": 0,
-            "broken_count": 0,
-            "malformed_count": 0,
-            "unverified_count": 0,
-            "has_issues": False,
-            "links": [],
-            "summary": "Could not analyze resume links."
-        }
-
-    # Prepare Study Time Tracker & Weekly Chart Data (#917)
-    try:
-        from utils.study_time_tracker import StudyTimeTrackerService
-        study_tracker = StudyTimeTrackerService()
-        study_weekly_data = study_tracker.get_weekly_study_data(student_id)
-        active_study_session = study_tracker.get_active_session(student_id)
-    except Exception as study_err:
-        logger.warning(f"Error loading study time tracker data for dashboard: {study_err}")
-        study_weekly_data = {
-            "chart_labels": [],
-            "chart_series": {"aptitude": [], "coding": [], "interview": [], "resume": []},
-            "topic_totals": {"aptitude": 0.0, "coding": 0.0, "interview": 0.0, "resume": 0.0},
-            "total_hours": 0.0,
-            "capped_count": 0,
-            "capped_sessions": []
-        }
-        active_study_session = None
-
-    # Prepare Portfolio Project Recommendations to close skill gaps (#SkillGapPortfolio)
-    try:
-        cand_skills_for_portfolio = extract_candidate_skills(analysis_record)
-        active_missing = (
-            role_gap_analysis.get("missing_skills", [])
-            if (role_gap_analysis and role_gap_analysis.get("missing_skills"))
-            else skill_gap_resources
-        )
-        active_role_title = (
-            role_gap_analysis.get("role_name")
-            if (role_gap_analysis and role_gap_analysis.get("role_name"))
-            else (results.get("target_role") or "Placement Target")
-        )
-        portfolio_recommendations = generate_portfolio_project_recommendations(
-            missing_skills=active_missing,
-            candidate_skills=cand_skills_for_portfolio,
-            role_name=active_role_title
-        )
-    except Exception as port_err:
-        logger.warning(f"Error generating portfolio project recommendations for dashboard: {port_err}")
-        portfolio_recommendations = {
-            "role_name": "Target Placement Profile",
-            "missing_skills_evaluated": [],
-            "total_skills_with_projects": 0,
-            "total_projects_suggested": 0,
-            "recommendations_by_skill": {},
-            "prioritized_portfolio_projects": [],
-            "student_skills_leveraged": []
-        }
-
-    try:
-        from utils.skill_quiz_service import (
-            build_verified_skill_lookup,
-            get_verified_badge_for_skill,
-        )
-
-        verified_skill_lookup = build_verified_skill_lookup(student_id)
-
-        def get_verified_badge(skill_name: str):
-            return get_verified_badge_for_skill(skill_name, verified_skill_lookup)
-    except Exception as vsk_err:
-        logger.warning(f"Error loading verified skills for dashboard: {vsk_err}")
-        verified_skill_lookup = {}
-
-        def get_verified_badge(skill_name: str):
-            return None
 
     return render_template(
         "dashboard.html",
@@ -2186,43 +2076,8 @@ def dashboard(analysis_id: str) -> str:
         ats_confidence_json=json.dumps(ats_confidence),
         resume_evidence=resume_evidence,
         resume_evidence_json=json.dumps(resume_evidence),
-        resume_timeline=resume_timeline,
-        resume_timeline_json=json.dumps(resume_timeline),
-        initial_recommended_jobs=initial_recommended_jobs,
-        initial_recommended_jobs_json=json.dumps(initial_recommended_jobs),
-        pdf_metadata_hygiene=pdf_metadata_hygiene,
-        pdf_metadata_hygiene_json=json.dumps(pdf_metadata_hygiene),
-        resume_links=resume_links,
-        resume_links_json=json.dumps(resume_links)
-    )
-
-
-@analysis_bp.route("/api/analysis/<analysis_id>/resume-links", methods=["GET"])
-def api_get_resume_links(analysis_id: str):
-    """
-    Returns profile and external links extracted from resume with format
-    and reachability health check statuses (#845).
-    """
-    analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
-        return jsonify({"status": "error", "success": False, "error": "Analysis not found or unauthorized."}), 404
-
-    results = analysis_record.get("results") or {}
-    raw_resume = (
-        analysis_record.get("resume_text")
-        or results.get("extracted_resume_text")
-        or results.get("resume_text")
-        or ""
-    )
-
-    from utils.resume_link_service import analyze_resume_links
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or analysis_record.get("student_id")
-    check_reachability = request.args.get("check_reachability", "true").lower() in ("true", "1", "yes")
-
-    links_data = analyze_resume_links(
-        resume_text=raw_resume,
-        check_reachability=check_reachability,
-        user_id=student_id
+        skill_radar=skill_radar,
+        skill_radar_json=json.dumps(skill_radar)
     )
 
     return jsonify({

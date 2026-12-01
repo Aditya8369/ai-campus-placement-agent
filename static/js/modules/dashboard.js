@@ -812,6 +812,121 @@ export function initProgressTracker() {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
   }
 
+  // 1b. Skill Category Coverage Radar Chart + Accessible Focus/Hover Detail
+  const radarDataEl = document.getElementById("skillRadarData");
+  const radarCanvas = document.getElementById("skillCategoryRadarChart");
+  if (radarDataEl) {
+    let radarData = null;
+    try {
+      radarData = JSON.parse(radarDataEl.textContent.trim());
+    } catch (e) {
+      console.warn("Could not parse skillRadarData:", e);
+    }
+
+    const detailTitle = document.getElementById("skillRadarDetailTitle");
+    const detailBody = document.getElementById("skillRadarDetailBody");
+    const showCategoryDetail = (cat) => {
+      if (!cat || !detailTitle || !detailBody) return;
+      detailTitle.textContent = `${cat.label} — Resume ${cat.resume_coverage_pct}% vs Target Role ${cat.role_target_pct}%`;
+      const matchedTxt = cat.matched && cat.matched.length ? cat.matched.join(", ") : "None";
+      const missingTxt = cat.missing && cat.missing.length ? cat.missing.join(", ") : "None";
+      detailBody.textContent = `Matched: ${matchedTxt} | Missing: ${missingTxt}`;
+    };
+
+    document.querySelectorAll(".skill-radar-row").forEach((row, idx) => {
+      const handler = () => {
+        if (radarData && radarData.categories && radarData.categories[idx]) {
+          showCategoryDetail(radarData.categories[idx]);
+        }
+      };
+      row.addEventListener("focus", handler);
+      row.addEventListener("mouseenter", handler);
+    });
+
+    if (radarCanvas && window.Chart && radarData && Array.isArray(radarData.labels) && radarData.labels.length > 0) {
+      const isDark = document.documentElement.getAttribute("data-bs-theme") === "dark";
+      const textColor = isDark ? "#e6edf3" : "#202124";
+      const gridColor = isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.1)";
+
+      const radarChart = new window.Chart(radarCanvas.getContext("2d"), {
+        type: "radar",
+        data: {
+          labels: radarData.labels,
+          datasets: [
+            {
+              label: "Resume Coverage (%)",
+              data: radarData.resume_series,
+              borderColor: "#1a73e8",
+              backgroundColor: "rgba(26, 115, 232, 0.22)",
+              pointBackgroundColor: "#1a73e8",
+              borderWidth: 2,
+            },
+            {
+              label: "Target Role (%)",
+              data: radarData.target_role_series,
+              borderColor: "#34a853",
+              backgroundColor: "rgba(52, 168, 83, 0.12)",
+              pointBackgroundColor: "#34a853",
+              borderDash: [4, 4],
+              borderWidth: 2,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onHover: (_event, elements) => {
+            if (elements && elements.length > 0) {
+              const cat = radarData.categories[elements[0].index];
+              if (cat) showCategoryDetail(cat);
+            }
+          },
+          plugins: {
+            legend: {
+              position: "top",
+              labels: { color: textColor },
+            },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  if (!items || !items.length) return [];
+                  const cat = radarData.categories[items[0].dataIndex];
+                  if (!cat) return [];
+                  const matchedTxt = cat.matched && cat.matched.length ? cat.matched.join(", ") : "None";
+                  const missingTxt = cat.missing && cat.missing.length ? cat.missing.join(", ") : "None";
+                  return [`Matched: ${matchedTxt}`, `Missing: ${missingTxt}`];
+                },
+              },
+            },
+          },
+          scales: {
+            r: {
+              min: 0,
+              max: 100,
+              ticks: { stepSize: 25, color: textColor, backdropColor: "transparent" },
+              grid: { color: gridColor },
+              angleLines: { color: gridColor },
+              pointLabels: { color: textColor, font: { size: 12 } },
+            },
+          },
+        },
+      });
+
+      const radarObserver = new MutationObserver(() => {
+        const darkNow = document.documentElement.getAttribute("data-bs-theme") === "dark";
+        const newText = darkNow ? "#e6edf3" : "#202124";
+        const newGrid = darkNow ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.1)";
+        radarChart.options.plugins.legend.labels.color = newText;
+        radarChart.options.scales.r.ticks.color = newText;
+        radarChart.options.scales.r.pointLabels.color = newText;
+        radarChart.options.scales.r.grid.color = newGrid;
+        radarChart.options.scales.r.angleLines.color = newGrid;
+        radarChart.update();
+      });
+      radarObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+    }
+  }
+
   // 2. Interactive side-by-side diff modal dropdown switcher
   const diffModal = document.getElementById("versionDiffModal");
   const selectBaseline = document.getElementById("selectDiffBaseline");
