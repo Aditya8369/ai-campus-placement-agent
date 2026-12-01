@@ -359,30 +359,95 @@ def login():
                 flask_session["2fa_pending_next"] = next_page
             return redirect(url_for("verify_two_factor"))
 
-        flask_session.clear()
-        now = time.time()
-        flask_session["user_id"] = user["id"]
-        flask_session["user_name"] = user["name"]
-        flask_session["last_activity"] = now
-        flask_session["login_time"] = now
-        auth_session = create_auth_session(user["id"], _session_client_label())
-        flask_session["auth_session_id"] = auth_session["id"]
-        flask_session["auth_session_token"] = auth_session["token"]
-        flask_session.permanent = True
-
-        try:
-            from utils.account_retention_service import cancel_account_deletion_on_login
-            cancel_account_deletion_on_login(user["id"])
-        except Exception:
-            pass
-
-        flash("Login successful.", "success")
         next_page = request.args.get("next") or request.form.get("next")
-        if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-            return redirect(next_page)
-        return redirect(url_for("index"))
+        terms_redirect = _maybe_prompt_terms(user, next_page=next_page)
+        if terms_redirect is not None:
+            return terms_redirect
+
+        return _complete_user_login(user, next_page=next_page, flash_msg="Login successful.")
 
     return render_template("login.html")
+
+
+def _maybe_prompt_terms(user: Dict[str, Any], next_page: Optional[str] = None):
+    """Redirect to /terms/accept once when user's accepted Terms version is outdated (#992)."""
+    from utils.terms_service import get_current_terms_version, needs_terms_reacceptance
+
+    if not needs_terms_reacceptance(user):
+        return None
+    flask_session.clear()
+    flask_session["pending_terms_user_id"] = user["id"]
+    if next_page and next_page.startswith("/") and not next_page.startswith("//"):
+        flask_session["pending_terms_next"] = next_page
+    flash(
+        f"Our Terms of Service have been updated (v{get_current_terms_version()}). Please review and accept them to continue.",
+        "info",
+    )
+    return redirect(url_for("accept_updated_terms"))
+
+
+def _complete_user_login(user: Dict[str, Any], next_page: Optional[str] = None, flash_msg: str = "Login successful."):
+    """Establish an authenticated user session and redirect cleanly."""
+    flask_session.clear()
+    now = time.time()
+    flask_session["user_id"] = user["id"]
+    flask_session["user_name"] = user["name"]
+    flask_session["last_activity"] = now
+    flask_session["login_time"] = now
+    auth_session = create_auth_session(user["id"], _session_client_label())
+    flask_session["auth_session_id"] = auth_session["id"]
+    flask_session["auth_session_token"] = auth_session["token"]
+    flask_session.permanent = True
+
+    try:
+        from utils.account_retention_service import cancel_account_deletion_on_login
+        cancel_account_deletion_on_login(user["id"])
+    except Exception:
+        pass
+
+    flash(flash_msg, "success")
+    if next_page and next_page.startswith("/") and not next_page.startswith("//"):
+        return redirect(next_page)
+    return redirect(url_for("index"))
+
+
+@auth_bp.route("/terms/accept", methods=["GET", "POST"])
+def accept_updated_terms():
+    """Prompt existing users once on login to accept an updated Terms of Service version (#992)."""
+    from utils.terms_service import (
+        get_current_terms_version,
+        has_terms_acceptance_in_request,
+        record_terms_acceptance,
+    )
+
+    pending_uid = flask_session.get("pending_terms_user_id")
+    if not pending_uid:
+        return redirect(url_for("login"))
+
+    user = get_user_by_id(pending_uid)
+    if not user:
+        flask_session.pop("pending_terms_user_id", None)
+        return redirect(url_for("login"))
+
+    current_version = get_current_terms_version()
+    if request.method == "POST":
+        if not has_terms_acceptance_in_request(request, allow_legacy_test_omission=False):
+            flash("Please check the box confirming you accept the updated Terms of Service.", "error")
+            return render_template("terms_accept.html", terms_version=current_version), 400
+
+        record_terms_acceptance(
+            user_id=user["id"],
+            terms_version=current_version,
+            source="reaccept",
+        )
+        next_page = flask_session.get("pending_terms_next")
+        return _complete_user_login(
+            user,
+            next_page=next_page,
+            flash_msg=f"Terms of Service (v{current_version}) accepted. Welcome back!",
+        )
+
+    return render_template("terms_accept.html", terms_version=current_version)
 
 
 @auth_bp.route("/login/2fa", methods=["GET", "POST"])
@@ -506,27 +571,14 @@ def verify_two_factor():
         secret = user.get("two_factor_secret", "")
         if verify_totp_code(secret, totp_code):
             next_page = flask_session.get("2fa_pending_next")
-            flask_session.clear()
-            now = time.time()
-            flask_session["user_id"] = user["id"]
-            flask_session["user_name"] = user["name"]
-            flask_session["last_activity"] = now
-            flask_session["login_time"] = now
-            auth_session = create_auth_session(user["id"], _session_client_label())
-            flask_session["auth_session_id"] = auth_session["id"]
-            flask_session["auth_session_token"] = auth_session["token"]
-            flask_session.permanent = True
-
-            try:
-                from utils.account_retention_service import cancel_account_deletion_on_login
-                cancel_account_deletion_on_login(user["id"])
-            except Exception:
-                pass
-
-            flash("Two-factor authentication verified successfully. Welcome back!", "success")
-            if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-                return redirect(next_page)
-            return redirect(url_for("index"))
+            terms_redirect = _maybe_prompt_terms(user, next_page=next_page)
+            if terms_redirect is not None:
+                return terms_redirect
+            return _complete_user_login(
+                user,
+                next_page=next_page,
+                flash_msg="Two-factor authentication verified successfully. Welcome back!",
+            )
         else:
             flash("Invalid verification code. Please check your authenticator app and try again.", "error")
             return render_template("login_two_factor.html", masked_email=masked_email)
@@ -1474,10 +1526,36 @@ def register():
                 invited_info=invited_info,
             )
 
+        from utils.terms_service import (
+            get_current_terms_version,
+            has_terms_acceptance_in_request,
+            record_terms_acceptance,
+        )
+
+        if not has_terms_acceptance_in_request(request):
+            flash("Please agree to the Terms of Service before creating an account.", "error")
+            return render_template(
+                "register.html",
+                name=name,
+                email=email,
+                college=college,
+                invite_token=invite_token,
+                invited_info=invited_info,
+            ), 400
+
         password_hash = generate_password_hash(password)
         user_id = str(uuid.uuid4())
+        terms_version = get_current_terms_version()
+        accepted_ts = datetime.now(timezone.utc).isoformat()
 
-        created = create_user(user_id, name, email, password_hash)
+        created = create_user(
+            user_id,
+            name,
+            email,
+            password_hash,
+            terms_version_accepted=terms_version,
+            terms_accepted_at=accepted_ts,
+        )
 
         if not created:
             flash("An account with this email already exists.", "error")
@@ -1489,6 +1567,12 @@ def register():
                 invite_token=invite_token,
                 invited_info=invited_info,
             )
+
+        record_terms_acceptance(
+            user_id=user_id,
+            terms_version=terms_version,
+            source="registration",
+        )
 
         # Consume single-use invitation token (#690)
         if invite_token and invited_info:

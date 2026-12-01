@@ -235,6 +235,8 @@ def create_app(config_override=None) -> Flask:
             "reset_password",
             "dev_email_preview_view",
             "privacy_policy",
+            "terms_of_service",
+            "accept_updated_terms",
             "contributors_page",
             "healthz",
             "health",
