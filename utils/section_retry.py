@@ -4,9 +4,18 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Tuple
 
 from config import Config
+import prompts
 from utils.gemini import generate_structured_json
 
 logger = logging.getLogger(__name__)
+
+_SECTION_PROMPT_TEMPLATES: Dict[str, str] = {
+    "resume_analysis": "summary",
+    "job_match": "section_retry_job_match",
+    "skill_gaps": "section_retry_skill_gaps",
+    "roadmap": "section_retry_roadmap",
+    "interview_questions": "section_retry_interview_questions",
+}
 
 SUPPORTED_SECTIONS: Dict[str, Dict[str, str]] = {
     "resume_analysis": {
@@ -41,6 +50,23 @@ class SectionRetryError(Exception):
         self.status_code = status_code
 
 
+def _render_section_prompt(
+    section_key: str,
+    resume_text: str,
+    job_description: str,
+    company_name: str,
+    target_role: str,
+) -> prompts.RenderedPrompt:
+    template_name = _SECTION_PROMPT_TEMPLATES[section_key]
+    return prompts.render_prompt(
+        template_name,
+        company_name=company_name or "General Tech Company",
+        target_role=target_role or "Software Development Engineer",
+        job_description=(job_description or "Not provided")[:4000],
+        resume_text=(resume_text or "")[:8000],
+    )
+
+
 def _build_section_prompt(
     section_key: str,
     resume_text: str,
@@ -48,103 +74,13 @@ def _build_section_prompt(
     company_name: str,
     target_role: str,
 ) -> str:
-    context_block = f"""
-Target Company: {company_name or "General Tech Company"}
-Target Role: {target_role or "Software Development Engineer"}
-
-Job Description:
-{(job_description or "Not provided")[:4000]}
-
-Candidate Resume Text:
-{(resume_text or "")[:8000]}
-""".strip()
-
-    prompts: Dict[str, str] = {
-        "resume_analysis": f"""
-You are the ResumeAgent for an AI Campus Placement system.
-Regenerate ONLY the resume analysis feedback section based on the candidate profile below.
-Return valid JSON matching this exact schema:
-{{
-  "strengths": ["string"],
-  "weaknesses": ["string"],
-  "grammar_suggestions": ["string"],
-  "formatting_suggestions": ["string"],
-  "summary": "string"
-}}
-
-{context_block}
-""",
-        "job_match": f"""
-You are the JobMatchAgent for an AI Campus Placement system.
-Regenerate ONLY the job description match section based on the candidate profile below.
-Return valid JSON matching this exact schema:
-{{
-  "match_percentage": 0,
-  "matched_keywords": ["string"],
-  "missing_keywords": ["string"],
-  "resume_changes": ["string"]
-}}
-
-{context_block}
-""",
-        "skill_gaps": f"""
-You are the SkillGapAgent for an AI Campus Placement system.
-Regenerate ONLY the prioritized skill gap remediation matrix based on the candidate profile below.
-Return valid JSON matching this exact schema:
-{{
-  "skill_gaps": [
-    {{
-      "skill": "string",
-      "importance": "High | Medium | Low",
-      "learning_time": "string",
-      "priority": "High | Medium | Low",
-      "learning_resource": "string",
-      "project_suggestion": "string"
-    }}
-  ]
-}}
-
-{context_block}
-""",
-        "roadmap": f"""
-You are the RoadmapAgent for an AI Campus Placement system.
-Regenerate ONLY the 6-week personalized placement preparation roadmap based on the candidate profile below.
-Return valid JSON matching this exact schema:
-{{
-  "learning_roadmap": [
-    {{
-      "week": "Week 1",
-      "estimated_hours": 10,
-      "topics": ["string"],
-      "coding_practice": ["string"],
-      "mini_projects": ["string"],
-      "interview_questions": ["string"],
-      "revision_tasks": ["string"]
-    }}
-  ]
-}}
-
-{context_block}
-""",
-        "interview_questions": f"""
-You are the InterviewAgent for an AI Campus Placement system.
-Regenerate ONLY 10 tailored technical, behavioral, and HR interview questions based on the candidate profile below.
-Return valid JSON matching this exact schema:
-{{
-  "interview_questions": [
-    {{
-      "category": "Technical | Behavioral | HR",
-      "difficulty": "Easy | Medium | Hard",
-      "question": "string",
-      "expected_focus": "string"
-    }}
-  ]
-}}
-
-{context_block}
-""",
-    }
-    return prompts[section_key].strip()
+    return _render_section_prompt(
+        section_key=section_key,
+        resume_text=resume_text,
+        job_description=job_description,
+        company_name=company_name,
+        target_role=target_role,
+    ).user_prompt
 
 
 def _validate_and_extract_payload(section_key: str, raw_response: Any) -> Any:
@@ -221,7 +157,7 @@ def regenerate_failed_section(
             status_code=422,
         )
 
-    prompt = _build_section_prompt(
+    rendered = _render_section_prompt(
         section_key=section_key,
         resume_text=resume_text,
         job_description=analysis_record.get("job_description") or "",
@@ -244,7 +180,7 @@ def regenerate_failed_section(
         model_name,
     )
 
-    raw_output = generate_structured_json(prompt=prompt, model=model_name)
+    raw_output = generate_structured_json(prompt=rendered.user_prompt, model=model_name)
     validated_data = _validate_and_extract_payload(section_key, raw_output)
     db_key = SUPPORTED_SECTIONS[section_key]["db_key"]
 
@@ -253,6 +189,8 @@ def regenerate_failed_section(
         "model": model_name,
         "section": section_key,
         "section_label": SUPPORTED_SECTIONS[section_key]["label"],
+        "prompt_version": rendered.version,
+        "prompt_template": rendered.name,
         "requested_at": requested_at,
         "notice": (
             f"A targeted Gemini AI request ({model_name}) was executed to regenerate "
