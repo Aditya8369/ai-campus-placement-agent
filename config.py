@@ -20,6 +20,12 @@ class Config:
         or ""
     ).strip()
 
+    # Resume Upload & Pasted Text Bounds
+    MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "5"))
+    MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
+    MAX_PASTED_RESUME_CHARS = int(os.getenv("MAX_PASTED_RESUME_CHARS", "15000"))
+    MIN_PASTED_RESUME_CHARS = int(os.getenv("MIN_PASTED_RESUME_CHARS", "100"))
+
     # Structured Logging Configuration (DEBUG, INFO, WARNING, ERROR, CRITICAL)
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 

@@ -94,7 +94,140 @@ if (typeof window !== "undefined") {
   window.initChartAccessibility = initChartAccessibility;
   window.toggleChartTableView = toggleChartTableView;
 }
+document.addEventListener("DOMContentLoaded", () => {
+  const modeUploadRadio = document.getElementById("modeUploadFile");
+  const modePasteRadio = document.getElementById("modePasteText");
+  const uploadPanel = document.getElementById("uploadResumePanel");
+  const pastePanel = document.getElementById("pasteResumePanel");
+  const fileInput = document.getElementById("resumeFileInput");
+  const pastedTextarea = document.getElementById("pastedResumeTextarea");
+  const charCounter = document.getElementById("pastedCharCounter");
 
+  const previewBtn = document.getElementById("btnPreviewSections");
+  const previewCard = document.getElementById("detectedSectionsPreviewCard");
+  const previewAlert = document.getElementById("previewAlertBox");
+  const formatBadge = document.getElementById("detectedFormatBadge");
+  const warningsBox = document.getElementById("sectionDetectionWarnings");
+  const analysisForm = document.getElementById("resumeAnalysisForm");
+  const correctedSectionsHidden = document.getElementById("correctedSectionsJson");
+
+  function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute("content") : "";
+  }
+
+  function showPreviewAlert(type, message) {
+    if (!previewAlert) return;
+    previewAlert.className = `alert alert-${type}`;
+    previewAlert.textContent = message;
+  }
+
+  function syncInputMode() {
+    const isPaste = Boolean(modePasteRadio && modePasteRadio.checked);
+    if (uploadPanel) uploadPanel.classList.toggle("d-none", isPaste);
+    if (pastePanel) pastePanel.classList.toggle("d-none", !isPaste);
+    if (isPaste && fileInput) {
+      fileInput.value = "";
+    }
+    if (!isPaste && pastedTextarea) {
+      pastedTextarea.value = "";
+      updateCharCounter();
+    }
+  }
+
+  function updateCharCounter() {
+    if (!pastedTextarea || !charCounter) return;
+    const maxLen = parseInt(pastedTextarea.getAttribute("maxlength") || "15000", 10);
+    const currentLen = pastedTextarea.value.length;
+    charCounter.textContent = `${currentLen.toLocaleString()} / ${maxLen.toLocaleString()} characters`;
+    charCounter.classList.toggle("text-danger", currentLen >= maxLen);
+  }
+
+  if (modeUploadRadio) modeUploadRadio.addEventListener("change", syncInputMode);
+  if (modePasteRadio) modePasteRadio.addEventListener("change", syncInputMode);
+  if (pastedTextarea) pastedTextarea.addEventListener("input", updateCharCounter);
+
+  if (previewBtn) {
+    previewBtn.addEventListener("click", async () => {
+      const formData = new FormData();
+      const isPaste = Boolean(modePasteRadio && modePasteRadio.checked);
+
+      if (isPaste) {
+        formData.append("pasted_resume_text", pastedTextarea ? pastedTextarea.value : "");
+      } else if (fileInput && fileInput.files && fileInput.files[0]) {
+        formData.append("resume_file", fileInput.files[0]);
+      } else {
+        showPreviewAlert("warning", "Please select a PDF/DOCX file or paste your resume text first.");
+        return;
+      }
+
+      previewBtn.disabled = true;
+      const origLabel = previewBtn.textContent;
+      previewBtn.textContent = "Parsing Sections...";
+
+      try {
+        const resp = await fetch("/api/resume/preview", {
+          method: "POST",
+          headers: {
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          body: formData,
+        });
+        const data = await resp.json();
+
+        if (!resp.ok || !data.success) {
+          showPreviewAlert("danger", data.message || "Could not parse resume sections.");
+          return;
+        }
+
+        if (previewAlert) previewAlert.classList.add("d-none");
+        if (previewCard) previewCard.classList.remove("d-none");
+
+        if (formatBadge) {
+          formatBadge.textContent = data.is_linkedin_pdf
+            ? "LinkedIn 'Save to PDF' Detected"
+            : "Standard Resume Layout";
+        }
+
+        if (warningsBox) {
+          if (Array.isArray(data.warnings) && data.warnings.length > 0) {
+            warningsBox.textContent = data.warnings.join(" ");
+            warningsBox.classList.remove("d-none");
+          } else {
+            warningsBox.classList.add("d-none");
+          }
+        }
+
+        const sections = data.sections || {};
+        document.querySelectorAll(".preview-section-field").forEach((field) => {
+          const secKey = field.dataset.section;
+          field.value = sections[secKey] || "";
+        });
+
+        previewCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (err) {
+        showPreviewAlert("danger", "Network error while previewing resume sections.");
+      } finally {
+        previewBtn.disabled = false;
+        previewBtn.textContent = origLabel;
+      }
+    });
+  }
+
+  // Serialize edited preview sections before submitting /analyze
+  if (analysisForm) {
+    analysisForm.addEventListener("submit", () => {
+      if (!previewCard || previewCard.classList.contains("d-none") || !correctedSectionsHidden) {
+        return;
+      }
+      const editedSections = {};
+      document.querySelectorAll(".preview-section-field").forEach((field) => {
+        editedSections[field.dataset.section] = field.value || "";
+      });
+      correctedSectionsHidden.value = JSON.stringify(editedSections);
+    });
+  }
+});
 // Bootstrap on DOMContentLoaded
 document.addEventListener("DOMContentLoaded", () => {
   const statusBanner = document.getElementById("aiRetryStatusBanner");
