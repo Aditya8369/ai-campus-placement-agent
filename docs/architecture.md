@@ -48,7 +48,7 @@ flowchart TD
     end
 
     Blueprints --> Agents
-    Agents -->|Structured JSON / Prompts| GeminiClient["Gemini LLM API (utils/gemini.py)"]
+    Agents -->|Structured JSON / Prompts| LLMFacade["utils/gemini.py -> utils/llm/ (Gemini, OpenAI-compatible, Fake)"]
 
     subgraph Storage["Persistence & Cache"]
         DB[(SQLite Database)]

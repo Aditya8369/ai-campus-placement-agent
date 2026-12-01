@@ -138,9 +138,23 @@ def health_check():
         all_healthy = False
         checks["storage"] = {"status": "unhealthy", "error": str(st_err)}
 
-    # 3. Gemini API key presence
+    # 3. AI provider configuration check
+    from utils.llm.service import get_provider, is_ai_configured
+
+    try:
+        active_provider = get_provider()
+        provider_configured = is_ai_configured(active_provider)
+        checks["ai_provider"] = {
+            "provider": active_provider.provider_name,
+            "model": active_provider.default_model,
+            "status": "configured" if provider_configured else "unconfigured_or_placeholder",
+        }
+    except Exception:
+        provider_configured = False
+        checks["ai_provider"] = {"status": "unconfigured_or_placeholder"}
+
     api_key = config.GEMINI_API_KEY
-    if api_key and api_key != "YOUR_GEMINI_API_KEY_HERE":
+    if (api_key and api_key != "YOUR_GEMINI_API_KEY_HERE") or provider_configured:
         checks["gemini_config"] = {"status": "configured"}
     else:
         checks["gemini_config"] = {"status": "unconfigured_or_placeholder"}

@@ -100,7 +100,9 @@ Configure these variables in your **Vercel Project Settings > Environment Variab
 |---|---|---|---|
 | `FLASK_SECRET_KEY` | **Required (Prod)** | `dev-secret-key-12345` | Cryptographic key used to sign session cookies and CSRF tokens. Must be a long random string in production. |
 | `DATABASE_URL` / `POSTGRES_URL` | **Recommended (Vercel Prod)** | `""` | Persistent PostgreSQL connection URI (e.g. Neon, Supabase, Vercel Postgres). When unset on Vercel, defaults to ephemeral SQLite in `/tmp`. |
-| `GEMINI_API_KEY` | **Required (AI)** | `""` | Google Gemini API key used for resume evaluation, ATS scoring, and interview generation. |
+| `GEMINI_API_KEY` | **Required (if `LLM_PROVIDER=gemini`)** | `""` | Google Gemini API key used for resume evaluation, ATS scoring, and interview generation. |
+| `LLM_PROVIDER` | Optional | `gemini` | Active LLM backend (`gemini`, `openai_compatible` / `openai` / `ollama`, or `fake`). See [LLM Providers Guide](LLM_PROVIDERS.md). |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `OPENAI_MODEL` | Optional | `""` / `https://api.openai.com/v1` / `gpt-4o-mini` | Configuration for OpenAI-compatible HTTP and local model servers (e.g., Ollama, vLLM). |
 | `ADMIN_SECRET_KEY` | Optional | `admin-default-secret-key-2026` | Key required for accessing administrative backup and migration endpoints. |
 | `FLASK_ENV` | Optional | `production` | Set to `production` on live deployments; enables secure cookie attributes (`Secure`, `HttpOnly`, `SameSite=Lax`). |
 | `RATE_LIMIT_ENABLED` | Optional | `true` | Enables in-memory endpoint rate limiting to prevent abuse. |

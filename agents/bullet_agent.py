@@ -10,7 +10,7 @@ from typing import Dict, Any, List, Optional
 
 import config
 import prompts
-from utils.gemini import generate_json_response
+from utils.gemini import generate_json_response, is_ai_configured
 from utils.prompt_security import (
     sanitize_untrusted_text,
     encapsulate_untrusted_input,
@@ -208,8 +208,8 @@ class BulletOptimizerAgent:
 
         original_score = self.calculate_bullet_score(clean_bullet)
 
-        # Attempt Gemini call if API key configured
-        if config.GEMINI_API_KEY:
+        # Attempt AI generation when active LLM provider is configured
+        if is_ai_configured():
             try:
                 safe_bullet = sanitize_untrusted_text(clean_bullet, max_length=1000)
                 encapsulated_bullet = encapsulate_untrusted_input(safe_bullet, document_type="resume_bullet")

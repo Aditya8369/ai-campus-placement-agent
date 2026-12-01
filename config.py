@@ -83,6 +83,14 @@ except (PermissionError, OSError):
 
 # API & Security Keys
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", os.getenv("AI_PROVIDER", "gemini")).strip().lower() or "gemini"
+AI_PROVIDER = LLM_PROVIDER
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
+LLM_API_KEY = os.getenv("LLM_API_KEY", OPENAI_API_KEY)
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", OPENAI_BASE_URL).strip()
+LLM_MODEL = os.getenv("LLM_MODEL", OPENAI_MODEL).strip()
 FLASK_SECRET_KEY = os.getenv("FLASK_SECRET_KEY") or os.getenv("SECRET_KEY")
 if IS_VERCEL or os.getenv("FLASK_ENV", "").strip().lower() == "production":
     # A serverless deployment must never sign sessions with the shared local default.
@@ -102,7 +110,7 @@ elif not FLASK_SECRET_KEY:
 ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
 
 # Centralized model setting
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 # Centralized debug mode & environment setting (fail-closed in production)
 APP_ENV = Config.APP_ENV
@@ -272,6 +280,14 @@ class Config:
     GEMINI_API_KEY = GEMINI_API_KEY
     GEMINI_MODEL = GEMINI_MODEL
     GEMINI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
+    LLM_PROVIDER = LLM_PROVIDER
+    AI_PROVIDER = AI_PROVIDER
+    OPENAI_API_KEY = OPENAI_API_KEY
+    OPENAI_BASE_URL = OPENAI_BASE_URL
+    OPENAI_MODEL = OPENAI_MODEL
+    LLM_API_KEY = LLM_API_KEY
+    LLM_BASE_URL = LLM_BASE_URL
+    LLM_MODEL = LLM_MODEL
     RATE_LIMIT_ENABLED = RATE_LIMIT_ENABLED
     RATE_LIMIT_DEFAULT = RATE_LIMIT_DEFAULT
     MAX_PLACEMENT_BATCH_SIZE = MAX_PLACEMENT_BATCH_SIZE
