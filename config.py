@@ -13,6 +13,12 @@ class Config:
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
+    DATABASE_URL = (
+        os.getenv("DATABASE_URL")
+        or os.getenv("POSTGRES_URL")
+        or os.getenv("POSTGRES_PRISMA_URL")
+        or ""
+    ).strip()
 
     # Environment & Demo Isolation Controls (fail-closed outside development/test)
     APP_ENV = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
@@ -61,6 +67,12 @@ else:
 UPLOAD_FOLDER = STORAGE_DIR / "uploads"
 REPORT_FOLDER = STORAGE_DIR / "reports"
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(STORAGE_DIR / "placement_agent.db")))
+DATABASE_URL = (
+    os.getenv("DATABASE_URL")
+    or os.getenv("POSTGRES_URL")
+    or os.getenv("POSTGRES_PRISMA_URL")
+    or ""
+).strip()
 DEV_DATABASE_PATH = STORAGE_DIR / "placement_agent_dev.db"
 BACKUP_DIR = STORAGE_DIR / "backups"
 

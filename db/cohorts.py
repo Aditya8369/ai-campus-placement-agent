@@ -48,9 +48,10 @@ def _seed_cohort_benchmarks(cursor: sqlite3.Cursor) -> None:
     ]
     cursor.executemany(
         """
-        INSERT OR IGNORE INTO cohort_benchmarks
+        INSERT INTO cohort_benchmarks
         (id, student_handle, department, grad_year, ats_score, job_match_score, overall_score, target_company, skills_count, tier)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (id) DO NOTHING
         """,
         seed_peers,
     )

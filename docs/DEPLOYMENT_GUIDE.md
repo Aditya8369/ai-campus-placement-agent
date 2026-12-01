@@ -275,3 +275,79 @@ To rotate the encryption key without disrupting access to previously encrypted r
 4. **How decryption works during rotation**: The application attempts decryption with the primary key first. If decryption fails, it sequentially tries each key in `RESUME_TEXT_FALLBACK_KEYS`.
 5. Any newly analyzed or updated resume will automatically be encrypted using the new primary key.
 
+---
+
+## 7. Multi-Worker PostgreSQL Deployment & Docker Compose Example (#927)
+
+For campus deployments serving multiple Gunicorn workers or high concurrent traffic, switch from single-writer local SQLite to PostgreSQL by setting `DATABASE_URL` (no application code changes required).
+
+### Environment Settings
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | `""` (unset) | Primary connection URI (`postgresql://user:password@host:5432/dbname` or `sqlite:///path/to/db.sqlite`). When unset, local SQLite (`DATABASE_PATH`) is used exactly as before. |
+| `POSTGRES_URL` | `""` (unset) | Alternate PostgreSQL connection URI fallback checked if `DATABASE_URL` is unset. |
+| `WEB_CONCURRENCY` | auto | Number of Gunicorn workers (safe to scale above `1` once `DATABASE_URL` points to PostgreSQL). |
+
+If `DATABASE_URL` points to PostgreSQL and the database is unreachable, credentials fail, or the driver (`psycopg2` / `psycopg`) is missing, `db.connection.create_connection()` raises `DatabaseConnectionError` (with sanitized credentials) rather than silently falling back to an empty local SQLite file. Invalid URL schemes raise `DatabaseConfigurationError`.
+
+### Schema Creation & Migrations
+
+Migrations in `db/migrations.py` (`init_db()` / `run_migrations()`) and `utils/migrations.py` run cleanly on both SQLite and PostgreSQL:
+- DDL statements automatically convert SQLite idioms (`INTEGER PRIMARY KEY AUTOINCREMENT`, `COLLATE NOCASE`, `DATETIME`, `BLOB`) into PostgreSQL equivalents (`SERIAL PRIMARY KEY`, `TIMESTAMP`, `BYTEA`).
+- Column and table introspection uses `db.connection.get_table_columns()` and `db.connection.table_exists()` instead of SQLite-only `PRAGMA` or `sqlite_master` queries.
+
+### Docker Compose Example (`docker-compose.postgres.yml`)
+
+The repository includes [docker-compose.postgres.yml](../docker-compose.postgres.yml) for running a multi-worker Gunicorn container backed by PostgreSQL 16:
+
+```yaml
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: placement_agent
+      POSTGRES_USER: placement
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-placement_dev_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U placement -d placement_agent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    environment:
+      - APP_ENV=production
+      - FLASK_ENV=production
+      - FLASK_DEBUG=0
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DATABASE_URL=postgresql://placement:${POSTGRES_PASSWORD:-placement_dev_password}@postgres:5432/placement_agent
+      - WEB_CONCURRENCY=4
+    volumes:
+      - ./uploads:/app/uploads
+      - ./reports:/app/reports
+
+volumes:
+  postgres_data:
+```
+
+Start the stack with:
+
+```bash
+export FLASK_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))")
+export GEMINI_API_KEY=your_gemini_api_key
+docker compose -f docker-compose.postgres.yml up -d --build
+```
+
+
