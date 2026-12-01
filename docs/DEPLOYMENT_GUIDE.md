@@ -128,3 +128,69 @@ pytest tests/test_deployment.py -v --no-cov
 ### CI/CD Integration
 The check is automatically run as part of the GitHub Actions CI workflow (`.github/workflows/ci.yml`) under the `environment-diagnostics` job before tests or builds proceed.
 
+---
+
+## 6. Self-Hosting with Docker
+
+The repository includes a multi-stage `Dockerfile` (`python:3.11-slim` base, non-root `appuser`, `/healthz` health check) and `.dockerignore` so secrets and local databases are never baked into image layers.
+
+### 1. Build from a Clean Clone
+```bash
+git clone https://github.com/deepikagandla74/ai-campus-placement-agent.git
+cd ai-campus-placement-agent
+docker build -t ai-campus-placement:latest .
+```
+
+### 2. Run with Runtime Environment Variables
+Pass `GEMINI_API_KEY`, `FLASK_SECRET_KEY`, and optional settings at **runtime** using `-e` or `--env-file` (never bake `.env` into the image):
+
+```bash
+# Create your local runtime env file from the template
+cp .env.example .env
+# Edit .env to set FLASK_SECRET_KEY and GEMINI_API_KEY
+
+docker run -d \
+  --name campus-placement \
+  -p 5000:5000 \
+  --env-file .env \
+  -e FLASK_ENV=production \
+  -v "$(pwd)/uploads:/app/uploads" \
+  -v "$(pwd)/reports:/app/reports" \
+  ai-campus-placement:latest
+```
+
+### 3. Verify Container Health & Logs
+```bash
+# Check container health status (uses /healthz)
+docker inspect --format='{{.State.Health.Status}}' campus-placement
+
+# Probe the health endpoint directly
+curl http://localhost:5000/healthz
+
+# View logs
+docker logs -f campus-placement
+```
+
+To stop and remove the container:
+```bash
+docker stop campus-placement && docker rm campus-placement
+```
+
+---
+
+## 7. Free Hosting Option (Render Free Web Service)
+
+You can host the Docker container for free on [Render](https://render.com/) for a college pilot or demo:
+
+1. Push your fork/repository to GitHub.
+2. In the Render Dashboard, click **New +** -> **Web Service** and connect your GitHub repository.
+3. Select **Runtime: Docker** (Render automatically detects the root `Dockerfile` and honors the `PORT` environment variable).
+4. Choose the **Free** instance type.
+5. Under **Environment Variables**, add:
+   - `FLASK_SECRET_KEY`: a long random string
+   - `GEMINI_API_KEY`: your Google Gemini API key
+   - `FLASK_ENV`: `production`
+6. Under **Health Check Path**, set `/healthz`.
+7. Click **Create Web Service**. Once deployed, verify `https://<your-service>.onrender.com/healthz` returns HTTP `200`.
+
+
