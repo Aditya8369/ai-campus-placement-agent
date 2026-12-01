@@ -962,49 +962,30 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
-def _migration_020_public_portfolios(cursor: sqlite3.Cursor) -> None:
-    """Create opt-in public_portfolios and public_portfolio_reports tables (#988)."""
+def _migration_020_email_change_cancel_and_audit(cursor: sqlite3.Cursor) -> None:
+    """Ensure pending_email_changes supports cancel_token_hash and reversible security tracking (#995)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS public_portfolios (
-            id TEXT PRIMARY KEY,
-            student_id TEXT NOT NULL UNIQUE,
-            slug TEXT NOT NULL UNIQUE,
-            is_published INTEGER NOT NULL DEFAULT 0,
-            allow_indexing INTEGER NOT NULL DEFAULT 0,
-            show_name INTEGER NOT NULL DEFAULT 1,
-            show_headline INTEGER NOT NULL DEFAULT 1,
-            show_skills INTEGER NOT NULL DEFAULT 1,
-            show_projects INTEGER NOT NULL DEFAULT 1,
-            show_achievements INTEGER NOT NULL DEFAULT 1,
-            show_contact INTEGER NOT NULL DEFAULT 0,
-            display_name TEXT NOT NULL DEFAULT '',
-            headline TEXT NOT NULL DEFAULT '',
-            skills_json TEXT NOT NULL DEFAULT '[]',
-            projects_json TEXT NOT NULL DEFAULT '[]',
-            achievements_json TEXT NOT NULL DEFAULT '[]',
-            contact_email TEXT NOT NULL DEFAULT '',
-            contact_links_json TEXT NOT NULL DEFAULT '[]',
-            published_at TIMESTAMP,
-            unpublished_at TIMESTAMP,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_public_portfolios_slug ON public_portfolios (slug)")
-    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_public_portfolios_student ON public_portfolios (student_id)")
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS public_portfolio_reports (
-            id TEXT PRIMARY KEY,
-            portfolio_id TEXT NOT NULL,
-            slug TEXT NOT NULL,
-            reason TEXT NOT NULL DEFAULT 'inappropriate',
-            details TEXT NOT NULL DEFAULT '',
+        CREATE TABLE IF NOT EXISTS pending_email_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            old_email TEXT NOT NULL,
+            new_email TEXT NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            cancel_token_hash TEXT,
+            expires_at INTEGER NOT NULL,
+            used_at INTEGER,
+            reverted_at INTEGER,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    cols = {row[1] for row in cursor.execute("PRAGMA table_info(pending_email_changes)").fetchall()}
+    if "cancel_token_hash" not in cols:
+        cursor.execute("ALTER TABLE pending_email_changes ADD COLUMN cancel_token_hash TEXT")
+    if "reverted_at" not in cols:
+        cursor.execute("ALTER TABLE pending_email_changes ADD COLUMN reverted_at INTEGER")
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_portfolio_reports_pid ON public_portfolio_reports (portfolio_id, created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_pec_cancel_token "
+        "ON pending_email_changes (cancel_token_hash) WHERE cancel_token_hash IS NOT NULL"
     )
 
 
@@ -1028,7 +1009,7 @@ MIGRATIONS: List[Migration] = [
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
-    Migration("020_public_portfolios", "Create opt-in public_portfolios and public_portfolio_reports tables", _migration_020_public_portfolios),
+    Migration("020_email_change_cancel_and_audit", "Add cancel_token_hash and security revert support on pending_email_changes", _migration_020_email_change_cancel_and_audit),
 ]
 
 
