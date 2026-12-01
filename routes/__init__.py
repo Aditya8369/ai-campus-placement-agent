@@ -235,6 +235,8 @@ def create_app(config_override=None) -> Flask:
             "reset_password",
             "dev_email_preview_view",
             "privacy_policy",
+            "google_oauth_start",
+            "google_oauth_callback",
             "contributors_page",
             "healthz",
             "health",
@@ -531,6 +533,16 @@ def create_app(config_override=None) -> Flask:
         return {
             "active_announcements": announcements,
         }
+
+    @app.context_processor
+    def inject_google_oauth_flag():
+        """Expose optional Google OAuth availability flag to login and registration templates (#994)."""
+        try:
+            from utils.google_oauth_service import is_google_oauth_configured
+            enabled = is_google_oauth_configured()
+        except Exception:
+            enabled = False
+        return {"google_oauth_enabled": enabled}
 
     @app.url_defaults
     def add_static_version(endpoint, values):

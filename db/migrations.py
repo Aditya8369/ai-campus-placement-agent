@@ -967,6 +967,20 @@ def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
 
 
+def _migration_020_google_oauth_support(cursor: sqlite3.Cursor) -> None:
+    """Add Google OAuth subject linking fields without storing any OAuth tokens (#994)."""
+    cursor.execute("PRAGMA table_info(users)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    if "auth_provider" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'password'")
+    if "google_sub" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+    cursor.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub "
+        "ON users (google_sub) WHERE google_sub IS NOT NULL"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -987,6 +1001,7 @@ MIGRATIONS: List[Migration] = [
     Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
+    Migration("020_google_oauth_support", "Add auth_provider and google_sub columns on users without storing OAuth tokens", _migration_020_google_oauth_support),
 ]
 
 
