@@ -98,6 +98,7 @@ elif not FLASK_SECRET_KEY:
     FLASK_SECRET_KEY = os.getenv("DEFAULT_SECRET_KEY", "dev-secret-key-12345")
 
 ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
+REQUIRE_ADMIN_2FA = os.getenv("REQUIRE_ADMIN_2FA", "false").lower() == "true"
 
 # Centralized model setting
 GEMINI_MODEL = "gemini-2.5-flash"
