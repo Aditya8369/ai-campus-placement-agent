@@ -67,12 +67,29 @@ def save_job_application(
     with transaction(db_path) as cursor:
         cursor.execute(
             """
-            INSERT OR REPLACE INTO job_applications (
+            INSERT INTO job_applications (
                 id, student_id, company_name, role_title, status, application_date,
                 job_url, job_description, notes, location, job_type, experience_level,
                 resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
                 deadline_date
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                student_id = excluded.student_id,
+                company_name = excluded.company_name,
+                role_title = excluded.role_title,
+                status = excluded.status,
+                application_date = excluded.application_date,
+                job_url = excluded.job_url,
+                job_description = excluded.job_description,
+                notes = excluded.notes,
+                location = excluded.location,
+                job_type = excluded.job_type,
+                experience_level = excluded.experience_level,
+                resume_analysis_id = excluded.resume_analysis_id,
+                resume_filename = excluded.resume_filename,
+                resume_version = excluded.resume_version,
+                job_description_snapshot = excluded.job_description_snapshot,
+                deadline_date = excluded.deadline_date
             """,
             (
                 app_id,
@@ -482,10 +499,20 @@ def save_calendar_event(
     with transaction(db_path) as cursor:
         cursor.execute(
             """
-            INSERT OR REPLACE INTO preparation_calendar_events (
+            INSERT INTO preparation_calendar_events (
                 id, student_id, title, event_type, event_date, event_time,
                 company_name, description, priority, completed
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                student_id = excluded.student_id,
+                title = excluded.title,
+                event_type = excluded.event_type,
+                event_date = excluded.event_date,
+                event_time = excluded.event_time,
+                company_name = excluded.company_name,
+                description = excluded.description,
+                priority = excluded.priority,
+                completed = excluded.completed
             """,
             (
                 event_id,
@@ -1011,9 +1038,18 @@ def save_job_contact(
     with transaction(db_path) as cursor:
         cursor.execute(
             """
-            INSERT OR REPLACE INTO job_application_contacts (
+            INSERT INTO job_application_contacts (
                 id, application_id, student_id, name, role, email, phone, linkedin_url, notes
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                application_id = excluded.application_id,
+                student_id = excluded.student_id,
+                name = excluded.name,
+                role = excluded.role,
+                email = excluded.email,
+                phone = excluded.phone,
+                linkedin_url = excluded.linkedin_url,
+                notes = excluded.notes
             """,
             (
                 effective_id,
