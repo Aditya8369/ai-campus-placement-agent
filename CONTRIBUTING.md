@@ -36,15 +36,25 @@ Before submitting code changes or exploring new features, contributors are stron
 ### Fork and Clone
 
 1. Fork the repository on GitHub
-2. Clone your fork locally:
+2. Clone your fork locally and add the upstream remote:
    ```bash
-   git clone https://github.com/deepikagandla74/ai-campus-placement-agent.git
+   git clone https://github.com/<your-username>/ai-campus-placement-agent.git
    cd ai-campus-placement-agent
+   git remote add upstream https://github.com/deepikagandla74/ai-campus-placement-agent.git
    ```
 
 ## Development Setup
 
-1. Install dependencies (including testing and linting tools):
+1. Create and activate a virtual environment:
+   ```bash
+   python -m venv .venv
+   # Windows PowerShell:
+   .venv\Scripts\Activate.ps1
+   # macOS / Linux:
+   source .venv/bin/activate
+   ```
+
+2. Install dependencies (including testing and linting tools):
    ```bash
    pip install -r requirements.txt
    pip install flake8 black isort pytest pytest-cov pre-commit ruff
@@ -56,9 +66,12 @@ Before submitting code changes or exploring new features, contributors are stron
    ```
 
 3. Set up environment variables:
-   - Copy `.env.example` (if available) or create a `.env` file
-   - Add your Gemini API key:
+   - Copy `.env.example` to `.env`:
+     ```bash
+     cp .env.example .env
      ```
+   - Set `FLASK_SECRET_KEY` and `GEMINI_API_KEY` (optional for offline/unit tests):
+     ```env
      FLASK_SECRET_KEY=replace_with_a_long_random_secret
      GEMINI_API_KEY=your_gemini_api_key_here
      ```
@@ -134,22 +147,34 @@ We welcome contributions in the following areas:
 
 Before starting a substantial change, open or claim an issue and confirm the proposed approach with the maintainers. This helps avoid duplicate work and keeps contributions aligned with the project.
 
+#### Choosing an Issue by Level Label
+
+Filter open [Issues](https://github.com/deepikagandla74/ai-campus-placement-agent/issues) by level and scope labels to match your experience:
+
+| Level Label | Best For | Typical Scope |
+|---|---|---|
+| `good first issue` / `level: easy` | First-time contributors | Documentation updates, small UI fixes, unit tests, or JSON data additions |
+| `level: medium` | Contributors familiar with Python/Flask | New route + service helpers, frontend components, or validation improvements |
+| `level: hard` | Experienced contributors | Multi-file architecture changes, security/performance fixes, or AI pipeline updates |
+
+You can also filter by area labels such as `bug`, `enhancement`, `documentation`, `ui`, and `ci/cd`.
+
 Issues intended for new contributors should explain the problem, expected outcome, relevant files or routes, reproduction steps where applicable, and how the change can be verified. Maintainers should label issues by scope and difficulty only when those labels are meaningful and the task is ready to work on.
 
 For NSoC Project Kernel consideration, the project maintainer is responsible for keeping real, well-scoped issues for different experience levels, reviewing pull requests, and helping contributors understand the codebase. These are responsibilities described on the [official NSoC site](https://www.nsoc.in/); they are not a promise of acceptance into the program.
 
 ### Development Workflow
 
-1. Create a new branch for your feature or bugfix:
+1. Create a new branch using a descriptive prefix (`feat/`, `fix/`, `docs/`, `test/`, `refactor/`):
    ```bash
-   git checkout -b feature/your-feature-name
+   git checkout -b feat/<issue-number>-short-description
    # or
-   git checkout -b fix/your-bugfix-name
+   git checkout -b fix/<issue-number>-short-description
    ```
 
-2. Make your changes following our coding standards:
+2. Make your changes following our coding standards and **Conventional Commit** style (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`):
    - Follow PEP 8 style guidelines
-   - Write clear, descriptive commit messages
+   - Write clear, descriptive commit messages (e.g. `feat(resume): add timeline gap check (#840)`)
    - Add comments for complex logic
    - Update relevant documentation
 

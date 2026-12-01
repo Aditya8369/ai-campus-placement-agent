@@ -989,60 +989,21 @@ We take application security and dependency hygiene seriously:
 
 ## Contributing
 
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, branch naming, commit style, and how to pick issues by level label.
+
+### Templates & Guides
+- **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Bug Report Template:** [.github/ISSUE_TEMPLATE/bug_report.md](.github/ISSUE_TEMPLATE/bug_report.md)
+- **Feature Request Template:** [.github/ISSUE_TEMPLATE/feature_request.md](.github/ISSUE_TEMPLATE/feature_request.md)
+- **Pull Request Template:** [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)
 
 ### Quick Start for Contributors
 
 1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Install pre-commit hooks (`pip install pre-commit && pre-commit install`)
-4. Ensure code formatting and linting pass (`black --check .` and `flake8 .`)
-5. Commit your changes (`git commit -m 'Add amazing feature'`)
-6. Push to the branch (`git push origin feature/amazing-feature`)
-7. Open a Pull Request
-
-For detailed formatting, linting, and pre-commit instructions, see [CONTRIBUTING.md](CONTRIBUTING.md#code-formatting-linting--pre-commit-hooks).
-
-### Reproducible Local Development Seed Command (#task-seed-command)
-
-To explore dashboards, job application pipelines, mock interviews, and reports without needing to manually upload resumes or configure API keys, contributors can populate their local setup with safe synthetic sample data:
-
-```bash
-# Seed an isolated local development database (placement_agent_dev.db)
-python utils/seed_data.py
-# or using Flask CLI:
-flask seed run
-
-# Run the application targeting the development database
-# Linux / macOS
-export DATABASE_PATH="placement_agent_dev.db" && python app.py
-# Windows (PowerShell)
-$env:DATABASE_PATH="placement_agent_dev.db"; python app.py
-
-# Or seed your primary local database directly
-python utils/seed_data.py --app-db
-# or
-flask seed run --app-db
-```
-
-#### Contributor Test Logins
-- **Student Account**: `contributor.demo@seed.local` | Password: `Password123!`
-- **Administrator Account**: `admin.demo@seed.local` | Password: `AdminPassword123!`
-
-#### Data Safety & Reset
-- **Clear Distinction**: All synthetic data is prefixed with `[SEED]`, uses the `@seed.local` email domain, and uses `seed_*` identifiers.
-- **Inspect Seed Data Status**:
-  ```bash
-  python utils/seed_data.py --status
-  # or
-  flask seed status
-  ```
-- **Safe Reset**: Purges *only* synthetic seed records while leaving all user-created data intact:
-  ```bash
-  python utils/seed_data.py --reset
-  # or
-  flask seed reset
-  ```
+2. Create a feature branch (`git checkout -b feat/<issue>-short-description`)
+3. Commit your changes using Conventional Commits (`git commit -m 'feat: add amazing feature'`)
+4. Push to your fork (`git push origin feat/<issue>-short-description`)
+5. Open a Pull Request using the [PR template](.github/PULL_REQUEST_TEMPLATE.md)
 
 ---
 
