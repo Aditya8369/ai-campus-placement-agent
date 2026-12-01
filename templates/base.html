@@ -18,22 +18,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
-  {% include "_brand_head.html" %}
-  <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
-  <script>
-    (function () {
-      try {
-        var pref = localStorage.getItem("placement_motion_pref") || "system";
-        var sys = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var isRed = pref === "reduce" || (pref === "system" && sys);
-        document.documentElement.setAttribute("data-motion-pref", pref);
-        document.documentElement.setAttribute("data-reduced-motion", isRed ? "true" : "false");
-        if (isRed) {
-          document.documentElement.classList.add("reduced-motion");
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
 </head>
 <body class="app-body">
   <nav class="navbar navbar-expand-lg app-navbar sticky-top" aria-label="Main navigation">
@@ -46,79 +31,18 @@
         {% endif %}
         <span class="app-brand-name">{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</span>
       </a>
-      <button class="navbar-toggler app-nav-toggle" type="button" data-bs-toggle="collapse"
-        data-bs-target="#appNavigation" aria-controls="appNavigation" aria-expanded="false"
-        aria-label="Toggle main navigation">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-
-      <div class="collapse navbar-collapse" id="appNavigation">
-        <ul class="navbar-nav me-auto app-nav-links">
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" id="workspaceNavDropdown" role="button"
-              data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="fa-solid fa-grid-2 me-1" aria-hidden="true"></i> Workspace
-            </a>
-            <ul class="dropdown-menu app-nav-menu" aria-labelledby="workspaceNavDropdown">
-              <li><a href="/" class="dropdown-item{% if request.path == '/' %} active{% endif %}"{% if request.path == '/' %} aria-current="page"{% endif %}><i class="fa-solid fa-house me-2" aria-hidden="true"></i>Home</a></li>
-              <li><a href="/readiness" class="dropdown-item{% if request.path.startswith('/readiness') or request.path.startswith('/placement-readiness') or request.path == '/overview' %} active{% endif %}"{% if request.path.startswith('/readiness') or request.path.startswith('/placement-readiness') or request.path == '/overview' %} aria-current="page"{% endif %}><i class="fa-solid fa-gauge-high me-2" aria-hidden="true"></i>Readiness overview</a></li>
-              <li><a href="/history" class="dropdown-item{% if request.path.startswith('/history') %} active{% endif %}"{% if request.path.startswith('/history') %} aria-current="page"{% endif %}><i class="fa-solid fa-clock-rotate-left me-2" aria-hidden="true"></i>Analysis history</a></li>
-              <li><a href="/resumes" class="dropdown-item{% if request.path.startswith('/resumes') %} active{% endif %}"{% if request.path.startswith('/resumes') %} aria-current="page"{% endif %} title="My Resumes Library (up to 5)"><i class="fa-solid fa-folder-open me-2" aria-hidden="true"></i>Resume library</a></li>
-              <li><a href="/portfolio/settings" class="dropdown-item{% if request.path.startswith('/portfolio') %} active{% endif %}"{% if request.path.startswith('/portfolio') %} aria-current="page"{% endif %} title="Opt-in Shareable Public Portfolio"><i class="fa-solid fa-share-nodes me-2" aria-hidden="true"></i>Public portfolio</a></li>
-              <li><a href="/search" class="dropdown-item{% if request.path.startswith('/search') %} active{% endif %}"{% if request.path.startswith('/search') %} aria-current="page"{% endif %}><i class="fa-solid fa-magnifying-glass me-2" aria-hidden="true"></i>Search</a></li>
-            </ul>
-          </li>
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" id="preparationNavDropdown" role="button"
-              data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="fa-solid fa-book-open me-1" aria-hidden="true"></i> Preparation
-            </a>
-            <ul class="dropdown-menu app-nav-menu" aria-labelledby="preparationNavDropdown">
-              <li><a href="/interview/question-bank" class="dropdown-item{% if request.path.startswith('/interview/question-bank') or request.path == '/question-bank' %} active{% endif %}"{% if request.path.startswith('/interview/question-bank') or request.path == '/question-bank' %} aria-current="page"{% endif %} title="Searchable Common Interview Question Bank"><i class="fa-solid fa-layer-group me-2" aria-hidden="true"></i>Question bank</a></li>
-              <li><a href="/interview/hr-answer-bank" class="dropdown-item{% if request.path.startswith('/interview/hr-answer-bank') or request.path == '/hr-answer-bank' %} active{% endif %}"{% if request.path.startswith('/interview/hr-answer-bank') or request.path == '/hr-answer-bank' %} aria-current="page"{% endif %} title="HR Questions & Answer Bank"><i class="fa-solid fa-clipboard-question me-2" aria-hidden="true"></i>HR Answer Bank</a></li>
-              <li><a href="/interview/flashcards" class="dropdown-item{% if request.path.startswith('/interview/flashcards') %} active{% endif %}"{% if request.path.startswith('/interview/flashcards') %} aria-current="page"{% endif %} title="Interview Spaced Repetition Flashcards"><i class="fa-solid fa-clone me-2" aria-hidden="true"></i>Flashcards</a></li>
-              <li><a href="/aptitude" class="dropdown-item{% if request.path.startswith('/aptitude') %} active{% endif %}"{% if request.path.startswith('/aptitude') %} aria-current="page"{% endif %}><i class="fa-solid fa-stopwatch me-2" aria-hidden="true"></i>Aptitude practice</a></li>
-              <li><a href="/group-discussion" class="dropdown-item{% if request.path.startswith('/group-discussion') %} active{% endif %}"{% if request.path.startswith('/group-discussion') %} aria-current="page"{% endif %}><i class="fa-solid fa-users-rectangle me-2" aria-hidden="true"></i>Group discussion</a></li>
-              <li><a href="/stories" class="dropdown-item{% if request.path.startswith('/stories') %} active{% endif %}"{% if request.path.startswith('/stories') %} aria-current="page"{% endif %} title="My STAR Behavioural Stories Bank"><i class="fa-solid fa-star me-2" aria-hidden="true"></i>My stories</a></li>
-              <li><a href="/reflections" class="dropdown-item{% if request.path.startswith('/reflections') or request.path.startswith('/tracker/reflections') %} active{% endif %}"{% if request.path.startswith('/reflections') or request.path.startswith('/tracker/reflections') %} aria-current="page"{% endif %} title="Post-Round Interview Reflections Journal"><i class="fa-solid fa-lightbulb me-2" aria-hidden="true"></i>Reflections journal</a></li>
-            </ul>
-          </li>
-          <li class="nav-item">
-            <a href="/readiness" class="nav-link{% if request.path.startswith('/readiness') or request.path.startswith('/placement-readiness') or request.path == '/overview' %} active{% endif %}"{% if request.path.startswith('/readiness') or request.path.startswith('/placement-readiness') or request.path == '/overview' %} aria-current="page"{% endif %}><i class="fa-solid fa-gauge-high me-1" aria-hidden="true"></i> Readiness</a>
-          </li>
-          <li class="nav-item">
-            <a href="/companies" class="nav-link{% if request.path.startswith('/companies') %} active{% endif %}"{% if request.path.startswith('/companies') %} aria-current="page"{% endif %}><i class="fa-regular fa-building me-1" aria-hidden="true"></i> Companies</a>
-          </li>
-          <li class="nav-item">
-            <a href="/watchlist" class="nav-link{% if request.path.startswith('/watchlist') %} active{% endif %}"{% if request.path.startswith('/watchlist') %} aria-current="page"{% endif %}><i class="fa-regular fa-bookmark me-1" aria-hidden="true"></i> Watchlist</a>
-          </li>
-          <li class="nav-item">
-            <a href="/applications" class="nav-link{% if request.path.startswith('/applications') or request.path.startswith('/tracker') %} active{% endif %}"{% if request.path.startswith('/applications') or request.path.startswith('/tracker') %} aria-current="page"{% endif %}><i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i> Applications</a>
-          </li>
-        </ul>
-
-        <div class="d-flex align-items-center gap-2 app-nav-tools">
-          <button class="btn btn-sm app-icon-button theme-toggle-btn" type="button"
-            title="Toggle theme" aria-label="Toggle theme mode">
-            <i class="fa-solid fa-moon" aria-hidden="true"></i>
-          </button>
-          <div class="dropdown">
-            <button class="btn btn-sm app-motion-button motion-toggle-btn dropdown-toggle"
-              type="button" id="baseMotionPrefDropdown" data-bs-toggle="dropdown" aria-expanded="false"
-              title="Motion preferences: System, Reduced, or Standard" aria-label="Motion preference settings">
-              <i class="fa-solid fa-person-running me-1" id="motionNavIcon" aria-hidden="true"></i>
-              <span id="motionNavLabel">Motion</span>
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm app-nav-menu motion-dropdown-menu" aria-labelledby="baseMotionPrefDropdown">
-              <li><h6 class="dropdown-header"><i class="fa-solid fa-sliders me-1" aria-hidden="true"></i> Motion Preference</h6></li>
-              <li><button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="system"><span><i class="fa-solid fa-desktop me-2 text-secondary" aria-hidden="true"></i> System Default (Auto)</span><i class="fa-solid fa-check small text-primary d-none motion-check" data-for="system" aria-hidden="true"></i></button></li>
-              <li><button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="reduce"><span><i class="fa-solid fa-person-walking me-2 text-warning" aria-hidden="true"></i> Reduced Motion</span><i class="fa-solid fa-check small text-primary d-none motion-check" data-for="reduce" aria-hidden="true"></i></button></li>
-              <li><button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="allow"><span><i class="fa-solid fa-person-running me-2 text-success" aria-hidden="true"></i> Standard Motion</span><i class="fa-solid fa-check small text-primary d-none motion-check" data-for="allow" aria-hidden="true"></i></button></li>
-              <li><hr class="dropdown-divider my-1"></li>
-              <li><span class="dropdown-item-text text-muted small py-1">Disables animations while keeping progress indicators visible.</span></li>
-            </ul>
-          </div>
-        </div>
+      <div class="ms-auto d-flex gap-2">
+        <a href="/" class="btn btn-sm btn-outline-secondary">Home</a>
+        <a href="/aptitude" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-stopwatch me-1"></i>Aptitude</a>
+        <a href="/group-discussion" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-users-rectangle me-1"></i>GD Practice</a>
+        <a href="/companies" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-building me-1"></i>Companies</a>
+        <a href="/history" class="btn btn-sm btn-outline-secondary">History</a>
+        <a href="/search" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1"></i>Search</a>
+        <select class="form-select form-select-sm theme-mode-select" style="width: auto;" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
       </div>
     </div>
   </nav>
