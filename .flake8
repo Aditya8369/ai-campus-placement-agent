@@ -1,0 +1,23 @@
+[flake8]
+max-line-length = 127
+max-complexity = 15
+extend-ignore = E203, W503, E501
+exclude =
+    .git,
+    __pycache__,
+    build,
+    dist,
+    .venv,
+    venv,
+    env,
+    .eggs,
+    *.egg,
+    .mypy_cache,
+    .pytest_cache,
+    node_modules,
+    htmlcov,
+    uploads,
+    backups,
+    .zap
+per-file-ignores =
+    __init__.py: F401, F403

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   {% block meta %}{% endblock %}
-  <meta name="theme-color" content="#1a73e8">
+  <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#2563eb' }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="AI Campus">
+  <meta name="apple-mobile-web-app-title" content="{{ branding.short_name if branding is defined else 'AI Campus' }}">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
-  <title>{% block title %}AI Campus Placement Agent{% endblock %}</title>
+  <title>{% block title %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
@@ -20,12 +20,16 @@
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
 </head>
-<body class="bg-light">
-  <!-- Top Navigation Bar -->
-  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2" aria-label="Main navigation">
-    <div class="container">
-      <a class="navbar-brand text-primary fw-bold" href="/">
-        <i class="fa-solid fa-graduation-cap me-1"></i> AI Campus Placement
+<body class="app-body">
+  <nav class="navbar navbar-expand-lg app-navbar sticky-top" aria-label="Main navigation">
+    <div class="container app-navbar-container">
+      <a class="navbar-brand app-brand" href="/" aria-label="{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} home">
+        {% if branding is defined and branding.logo_path %}
+          {% include "_brand_logo.html" %}
+        {% else %}
+          <span class="app-brand-mark" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
+        {% endif %}
+        <span class="app-brand-name">{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</span>
       </a>
       <div class="ms-auto d-flex gap-2">
         <a href="/" class="btn btn-sm btn-outline-secondary">Home</a>
@@ -43,39 +47,52 @@
     </div>
   </nav>
 
+  {% include "announcement_banner.html" %}
+
   <!-- Main Content Container -->
-  <main class="py-3 mb-5 mb-lg-0">
+  <main class="app-main py-4 mb-5 mb-lg-0">
     {% block content %}{% endblock %}
   </main>
 
+  <footer class="bg-white border-top py-3 mt-4 text-center text-secondary small d-print-none">
+    <div class="container">
+      {{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}
+    </div>
+  </footer>
+
   <!-- Mobile Bottom Navigation Bar (#635) -->
-  <nav class="d-lg-none fixed-bottom bg-white border-top shadow-lg py-2 px-1 z-3" aria-label="Mobile Navigation">
-    <div class="d-flex justify-content-around text-center">
-      <a href="/" class="text-decoration-none text-secondary d-flex flex-column align-items-center" style="font-size: 0.75rem;">
+  <nav class="d-lg-none fixed-bottom app-mobile-nav" aria-label="Mobile Navigation">
+    <div class="app-mobile-nav-inner">
+      <a href="/" class="app-mobile-nav-link{% if request.path == '/' %} active{% endif %}"{% if request.path == '/' %} aria-current="page"{% endif %}>
         <i class="fa-solid fa-house mb-1" style="font-size: 1.1rem;"></i>
         <span>Home</span>
       </a>
-      <a href="/aptitude" class="text-decoration-none text-secondary d-flex flex-column align-items-center" style="font-size: 0.75rem;">
+      <a href="/aptitude" class="app-mobile-nav-link{% if request.path.startswith('/aptitude') %} active{% endif %}"{% if request.path.startswith('/aptitude') %} aria-current="page"{% endif %}>
         <i class="fa-solid fa-code mb-1" style="font-size: 1.1rem;"></i>
         <span>Practice</span>
       </a>
-      <a href="/applications" class="text-decoration-none text-secondary d-flex flex-column align-items-center" style="font-size: 0.75rem;">
+      <a href="/applications" class="app-mobile-nav-link{% if request.path.startswith('/applications') or request.path.startswith('/tracker') %} active{% endif %}"{% if request.path.startswith('/applications') or request.path.startswith('/tracker') %} aria-current="page"{% endif %}>
         <i class="fa-solid fa-briefcase mb-1" style="font-size: 1.1rem;"></i>
         <span>Tracker</span>
       </a>
-      <a href="/companies" class="text-decoration-none text-secondary d-flex flex-column align-items-center" style="font-size: 0.75rem;">
+      <a href="/companies" class="app-mobile-nav-link{% if request.path.startswith('/companies') %} active{% endif %}"{% if request.path.startswith('/companies') %} aria-current="page"{% endif %}>
         <i class="fa-solid fa-building mb-1" style="font-size: 1.1rem;"></i>
         <span>Companies</span>
       </a>
-      <a href="/profile" class="text-decoration-none text-secondary d-flex flex-column align-items-center" style="font-size: 0.75rem;">
+      <a href="/profile" class="app-mobile-nav-link{% if request.path.startswith('/profile') %} active{% endif %}"{% if request.path.startswith('/profile') %} aria-current="page"{% endif %}>
         <i class="fa-solid fa-user mb-1" style="font-size: 1.1rem;"></i>
         <span>Profile</span>
       </a>
     </div>
   </nav>
 
+  <!-- Keyboard Shortcuts Help Modal (#691) -->
+  {% include "shortcuts_help_modal.html" %}
+
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <!-- Global JS Modules -->
+  <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <!-- PWA Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
@@ -87,5 +104,6 @@
       });
     }
   </script>
+  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
 </body>
 </html>
