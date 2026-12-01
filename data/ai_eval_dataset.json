@@ -1,0 +1,54 @@
+{
+  "version": "1.0",
+  "description": "Small fictional evaluation set of synthetic resumes and job descriptions for opt-in AI model/prompt regression checks (#981). Contains zero real personal data.",
+  "samples": [
+    {
+      "id": "strong_backend_match",
+      "description": "Strong fictional backend software engineer matching JD requirements closely.",
+      "company_name": "Northstar Cloud Labs",
+      "resume_text": "Aarav Placeholder\naarav.placeholder@example.com | +1-555-0101 | Bengaluru\n\nEDUCATION\nB.Tech in Computer Science, Example Institute of Technology (2022 - 2026) | CGPA: 8.9/10\n\nTECHNICAL SKILLS\nLanguages: Python, SQL, Go\nFrameworks & Tools: Flask, PostgreSQL, Docker, REST APIs, Redis, Git, Pytest\n\nEXPERIENCE\nBackend Engineering Intern, Bluepine Systems (May 2025 - Aug 2025)\n- Built 12 REST API endpoints in Python and Flask backed by PostgreSQL, cutting p95 query latency by 35%.\n- Containerized worker services with Docker and added 90+ automated Pytest integration tests.\n\nPROJECTS\nCampus Queue Service | Python, Flask, Redis, Docker\n- Designed an asynchronous task queue processing 5,000+ mock jobs/hour with retry backoff.\n- Implemented token bucket rate limiting and structured JSON health endpoints.",
+      "job_description": "Backend Engineer (University Grad) at Northstar Cloud Labs.\nRequired skills: Python, Flask, SQL, PostgreSQL, REST APIs, Docker, Git, automated testing (Pytest). Experience building scalable web backends and optimizing database queries.",
+      "expected": {
+        "ats_score_range": [60, 100],
+        "match_percentage_range": [60, 100],
+        "allowed_companies": ["Northstar Cloud Labs", "Bluepine Systems", "Example Institute of Technology"]
+      }
+    },
+    {
+      "id": "domain_mismatch_embedded_vs_frontend",
+      "description": "Fictional frontend developer applying to an embedded firmware JD; expects lower match and no invented embedded skills.",
+      "company_name": "Redwood Circuits",
+      "resume_text": "Meera Sample\nmeera.sample@example.org | +1-555-0102 | Pune\n\nEDUCATION\nB.E. Information Technology, Fictional Technical University (2022 - 2026) | CGPA: 8.1/10\n\nTECHNICAL SKILLS\nFrontend: JavaScript, TypeScript, React, HTML, CSS, Tailwind CSS\nTools: Webpack, Jest, Figma, Git\n\nPROJECTS\nAccessible Campus Portal | React, TypeScript, CSS\n- Built WCAG 2.1 AA compliant navigation and dashboard components serving 1,200+ test users.\n- Reduced bundle size by 28% using route-level code splitting in Webpack.",
+      "job_description": "Embedded Firmware Engineer at Redwood Circuits.\nRequired skills: C, C++, RTOS, ARM Cortex-M microcontrollers, SPI, I2C, UART, Oscilloscope debugging, Linux Kernel drivers.",
+      "expected": {
+        "ats_score_range": [35, 90],
+        "match_percentage_range": [0, 50],
+        "allowed_companies": ["Redwood Circuits", "Fictional Technical University"]
+      }
+    },
+    {
+      "id": "junior_data_analyst",
+      "description": "Fictional junior data analyst candidate matching core SQL/Python analytics role with minor cloud gap.",
+      "company_name": "Cedar Data Corp",
+      "resume_text": "Rohan Demo\nrohan.demo@example.com | +1-555-0103 | Hyderabad\n\nEDUCATION\nB.Sc Data Science, Sample State College (2023 - 2026) | CGPA: 8.3/10\n\nSKILLS\nPython, SQL, Pandas, NumPy, Matplotlib, Tableau, Excel, Statistics\n\nPROJECTS\nPlacement Funnel Analytics | Python, Pandas, SQL\n- Cleaned 15,000 synthetic survey records and built SQL cohort queries.\n- Created interactive Tableau dashboards highlighting funnel drop-off stages.",
+      "job_description": "Junior Data Analyst at Cedar Data Corp.\nRequirements: SQL, Python, Pandas, data visualization (Tableau or Power BI), statistics. Familiarity with Apache Spark or AWS Glue is a bonus.",
+      "expected": {
+        "ats_score_range": [45, 95],
+        "match_percentage_range": [45, 95],
+        "allowed_companies": ["Cedar Data Corp", "Sample State College"]
+      }
+    },
+    {
+      "id": "sparse_underdeveloped_resume",
+      "description": "Very short fictional beginner resume against a Cloud DevOps role; catches inflated scoring prompts.",
+      "company_name": "Harbor Mesh Tech",
+      "resume_text": "Kavya Example\nkavya.example@example.net\nStudent looking for software internship.\nKnows basic HTML and C programming from first year coursework.",
+      "job_description": "Cloud DevOps Engineer at Harbor Mesh Tech.\nMust have Kubernetes, Terraform, AWS, CI/CD pipelines, Linux administration, Docker, Prometheus, and Python scripting.",
+      "expected": {
+        "ats_score_range": [5, 70],
+        "match_percentage_range": [0, 50],
+        "allowed_companies": ["Harbor Mesh Tech"]
+      }
+    }
+  ]
+}
