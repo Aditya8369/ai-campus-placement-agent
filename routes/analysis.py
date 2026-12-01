@@ -1456,6 +1456,18 @@ def api_confirm_resume_analysis():
                 pass
 
 
+@analysis_bp.route("/api/resume/github-evidence", methods=["POST"])
+@csrf.exempt
+def api_resume_github_evidence():
+    """Fetches public GitHub repo suggestions & draft resume bullets without storing tokens or personal data."""
+    from utils.github_resume_service import analyze_github_for_resume
+
+    data = request.get_json(silent=True) or request.form
+    username = (data.get("github_username") or "").strip()
+    result = analyze_github_for_resume(username)
+    return jsonify(result), 200
+
+
 @analysis_bp.route("/dashboard/<analysis_id>")
 def dashboard(analysis_id: str) -> str:
     """
