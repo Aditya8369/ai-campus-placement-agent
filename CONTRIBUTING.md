@@ -239,6 +239,26 @@ interrogate agents blueprints db routes utils --config pyproject.toml
 pdoc --docformat google -o docs/api agents blueprints db routes utils
 ```
 
+### Database Schema Migrations & Upgrade Snapshots
+
+All schema changes are registered sequentially in `db/migrations.py` (`MIGRATIONS`). To ensure upgrading existing populated databases never breaks or drops data (#1143), SQL schema snapshots with sample rows live under `tests/fixtures/schema_snapshots/` and are verified in CI via `tests/test_migration_upgrade_snapshots.py`.
+
+#### Adding a Snapshot When a Release Changes the Schema
+1. **Create a pre-upgrade SQL fixture** in `tests/fixtures/schema_snapshots/` (for example, `v021_release_baseline.sql`) before applying the new release's migrations:
+   - Include the `schema_migrations` table populated up to the target release's last version (e.g. `021_grade_scale_profile_fields`).
+   - Include the legacy `CREATE TABLE` definitions as they existed at that version, plus realistic `INSERT` sample rows across key tables (`users`, `analyses`, `student_profiles`, `job_applications`, etc.).
+   - Keep snapshots small, self-contained SQL scripts (avoid committing binary `.db` files).
+2. **Register the snapshot in `tests/fixtures/schema_snapshots/snapshots_manifest.json`** with:
+   - `"filename"`: The `.sql` filename under `tests/fixtures/schema_snapshots/`.
+   - `"starting_version"`: The highest migration version already recorded in that snapshot.
+   - `"expected_row_counts"`: Exact row counts that must remain unchanged after upgrading.
+   - `"key_record_checks"`: Queries verifying representative sample records remain readable and newly added `ALTER TABLE` columns receive their expected defaults.
+3. **Verify locally before opening a PR**:
+   ```bash
+   pytest tests/test_migration_upgrade_snapshots.py -v
+   ```
+   The test suite loads every `.sql` snapshot into a fresh temporary SQLite database, runs `db.migrations.run_migrations()`, verifies idempotency, runs `PRAGMA integrity_check` and `PRAGMA foreign_key_check`, and confirms the upgraded table/column sets match a brand-new database.
+
 ### Code Formatting, Linting & Pre-Commit Hooks
 
 We enforce consistent code formatting and quality standards across the entire codebase using **Black**, **isort**, and **Flake8** (with optional **Ruff** support).
