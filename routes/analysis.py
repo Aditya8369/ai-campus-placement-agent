@@ -353,7 +353,16 @@ def privacy_policy():
     Renders the plain-language privacy notice detailing data collection,
     Gemini AI processing, local database storage, retention, and data deletion.
     """
-    return render_template("privacy.html")
+    from utils.feature_usage_service import (
+        get_privacy_documented_counters,
+        is_feature_usage_enabled,
+    )
+
+    return render_template(
+        "privacy.html",
+        feature_usage_counters=get_privacy_documented_counters(),
+        feature_usage_enabled=is_feature_usage_enabled(),
+    )
 
 
 @analysis_bp.route("/terms", methods=["GET"])
@@ -593,6 +602,8 @@ def analyze():
                 format_compatibility=format_compatibility,
                 pdf_metadata_hygiene=pdf_metadata_hygiene
             )
+            from utils.feature_usage_service import record_feature_usage
+            record_feature_usage("analysis_run")
             return jsonify({
                 "success": True,
                 "status": "started",
@@ -643,6 +654,8 @@ def analyze():
             stored_resume_id=stored_resume_id,
             stored_resume_label=stored_resume_label
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("analysis_run")
 
         # Do not cache basic fallback analyses (#849)
         if not is_basic_analysis:
@@ -882,6 +895,8 @@ def start_analysis_async():
             format_compatibility=format_compatibility,
             pdf_metadata_hygiene=pdf_metadata_hygiene
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("analysis_run")
 
         return jsonify({
             "success": True,
@@ -2236,6 +2251,9 @@ def api_generate_tailored_cover_letter():
         company_name=company_name,
         tone=tone
     )
+    if result.get("success"):
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("cover_letter_generated")
 
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code
@@ -2285,6 +2303,9 @@ def api_analysis_tailored_cover_letter(analysis_id: str):
         company_name=company_name,
         tone=tone
     )
+    if result.get("success"):
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("cover_letter_generated")
 
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code

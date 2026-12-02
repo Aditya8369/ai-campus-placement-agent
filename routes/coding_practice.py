@@ -222,6 +222,8 @@ def api_evaluate_code(analysis_id: str = None):
                 analysis_id=analysis_id
             )
             eval_result["submission_id"] = sub_id
+            from utils.feature_usage_service import record_feature_usage
+            record_feature_usage("coding_submitted")
         except Exception as sub_err:
             logger.warning(f"Failed to record coding submission: {sub_err}")
 
