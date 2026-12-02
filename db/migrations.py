@@ -986,6 +986,27 @@ def _migration_020_terms_of_service_acceptance(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_021_vocabulary_moderation(cursor: sqlite3.Cursor) -> None:
+    """Create moderation queue table for 'Other' college/branch submissions (#1149)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS vocabulary_submissions (
+            id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            raw_value TEXT NOT NULL,
+            submitted_by TEXT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            mapped_canonical TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            reviewed_at TIMESTAMP,
+            reviewed_by TEXT
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_vocab_submissions_status_kind "
+        "ON vocabulary_submissions (status, kind, created_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1007,6 +1028,7 @@ MIGRATIONS: List[Migration] = [
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
+    Migration("021_vocabulary_moderation", "Create moderation queue for custom 'Other' college and branch submissions", _migration_021_vocabulary_moderation),
 ]
 
 

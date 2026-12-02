@@ -314,6 +314,10 @@ RESPONSE_COMPRESSION_MIN_SIZE = int(os.getenv("RESPONSE_COMPRESSION_MIN_SIZE", "
 STATIC_CACHE_MAX_AGE_VERSIONED = int(os.getenv("STATIC_CACHE_MAX_AGE_VERSIONED", "31536000"))
 STATIC_CACHE_MAX_AGE_DEFAULT = int(os.getenv("STATIC_CACHE_MAX_AGE_DEFAULT", "86400"))
 
+# Extensible College & Branch Controlled Vocabulary Paths (#1149)
+EXTRA_COLLEGES_PATH = os.getenv("EXTRA_COLLEGES_PATH", os.getenv("COLLEGES_EXTRA_PATH", "")).strip()
+EXTRA_BRANCHES_PATH = os.getenv("EXTRA_BRANCHES_PATH", os.getenv("BRANCHES_EXTRA_PATH", "")).strip()
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -342,6 +346,8 @@ class Config:
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
+    EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
+    EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH
 
 
 

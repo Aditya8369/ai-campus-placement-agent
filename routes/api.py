@@ -397,6 +397,42 @@ def api_walkthrough_reset():
     }), 200
 
 
+@api_bp.route("/api/vocabulary/branches", methods=["GET"])
+def api_vocabulary_branches():
+    """Autocomplete suggestions and normalization lookup for controlled branch vocabulary (#1149)."""
+    from utils.vocabulary_service import normalize_branch, suggest_branches
+
+    q = (request.args.get("q") or "").strip()
+    limit = request.args.get("limit", default=12, type=int) or 12
+    suggestions = suggest_branches(q, limit=limit)
+    normalized = normalize_branch(q) if q else None
+    return jsonify({
+        "success": True,
+        "query": q,
+        "suggestions": suggestions,
+        "normalized": normalized,
+        "allow_other": True,
+    }), 200
+
+
+@api_bp.route("/api/vocabulary/colleges", methods=["GET"])
+def api_vocabulary_colleges():
+    """Autocomplete suggestions and normalization lookup for extensible college vocabulary (#1149)."""
+    from utils.vocabulary_service import normalize_college, suggest_colleges
+
+    q = (request.args.get("q") or "").strip()
+    limit = request.args.get("limit", default=15, type=int) or 15
+    suggestions = suggest_colleges(q, limit=limit)
+    normalized = normalize_college(q) if q else None
+    return jsonify({
+        "success": True,
+        "query": q,
+        "suggestions": suggestions,
+        "normalized": normalized,
+        "allow_other": True,
+    }), 200
+
+
 @api_bp.route("/api/openapi.json", methods=["GET"])
 def openapi_json():
     """Returns the complete OpenAPI 3.0.3 specification JSON for API endpoints (#410)."""
