@@ -7254,8 +7254,577 @@ from utils.interview_helpful_service import (
 
 logger = logging.getLogger(__name__)
 
+def merge_job_applications(
+    primary_application_id: str,
+    duplicate_application_id: str,
+    student_id: str,
+) -> Dict[str, Any]:
+    """
+    Merge duplicate application data into the user-selected primary application.
+
+    All changes run in one transaction. The primary application keeps its ID.
+    """
+    import json
+
+    primary_id = (primary_application_id or "").strip()
+    duplicate_id = (duplicate_application_id or "").strip()
+    owner_id = (student_id or "default_student").strip()
+
+    if not primary_id or not duplicate_id or primary_id == duplicate_id:
+        raise ValueError("Two different application IDs are required.")
+        # Ensure related application tables exist before starting the merge.
+    from utils.application_reflections_service import ensure_reflections_tables
+    from utils.drive_day_checklist import init_drive_day_checklist_table
+    from utils.application_timeline_service import ensure_application_timeline_table
+
+    ensure_reflections_tables()
+    init_drive_day_checklist_table()
+
+    timeline_conn = get_db_connection()
+    try:
+        ensure_application_timeline_table(timeline_conn)
+    finally:
+        timeline_conn.close()
+
+    with transaction() as cursor:
+        cursor.execute(
+            """
+            SELECT * FROM job_applications
+            WHERE id = ? AND student_id = ?
+            """,
+            (primary_id, owner_id),
+        )
+        primary_row = cursor.fetchone()
+
+        cursor.execute(
+            """
+            SELECT * FROM job_applications
+            WHERE id = ? AND student_id = ?
+            """,
+            (duplicate_id, owner_id),
+        )
+        duplicate_row = cursor.fetchone()
+
+        if not primary_row or not duplicate_row:
+            raise ValueError(
+                "One or both applications were not found for this student."
+            )
+
+        primary = dict(primary_row)
+        duplicate = dict(duplicate_row)
+
+        # Only merge records that match by URL or by company and role.
+        from urllib.parse import urlsplit, urlunsplit
+        import unicodedata
+        import re
+
+        def normalize_text(value):
+            value = unicodedata.normalize("NFKC", str(value or ""))
+            return re.sub(r"\s+", " ", value.strip()).casefold()
+
+        def normalize_url(value):
+            value = str(value or "").strip()
+            if not value:
+                return ""
+
+            try:
+                parsed = urlsplit(value)
+                if not parsed.scheme or not parsed.netloc:
+                    return normalize_text(value).rstrip("/")
+
+                return urlunsplit((
+                    parsed.scheme.lower(),
+                    parsed.netloc.lower(),
+                    parsed.path.rstrip("/"),
+                    parsed.query,
+                    "",
+                )).casefold()
+            except ValueError:
+                return normalize_text(value).rstrip("/")
+
+        primary_url = normalize_url(primary.get("job_url"))
+        duplicate_url = normalize_url(duplicate.get("job_url"))
+
+        same_url = bool(primary_url and duplicate_url and primary_url == duplicate_url)
+
+        primary_company = normalize_text(primary.get("company_name"))
+        duplicate_company = normalize_text(duplicate.get("company_name"))
+        primary_role = normalize_text(primary.get("role_title"))
+        duplicate_role = normalize_text(duplicate.get("role_title"))
+
+        same_company_and_role = bool(
+            primary_company
+            and primary_role
+            and primary_company == duplicate_company
+            and primary_role == duplicate_role
+        )
+
+        if not (same_url or same_company_and_role):
+            raise ValueError(
+                "These applications do not match by job URL or company and role."
+            )
+
+        def combine_text(first, second):
+            first = (first or "").strip()
+            second = (second or "").strip()
+
+            if not first:
+                return second
+            if not second or first == second:
+                return first
+            return f"{first}\n\n--- Merged application notes ---\n{second}"
+
+        # Preserve the primary record's values; fill missing values from duplicate.
+        updates = {
+            "notes": combine_text(primary.get("notes"), duplicate.get("notes")),
+        }
+
+        for field in (
+            "job_url",
+            "job_description",
+            "location",
+            "job_type",
+            "experience_level",
+            "deadline_date",
+            "resume_analysis_id",
+            "resume_filename",
+            "resume_version",
+            "job_description_snapshot",
+            "tags",
+        ):
+            if not primary.get(field) and duplicate.get(field):
+                updates[field] = duplicate[field]
+
+        assignments = ", ".join(f"{field} = ?" for field in updates)
+        cursor.execute(
+            f"UPDATE job_applications SET {assignments} WHERE id = ? AND student_id = ?",
+            (*updates.values(), primary_id, owner_id),
+        )
+
+        # Transfer timeline history.
+        cursor.execute(
+            """
+            UPDATE job_application_activity_timeline
+            SET application_id = ?
+            WHERE application_id = ? AND student_id = ?
+            """,
+            (primary_id, duplicate_id, owner_id),
+        )
+
+        # Transfer interview rounds.
+        cursor.execute(
+            """
+            UPDATE application_rounds
+            SET application_id = ?
+            WHERE application_id = ? AND student_id = ?
+            """,
+            (primary_id, duplicate_id, owner_id),
+        )
+
+        # Transfer reflections.
+        cursor.execute(
+            """
+            UPDATE application_round_reflections
+            SET application_id = ?
+            WHERE application_id = ? AND student_id = ?
+            """,
+            (primary_id, duplicate_id, owner_id),
+        )
+
+        # Transfer contacts before deleting the duplicate.
+        cursor.execute(
+            """
+            UPDATE job_application_contacts
+            SET application_id = ?
+            WHERE application_id = ? AND student_id = ?
+            """,
+            (primary_id, duplicate_id, owner_id),
+        )
+
+            # Ensure the checklist table exists before accessing it.
+        cursor.execute(
+            """
+            SELECT * FROM drive_day_checklists
+            WHERE student_id = ? AND application_id IN (?, ?)
+            """,
+            (owner_id, primary_id, duplicate_id),
+        )
+        checklist_rows = [dict(row) for row in cursor.fetchall()]
+
+        primary_checklist = next(
+            (row for row in checklist_rows if row["application_id"] == primary_id),
+            None,
+        )
+        duplicate_checklist = next(
+            (row for row in checklist_rows if row["application_id"] == duplicate_id),
+            None,
+        )
+
+        if duplicate_checklist and not primary_checklist:
+            cursor.execute(
+                """
+                UPDATE drive_day_checklists
+                SET application_id = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND student_id = ?
+                """,
+                (primary_id, duplicate_checklist["id"], owner_id),
+            )
+
+        elif duplicate_checklist and primary_checklist:
+            try:
+                primary_data = json.loads(
+                    primary_checklist["checklist_json"] or "{}"
+                )
+            except (TypeError, ValueError):
+                primary_data = {}
+
+            try:
+                duplicate_data = json.loads(
+                    duplicate_checklist["checklist_json"] or "{}"
+                )
+            except (TypeError, ValueError):
+                duplicate_data = {}
+
+            if not isinstance(primary_data, dict):
+                primary_data = {}
+
+            if not isinstance(duplicate_data, dict):
+                duplicate_data = {}
+
+            for category, duplicate_items in duplicate_data.items():
+                if not isinstance(duplicate_items, list):
+                    continue
+
+                primary_items = primary_data.setdefault(category, [])
+
+                if not isinstance(primary_items, list):
+                    primary_items = []
+                    primary_data[category] = primary_items
+
+                for duplicate_item in duplicate_items:
+                    if not isinstance(duplicate_item, dict):
+                        if duplicate_item not in primary_items:
+                            primary_items.append(duplicate_item)
+                        continue
+
+                    duplicate_item_id = str(duplicate_item.get("id") or "")
+
+                    matching_item = next(
+                        (
+                            item
+                            for item in primary_items
+                            if isinstance(item, dict)
+                            and duplicate_item_id
+                            and str(item.get("id") or "") == duplicate_item_id
+                        ),
+                        None,
+                    )
+
+                    if matching_item:
+                        # Preserve completion if either copy was completed.
+                        matching_item["completed"] = (
+                            bool(matching_item.get("completed"))
+                            or bool(duplicate_item.get("completed"))
+                        )
+
+                        # Fill missing primary item details.
+                        for key, value in duplicate_item.items():
+                            if not matching_item.get(key) and value:
+                                matching_item[key] = value
+                    elif duplicate_item not in primary_items:
+                        primary_items.append(duplicate_item)
+
+            # Recalculate counters from the actual merged checklist.
+            from utils.drive_day_checklist import calculate_checklist_progress
+
+            progress = calculate_checklist_progress(primary_data)
+
+            cursor.execute(
+                """
+                UPDATE drive_day_checklists
+                SET checklist_json = ?,
+                    total_items = ?,
+                    completed_items = ?,
+                    completion_percentage = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND student_id = ?
+                """,
+                (
+                    json.dumps(primary_data),
+                    progress["total_items"],
+                    progress["completed_items"],
+                    progress["completion_percentage"],
+                    primary_checklist["id"],
+                    owner_id,
+                ),
+            )
+
+            cursor.execute(
+                """
+                DELETE FROM drive_day_checklists
+                WHERE id = ? AND student_id = ?
+                """,
+                (duplicate_checklist["id"], owner_id),
+            )
+                # Delete the duplicate application only after transferring its related data.
+        cursor.execute(
+            """
+            DELETE FROM job_applications
+            WHERE id = ? AND student_id = ?
+            """,
+            (duplicate_id, owner_id),
+        )
+
+        if cursor.rowcount != 1:
+            raise RuntimeError("The duplicate application could not be removed.")
+
+    return {
+        "success": True,
+        "primary_application_id": primary_id,
+        "merged_application_id": duplicate_id,
+    }
+def merge_imported_application_into_existing(
+    application_id: str,
+    student_id: str,
+    imported_values: Dict[str, Any],
+) -> bool:
+    """
+    Merge a CSV row into an existing application without overwriting
+    populated fields or losing existing notes.
+    """
+    import re
+    import unicodedata
+    from urllib.parse import urlsplit, urlunsplit
+
+    target_id = (application_id or "").strip()
+    owner_id = (student_id or "default_student").strip()
+
+    if not target_id:
+        raise ValueError("An existing application ID is required.")
+
+    def normalize_text(value):
+        value = unicodedata.normalize("NFKC", str(value or ""))
+        return re.sub(r"\s+", " ", value.strip()).casefold()
+
+    def normalize_url(value):
+        value = str(value or "").strip()
+        if not value:
+            return ""
+
+        try:
+            parsed = urlsplit(value)
+            if not parsed.scheme or not parsed.netloc:
+                return normalize_text(value).rstrip("/")
+
+            return urlunsplit((
+                parsed.scheme.lower(),
+                parsed.netloc.lower(),
+                parsed.path.rstrip("/"),
+                parsed.query,
+                "",
+            )).casefold()
+        except ValueError:
+            return normalize_text(value).rstrip("/")
+
+    with transaction() as cursor:
+        cursor.execute(
+            """
+            SELECT * FROM job_applications
+            WHERE id = ? AND student_id = ?
+            """,
+            (target_id, owner_id),
+        )
+        row = cursor.fetchone()
+
+        if not row:
+            raise ValueError(
+                "The selected application was not found for this student."
+            )
+
+        existing = dict(row)
+
+        same_url = bool(
+            normalize_url(existing.get("job_url"))
+            and normalize_url(existing.get("job_url"))
+            == normalize_url(imported_values.get("job_url"))
+        )
+
+        same_company_role = bool(
+            normalize_text(existing.get("company_name"))
+            and normalize_text(existing.get("role_title"))
+            and normalize_text(existing.get("company_name"))
+            == normalize_text(imported_values.get("company_name"))
+            and normalize_text(existing.get("role_title"))
+            == normalize_text(imported_values.get("role_title"))
+        )
+
+        if not (same_url or same_company_role):
+            raise ValueError(
+                "The imported row no longer matches the selected application."
+            )
+
+        updates = {}
+
+        # Only fill fields that are currently empty.
+        fillable_fields = (
+            "job_url",
+            "job_description",
+            "location",
+            "job_type",
+            "experience_level",
+            "deadline_date",
+            "resume_analysis_id",
+            "resume_filename",
+            "resume_version",
+            "job_description_snapshot",
+        )
+
+        for field in fillable_fields:
+            incoming = imported_values.get(field)
+            if (
+                not existing.get(field)
+                and incoming is not None
+                and str(incoming).strip()
+            ):
+                updates[field] = incoming
+
+        # Preserve existing notes and append new, non-duplicate notes.
+        old_notes = str(existing.get("notes") or "").strip()
+        new_notes = str(imported_values.get("notes") or "").strip()
+
+        if new_notes and new_notes != old_notes:
+            if not old_notes:
+                updates["notes"] = new_notes
+            elif new_notes not in old_notes:
+                updates["notes"] = (
+                    f"{old_notes}\n\n--- Imported notes ---\n{new_notes}"
+                )
+
+        if updates:
+            assignments = ", ".join(
+                f"{field} = ?" for field in updates
+            )
+            cursor.execute(
+                f"""
+                UPDATE job_applications
+                SET {assignments}
+                WHERE id = ? AND student_id = ?
+                """,
+                (*updates.values(), target_id, owner_id),
+            )
+
+            if cursor.rowcount != 1:
+                raise RuntimeError(
+                    "The existing application could not be updated."
+                )
+
+    return True
+def update_imported_application(
+    application_id: str,
+    student_id: str,
+    imported_values: Dict[str, Any],
+) -> bool:
+    """Update an existing application from CSV without losing notes or history."""
+    import re
+    import unicodedata
+    from urllib.parse import urlsplit, urlunsplit
+
+    target_id = (application_id or "").strip()
+    owner_id = (student_id or "default_student").strip()
+
+    def normalize(value):
+        value = unicodedata.normalize("NFKC", str(value or ""))
+        return re.sub(r"\s+", " ", value.strip()).casefold()
+
+    def normalize_url(value):
+        value = str(value or "").strip()
+        if not value:
+            return ""
+        try:
+            parsed = urlsplit(value)
+            if not parsed.scheme or not parsed.netloc:
+                return normalize(value).rstrip("/")
+            return urlunsplit((
+                parsed.scheme.lower(),
+                parsed.netloc.lower(),
+                parsed.path.rstrip("/"),
+                parsed.query,
+                "",
+            )).casefold()
+        except ValueError:
+            return normalize(value).rstrip("/")
+
+    with transaction() as cursor:
+        cursor.execute(
+            "SELECT * FROM job_applications WHERE id = ? AND student_id = ?",
+            (target_id, owner_id),
+        )
+        row = cursor.fetchone()
+
+        if not row:
+            raise ValueError("Selected application not found.")
+
+        existing = dict(row)
+
+        same_url = bool(
+            normalize_url(existing.get("job_url"))
+            and normalize_url(existing.get("job_url"))
+            == normalize_url(imported_values.get("job_url"))
+        )
+        same_company_role = (
+            normalize(existing.get("company_name"))
+            == normalize(imported_values.get("company_name"))
+            and normalize(existing.get("role_title"))
+            == normalize(imported_values.get("role_title"))
+        )
+
+        if not (same_url or same_company_role):
+            raise ValueError("Imported row no longer matches the selected application.")
+
+        updates = {}
+
+        # Explicit update: replace existing values only when CSV supplies a value.
+        fields = (
+            "status",
+            "application_date",
+            "job_url",
+            "job_description",
+            "location",
+            "job_type",
+            "experience_level",
+        )
+
+        for field in fields:
+            incoming = imported_values.get(field)
+            if incoming is not None and str(incoming).strip():
+                updates[field] = incoming
+
+        # Preserve existing notes; append new imported notes instead of replacing.
+        old_notes = str(existing.get("notes") or "").strip()
+        new_notes = str(imported_values.get("notes") or "").strip()
+
+        if new_notes and new_notes != old_notes and new_notes not in old_notes:
+            updates["notes"] = (
+                f"{old_notes}\n\n--- Imported notes ---\n{new_notes}"
+                if old_notes else new_notes
+            )
+
+        if updates:
+            assignments = ", ".join(f"{field} = ?" for field in updates)
+            cursor.execute(
+                f"UPDATE job_applications SET {assignments} "
+                "WHERE id = ? AND student_id = ?",
+                (*updates.values(), target_id, owner_id),
+            )
+            if cursor.rowcount != 1:
+                raise RuntimeError("Could not update the selected application.")
+
+    return True
+
 __all__ = [
     # Connection & migrations
+    "update_imported_application",
+    "merge_imported_application_into_existing",
     "create_connection",
     "get_connection",
     "transaction",
@@ -7324,6 +7893,7 @@ __all__ = [
     "get_gd_attempt_by_id",
     "delete_student_gd_attempts",
     # Tracker
+    "merge_job_applications",
     "save_job_application",
     "get_job_applications",
     "delete_job_application",
