@@ -257,8 +257,8 @@ def create_app(config_override=None) -> Flask:
             "api_walkthrough",
             "api_walkthrough_dismiss",
             "api_walkthrough_reset",
-            "api_vocabulary_branches",
-            "api_vocabulary_colleges",
+            "api_changelog",
+            "api_changelog_mark_seen",
             "admin_moderation_queue_endpoint",
             "admin_moderate_experience_action_endpoint",
             "admin_experience_moderation_logs_endpoint",
@@ -552,6 +552,28 @@ def create_app(config_override=None) -> Flask:
         return {
             "branding": get_branding_config(),
         }
+
+    @app.context_processor
+    def inject_whats_new():
+        """
+        Injects newest-first 'What's new' changelog entries and unseen badge state (#1150).
+        """
+        try:
+            from utils.changelog_service import get_whats_new_state
+
+            state = get_whats_new_state(
+                user_id=flask_session.get("user_id"),
+                session=flask_session,
+            )
+        except Exception:
+            state = {
+                "entries": [],
+                "latest_entry_id": None,
+                "last_seen_entry_id": None,
+                "unseen_count": 0,
+                "has_unseen": False,
+            }
+        return {"whats_new": state}
 
     @app.url_defaults
     def add_static_version(endpoint, values):

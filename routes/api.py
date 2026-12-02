@@ -397,39 +397,32 @@ def api_walkthrough_reset():
     }), 200
 
 
-@api_bp.route("/api/vocabulary/branches", methods=["GET"])
-def api_vocabulary_branches():
-    """Autocomplete suggestions and normalization lookup for controlled branch vocabulary (#1149)."""
-    from utils.vocabulary_service import normalize_branch, suggest_branches
+@api_bp.route("/api/changelog", methods=["GET"])
+def api_changelog():
+    """Returns newest-first 'What's new' changelog entries and per-user unseen badge state (#1150)."""
+    from utils.changelog_service import get_whats_new_state
 
-    q = (request.args.get("q") or "").strip()
-    limit = request.args.get("limit", default=12, type=int) or 12
-    suggestions = suggest_branches(q, limit=limit)
-    normalized = normalize_branch(q) if q else None
+    user_id = flask_session.get("user_id")
+    state = get_whats_new_state(user_id=user_id, session=flask_session)
+    return jsonify({"success": True, **state}), 200
+
+
+@api_bp.route("/api/changelog/seen", methods=["POST"])
+@api_bp.route("/api/changelog/mark-seen", methods=["POST"])
+def api_changelog_mark_seen():
+    """Marks the latest (or specified) changelog entry as seen for the current user/session (#1150)."""
+    from utils.changelog_service import mark_changelog_seen
+
+    payload = request.get_json(silent=True) or request.form or {}
+    entry_id = payload.get("entry_id") if isinstance(payload, dict) else None
+    user_id = flask_session.get("user_id")
+    saved_id = mark_changelog_seen(entry_id=entry_id, user_id=user_id, session=flask_session)
+    flask_session.modified = True
     return jsonify({
         "success": True,
-        "query": q,
-        "suggestions": suggestions,
-        "normalized": normalized,
-        "allow_other": True,
-    }), 200
-
-
-@api_bp.route("/api/vocabulary/colleges", methods=["GET"])
-def api_vocabulary_colleges():
-    """Autocomplete suggestions and normalization lookup for extensible college vocabulary (#1149)."""
-    from utils.vocabulary_service import normalize_college, suggest_colleges
-
-    q = (request.args.get("q") or "").strip()
-    limit = request.args.get("limit", default=15, type=int) or 15
-    suggestions = suggest_colleges(q, limit=limit)
-    normalized = normalize_college(q) if q else None
-    return jsonify({
-        "success": True,
-        "query": q,
-        "suggestions": suggestions,
-        "normalized": normalized,
-        "allow_other": True,
+        "last_seen_entry_id": saved_id,
+        "unseen_count": 0,
+        "has_unseen": False,
     }), 200
 
 
