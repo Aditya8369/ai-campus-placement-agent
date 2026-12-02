@@ -1747,3 +1747,202 @@ def api_admin_normalize_vocabulary():
         "success",
     )
     return redirect(url_for("admin.admin_vocabulary_moderation_view"))
+
+
+# =====================================================================
+# ADMIN COMPANY CSV BULK IMPORT ROUTES (#1137)
+# =====================================================================
+
+def _read_company_csv_request_input():
+    """Reads CSV bytes/string, optional filename, and JSON/form options from the request."""
+    from utils.company_csv_import_service import MAX_CSV_FILE_BYTES
+
+    if "file" in request.files:
+        uploaded = request.files["file"]
+        filename = (uploaded.filename or "").strip() or "upload.csv"
+        if not uploaded.filename:
+            return None, None, {}, "No CSV file selected."
+        raw_bytes = uploaded.read(MAX_CSV_FILE_BYTES + 1)
+        if not raw_bytes:
+            return None, filename, {}, "The uploaded CSV file is empty."
+        options = request.form.to_dict() if request.form else {}
+        return raw_bytes, filename, options, None
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+    csv_text = payload.get("csv_content", "")
+    filename = payload.get("filename") or "pasted.csv"
+    if not csv_text or not str(csv_text).strip():
+        return None, filename, payload, "No CSV content provided."
+    return str(csv_text), str(filename), payload, None
+
+
+@admin_bp.route("/admin/companies/import", methods=["GET"])
+def admin_company_import_view():
+    """Renders the admin-only CSV bulk company import page with validation preview (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import (
+        MAX_CSV_FILE_BYTES,
+        MAX_CSV_IMPORT_ROWS,
+        get_company_import_audit_logs,
+    )
+    from utils.company_profile_manager import ensure_company_profiles_table
+    from utils.database import get_db_connection
+
+    audit_logs = get_company_import_audit_logs(limit=30)
+    company_count = 0
+    with get_db_connection() as conn:
+        ensure_company_profiles_table(conn)
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM company_profiles")
+        row = cur.fetchone()
+        company_count = int(row[0]) if row else 0
+
+    return render_template(
+        "admin_company_import.html",
+        audit_logs=audit_logs,
+        company_count=company_count,
+        max_file_mb=max(1, MAX_CSV_FILE_BYTES // (1024 * 1024)),
+        max_rows=MAX_CSV_IMPORT_ROWS,
+    )
+
+
+@admin_bp.route("/admin/companies/import/template.csv", methods=["GET"])
+def admin_download_company_import_template():
+    """Downloads a sample CSV template for bulk company onboarding (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import generate_company_import_template_csv
+
+    csv_text = generate_company_import_template_csv()
+    return Response(
+        csv_text,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=company_import_template.csv"},
+    )
+
+
+@admin_bp.route("/admin/companies/export.csv", methods=["GET"])
+def admin_export_companies_csv():
+    """Exports existing company profiles as CSV with formula-injection protection (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import export_companies_to_csv
+
+    csv_data = export_companies_to_csv()
+    filename = f"companies_export_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.csv"
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@admin_bp.route("/api/admin/companies/import/preview", methods=["POST"])
+def api_admin_preview_company_csv():
+    """Validates and classifies uploaded company CSV rows without modifying the database (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import parse_and_preview_company_csv
+
+    csv_data, _filename, _options, err = _read_company_csv_request_input()
+    if err or csv_data is None:
+        return jsonify({"success": False, "error": err or "Invalid CSV upload."}), 400
+
+    preview = parse_and_preview_company_csv(csv_data)
+    status_code = 200 if preview.get("success") else 400
+    return jsonify(preview), status_code
+
+
+@admin_bp.route("/api/admin/companies/import/confirm", methods=["POST"])
+def api_admin_confirm_company_csv_import():
+    """Applies a validated company CSV import only upon explicit admin confirmation (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import apply_company_csv_import
+
+    csv_data, filename, options, err = _read_company_csv_request_input()
+    if err or csv_data is None:
+        return jsonify({"success": False, "error": err or "Invalid CSV upload."}), 400
+
+    raw_confirm = options.get("confirm", True)
+    confirmed = (
+        raw_confirm.strip().lower() in ("true", "1", "yes", "on")
+        if isinstance(raw_confirm, str)
+        else bool(raw_confirm)
+    )
+    if not confirmed:
+        return jsonify({
+            "success": False,
+            "error": "Explicit confirmation is required before importing companies.",
+        }), 400
+
+    duplicate_strategy = (options.get("duplicate_strategy") or "skip").strip().lower()
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+
+    try:
+        result = apply_company_csv_import(
+            csv_content=csv_data,
+            admin_id=str(admin_id),
+            duplicate_strategy=duplicate_strategy,
+            ip_address=client_ip,
+            filename=filename,
+        )
+        status_code = 200 if result.get("success") else 400
+        return jsonify(result), status_code
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception:
+        logger.exception("Failed to apply company CSV import")
+        return jsonify({"success": False, "error": "Internal error applying company CSV import."}), 500
+
+
+@admin_bp.route("/api/admin/companies/import/export-issues.csv", methods=["POST"])
+def api_admin_export_company_import_issues():
+    """Exports preview invalid and duplicate rows safely with CSV injection neutralization (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import (
+        export_preview_issues_csv,
+        parse_and_preview_company_csv,
+    )
+
+    payload = request.get_json(silent=True) or {}
+    if isinstance(payload, dict) and payload.get("csv_content"):
+        preview = parse_and_preview_company_csv(str(payload["csv_content"]))
+        if not preview.get("success"):
+            return jsonify({"success": False, "error": preview.get("error") or "Invalid CSV."}), 400
+        dup_rows = preview.get("duplicate_rows", [])
+        inv_rows = preview.get("invalid_rows", [])
+    else:
+        dup_rows = payload.get("duplicate_rows") or []
+        inv_rows = payload.get("invalid_rows") or []
+
+    csv_data = export_preview_issues_csv(duplicate_rows=dup_rows, invalid_rows=inv_rows)
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=company_import_issues.csv"},
+    )
+
+
+@admin_bp.route("/api/admin/companies/import/audit-logs", methods=["GET"])
+def api_admin_company_import_audit_logs():
+    """Retrieves immutable admin bulk company import audit logs (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import get_company_import_audit_logs
+
+    limit = request.args.get("limit", 50, type=int)
+    logs = get_company_import_audit_logs(limit=limit)
+    return jsonify({"success": True, "audit_logs": logs}), 200
