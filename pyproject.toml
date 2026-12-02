@@ -61,6 +61,8 @@ dev = [
     "black>=23.0.0",
     "flake8>=6.0.0",
     "mypy>=1.0.0",
+    "pdoc>=14.0.0",
+    "interrogate>=1.7.0",
 ]
 
 [project.urls]
@@ -165,3 +167,28 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --cov=. --cov-report=html --cov-report=term"
+
+[tool.interrogate]
+# Minimum docstring coverage (%) enforced in CI — ratchet upward only as coverage improves (#1147).
+fail-under = 85.0
+ignore-init-method = true
+ignore-init-module = true
+ignore-magic = true
+ignore-private = false
+ignore-semiprivate = false
+ignore-nested-functions = true
+ignore-property-decorators = false
+exclude = [
+    "tests",
+    "scripts",
+    "docs",
+    "htmlcov",
+    "node_modules",
+    ".venv",
+    "venv",
+    "build",
+    "dist",
+]
+verbose = 1
+quiet = false
+color = true
