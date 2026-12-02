@@ -463,6 +463,7 @@ CAPTCHA_REQUIRE_AFTER_FAILURES=0
 ### Deployment & Cloud Hosting (Vercel)
 The project is configured for deployment on Vercel using Python Serverless Functions (`api/index.py` and `vercel.json`):
 - **Deployment Guide & Required Settings**: Refer to [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for environment variables, architectural notes, and step-by-step instructions.
+- **Incident Runbook**: Refer to [docs/RUNBOOK.md](docs/RUNBOOK.md) for on-call troubleshooting procedures (AI outages, database locks, email failures, account compromise, and release rollbacks).
 - **Pre-Flight Smoke Check**: Run `python utils/deployment_check.py` to verify deployment integrity, configuration files, and critical public routes before releasing.
 
 ### API Documentation & Versioning (#410, #445)
@@ -1010,6 +1011,7 @@ We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for set
 ## Community & Support
 
 - 🆘 [Support Guide](SUPPORT.md) - Get help and common solutions
+- 📘 [Production Incident Runbook](docs/RUNBOOK.md) - On-call diagnostics, user communication, and recovery procedures
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
 ---
