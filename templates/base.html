@@ -52,7 +52,7 @@
 
   <footer class="bg-white border-top py-3 mt-4 text-center text-secondary small d-print-none">
     <div class="container">
-      <div class="mb-1">{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</div>
+      <div class="mb-1 d-flex align-items-center justify-content-center">{% include "_footer_app_icon.html" %}<span>{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</span></div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
