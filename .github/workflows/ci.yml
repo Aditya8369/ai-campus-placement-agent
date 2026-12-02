@@ -214,6 +214,13 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
+      - name: Verify Data Dictionary Is Up To Date
+        env:
+          FLASK_SECRET_KEY: ci-data-dictionary-check-secret-32chars
+          APP_ENV: development
+        run: |
+          python scripts/generate_data_dictionary.py --check
+
   matrix-testing:
     name: Automated Test Matrix (Python ${{ matrix.python-version }} on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
