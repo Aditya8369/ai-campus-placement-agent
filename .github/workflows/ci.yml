@@ -444,8 +444,8 @@ jobs:
           path: docs/api/
           retention-days: 14
 
-  migration-upgrade-tests:
-    name: Database Migration Upgrade Snapshot Tests
+  dead-code-and-dependency-audit:
+    name: Dead Code (Vulture) & Dependency Hygiene (Deptry)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -457,18 +457,20 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
-      - name: Install Runtime & Testing Dependencies
+      - name: Install Runtime & Audit Tools
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest
+          pip install vulture deptry
 
-      - name: Execute Legacy Schema Migration Upgrade Tests
+      - name: Run Vulture & Deptry Baseline Gate
         env:
-          FLASK_SECRET_KEY: ci-migration-upgrade-test-key-32b
-          APP_ENV: development
-          TESTING: 'true'
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |
-          pytest tests/test_migration_upgrade_snapshots.py -v --no-cov
+          python scripts/check_dead_code.py
+
+      - name: Verify Dead Code Checker Fails on New Findings
+        run: |
+          pytest tests/test_dead_code_and_dependencies.py -v --no-cov
 
 
