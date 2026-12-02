@@ -257,6 +257,7 @@ def create_app(config_override=None) -> Flask:
             "api_walkthrough",
             "api_walkthrough_dismiss",
             "api_walkthrough_reset",
+            "api_grade_converter",
             "admin_moderation_queue_endpoint",
             "admin_moderate_experience_action_endpoint",
             "admin_experience_moderation_logs_endpoint",

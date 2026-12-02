@@ -397,6 +397,34 @@ def api_walkthrough_reset():
     }), 200
 
 
+@api_bp.route("/api/grade-converter/convert", methods=["GET", "POST"])
+def api_grade_converter():
+    """Converts between 10-point CGPA, percentage, and 4.0 GPA with transparent formulas (#1148)."""
+    from utils.grade_converter_service import (
+        DEFAULT_CGPA_MULTIPLIER,
+        GradeConversionError,
+        convert_grade,
+    )
+
+    if request.method == "GET":
+        raw_value = request.args.get("value")
+        from_scale = request.args.get("from_scale", "cgpa_10")
+        multiplier = request.args.get("multiplier", DEFAULT_CGPA_MULTIPLIER)
+    else:
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+        raw_value = payload.get("value")
+        from_scale = payload.get("from_scale", "cgpa_10")
+        multiplier = payload.get("multiplier", DEFAULT_CGPA_MULTIPLIER)
+
+    try:
+        result = convert_grade(raw_value, from_scale=from_scale, multiplier=multiplier)
+        return jsonify({"success": True, **result}), 200
+    except GradeConversionError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
 @api_bp.route("/api/openapi.json", methods=["GET"])
 def openapi_json():
     """Returns the complete OpenAPI 3.0.3 specification JSON for API endpoints (#410)."""

@@ -223,6 +223,21 @@ def get_default_technical_skills_catalog() -> Dict[str, List[str]]:
     }
 
 
+def _ensure_student_profile_grade_columns(cursor: Any) -> None:
+    """Ensures grade_value, grade_scale, and cgpa_multiplier columns exist on student_profiles (#1148)."""
+    try:
+        cursor.execute("PRAGMA table_info(student_profiles)")
+        cols = {row[1] for row in cursor.fetchall()}
+        if "grade_value" not in cols:
+            cursor.execute("ALTER TABLE student_profiles ADD COLUMN grade_value REAL")
+        if "grade_scale" not in cols:
+            cursor.execute("ALTER TABLE student_profiles ADD COLUMN grade_scale TEXT DEFAULT 'cgpa_10'")
+        if "cgpa_multiplier" not in cols:
+            cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
+    except Exception:
+        pass
+
+
 def save_student_profile(
     student_id: str,
     full_name: Optional[str] = None,
@@ -239,13 +254,30 @@ def save_student_profile(
     github_url: Optional[str] = None,
     has_resume_uploaded: Optional[bool] = None,
     college: Optional[str] = None,
+    grade_value: Optional[float] = None,
+    grade_scale: Optional[str] = None,
+    cgpa_multiplier: Optional[float] = None,
     db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Saves or updates a candidate's placement profile (#199, #654)."""
+    """Saves or updates a candidate's placement profile (#199, #654, #1148)."""
     s_id = (student_id or "default_student").strip()
     skills_json = json.dumps(skills) if skills is not None else None
 
+    if grade_value is not None or grade_scale is not None:
+        from utils.grade_converter_service import convert_grade, normalize_scale_key, validate_multiplier
+
+        scale_norm = normalize_scale_key(grade_scale or "cgpa_10")
+        mult_norm = validate_multiplier(cgpa_multiplier)
+        raw_score = grade_value if grade_value is not None else cgpa
+        if raw_score is not None:
+            conv = convert_grade(raw_score, from_scale=scale_norm, multiplier=mult_norm)
+            cgpa = conv["converted"]["cgpa_10"]
+            grade_value = conv["input_value"]
+        grade_scale = scale_norm
+        cgpa_multiplier = mult_norm
+
     with transaction(db_path) as cursor:
+        _ensure_student_profile_grade_columns(cursor)
         cursor.execute("SELECT * FROM student_profiles WHERE student_id = ?", (s_id,))
         existing = cursor.fetchone()
 
@@ -269,6 +301,9 @@ def save_student_profile(
                 else rec.get("has_resume_uploaded", 0)
             )
             u_college = college if college is not None else rec.get("college")
+            u_grade_val = grade_value if grade_value is not None else (cgpa if cgpa is not None and rec.get("grade_value") is None else rec.get("grade_value"))
+            u_grade_scale = grade_scale if grade_scale is not None else (rec.get("grade_scale") or "cgpa_10")
+            u_mult = cgpa_multiplier if cgpa_multiplier is not None else (rec.get("cgpa_multiplier") if rec.get("cgpa_multiplier") is not None else 9.5)
 
             cursor.execute(
                 """
@@ -276,32 +311,38 @@ def save_student_profile(
                     full_name = ?, email = ?, phone = ?, department = ?,
                     grad_year = ?, cgpa = ?, backlogs = ?, target_role = ?, target_company = ?,
                     skills_json = ?, linkedin_url = ?, github_url = ?,
-                    has_resume_uploaded = ?, college = ?, updated_at = CURRENT_TIMESTAMP
+                    has_resume_uploaded = ?, college = ?,
+                    grade_value = ?, grade_scale = ?, cgpa_multiplier = ?,
+                    updated_at = CURRENT_TIMESTAMP
                 WHERE student_id = ?
                 """,
                 (
                     u_name, u_email, u_phone, u_dept,
                     u_year, u_cgpa, u_backlogs, u_role, u_comp,
-                    u_skills, u_li, u_gh, u_resume, u_college, s_id,
+                    u_skills, u_li, u_gh, u_resume, u_college,
+                    u_grade_val, u_grade_scale, u_mult, s_id,
                 ),
             )
         else:
             u_backlogs = backlogs if backlogs is not None else 0
+            u_grade_val = grade_value if grade_value is not None else cgpa
+            u_grade_scale = grade_scale or "cgpa_10"
+            u_mult = cgpa_multiplier if cgpa_multiplier is not None else 9.5
             cursor.execute(
                 """
                 INSERT INTO student_profiles (
                     student_id, full_name, email, phone, department,
                     grad_year, cgpa, backlogs, target_role, target_company,
                     skills_json, linkedin_url, github_url, has_resume_uploaded,
-                    college, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    college, grade_value, grade_scale, cgpa_multiplier, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 """,
                 (
                     s_id, full_name, email, phone, department,
                     grad_year, cgpa, u_backlogs, target_role, target_company,
                     skills_json, linkedin_url, github_url,
                     int(has_resume_uploaded or 0),
-                    college,
+                    college, u_grade_val, u_grade_scale, u_mult,
                 ),
             )
 

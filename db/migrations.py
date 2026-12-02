@@ -986,6 +986,18 @@ def _migration_020_terms_of_service_acceptance(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
+    """Add grade_value, grade_scale, and cgpa_multiplier columns to student_profiles (#1148)."""
+    cursor.execute("PRAGMA table_info(student_profiles)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    if "grade_value" not in existing_cols:
+        cursor.execute("ALTER TABLE student_profiles ADD COLUMN grade_value REAL")
+    if "grade_scale" not in existing_cols:
+        cursor.execute("ALTER TABLE student_profiles ADD COLUMN grade_scale TEXT DEFAULT 'cgpa_10'")
+    if "cgpa_multiplier" not in existing_cols:
+        cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1007,6 +1019,7 @@ MIGRATIONS: List[Migration] = [
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
+    Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
 ]
 
 

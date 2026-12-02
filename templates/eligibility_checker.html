@@ -61,6 +61,11 @@
             <label for="eligBacklogs" class="form-label fw-semibold">Active Backlogs <span class="text-danger">*</span></label>
             <input type="number" step="1" min="0" max="20" class="form-control" id="eligBacklogs" name="backlogs" value="0" required>
           </div>
+          <div class="col-12">
+            {% with widget_id='eligibilityGradeConverter', target_score_id='eligCgpa', apply_mode='converted_cgpa', apply_label='Use Converted CGPA' %}
+              {% include "_grade_converter_widget.html" %}
+            {% endwith %}
+          </div>
           <div class="col-12 d-flex justify-content-end">
             <button type="submit" id="btnCheckEligibility" class="btn btn-primary">
               Check Company Eligibility
@@ -151,6 +156,7 @@
     </section>
   </main>
 
+  <script src="{{ url_for('static', filename='js/grade_converter.js') }}"></script>
   <script src="{{ url_for('static', filename='js/eligibility_checker.js') }}"></script>
 </body>
 </html>

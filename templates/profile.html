@@ -221,12 +221,43 @@
                   <input type="number" id="profileGradYear" name="grad_year" class="form-control" value="{{ profile.grad_year or '' }}" placeholder="2026">
                 </div>
                 <div class="col-md-4">
-                  <label for="profileCgpa" class="form-label small fw-semibold">Cumulative CGPA (0.0 - 10.0)</label>
-                  <input type="number" step="0.01" min="0" max="10" id="profileCgpa" name="cgpa" class="form-control" value="{{ profile.cgpa or '' }}" placeholder="8.75">
+                  <label for="profileGradeScale" class="form-label small fw-semibold">Grade Scale</label>
+                  <select id="profileGradeScale" name="grade_scale" class="form-select">
+                    <option value="cgpa_10" {% if (profile.grade_scale or 'cgpa_10') == 'cgpa_10' %}selected{% endif %}>10-point CGPA</option>
+                    <option value="percentage" {% if profile.grade_scale == 'percentage' %}selected{% endif %}>Percentage (%)</option>
+                    <option value="gpa_4" {% if profile.grade_scale == 'gpa_4' %}selected{% endif %}>4.0 GPA</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label for="profileCgpa" class="form-label small fw-semibold">Academic Score / CGPA</label>
+                  <input type="number" step="0.01" min="0" max="100" id="profileCgpa" name="grade_value" class="form-control" value="{{ profile.grade_value if profile.grade_value is not none else (profile.cgpa or '') }}" placeholder="8.75">
+                </div>
+                <div class="col-md-4">
+                  <label for="profileCgpaMultiplier" class="form-label small fw-semibold">
+                    CGPA → % Multiplier <span class="text-muted">(University-specific)</span>
+                  </label>
+                  <input type="number" step="0.1" min="1" max="20" id="profileCgpaMultiplier" name="cgpa_multiplier" class="form-control" value="{{ profile.cgpa_multiplier if profile.cgpa_multiplier is not none else 9.5 }}">
                 </div>
                 <div class="col-md-4">
                   <label for="profileBacklogs" class="form-label small fw-semibold">Active Backlogs</label>
                   <input type="number" min="0" step="1" id="profileBacklogs" name="backlogs" class="form-control" value="{{ profile.backlogs if profile.backlogs is not none else 0 }}" placeholder="0">
+                </div>
+                {% if grade_conversion %}
+                <div class="col-12">
+                  <div class="alert alert-info py-2 px-3 rounded-3 small mb-0" id="profileGradeConvertedDisplay">
+                    <strong>Stored:</strong> {{ "%.2f"|format(grade_conversion.input_value) }} ({{ grade_conversion.from_scale_label }})
+                    &bull; <strong>Equivalents:</strong>
+                    {{ "%.2f"|format(grade_conversion.converted.cgpa_10) }} / 10 CGPA &bull;
+                    {{ "%.2f"|format(grade_conversion.converted.percentage) }}% &bull;
+                    {{ "%.2f"|format(grade_conversion.converted.gpa_4) }} / 4.0 GPA
+                    <span class="text-muted">({{ grade_conversion.formula_explanation }})</span>
+                  </div>
+                </div>
+                {% endif %}
+                <div class="col-12 mt-2">
+                  {% with widget_id='profileGradeConverter', target_score_id='profileCgpa', target_scale_id='profileGradeScale', target_mult_id='profileCgpaMultiplier', apply_mode='preserve_scale', apply_label='Apply to Profile', initial_scale=(profile.grade_scale or 'cgpa_10'), initial_value=(profile.grade_value if profile.grade_value is not none else (profile.cgpa or 8.5)), initial_multiplier=(profile.cgpa_multiplier if profile.cgpa_multiplier is not none else 9.5) %}
+                    {% include "_grade_converter_widget.html" %}
+                  {% endwith %}
                 </div>
                 <div class="col-12">
                   <a class="small" href="{{ url_for('interview.academic_questions_guide') }}">How to discuss grades and backlogs in interviews</a>
@@ -575,6 +606,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/grade_converter.js') }}"></script>
   <!-- Global Application Scripts (Motion, Accessibility, Theme, Common) -->
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
 </body>
