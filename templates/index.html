@@ -1492,6 +1492,7 @@
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
+        {% include "_whats_new_footer_link.html" %}
         <a href="{{ url_for('system_status_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-heart-pulse me-1"></i>System Status</a>
         <a href="{{ url_for('api_docs_ui') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-book-open me-1"></i>API Documentation</a>
         <a href="{{ url_for('contributors.contributors_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-users me-1"></i>Contributors</a>
@@ -1842,6 +1843,7 @@
   </script>
   <!-- Keyboard Shortcuts Help Modal (#691) -->
   {% include "shortcuts_help_modal.html" %}
+  {% include "_whats_new_modal.html" %}
 
   <!-- Custom JS -->
   <script src="{{ url_for('static', filename='js/report_problem.js') }}"></script>
