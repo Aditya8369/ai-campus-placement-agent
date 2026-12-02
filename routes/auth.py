@@ -973,9 +973,35 @@ def profile_view():
     if request.method == "POST":
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip()
-        college = request.form.get("college", "").strip()
+        college_raw = request.form.get("college", "").strip()
+        other_college = request.form.get("other_college", "").strip()
         phone = request.form.get("phone", "").strip()
-        department = request.form.get("department", "").strip()
+        department_raw = request.form.get("department", "").strip()
+        other_department = request.form.get("other_department", "").strip()
+
+        from utils.vocabulary_service import (
+            normalize_branch,
+            normalize_college,
+            submit_vocabulary_moderation,
+        )
+
+        college_candidate = other_college if college_raw.lower() in ("other", "__other__") else college_raw
+        college_norm = normalize_college(college_candidate)
+        if college_norm["matched"]:
+            college = college_norm["canonical"]
+        else:
+            college = college_candidate
+            if college_candidate:
+                submit_vocabulary_moderation("college", college_candidate, submitted_by=student_id)
+
+        dept_candidate = other_department if department_raw.lower() in ("other", "__other__") else department_raw
+        dept_norm = normalize_branch(dept_candidate)
+        if dept_norm["matched"]:
+            department = dept_norm["canonical"]
+        else:
+            department = dept_candidate
+            if dept_candidate:
+                submit_vocabulary_moderation("branch", dept_candidate, submitted_by=student_id)
         grad_year_raw = request.form.get("grad_year", "").strip()
         cgpa_raw = request.form.get("cgpa", "").strip()
         backlogs_raw = request.form.get("backlogs", "").strip()
@@ -1067,6 +1093,12 @@ def profile_view():
         for s in completion_info["profile"].get("skills", [])
     ]
 
+    from utils.vocabulary_service import load_branch_vocabulary, load_college_vocabulary
+
+    branch_vocabulary = load_branch_vocabulary()
+    college_vocabulary = load_college_vocabulary()
+    suggested_colleges = [c["canonical"] for c in college_vocabulary if c.get("canonical")]
+
     return render_template(
         "profile.html",
         completion=completion_info,
@@ -1078,6 +1110,9 @@ def profile_view():
         sessions=sessions,
         current_session_id=current_session_id,
         helped_students_count=helped_students_count,
+        branch_vocabulary=branch_vocabulary,
+        college_vocabulary=college_vocabulary,
+        suggested_colleges=suggested_colleges,
     )
 
 
@@ -1664,7 +1699,16 @@ def register():
                 ip_address=request.remote_addr,
             )
 
-        # Initialize student profile with optional college (#654)
+        # Initialize student profile with optional college (#654, #1149)
+        if college:
+            from utils.vocabulary_service import normalize_college, submit_vocabulary_moderation
+
+            reg_col_norm = normalize_college(college)
+            if reg_col_norm["matched"]:
+                college = reg_col_norm["canonical"]
+            else:
+                submit_vocabulary_moderation("college", college, submitted_by=user_id)
+
         save_student_profile(
             student_id=user_id,
             full_name=name,

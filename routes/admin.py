@@ -1638,136 +1638,112 @@ def api_admin_clear_csp_violations():
 
 
 # =====================================================================
-# PRIVACY-FRIENDLY DAILY FEATURE USAGE COUNTERS (#1151)
+# COLLEGE & BRANCH VOCABULARY MODERATION & NORMALIZATION (#1149)
 # =====================================================================
 
-@admin_bp.route("/admin/feature-usage", methods=["GET"])
-def admin_feature_usage_view():
-    """
-    Renders the privacy-friendly daily feature usage chart & opt-out controls (#1151).
-    Shows aggregate per-feature, per-day counts with zero user identifiers or content.
-    """
+@admin_bp.route("/admin/vocabulary", methods=["GET"])
+def admin_vocabulary_moderation_view():
+    """Admin portal for reviewing 'Other' college/branch submissions and migrating free-text values (#1149)."""
     if not _check_admin_access():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
-    from utils.feature_usage_service import get_feature_usage_summary
+    from utils.vocabulary_service import (
+        list_vocabulary_submissions,
+        load_branch_vocabulary,
+        load_college_vocabulary,
+        normalize_existing_profiles,
+    )
 
-    days = request.args.get("days", default=30, type=int) or 30
-    feature = request.args.get("feature", "").strip() or None
-    summary = get_feature_usage_summary(days=days, feature=feature)
+    status_filter = (request.args.get("status") or "pending").strip().lower()
+    kind_filter = (request.args.get("kind") or "all").strip().lower()
+    submissions = list_vocabulary_submissions(
+        status=status_filter,
+        kind=kind_filter if kind_filter in ("college", "branch") else None,
+    )
+    dry_run_report = normalize_existing_profiles(dry_run=True)
 
-    if request.is_json or "application/json" in request.headers.get("Accept", ""):
-        return jsonify({"success": True, "data": summary}), 200
-
-    return render_template("admin_feature_usage.html", summary=summary)
-
-
-@admin_bp.route("/admin/feature-usage/export.csv", methods=["GET"])
-def admin_feature_usage_export_csv():
-    """Exports aggregate daily feature usage counts as CSV (#1151)."""
-    if not _check_admin_access():
-        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
-
-    from utils.feature_usage_service import export_feature_usage_csv
-
-    days = request.args.get("days", default=30, type=int) or 30
-    feature = request.args.get("feature", "").strip() or None
-    csv_data = export_feature_usage_csv(days=days, feature=feature)
-
-    return Response(
-        csv_data,
-        mimetype="text/csv",
-        headers={"Content-Disposition": "attachment; filename=feature_usage_daily.csv"},
+    return render_template(
+        "admin_vocabulary_moderation.html",
+        submissions=submissions,
+        status_filter=status_filter,
+        kind_filter=kind_filter,
+        dry_run_report=dry_run_report,
+        branches=load_branch_vocabulary(),
+        colleges=load_college_vocabulary(),
     )
 
 
-@admin_bp.route("/api/admin/feature-usage", methods=["GET"])
-def api_admin_feature_usage():
-    """Returns daily counts per feature and opt-out setting status as JSON (#1151)."""
+@admin_bp.route("/api/admin/vocabulary/submissions", methods=["GET"])
+def api_admin_vocabulary_submissions():
+    """Lists submitted custom 'Other' college/branch moderation items (#1149)."""
     if not _check_admin_access():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
-    from utils.feature_usage_service import get_feature_usage_summary
+    from utils.vocabulary_service import list_vocabulary_submissions
 
-    days = request.args.get("days", default=30, type=int) or 30
-    feature = request.args.get("feature", "").strip() or None
-    summary = get_feature_usage_summary(days=days, feature=feature)
-    return jsonify({"success": True, **summary}), 200
+    status_filter = (request.args.get("status") or "pending").strip().lower()
+    kind_filter = (request.args.get("kind") or "").strip().lower() or None
+    submissions = list_vocabulary_submissions(status=status_filter, kind=kind_filter)
+    return jsonify({"success": True, "submissions": submissions}), 200
 
 
-@admin_bp.route("/api/admin/feature-usage/settings", methods=["GET", "POST"])
-@admin_bp.route("/admin/feature-usage/settings", methods=["POST"])
-def api_admin_feature_usage_settings():
-    """Get or update the deployment opt-out setting for feature usage counting (#1151)."""
+@admin_bp.route("/api/admin/vocabulary/submissions/<submission_id>/moderate", methods=["POST"])
+@admin_bp.route("/admin/vocabulary/submissions/<submission_id>/moderate", methods=["POST"])
+def api_admin_moderate_vocabulary_submission(submission_id: str):
+    """Approves, merges into a canonical name, or rejects a custom 'Other' submission (#1149)."""
     if not _check_admin_access():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
-    from utils.feature_usage_service import (
-        is_deployment_env_opted_out,
-        is_feature_usage_enabled,
-        set_feature_usage_enabled,
-    )
-
-    if request.method == "GET":
-        return jsonify({
-            "success": True,
-            "enabled": is_feature_usage_enabled(),
-            "env_opted_out": is_deployment_env_opted_out(),
-        }), 200
+    from utils.vocabulary_service import moderate_vocabulary_submission
 
     payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
     if not isinstance(payload, dict):
         payload = {}
+    action = (payload.get("action") or "").strip().lower()
+    mapped_canonical = (payload.get("mapped_canonical") or "").strip() or None
+    admin_id = flask_session.get("user_id") or "admin"
 
-    if "opt_out" in payload:
-        raw_opt_out = payload.get("opt_out")
-        opt_out_val = (
-            raw_opt_out.strip().lower() in ("true", "1", "yes", "on")
-            if isinstance(raw_opt_out, str)
-            else bool(raw_opt_out)
+    try:
+        result = moderate_vocabulary_submission(
+            submission_id=submission_id,
+            action=action,
+            mapped_canonical=mapped_canonical,
+            reviewed_by=str(admin_id),
         )
-        new_enabled = not opt_out_val
-    elif "enabled" in payload:
-        raw_val = payload.get("enabled")
-        new_enabled = (
-            raw_val.strip().lower() in ("true", "1", "yes", "on")
-            if isinstance(raw_val, str)
-            else bool(raw_val)
-        )
-    else:
-        return jsonify({"success": False, "error": "Missing 'enabled' or 'opt_out' boolean setting."}), 400
-
-    set_feature_usage_enabled(new_enabled)
-    effective_enabled = is_feature_usage_enabled()
-    env_opted_out = is_deployment_env_opted_out()
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
 
     if request.is_json or request.path.startswith("/api/"):
-        return jsonify({
-            "success": True,
-            "enabled": effective_enabled,
-            "env_opted_out": env_opted_out,
-        }), 200
+        return jsonify({"success": True, **result}), 200
 
-    if env_opted_out and new_enabled:
-        flash(
-            "Counting remains disabled because FEATURE_USAGE_METRICS_ENABLED=false is set in environment configuration.",
-            "warning",
-        )
-    else:
-        flash(
-            f"Privacy-friendly feature usage counting {'enabled' if effective_enabled else 'disabled (opted out)'}.",
-            "success",
-        )
-    return redirect(url_for("admin.admin_feature_usage_view"))
+    flash(f"Submission {result['status']} ({result.get('mapped_canonical') or result['raw_value']}).", "success")
+    return redirect(url_for("admin.admin_vocabulary_moderation_view"))
 
 
-@admin_bp.route("/api/admin/feature-usage/clear", methods=["POST"])
-def api_admin_clear_feature_usage():
-    """Deletes all stored aggregate daily feature usage counts (#1151)."""
+@admin_bp.route("/api/admin/vocabulary/normalize", methods=["POST"])
+@admin_bp.route("/admin/vocabulary/normalize", methods=["POST"])
+def api_admin_normalize_vocabulary():
+    """Previews (`dry_run=true`) or applies (`dry_run=false`) profile vocabulary normalization (#1149)."""
     if not _check_admin_access():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
-    from utils.feature_usage_service import reset_feature_usage_counters
+    from utils.vocabulary_service import normalize_existing_profiles
 
-    deleted = reset_feature_usage_counters()
-    return jsonify({"success": True, "deleted": deleted}), 200
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+    raw_dry = payload.get("dry_run", True)
+    dry_run = raw_dry.strip().lower() in ("true", "1", "yes", "on") if isinstance(raw_dry, str) else bool(raw_dry)
+
+    report = normalize_existing_profiles(dry_run=dry_run)
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify({"success": True, **report}), 200
+
+    flash(
+        f"Vocabulary normalization {'preview' if dry_run else 'applied'}: "
+        f"{report['updates_planned']} planned, {report['updates_applied']} applied.",
+        "success",
+    )
+    return redirect(url_for("admin.admin_vocabulary_moderation_view"))

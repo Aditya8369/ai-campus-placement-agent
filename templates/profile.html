@@ -193,9 +193,34 @@
               </div>
 
               <div class="row g-3 mb-3">
-                <div class="col-md-6">
+                <div class="col-md-6 position-relative">
                   <label for="profileCollege" class="form-label small fw-semibold">College / University</label>
-                  <input type="text" id="profileCollege" name="college" class="form-control" value="{{ profile.college or '' }}" placeholder="e.g. Stanford University" list="allowedCollegesList">
+                  <input type="text"
+                         id="profileCollege"
+                         name="college"
+                         class="form-control"
+                         value="{{ profile.college or '' }}"
+                         placeholder="e.g. IIT Bombay, Stanford University"
+                         list="allowedCollegesList"
+                         role="combobox"
+                         aria-autocomplete="list"
+                         aria-expanded="false"
+                         aria-controls="profileCollegeListbox"
+                         aria-activedescendant=""
+                         aria-describedby="profileCollegeHint"
+                         autocomplete="off">
+                  <ul id="profileCollegeListbox"
+                      role="listbox"
+                      aria-label="College suggestions"
+                      class="list-group position-absolute w-100 shadow-sm d-none mt-1"
+                      style="z-index: 1050; max-height: 220px; overflow-y: auto;"></ul>
+                  <div id="profileCollegeHint" class="form-text small" aria-live="polite">
+                    Type an abbreviation or college name, or choose &ldquo;Other&rdquo;.
+                  </div>
+                  <div id="otherCollegeGroup" class="mt-2 d-none">
+                    <label for="profileOtherCollege" class="form-label small fw-semibold text-primary">Custom College Name (Queued for Moderation)</label>
+                    <input type="text" id="profileOtherCollege" name="other_college" class="form-control form-control-sm" maxlength="150" placeholder="Enter your institution name">
+                  </div>
                   {% if suggested_colleges %}
                     <datalist id="allowedCollegesList">
                       {% for col in suggested_colleges %}
@@ -204,14 +229,48 @@
                     </datalist>
                   {% endif %}
                 </div>
+                <div class="col-md-6 position-relative">
+                  <label for="profileDepartment" class="form-label small fw-semibold">Department / Branch</label>
+                  <input type="text"
+                         id="profileDepartment"
+                         name="department"
+                         class="form-control"
+                         value="{{ profile.department or '' }}"
+                         placeholder="e.g. CSE, Computer Science, ECE"
+                         list="allowedBranchesList"
+                         role="combobox"
+                         aria-autocomplete="list"
+                         aria-expanded="false"
+                         aria-controls="profileDepartmentListbox"
+                         aria-activedescendant=""
+                         aria-describedby="profileDepartmentHint"
+                         autocomplete="off">
+                  <ul id="profileDepartmentListbox"
+                      role="listbox"
+                      aria-label="Branch suggestions"
+                      class="list-group position-absolute w-100 shadow-sm d-none mt-1"
+                      style="z-index: 1050; max-height: 220px; overflow-y: auto;"></ul>
+                  <div id="profileDepartmentHint" class="form-text small" aria-live="polite">
+                    Common aliases like CSE or C.S.E. normalize automatically.
+                  </div>
+                  <div id="otherDepartmentGroup" class="mt-2 d-none">
+                    <label for="profileOtherDepartment" class="form-label small fw-semibold text-primary">Custom Branch Name (Queued for Moderation)</label>
+                    <input type="text" id="profileOtherDepartment" name="other_department" class="form-control form-control-sm" maxlength="120" placeholder="Enter your branch or major">
+                  </div>
+                  {% if branch_vocabulary %}
+                    <datalist id="allowedBranchesList">
+                      {% for b in branch_vocabulary %}
+                        <option value="{{ b.canonical }}">
+                      {% endfor %}
+                    </datalist>
+                  {% endif %}
+                </div>
+              </div>
+
+              <div class="row g-3 mb-3">
                 <div class="col-md-6">
                   <label for="profilePhone" class="form-label small fw-semibold">Phone Number</label>
                   <input type="tel" id="profilePhone" name="phone" class="form-control" value="{{ profile.phone or '' }}" placeholder="+91 98765 43210">
-                </div>
-              </div>
-                <div class="col-md-6">
-                  <label for="profileDepartment" class="form-label small fw-semibold">Department / Major</label>
-                  <input type="text" id="profileDepartment" name="department" class="form-control" value="{{ profile.department or '' }}" placeholder="Computer Science & Eng">
                 </div>
               </div>
 
@@ -575,6 +634,29 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/vocabulary_autocomplete.js') }}"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      if (window.VocabularyAutocomplete) {
+        window.VocabularyAutocomplete.bindCombobox({
+          inputId: "profileCollege",
+          listboxId: "profileCollegeListbox",
+          otherGroupId: "otherCollegeGroup",
+          otherInputId: "profileOtherCollege",
+          hintId: "profileCollegeHint",
+          vocab: {{ (college_vocabulary or [])|tojson }}
+        });
+        window.VocabularyAutocomplete.bindCombobox({
+          inputId: "profileDepartment",
+          listboxId: "profileDepartmentListbox",
+          otherGroupId: "otherDepartmentGroup",
+          otherInputId: "profileOtherDepartment",
+          hintId: "profileDepartmentHint",
+          vocab: {{ (branch_vocabulary or [])|tojson }}
+        });
+      }
+    });
+  </script>
   <!-- Global Application Scripts (Motion, Accessibility, Theme, Common) -->
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
 </body>

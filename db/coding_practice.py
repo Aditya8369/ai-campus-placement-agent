@@ -241,9 +241,31 @@ def save_student_profile(
     college: Optional[str] = None,
     db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Saves or updates a candidate's placement profile (#199, #654)."""
+    """Saves or updates a candidate's placement profile (#199, #654, #1149)."""
     s_id = (student_id or "default_student").strip()
     skills_json = json.dumps(skills) if skills is not None else None
+
+    if department is not None and str(department).strip():
+        try:
+            from utils.vocabulary_service import normalize_branch
+            b_norm = normalize_branch(department)
+            if b_norm.get("matched"):
+                department = b_norm["canonical"]
+            else:
+                department = str(department).strip()
+        except Exception:
+            department = str(department).strip()
+
+    if college is not None and str(college).strip():
+        try:
+            from utils.vocabulary_service import normalize_college
+            c_norm = normalize_college(college)
+            if c_norm.get("matched"):
+                college = c_norm["canonical"]
+            else:
+                college = str(college).strip()
+        except Exception:
+            college = str(college).strip()
 
     with transaction(db_path) as cursor:
         cursor.execute("SELECT * FROM student_profiles WHERE student_id = ?", (s_id,))
