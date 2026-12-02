@@ -9,6 +9,9 @@
     <div class="d-flex align-items-center gap-2 flex-grow-1 overflow-hidden">
       <i class="fa-solid {{ 'fa-triangle-exclamation text-warning' if ann.severity == 'warning' else 'fa-circle-info text-info' }} flex-shrink-0" aria-hidden="true"></i>
       <div class="announcement-content text-break">
+        {% if ann.is_targeted %}
+        <span class="badge bg-dark bg-opacity-75 text-white me-2" title="Targeted cohort announcement">{{ ann.target_summary }}</span>
+        {% endif %}
         <span class="announcement-text fw-medium">{{ ann.text | safe }}</span>
         {% if ann.link_url %}
         <a href="{{ ann.link_url }}" class="alert-link text-decoration-underline ms-2" target="_blank" rel="noopener noreferrer">
