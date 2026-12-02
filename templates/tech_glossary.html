@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Technical Terminology & Acronym Glossary with Quick-Check Quiz</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/tech-glossary" class="btn btn-primary btn-sm">Tech & HR Glossary</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Technical Terminology & Acronym Glossary + Quick-Check Quiz</h1>
+            <p class="text-muted mb-0">
+                Search high-yield backend, cloud, and Indian campus-hiring acronyms (<strong>ACID, CAP, JWT, OAuth, SLA,
+                    CI/CD, CTC, Gratuity, PIP, NDA</strong>) and test your recall with an instant <strong>5-question
+                    drill</strong>.
+            </p>
+        </div>
+
+        <div id="glossaryAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Instant 5-Question Quick-Check MCQ Drill -->
+        <section class="card border-primary shadow-sm mb-5">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="h5 mb-0">1. Instant 5-Question Quick-Check Drill</h2>
+                    <small class="text-muted">Select the accurate definition for each acronym and submit for immediate
+                        score feedback & explanations.</small>
+                </div>
+                <button type="button" id="btnGenerateNewQuiz" class="btn btn-outline-primary btn-sm">
+                    New 5-Question Quiz
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="quizScoreResultBanner" class="alert d-none mb-3" role="status" aria-live="polite"></div>
+
+                <form id="glossaryQuickQuizForm" class="vstack gap-3">
+                    <div id="quizQuestionsContainer" class="vstack gap-3">
+                        {% for q in initial_quiz.questions %}
+                        <fieldset class="border rounded p-3 quiz-question-block" data-term-id="{{ q.term_id }}">
+                            <legend class="float-none w-auto px-2 h6 fw-bold mb-2">
+                                Q{{ q.question_number }}. {{ q.prompt }}
+                            </legend>
+                            <div class="vstack gap-2">
+                                {% for opt in q.options %}
+                                <div class="form-check">
+                                    <input class="form-check-input quiz-option-radio" type="radio"
+                                        name="quiz_q_{{ q.question_number }}"
+                                        id="q{{ q.question_number }}_{{ opt.option_id }}" value="{{ opt.text }}">
+                                    <label class="form-check-label small"
+                                        for="q{{ q.question_number }}_{{ opt.option_id }}">
+                                        <strong>{{ opt.option_id }}.</strong> {{ opt.text }}
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="small mt-2 d-none quiz-explanation-box" id="exp-{{ q.term_id }}"></div>
+                        </fieldset>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" id="btnSubmitGlossaryQuiz" class="btn btn-primary">
+                            Submit & Check Score
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Searchable & Filterable Glossary Dictionary -->
+        <section class="card shadow-sm">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="h5 mb-0">2. Searchable Acronym & Term Dictionary</h2>
+                    <span id="glossaryMatchCountBadge" class="badge bg-secondary">
+                        {{ directory.matched_count }} / {{ directory.total_terms }} Terms
+                    </span>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <label for="glossaryCategoryFilter" class="visually-hidden">Filter by category</label>
+                    <select id="glossaryCategoryFilter" class="form-select form-select-sm" style="min-width: 210px;">
+                        <option value="all" selected>All Categories</option>
+                        {% for code, label in directory.categories.items() %}
+                        <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="glossarySearchInput" class="visually-hidden">Search acronyms or definitions</label>
+                    <input type="search" id="glossarySearchInput" class="form-control form-control-sm"
+                        style="min-width: 220px;" placeholder="Search ACID, JWT, CTC, PIP...">
+                </div>
+            </div>
+
+            <div class="card-body">
+                <div class="row g-3" id="glossaryTermsGrid">
+                    {% for term in directory.terms %}
+                    <div class="col-md-6">
+                        <article class="border rounded p-3 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <h3 class="h6 fw-bold text-primary mb-0">{{ term.acronym }}</h3>
+                                    <span class="badge bg-light text-dark border">{{ term.category_label }}</span>
+                                </div>
+                                <div class="small fw-semibold text-muted mb-2">{{ term.full_name }}</div>
+                                <p class="small mb-2">{{ term.definition }}</p>
+                            </div>
+                            {% if term.interview_example %}
+                            <div class="p-2 rounded bg-body-tertiary border small text-muted">
+                                <strong>Interview Context:</strong> {{ term.interview_example }}
+                            </div>
+                            {% endif %}
+                        </article>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/tech_glossary.js') }}"></script>
+</body>
+
+</html>
