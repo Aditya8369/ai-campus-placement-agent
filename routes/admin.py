@@ -1635,3 +1635,139 @@ def api_admin_clear_csp_violations():
 
     deleted = clear_csp_violation_summaries()
     return jsonify({"success": True, "deleted": deleted}), 200
+
+
+# =====================================================================
+# PRIVACY-FRIENDLY DAILY FEATURE USAGE COUNTERS (#1151)
+# =====================================================================
+
+@admin_bp.route("/admin/feature-usage", methods=["GET"])
+def admin_feature_usage_view():
+    """
+    Renders the privacy-friendly daily feature usage chart & opt-out controls (#1151).
+    Shows aggregate per-feature, per-day counts with zero user identifiers or content.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_usage_service import get_feature_usage_summary
+
+    days = request.args.get("days", default=30, type=int) or 30
+    feature = request.args.get("feature", "").strip() or None
+    summary = get_feature_usage_summary(days=days, feature=feature)
+
+    if request.is_json or "application/json" in request.headers.get("Accept", ""):
+        return jsonify({"success": True, "data": summary}), 200
+
+    return render_template("admin_feature_usage.html", summary=summary)
+
+
+@admin_bp.route("/admin/feature-usage/export.csv", methods=["GET"])
+def admin_feature_usage_export_csv():
+    """Exports aggregate daily feature usage counts as CSV (#1151)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_usage_service import export_feature_usage_csv
+
+    days = request.args.get("days", default=30, type=int) or 30
+    feature = request.args.get("feature", "").strip() or None
+    csv_data = export_feature_usage_csv(days=days, feature=feature)
+
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=feature_usage_daily.csv"},
+    )
+
+
+@admin_bp.route("/api/admin/feature-usage", methods=["GET"])
+def api_admin_feature_usage():
+    """Returns daily counts per feature and opt-out setting status as JSON (#1151)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_usage_service import get_feature_usage_summary
+
+    days = request.args.get("days", default=30, type=int) or 30
+    feature = request.args.get("feature", "").strip() or None
+    summary = get_feature_usage_summary(days=days, feature=feature)
+    return jsonify({"success": True, **summary}), 200
+
+
+@admin_bp.route("/api/admin/feature-usage/settings", methods=["GET", "POST"])
+@admin_bp.route("/admin/feature-usage/settings", methods=["POST"])
+def api_admin_feature_usage_settings():
+    """Get or update the deployment opt-out setting for feature usage counting (#1151)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_usage_service import (
+        is_deployment_env_opted_out,
+        is_feature_usage_enabled,
+        set_feature_usage_enabled,
+    )
+
+    if request.method == "GET":
+        return jsonify({
+            "success": True,
+            "enabled": is_feature_usage_enabled(),
+            "env_opted_out": is_deployment_env_opted_out(),
+        }), 200
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    if "opt_out" in payload:
+        raw_opt_out = payload.get("opt_out")
+        opt_out_val = (
+            raw_opt_out.strip().lower() in ("true", "1", "yes", "on")
+            if isinstance(raw_opt_out, str)
+            else bool(raw_opt_out)
+        )
+        new_enabled = not opt_out_val
+    elif "enabled" in payload:
+        raw_val = payload.get("enabled")
+        new_enabled = (
+            raw_val.strip().lower() in ("true", "1", "yes", "on")
+            if isinstance(raw_val, str)
+            else bool(raw_val)
+        )
+    else:
+        return jsonify({"success": False, "error": "Missing 'enabled' or 'opt_out' boolean setting."}), 400
+
+    set_feature_usage_enabled(new_enabled)
+    effective_enabled = is_feature_usage_enabled()
+    env_opted_out = is_deployment_env_opted_out()
+
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify({
+            "success": True,
+            "enabled": effective_enabled,
+            "env_opted_out": env_opted_out,
+        }), 200
+
+    if env_opted_out and new_enabled:
+        flash(
+            "Counting remains disabled because FEATURE_USAGE_METRICS_ENABLED=false is set in environment configuration.",
+            "warning",
+        )
+    else:
+        flash(
+            f"Privacy-friendly feature usage counting {'enabled' if effective_enabled else 'disabled (opted out)'}.",
+            "success",
+        )
+    return redirect(url_for("admin.admin_feature_usage_view"))
+
+
+@admin_bp.route("/api/admin/feature-usage/clear", methods=["POST"])
+def api_admin_clear_feature_usage():
+    """Deletes all stored aggregate daily feature usage counts (#1151)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_usage_service import reset_feature_usage_counters
+
+    deleted = reset_feature_usage_counters()
+    return jsonify({"success": True, "deleted": deleted}), 200

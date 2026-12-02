@@ -314,6 +314,11 @@ RESPONSE_COMPRESSION_MIN_SIZE = int(os.getenv("RESPONSE_COMPRESSION_MIN_SIZE", "
 STATIC_CACHE_MAX_AGE_VERSIONED = int(os.getenv("STATIC_CACHE_MAX_AGE_VERSIONED", "31536000"))
 STATIC_CACHE_MAX_AGE_DEFAULT = int(os.getenv("STATIC_CACHE_MAX_AGE_DEFAULT", "86400"))
 
+# Privacy-Preserving Daily Feature Usage Counters (#1151)
+# Counts aggregate feature invocations per day without user IDs, IPs, or content.
+# Deployments can opt out completely by setting FEATURE_USAGE_METRICS_ENABLED=false.
+FEATURE_USAGE_METRICS_ENABLED = os.getenv("FEATURE_USAGE_METRICS_ENABLED", "true").lower() in ("true", "1", "yes", "on")
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -342,6 +347,7 @@ class Config:
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
+    FEATURE_USAGE_METRICS_ENABLED = FEATURE_USAGE_METRICS_ENABLED
 
 
 
