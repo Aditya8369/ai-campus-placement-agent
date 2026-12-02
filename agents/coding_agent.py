@@ -7,7 +7,6 @@ and evaluates submitted code across correctness, edge cases, Big-O complexity, a
 
 import logging
 import json
-import re
 from typing import Dict, Any, List, Optional
 import prompts
 from utils.gemini import generate_json_response

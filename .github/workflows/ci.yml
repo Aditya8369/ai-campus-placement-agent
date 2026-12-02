@@ -214,6 +214,13 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
+      - name: Verify Data Dictionary Is Up To Date
+        env:
+          FLASK_SECRET_KEY: ci-data-dictionary-check-secret-32chars
+          APP_ENV: development
+        run: |
+          python scripts/generate_data_dictionary.py --check
+
   matrix-testing:
     name: Automated Test Matrix (Python ${{ matrix.python-version }} on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -443,5 +450,34 @@ jobs:
           name: api-module-docs
           path: docs/api/
           retention-days: 14
+
+  dead-code-and-dependency-audit:
+    name: Dead Code (Vulture) & Dependency Hygiene (Deptry)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Runtime & Audit Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install vulture deptry
+
+      - name: Run Vulture & Deptry Baseline Gate
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/check_dead_code.py
+
+      - name: Verify Dead Code Checker Fails on New Findings
+        run: |
+          pytest tests/test_dead_code_and_dependencies.py -v --no-cov
 
 
