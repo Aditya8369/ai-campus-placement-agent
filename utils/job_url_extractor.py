@@ -193,7 +193,7 @@ def validate_url_safety(url: str) -> None:
     # Hostname is a domain name: resolve DNS records to verify all candidate IPs
     try:
         addr_info = socket.getaddrinfo(clean_host, None, proto=socket.IPPROTO_TCP)
-    except socket.gaierror as e:
+    except socket.gaierror:
         raise JobURLExtractionError(
             f"Could not resolve host '{hostname}'. Please verify the URL or copy and paste the job description text manually."
         )

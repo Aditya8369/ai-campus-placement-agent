@@ -63,6 +63,8 @@ dev = [
     "mypy>=1.0.0",
     "pdoc>=14.0.0",
     "interrogate>=1.7.0",
+    "vulture>=2.11",
+    "deptry>=0.16.0",
 ]
 
 [project.urls]
@@ -192,3 +194,123 @@ exclude = [
 verbose = 1
 quiet = false
 color = true
+
+[tool.vulture]
+min_confidence = 60
+paths = [
+    "agents",
+    "blueprints",
+    "db",
+    "routes",
+    "scripts",
+    "services",
+    "utils",
+    "tests",
+    "config.py",
+    "gunicorn.conf.py",
+    "seed.py",
+    "test.py",
+    "wsgi.py",
+    ".vulture-whitelist.py",
+]
+exclude = [
+    "*__pycache__*",
+    "node_modules/*",
+    "htmlcov/*",
+    ".venv/*",
+    "venv/*",
+    "uploads/*",
+    "backups/*",
+]
+ignore_decorators = [
+    "@*.route",
+    "@*.errorhandler",
+    "@*.before_request",
+    "@*.after_request",
+    "@*.context_processor",
+    "@*.cli.command",
+    "@field_validator",
+    "@validator",
+]
+ignore_names = [
+    "setUp",
+    "tearDown",
+    "setUpClass",
+    "tearDownClass",
+]
+
+[tool.deptry]
+extend_exclude = [
+    "^node_modules",
+    "^htmlcov",
+    "^uploads",
+    "^backups",
+    "^docs",
+    "^\\.zap",
+    "^app\\.py$",
+    "^prompts\\.py$",
+]
+known_first_party = [
+    "agents",
+    "api",
+    "blueprints",
+    "config",
+    "db",
+    "prompts",
+    "routes",
+    "scripts",
+    "services",
+    "tests",
+    "utils",
+]
+
+[tool.deptry.package_module_name_map]
+Flask = "flask"
+Flask-WTF = "flask_wtf"
+PyPDF2 = "PyPDF2"
+beautifulsoup4 = "bs4"
+google-genai = "google"
+python-dateutil = "dateutil"
+python-docx = "docx"
+python-dotenv = "dotenv"
+reportlab = "reportlab"
+gunicorn = "gunicorn"
+pytest-cov = "pytest_cov"
+
+[tool.deptry.per_rule_ignores]
+# Runtime servers and CLI dev tools invoked outside Python imports
+DEP002 = [
+    "gunicorn",
+    "pytest-cov",
+    "black",
+    "flake8",
+    "mypy",
+    "pdoc",
+    "interrogate",
+    "vulture",
+    "deptry",
+]
+# Optional feature-detected runtime dependencies guarded via try/except ImportError
+DEP001 = [
+    "backports",
+    "cryptography",
+    "pdf2image",
+    "psycopg",
+    "pytesseract",
+    "sentry_sdk",
+    "yaml",
+]
+# Direct imports of Flask transitive sub-packages
+DEP003 = ["click", "markupsafe", "werkzeug"]
+# Dev/test packages legitimately imported under tests/
+DEP004 = [
+    "pytest",
+    "hypothesis",
+    "black",
+    "flake8",
+    "mypy",
+    "pdoc",
+    "interrogate",
+    "vulture",
+    "deptry",
+]

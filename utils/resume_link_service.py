@@ -342,7 +342,7 @@ def check_url_reachability(
             "status_code": None,
             "detail": "Verification timed out. Link may be slow or blocking automated requests."
         }
-    except (requests.exceptions.ConnectionError, requests.exceptions.RequestException) as e:
+    except (requests.exceptions.ConnectionError, requests.exceptions.RequestException):
         return {
             "status": "could_not_verify",
             "status_label": "Could not verify",

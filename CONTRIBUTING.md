@@ -124,12 +124,15 @@ Before submitting code changes or exploring new features, contributors are stron
    # Run Bandit AST static security scan with baseline
    bandit -r . -c .bandit.yaml -b .bandit-baseline.json -lll
 
+   # Run dead code (Vulture) and dependency hygiene (Deptry) baseline checks
+   python scripts/check_dead_code.py
+
    # Run pre-flight diagnostic validators
    python utils/ci_pipeline_validator.py
    python utils/deployment_check.py
    ```
 
-   For details on secret scanning (Gitleaks), static AST analysis (Bandit), and managing false positives or baselines, refer to the [Secret Scanning & Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md).
+   For details on secret scanning (Gitleaks), static AST analysis (Bandit), and managing false positives or baselines, refer to the [Secret Scanning & Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md). For Vulture/Deptry baseline management and false positives, see the [Dead Code & Dependency Hygiene Guide](docs/DEAD_CODE_AND_DEPENDENCIES.md).
 
 ## Contributing Guidelines
 

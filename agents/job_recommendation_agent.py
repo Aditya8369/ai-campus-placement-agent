@@ -5,7 +5,7 @@ against live curated campus drives and graduate openings to compute tailored fit
 
 import re
 import logging
-from typing import Dict, Any, List, Set, Optional, Tuple
+from typing import Dict, Any, List, Set, Optional
 
 from utils.job_data_source import (
     JobDataSource,
