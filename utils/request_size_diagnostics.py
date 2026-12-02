@@ -374,7 +374,9 @@ def log_size_failure(
     client_ip = "-"
     user_id = "anonymous"
     if req:
-        client_ip = req.headers.get("X-Forwarded-For", req.remote_addr) or "-"
+        from utils.proxy_security import get_client_ip
+
+        client_ip = get_client_ip(req) or "-"
         try:
             from flask import session as flask_session
             user_id = flask_session.get("user_id") or "anonymous"

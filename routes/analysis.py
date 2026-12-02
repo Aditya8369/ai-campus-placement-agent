@@ -40,6 +40,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
+from utils.proxy_security import get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -2547,7 +2548,7 @@ def api_export_roadmap_calendar(analysis_id: str):
         analysis_id=analysis_id,
         company_name=company_name,
         target_role=target_role,
-        app_base_url=request.host_url.rstrip("/"),
+        app_base_url=get_configured_base_url(),
     )
 
     clean_comp = re.sub(r"[^a-zA-Z0-9_-]", "_", company_name or "placement")
@@ -2607,7 +2608,7 @@ def api_export_roadmap_calendar_standalone():
         analysis_id=analysis_id,
         company_name=company_name,
         target_role=target_role,
-        app_base_url=request.host_url.rstrip("/"),
+        app_base_url=get_configured_base_url(),
     )
 
     clean_comp = re.sub(r"[^a-zA-Z0-9_-]", "_", company_name or "study")
