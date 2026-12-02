@@ -986,6 +986,29 @@ def _migration_020_terms_of_service_acceptance(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_021_feature_usage_counters(cursor: sqlite3.Cursor) -> None:
+    """Create privacy-preserving daily feature usage counter tables (#1151)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS feature_usage_daily (
+            usage_date TEXT NOT NULL,
+            feature_key TEXT NOT NULL,
+            count INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (usage_date, feature_key)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_feature_usage_daily_date "
+        "ON feature_usage_daily (usage_date DESC)"
+    )
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS feature_usage_settings (
+            setting_key TEXT PRIMARY KEY,
+            setting_value TEXT NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1007,6 +1030,7 @@ MIGRATIONS: List[Migration] = [
     Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
+    Migration("021_feature_usage_counters", "Create privacy-preserving daily feature usage counters and opt-out settings", _migration_021_feature_usage_counters),
 ]
 
 

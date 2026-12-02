@@ -598,6 +598,8 @@ def api_skills_quiz_start(skill_key: str):
     except ValueError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 404
 
+    from utils.feature_usage_service import record_feature_usage
+    record_feature_usage("skills_quiz_started")
     return jsonify({"status": "success", "quiz": quiz_payload}), 200
 
 
@@ -749,6 +751,8 @@ def job_applications_tracker():
             resume_version=resume_snapshot["version"] if resume_snapshot else None,
             job_description_snapshot=job_description or None
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("tracker_added")
 
         # Notify candidate via email if preference enabled (#186)
         try:
