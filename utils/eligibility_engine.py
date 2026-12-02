@@ -151,7 +151,16 @@ def validate_student_academics(raw_input: Dict[str, Any]) -> Dict[str, Any]:
     if backlogs < 0:
         raise EligibilityValidationError("Active backlogs count cannot be negative.")
 
-    branch = str(raw_input.get("branch") or "").strip().upper()
+    raw_branch = str(raw_input.get("branch") or "").strip()
+    branch = raw_branch.upper()
+    if branch not in SUPPORTED_BRANCHES and raw_branch:
+        try:
+            from utils.vocabulary_service import get_branch_code
+            mapped_code = get_branch_code(raw_branch)
+            if mapped_code and mapped_code in SUPPORTED_BRANCHES:
+                branch = mapped_code
+        except Exception:
+            pass
     if branch not in SUPPORTED_BRANCHES:
         raise EligibilityValidationError(
             f"Unsupported branch '{branch}'. Choose from: {', '.join(SUPPORTED_BRANCHES.keys())}."

@@ -1,0 +1,245 @@
+{
+    "schema_version": "1.0",
+    "categories": {
+        "databases_distributed": "Databases & Distributed Systems",
+        "web_security": "Web, APIs & Security",
+        "devops_cloud": "DevOps & Cloud Reliability",
+        "campus_hr_comp": "Campus Hiring, Compensation & HR"
+    },
+    "terms": [
+        {
+            "id": "acid",
+            "acronym": "ACID",
+            "full_name": "Atomicity, Consistency, Isolation, Durability",
+            "category": "databases_distributed",
+            "definition": "Four foundational properties guaranteeing that relational database transactions execute reliably even during concurrent access or power/system crashes.",
+            "interview_example": "A UPI fund transfer debits Sender and credits Receiver inside one atomic transaction—if either step fails, both roll back.",
+            "distractor_definitions": [
+                "Asynchronous Caching, Indexing, and Distributed Replication across read-only database shards.",
+                "Automated Connection pooling, Isolation of schemas, and Data compression in NoSQL stores.",
+                "Application-level Cryptographic Integrity and Decryption for SQL query payloads."
+            ]
+        },
+        {
+            "id": "cap_theorem",
+            "acronym": "CAP Theorem",
+            "full_name": "Consistency, Availability, Partition Tolerance",
+            "category": "databases_distributed",
+            "definition": "States that a distributed data store can simultaneously provide at most two of Consistency (linearizable reads), Availability (every request gets a non-error response), and Partition Tolerance (continues operating despite network splits).",
+            "interview_example": "Because network partitions are unavoidable in distributed systems, architects choose between CP (e.g., etcd/ZooKeeper) and AP (e.g., Cassandra/Dynamo-style stores).",
+            "distractor_definitions": [
+                "Caching, Authentication, and Persistence rules governing single-node relational databases.",
+                "CPU Allocation Priority, Throughput, and Memory Paging limits in Linux kernel schedulers.",
+                "Client-side API Pagination, Throttling, and Payload compression standards."
+            ]
+        },
+        {
+            "id": "orm",
+            "acronym": "ORM",
+            "full_name": "Object-Relational Mapping",
+            "category": "databases_distributed",
+            "definition": "A programming layer that maps database tables and rows onto object-oriented classes and instances (such as SQLAlchemy, Prisma, or Hibernate), reducing boilerplate SQL while still requiring awareness of N+1 query pitfalls.",
+            "interview_example": "Using eager loading (`joinedload`) in SQLAlchemy prevents firing 100 extra SELECT queries when rendering a list of 100 student records.",
+            "distractor_definitions": [
+                "Operational Recovery Management for automated daily snapshots of cloud block storage.",
+                "Outbound Request Multiplexing used by reverse proxies to balance HTTP/2 traffic.",
+                "Offline Replication Mode allowing browsers to sync IndexedDB tables without internet."
+            ]
+        },
+        {
+            "id": "jwt",
+            "acronym": "JWT",
+            "full_name": "JSON Web Token",
+            "category": "web_security",
+            "definition": "A compact, URL-safe, digitally signed token (Header.Payload.Signature) used to transmit verified identity claims between client and server without server-side session storage.",
+            "interview_example": "Remember that standard JWTs are Base64URL-encoded (readable by anyone) and signed for integrity—never store passwords or secrets inside the payload.",
+            "distractor_definitions": [
+                "JavaScript Worker Thread used to execute heavy CPU tasks off the browser main thread.",
+                "Just-in-Time Web Transpiler that converts TypeScript directly into WebAssembly bytecode.",
+                "JSON Wire Transport protocol replacing TLS certificates in internal microservices."
+            ]
+        },
+        {
+            "id": "oauth2",
+            "acronym": "OAuth 2.0",
+            "full_name": "Open Authorization 2.0",
+            "category": "web_security",
+            "definition": "An industry-standard authorization framework enabling a user to grant third-party applications scoped access to their resources via short-lived access tokens without sharing their password.",
+            "interview_example": "When you click 'Sign in with Google' or let a tool read your GitHub repositories, OAuth 2.0 Authorization Code flow issues a scoped token.",
+            "distractor_definitions": [
+                "An end-to-end symmetric encryption cipher used to hash user passwords in SQL databases.",
+                "A peer-to-peer WebRTC signaling protocol for browser audio and video streaming.",
+                "An open-source container orchestrator that schedules stateless Docker pods."
+            ]
+        },
+        {
+            "id": "cors",
+            "acronym": "CORS",
+            "full_name": "Cross-Origin Resource Sharing",
+            "category": "web_security",
+            "definition": "A browser-enforced HTTP header mechanism (`Access-Control-Allow-Origin`) that controls whether a web page at one origin (scheme + host + port) may read responses from a different origin.",
+            "interview_example": "A React frontend on `localhost:3000` calling a Flask API on `localhost:5000` triggers a browser CORS preflight (`OPTIONS`) check.",
+            "distractor_definitions": [
+                "Centralized Object Routing Service that maps DNS domain names to regional CDN edge nodes.",
+                "Container Orchestration Runtime Security policy restricting root access inside Linux pods.",
+                "Client-Origin Request Serialization format used by gRPC binary payloads."
+            ]
+        },
+        {
+            "id": "rest",
+            "acronym": "REST",
+            "full_name": "Representational State Transfer",
+            "category": "web_security",
+            "definition": "An architectural style for networked APIs built around stateless client-server communication, uniform resource URIs, and standard HTTP methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`).",
+            "interview_example": "`GET` and `PUT` should be idempotent—retrying a `PUT /api/profile` request produces the exact same server state.",
+            "distractor_definitions": [
+                "Real-Time Event Streaming Transport built exclusively over persistent WebSocket frames.",
+                "Relational Execution Storage Tier that compiles SQL queries into C++ machine code.",
+                "Remote Encrypted Shell Tunnel used for passwordless SSH deployment."
+            ]
+        },
+        {
+            "id": "grpc",
+            "acronym": "gRPC",
+            "full_name": "gRPC Remote Procedure Call",
+            "category": "web_security",
+            "definition": "A high-performance RPC framework running over HTTP/2 that uses strongly typed Protocol Buffers (`protobuf`) for compact binary serialization and bi-directional streaming.",
+            "interview_example": "Internal microservices often prefer gRPC over JSON/REST for low-latency service-to-service calls and strict `.proto` schema contracts.",
+            "distractor_definitions": [
+                "Global Relational Partition Controller for sharding PostgreSQL tables across continents.",
+                "Graphical React Page Compiler that bundles CSS and HTML into static assets.",
+                "Gateway Rate-Limiting Policy Cache stored inside browser localStorage."
+            ]
+        },
+        {
+            "id": "rbac",
+            "acronym": "RBAC",
+            "full_name": "Role-Based Access Control",
+            "category": "web_security",
+            "definition": "An authorization model that assigns permissions to named roles (e.g., `Student`, `Coordinator`, `Admin`) rather than individual users, simplifying least-privilege enforcement.",
+            "interview_example": "Only users with the `Placement_Coordinator` role can publish new company drive cutoffs, while `Student` users have read-only access.",
+            "distractor_definitions": [
+                "Replicated Backup Archive Cluster that stores cold database snapshots in object storage.",
+                "Runtime Binary Application Compiler used to package Python scripts into executables.",
+                "Request Burst Admission Controller that drops packets when CPU exceeds 90%."
+            ]
+        },
+        {
+            "id": "sla",
+            "acronym": "SLA",
+            "full_name": "Service Level Agreement",
+            "category": "devops_cloud",
+            "definition": "A formal commitment between a service provider and customers specifying measurable reliability targets—such as `99.9%` monthly uptime or p95 response latency—along with remedies if breached.",
+            "interview_example": "A `99.9%` ('three nines') availability SLA permits at most ~43.8 minutes of downtime per month.",
+            "distractor_definitions": [
+                "Static Library Archive compiled into C++ binaries during the linker phase.",
+                "Single-Layer Authentication token valid for one HTTP GET request.",
+                "Structured Log Aggregator that strips PII from production stdout streams."
+            ]
+        },
+        {
+            "id": "cicd",
+            "acronym": "CI/CD",
+            "full_name": "Continuous Integration & Continuous Delivery / Deployment",
+            "category": "devops_cloud",
+            "definition": "Automated software engineering pipelines that run linting, unit/integration tests, and security builds on every commit (CI) and package or deploy verified artifacts to staging/production (CD).",
+            "interview_example": "A GitHub Actions workflow running `pytest` and `flake8` on every Pull Request before allowing merge is Continuous Integration.",
+            "distractor_definitions": [
+                "Client Interface & Component Design methodology for building accessible mobile layouts.",
+                "Centralized Identity & Credential Directory replacing OAuth tokens in enterprise apps.",
+                "Cloud Infrastructure Cost Dashboard tracking hourly GPU and database spend."
+            ]
+        },
+        {
+            "id": "ctc",
+            "acronym": "CTC",
+            "full_name": "Cost to Company",
+            "category": "campus_hr_comp",
+            "definition": "The total annual expenditure an employer incurs for an employee, bundling fixed basic salary, allowances, employer PF contribution, insurance, gratuity, and variable/joining bonuses—always higher than monthly take-home pay.",
+            "interview_example": "A ₹12 LPA CTC with ₹2L variable pay, ₹1L joining bonus, and employer PF results in roughly ₹72,000–₹76,000 monthly pre-tax fixed pay.",
+            "distractor_definitions": [
+                "Cash-to-Candidate net bank transfer credited after all income tax and PF deductions.",
+                "Campus Training Credit awarded to students completing pre-joining bootcamps.",
+                "Corporate Tax Compliance certificate required during onboarding document verification."
+            ]
+        },
+        {
+            "id": "gratuity",
+            "acronym": "Gratuity",
+            "full_name": "Statutory Gratuity Benefit (Payment of Gratuity Act)",
+            "category": "campus_hr_comp",
+            "definition": "A statutory lump-sum loyalty benefit payable under Indian labor law typically after completing 5 years of continuous service, though many employers include a notional ~4.81% of Basic pay inside annual CTC.",
+            "interview_example": "If you switch jobs after 2 years, the gratuity component shown inside your CTC annexure is generally not paid out.",
+            "distractor_definitions": [
+                "An instant cash relocation allowance credited in your first month's salary slip.",
+                "A mandatory monthly tax deducted by the employer and deposited with the state government.",
+                "A performance bonus guaranteed to every graduate trainee upon completing probation."
+            ]
+        },
+        {
+            "id": "esop",
+            "acronym": "ESOP",
+            "full_name": "Employee Stock Ownership Plan",
+            "category": "campus_hr_comp",
+            "definition": "Equity compensation granting employees the right to buy or receive company shares over a multi-year vesting schedule (commonly 4 years with a 1-year cliff).",
+            "interview_example": "With a 4-year vesting schedule and 1-year cliff, leaving at month 10 yields 0% vested equity; 25% vests at month 12.",
+            "distractor_definitions": [
+                "Employer Social Outreach Program mandatory for all engineering interns during onboarding.",
+                "Emergency Salary Overdraft Policy offering zero-interest advances during relocation.",
+                "External Security Operations Protocol governing laptop usage on public Wi-Fi."
+            ]
+        },
+        {
+            "id": "ppo",
+            "acronym": "PPO",
+            "full_name": "Pre-Placement Offer",
+            "category": "campus_hr_comp",
+            "definition": "A full-time job offer extended to a student prior to regular campus placements based on strong performance during a summer/winter internship or national hackathon.",
+            "interview_example": "Accepting a PPO usually locks your campus placement status according to your college Training & Placement cell policy.",
+            "distractor_definitions": [
+                "Probation Period Override allowing new hires to skip technical onboarding evaluations.",
+                "Post-Placement Orientation held by HR after final semester university exams.",
+                "Project Portfolio Optimization checklist used during resume screening."
+            ]
+        },
+        {
+            "id": "pip",
+            "acronym": "PIP",
+            "full_name": "Performance Improvement Plan",
+            "category": "campus_hr_comp",
+            "definition": "A formal, time-bound HR and manager review plan (typically 30–90 days) outlining specific performance gaps and measurable deliverables an employee must meet to avoid termination.",
+            "interview_example": "During interviews, asking about onboarding mentorship and 30-60-90 day expectations helps ensure clear ramp-up support.",
+            "distractor_definitions": [
+                "Placement Internship Portal used by universities to publish drive shortlists.",
+                "Payroll Incentive Package paid automatically at the end of every financial quarter.",
+                "Patent & Invention Policy granting employees full ownership of side projects."
+            ]
+        },
+        {
+            "id": "nda",
+            "acronym": "NDA",
+            "full_name": "Non-Disclosure Agreement",
+            "category": "campus_hr_comp",
+            "definition": "A legally binding confidentiality clause or agreement prohibiting employees or interns from sharing proprietary source code, client data, or internal product roadmaps outside the organization.",
+            "interview_example": "When describing an internship project on your resume under an NDA, highlight your architecture and percentage metrics without exposing confidential client names or proprietary code.",
+            "distractor_definitions": [
+                "National Degree Accreditation required by HR before issuing an offer letter.",
+                "Notice Duration Adjustment allowing immediate resignation without handover.",
+                "Non-Deductible Allowance exempt from Indian income tax calculations."
+            ]
+        },
+        {
+            "id": "ats",
+            "acronym": "ATS",
+            "full_name": "Applicant Tracking System",
+            "category": "campus_hr_comp",
+            "definition": "Recruitment software used by employers to parse resumes, index skills and experience keywords, track candidate pipeline stages, and filter applications.",
+            "interview_example": "A clean single-column resume with standard headings (`Experience`, `Education`, `Skills`) prevents ATS text-extraction scrambling.",
+            "distractor_definitions": [
+                "Automated Technical Screening compiler that grades live C++ and Java submissions.",
+                "Annual Tax Statement generated by payroll teams at the end of March.",
+                "Academic Transcript Service verifying university CGPA directly with recruiters."
+            ]
+        }
+    ]
+}
