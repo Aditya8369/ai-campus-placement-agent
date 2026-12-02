@@ -214,6 +214,13 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
+      - name: Verify security.txt RFC 9116 Fields and Expiry
+        env:
+          FLASK_SECRET_KEY: ci-security-txt-check-secret-32chars
+          APP_ENV: development
+        run: |
+          python -m utils.security_txt --check
+
   matrix-testing:
     name: Automated Test Matrix (Python ${{ matrix.python-version }} on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}

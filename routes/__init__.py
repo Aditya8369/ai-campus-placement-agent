@@ -158,6 +158,14 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_ALWAYS_ENFORCE"] = getattr(config, "CAPTCHA_ALWAYS_ENFORCE", True)
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
     app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
+    app.config["BASE_URL"] = getattr(config, "BASE_URL", "http://localhost:5000")
+    app.config["SECURITY_TXT_CONTACT"] = getattr(config, "SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu")
+    app.config["SECURITY_TXT_EXPIRES"] = getattr(config, "SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z")
+    app.config["SECURITY_TXT_LANGUAGES"] = getattr(config, "SECURITY_TXT_LANGUAGES", "en")
+    app.config["SECURITY_TXT_POLICY_URL"] = getattr(config, "SECURITY_TXT_POLICY_URL", "")
+    app.config["SECURITY_TXT_CANONICAL_URL"] = getattr(config, "SECURITY_TXT_CANONICAL_URL", "")
+    app.config["SECURITY_TXT_ACKNOWLEDGMENTS_URL"] = getattr(config, "SECURITY_TXT_ACKNOWLEDGMENTS_URL", "")
+    app.config["SECURITY_TXT_ENCRYPTION_KEY_URL"] = getattr(config, "SECURITY_TXT_ENCRYPTION_KEY_URL", "")
 
     if config_override:
         app.config.update(config_override)
@@ -239,6 +247,8 @@ def create_app(config_override=None) -> Flask:
             "dev_email_preview_view",
             "privacy_policy",
             "terms_of_service",
+            "security_txt",
+            "security_policy",
             "accept_updated_terms",
             "contributors_page",
             "healthz",

@@ -380,6 +380,31 @@ def terms_of_service():
     )
 
 
+@analysis_bp.route("/.well-known/security.txt", methods=["GET"], endpoint="security_txt")
+def security_txt_endpoint():
+    """
+    Serves the RFC 9116 security.txt metadata file for vulnerability researchers (#1141).
+    """
+    from utils.security_txt import render_security_txt
+
+    content = render_security_txt(app_config=current_app.config)
+    resp = Response(content, status=200, mimetype="text/plain; charset=utf-8")
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+@analysis_bp.route("/security", methods=["GET"], endpoint="security_policy")
+@analysis_bp.route("/vulnerability-disclosure", methods=["GET"], endpoint="security_policy")
+def security_policy():
+    """
+    Renders the public vulnerability disclosure policy page linked from app footers (#1141).
+    """
+    from utils.security_txt import get_disclosure_policy_context
+
+    context = get_disclosure_policy_context(app_config=current_app.config)
+    return render_template("security_policy.html", **context)
+
+
 @analysis_bp.route("/analyze", methods=["POST"])
 @rate_limit(scope="analyze_submission", is_api=False)
 def analyze():
