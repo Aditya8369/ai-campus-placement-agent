@@ -325,6 +325,8 @@ def interview(analysis_id: str) -> str:
             analysis_id=analysis_id,
             questions_list=flat_questions_list
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("interview_started")
         interview_session = get_interview_session(session_id)
 
     # Ensure existing in-progress session has at least 5 questions
@@ -3009,6 +3011,8 @@ def api_aptitude_start():
             difficulty=difficulty,
             topic=topic
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("aptitude_started")
         return jsonify({
             "status": "success",
             "data": test_data

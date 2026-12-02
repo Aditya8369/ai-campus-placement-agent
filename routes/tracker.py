@@ -44,6 +44,9 @@ import config
 from utils.email_service import EmailNotificationService
 from utils.database import (
     MAX_BULK_BATCH_SIZE,
+    merge_imported_application_into_existing,
+    update_imported_application,
+    merge_job_applications,
     bulk_add_application_tag,
     bulk_delete_applications,
     bulk_export_applications_csv,
@@ -94,6 +97,7 @@ from .common import (
     APPLICATION_IMPORT_FIELDS,
     APPLICATION_STAGES,
     _APPLICATION_IMPORT_PREVIEWS,
+    _find_application_import_duplicate,
     _application_import_student_id,
     _build_application_import_preview,
     _ics_escape,
@@ -598,6 +602,8 @@ def api_skills_quiz_start(skill_key: str):
     except ValueError as exc:
         return jsonify({"status": "error", "message": str(exc)}), 404
 
+    from utils.feature_usage_service import record_feature_usage
+    record_feature_usage("skills_quiz_started")
     return jsonify({"status": "success", "quiz": quiz_payload}), 200
 
 
@@ -730,7 +736,36 @@ def job_applications_tracker():
                 }), 200
         else:
             app_id = f"app-{uuid.uuid4().hex[:12]}"
+        # Detect possible duplicate applications before saving (#1042).
+        duplicate = _find_application_import_duplicate(
+            get_job_applications(student_id=student_id),
+            {
+                "company_name": company,
+                "role_title": role,
+                "job_url": job_url,
+            },
+        )
 
+        if duplicate:
+            error_message = (
+                f"Possible duplicate application detected: "
+                f"{duplicate['reason']}. "
+                f"Existing application ID: {duplicate['application_id']}."
+            )
+
+            if is_api_request:
+                return jsonify({
+                    "success": False,
+                    "duplicate": True,
+                    "error": error_message,
+                    "application_id": duplicate["application_id"],
+                    "reason": duplicate["reason"],
+                }), 409
+
+            flash(error_message, "warning")
+            return redirect(
+                url_for("job_applications_tracker", student_id=student_id)
+            )
         save_job_application(
             app_id=app_id,
             student_id=student_id,
@@ -749,6 +784,8 @@ def job_applications_tracker():
             resume_version=resume_snapshot["version"] if resume_snapshot else None,
             job_description_snapshot=job_description or None
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("tracker_added")
 
         # Notify candidate via email if preference enabled (#186)
         try:
@@ -1775,24 +1812,120 @@ def preview_application_import():
 
 
 @tracker_bp.route("/applications/import/confirm", methods=["POST"])
+
+@tracker_bp.route("/applications/import/confirm", methods=["POST"])
 def confirm_application_import():
     student_id = _application_import_student_id()
     token = request.form.get("token", "").strip()
     preview = _APPLICATION_IMPORT_PREVIEWS.pop(token, None)
-    if not preview or preview["student_id"] != student_id or time.time() - preview["created_at"] > 1800:
+
+    if (
+        not preview
+        or preview["student_id"] != student_id
+        or time.time() - preview["created_at"] > 1800
+    ):
         flash("This import preview has expired. Please upload the CSV again.", "danger")
         return redirect(url_for("job_applications_tracker", student_id=student_id))
 
-    mapping = {field: request.form.get(f"mapping_{field}", "").strip() for field in APPLICATION_IMPORT_FIELDS}
-    preview_rows = _build_application_import_preview(student_id, preview["headers"], preview["rows"], mapping)
-    existing_apps = get_job_applications(student_id=student_id)
+    mapping = {
+        field: request.form.get(f"mapping_{field}", "").strip()
+        for field in APPLICATION_IMPORT_FIELDS
+    }
+
+    preview_rows = _build_application_import_preview(
+        student_id,
+        preview["headers"],
+        preview["rows"],
+        mapping,
+    )
+
     imported = 0
+    updated = 0
+    merged = 0
     skipped = []
+
     for row in preview_rows:
-        if row["errors"]:
-            skipped.append({"row_number": row["row_number"], "errors": row["errors"]})
-            continue
+        row_number = row["row_number"]
         values = row["values"]
+
+        if row["errors"]:
+            skipped.append({
+                "row_number": row_number,
+                "errors": row["errors"],
+            })
+            continue
+
+        if row["duplicate"]:
+            action = request.form.get(
+                f"duplicate_action_{row_number}", "skip"
+            )
+
+            if row["duplicate_source"] == "csv":
+                if action != "keep_both":
+                    skipped.append({
+                        "row_number": row_number,
+                        "errors": ["Skipped duplicate CSV row."],
+                    })
+                    continue
+
+            elif row["duplicate_source"] == "existing":
+                target_id = request.form.get(
+                    f"duplicate_application_id_{row_number}", ""
+                ).strip()
+
+                # Never trust the submitted target ID. It must match
+                # the duplicate detected again by the server.
+                detected_id = str(
+                    row["duplicate"].get("application_id") or ""
+                )
+
+                if not target_id or target_id != detected_id:
+                    skipped.append({
+                        "row_number": row_number,
+                        "errors": ["Duplicate target validation failed."],
+                    })
+                    continue
+
+                try:
+                    if action == "skip":
+                        skipped.append({
+                            "row_number": row_number,
+                            "errors": ["Skipped by user."],
+                        })
+                        continue
+
+                    elif action == "update":
+                        update_imported_application(
+                            target_id,
+                            student_id,
+                            values,
+                        )
+                        updated += 1
+                        continue
+
+                    elif action == "merge":
+                        merge_imported_application_into_existing(
+                            target_id,
+                            student_id,
+                            values,
+                        )
+                        merged += 1
+                        continue
+
+                    elif action != "keep_both":
+                        skipped.append({
+                            "row_number": row_number,
+                            "errors": ["Invalid duplicate action."],
+                        })
+                        continue
+
+                except (ValueError, RuntimeError) as exc:
+                    skipped.append({
+                        "row_number": row_number,
+                        "errors": [str(exc)],
+                    })
+                    continue
+
         save_job_application(
             app_id=f"app-{uuid.uuid4().hex[:12]}",
             student_id=student_id,
@@ -1807,15 +1940,17 @@ def confirm_application_import():
             job_type=values["job_type"] or "Full-Time",
             experience_level=values["experience_level"] or "Entry-Level",
         )
-        existing_apps.append(values)
         imported += 1
 
     return render_template(
         "application_import_result.html",
         imported=imported,
+        updated=updated,
+        merged=merged,
         skipped=skipped,
         student_id=student_id,
     )
+
 
 
 @tracker_bp.route("/api/applications/<app_id>", methods=["GET", "PUT", "POST"])

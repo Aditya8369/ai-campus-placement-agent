@@ -1635,3 +1635,115 @@ def api_admin_clear_csp_violations():
 
     deleted = clear_csp_violation_summaries()
     return jsonify({"success": True, "deleted": deleted}), 200
+
+
+# =====================================================================
+# COLLEGE & BRANCH VOCABULARY MODERATION & NORMALIZATION (#1149)
+# =====================================================================
+
+@admin_bp.route("/admin/vocabulary", methods=["GET"])
+def admin_vocabulary_moderation_view():
+    """Admin portal for reviewing 'Other' college/branch submissions and migrating free-text values (#1149)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.vocabulary_service import (
+        list_vocabulary_submissions,
+        load_branch_vocabulary,
+        load_college_vocabulary,
+        normalize_existing_profiles,
+    )
+
+    status_filter = (request.args.get("status") or "pending").strip().lower()
+    kind_filter = (request.args.get("kind") or "all").strip().lower()
+    submissions = list_vocabulary_submissions(
+        status=status_filter,
+        kind=kind_filter if kind_filter in ("college", "branch") else None,
+    )
+    dry_run_report = normalize_existing_profiles(dry_run=True)
+
+    return render_template(
+        "admin_vocabulary_moderation.html",
+        submissions=submissions,
+        status_filter=status_filter,
+        kind_filter=kind_filter,
+        dry_run_report=dry_run_report,
+        branches=load_branch_vocabulary(),
+        colleges=load_college_vocabulary(),
+    )
+
+
+@admin_bp.route("/api/admin/vocabulary/submissions", methods=["GET"])
+def api_admin_vocabulary_submissions():
+    """Lists submitted custom 'Other' college/branch moderation items (#1149)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.vocabulary_service import list_vocabulary_submissions
+
+    status_filter = (request.args.get("status") or "pending").strip().lower()
+    kind_filter = (request.args.get("kind") or "").strip().lower() or None
+    submissions = list_vocabulary_submissions(status=status_filter, kind=kind_filter)
+    return jsonify({"success": True, "submissions": submissions}), 200
+
+
+@admin_bp.route("/api/admin/vocabulary/submissions/<submission_id>/moderate", methods=["POST"])
+@admin_bp.route("/admin/vocabulary/submissions/<submission_id>/moderate", methods=["POST"])
+def api_admin_moderate_vocabulary_submission(submission_id: str):
+    """Approves, merges into a canonical name, or rejects a custom 'Other' submission (#1149)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.vocabulary_service import moderate_vocabulary_submission
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+    action = (payload.get("action") or "").strip().lower()
+    mapped_canonical = (payload.get("mapped_canonical") or "").strip() or None
+    admin_id = flask_session.get("user_id") or "admin"
+
+    try:
+        result = moderate_vocabulary_submission(
+            submission_id=submission_id,
+            action=action,
+            mapped_canonical=mapped_canonical,
+            reviewed_by=str(admin_id),
+        )
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify({"success": True, **result}), 200
+
+    flash(f"Submission {result['status']} ({result.get('mapped_canonical') or result['raw_value']}).", "success")
+    return redirect(url_for("admin.admin_vocabulary_moderation_view"))
+
+
+@admin_bp.route("/api/admin/vocabulary/normalize", methods=["POST"])
+@admin_bp.route("/admin/vocabulary/normalize", methods=["POST"])
+def api_admin_normalize_vocabulary():
+    """Previews (`dry_run=true`) or applies (`dry_run=false`) profile vocabulary normalization (#1149)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.vocabulary_service import normalize_existing_profiles
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+    raw_dry = payload.get("dry_run", True)
+    dry_run = raw_dry.strip().lower() in ("true", "1", "yes", "on") if isinstance(raw_dry, str) else bool(raw_dry)
+
+    report = normalize_existing_profiles(dry_run=dry_run)
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify({"success": True, **report}), 200
+
+    flash(
+        f"Vocabulary normalization {'preview' if dry_run else 'applied'}: "
+        f"{report['updates_planned']} planned, {report['updates_applied']} applied.",
+        "success",
+    )
+    return redirect(url_for("admin.admin_vocabulary_moderation_view"))
