@@ -444,4 +444,31 @@ jobs:
           path: docs/api/
           retention-days: 14
 
+  migration-upgrade-tests:
+    name: Database Migration Upgrade Snapshot Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Runtime & Testing Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Execute Legacy Schema Migration Upgrade Tests
+        env:
+          FLASK_SECRET_KEY: ci-migration-upgrade-test-key-32b
+          APP_ENV: development
+          TESTING: 'true'
+        run: |
+          pytest tests/test_migration_upgrade_snapshots.py -v --no-cov
+
 
