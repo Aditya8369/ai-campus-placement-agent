@@ -42,7 +42,6 @@ GENERIC_FALLBACK_SKILLS = frozenset({
 })
 
 class CoordinatorAgent:
-    class CoordinatorAgent:
     """
     Orchestrates the single-call multi-agent placement analysis pipeline with
     context-bound structured logging and zero resume-text logging.

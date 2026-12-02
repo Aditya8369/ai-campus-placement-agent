@@ -9,6 +9,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Getting Started](#getting-started)
 - [Development Setup](#development-setup)
 - [Contributing Guidelines](#contributing-guidelines)
+- [Docstring Style & API Documentation](#docstring-style--api-documentation)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Reporting Issues](#reporting-issues)
@@ -195,9 +196,45 @@ For NSoC Project Kernel consideration, the project maintainer is responsible for
 
 - **Python**: Follow PEP 8 style guide
 - **HTML/CSS/JS**: Follow modern best practices
-- **Comments**: Add docstrings to functions and classes
+- **Comments**: Follow the [Docstring Style & API Documentation](#docstring-style--api-documentation) guidelines for modules, classes, and functions
 - **Variable naming**: Use descriptive, meaningful names
 - **Error handling**: Include proper error handling and logging
+
+### Docstring Style & API Documentation
+
+We use **Google-style Python docstrings** rendered with **pdoc** and checked by **interrogate** in CI (#1147).
+
+#### Required Style Conventions
+- **Modules**: Begin every package module with a concise top-level docstring summarizing its responsibility.
+- **Classes & Functions**: Write an imperative one-line summary ending in a period, followed (for non-trivial APIs) by a blank line and `Args:`, `Returns:`, and `Raises:` sections in Google docstring format:
+  ```python
+  def convert_grade(value: float, from_scale: str = "cgpa_10", multiplier: float = 9.5) -> dict:
+      """Convert an academic score across 10-point CGPA, percentage, and 4.0 GPA scales.
+
+      Args:
+          value: Input numeric score in the selected scale.
+          from_scale: Source scale identifier (``cgpa_10``, ``percentage``, or ``gpa_4``).
+          multiplier: University-specific CGPA-to-percentage factor (default ``9.5``).
+
+      Returns:
+          Dictionary containing converted values and formula explanation strings.
+
+      Raises:
+          GradeConversionError: If the score, scale, or multiplier is outside valid bounds.
+      """
+  ```
+- **Threshold Policy**: `[tool.interrogate].fail-under` in `pyproject.toml` acts as a one-way coverage ratchet — it may only increase as docstring coverage improves and must never be lowered to make CI pass.
+
+#### Running Docstring Checks & Building Docs Locally
+```bash
+pip install pdoc interrogate
+
+# Check docstring coverage against [tool.interrogate] in pyproject.toml
+interrogate agents blueprints db routes utils --config pyproject.toml
+
+# Generate static HTML API/module docs under docs/api/
+pdoc --docformat google -o docs/api agents blueprints db routes utils
+```
 
 ### Code Formatting, Linting & Pre-Commit Hooks
 
