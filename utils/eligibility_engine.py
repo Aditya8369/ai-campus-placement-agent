@@ -113,13 +113,26 @@ def validate_student_academics(raw_input: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(raw_input, dict):
         raise EligibilityValidationError("Invalid academic profile payload.")
 
-    try:
-        cgpa = float(raw_input.get("cgpa"))
-    except (TypeError, ValueError) as exc:
-        raise EligibilityValidationError("Current CGPA must be a valid number between 0.0 and 10.0.") from exc
+    grade_scale = raw_input.get("grade_scale")
+    cgpa_multiplier = raw_input.get("cgpa_multiplier", raw_input.get("multiplier"))
+    raw_grade = raw_input.get("grade_value") if raw_input.get("grade_value") is not None else raw_input.get("cgpa")
 
-    if not (0.0 <= cgpa <= 10.0):
-        raise EligibilityValidationError("Current CGPA must be between 0.0 and 10.0.")
+    if grade_scale and str(grade_scale).strip().lower() not in ("cgpa", "cgpa_10", "10", "10-point"):
+        from utils.grade_converter_service import GradeConversionError, convert_grade
+
+        try:
+            conv = convert_grade(raw_grade, from_scale=str(grade_scale), multiplier=cgpa_multiplier)
+            cgpa = float(conv["converted"]["cgpa_10"])
+        except GradeConversionError as exc:
+            raise EligibilityValidationError(str(exc)) from exc
+    else:
+        try:
+            cgpa = float(raw_grade)
+        except (TypeError, ValueError) as exc:
+            raise EligibilityValidationError("Current CGPA must be a valid number between 0.0 and 10.0.") from exc
+
+        if not (0.0 <= cgpa <= 10.0):
+            raise EligibilityValidationError("Current CGPA must be between 0.0 and 10.0.")
 
     try:
         tenth_pct = float(raw_input.get("tenth_pct"))

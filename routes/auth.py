@@ -1004,6 +1004,9 @@ def profile_view():
                 submit_vocabulary_moderation("branch", dept_candidate, submitted_by=student_id)
         grad_year_raw = request.form.get("grad_year", "").strip()
         cgpa_raw = request.form.get("cgpa", "").strip()
+        grade_value_raw = request.form.get("grade_value", "").strip()
+        grade_scale_raw = request.form.get("grade_scale", "cgpa_10").strip()
+        cgpa_multiplier_raw = request.form.get("cgpa_multiplier", "").strip()
         backlogs_raw = request.form.get("backlogs", "").strip()
         target_role = request.form.get("target_role", "").strip()
         target_company = request.form.get("target_company", "").strip()
@@ -1021,14 +1024,35 @@ def profile_view():
         except ValueError:
             grad_year = None
 
+        from utils.grade_converter_service import (
+            DEFAULT_CGPA_MULTIPLIER,
+            GradeConversionError,
+            convert_grade,
+            normalize_scale_key,
+            validate_multiplier,
+        )
+
+        grade_value = None
+        grade_scale = "cgpa_10"
+        cgpa_multiplier = DEFAULT_CGPA_MULTIPLIER
+        cgpa = None
+
         try:
-            cgpa = float(cgpa_raw) if cgpa_raw else None
-            if cgpa is not None:
-                if cgpa < 0.0 or cgpa > 10.0:
-                    flash("CGPA must be between 0.0 and 10.0.", "error")
-                    return redirect("/profile")
-        except ValueError:
-            cgpa = None
+            grade_scale = normalize_scale_key(grade_scale_raw)
+            cgpa_multiplier = validate_multiplier(cgpa_multiplier_raw or DEFAULT_CGPA_MULTIPLIER)
+        except GradeConversionError as g_err:
+            flash(str(g_err), "error")
+            return redirect("/profile")
+
+        score_str = grade_value_raw if grade_value_raw else cgpa_raw
+        if score_str:
+            try:
+                conv = convert_grade(score_str, from_scale=grade_scale, multiplier=cgpa_multiplier)
+                grade_value = conv["input_value"]
+                cgpa = conv["converted"]["cgpa_10"]
+            except GradeConversionError as g_err:
+                flash(str(g_err), "error")
+                return redirect("/profile")
 
         try:
             backlogs = int(backlogs_raw) if backlogs_raw else 0
@@ -1055,6 +1079,9 @@ def profile_view():
             linkedin_url=linkedin_url,
             github_url=github_url,
             college=college,
+            grade_value=grade_value,
+            grade_scale=grade_scale,
+            cgpa_multiplier=cgpa_multiplier,
         )
         flash("Profile information updated successfully!", "success")
         return redirect("/profile")
@@ -1093,11 +1120,13 @@ def profile_view():
         for s in completion_info["profile"].get("skills", [])
     ]
 
-    from utils.vocabulary_service import load_branch_vocabulary, load_college_vocabulary
+    from utils.grade_converter_service import (
+        DEFAULT_CGPA_MULTIPLIER,
+        SUPPORTED_SCALES,
+        format_profile_grade_summary,
+    )
 
-    branch_vocabulary = load_branch_vocabulary()
-    college_vocabulary = load_college_vocabulary()
-    suggested_colleges = [c["canonical"] for c in college_vocabulary if c.get("canonical")]
+    grade_conversion = format_profile_grade_summary(completion_info["profile"])
 
     return render_template(
         "profile.html",
@@ -1110,9 +1139,9 @@ def profile_view():
         sessions=sessions,
         current_session_id=current_session_id,
         helped_students_count=helped_students_count,
-        branch_vocabulary=branch_vocabulary,
-        college_vocabulary=college_vocabulary,
-        suggested_colleges=suggested_colleges,
+        grade_conversion=grade_conversion,
+        grade_scales=SUPPORTED_SCALES,
+        default_cgpa_multiplier=DEFAULT_CGPA_MULTIPLIER,
     )
 
 

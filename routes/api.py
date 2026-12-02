@@ -397,33 +397,32 @@ def api_walkthrough_reset():
     }), 200
 
 
-@api_bp.route("/api/changelog", methods=["GET"])
-def api_changelog():
-    """Returns newest-first 'What's new' changelog entries and per-user unseen badge state (#1150)."""
-    from utils.changelog_service import get_whats_new_state
+@api_bp.route("/api/grade-converter/convert", methods=["GET", "POST"])
+def api_grade_converter():
+    """Converts between 10-point CGPA, percentage, and 4.0 GPA with transparent formulas (#1148)."""
+    from utils.grade_converter_service import (
+        DEFAULT_CGPA_MULTIPLIER,
+        GradeConversionError,
+        convert_grade,
+    )
 
-    user_id = flask_session.get("user_id")
-    state = get_whats_new_state(user_id=user_id, session=flask_session)
-    return jsonify({"success": True, **state}), 200
+    if request.method == "GET":
+        raw_value = request.args.get("value")
+        from_scale = request.args.get("from_scale", "cgpa_10")
+        multiplier = request.args.get("multiplier", DEFAULT_CGPA_MULTIPLIER)
+    else:
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+        raw_value = payload.get("value")
+        from_scale = payload.get("from_scale", "cgpa_10")
+        multiplier = payload.get("multiplier", DEFAULT_CGPA_MULTIPLIER)
 
-
-@api_bp.route("/api/changelog/seen", methods=["POST"])
-@api_bp.route("/api/changelog/mark-seen", methods=["POST"])
-def api_changelog_mark_seen():
-    """Marks the latest (or specified) changelog entry as seen for the current user/session (#1150)."""
-    from utils.changelog_service import mark_changelog_seen
-
-    payload = request.get_json(silent=True) or request.form or {}
-    entry_id = payload.get("entry_id") if isinstance(payload, dict) else None
-    user_id = flask_session.get("user_id")
-    saved_id = mark_changelog_seen(entry_id=entry_id, user_id=user_id, session=flask_session)
-    flask_session.modified = True
-    return jsonify({
-        "success": True,
-        "last_seen_entry_id": saved_id,
-        "unseen_count": 0,
-        "has_unseen": False,
-    }), 200
+    try:
+        result = convert_grade(raw_value, from_scale=from_scale, multiplier=multiplier)
+        return jsonify({"success": True, **result}), 200
+    except GradeConversionError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @api_bp.route("/api/openapi.json", methods=["GET"])

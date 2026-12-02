@@ -1,0 +1,90 @@
+<!-- Reusable CGPA / Percentage / 4.0 GPA Converter Widget (#1148) -->
+<div class="card border shadow-none bg-light rounded-3 grade-converter-widget"
+     id="{{ widget_id|default('gradeConverterWidget') }}"
+     data-target-score-id="{{ target_score_id|default('') }}"
+     data-target-scale-id="{{ target_scale_id|default('') }}"
+     data-target-mult-id="{{ target_mult_id|default('') }}"
+     data-apply-mode="{{ apply_mode|default('converted_cgpa') }}">
+  <div class="card-body p-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <h6 class="fw-bold text-dark mb-0">
+        <i class="fa-solid fa-calculator text-primary me-1" aria-hidden="true"></i>
+        CGPA, Percentage &amp; 4.0 GPA Converter
+      </h6>
+      <span class="badge bg-info-subtle text-dark border rounded-pill small">
+        Multiplier: University-specific (Default 9.5)
+      </span>
+    </div>
+
+    <div class="row g-2 align-items-end mb-2">
+      <div class="col-md-4">
+        <label for="{{ widget_id|default('gradeConverterWidget') }}Scale" class="form-label small fw-semibold mb-1">Input Scale</label>
+        <select id="{{ widget_id|default('gradeConverterWidget') }}Scale" class="form-select form-select-sm" data-role="converter-scale">
+          <option value="cgpa_10" {% if initial_scale|default('cgpa_10') == 'cgpa_10' %}selected{% endif %}>10-point CGPA (0–10)</option>
+          <option value="percentage" {% if initial_scale == 'percentage' %}selected{% endif %}>Percentage (0–100%)</option>
+          <option value="gpa_4" {% if initial_scale == 'gpa_4' %}selected{% endif %}>4.0 GPA (0–4.0)</option>
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="{{ widget_id|default('gradeConverterWidget') }}Value" class="form-label small fw-semibold mb-1">Your Score</label>
+        <input type="number"
+               step="0.01"
+               min="0"
+               max="100"
+               id="{{ widget_id|default('gradeConverterWidget') }}Value"
+               class="form-control form-control-sm"
+               data-role="converter-value"
+               value="{{ initial_value if initial_value is defined and initial_value is not none else '8.50' }}"
+               placeholder="e.g. 8.50">
+      </div>
+      <div class="col-md-4">
+        <label for="{{ widget_id|default('gradeConverterWidget') }}Multiplier" class="form-label small fw-semibold mb-1">
+          CGPA → % Multiplier <span class="text-muted">(University-specific)</span>
+        </label>
+        <input type="number"
+               step="0.1"
+               min="1"
+               max="20"
+               id="{{ widget_id|default('gradeConverterWidget') }}Multiplier"
+               class="form-control form-control-sm"
+               data-role="converter-multiplier"
+               value="{{ initial_multiplier if initial_multiplier is defined and initial_multiplier is not none else 9.5 }}">
+      </div>
+    </div>
+
+    <div class="alert alert-danger py-1 px-2 small mb-2 d-none" role="alert" data-role="converter-error"></div>
+
+    <div class="row g-2 mb-2 text-center">
+      <div class="col-4">
+        <div class="bg-white border rounded-2 p-2">
+          <div class="text-muted" style="font-size: 0.72rem;">10-point CGPA</div>
+          <div class="fw-bold text-dark small" data-role="out-cgpa10">—</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="bg-white border rounded-2 p-2">
+          <div class="text-muted" style="font-size: 0.72rem;">Percentage</div>
+          <div class="fw-bold text-dark small" data-role="out-percentage">—</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="bg-white border rounded-2 p-2">
+          <div class="text-muted" style="font-size: 0.72rem;">4.0 GPA</div>
+          <div class="fw-bold text-dark small" data-role="out-gpa4">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="small text-secondary">
+        <strong>Formula:</strong>
+        <span data-role="converter-formula" class="font-monospace" style="font-size: 0.76rem;"></span>
+      </div>
+      {% if target_score_id is defined and target_score_id %}
+      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" data-role="converter-apply">
+        {{ apply_label|default('Apply to Form') }}
+      </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
