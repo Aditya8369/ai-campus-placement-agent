@@ -449,6 +449,72 @@ def create_app(config_override=None) -> Flask:
             login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
             return redirect(login_url)
 
+    @app.before_request
+    def enforce_alumni_read_only():
+        """Block mutating requests from graduated alumni accounts marked read-only (#1139)."""
+        if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+            return None
+        endpoint_name = (request.endpoint or "").split(".")[-1]
+        if endpoint_name in ("logout", "api_session_logout", "api_session_keep_alive", "login"):
+            return None
+        if endpoint_name.startswith(("admin_", "api_admin_")):
+            return None
+
+        active_user_id = flask_session.get("user_id")
+        if not active_user_id:
+            return None
+
+        from utils.season_rollover_service import is_user_read_only
+
+        if is_user_read_only(active_user_id, db_path=current_app.config.get("DATABASE_PATH")):
+            msg = "This alumni account is read-only following batch rollover. Historical records remain viewable and exportable."
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({"status": "error", "error": "alumni_read_only", "message": msg}), 403
+            flash(msg, "warning")
+            return make_response(msg, 403)
+        return None
+
+    @app.before_request
+    def enforce_alumni_read_only():
+        """Blocks mutating actions for graduated alumni accounts marked read-only (#1139)."""
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        endpoint_name = (request.endpoint or "").split(".")[-1]
+        if endpoint_name in ("logout", "api_session_logout", "api_session_keep_alive", "login"):
+            return None
+        if endpoint_name.startswith(("admin_", "api_admin_")):
+            return None
+        uid = flask_session.get("user_id")
+        if not uid or uid in ("default_student", "demo_visitor"):
+            return None
+        from utils.season_rollover_service import is_user_read_only
+
+        db_path = current_app.config.get("DATABASE_PATH")
+        if not is_user_read_only(uid, db_path=db_path):
+            return None
+
+        msg = "Graduated alumni accounts are read-only. You can still view and export historical records."
+        is_json_request = (
+            request.path.startswith("/api/")
+            or request.is_json
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        )
+        if is_json_request:
+            return jsonify({
+                "status": "error",
+                "error": "alumni_read_only",
+                "message": msg,
+            }), 403
+        flash(msg, "warning")
+        return redirect(request.referrer or "/")
+
 
     @app.context_processor
     def inject_i18n():

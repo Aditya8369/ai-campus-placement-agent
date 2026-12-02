@@ -16,7 +16,7 @@ import logging
 import uuid
 from typing import Any, Dict, List, Optional
 
-from db.connection import get_connection, transaction
+from db.connection import get_connection, get_table_columns, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +123,7 @@ def get_job_applications(
     experience_level_filter: Optional[str] = None,
     sort_by: str = "recent",
     db_path: Optional[str] = None,
+    include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
     """Retrieves all job application records for a student with optional filters."""
     try:
@@ -130,6 +131,8 @@ def get_job_applications(
             cursor = conn.cursor()
             conditions = ["student_id = ?"]
             params: List[Any] = [student_id.strip() if student_id else "default_student"]
+            if not include_archived and "archived_at" in set(get_table_columns(cursor, "job_applications")):
+                conditions.append("archived_at IS NULL")
 
             if status_filter and status_filter.strip() and status_filter.strip().lower() not in ("all", "any"):
                 conditions.append("LOWER(status) = LOWER(?)")
@@ -536,6 +539,7 @@ def get_calendar_events(
     month: Optional[str] = None,
     event_type: Optional[str] = None,
     db_path: Optional[str] = None,
+    include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
     """Retrieves all calendar preparation events for a student."""
     try:
@@ -544,6 +548,10 @@ def get_calendar_events(
             effective_student_id = (student_id or "default_student").strip()
             conditions = ["student_id = ?"]
             params: List[Any] = [effective_student_id]
+            if not include_archived and "archived_at" in set(
+                get_table_columns(cursor, "preparation_calendar_events")
+            ):
+                conditions.append("archived_at IS NULL")
 
             if month and len(month.strip()) == 7:
                 conditions.append("event_date LIKE ?")
