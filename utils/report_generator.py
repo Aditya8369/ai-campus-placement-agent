@@ -22,6 +22,7 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.analysis_export_service import normalize_report_customization
+from utils.pdf_accessibility import AccessibleDocTemplate
 
 logger = logging.getLogger(__name__)
 
@@ -113,8 +114,12 @@ def generate_fallback_pdf_report(
     """
     try:
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-        doc = SimpleDocTemplate(
+        doc = AccessibleDocTemplate(
             output_path,
+            title=f"{report_type} - Recovery Notice",
+            author="AI Campus Placement Agent",
+            subject="Placement Report Recovery Notice",
+            lang="en-US",
             pagesize=letter,
             rightMargin=54,
             leftMargin=54,
@@ -240,8 +245,13 @@ def generate_pdf_report(
         t = lambda key: output_text(key, locale)
         logger.info("Generating PDF report at: %s", output_path)
 
-        doc = SimpleDocTemplate(
+        company_label = str(analysis_data.get("company_name") or "Target Company").strip()
+        doc = AccessibleDocTemplate(
             output_path,
+            title=f"{t('report_title')} - {company_label}",
+            author="AI Campus Placement Agent",
+            subject="Placement Readiness Analysis & Preparation Roadmap",
+            lang=locale,
             pagesize=letter,
             rightMargin=54,
             leftMargin=54,
@@ -625,8 +635,13 @@ def generate_certificate_pdf(analysis_data: dict, output_path: str) -> str:
     try:
         logger.info("Generating Placement Readiness Certificate PDF at: %s", output_path)
 
-        doc = SimpleDocTemplate(
+        cert_company = str(analysis_data.get("company_name") or "Target Company").strip()
+        doc = AccessibleDocTemplate(
             output_path,
+            title=f"Placement Readiness Certificate - {cert_company}",
+            author="AI Campus Placement Agent",
+            subject="Verified Placement Readiness Certificate",
+            lang="en-US",
             pagesize=letter,
             rightMargin=40,
             leftMargin=40,
@@ -799,8 +814,13 @@ def generate_skills_gap_pdf(
         t = lambda key: output_text(key, locale)
         logger.info("Generating standalone Skills Gap PDF report at: %s", output_path)
 
-        doc = SimpleDocTemplate(
+        gap_company = str(analysis_data.get("company_name") or "Target Company").strip()
+        doc = AccessibleDocTemplate(
             output_path,
+            title=f"{t('skill_gap')} - {gap_company}",
+            author="AI Campus Placement Agent",
+            subject="Skills Gap & Upskilling Study Plan",
+            lang=locale,
             pagesize=letter,
             rightMargin=45,
             leftMargin=45,
@@ -998,8 +1018,12 @@ def generate_interview_transcript_pdf(
         logger.info("Generating Mock Interview Transcript PDF at: %s", output_path)
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
-        doc = SimpleDocTemplate(
+        doc = AccessibleDocTemplate(
             output_path,
+            title=f"Mock Interview Transcript - {company_name}",
+            author="AI Campus Placement Agent",
+            subject="Mock Interview Performance & Evaluation Transcript",
+            lang="en-US",
             pagesize=letter,
             rightMargin=45,
             leftMargin=45,
@@ -1745,8 +1769,12 @@ def generate_student_preparation_summary_pdf(
         t = lambda key: output_text(key, locale)
         logger.info("Generating Student Preparation Summary PDF at: %s", output_path)
 
-        doc = SimpleDocTemplate(
+        doc = AccessibleDocTemplate(
             output_path,
+            title="Student Placement Preparation Summary",
+            author="AI Campus Placement Agent",
+            subject="Placement Preparation & Readiness Summary",
+            lang=locale,
             pagesize=letter,
             rightMargin=54,
             leftMargin=54,
@@ -2027,8 +2055,12 @@ def generate_company_cheat_sheet_pdf(
                 return clean_str
             return clean_str[: max_chars - 3].rstrip() + "..."
 
-        doc = SimpleDocTemplate(
+        doc = AccessibleDocTemplate(
             output_path,
+            title=f"{company_name} Interview Revision Cheat Sheet",
+            author="AI Campus Placement Agent",
+            subject="Company Interview Revision Cheat Sheet",
+            lang="en-US",
             pagesize=letter,
             leftMargin=36,
             rightMargin=36,
