@@ -221,6 +221,40 @@
     </div>
     {% endif %}
 
+    <!-- Job Description Truncation Notice Banner (#1244) -->
+    {% set jd_trunc = jd_truncation if (jd_truncation is defined and jd_truncation) else (result.jd_truncation if (result is mapping and result.jd_truncation is mapping) else none) %}
+    {% if jd_trunc and jd_trunc.was_truncated %}
+    <div
+      class="alert alert-warning border-0 rounded-4 shadow-sm mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3 p-3"
+      role="status" aria-live="polite" id="jdTruncationNoticeBanner"
+      style="background: linear-gradient(135deg, rgba(254, 243, 199, 0.95) 0%, rgba(255, 251, 235, 0.98) 100%); border-left: 5px solid #d97706 !important;">
+      <div class="d-flex align-items-center gap-3">
+        <div class="rounded-circle d-flex align-items-center justify-content-center bg-warning text-dark p-2"
+          style="width: 44px; height: 44px;">
+          <i class="fa-solid fa-scissors fs-5 text-dark"></i>
+        </div>
+        <div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="badge bg-warning text-dark rounded-pill px-2 py-1 small fw-bold">Job Description Truncated</span>
+            <strong class="text-dark">Long Job Description Trimmed Before Analysis</strong>
+          </div>
+          <p class="text-muted small mb-0 mt-1" id="jdTruncationNoticeText">
+            Your pasted job description was <strong>{{ jd_trunc.original_length }}</strong> characters, exceeding the <strong>{{ jd_trunc.limit }}</strong>-character limit.
+            <strong>{{ jd_trunc.ignored_chars }}</strong> characters were ignored
+            ({% if jd_trunc.strategy == 'head_tail' %}kept first &amp; last sections{% else %}kept leading section{% endif %}),
+            so match scores and skill gaps reflect the analysed {{ jd_trunc.final_length }} characters only.
+          </p>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('index') }}#analysisForm"
+          class="btn btn-outline-dark btn-sm rounded-pill px-3 py-2 fw-semibold">
+          <i class="fa-solid fa-pen-to-square me-1"></i> Re-run with Edited JD
+        </a>
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Prompt Injection / Security Warning Banner (#762) -->
     {% if result.security_warning or result.warning or (result.security_audit and
     result.security_audit.prompt_injection_detected) %}
