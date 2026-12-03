@@ -2049,6 +2049,23 @@ def dashboard(analysis_id: str) -> str:
             "accessible_summary": "Skill category breakdown unavailable.",
         }
 
+    # Prepare Job-Specific Resume Tailoring Checklist (#1225)
+    try:
+        from utils.tailoring_checklist_service import build_tailoring_checklist_for_analysis
+        tailoring_checklist = build_tailoring_checklist_for_analysis(analysis_record)
+    except Exception as tc_err:
+        logger.warning(f"Error building tailoring checklist for dashboard: {tc_err}")
+        tailoring_checklist = {
+            "has_checklist": False,
+            "total_items": 0,
+            "completed_count": 0,
+            "completion_percentage": 0,
+            "matched_keywords": [],
+            "missing_keywords": [],
+            "items": [],
+            "resume_text": "",
+        }
+
     return render_template(
         "dashboard.html",
         verified_skill_lookup=verified_skill_lookup,
@@ -2104,7 +2121,9 @@ def dashboard(analysis_id: str) -> str:
         resume_evidence=resume_evidence,
         resume_evidence_json=json.dumps(resume_evidence),
         skill_radar=skill_radar,
-        skill_radar_json=json.dumps(skill_radar)
+        skill_radar_json=json.dumps(skill_radar),
+        tailoring_checklist=tailoring_checklist,
+        tailoring_checklist_json=json.dumps(tailoring_checklist)
     )
 
     return jsonify({
@@ -2112,6 +2131,184 @@ def dashboard(analysis_id: str) -> str:
         "success": True,
         "analysis_id": analysis_id,
         "resume_links": links_data
+    }), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/tailoring-checklist", methods=["GET"])
+def api_get_tailoring_checklist(analysis_id: str):
+    """Return deterministic job-specific resume tailoring checklist with persisted ticks (#1225)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+
+    from utils.tailoring_checklist_service import build_tailoring_checklist_for_analysis
+    checklist = build_tailoring_checklist_for_analysis(analysis_record)
+    return jsonify({"success": True, "analysis_id": analysis_id, "checklist": checklist}), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/tailoring-checklist/toggle", methods=["POST"])
+def api_toggle_tailoring_checklist_item(analysis_id: str):
+    """Persist ticked/unticked checklist item state for a specific analysis (#1225)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+
+    data = request.get_json(silent=True) or request.form or {}
+    item_id = str(data.get("item_id") or "").strip()
+    if not item_id:
+        return jsonify({"success": False, "error": "item_id is required."}), 400
+
+    raw_completed = data.get("completed", True)
+    if isinstance(raw_completed, str):
+        completed = raw_completed.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        completed = bool(raw_completed)
+
+    student_id = (
+        flask_session.get("user_id")
+        or analysis_record.get("student_id")
+        or "default_student"
+    )
+    from utils.tailoring_checklist_service import (
+        build_tailoring_checklist_for_analysis,
+        set_checklist_item_status,
+    )
+
+    state = set_checklist_item_status(
+        analysis_id=analysis_id,
+        item_id=item_id,
+        completed=completed,
+        student_id=str(student_id),
+    )
+    checklist = build_tailoring_checklist_for_analysis(analysis_record)
+    return jsonify({
+        "success": True,
+        "item": state,
+        "completed_count": checklist["completed_count"],
+        "total_items": checklist["total_items"],
+        "completion_percentage": checklist["completion_percentage"],
+    }), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/tailoring-checklist/wording", methods=["POST"])
+def api_tailoring_checklist_wording(analysis_id: str):
+    """Return optional AI/template wording suggestion for one checklist edit (#1225)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+
+    data = request.get_json(silent=True) or {}
+    action_type = str(data.get("action_type") or "add_keyword").strip()
+    title = str(data.get("title") or "").strip()
+    target_section = str(data.get("target_section") or "Technical Skills").strip()
+    keywords = data.get("keywords") or []
+    if not isinstance(keywords, list):
+        keywords = [str(keywords)]
+
+    from utils.tailoring_checklist_service import generate_optional_wording_suggestion
+    result = generate_optional_wording_suggestion(
+        action_type=action_type,
+        title=title,
+        target_section=target_section,
+        keywords=keywords,
+        job_description=str(analysis_record.get("job_description") or ""),
+        company_name=str(analysis_record.get("company_name") or "this role"),
+    )
+    return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/tailoring-checklist/rematch", methods=["POST"])
+def api_rematch_with_tailored_resume(analysis_id: str):
+    """
+    Re-run job match using updated resume text after applying tailoring edits,
+    saving the updated analysis and returning exact match/ATS score changes (#1225).
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+
+    data = request.get_json(silent=True) or request.form or {}
+    resume_text = str(data.get("resume_text") or "").strip()
+    if not resume_text:
+        return jsonify({"success": False, "error": "Updated resume text is required to re-run the match."}), 400
+
+    job_description = str(data.get("job_description") or analysis_record.get("job_description") or "").strip()
+    company_name = str(analysis_record.get("company_name") or "General").strip()
+    resume_filename = str(analysis_record.get("resume_filename") or "resume.pdf").strip()
+    student_id = flask_session.get("user_id") or analysis_record.get("student_id") or "default_student"
+
+    prev_results = analysis_record.get("results") if isinstance(analysis_record.get("results"), dict) else {}
+    prev_job_match = prev_results.get("job_match") if isinstance(prev_results.get("job_match"), dict) else {}
+    prev_resume_analysis = prev_results.get("resume_analysis") if isinstance(prev_results.get("resume_analysis"), dict) else {}
+    previous_match_percentage = int(prev_job_match.get("match_percentage") or 0)
+    previous_ats_score = int(prev_resume_analysis.get("ats_score") or 0)
+    prev_matched_lower = {
+        str(s).strip().lower() for s in (prev_job_match.get("matched_skills") or []) if str(s).strip()
+    }
+
+    is_basic = False
+    try:
+        analysis_payload = coordinator_agent.analyze(
+            resume_text=resume_text,
+            job_description=job_description,
+            company_name=company_name,
+        )
+    except (AIAnalysisError, Exception) as aie:
+        logger.warning(f"AI unavailable during tailoring rematch for {analysis_id}: {scrub_api_key(str(aie))}. Using deterministic fallback.")
+        from utils.basic_analysis_fallback import generate_basic_fallback_analysis
+        analysis_payload = generate_basic_fallback_analysis(
+            resume_text=resume_text,
+            job_description=job_description,
+            company_name=company_name,
+            error_reason=scrub_api_key(format_ai_error_for_user(aie)),
+        )
+        is_basic = True
+
+    new_job_match = analysis_payload.get("job_match") if isinstance(analysis_payload.get("job_match"), dict) else {}
+    new_resume_analysis = analysis_payload.get("resume_analysis") if isinstance(analysis_payload.get("resume_analysis"), dict) else {}
+    new_match_percentage = int(new_job_match.get("match_percentage") or 0)
+    new_ats_score = int(new_resume_analysis.get("ats_score") or 0)
+    new_matched_skills = [str(s).strip() for s in (new_job_match.get("matched_skills") or []) if str(s).strip()]
+    newly_matched_skills = [s for s in new_matched_skills if s.lower() not in prev_matched_lower]
+
+    new_analysis_id = str(uuid.uuid4())
+    save_analysis(
+        analysis_id=new_analysis_id,
+        resume_filename=resume_filename,
+        company_name=company_name,
+        job_description=job_description,
+        results_dict=analysis_payload,
+        student_id=student_id,
+        resume_text=resume_text,
+    )
+
+    from utils.tailoring_checklist_service import build_resume_tailoring_checklist
+    updated_checklist = build_resume_tailoring_checklist(
+        resume_text=resume_text,
+        job_description=job_description,
+        analysis_results=analysis_payload,
+        analysis_id=new_analysis_id,
+    )
+
+    try:
+        redirect_url = url_for("dashboard", analysis_id=new_analysis_id)
+    except Exception:
+        redirect_url = f"/dashboard/{new_analysis_id}"
+
+    return jsonify({
+        "success": True,
+        "is_basic_analysis": is_basic,
+        "previous_analysis_id": analysis_id,
+        "new_analysis_id": new_analysis_id,
+        "redirect_url": redirect_url,
+        "previous_match_percentage": previous_match_percentage,
+        "new_match_percentage": new_match_percentage,
+        "match_delta": new_match_percentage - previous_match_percentage,
+        "previous_ats_score": previous_ats_score,
+        "new_ats_score": new_ats_score,
+        "ats_delta": new_ats_score - previous_ats_score,
+        "newly_matched_skills": newly_matched_skills,
+        "checklist": updated_checklist,
     }), 200
 
 

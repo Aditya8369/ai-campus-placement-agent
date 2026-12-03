@@ -5193,6 +5193,217 @@
       </div>
     </div>
 
+    {% if tailoring_checklist is defined and tailoring_checklist and tailoring_checklist.has_checklist %}
+    <!-- Job-Specific Resume Tailoring Checklist (#1225) -->
+    <div class="card glass-card p-4 border-0 mb-4" id="tailoringChecklistCard" data-analysis-id="{{ analysis_id }}">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h4 class="fw-bold mb-1">
+            <i class="fa-solid fa-list-check text-primary me-2" aria-hidden="true"></i>Resume Tailoring Checklist
+          </h4>
+          <p class="text-muted small mb-0">
+            Priority-ordered concrete edits for this role. Tick items off as you update your resume, then re-run the job match to see your score change.
+          </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span id="tailoringProgressBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2" aria-live="polite">
+            {{ tailoring_checklist.completed_count }} / {{ tailoring_checklist.total_items }} done ({{ tailoring_checklist.completion_percentage }}%)
+          </span>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-bs-toggle="collapse" data-bs-target="#tailoringRematchCollapse" aria-expanded="false" aria-controls="tailoringRematchCollapse">
+            <i class="fa-solid fa-arrows-rotate me-1" aria-hidden="true"></i>Apply Edits &amp; Re-Run Match
+          </button>
+        </div>
+      </div>
+
+      <div class="progress mb-3" style="height: 8px;" role="progressbar" aria-label="Checklist completion" aria-valuenow="{{ tailoring_checklist.completion_percentage }}" aria-valuemin="0" aria-valuemax="100">
+        <div id="tailoringProgressBar" class="progress-bar bg-success" style="width: {{ tailoring_checklist.completion_percentage }}%;"></div>
+      </div>
+
+      <div class="list-group list-group-flush mb-3" id="tailoringChecklistItems">
+        {% for item in tailoring_checklist['items'] %}
+        <div class="list-group-item px-3 py-3 rounded-3 mb-2 border tailoring-item-row {% if item.completed %}bg-light opacity-75{% endif %}" data-item-id="{{ item.id }}">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div class="form-check flex-grow-1">
+              <input
+                class="form-check-input tailoring-checklist-checkbox mt-1"
+                type="checkbox"
+                id="tailoring-item-{{ item.id }}"
+                data-item-id="{{ item.id }}"
+                {% if item.completed %}checked{% endif %}
+              />
+              <label class="form-check-label d-block {% if item.completed %}text-decoration-line-through text-muted{% endif %}" for="tailoring-item-{{ item.id }}">
+                <span class="badge {% if item.priority == 'high' %}bg-danger-subtle text-danger border border-danger-subtle{% elif item.priority == 'medium' %}bg-warning-subtle text-warning border border-warning-subtle{% else %}bg-secondary-subtle text-secondary border border-secondary-subtle{% endif %} text-uppercase me-2">
+                  #{{ item.priority_rank }} {{ item.priority }}
+                </span>
+                <span class="badge bg-info-subtle text-info border border-info-subtle me-2">{{ item.target_section }}</span>
+                <span class="fw-semibold tailoring-item-title">{{ item.title }}</span>
+              </label>
+              <div class="small text-muted mt-1">{{ item.reason }}</div>
+              <div class="small text-success mt-2 d-none tailoring-wording-output" id="wording-output-{{ item.id }}" aria-live="polite"></div>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary rounded-pill text-nowrap tailoring-wording-btn"
+              data-item-id="{{ item.id }}"
+              data-action-type="{{ item.action_type }}"
+              data-title="{{ item.title }}"
+              data-target-section="{{ item.target_section }}"
+              data-keywords='{{ item.keywords | tojson }}'
+              title="Get optional bullet wording suggestion"
+            >
+              <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Suggest Wording
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="collapse" id="tailoringRematchCollapse">
+        <div class="p-3 rounded-3 border bg-body-tertiary">
+          <label for="tailoringResumeEditor" class="form-label fw-semibold small mb-1">
+            Paste or edit your tailored resume text below, then re-run the match:
+          </label>
+          <textarea id="tailoringResumeEditor" class="form-control font-monospace small mb-2" rows="7">{{ tailoring_checklist.resume_text }}</textarea>
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="small text-muted">Runs job match immediately against the target job description and reports your score delta.</span>
+            <button type="button" id="btnTailoringRematch" class="btn btn-primary btn-sm rounded-pill px-3">
+              <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i>Re-Run Job Match Now
+            </button>
+          </div>
+          <div id="tailoringRematchResult" class="mt-3 d-none" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <script>
+        (function () {
+          const card = document.getElementById("tailoringChecklistCard");
+          if (!card) return;
+          const analysisId = card.getAttribute("data-analysis-id");
+          const progressBadge = document.getElementById("tailoringProgressBadge");
+          const progressBar = document.getElementById("tailoringProgressBar");
+
+          card.querySelectorAll(".tailoring-checklist-checkbox").forEach(function (checkbox) {
+            checkbox.addEventListener("change", async function () {
+              const itemId = this.getAttribute("data-item-id");
+              const completed = this.checked;
+              const row = this.closest(".tailoring-item-row");
+              const label = row ? row.querySelector("label") : null;
+              this.disabled = true;
+              try {
+                const res = await fetch(`/api/analysis/${analysisId}/tailoring-checklist/toggle`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ item_id: itemId, completed: completed })
+                });
+                const data = await res.json();
+                if (data && data.success) {
+                  if (row) row.classList.toggle("bg-light", completed);
+                  if (row) row.classList.toggle("opacity-75", completed);
+                  if (label) {
+                    label.classList.toggle("text-decoration-line-through", completed);
+                    label.classList.toggle("text-muted", completed);
+                  }
+                  if (progressBadge) {
+                    progressBadge.textContent = `${data.completed_count} / ${data.total_items} done (${data.completion_percentage}%)`;
+                  }
+                  if (progressBar) {
+                    progressBar.style.width = `${data.completion_percentage}%`;
+                  }
+                }
+              } catch (err) {
+                console.error("Failed to save tailoring checklist toggle:", err);
+                this.checked = !completed;
+              } finally {
+                this.disabled = false;
+              }
+            });
+          });
+
+          card.querySelectorAll(".tailoring-wording-btn").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+              const itemId = this.getAttribute("data-item-id");
+              const outputEl = document.getElementById("wording-output-" + itemId);
+              let keywords = [];
+              try {
+                keywords = JSON.parse(this.getAttribute("data-keywords") || "[]");
+              } catch (e) {
+                keywords = [];
+              }
+              this.disabled = true;
+              try {
+                const res = await fetch(`/api/analysis/${analysisId}/tailoring-checklist/wording`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action_type: this.getAttribute("data-action-type"),
+                    title: this.getAttribute("data-title"),
+                    target_section: this.getAttribute("data-target-section"),
+                    keywords: keywords
+                  })
+                });
+                const data = await res.json();
+                if (outputEl && data && data.suggestion) {
+                  outputEl.classList.remove("d-none");
+                  outputEl.textContent = (data.source === "ai" ? "AI Wording Suggestion: " : "Suggested Wording: ") + data.suggestion;
+                }
+              } catch (err) {
+                console.error("Wording suggestion failed:", err);
+              } finally {
+                this.disabled = false;
+              }
+            });
+          });
+
+          const rematchBtn = document.getElementById("btnTailoringRematch");
+          const editor = document.getElementById("tailoringResumeEditor");
+          const resultEl = document.getElementById("tailoringRematchResult");
+          if (rematchBtn && editor && resultEl) {
+            rematchBtn.addEventListener("click", async function () {
+              const updatedText = (editor.value || "").trim();
+              if (!updatedText) return;
+              rematchBtn.disabled = true;
+              resultEl.classList.remove("d-none");
+              resultEl.innerHTML = '<div class="alert alert-info mb-0 small">Re-running job match...</div>';
+              try {
+                const res = await fetch(`/api/analysis/${analysisId}/tailoring-checklist/rematch`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ resume_text: updatedText })
+                });
+                const data = await res.json();
+                if (!data || !data.success) {
+                  resultEl.innerHTML = `<div class="alert alert-danger mb-0 small">${(data && data.error) || "Re-match failed."}</div>`;
+                  return;
+                }
+                const matchDeltaSign = data.match_delta >= 0 ? "+" : "";
+                const atsDeltaSign = data.ats_delta >= 0 ? "+" : "";
+                const newSkills = (data.newly_matched_skills || []).length
+                  ? `<div class="mt-1">Newly matched: <strong>${data.newly_matched_skills.join(", ")}</strong></div>`
+                  : "";
+                resultEl.innerHTML = `
+                  <div class="alert alert-success mb-0 small d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                      <strong>Re-Match Complete:</strong>
+                      Job Match <strong>${data.previous_match_percentage}% &rarr; ${data.new_match_percentage}%</strong> (${matchDeltaSign}${data.match_delta}%) &middot;
+                      ATS <strong>${data.previous_ats_score}% &rarr; ${data.new_ats_score}%</strong> (${atsDeltaSign}${data.ats_delta}%)
+                      ${newSkills}
+                    </div>
+                    <a href="${data.redirect_url}" class="btn btn-sm btn-success rounded-pill px-3">Open Updated Dashboard</a>
+                  </div>
+                `;
+              } catch (err) {
+                console.error("Rematch request failed:", err);
+                resultEl.innerHTML = '<div class="alert alert-danger mb-0 small">Network error while re-running match.</div>';
+              } finally {
+                rematchBtn.disabled = false;
+              }
+            });
+          }
+        })();
+      </script>
+    </div>
+    {% endif %}
+
     <!-- Skill Gap Analysis Table -->
     <div class="card glass-card p-4 border-0 mb-4" id="skillGapSection">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
