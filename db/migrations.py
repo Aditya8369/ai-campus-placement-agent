@@ -998,27 +998,19 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_calendar_feed_tokens(cursor: sqlite3.Cursor) -> None:
-    """Create user_calendar_feed_tokens table for personal webcal/ICS subscriptions (#1136)."""
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS user_calendar_feed_tokens (
-            id TEXT PRIMARY KEY,
-            user_id TEXT NOT NULL UNIQUE,
-            token_hash TEXT NOT NULL UNIQUE,
-            feed_token TEXT NOT NULL,
-            is_enabled INTEGER NOT NULL DEFAULT 1,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            rotated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            disabled_at TIMESTAMP,
-            last_accessed_at TIMESTAMP
-        )
-    """)
+def _migration_022_announcement_audience_filters(cursor: sqlite3.Cursor) -> None:
+    """Add optional cohort targeting columns to announcements (#1138)."""
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_cal_feed_token_hash ON user_calendar_feed_tokens(token_hash)"
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='announcements'"
     )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_cal_feed_user ON user_calendar_feed_tokens(user_id)"
-    )
+    if not cursor.fetchone():
+        return
+    cursor.execute("PRAGMA table_info(announcements)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    if "target_grad_years" not in existing_cols:
+        cursor.execute("ALTER TABLE announcements ADD COLUMN target_grad_years TEXT")
+    if "target_branches" not in existing_cols:
+        cursor.execute("ALTER TABLE announcements ADD COLUMN target_branches TEXT")
 
 
 MIGRATIONS: List[Migration] = [
@@ -1043,7 +1035,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_calendar_feed_tokens", "Create user_calendar_feed_tokens table for personal calendar subscriptions", _migration_022_calendar_feed_tokens),
+    Migration("022_announcement_audience_filters", "Add optional graduation year and branch audience filters to announcements", _migration_022_announcement_audience_filters),
 ]
 
 
