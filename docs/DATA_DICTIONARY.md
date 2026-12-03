@@ -6,7 +6,7 @@
 ## Overview
 
 - **Total Tables**: 157
-- **Total Columns**: 1494
+- **Total Columns**: 1500
 - **Personal Data Columns Marked (`PII`)**: 280 across 142 tables
 
 ## Personal Data Retention & Deletion Paths
@@ -136,6 +136,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`saved_internships`](#saved_internships) *(contains personal data)*
 - [`saved_job_descriptions`](#saved_job_descriptions) *(contains personal data)*
 - [`saved_question_explanations`](#saved_question_explanations) *(contains personal data)*
+- [`schedule_conflict_acknowledgements`](#schedule_conflict_acknowledgements) *(contains personal data)*
 - [`schema_migrations`](#schema_migrations)
 - [`section_feedback`](#section_feedback)
 - [`secure_shared_reports`](#secure_shared_reports) *(contains personal data)*
@@ -1471,6 +1472,8 @@ Student job application tracker entries including company, role, status stage, n
 | `job_description_snapshot` | `TEXT` | YES | — |  | No | — | `job_description_snapshot` field stored on `job_applications`. |
 | `tags` | `TEXT` | YES | `''` |  | No | — | `tags` field stored on `job_applications`. |
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `scheduled_at_utc` | `TEXT` | YES | — |  | No | — | `scheduled_at_utc` field stored on `job_applications`. |
+| `duration_minutes` | `INTEGER` | YES | `60` |  | No | — | `duration_minutes` field stored on `job_applications`. |
 | `is_archived` | `INTEGER` | YES | `0` |  | No | — | `is_archived` field stored on `job_applications`. |
 | `cycle_number` | `INTEGER` | YES | `1` |  | No | — | `cycle_number` field stored on `job_applications`. |
 
@@ -1745,6 +1748,10 @@ Stores `preparation_calendar_events` records.
 | `priority` | `TEXT` | NO | `'Medium'` |  | No | — | `priority` field stored on `preparation_calendar_events`. |
 | `completed` | `INTEGER` | NO | `0` |  | No | — | `completed` field stored on `preparation_calendar_events`. |
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `start_at_utc` | `TEXT` | YES | — |  | No | — | `start_at_utc` field stored on `preparation_calendar_events`. |
+| `end_at_utc` | `TEXT` | YES | — |  | No | — | `end_at_utc` field stored on `preparation_calendar_events`. |
+| `duration_minutes` | `INTEGER` | YES | `60` |  | No | — | `duration_minutes` field stored on `preparation_calendar_events`. |
+| `source_timezone` | `TEXT` | YES | `'UTC'` |  | No | — | `source_timezone` field stored on `preparation_calendar_events`. |
 
 ## preparation_goals
 
@@ -2061,6 +2068,19 @@ Stores `saved_question_explanations` records.
 | `is_custom_saved` | `INTEGER` | YES | `0` |  | No | — | `is_custom_saved` field stored on `saved_question_explanations`. |
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## schedule_conflict_acknowledgements
+
+Stores `schedule_conflict_acknowledgements` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `schedule_conflict_acknowledgements`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `conflict_key` | `TEXT` | NO | — |  | No | — | `conflict_key` field stored on `schedule_conflict_acknowledgements`. |
+| `event_a_key` | `TEXT` | NO | `''` |  | No | — | `event_a_key` field stored on `schedule_conflict_acknowledgements`. |
+| `event_b_key` | `TEXT` | NO | `''` |  | No | — | `event_b_key` field stored on `schedule_conflict_acknowledgements`. |
+| `acknowledged_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` |  | No | — | `acknowledged_at` field stored on `schedule_conflict_acknowledgements`. |
 
 ## schema_migrations
 

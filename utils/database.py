@@ -1934,7 +1934,9 @@ def save_job_application(
     resume_filename: Optional[str] = None,
     resume_version: Optional[int] = None,
     job_description_snapshot: Optional[str] = None,
-    deadline_date: Optional[str] = None
+    deadline_date: Optional[str] = None,
+    scheduled_at_utc: Optional[str] = None,
+    duration_minutes: int = 60,
 ) -> None:
     """
     Saves or updates a candidate job application record (#143, #193, #298).
@@ -1946,32 +1948,71 @@ def save_job_application(
         cursor = conn.cursor()
         date_str = application_date or datetime.date.today().isoformat()
         clean_deadline = deadline_date.strip() if deadline_date and isinstance(deadline_date, str) else None
-        cursor.execute("""
-            INSERT OR REPLACE INTO job_applications (
-                id, student_id, company_name, role_title, status, application_date,
-                job_url, job_description, notes, location, job_type, experience_level,
-                resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
-                deadline_date
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            app_id,
-            student_id.strip() if student_id else "default_student",
-            company_name.strip(),
-            role_title.strip(),
-            status.strip(),
-            date_str,
-            (job_url or "").strip(),
-            (job_description or "").strip(),
-            (notes or "").strip(),
-            (location or "Remote").strip(),
-            (job_type or "Full-Time").strip(),
-            (experience_level or "Entry-Level").strip(),
-            (resume_analysis_id or "").strip() or None,
-            (resume_filename or "").strip() or None,
-            resume_version,
-            (job_description_snapshot or "").strip() or None,
-            clean_deadline
-        ))
+        calc_scheduled_utc = scheduled_at_utc
+        if not calc_scheduled_utc and clean_deadline:
+            from utils.schedule_conflict_service import parse_timestamp_to_utc
+            parsed_dl = parse_timestamp_to_utc(clean_deadline, default_tz="UTC")
+            if parsed_dl is not None:
+                calc_scheduled_utc = parsed_dl.isoformat().replace("+00:00", "Z")
+
+        cursor.execute("PRAGMA table_info(job_applications)")
+        app_cols = {row[1] for row in cursor.fetchall()}
+        if {"scheduled_at_utc", "duration_minutes"}.issubset(app_cols):
+            cursor.execute("""
+                INSERT OR REPLACE INTO job_applications (
+                    id, student_id, company_name, role_title, status, application_date,
+                    job_url, job_description, notes, location, job_type, experience_level,
+                    resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
+                    deadline_date, scheduled_at_utc, duration_minutes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                app_id,
+                student_id.strip() if student_id else "default_student",
+                company_name.strip(),
+                role_title.strip(),
+                status.strip(),
+                date_str,
+                (job_url or "").strip(),
+                (job_description or "").strip(),
+                (notes or "").strip(),
+                (location or "Remote").strip(),
+                (job_type or "Full-Time").strip(),
+                (experience_level or "Entry-Level").strip(),
+                (resume_analysis_id or "").strip() or None,
+                (resume_filename or "").strip() or None,
+                resume_version,
+                (job_description_snapshot or "").strip() or None,
+                clean_deadline,
+                calc_scheduled_utc,
+                int(duration_minutes or 60)
+            ))
+        else:
+            cursor.execute("""
+                INSERT OR REPLACE INTO job_applications (
+                    id, student_id, company_name, role_title, status, application_date,
+                    job_url, job_description, notes, location, job_type, experience_level,
+                    resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
+                    deadline_date
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                app_id,
+                student_id.strip() if student_id else "default_student",
+                company_name.strip(),
+                role_title.strip(),
+                status.strip(),
+                date_str,
+                (job_url or "").strip(),
+                (job_description or "").strip(),
+                (notes or "").strip(),
+                (location or "Remote").strip(),
+                (job_type or "Full-Time").strip(),
+                (experience_level or "Entry-Level").strip(),
+                (resume_analysis_id or "").strip() or None,
+                (resume_filename or "").strip() or None,
+                resume_version,
+                (job_description_snapshot or "").strip() or None,
+                clean_deadline
+            ))
         conn.commit()
         logger.info(f"Saved job application {app_id} for student {student_id}")
         _try_award_achievement_badges(student_id.strip() if student_id else "default_student", conn=conn)
@@ -3569,33 +3610,74 @@ def save_calendar_event(
     company_name: Optional[str] = None,
     description: Optional[str] = None,
     priority: str = "Medium",
-    completed: bool = False
+    completed: bool = False,
+    start_at_utc: Optional[str] = None,
+    end_at_utc: Optional[str] = None,
+    duration_minutes: int = 60,
+    source_timezone: str = "UTC",
 ) -> str:
     """
     Creates or updates a candidate placement preparation calendar event (#190).
-    Enforces per-student data isolation.
+    Enforces per-student data isolation and stores normalized UTC window fields (#1221).
     """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
-        cursor.execute("""
-            INSERT OR REPLACE INTO preparation_calendar_events (
-                id, student_id, title, event_type, event_date, event_time,
-                company_name, description, priority, completed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            event_id,
-            effective_student_id,
-            title.strip(),
-            event_type.strip().lower(),
-            event_date.strip(),
-            (event_time or "").strip(),
-            (company_name or "").strip(),
-            (description or "").strip(),
-            priority.strip(),
-            1 if completed else 0
-        ))
+        calc_start_utc = start_at_utc
+        calc_end_utc = end_at_utc
+        if not calc_start_utc and event_time:
+            from utils.schedule_conflict_service import compute_utc_window
+            calc_start_utc, calc_end_utc = compute_utc_window(
+                event_date=event_date,
+                event_time=event_time,
+                duration_minutes=duration_minutes,
+                source_timezone=source_timezone,
+            )
+
+        cursor.execute("PRAGMA table_info(preparation_calendar_events)")
+        cal_cols = {row[1] for row in cursor.fetchall()}
+        if {"start_at_utc", "end_at_utc", "duration_minutes", "source_timezone"}.issubset(cal_cols):
+            cursor.execute("""
+                INSERT OR REPLACE INTO preparation_calendar_events (
+                    id, student_id, title, event_type, event_date, event_time,
+                    company_name, description, priority, completed,
+                    start_at_utc, end_at_utc, duration_minutes, source_timezone
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event_id,
+                effective_student_id,
+                title.strip(),
+                event_type.strip().lower(),
+                event_date.strip(),
+                (event_time or "").strip(),
+                (company_name or "").strip(),
+                (description or "").strip(),
+                priority.strip(),
+                1 if completed else 0,
+                calc_start_utc,
+                calc_end_utc,
+                int(duration_minutes or 60),
+                (source_timezone or "UTC").strip()
+            ))
+        else:
+            cursor.execute("""
+                INSERT OR REPLACE INTO preparation_calendar_events (
+                    id, student_id, title, event_type, event_date, event_time,
+                    company_name, description, priority, completed
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event_id,
+                effective_student_id,
+                title.strip(),
+                event_type.strip().lower(),
+                event_date.strip(),
+                (event_time or "").strip(),
+                (company_name or "").strip(),
+                (description or "").strip(),
+                priority.strip(),
+                1 if completed else 0
+            ))
         conn.commit()
         logger.info(f"Saved calendar event {event_id} for student {effective_student_id}")
         return event_id
