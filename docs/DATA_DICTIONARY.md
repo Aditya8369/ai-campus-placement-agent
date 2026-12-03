@@ -6,7 +6,7 @@
 ## Overview
 
 - **Total Tables**: 157
-- **Total Columns**: 1494
+- **Total Columns**: 1497
 - **Personal Data Columns Marked (`PII`)**: 280 across 142 tables
 
 ## Personal Data Retention & Deletion Paths
@@ -104,6 +104,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`job_applications`](#job_applications) *(contains personal data)*
 - [`multi_role_comparisons`](#multi_role_comparisons) *(contains personal data)*
 - [`notification_delivery_logs`](#notification_delivery_logs) *(contains personal data)*
+- [`output_prediction_attempts`](#output_prediction_attempts) *(contains personal data)*
 - [`password_reset_tokens`](#password_reset_tokens) *(contains personal data)*
 - [`peer_accountability_groups`](#peer_accountability_groups) *(contains personal data)*
 - [`peer_feedback_requests`](#peer_feedback_requests) *(contains personal data)*
@@ -1501,6 +1502,22 @@ Stores `notification_delivery_logs` records.
 | `error_summary` | `TEXT` | YES | — |  | No | — | `error_summary` field stored on `notification_delivery_logs`. |
 | `dispatched_at` | `DATETIME` | YES | `CURRENT_TIMESTAMP` |  | No | — | `dispatched_at` field stored on `notification_delivery_logs`. |
 | `latency_ms` | `INTEGER` | YES | `0` |  | No | — | `latency_ms` field stored on `notification_delivery_logs`. |
+
+## output_prediction_attempts
+
+Stores `output_prediction_attempts` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `output_prediction_attempts`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `question_id` | `TEXT` | NO | — |  | No | — | `question_id` field stored on `output_prediction_attempts`. |
+| `language` | `TEXT` | NO | — |  | No | — | `language` field stored on `output_prediction_attempts`. |
+| `topic` | `TEXT` | NO | — |  | No | — | `topic` field stored on `output_prediction_attempts`. |
+| `difficulty` | `TEXT` | NO | — |  | No | — | `difficulty` field stored on `output_prediction_attempts`. |
+| `submitted_answer` | `TEXT` | NO | `''` |  | No | — | `submitted_answer` field stored on `output_prediction_attempts`. |
+| `is_correct` | `INTEGER` | NO | `0` |  | No | — | `is_correct` field stored on `output_prediction_attempts`. |
+| `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
 ## password_reset_tokens
 

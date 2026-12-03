@@ -214,7 +214,11 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
-      - name: Verify security.txt RFC 9116 Fields and Expiry
+      - name: Validate Output Prediction Question Bank Schema
+        run: |
+          python scripts/validate_output_prediction_questions.py --strict
+
+      - name: Verify Data Dictionary Is Up To Date
         env:
           FLASK_SECRET_KEY: ci-security-txt-check-secret-32chars
           APP_ENV: development
