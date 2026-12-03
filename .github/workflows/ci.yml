@@ -214,6 +214,10 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
+      - name: Validate Output Prediction Question Bank Schema
+        run: |
+          python scripts/validate_output_prediction_questions.py --strict
+
       - name: Verify Data Dictionary Is Up To Date
         env:
           FLASK_SECRET_KEY: ci-data-dictionary-check-secret-32chars
