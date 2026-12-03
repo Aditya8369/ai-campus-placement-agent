@@ -1,6 +1,22 @@
 /* Modern Design System - AI Campus Placement Agent */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('/static/fonts/opendyslexic/OpenDyslexic-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('/static/fonts/opendyslexic/OpenDyslexic-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root,
 [data-bs-theme="light"] {
   /* Core brand & theme colours */
@@ -3891,6 +3907,12 @@ footer a:hover {
   animation: fadeIn 0.2s ease-in-out;
 }
 
+canvas[role="img"]:focus-visible {
+  outline: 2px solid var(--primary-blue, #1a73e8);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
 [data-bs-theme="dark"] .chart-table-toggle-btn {
   border-color: #475569;
   color: #e2e8f0;
@@ -5431,4 +5453,80 @@ body {
   #skillsTableWrapper {
     display: block !important;
   }
+}
+
+/* Reading Comfort & Dyslexia Typography Variables (#1223) */
+:root {
+  --reading-root-font-size: 16px;
+  --reading-line-height: 1.6;
+  --reading-letter-spacing: 0em;
+  --reading-font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+}
+
+html {
+  font-size: var(--reading-root-font-size, 16px);
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  font-family: var(--reading-font-family, 'Outfit', 'Inter', -apple-system, sans-serif);
+  line-height: var(--reading-line-height, 1.6);
+  letter-spacing: var(--reading-letter-spacing, 0em);
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body p,
+body li,
+body .card-body,
+body .accordion-body,
+body .alert,
+body .list-group-item,
+body .form-label,
+body .form-text {
+  line-height: var(--reading-line-height, 1.6);
+  letter-spacing: var(--reading-letter-spacing, 0em);
+  overflow-wrap: anywhere;
+  word-wrap: break-word;
+}
+
+/* Preserve crisp monospace rendering inside code blocks when OpenDyslexic is active */
+pre,
+code,
+kbd,
+samp {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+/* Overflow & wrapping guards so the largest reading-comfort setting causes zero horizontal scroll */
+.container,
+.container-fluid,
+.row,
+.card,
+.card-body,
+.accordion-body,
+.list-group-item,
+.alert,
+.navbar .container,
+.app-navbar-container {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-navbar .container,
+.navbar .container {
+  flex-wrap: wrap;
+}
+
+.table-responsive {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.rc-preview-box {
+  font-size: var(--reading-root-font-size, 16px);
+  line-height: var(--reading-line-height, 1.6);
+  letter-spacing: var(--reading-letter-spacing, 0em);
+  font-family: var(--reading-font-family, 'Outfit', 'Inter', -apple-system, sans-serif);
 }

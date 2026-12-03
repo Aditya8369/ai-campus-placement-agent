@@ -14,7 +14,15 @@ If you discover a security vulnerability in the AI Campus Placement Agent, pleas
 
 **Please do NOT report security vulnerabilities through public GitHub issues.**
 
-Instead, report the issue privately using [GitHub Security Advisories](https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new).
+Instead, report the issue privately using [GitHub Security Advisories](https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new) or check the instance's published contact metadata at `/.well-known/security.txt` and `/security`.
+
+#### Configuring `security.txt` (RFC 9116) for Deployments
+Each deployment serves RFC 9116 metadata at `/.well-known/security.txt` and a human-readable disclosure page at `/security` (linked in application footers). Customize the fields via environment variables (see `.env.example`):
+
+- `SECURITY_TXT_CONTACT`: Comma-separated contact URIs or email addresses (default `mailto:security@aicampus.edu`; bare emails are normalized to `mailto:`).
+- `SECURITY_TXT_EXPIRES`: RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`, default `2027-12-31T23:59:59Z`). Must stay in the future; CI verifies expiry with `python -m utils.security_txt --check`.
+- `SECURITY_TXT_LANGUAGES`: Preferred reporting languages (`Preferred-Languages`, default `en`).
+- `SECURITY_TXT_POLICY_URL`, `SECURITY_TXT_CANONICAL_URL`, `SECURITY_TXT_ENCRYPTION_KEY_URL`, `SECURITY_TXT_ACKNOWLEDGMENTS_URL`: Optional URL overrides (Policy and Canonical default to `<BASE_URL>/security` and `<BASE_URL>/.well-known/security.txt`).
 
 Include the following information in your report:
 

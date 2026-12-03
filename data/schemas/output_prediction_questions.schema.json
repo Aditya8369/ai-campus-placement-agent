@@ -1,0 +1,130 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ai-campus-placement-agent/schemas/output_prediction_questions.schema.json",
+  "title": "Code Reading and Output Prediction Question Bank",
+  "description": "Schema for validated C, Java, and Python output prediction, bug spotting, and pseudo-code completion questions evaluated without code execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "topics",
+    "questions"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "topics": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "description"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": ["loops", "pointers", "recursion", "operators"]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "description": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "language",
+          "topic",
+          "difficulty",
+          "question_type",
+          "title",
+          "prompt",
+          "code_snippet",
+          "options",
+          "correct_option_index",
+          "expected_output",
+          "accepted_answers",
+          "explanation"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]+$"
+          },
+          "language": {
+            "type": "string",
+            "enum": ["c", "java", "python"]
+          },
+          "topic": {
+            "type": "string",
+            "enum": ["loops", "pointers", "recursion", "operators"]
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": ["easy", "medium", "hard"]
+          },
+          "question_type": {
+            "type": "string",
+            "enum": ["output_prediction", "find_bug", "complete_pseudocode"]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 5
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 10
+          },
+          "code_snippet": {
+            "type": "string",
+            "minLength": 5
+          },
+          "options": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "correct_option_index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "expected_output": {
+            "type": "string",
+            "minLength": 1
+          },
+          "accepted_answers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 15
+          }
+        }
+      }
+    }
+  }
+}
