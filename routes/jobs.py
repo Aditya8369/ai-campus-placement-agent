@@ -41,42 +41,49 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from utils.database import (
+    clear_recently_viewed_jobs,
+    get_recently_viewed_jobs,
+    get_student_top_skill_gaps_for_company,
+    record_viewed_job,
+    remove_recently_viewed_job,
+)
+from utils.company_profile_manager import (
+    approve_company_suggestion,
+    archive_company_profile,
+    create_company_profile,
+    create_company_suggestion,
+    enrich_company_hiring_guide,
+    get_company_profile_by_id,
+    get_company_suggestion_by_id,
+    get_distinct_hiring_tiers,
+    get_distinct_industries,
+    get_distinct_tech_stacks,
+    get_suggestion_stats,
+    list_company_profiles,
+    list_company_suggestions,
+    load_company_assessment_lookup,
+    reject_company_suggestion,
+    seed_default_company_profiles,
+    update_company_profile,
+)
+from utils.report_generator import generate_company_cheat_sheet_pdf
+from .common import (
+    _is_student_authorized,
+    get_analysis,
+    github_analyzer_agent,
+    internship_agent,
+    linkedin_agent,
+)
+from utils.interview_faq_service import get_frequently_asked_questions
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -104,7 +111,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -112,7 +118,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -122,35 +127,50 @@ jobs_bp = Blueprint("jobs", __name__)
 def get_company_profile(company_name: str):
     """
     Returns company hiring details from data/companies.json for the preview explorer modal.
-    Enriched with source metadata, verification status, and freshness indicators.
+    Enriched with source metadata, verification status, freshness indicators,
+    and frequently asked interview questions (#694).
     """
     companies_file = Path(config.BASE_DIR) / "data" / "companies.json"
     try:
+        faqs = get_frequently_asked_questions(company_name)
         if companies_file.exists():
             with open(companies_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if company_name in data:
                     raw_details = data[company_name]
                     enriched_details = enrich_company_hiring_guide(company_name, raw_details)
-                    return jsonify({"success": True, "company": company_name, "details": enriched_details})
+                    enriched_details["frequently_asked_questions"] = faqs
+                    return jsonify({
+                        "success": True,
+                        "company": company_name,
+                        "details": enriched_details,
+                        "frequently_asked_questions": faqs,
+                    })
     except Exception as e:
         logger.error(f"Error fetching company details for {company_name}: {e}")
     return jsonify({"success": False, "error": f"Profile for '{company_name}' not found."}), 404
 
 
-@jobs_bp.route("/api/company/<company_name>/eligibility", methods=["POST"])
+@jobs_bp.route("/api/company/<company_name>/eligibility", methods=["POST", "GET"])
 def api_calculate_company_eligibility(company_name: str):
     """
-    Calculates candidate eligibility against verified company rules (#603).
+    Calculates candidate eligibility against verified company rules (#603, #844).
     Private to student, supports optional CGPA, backlogs, branch, passing year.
+    Defaults to logged in student profile if fields not passed.
     """
-    payload = request.get_json(silent=True) or request.form.to_dict()
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    
+    # Check session for default student profile if not fully passed
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    from db.coding_practice import get_student_profile
+    profile_rec = get_student_profile(student_id) or {}
+
     student_profile = {
-        "cgpa": payload.get("cgpa"),
-        "backlogs": payload.get("backlogs"),
-        "passing_year": payload.get("passing_year"),
-        "branch": payload.get("branch"),
-        "experience_months": payload.get("experience_months")
+        "cgpa": payload.get("cgpa") if payload.get("cgpa") is not None else profile_rec.get("cgpa"),
+        "backlogs": payload.get("backlogs") if payload.get("backlogs") is not None else profile_rec.get("backlogs", 0),
+        "passing_year": payload.get("passing_year") if payload.get("passing_year") is not None else profile_rec.get("grad_year"),
+        "branch": payload.get("branch") if payload.get("branch") is not None else (profile_rec.get("department") or ""),
+        "department": payload.get("branch") if payload.get("branch") is not None else (profile_rec.get("department") or "")
     }
 
     from utils.company_eligibility_service import calculate_company_eligibility
@@ -168,6 +188,13 @@ def api_calculate_company_eligibility(company_name: str):
         logger.error(f"Error calculating eligibility for {company_name}: {exc}")
         return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
 
+
+@jobs_bp.route("/api/company/<company_name>/process-timeline", methods=["GET"])
+def api_get_company_process_timeline(company_name: str):
+    """Returns typical stages, average durations, and official/community split (#624)."""
+    from utils.company_timeline_service import get_company_process_timeline
+    timeline = get_company_process_timeline(company_name)
+    return jsonify({"status": "success", "timeline": timeline}), 200
 
 
 @jobs_bp.route("/company/<company_name>/cheat-sheet", methods=["GET"])
@@ -235,6 +262,151 @@ def download_company_cheat_sheet(company_name: str):
         return redirect(url_for("companies_search_view"))
 
 
+# ==============================================================================
+# Career Preferences & Recommendations Routes (#task-career-preferences)
+# ==============================================================================
+
+@jobs_bp.route("/career-preferences", methods=["GET", "POST"])
+def career_preferences_view():
+    """
+    Candidate Career Preferences management view & recommendations hub.
+    Allows students to set their target roles, dream companies, locations, work modes,
+    and salary expectations, returning tailored placement recommendations.
+    """
+    from utils.career_preferences_service import (
+        get_career_preferences,
+        save_career_preferences,
+        get_available_preference_options,
+        get_career_recommendations,
+    )
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+
+    if request.method == "POST":
+        target_roles = request.form.getlist("target_roles")
+        custom_roles = (request.form.get("custom_target_roles") or "").strip()
+        if custom_roles:
+            target_roles.extend([r.strip() for r in custom_roles.split(",") if r.strip()])
+
+        target_companies = request.form.getlist("target_companies")
+        custom_companies = (request.form.get("custom_target_companies") or "").strip()
+        if custom_companies:
+            target_companies.extend([c.strip() for c in custom_companies.split(",") if c.strip()])
+
+        preferred_locations = request.form.getlist("preferred_locations")
+        preferred_work_modes = request.form.getlist("preferred_work_modes")
+        preferred_role_types = request.form.getlist("preferred_role_types")
+        primary_skills = [s.strip() for s in (request.form.get("primary_skills") or "").split(",") if s.strip()]
+        expected_salary_min = float(request.form.get("expected_salary_min") or 0.0)
+
+        payload = {
+            "target_roles": target_roles,
+            "target_companies": target_companies,
+            "preferred_locations": preferred_locations,
+            "preferred_work_modes": preferred_work_modes,
+            "preferred_role_types": preferred_role_types,
+            "primary_skills": primary_skills,
+            "expected_salary_min": expected_salary_min,
+            "notes": (request.form.get("notes") or "").strip()
+        }
+
+        try:
+            save_career_preferences(student_id=student_id, payload=payload)
+            flash("Career preferences updated successfully! Recommendations have been refreshed.", "success")
+        except Exception as e:
+            logger.error(f"Error saving career preferences: {e}")
+            flash(f"Error updating career preferences: {e}", "error")
+
+        return redirect(url_for("jobs.career_preferences_view"))
+
+    prefs = get_career_preferences(student_id)
+    options = get_available_preference_options()
+    recommendations = get_career_recommendations(student_id, preferences=prefs)
+
+    return render_template(
+        "career_preferences.html",
+        preferences=prefs,
+        options=options,
+        recommendations=recommendations,
+        student_id=student_id
+    )
+
+
+@jobs_bp.route("/api/career-preferences", methods=["GET", "POST", "PUT"])
+def api_career_preferences():
+    """
+    REST API for reading and updating candidate career preferences.
+    GET: Returns current preferences and available taxonomy options.
+    POST/PUT: Saves preferences and returns updated preferences + recommendations.
+    """
+    from utils.career_preferences_service import (
+        get_career_preferences,
+        save_career_preferences,
+        get_available_preference_options,
+        get_career_recommendations,
+    )
+
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+
+    if request.method == "GET":
+        prefs = get_career_preferences(student_id)
+        options = get_available_preference_options()
+        return jsonify({
+            "status": "success",
+            "preferences": prefs,
+            "options": options
+        }), 200
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    try:
+        updated = save_career_preferences(student_id=student_id, payload=payload)
+        recs = get_career_recommendations(student_id, preferences=updated)
+        return jsonify({
+            "status": "success",
+            "message": "Career preferences saved successfully.",
+            "preferences": updated,
+            "recommendations": recs
+        }), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Error updating career preferences: {exc}")
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
+@jobs_bp.route("/api/career-preferences/recommendations", methods=["GET", "POST"])
+def api_career_recommendations():
+    """
+    REST API returning tailored placement and job recommendations based on candidate career selections.
+    """
+    from utils.career_preferences_service import (
+        get_career_preferences,
+        get_career_recommendations,
+    )
+
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+
+    payload = request.get_json(silent=True) if request.method == "POST" else None
+    limit = int(request.args.get("limit", 12))
+
+    try:
+        recs = get_career_recommendations(student_id=student_id, preferences=payload, limit=limit)
+        return jsonify(recs), 200
+    except Exception as exc:
+        logger.error(f"Error computing career recommendations: {exc}")
+        return jsonify({"status": "error", "message": str(exc)}), 500
+
+
 @jobs_bp.route("/api/jobs/recommendations/<analysis_id>", methods=["GET"])
 def api_job_recommendations(analysis_id: str):
     """
@@ -255,6 +427,7 @@ def api_job_recommendations(analysis_id: str):
 
         location = request.args.get("location", "all").strip()
         role_type = request.args.get("role_type", "all").strip()
+        experience_level = request.args.get("experience_level", "all").strip()
         search_query = request.args.get("search", "").strip()
         force_refresh = request.args.get("force_refresh", "false").lower() in ("true", "1")
 
@@ -270,18 +443,29 @@ def api_job_recommendations(analysis_id: str):
         except (ValueError, TypeError):
             limit = None
 
-        feed_service = JobFeedService()
-        active_jobs = feed_service.get_all_jobs(force_refresh=force_refresh)
-
         matcher_agent = JobRecommendationAgent()
+        active_jobs = matcher_agent.data_source.get_jobs()
+
         recommendations = matcher_agent.recommend_jobs(
             analysis_record=analysis_record,
             jobs=active_jobs,
             location=location,
             role_type=role_type,
+            experience_level=experience_level,
             min_match=min_match,
             search_query=search_query
         )
+
+        suggestions_to_broaden = []
+        if len(recommendations) == 0:
+            suggestions_to_broaden = matcher_agent.get_broaden_suggestions(
+                total_available=len(active_jobs),
+                filtered_count=len(recommendations),
+                location=location,
+                role_type=role_type,
+                experience_level=experience_level,
+                search_query=search_query
+            )
 
         if limit and limit > 0:
             recommendations = recommendations[:limit]
@@ -295,9 +479,11 @@ def api_job_recommendations(analysis_id: str):
             "filters_applied": {
                 "location": location,
                 "role_type": role_type,
+                "experience_level": experience_level,
                 "min_match": min_match,
                 "search": search_query
             },
+            "suggestions_to_broaden": suggestions_to_broaden,
             "jobs": recommendations
         }), 200
 
@@ -559,6 +745,7 @@ def companies_search_view():
     industry_filter = (request.args.get("industry") or "All").strip()
     tech_filter = (request.args.get("tech") or "All").strip()
     process_query = (request.args.get("process") or "").strip()
+    eligible_only = request.args.get("eligible_only", "").lower() in ("true", "1", "yes")
 
     companies = list_company_profiles(
         search_query=search_query or None,
@@ -573,11 +760,43 @@ def companies_search_view():
     available_industries = get_distinct_industries()
     available_techs = get_distinct_tech_stacks()
 
-    # Enriched profiles with verification & freshness for modal details
+    # Fetch current student profile for eligibility evaluations (#844)
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    from db.coding_practice import get_student_profile
+    profile_rec = get_student_profile(student_id) or {}
+    student_profile = {
+        "cgpa": profile_rec.get("cgpa"),
+        "backlogs": profile_rec.get("backlogs", 0),
+        "branch": profile_rec.get("department") or "",
+        "department": profile_rec.get("department") or "",
+        "passing_year": profile_rec.get("grad_year")
+    }
+
+    from utils.company_eligibility_service import calculate_company_eligibility
+    from utils.company_watchlist_service import CompanyWatchlistService
+
+    watchlist_svc = CompanyWatchlistService()
+    followed_ids = set(watchlist_svc.get_followed_company_ids(student_id))
+
+    # Enriched profiles with verification & freshness for modal details and eligibility (#844, #1216)
+    assessment_lookup = load_company_assessment_lookup()
     enriched_companies = []
     for c in companies:
         c_copy = dict(c)
-        c_copy["enriched"] = enrich_company_hiring_guide(c.get("company_name", ""), c)
+        comp_name = c.get("company_name", "")
+        if comp_name.strip().lower() in assessment_lookup:
+            c_copy["assessment"] = assessment_lookup[comp_name.strip().lower()]
+        c_copy["is_followed"] = c.get("id") in followed_ids or comp_name in followed_ids
+        c_copy["enriched"] = enrich_company_hiring_guide(comp_name, c_copy)
+        c_copy["frequently_asked_questions"] = get_frequently_asked_questions(comp_name)
+        
+        # Calculate eligibility
+        eligibility_eval = calculate_company_eligibility(comp_name, student_profile)
+        c_copy["eligibility"] = eligibility_eval
+
+        if eligible_only and not eligibility_eval.get("eligible"):
+            continue
+
         enriched_companies.append(c_copy)
 
     # Check if AJAX or JSON response is requested
@@ -604,6 +823,8 @@ def companies_search_view():
         industry_filter=industry_filter,
         tech_filter=tech_filter,
         process_query=process_query,
+        eligible_only=eligible_only,
+        student_profile=student_profile,
         available_tiers=available_tiers,
         available_industries=available_industries,
         available_techs=available_techs,
@@ -709,6 +930,33 @@ def company_profile_detail_endpoint(profile_id: str):
         updates = request.get_json(silent=True) or request.form.to_dict()
         try:
             updated_profile = update_company_profile(profile_id, updates)
+            
+            # Notify followers of company change (#916)
+            try:
+                from utils.company_watchlist_service import CompanyWatchlistService
+                watchlist_svc = CompanyWatchlistService()
+                
+                # Check what changed
+                comp_name = updated_profile.get("company_name", profile["company_name"]) if updated_profile else profile["company_name"]
+                if "drive_date" in updates and updates["drive_date"]:
+                    watchlist_svc.notify_followers_of_change(
+                        company_id=profile_id,
+                        company_name=comp_name,
+                        change_type="drive_date_update",
+                        change_summary=f"{comp_name} announced/updated their campus placement drive date: {updates['drive_date']}",
+                        details={"drive_date": updates["drive_date"]}
+                    )
+                else:
+                    watchlist_svc.notify_followers_of_change(
+                        company_id=profile_id,
+                        company_name=comp_name,
+                        change_type="profile_update",
+                        change_summary=f"{comp_name} updated their hiring profile and recruitment criteria.",
+                        details={"updated_fields": list(updates.keys())}
+                    )
+            except Exception as notify_err:
+                logger.warning("Failed to notify followers for company update: %s", notify_err)
+
             return jsonify({
                 "status": "success",
                 "message": f"Updated profile for '{profile['company_name']}'.",
@@ -725,6 +973,124 @@ def company_profile_detail_endpoint(profile_id: str):
             "status": "success" if archived else "error",
             "message": f"Archived company profile '{profile['company_name']}'."
         }), 200
+
+
+# ==============================================================================
+# Company Watchlist & Follow Endpoints (#916)
+# ==============================================================================
+
+@jobs_bp.route("/watchlist", methods=["GET"])
+def company_watchlist_view():
+    """
+    Company Watchlist Page (#916).
+    Displays the authenticated candidate's private watchlist of followed hiring companies,
+    including their latest update date, drive date, and overview.
+    Private: Only the owner sees their watchlist.
+    """
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        # Prompt login if user is unauthenticated
+        flash("Please log in to view your company watchlist.", "warning")
+        return redirect(url_for("auth.login", next=request.path))
+
+    from utils.company_watchlist_service import CompanyWatchlistService
+    watchlist_svc = CompanyWatchlistService()
+    followed_companies = watchlist_svc.get_watchlist(student_id)
+
+    return render_template(
+        "watchlist.html",
+        companies=followed_companies,
+        total_count=len(followed_companies),
+        max_limit=watchlist_svc.max_limit,
+    )
+
+
+@jobs_bp.route("/api/companies/<company_id>/follow", methods=["POST"])
+def api_follow_company(company_id: str):
+    """
+    Follow a company (#916).
+    Limits followed companies per user to max_limit (default 15).
+    """
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({
+            "status": "error",
+            "message": "Authentication required to follow companies."
+        }), 401
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    company_name = payload.get("company_name")
+
+    if not company_name:
+        # Look up profile to get name
+        profile = get_company_profile_by_id(company_id)
+        if profile:
+            company_name = profile["company_name"]
+        else:
+            company_name = company_id
+
+    from utils.company_watchlist_service import CompanyWatchlistService
+    watchlist_svc = CompanyWatchlistService()
+
+    try:
+        res = watchlist_svc.follow_company(
+            student_id=student_id,
+            company_id=company_id,
+            company_name=company_name
+        )
+        return jsonify(res), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error("Error following company %s: %s", company_id, e)
+        return jsonify({"status": "error", "message": f"Failed to follow company: {str(e)}"}), 500
+
+
+@jobs_bp.route("/api/companies/<company_id>/unfollow", methods=["POST", "DELETE"])
+def api_unfollow_company(company_id: str):
+    """
+    Unfollow a company from student's private watchlist (#916).
+    """
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({
+            "status": "error",
+            "message": "Authentication required to unfollow companies."
+        }), 401
+
+    from utils.company_watchlist_service import CompanyWatchlistService
+    watchlist_svc = CompanyWatchlistService()
+
+    try:
+        res = watchlist_svc.unfollow_company(student_id=student_id, company_id=company_id)
+        return jsonify(res), 200
+    except Exception as e:
+        logger.error("Error unfollowing company %s: %s", company_id, e)
+        return jsonify({"status": "error", "message": f"Failed to unfollow company: {str(e)}"}), 500
+
+
+@jobs_bp.route("/api/watchlist", methods=["GET"])
+def api_get_watchlist():
+    """
+    API endpoint returning the candidate's private watchlist (#916).
+    """
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({
+            "status": "error",
+            "message": "Authentication required."
+        }), 401
+
+    from utils.company_watchlist_service import CompanyWatchlistService
+    watchlist_svc = CompanyWatchlistService()
+    items = watchlist_svc.get_watchlist(student_id)
+
+    return jsonify({
+        "status": "success",
+        "total_count": len(items),
+        "companies": items,
+        "max_limit": watchlist_svc.max_limit
+    }), 200
 
 
 @jobs_bp.route("/companies/suggest", methods=["GET"])
@@ -1053,3 +1419,122 @@ def api_internships_saved_convert(saved_id):
         return jsonify({"success": False, "error": "Internal error converting internship."}), 500
 
 
+
+
+@jobs_bp.route("/api/reports/search", methods=["POST"])
+@csrf.exempt
+def api_search_saved_reports():
+    """Searches inside saved resume reports, interview notes, and application descriptions (#822)."""
+    from utils.saved_reports_search import search_saved_documents
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    query = payload.get("query", "")
+    documents = payload.get("documents", [])
+    res = search_saved_documents(query=query, documents=documents)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/privacy/feature-controls", methods=["GET", "POST"])
+@csrf.exempt
+def api_feature_privacy_controls():
+    """Manages student per-feature data usage controls (#826)."""
+    from utils.per_feature_privacy_controls import get_student_feature_controls, update_student_feature_controls
+    student_id = flask_session.get("user_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        category = payload.get("data_category", "")
+        feature = payload.get("feature_name", "")
+        enabled = payload.get("enabled", True)
+        res = update_student_feature_controls(
+            student_id=student_id,
+            data_category=category,
+            feature_name=feature,
+            enabled=enabled,
+        )
+        status_code = 200 if res["success"] else 400
+        return jsonify(res), status_code
+
+@jobs_bp.route("/api/analysis/private-research", methods=["POST"])
+@csrf.exempt
+def api_private_research_analysis():
+    """Processes resume in private research mode with zero text retention and transparency disclosure (#824)."""
+    from utils.private_research_mode import process_private_resume_analysis
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("resume_text", "")
+    role = payload.get("target_role", "Software Engineer")
+    pii = payload.get("enable_pii_redaction", True)
+    res = process_private_resume_analysis(resume_text=text, target_role=role, enable_pii_redaction=pii)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/trash/delete", methods=["POST"])
+@csrf.exempt
+def api_soft_delete_item():
+    """Moves an application, resume, or note to soft deletion with recovery grace period (#827)."""
+    from utils.soft_deletion_service import soft_delete_record
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    r_id = payload.get("record_id", "")
+    i_type = payload.get("item_type", "application")
+    title = payload.get("title")
+    res = soft_delete_record(student_id=student_id, record_id=r_id, item_type=i_type, title=title)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/trash", methods=["GET"])
+@csrf.exempt
+def api_list_trash():
+    """Lists recoverable soft-deleted items (#827)."""
+    from utils.soft_deletion_service import list_recoverable_deletions
+    student_id = flask_session.get("user_id") or "default_student"
+    res = list_recoverable_deletions(student_id=student_id)
+    return jsonify(res), 200
+
+
+@jobs_bp.route("/api/data-export/freshness", methods=["GET", "POST"])
+@csrf.exempt
+def api_data_export_freshness():
+    """Returns data ownership metrics, export freshness, and record counts (#828)."""
+    from utils.data_export_freshness import evaluate_export_freshness
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    r_id = payload.get("record_id")
+    if r_id:
+        res = restore_soft_deleted_record(student_id=student_id, record_id=r_id)
+    else:
+        res = cancel_all_pending_deletions(student_id=student_id)
+    status_code = 200 if res["success"] else 400
+    return jsonify(res), status_code
+
+
+@jobs_bp.route("/api/charts/accessible-data", methods=["POST"])
+@csrf.exempt
+def api_accessible_chart_data():
+    """Generates accessible text tables and downloadable CSV data for visual charts (#829)."""
+    from utils.accessible_chart_downloader import convert_chart_to_accessible_formats
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    c_id = payload.get("chart_id", "chart_default")
+    title = payload.get("chart_title", "Chart Data")
+    headers = payload.get("headers", ["Category", "Value"])
+    rows = payload.get("rows", [])
+    desc = payload.get("description")
+    res = convert_chart_to_accessible_formats(
+        chart_id=c_id,
+        chart_title=title,
+        headers=headers,
+        rows=rows,
+        description=desc,
+    )
+    return jsonify(res), 200
+
+
+@jobs_bp.route("/api/health/audit-routes-templates", methods=["GET"])
+@csrf.exempt
+def api_audit_routes_templates():
+    """Runs a health check auditing registered routes and critical templates (#831)."""
+    from flask import current_app
+    from utils.route_template_health_checker import audit_routes_and_templates
+    res = audit_routes_and_templates(app=current_app)
+    return jsonify(res), 200

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Campus Drive Travel, Commute & Venue Logistics Planner</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/drive-logistics" class="btn btn-primary btn-sm">Drive Logistics Planner</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Campus Drive Travel, Commute & Venue Logistics Planner</h1>
+            <p class="text-muted mb-0">
+                Calculate recommended <strong>wake-up</strong> and <strong>departure times</strong> from reporting
+                deadlines and commute buffers, check off your <strong>drive-day packing list</strong>, and export a
+                printable Markdown itinerary.
+            </p>
+        </div>
+
+        <div id="logisticsAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Calculated Wake-Up / Departure / Gate Arrival Schedule Cards -->
+        <div class="row g-3 mb-4" aria-live="polite">
+            <div class="col-6 col-md-3">
+                <div class="card border-primary shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="small text-uppercase fw-bold text-primary">1. Wake-Up Alarm</div>
+                        <div id="dispWakeUpTime" class="h4 fw-bold text-primary mb-0">
+                            {{ initial_preview.timeline.wake_up_display }}
+                        </div>
+                        <small class="text-muted">Morning prep & attire</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="card border-warning shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="small text-uppercase fw-bold text-warning-emphasis">2. Leave Home</div>
+                        <div id="dispDepartureTime" class="h4 fw-bold text-warning-emphasis mb-0">
+                            {{ initial_preview.timeline.departure_display }}
+                        </div>
+                        <small class="text-muted">Commute + traffic buffer</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="card border-info shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="small text-uppercase fw-bold text-info-emphasis">3. Venue Gate</div>
+                        <div id="dispGateArrivalTime" class="h4 fw-bold text-info-emphasis mb-0">
+                            {{ initial_preview.timeline.gate_arrival_display }}
+                        </div>
+                        <small class="text-muted">15m ID & security check</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="card border-success shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="small text-uppercase fw-bold text-success">4. Reporting Time</div>
+                        <div id="dispReportingTime" class="h4 fw-bold text-success mb-0">
+                            {{ initial_preview.timeline.reporting_display }}
+                        </div>
+                        <small class="text-muted">Official drive deadline</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Left Column: Venue & Commute Configuration Form -->
+            <div class="col-lg-6">
+                <form id="driveLogisticsForm" class="card shadow-sm">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">1. Drive Venue & Commute Buffers</h2>
+                    </div>
+                    <div class="card-body row g-3">
+                        <div class="col-md-6">
+                            <label for="logiCompany" class="form-label small fw-semibold">Company Name <span
+                                    class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm logi-input" id="logiCompany"
+                                name="company_name" placeholder="e.g., Infosys Pool Drive" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="logiDriveMode" class="form-label small fw-semibold">Drive Location Type</label>
+                            <select class="form-select form-select-sm logi-input" id="logiDriveMode" name="drive_mode">
+                                {% for code, lbl in drive_modes.items() %}
+                                <option value="{{ code }}" {% if code=='pool_campus' %}selected{% endif %}>{{ lbl }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="logiVenue" class="form-label small fw-semibold">Venue / Host College <span
+                                    class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm logi-input" id="logiVenue"
+                                name="venue_name" placeholder="e.g., PCCOE Auditorium, Nigdi" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="logiTransport" class="form-label small fw-semibold">Transport Mode</label>
+                            <input type="text" class="form-control form-control-sm logi-input" id="logiTransport"
+                                name="transport_mode" value="Pune Metro + Cab">
+                        </div>
+                        <div class="col-12">
+                            <label for="logiAddress" class="form-label small fw-semibold">Venue Address / Gate
+                                Landmark</label>
+                            <input type="text" class="form-control form-control-sm logi-input" id="logiAddress"
+                                name="venue_address" placeholder="e.g., Gate No. 2, Main Placement Block">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="logiDate" class="form-label small fw-semibold">Drive Date <span
+                                    class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm logi-input" id="logiDate"
+                                name="drive_date" value="{{ default_date }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="logiReportingTime" class="form-label small fw-semibold">Reporting Deadline <span
+                                    class="text-danger">*</span></label>
+                            <input type="time" class="form-control form-control-sm logi-input" id="logiReportingTime"
+                                name="reporting_time" value="08:30" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="logiCommuteMins" class="form-label small fw-semibold">Commute (mins)</label>
+                            <input type="number" min="0" max="480" step="5"
+                                class="form-control form-control-sm logi-input" id="logiCommuteMins"
+                                name="commute_minutes" value="45">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="logiBufferMins" class="form-label small fw-semibold">Traffic Buffer
+                                (mins)</label>
+                            <input type="number" min="0" max="240" step="5"
+                                class="form-control form-control-sm logi-input" id="logiBufferMins"
+                                name="buffer_minutes" value="30">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="logiPrepMins" class="form-label small fw-semibold">Morning Prep (mins)</label>
+                            <input type="number" min="15" max="240" step="5"
+                                class="form-control form-control-sm logi-input" id="logiPrepMins"
+                                name="morning_prep_minutes" value="60">
+                        </div>
+                        <div class="col-12">
+                            <label for="logiDressCode" class="form-label small fw-semibold">Dress Code</label>
+                            <select class="form-select form-select-sm logi-input" id="logiDressCode" name="dress_code">
+                                {% for code, lbl in dress_codes.items() %}
+                                <option value="{{ code }}">{{ lbl }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="logiNotes" class="form-label small fw-semibold">Gate Pass / Coordinator
+                                Notes</label>
+                            <input type="text" class="form-control form-control-sm logi-input" id="logiNotes"
+                                name="notes" placeholder="e.g., Carry college bonafide + 2 resume copies">
+                        </div>
+                        <div class="col-12 d-flex justify-content-end gap-2">
+                            <button type="button" id="btnDownloadCurrentItineraryMd"
+                                class="btn btn-outline-primary btn-sm">
+                                Export Printable Itinerary (.md)
+                            </button>
+                            <button type="submit" id="btnSaveLogisticsPlan" class="btn btn-primary btn-sm">
+                                Save Drive Plan
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Right Column: Drive-Day Packing Checklist & Saved Plans -->
+            <div class="col-lg-6 vstack gap-4">
+                <section class="card shadow-sm">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h5 mb-0">2. Drive-Day Packing Checklist</h2>
+                        <span id="packingProgressBadge" class="badge bg-secondary">
+                            0 / {{ initial_preview.checklist | length }} Packed
+                        </span>
+                    </div>
+                    <div class="card-body vstack gap-2" id="packingChecklistContainer">
+                        {% for item in initial_preview.checklist %}
+                        <div class="form-check border rounded p-2 ps-4">
+                            <input class="form-check-input packing-item-checkbox" type="checkbox"
+                                id="pack-{{ item.id }}" data-item-id="{{ item.id }}">
+                            <label class="form-check-label small" for="pack-{{ item.id }}">
+                                <span class="badge bg-light text-dark border me-1">{{ item.category }}</span>
+                                {{ item.label }}
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <section class="card shadow-sm">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h2 class="h6 mb-0 fw-bold">Saved Drive Itineraries</h2>
+                        <span id="savedLogisticsCount" class="badge bg-secondary">{{ plans | length }}</span>
+                    </div>
+                    <div class="card-body vstack gap-2" id="savedLogisticsPlansList">
+                        {% if plans %}
+                        {% for p in plans %}
+                        <div class="border rounded p-2 d-flex justify-content-between align-items-center gap-2"
+                            data-plan-id="{{ p.id }}">
+                            <div class="small">
+                                <div class="fw-bold">{{ p.company_name }} — {{ p.drive_date }}</div>
+                                <div class="text-muted">
+                                    Wake-up: <strong>{{ p.timeline.wake_up_display }}</strong> • Leave: <strong>{{
+                                        p.timeline.departure_display }}</strong> • Report: {{
+                                    p.timeline.reporting_display }}
+                                </div>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <a href="/api/drive-logistics/plans/{{ p.id }}/export.md"
+                                    class="btn btn-outline-primary btn-sm py-0 px-2">.md</a>
+                                <button type="button"
+                                    class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-logistics"
+                                    data-id="{{ p.id }}">×</button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <p class="small text-muted mb-0">No saved drive itineraries yet.</p>
+                        {% endif %}
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/drive_logistics.js') }}"></script>
+</body>
+
+</html>

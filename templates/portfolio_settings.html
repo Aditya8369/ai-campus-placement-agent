@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Public Portfolio Settings - AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 960px;">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+        <i class="fa-solid fa-share-nodes me-1"></i> Opt-In Public Portfolio
+      </span>
+      <h2 class="fw-bold mb-1">Shareable Student Portfolio</h2>
+      <p class="text-muted mb-0">Choose exactly which items recruiters can see, preview before publishing, and unpublish anytime.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/portfolio/preview" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary rounded-pill px-3">
+        <i class="fa-solid fa-eye me-1"></i> Preview Before Publishing
+      </a>
+    </div>
+  </div>
+
+  <!-- Publishing Status & Random Slug Controls -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="small text-muted mb-1">Current Status</div>
+        {% if portfolio.is_published %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2 fs-6" id="portfolioStatusBadge">
+            <i class="fa-solid fa-globe me-1"></i> Published
+          </span>
+        {% else %}
+          <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-2 fs-6" id="portfolioStatusBadge">
+            <i class="fa-solid fa-lock me-1"></i> Private Draft (Unpublished)
+          </span>
+        {% endif %}
+        <div class="mt-2 small text-muted">
+          Public URL: <code id="publicSlugPath">{{ portfolio.public_path }}</code>
+          {% if portfolio.is_published %}
+            <a href="{{ portfolio.public_path }}" target="_blank" rel="noopener noreferrer" class="ms-2">Open Link</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnRegenerateSlug">
+          <i class="fa-solid fa-arrows-rotate me-1"></i> New Random Link
+        </button>
+        {% if portfolio.is_published %}
+          <button type="button" class="btn btn-danger btn-sm rounded-pill px-3" id="btnUnpublishPortfolio">
+            <i class="fa-solid fa-eye-slash me-1"></i> Unpublish Instantly
+          </button>
+        {% else %}
+          <button type="button" class="btn btn-success btn-sm rounded-pill px-3" id="btnPublishPortfolio">
+            <i class="fa-solid fa-rocket me-1"></i> Publish Now
+          </button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Field Selection & Privacy Settings Form -->
+  <form id="portfolioSettingsForm" class="card border-0 shadow-sm rounded-4 p-4">
+    <h5 class="fw-bold mb-3">Selected Public Content &amp; Privacy Controls</h5>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" id="showName" {% if portfolio.show_name %}checked{% endif %}>
+          <label class="form-check-label fw-semibold small" for="showName">Show Name</label>
+        </div>
+        <input type="text" class="form-control" id="displayName" value="{{ portfolio.display_name }}" placeholder="Your display name" maxlength="120">
+      </div>
+      <div class="col-md-6">
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" id="showHeadline" {% if portfolio.show_headline %}checked{% endif %}>
+          <label class="form-check-label fw-semibold small" for="showHeadline">Show Headline</label>
+        </div>
+        <input type="text" class="form-control" id="headlineInput" value="{{ portfolio.headline }}" placeholder="e.g., CS Senior | Backend & Cloud Engineering" maxlength="220">
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <div class="form-check mb-1">
+        <input class="form-check-input" type="checkbox" id="showSkills" {% if portfolio.show_skills %}checked{% endif %}>
+        <label class="form-check-label fw-semibold small" for="showSkills">Show Selected Skills (comma-separated)</label>
+      </div>
+      <input type="text" class="form-control" id="skillsInput" value="{{ portfolio.skills|join(', ') }}" placeholder="Python, Flask, PostgreSQL, Docker">
+    </div>
+
+    <div class="mb-3">
+      <div class="form-check mb-1">
+        <input class="form-check-input" type="checkbox" id="showProjects" {% if portfolio.show_projects %}checked{% endif %}>
+        <label class="form-check-label fw-semibold small" for="showProjects">Show Selected Projects (JSON array or one title per line)</label>
+      </div>
+      <textarea class="form-control font-monospace small" id="projectsInput" rows="5" placeholder='[{"title": "Campus API", "tech": "Python, Flask", "description": "Built API...", "url": "https://github.com/..."}]'>{{ portfolio.projects|tojson(indent=2) }}</textarea>
+    </div>
+
+    <div class="mb-3">
+      <div class="form-check mb-1">
+        <input class="form-check-input" type="checkbox" id="showAchievements" {% if portfolio.show_achievements %}checked{% endif %}>
+        <label class="form-check-label fw-semibold small" for="showAchievements">Show Selected Achievements (one per line)</label>
+      </div>
+      <textarea class="form-control" id="achievementsInput" rows="3" placeholder="Winner, Campus Hackathon 2025">{{ portfolio.achievements|join('\n') }}</textarea>
+    </div>
+
+    <div class="border rounded-3 p-3 bg-light mb-3">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="showContact" {% if portfolio.show_contact %}checked{% endif %}>
+        <label class="form-check-label fw-semibold small" for="showContact">Show Optional Contact Details (off by default)</label>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-5">
+          <input type="email" class="form-control form-control-sm" id="contactEmailInput" value="{{ portfolio.contact_email }}" placeholder="Public contact email (optional)">
+        </div>
+        <div class="col-md-7">
+          <input type="text" class="form-control form-control-sm" id="contactLinksInput" value="{{ portfolio.contact_links|join(', ') }}" placeholder="https://github.com/username, https://linkedin.com/in/username">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-check mb-4">
+      <input class="form-check-input" type="checkbox" id="allowIndexing" {% if portfolio.allow_indexing %}checked{% endif %}>
+      <label class="form-check-label small" for="allowIndexing">
+        Allow search engines to index this public page (off by default — sends <code>noindex</code> unless checked)
+      </label>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2">
+      <button type="submit" class="btn btn-primary rounded-pill px-4">Save Draft &amp; Selection</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  (function () {
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function collectPayload() {
+      let projectsVal = [];
+      const rawProjects = document.getElementById("projectsInput").value.trim();
+      if (rawProjects) {
+        try {
+          projectsVal = JSON.parse(rawProjects);
+        } catch (e) {
+          projectsVal = rawProjects;
+        }
+      }
+      return {
+        show_name: document.getElementById("showName").checked,
+        show_headline: document.getElementById("showHeadline").checked,
+        show_skills: document.getElementById("showSkills").checked,
+        show_projects: document.getElementById("showProjects").checked,
+        show_achievements: document.getElementById("showAchievements").checked,
+        show_contact: document.getElementById("showContact").checked,
+        allow_indexing: document.getElementById("allowIndexing").checked,
+        display_name: document.getElementById("displayName").value.trim(),
+        headline: document.getElementById("headlineInput").value.trim(),
+        skills: document.getElementById("skillsInput").value.trim(),
+        projects: projectsVal,
+        achievements: document.getElementById("achievementsInput").value.trim(),
+        contact_email: document.getElementById("contactEmailInput").value.trim(),
+        contact_links: document.getElementById("contactLinksInput").value.trim()
+      };
+    }
+
+    async function postJson(url, payload) {
+      return fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify(payload || {})
+      });
+    }
+
+    const form = document.getElementById("portfolioSettingsForm");
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const res = await postJson("/api/portfolio/settings", collectPayload());
+        if (res.ok) window.location.reload();
+      });
+    }
+
+    const btnPub = document.getElementById("btnPublishPortfolio");
+    if (btnPub) {
+      btnPub.addEventListener("click", async () => {
+        const res = await postJson("/api/portfolio/publish", collectPayload());
+        if (res.ok) window.location.reload();
+      });
+    }
+
+    const btnUnpub = document.getElementById("btnUnpublishPortfolio");
+    if (btnUnpub) {
+      btnUnpub.addEventListener("click", async () => {
+        const res = await postJson("/api/portfolio/unpublish", {});
+        if (res.ok) window.location.reload();
+      });
+    }
+
+    const btnSlug = document.getElementById("btnRegenerateSlug");
+    if (btnSlug) {
+      btnSlug.addEventListener("click", async () => {
+        const res = await postJson("/api/portfolio/regenerate-slug", {});
+        if (res.ok) window.location.reload();
+      });
+    }
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,57 @@
+version: '3.8'
+
+# Multi-worker PostgreSQL production stack example (Issue #927)
+# Usage:
+#   FLASK_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") \
+#   GEMINI_API_KEY=your_api_key \
+#   docker compose -f docker-compose.postgres.yml up -d --build
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai-campus-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-placement_agent}
+      POSTGRES_USER: ${POSTGRES_USER:-placement}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-placement_dev_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-placement} -d ${POSTGRES_DB:-placement_agent}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build: .
+    container_name: ai-campus-placement-agent
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    environment:
+      - APP_ENV=production
+      - FLASK_ENV=production
+      - FLASK_DEBUG=0
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-placement}:${POSTGRES_PASSWORD:-placement_dev_password}@postgres:5432/${POSTGRES_DB:-placement_agent}
+      - WEB_CONCURRENCY=${WEB_CONCURRENCY:-4}
+    volumes:
+      - ./uploads:/app/uploads
+      - ./reports:/app/reports
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/healthz')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  postgres_data:

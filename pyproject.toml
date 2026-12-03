@@ -41,23 +41,29 @@ classifiers = [
 ]
 requires-python = ">=3.9"
 dependencies = [
-    "Flask==3.0.3",
+    "Flask==3.1.3",
     "Flask-WTF>=1.2.1",
     "google-genai>=0.2.0",
     "PyPDF2==3.0.1",
+    "beautifulsoup4>=4.12.0",
     "python-docx>=1.1.0",
-    "python-dotenv==1.0.1",
+    "python-dotenv==1.2.4",
     "reportlab==4.2.2",
     "python-dateutil>=2.8.2",
+    "gunicorn>=21.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
+    "hypothesis>=6.0.0",
     "black>=23.0.0",
     "flake8>=6.0.0",
     "mypy>=1.0.0",
+    "pdoc>=14.0.0",
+    "interrogate>=1.7.0",
+    "Pillow>=10.0.0",
 ]
 
 [project.urls]
@@ -80,10 +86,17 @@ extend-exclude = '''
   | \.git
   | \.hg
   | \.mypy_cache
+  | \.pytest_cache
   | \.tox
   | \.venv
+  | venv
   | build
   | dist
+  | node_modules
+  | htmlcov
+  | uploads
+  | backups
+  | \.zap
 )/
 '''
 
@@ -95,13 +108,59 @@ include_trailing_comma = true
 force_grid_wrap = 0
 use_parentheses = true
 ensure_newline_before_comments = true
+skip = [
+    ".git",
+    ".venv",
+    "venv",
+    ".mypy_cache",
+    ".pytest_cache",
+    "node_modules",
+    "htmlcov",
+    "uploads",
+    "backups",
+    "build",
+    "dist"
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+exclude = [
+    ".git",
+    ".venv",
+    "venv",
+    ".mypy_cache",
+    ".pytest_cache",
+    "node_modules",
+    "htmlcov",
+    "uploads",
+    "backups",
+    "build",
+    "dist",
+    "__pycache__"
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501", "E402", "F403", "F405"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
+warn_redundant_casts = true
 disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = false
 ignore_missing_imports = true
+follow_imports = "silent"
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -109,3 +168,148 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --cov=. --cov-report=html --cov-report=term"
+
+[tool.interrogate]
+# Minimum docstring coverage (%) enforced in CI — ratchet upward only as coverage improves (#1147).
+fail-under = 85.0
+ignore-init-method = true
+ignore-init-module = true
+ignore-magic = true
+ignore-private = false
+ignore-semiprivate = false
+ignore-nested-functions = true
+ignore-property-decorators = false
+exclude = [
+    "tests",
+    "scripts",
+    "docs",
+    "htmlcov",
+    "node_modules",
+    ".venv",
+    "venv",
+    "build",
+    "dist",
+]
+verbose = 1
+quiet = false
+color = true
+
+[tool.vulture]
+min_confidence = 60
+paths = [
+    "agents",
+    "blueprints",
+    "db",
+    "routes",
+    "scripts",
+    "services",
+    "utils",
+    "tests",
+    "config.py",
+    "gunicorn.conf.py",
+    "seed.py",
+    "test.py",
+    "wsgi.py",
+    ".vulture-whitelist.py",
+]
+exclude = [
+    "*__pycache__*",
+    "node_modules/*",
+    "htmlcov/*",
+    ".venv/*",
+    "venv/*",
+    "uploads/*",
+    "backups/*",
+]
+ignore_decorators = [
+    "@*.route",
+    "@*.errorhandler",
+    "@*.before_request",
+    "@*.after_request",
+    "@*.context_processor",
+    "@*.cli.command",
+    "@field_validator",
+    "@validator",
+]
+ignore_names = [
+    "setUp",
+    "tearDown",
+    "setUpClass",
+    "tearDownClass",
+]
+
+[tool.deptry]
+extend_exclude = [
+    "^node_modules",
+    "^htmlcov",
+    "^uploads",
+    "^backups",
+    "^docs",
+    "^\\.zap",
+    "^app\\.py$",
+    "^prompts\\.py$",
+]
+known_first_party = [
+    "agents",
+    "api",
+    "blueprints",
+    "config",
+    "db",
+    "prompts",
+    "routes",
+    "scripts",
+    "services",
+    "tests",
+    "utils",
+]
+
+[tool.deptry.package_module_name_map]
+Flask = "flask"
+Flask-WTF = "flask_wtf"
+PyPDF2 = "PyPDF2"
+beautifulsoup4 = "bs4"
+google-genai = "google"
+python-dateutil = "dateutil"
+python-docx = "docx"
+python-dotenv = "dotenv"
+reportlab = "reportlab"
+gunicorn = "gunicorn"
+pytest-cov = "pytest_cov"
+
+[tool.deptry.per_rule_ignores]
+# Runtime servers and CLI dev tools invoked outside Python imports
+DEP002 = [
+    "gunicorn",
+    "pytest-cov",
+    "black",
+    "flake8",
+    "mypy",
+    "pdoc",
+    "interrogate",
+    "vulture",
+    "deptry",
+]
+# Optional feature-detected runtime dependencies guarded via try/except ImportError
+DEP001 = [
+    "backports",
+    "cryptography",
+    "pdf2image",
+    "psycopg",
+    "pytesseract",
+    "sentry_sdk",
+    "yaml",
+]
+# Direct imports of Flask transitive sub-packages
+DEP003 = ["click", "markupsafe", "werkzeug"]
+# Dev/test packages legitimately imported under tests/
+DEP004 = [
+    "pytest",
+    "hypothesis",
+    "black",
+    "flake8",
+    "mypy",
+    "pdoc",
+    "interrogate",
+    "vulture",
+    "deptry",
+]
