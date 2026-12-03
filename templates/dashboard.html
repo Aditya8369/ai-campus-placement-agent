@@ -1696,6 +1696,69 @@
       </div>
       {% endif %}
 
+      <!-- PDF Hyperlink Annotation & Profile Link Audit Card (#1242) -->
+      {% set link_audit = pdf_link_audit|default(analysis.results.pdf_link_audit if analysis and analysis.results else none)|default(format_compat.link_audit if format_compat else none) %}
+      {% if link_audit %}
+      <div
+        class="card glass-card p-4 border-0 mb-4 shadow-sm {% if link_audit.has_issues %}border border-warning-subtle{% endif %}"
+        id="pdfLinkAnnotationsAuditCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
+          <div>
+            <span class="text-primary fw-semibold text-uppercase small">Clickable Link Audit</span>
+            <h4 class="fw-bold mb-1">
+              <i class="fa-solid fa-link text-primary me-2"></i> PDF Hyperlink &amp; Profile Check
+            </h4>
+            <p class="text-secondary small mb-0">{{ link_audit.summary }}</p>
+          </div>
+          <div>
+            {% if not link_audit.has_issues %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill small">
+              <i class="fa-solid fa-circle-check me-1"></i> Clickable Links Verified
+            </span>
+            {% else %}
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 rounded-pill small">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i> Needs Attention
+            </span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if link_audit.plain_text_links and link_audit.plain_text_links|length > 0 %}
+        <div class="alert alert-warning py-2 px-3 rounded-3 mb-3 small" id="plainTextLinksAlert">
+          <strong class="d-block mb-1"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Plain-Text URLs (Not Clickable):</strong>
+          <ul class="mb-0 ps-3">
+            {% for pt in link_audit.plain_text_links %}
+            <li>
+              <code>{{ pt.url }}</code> &mdash; {{ pt.suggestion }}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if link_audit.malformed_links and link_audit.malformed_links|length > 0 %}
+        <div class="alert alert-danger py-2 px-3 rounded-3 mb-3 small" id="malformedDomainLinksAlert">
+          <strong class="d-block mb-1"><i class="fa-solid fa-circle-xmark me-1"></i> Malformed Link Domains:</strong>
+          <ul class="mb-0 ps-3">
+            {% for mf in link_audit.malformed_links %}
+            <li>
+              <code>{{ mf.url }}</code> ({{ mf.reason }}) &mdash; {{ mf.suggestion }}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if link_audit.missing_profiles and link_audit.missing_profiles|length > 0 %}
+        <div class="alert alert-info py-2 px-3 rounded-3 mb-0 small" id="missingTechProfilesAlert">
+          <i class="fa-solid fa-user-plus me-1"></i>
+          <strong>Missing recommended profile(s) for technical roles:</strong>
+          {{ link_audit.missing_profiles | join(', ') }}. Adding clickable GitHub and LinkedIn links helps recruiters review your projects directly.
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
       <!-- Resume Profile Links Health Card (#845) -->
       {% set links_data = resume_links|default(analysis.results.resume_links if analysis and analysis.results else none)
       %}
@@ -1800,6 +1863,69 @@
           </div>
           {% endfor %}
         </div>
+      </div>
+      {% endif %}
+
+      <!-- PDF Hyperlink Annotation & Profile Link Audit Card (#1242) -->
+      {% set link_audit = pdf_link_audit|default(analysis.results.pdf_link_audit if analysis and analysis.results else none)|default(format_compat.link_audit if format_compat else none) %}
+      {% if link_audit %}
+      <div
+        class="card glass-card p-4 border-0 mb-4 shadow-sm {% if link_audit.has_issues %}border border-warning-subtle{% endif %}"
+        id="pdfLinkAnnotationsAuditCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
+          <div>
+            <span class="text-primary fw-semibold text-uppercase small">Clickable Link Audit</span>
+            <h4 class="fw-bold mb-1">
+              <i class="fa-solid fa-link text-primary me-2"></i> PDF Hyperlink &amp; Profile Check
+            </h4>
+            <p class="text-secondary small mb-0">{{ link_audit.summary }}</p>
+          </div>
+          <div>
+            {% if not link_audit.has_issues %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill small">
+              <i class="fa-solid fa-circle-check me-1"></i> Clickable Links Verified
+            </span>
+            {% else %}
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 rounded-pill small">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i> Needs Attention
+            </span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if link_audit.plain_text_links and link_audit.plain_text_links|length > 0 %}
+        <div class="alert alert-warning py-2 px-3 rounded-3 mb-3 small" id="plainTextLinksAlert">
+          <strong class="d-block mb-1"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Plain-Text URLs (Not Clickable):</strong>
+          <ul class="mb-0 ps-3">
+            {% for pt in link_audit.plain_text_links %}
+            <li>
+              <code>{{ pt.url }}</code> &mdash; {{ pt.suggestion }}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if link_audit.malformed_links and link_audit.malformed_links|length > 0 %}
+        <div class="alert alert-danger py-2 px-3 rounded-3 mb-3 small" id="malformedDomainLinksAlert">
+          <strong class="d-block mb-1"><i class="fa-solid fa-circle-xmark me-1"></i> Malformed Link Domains:</strong>
+          <ul class="mb-0 ps-3">
+            {% for mf in link_audit.malformed_links %}
+            <li>
+              <code>{{ mf.url }}</code> ({{ mf.reason }}) &mdash; {{ mf.suggestion }}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if link_audit.missing_profiles and link_audit.missing_profiles|length > 0 %}
+        <div class="alert alert-info py-2 px-3 rounded-3 mb-0 small" id="missingTechProfilesAlert">
+          <i class="fa-solid fa-user-plus me-1"></i>
+          <strong>Missing recommended profile(s) for technical roles:</strong>
+          {{ link_audit.missing_profiles | join(', ') }}. Adding clickable GitHub and LinkedIn links helps recruiters review your projects directly.
+        </div>
+        {% endif %}
       </div>
       {% endif %}
 
