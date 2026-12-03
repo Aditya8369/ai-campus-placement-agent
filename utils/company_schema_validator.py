@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.parse
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -48,6 +49,24 @@ OPTIONAL_FIELDS: Dict[str, Any] = {
     "is_verified": bool,
     "verification_status": str,
     "verified_by": str,
+    "assessment": dict,
+}
+
+_ASSESSMENT_ALLOWED_KEYS: Set[str] = {
+    "sections",
+    "last_verified",
+    "source_name",
+    "source_url",
+    "notes",
+}
+
+_ASSESSMENT_SECTION_ALLOWED_KEYS: Set[str] = {
+    "name",
+    "question_count",
+    "duration_minutes",
+    "negative_marking",
+    "sectional_cutoff",
+    "notes",
 }
 
 
@@ -384,4 +403,342 @@ def validate_companies_data(data: Any, raw_json: Optional[str] = None) -> List[C
                     )
                 )
 
+        if "assessment" in profile and profile["assessment"] is not None:
+            _validate_assessment_block(company_name, profile["assessment"], errors)
+
     return errors
+
+
+def _validate_positive_int_or_none(
+    company_name: str,
+    field_path: str,
+    val: Any,
+    errors: List[CompanyValidationError],
+) -> None:
+    """Validate optional positive integer count/duration without confusing bool for int."""
+    if val is None:
+        return
+    if isinstance(val, bool) or not isinstance(val, int):
+        errors.append(
+            CompanyValidationError(
+                company=company_name,
+                field=field_path,
+                error_type="invalid_type",
+                message=f"Field '{field_path}' must be an integer or null, got {type(val).__name__}.",
+                received_value=val,
+                remedy=f"Use a positive integer (e.g. 30) or null if unknown for '{field_path}'.",
+            )
+        )
+        return
+    if val < 1:
+        errors.append(
+            CompanyValidationError(
+                company=company_name,
+                field=field_path,
+                error_type="out_of_range",
+                message=f"Field '{field_path}' must be >= 1, got {val}.",
+                received_value=val,
+                remedy=f"Provide a positive integer >= 1 or null if unknown for '{field_path}'.",
+            )
+        )
+
+
+def _validate_bool_or_none(
+    company_name: str,
+    field_path: str,
+    val: Any,
+    errors: List[CompanyValidationError],
+) -> None:
+    """Validate optional boolean flag where null explicitly represents unknown."""
+    if val is None:
+        return
+    if not isinstance(val, bool):
+        errors.append(
+            CompanyValidationError(
+                company=company_name,
+                field=field_path,
+                error_type="invalid_type",
+                message=f"Field '{field_path}' must be a boolean or null, got {type(val).__name__}.",
+                received_value=val,
+                remedy=f"Use true, false, or null if unknown for '{field_path}'.",
+            )
+        )
+
+
+def _validate_assessment_block(
+    company_name: str,
+    assessment: Any,
+    errors: List[CompanyValidationError],
+) -> None:
+    """Validate the optional structured online assessment pattern block (#1216)."""
+    if not isinstance(assessment, dict):
+        return  # Type error already recorded by OPTIONAL_FIELDS check
+
+    unknown_top = sorted(set(assessment.keys()) - _ASSESSMENT_ALLOWED_KEYS)
+    for bad_key in unknown_top:
+        errors.append(
+            CompanyValidationError(
+                company=company_name,
+                field=f"assessment.{bad_key}",
+                error_type="unexpected_field",
+                message=f"Unexpected field '{bad_key}' in assessment block.",
+                received_value=assessment.get(bad_key),
+                remedy=f"Allowed assessment keys are: {sorted(_ASSESSMENT_ALLOWED_KEYS)}.",
+            )
+        )
+
+    # Required: last_verified (valid ISO YYYY-MM-DD calendar date)
+    last_verified = assessment.get("last_verified")
+    if not isinstance(last_verified, str) or not last_verified.strip():
+        errors.append(
+            CompanyValidationError(
+                company=company_name,
+                field="assessment.last_verified",
+                error_type="missing_required_field",
+                message="Assessment block requires 'last_verified' in YYYY-MM-DD format.",
+                received_value=last_verified,
+                remedy="Set assessment.last_verified to an ISO date string like '2026-10-18'.",
+            )
+        )
+    elif not ISO_DATE_REGEX.match(last_verified):
+        errors.append(
+            CompanyValidationError(
+                company=company_name,
+                field="assessment.last_verified",
+                error_type="invalid_date_format",
+                message=f"assessment.last_verified '{last_verified}' must use YYYY-MM-DD format.",
+                received_value=last_verified,
+            )
+        )
+    else:
+        try:
+            datetime.strptime(last_verified, "%Y-%m-%d")
+        except ValueError:
+            errors.append(
+                CompanyValidationError(
+                    company=company_name,
+                    field="assessment.last_verified",
+                    error_type="invalid_date_format",
+                    message=f"assessment.last_verified '{last_verified}' is not a valid calendar date.",
+                    received_value=last_verified,
+                )
+            )
+
+    # Required: source_url (valid http/https URL)
+    source_url = assessment.get("source_url")
+    if not isinstance(source_url, str) or not source_url.strip():
+        errors.append(
+            CompanyValidationError(
+                company=company_name,
+                field="assessment.source_url",
+                error_type="missing_required_field",
+                message="Assessment block requires a non-empty 'source_url'.",
+                received_value=source_url,
+            )
+        )
+    else:
+        ok, reason = is_valid_url(source_url)
+        if not ok:
+            errors.append(
+                CompanyValidationError(
+                    company=company_name,
+                    field="assessment.source_url",
+                    error_type="invalid_url",
+                    message=f"Invalid URL in 'assessment.source_url': {reason}",
+                    received_value=source_url,
+                )
+            )
+
+    # Optional strings on assessment
+    for opt_str_field in ("source_name", "notes"):
+        if opt_str_field in assessment and assessment[opt_str_field] is not None:
+            sval = assessment[opt_str_field]
+            if not isinstance(sval, str) or not sval.strip():
+                errors.append(
+                    CompanyValidationError(
+                        company=company_name,
+                        field=f"assessment.{opt_str_field}",
+                        error_type="invalid_type",
+                        message=f"assessment.{opt_str_field} must be a non-empty string or null.",
+                        received_value=sval,
+                    )
+                )
+
+    # Required: sections (non-empty list of section dicts)
+    sections = assessment.get("sections")
+    if not isinstance(sections, list) or len(sections) == 0:
+        errors.append(
+            CompanyValidationError(
+                company=company_name,
+                field="assessment.sections",
+                error_type="empty_list" if isinstance(sections, list) else "invalid_type",
+                message="assessment.sections must be a non-empty list of section objects.",
+                received_value=sections,
+                remedy="Add at least one section with a 'name' field.",
+            )
+        )
+        return
+
+    for idx, sec in enumerate(sections):
+        prefix = f"assessment.sections[{idx}]"
+        if not isinstance(sec, dict):
+            errors.append(
+                CompanyValidationError(
+                    company=company_name,
+                    field=prefix,
+                    error_type="invalid_type",
+                    message=f"{prefix} must be a JSON object.",
+                    received_value=sec,
+                )
+            )
+            continue
+
+        bad_sec_keys = sorted(set(sec.keys()) - _ASSESSMENT_SECTION_ALLOWED_KEYS)
+        for bad_key in bad_sec_keys:
+            errors.append(
+                CompanyValidationError(
+                    company=company_name,
+                    field=f"{prefix}.{bad_key}",
+                    error_type="unexpected_field",
+                    message=f"Unexpected field '{bad_key}' in {prefix}.",
+                    received_value=sec.get(bad_key),
+                )
+            )
+
+        sec_name = sec.get("name")
+        if not isinstance(sec_name, str) or not sec_name.strip():
+            errors.append(
+                CompanyValidationError(
+                    company=company_name,
+                    field=f"{prefix}.name",
+                    error_type="missing_required_field" if "name" not in sec else "empty_value",
+                    message=f"{prefix}.name must be a non-empty string.",
+                    received_value=sec_name,
+                )
+            )
+
+        _validate_positive_int_or_none(company_name, f"{prefix}.question_count", sec.get("question_count"), errors)
+        _validate_positive_int_or_none(company_name, f"{prefix}.duration_minutes", sec.get("duration_minutes"), errors)
+        _validate_bool_or_none(company_name, f"{prefix}.negative_marking", sec.get("negative_marking"), errors)
+        _validate_bool_or_none(company_name, f"{prefix}.sectional_cutoff", sec.get("sectional_cutoff"), errors)
+
+        if "notes" in sec and sec["notes"] is not None:
+            s_notes = sec["notes"]
+            if not isinstance(s_notes, str) or not s_notes.strip():
+                errors.append(
+                    CompanyValidationError(
+                        company=company_name,
+                        field=f"{prefix}.notes",
+                        error_type="invalid_type",
+                        message=f"{prefix}.notes must be a non-empty string or null.",
+                        received_value=s_notes,
+                    )
+                )
+
+
+def normalize_assessment_pattern(
+    raw_assessment: Any,
+    default_source_name: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Normalize an optional online assessment pattern block for UI/API rendering (#1216).
+    Preserves `None` for unconfirmed counts, durations, negative marking, and cutoffs
+    so callers display explicit unknown markers instead of guessing.
+    """
+    if not isinstance(raw_assessment, dict):
+        return None
+    raw_sections = raw_assessment.get("sections")
+    if not isinstance(raw_sections, list) or len(raw_sections) == 0:
+        return None
+
+    sections: List[Dict[str, Any]] = []
+    for sec in raw_sections:
+        if not isinstance(sec, dict):
+            continue
+        name = str(sec.get("name") or "").strip()
+        if not name:
+            continue
+        q_count = sec.get("question_count")
+        dur_min = sec.get("duration_minutes")
+        neg = sec.get("negative_marking")
+        cutoff = sec.get("sectional_cutoff")
+        sec_notes = (
+            str(sec.get("notes")).strip()
+            if sec.get("notes") is not None and str(sec.get("notes")).strip()
+            else None
+        )
+
+        sections.append(
+            {
+                "name": name,
+                "question_count": q_count if (isinstance(q_count, int) and not isinstance(q_count, bool) and q_count > 0) else None,
+                "duration_minutes": dur_min if (isinstance(dur_min, int) and not isinstance(dur_min, bool) and dur_min > 0) else None,
+                "negative_marking": neg if isinstance(neg, bool) else None,
+                "sectional_cutoff": cutoff if isinstance(cutoff, bool) else None,
+                "notes": sec_notes,
+            }
+        )
+
+    if not sections:
+        return None
+
+    raw_last_verified = str(raw_assessment.get("last_verified") or "").strip() or None
+    last_verified_display = "Date unconfirmed"
+    if raw_last_verified:
+        try:
+            last_verified_display = datetime.strptime(raw_last_verified, "%Y-%m-%d").strftime("%B %d, %Y")
+        except ValueError:
+            last_verified_display = raw_last_verified
+
+    raw_url = raw_assessment.get("source_url")
+    source_url: Optional[str] = None
+    if isinstance(raw_url, str):
+        trimmed = raw_url.strip()
+        ok, _ = is_valid_url(trimmed)
+        if ok:
+            source_url = trimmed
+
+    src_name = (
+        str(raw_assessment.get("source_name") or "").strip()
+        or default_source_name
+        or "Verified Recruitment Source"
+    )
+    notes = (
+        str(raw_assessment.get("notes")).strip()
+        if raw_assessment.get("notes") is not None and str(raw_assessment.get("notes")).strip()
+        else None
+    )
+
+    return {
+        "sections": sections,
+        "last_verified": raw_last_verified or "Date unconfirmed",
+        "last_verified_display": last_verified_display,
+        "source_name": src_name,
+        "source_url": source_url,
+        "notes": notes,
+    }
+
+
+def load_company_assessment_lookup(companies_file: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    """Load normalized `assessment` blocks keyed by lowercased company name from `data/companies.json`."""
+    path = companies_file or (Path(__file__).resolve().parent.parent / "data" / "companies.json")
+    lookup: Dict[str, Dict[str, Any]] = {}
+    if not path.exists():
+        return lookup
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if not isinstance(data, dict):
+            return lookup
+        for comp_name, guide in data.items():
+            if not isinstance(guide, dict) or "assessment" not in guide:
+                continue
+            normalized = normalize_assessment_pattern(
+                guide.get("assessment"),
+                default_source_name=guide.get("source_name"),
+            )
+            if normalized is not None:
+                lookup[str(comp_name).strip().lower()] = normalized
+    except Exception:
+        return lookup
+    return lookup

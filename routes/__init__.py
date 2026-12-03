@@ -75,6 +75,7 @@ from utils.text_sanitizer import (
     is_safe_url,
     break_long_words,
 )
+from utils.image_optimizer import get_responsive_image_info
 import config
 
 from .common import (
@@ -146,6 +147,7 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["safe_url"] = sanitize_url
     app.jinja_env.filters["is_safe_url"] = is_safe_url
     app.jinja_env.filters["safe_break"] = break_long_words
+    app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
 
@@ -158,9 +160,20 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_ALWAYS_ENFORCE"] = getattr(config, "CAPTCHA_ALWAYS_ENFORCE", True)
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
     app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
+    app.config["BASE_URL"] = getattr(config, "BASE_URL", "http://localhost:5000")
+    app.config["SECURITY_TXT_CONTACT"] = getattr(config, "SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu")
+    app.config["SECURITY_TXT_EXPIRES"] = getattr(config, "SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z")
+    app.config["SECURITY_TXT_LANGUAGES"] = getattr(config, "SECURITY_TXT_LANGUAGES", "en")
+    app.config["SECURITY_TXT_POLICY_URL"] = getattr(config, "SECURITY_TXT_POLICY_URL", "")
+    app.config["SECURITY_TXT_CANONICAL_URL"] = getattr(config, "SECURITY_TXT_CANONICAL_URL", "")
+    app.config["SECURITY_TXT_ACKNOWLEDGMENTS_URL"] = getattr(config, "SECURITY_TXT_ACKNOWLEDGMENTS_URL", "")
+    app.config["SECURITY_TXT_ENCRYPTION_KEY_URL"] = getattr(config, "SECURITY_TXT_ENCRYPTION_KEY_URL", "")
 
     if config_override:
         app.config.update(config_override)
+
+    # Apply explicit ProxyFix middleware only when trusted proxy hops are configured (#1142)
+    configure_proxy_fix(app)
 
     # Derived from the final SESSION_TIMEOUT_SECONDS, so an override cannot be
     # stranded behind a lifetime computed earlier in this function (#949).
@@ -182,6 +195,26 @@ def create_app(config_override=None) -> Flask:
     csrf.init_app(app)
 
     # Attach app-level hooks and error handlers
+    @app.before_request
+    def validate_host_header():
+        allowed, reason = validate_request_host(request)
+        if not allowed:
+            logger.warning("Rejected request due to host validation: %s", reason)
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({
+                    "status": "error",
+                    "error": "invalid_host",
+                    "message": "Invalid or disallowed Host header.",
+                }), 400
+            return make_response("Invalid or disallowed Host header.", 400)
+        return None
+
     @app.before_request
     def require_login():
         endpoint_name = (request.endpoint or "").split(".")[-1]
@@ -239,6 +272,8 @@ def create_app(config_override=None) -> Flask:
             "dev_email_preview_view",
             "privacy_policy",
             "terms_of_service",
+            "security_txt",
+            "security_policy",
             "accept_updated_terms",
             "contributors_page",
             "healthz",

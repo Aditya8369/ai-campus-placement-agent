@@ -20,7 +20,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 import config
 import prompts
-from utils.gemini import generate_json_response, AIAnalysisError
+from utils.gemini import generate_json_response
 from utils.prompt_security import (
     sanitize_untrusted_text,
     encapsulate_untrusted_input,

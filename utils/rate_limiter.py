@@ -30,16 +30,11 @@ class InMemoryRateLimiter:
 
     def get_client_ip(self) -> str:
         """
-        Extracts genuine client IP address considering reverse proxies (X-Forwarded-For).
-        Falls back to remote_addr if headers are not present.
+        Extracts genuine client IP address using trusted reverse-proxy settings.
         """
-        if request.headers.get("X-Forwarded-For"):
-            # The first IP in the list represents the originating client
-            client_ip = request.headers["X-Forwarded-For"].split(",")[0].strip()
-            return client_ip
-        if request.headers.get("X-Real-IP"):
-            return request.headers["X-Real-IP"].strip()
-        return request.remote_addr or "127.0.0.1"
+        from utils.proxy_security import get_client_ip
+
+        return get_client_ip(request)
 
     def is_allowed(
         self, key: str, max_requests: int, window_seconds: int
