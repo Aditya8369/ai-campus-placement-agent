@@ -83,6 +83,34 @@ Every ignored advisory in `.pip-audit-ignore.yml` **strictly requires**:
 - Any exemption missing a `reason` or `expiry` date is immediately rejected, causing CI to fail.
 - Once the expiration date passes (`expiry < today`), the exemption automatically expires and the CI build fails until the dependency is upgraded or a renewed justification with a new expiration date is reviewed and merged.
 
+### Automated Security & Dependency Scanning
+
+- **Dependabot (`.github/dependabot.yml`)**: Automatically checks `pip` packages and `github-actions` workflows on a weekly schedule and opens update pull requests.
+- **CodeQL Static Analysis (`.github/workflows/codeql.yml`)**: Runs CodeQL analysis for `python` and `javascript-typescript` on every push to `main`, every pull request targeting `main`, and on a weekly schedule. Findings appear in the repository's **Security -> Code scanning** tab.
+
+### GitHub Secret Scanning & Push Protection
+
+Repository maintainers keep **Secret scanning** and **Push protection** enabled in GitHub repository settings:
+
+1. Open **Settings -> Code security and analysis** on GitHub.
+2. Enable **Secret scanning** to detect accidentally committed API keys, tokens, and credentials.
+3. Enable **Push protection** so pushes containing supported secrets are blocked before they reach the remote repository.
+
+If push protection blocks a commit locally, remove the secret from the staged/committed history and rotate the credential if it was ever shared.
+
+### Maintainer Alert Triage Notes
+
+- **Dependabot Alerts & Update PRs**:
+  1. Prioritize `critical` and `high` severity advisories in runtime dependencies (`requirements.txt`).
+  2. Verify CI passes on the Dependabot PR and merge promptly; if an upgrade breaks compatibility or lacks an upstream patch, document a time-limited exemption in `.pip-audit-ignore.yml` with `reason` and `expiry`.
+- **CodeQL Alerts (`Security -> Code scanning`)**:
+  1. Review new alerts on pull requests before merging and check weekly scheduled scan results.
+  2. Fix true positives at the source (e.g., input validation, injection, or path traversal guards).
+  3. Dismiss verified false positives or test-only findings with a brief explanatory comment.
+- **Secret Scanning Alerts (`Security -> Secret scanning`)**:
+  1. Treat any exposed credential as compromised: **revoke and rotate** the key/token immediately with its provider.
+  2. Remove the secret from tracked files (and rewrite history if necessary), then resolve the alert as **Revoked** with a short audit note.
+
 ### Security Resources
 
 - [OWASP Python Security](https://owasp.org/www-project-python-security/)

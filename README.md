@@ -891,6 +891,7 @@ We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guid
 ## Community & Support
 
 - 🆘 [Support Guide](SUPPORT.md) - Get help and common solutions
+- 🔒 [Security Policy & Alert Triage](SECURITY.md) - Vulnerability reporting, CodeQL, Dependabot, secret scanning, and maintainer triage notes
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
 ---
