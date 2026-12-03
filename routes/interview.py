@@ -208,6 +208,17 @@ def academic_questions_guide() -> str:
     return render_template("academic_questions_guide.html")
 
 
+@interview_bp.route("/video-readiness")
+@interview_bp.route("/interview/readiness-check")
+def video_readiness_check() -> str:
+    """
+    Renders the client-side video interview readiness checker (#1134).
+    All camera, microphone, lighting, and connection checks run strictly in the browser;
+    no media or audio leaves the device.
+    """
+    return render_template("video_readiness.html")
+
+
 @interview_bp.route("/interview/<analysis_id>")
 def interview(analysis_id: str) -> str:
     """
