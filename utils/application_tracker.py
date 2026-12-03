@@ -56,6 +56,14 @@ def _get_conn(db_path: Optional[str] = None) -> sqlite3.Connection:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_placement_apps_user ON placement_applications(user_id)"
     )
+    existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(placement_applications)").fetchall()}
+    for col_name, col_def in (
+        ("archived_at", "TEXT"),
+        ("archived_season", "TEXT"),
+        ("rollover_id", "TEXT"),
+    ):
+        if col_name not in existing_cols:
+            conn.execute(f"ALTER TABLE placement_applications ADD COLUMN {col_name} {col_def}")
     return conn
 
 
@@ -228,6 +236,7 @@ def list_applications(
     sort_dir: str = "asc",
     reference_date: Optional[date] = None,
     db_path: Optional[str] = None,
+    include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
     clean_filter = (status_filter or "all").strip().lower()
     if clean_filter != "all" and clean_filter not in APPLICATION_STATUSES:
@@ -241,14 +250,15 @@ def list_applications(
 
     conn = _get_conn(db_path)
     try:
+        archive_clause = "" if include_archived else " AND archived_at IS NULL"
         if clean_filter == "all":
             rows = conn.execute(
-                "SELECT * FROM placement_applications WHERE user_id = ?",
+                f"SELECT * FROM placement_applications WHERE user_id = ?{archive_clause}",
                 (user_id,),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM placement_applications WHERE user_id = ? AND status = ?",
+                f"SELECT * FROM placement_applications WHERE user_id = ? AND status = ?{archive_clause}",
                 (user_id, clean_filter),
             ).fetchall()
 

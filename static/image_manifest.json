@@ -1,0 +1,234 @@
+{
+  "version": "1.0",
+  "widths": [
+    64,
+    128,
+    192,
+    384,
+    512
+  ],
+  "images": {
+    "/static/icons/apple-touch-icon.png": {
+      "source": "/static/icons/apple-touch-icon.png",
+      "webp": "/static/icons/apple-touch-icon.webp",
+      "width": 180,
+      "height": 180,
+      "original_bytes": 1581,
+      "webp_bytes": 2966,
+      "webp_srcset": [
+        {
+          "url": "/static/icons/apple-touch-icon-64w.webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 1752
+        },
+        {
+          "url": "/static/icons/apple-touch-icon-128w.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3526
+        },
+        {
+          "url": "/static/icons/apple-touch-icon.webp",
+          "width": 180,
+          "height": 180,
+          "bytes": 2966
+        }
+      ],
+      "fallback_srcset": [
+        {
+          "url": "/static/icons/apple-touch-icon.png",
+          "width": 180,
+          "height": 180,
+          "bytes": 1581
+        }
+      ]
+    },
+    "/static/icons/icon-192x192.png": {
+      "source": "/static/icons/icon-192x192.png",
+      "webp": "/static/icons/icon-192x192.webp",
+      "width": 192,
+      "height": 192,
+      "original_bytes": 1760,
+      "webp_bytes": 3028,
+      "webp_srcset": [
+        {
+          "url": "/static/icons/icon-192x192-64w.webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 1758
+        },
+        {
+          "url": "/static/icons/icon-192x192-128w.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3476
+        },
+        {
+          "url": "/static/icons/icon-192x192.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 3028
+        }
+      ],
+      "fallback_srcset": [
+        {
+          "url": "/static/icons/icon-192x192.png",
+          "width": 192,
+          "height": 192,
+          "bytes": 1760
+        }
+      ]
+    },
+    "/static/icons/icon-512x512.png": {
+      "source": "/static/icons/icon-512x512.png",
+      "webp": "/static/icons/icon-512x512.webp",
+      "width": 512,
+      "height": 512,
+      "original_bytes": 5114,
+      "webp_bytes": 7710,
+      "webp_srcset": [
+        {
+          "url": "/static/icons/icon-512x512-64w.webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 1772
+        },
+        {
+          "url": "/static/icons/icon-512x512-128w.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 3520
+        },
+        {
+          "url": "/static/icons/icon-512x512-192w.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 5120
+        },
+        {
+          "url": "/static/icons/icon-512x512-384w.webp",
+          "width": 384,
+          "height": 384,
+          "bytes": 10108
+        },
+        {
+          "url": "/static/icons/icon-512x512.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 7710
+        }
+      ],
+      "fallback_srcset": [
+        {
+          "url": "/static/icons/icon-512x512-64w.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 3613
+        },
+        {
+          "url": "/static/icons/icon-512x512.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 5114
+        }
+      ]
+    },
+    "/static/icons/icon-maskable-192x192.png": {
+      "source": "/static/icons/icon-maskable-192x192.png",
+      "webp": "/static/icons/icon-maskable-192x192.webp",
+      "width": 192,
+      "height": 192,
+      "original_bytes": 1120,
+      "webp_bytes": 1752,
+      "webp_srcset": [
+        {
+          "url": "/static/icons/icon-maskable-192x192-64w.webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 656
+        },
+        {
+          "url": "/static/icons/icon-maskable-192x192-128w.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1222
+        },
+        {
+          "url": "/static/icons/icon-maskable-192x192.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 1752
+        }
+      ],
+      "fallback_srcset": [
+        {
+          "url": "/static/icons/icon-maskable-192x192.png",
+          "width": 192,
+          "height": 192,
+          "bytes": 1120
+        }
+      ]
+    },
+    "/static/icons/icon-maskable-512x512.png": {
+      "source": "/static/icons/icon-maskable-512x512.png",
+      "webp": "/static/icons/icon-maskable-512x512.webp",
+      "width": 512,
+      "height": 512,
+      "original_bytes": 3500,
+      "webp_bytes": 4526,
+      "webp_srcset": [
+        {
+          "url": "/static/icons/icon-maskable-512x512-64w.webp",
+          "width": 64,
+          "height": 64,
+          "bytes": 634
+        },
+        {
+          "url": "/static/icons/icon-maskable-512x512-128w.webp",
+          "width": 128,
+          "height": 128,
+          "bytes": 1174
+        },
+        {
+          "url": "/static/icons/icon-maskable-512x512-192w.webp",
+          "width": 192,
+          "height": 192,
+          "bytes": 1688
+        },
+        {
+          "url": "/static/icons/icon-maskable-512x512-384w.webp",
+          "width": 384,
+          "height": 384,
+          "bytes": 3492
+        },
+        {
+          "url": "/static/icons/icon-maskable-512x512.webp",
+          "width": 512,
+          "height": 512,
+          "bytes": 4526
+        }
+      ],
+      "fallback_srcset": [
+        {
+          "url": "/static/icons/icon-maskable-512x512-64w.png",
+          "width": 64,
+          "height": 64,
+          "bytes": 1753
+        },
+        {
+          "url": "/static/icons/icon-maskable-512x512-128w.png",
+          "width": 128,
+          "height": 128,
+          "bytes": 3358
+        },
+        {
+          "url": "/static/icons/icon-maskable-512x512.png",
+          "width": 512,
+          "height": 512,
+          "bytes": 3500
+        }
+      ]
+    }
+  }
+}

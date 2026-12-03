@@ -14,7 +14,15 @@ If you discover a security vulnerability in the AI Campus Placement Agent, pleas
 
 **Please do NOT report security vulnerabilities through public GitHub issues.**
 
-Instead, report the issue privately using [GitHub Security Advisories](https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new).
+Instead, report the issue privately using [GitHub Security Advisories](https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new) or check the instance's published contact metadata at `/.well-known/security.txt` and `/security`.
+
+#### Configuring `security.txt` (RFC 9116) for Deployments
+Each deployment serves RFC 9116 metadata at `/.well-known/security.txt` and a human-readable disclosure page at `/security` (linked in application footers). Customize the fields via environment variables (see `.env.example`):
+
+- `SECURITY_TXT_CONTACT`: Comma-separated contact URIs or email addresses (default `mailto:security@aicampus.edu`; bare emails are normalized to `mailto:`).
+- `SECURITY_TXT_EXPIRES`: RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`, default `2027-12-31T23:59:59Z`). Must stay in the future; CI verifies expiry with `python -m utils.security_txt --check`.
+- `SECURITY_TXT_LANGUAGES`: Preferred reporting languages (`Preferred-Languages`, default `en`).
+- `SECURITY_TXT_POLICY_URL`, `SECURITY_TXT_CANONICAL_URL`, `SECURITY_TXT_ENCRYPTION_KEY_URL`, `SECURITY_TXT_ACKNOWLEDGMENTS_URL`: Optional URL overrides (Policy and Canonical default to `<BASE_URL>/security` and `<BASE_URL>/.well-known/security.txt`).
 
 Include the following information in your report:
 
@@ -79,6 +87,34 @@ Every ignored advisory in either file **strictly requires**:
 - The CI audit runner (`utils/dependency_audit.py`) strictly validates both ignore files.
 - Any exemption missing a `reason` or `expiry` date is immediately rejected, causing CI to fail.
 - Once the expiration date passes (`expiry < today`), the exemption automatically expires and the CI build fails until the dependency is upgraded or a renewed justification with a new expiration date is reviewed and merged.
+
+### Automated Security & Dependency Scanning
+
+- **Dependabot (`.github/dependabot.yml`)**: Automatically checks `pip` packages and `github-actions` workflows on a weekly schedule and opens update pull requests.
+- **CodeQL Static Analysis (`.github/workflows/codeql.yml`)**: Runs CodeQL analysis for `python` and `javascript-typescript` on every push to `main`, every pull request targeting `main`, and on a weekly schedule. Findings appear in the repository's **Security -> Code scanning** tab.
+
+### GitHub Secret Scanning & Push Protection
+
+Repository maintainers keep **Secret scanning** and **Push protection** enabled in GitHub repository settings:
+
+1. Open **Settings -> Code security and analysis** on GitHub.
+2. Enable **Secret scanning** to detect accidentally committed API keys, tokens, and credentials.
+3. Enable **Push protection** so pushes containing supported secrets are blocked before they reach the remote repository.
+
+If push protection blocks a commit locally, remove the secret from the staged/committed history and rotate the credential if it was ever shared.
+
+### Maintainer Alert Triage Notes
+
+- **Dependabot Alerts & Update PRs**:
+  1. Prioritize `critical` and `high` severity advisories in runtime dependencies (`requirements.txt`).
+  2. Verify CI passes on the Dependabot PR and merge promptly; if an upgrade breaks compatibility or lacks an upstream patch, document a time-limited exemption in `.pip-audit-ignore.yml` with `reason` and `expiry`.
+- **CodeQL Alerts (`Security -> Code scanning`)**:
+  1. Review new alerts on pull requests before merging and check weekly scheduled scan results.
+  2. Fix true positives at the source (e.g., input validation, injection, or path traversal guards).
+  3. Dismiss verified false positives or test-only findings with a brief explanatory comment.
+- **Secret Scanning Alerts (`Security -> Secret scanning`)**:
+  1. Treat any exposed credential as compromised: **revoke and rotate** the key/token immediately with its provider.
+  2. Remove the secret from tracked files (and rewrite history if necessary), then resolve the alert as **Revoked** with a short audit note.
 
 ### Security Resources
 

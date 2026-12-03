@@ -105,6 +105,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`mock_assessment_attempts`](#mock_assessment_attempts) *(contains personal data)*
 - [`multi_role_comparisons`](#multi_role_comparisons) *(contains personal data)*
 - [`notification_delivery_logs`](#notification_delivery_logs) *(contains personal data)*
+- [`output_prediction_attempts`](#output_prediction_attempts) *(contains personal data)*
 - [`password_reset_tokens`](#password_reset_tokens) *(contains personal data)*
 - [`peer_accountability_groups`](#peer_accountability_groups) *(contains personal data)*
 - [`peer_feedback_requests`](#peer_feedback_requests) *(contains personal data)*
@@ -123,9 +124,11 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`preparation_snapshots`](#preparation_snapshots) *(contains personal data)*
 - [`public_portfolio_reports`](#public_portfolio_reports)
 - [`public_portfolios`](#public_portfolios) *(contains personal data)*
+- [`reading_comfort_preferences`](#reading_comfort_preferences) *(contains personal data)*
 - [`recently_viewed_jobs`](#recently_viewed_jobs) *(contains personal data)*
 - [`recommendation_dismissals`](#recommendation_dismissals) *(contains personal data)*
 - [`recruiter_contacts`](#recruiter_contacts) *(contains personal data)*
+- [`referral_contacts`](#referral_contacts) *(contains personal data)*
 - [`referral_outreach`](#referral_outreach) *(contains personal data)*
 - [`request_performance_metrics`](#request_performance_metrics)
 - [`resume_upload_fingerprints`](#resume_upload_fingerprints) *(contains personal data)*
@@ -134,6 +137,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`saved_internships`](#saved_internships) *(contains personal data)*
 - [`saved_job_descriptions`](#saved_job_descriptions) *(contains personal data)*
 - [`saved_question_explanations`](#saved_question_explanations) *(contains personal data)*
+- [`schedule_conflict_acknowledgements`](#schedule_conflict_acknowledgements) *(contains personal data)*
 - [`schema_migrations`](#schema_migrations)
 - [`section_feedback`](#section_feedback)
 - [`secure_shared_reports`](#secure_shared_reports) *(contains personal data)*
@@ -146,6 +150,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`skill_verifications`](#skill_verifications) *(contains personal data)*
 - [`soft_deleted_items`](#soft_deleted_items) *(contains personal data)*
 - [`star_stories`](#star_stories) *(contains personal data)*
+- [`student_achievement_badges`](#student_achievement_badges) *(contains personal data)*
 - [`student_action_card_dismissals`](#student_action_card_dismissals) *(contains personal data)*
 - [`student_batch_profiles`](#student_batch_profiles) *(contains personal data)*
 - [`student_behavioural_stories`](#student_behavioural_stories) *(contains personal data)*
@@ -158,6 +163,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`student_learning_resource_progress`](#student_learning_resource_progress) *(contains personal data)*
 - [`student_learning_resources`](#student_learning_resources) *(contains personal data)*
 - [`student_notification_preferences`](#student_notification_preferences) *(contains personal data)*
+- [`student_outreach_drafts`](#student_outreach_drafts) *(contains personal data)*
 - [`student_profiles`](#student_profiles) *(contains personal data)*
 - [`student_resumes`](#student_resumes) *(contains personal data)*
 - [`student_setup_checklists`](#student_setup_checklists) *(contains personal data)*
@@ -1467,6 +1473,8 @@ Student job application tracker entries including company, role, status stage, n
 | `job_description_snapshot` | `TEXT` | YES | — |  | No | — | `job_description_snapshot` field stored on `job_applications`. |
 | `tags` | `TEXT` | YES | `''` |  | No | — | `tags` field stored on `job_applications`. |
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `scheduled_at_utc` | `TEXT` | YES | — |  | No | — | `scheduled_at_utc` field stored on `job_applications`. |
+| `duration_minutes` | `INTEGER` | YES | `60` |  | No | — | `duration_minutes` field stored on `job_applications`. |
 | `is_archived` | `INTEGER` | YES | `0` |  | No | — | `is_archived` field stored on `job_applications`. |
 | `cycle_number` | `INTEGER` | YES | `1` |  | No | — | `cycle_number` field stored on `job_applications`. |
 
@@ -1521,6 +1529,22 @@ Stores `notification_delivery_logs` records.
 | `error_summary` | `TEXT` | YES | — |  | No | — | `error_summary` field stored on `notification_delivery_logs`. |
 | `dispatched_at` | `DATETIME` | YES | `CURRENT_TIMESTAMP` |  | No | — | `dispatched_at` field stored on `notification_delivery_logs`. |
 | `latency_ms` | `INTEGER` | YES | `0` |  | No | — | `latency_ms` field stored on `notification_delivery_logs`. |
+
+## output_prediction_attempts
+
+Stores `output_prediction_attempts` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `output_prediction_attempts`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `question_id` | `TEXT` | NO | — |  | No | — | `question_id` field stored on `output_prediction_attempts`. |
+| `language` | `TEXT` | NO | — |  | No | — | `language` field stored on `output_prediction_attempts`. |
+| `topic` | `TEXT` | NO | — |  | No | — | `topic` field stored on `output_prediction_attempts`. |
+| `difficulty` | `TEXT` | NO | — |  | No | — | `difficulty` field stored on `output_prediction_attempts`. |
+| `submitted_answer` | `TEXT` | NO | `''` |  | No | — | `submitted_answer` field stored on `output_prediction_attempts`. |
+| `is_correct` | `INTEGER` | NO | `0` |  | No | — | `is_correct` field stored on `output_prediction_attempts`. |
+| `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
 ## password_reset_tokens
 
@@ -1747,6 +1771,10 @@ Stores `preparation_calendar_events` records.
 | `priority` | `TEXT` | NO | `'Medium'` |  | No | — | `priority` field stored on `preparation_calendar_events`. |
 | `completed` | `INTEGER` | NO | `0` |  | No | — | `completed` field stored on `preparation_calendar_events`. |
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `start_at_utc` | `TEXT` | YES | — |  | No | — | `start_at_utc` field stored on `preparation_calendar_events`. |
+| `end_at_utc` | `TEXT` | YES | — |  | No | — | `end_at_utc` field stored on `preparation_calendar_events`. |
+| `duration_minutes` | `INTEGER` | YES | `60` |  | No | — | `duration_minutes` field stored on `preparation_calendar_events`. |
+| `source_timezone` | `TEXT` | YES | `'UTC'` |  | No | — | `source_timezone` field stored on `preparation_calendar_events`. |
 
 ## preparation_goals
 
@@ -1827,6 +1855,19 @@ Stores `public_portfolios` records.
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
+## reading_comfort_preferences
+
+Stores `reading_comfort_preferences` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `student_id` | `TEXT` | YES | — | YES | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `font_size_step` | `INTEGER` | NO | `2` |  | No | — | `font_size_step` field stored on `reading_comfort_preferences`. |
+| `line_spacing` | `REAL` | NO | `1.6` |  | No | — | `line_spacing` field stored on `reading_comfort_preferences`. |
+| `letter_spacing` | `REAL` | NO | `0.0` |  | No | — | `letter_spacing` field stored on `reading_comfort_preferences`. |
+| `dyslexic_font` | `INTEGER` | NO | `0` |  | No | — | `dyslexic_font` field stored on `reading_comfort_preferences`. |
+| `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
 ## recently_viewed_jobs
 
 Stores `recently_viewed_jobs` records.
@@ -1883,6 +1924,26 @@ Stores `recruiter_contacts` records.
 | `interaction_channel` | `TEXT` | YES | `'LinkedIn'` |  | No | — | `interaction_channel` field stored on `recruiter_contacts`. |
 | `status` | `TEXT` | YES | `'awaiting_reply'` |  | No | — | `status` field stored on `recruiter_contacts`. |
 | `notes` | `TEXT` | YES | `''` |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
+| `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## referral_contacts
+
+Stores `referral_contacts` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `referral_contacts`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `name` | `TEXT` | NO | — |  | **Yes** (Identity) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Display or person name. |
+| `role` | `TEXT` | NO | `''` |  | No | — | `role` field stored on `referral_contacts`. |
+| `company` | `TEXT` | NO | — |  | No | — | `company` field stored on `referral_contacts`. |
+| `source` | `TEXT` | NO | `''` |  | No | — | `source` field stored on `referral_contacts`. |
+| `contact_link` | `TEXT` | NO | `''` |  | No | — | `contact_link` field stored on `referral_contacts`. |
+| `outreach_status` | `TEXT` | NO | `'planned'` |  | No | — | `outreach_status` field stored on `referral_contacts`. |
+| `next_follow_up_date` | `TEXT` | NO | `''` |  | No | — | `next_follow_up_date` field stored on `referral_contacts`. |
+| `application_id` | `TEXT` | YES | — |  | No | — | `application_id` field stored on `referral_contacts`. |
+| `notes` | `TEXT` | NO | `''` |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
@@ -2030,6 +2091,19 @@ Stores `saved_question_explanations` records.
 | `is_custom_saved` | `INTEGER` | YES | `0` |  | No | — | `is_custom_saved` field stored on `saved_question_explanations`. |
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## schedule_conflict_acknowledgements
+
+Stores `schedule_conflict_acknowledgements` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `schedule_conflict_acknowledgements`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `conflict_key` | `TEXT` | NO | — |  | No | — | `conflict_key` field stored on `schedule_conflict_acknowledgements`. |
+| `event_a_key` | `TEXT` | NO | `''` |  | No | — | `event_a_key` field stored on `schedule_conflict_acknowledgements`. |
+| `event_b_key` | `TEXT` | NO | `''` |  | No | — | `event_b_key` field stored on `schedule_conflict_acknowledgements`. |
+| `acknowledged_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` |  | No | — | `acknowledged_at` field stored on `schedule_conflict_acknowledgements`. |
 
 ## schema_migrations
 
@@ -2214,6 +2288,19 @@ Stores `star_stories` records.
 | `result` | `TEXT` | NO | — |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | `created_at` | `TEXT` | NO | — |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TEXT` | NO | — |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## student_achievement_badges
+
+Stores `student_achievement_badges` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `student_achievement_badges`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `badge_id` | `TEXT` | NO | — |  | No | — | `badge_id` field stored on `student_achievement_badges`. |
+| `earned_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` |  | No | — | `earned_at` field stored on `student_achievement_badges`. |
+| `is_public` | `INTEGER` | NO | `0` |  | No | — | `is_public` field stored on `student_achievement_badges`. |
+| `evidence_summary` | `TEXT` | NO | `''` |  | No | — | `evidence_summary` field stored on `student_achievement_badges`. |
 
 ## student_action_card_dismissals
 
@@ -2411,6 +2498,25 @@ Stores `student_notification_preferences` records.
 | `email_enabled` | `BOOLEAN` | NO | `1` |  | No | — | `email_enabled` field stored on `student_notification_preferences`. |
 | `in_app_enabled` | `BOOLEAN` | NO | `1` |  | No | — | `in_app_enabled` field stored on `student_notification_preferences`. |
 | `frequency` | `TEXT` | NO | `'realtime'` |  | No | — | `frequency` field stored on `student_notification_preferences`. |
+| `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## student_outreach_drafts
+
+Stores `student_outreach_drafts` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `student_outreach_drafts`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `template_key` | `TEXT` | NO | — |  | No | — | `template_key` field stored on `student_outreach_drafts`. |
+| `target_company` | `TEXT` | NO | — |  | **Yes** (Academic & Career Profile) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
+| `target_role` | `TEXT` | NO | `''` |  | **Yes** (Academic & Career Profile) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
+| `recipient_name` | `TEXT` | NO | `''` |  | No | — | `recipient_name` field stored on `student_outreach_drafts`. |
+| `personal_detail` | `TEXT` | NO | — |  | No | — | `personal_detail` field stored on `student_outreach_drafts`. |
+| `subject` | `TEXT` | NO | `''` |  | No | — | `subject` field stored on `student_outreach_drafts`. |
+| `message_body` | `TEXT` | NO | — |  | No | — | `message_body` field stored on `student_outreach_drafts`. |
+| `max_chars` | `INTEGER` | NO | — |  | No | — | `max_chars` field stored on `student_outreach_drafts`. |
+| `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
 ## student_profiles
