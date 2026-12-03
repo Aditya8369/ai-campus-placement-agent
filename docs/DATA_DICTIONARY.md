@@ -6,7 +6,7 @@
 ## Overview
 
 - **Total Tables**: 157
-- **Total Columns**: 1497
+- **Total Columns**: 1494
 - **Personal Data Columns Marked (`PII`)**: 280 across 142 tables
 
 ## Personal Data Retention & Deletion Paths
@@ -148,6 +148,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`skill_verifications`](#skill_verifications) *(contains personal data)*
 - [`soft_deleted_items`](#soft_deleted_items) *(contains personal data)*
 - [`star_stories`](#star_stories) *(contains personal data)*
+- [`student_achievement_badges`](#student_achievement_badges) *(contains personal data)*
 - [`student_action_card_dismissals`](#student_action_card_dismissals) *(contains personal data)*
 - [`student_batch_profiles`](#student_batch_profiles) *(contains personal data)*
 - [`student_behavioural_stories`](#student_behavioural_stories) *(contains personal data)*
@@ -2244,6 +2245,19 @@ Stores `star_stories` records.
 | `result` | `TEXT` | NO | — |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | `created_at` | `TEXT` | NO | — |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TEXT` | NO | — |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## student_achievement_badges
+
+Stores `student_achievement_badges` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `student_achievement_badges`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `badge_id` | `TEXT` | NO | — |  | No | — | `badge_id` field stored on `student_achievement_badges`. |
+| `earned_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` |  | No | — | `earned_at` field stored on `student_achievement_badges`. |
+| `is_public` | `INTEGER` | NO | `0` |  | No | — | `is_public` field stored on `student_achievement_badges`. |
+| `evidence_summary` | `TEXT` | NO | `''` |  | No | — | `evidence_summary` field stored on `student_achievement_badges`. |
 
 ## student_action_card_dismissals
 

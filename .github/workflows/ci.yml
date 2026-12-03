@@ -214,7 +214,11 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
-      - name: Audit Static Image Sizes & WebP Variants
+      - name: Validate Achievement Badge Rules Schema
+        run: |
+          python scripts/validate_achievement_badges.py --strict
+
+      - name: Verify Data Dictionary Is Up To Date
         env:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |

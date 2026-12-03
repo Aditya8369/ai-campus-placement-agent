@@ -1068,6 +1068,16 @@ def init_db() -> None:
     finally:
         conn.close()
 
+
+def _try_award_achievement_badges(student_id: str, conn: Optional[sqlite3.Connection] = None) -> None:
+    """Non-blocking milestone badge evaluation hook invoked on core student events (#1222)."""
+    try:
+        from utils.achievement_badge_service import evaluate_and_award_badges
+        evaluate_and_award_badges(student_id, conn=conn)
+    except Exception as badge_err:
+        logger.debug(f"Milestone badge evaluation skipped for {student_id}: {badge_err}")
+
+
 def save_analysis(
     analysis_id: str,
     resume_filename: str,
@@ -1216,6 +1226,7 @@ def save_analysis(
             )
         except Exception as streak_err:
             logger.warning(f"Failed to record preparation activity on save_analysis: {streak_err}")
+        _try_award_achievement_badges(effective_student_id, conn=conn)
     except Exception as e:
         logger.error(f"Error saving analysis {analysis_id} to database: {str(e)}")
         raise e
@@ -1616,6 +1627,14 @@ def update_interview_session(interview_id: str, current_question_index: int, ans
         """, (current_question_index, json.dumps(answers_list), 1 if completed else 0, interview_id))
         conn.commit()
         logger.info(f"Interview session {interview_id} updated. Current index: {current_question_index}. Completed: {completed}")
+        if completed:
+            cursor.execute(
+                "SELECT a.student_id FROM interviews i JOIN analyses a ON i.analysis_id = a.id WHERE i.id = ?",
+                (interview_id,)
+            )
+            owner_row = cursor.fetchone()
+            if owner_row and owner_row[0]:
+                _try_award_achievement_badges(str(owner_row[0]), conn=conn)
     except Exception as e:
         logger.error(f"Error updating interview session {interview_id}: {str(e)}")
         raise e
@@ -1955,6 +1974,7 @@ def save_job_application(
         ))
         conn.commit()
         logger.info(f"Saved job application {app_id} for student {student_id}")
+        _try_award_achievement_badges(student_id.strip() if student_id else "default_student", conn=conn)
     except Exception as e:
         logger.error(f"Error saving job application {app_id}: {e}")
         raise e
@@ -2052,7 +2072,10 @@ def update_job_application_status(app_id: str, student_id: str, new_status: str)
             (new_status.strip(), app_id, student_id)
         )
         conn.commit()
-        return cursor.rowcount > 0
+        updated = cursor.rowcount > 0
+        if updated:
+            _try_award_achievement_badges(student_id, conn=conn)
+        return updated
     except Exception as e:
         logger.error(f"Error updating job application status for {app_id}: {e}")
         return False
@@ -2144,7 +2167,10 @@ def update_job_application(
             student_id.strip() if student_id else "default_student"
         ))
         conn.commit()
-        return cursor.rowcount > 0
+        updated = cursor.rowcount > 0
+        if updated:
+            _try_award_achievement_badges(student_id.strip() if student_id else "default_student", conn=conn)
+        return updated
     except Exception as e:
         logger.error(f"Error updating job application {app_id}: {e}")
         return False
@@ -6353,6 +6379,7 @@ def record_preparation_activity(
         # Recalculate streak metrics based on unique active calendar days
         streak_data = _recalculate_student_streak(cursor, effective_student_id)
         conn.commit()
+        _try_award_achievement_badges(effective_student_id, conn=conn)
         return streak_data
     except Exception as e:
         logger.error(f"Error recording preparation activity for {student_id}: {e}")

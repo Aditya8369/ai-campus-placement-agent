@@ -998,28 +998,22 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_output_prediction_practice(cursor: sqlite3.Cursor) -> None:
-    """Create output_prediction_attempts table to store per-user accuracy by topic (#1224)."""
+def _migration_022_achievement_badges(cursor: sqlite3.Cursor) -> None:
+    """Create student_achievement_badges table for once-only milestone badges and public visibility (#1222)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS output_prediction_attempts (
+        CREATE TABLE IF NOT EXISTS student_achievement_badges (
             id TEXT PRIMARY KEY,
             student_id TEXT NOT NULL,
-            question_id TEXT NOT NULL,
-            language TEXT NOT NULL,
-            topic TEXT NOT NULL,
-            difficulty TEXT NOT NULL,
-            submitted_answer TEXT NOT NULL DEFAULT '',
-            is_correct INTEGER NOT NULL DEFAULT 0,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            badge_id TEXT NOT NULL,
+            earned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            is_public INTEGER NOT NULL DEFAULT 0,
+            evidence_summary TEXT NOT NULL DEFAULT '',
+            UNIQUE(student_id, badge_id)
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_output_pred_student_topic "
-        "ON output_prediction_attempts(student_id, topic)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_output_pred_student_created "
-        "ON output_prediction_attempts(student_id, created_at)"
+        "CREATE INDEX IF NOT EXISTS idx_student_badges_sid "
+        "ON student_achievement_badges(student_id)"
     )
 
 
@@ -1045,7 +1039,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_output_prediction_practice", "Create output_prediction_attempts table for code reading & output prediction topic accuracy", _migration_022_output_prediction_practice),
+    Migration("022_achievement_badges", "Create student_achievement_badges table for milestone badges and public showcase controls", _migration_022_achievement_badges),
 ]
 
 
