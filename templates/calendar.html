@@ -101,6 +101,72 @@
       </div>
     </div>
 
+    <!-- Calendar Subscription Feed Card (#1136) -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" id="calendarFeedCard">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+          <h5 class="fw-bold mb-1">
+            <i class="fa-solid fa-rss text-success me-2"></i>Personal Calendar Subscription (webcal)
+          </h5>
+          <p class="text-muted small mb-0">
+            Subscribe once in Google Calendar, Apple Calendar, or Outlook to keep drives, deadlines, and reminders synced automatically. Private notes are never included.
+          </p>
+        </div>
+        {% if feed_authenticated %}
+        <span id="feedStatusBadge" class="badge rounded-pill {{ 'bg-success-subtle text-success border border-success-subtle' if feed_status.is_enabled else 'bg-secondary-subtle text-secondary border' }} px-3 py-2">
+          {{ 'Feed Active' if feed_status.is_enabled else 'Feed Disabled' }}
+        </span>
+        {% endif %}
+      </div>
+
+      {% if feed_authenticated %}
+      <div id="feedEnabledControls" class="{{ '' if feed_status.is_enabled else 'd-none' }} mt-3">
+        <label for="calendarFeedUrlInput" class="form-label small fw-semibold text-secondary mb-1">Secret Calendar Feed URL</label>
+        <div class="input-group">
+          <input type="text" class="form-control bg-light font-monospace small" id="calendarFeedUrlInput" value="{{ feed_url or '' }}" readonly aria-label="Personal calendar feed URL">
+          <button type="button" class="btn btn-outline-primary" id="copyFeedUrlBtn">
+            <i class="fa-regular fa-copy me-1"></i> Copy URL
+          </button>
+          <a href="{{ webcal_url or '#' }}" class="btn btn-primary" id="subscribeWebcalBtn">
+            <i class="fa-solid fa-mobile-screen-button me-1"></i> Subscribe
+          </a>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+          <span class="small text-muted">
+            <i class="fa-solid fa-shield-halved me-1"></i> Treat this URL as private. Anyone with it can read your event dates (no private notes).
+          </span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-warning btn-sm rounded-pill" id="regenerateFeedBtn">
+              <i class="fa-solid fa-arrows-rotate me-1"></i> Regenerate URL
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-sm rounded-pill" id="disableFeedBtn">
+              <i class="fa-solid fa-ban me-1"></i> Disable Feed
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="feedDisabledControls" class="{{ 'd-none' if feed_status.is_enabled else '' }} mt-3">
+        <div class="alert alert-secondary py-2 px-3 mb-2 small d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>Your calendar subscription feed is disabled. Any subscribed calendar app will stop receiving updates until re-enabled.</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-success btn-sm rounded-pill" id="enableFeedBtn">
+              <i class="fa-solid fa-power-off me-1"></i> Enable Feed
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="regenerateDisabledFeedBtn">
+              <i class="fa-solid fa-arrows-rotate me-1"></i> Generate New URL
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="feedActionStatus" class="small mt-2 d-none"></div>
+      {% else %}
+      <div class="alert alert-light border mt-3 mb-0 small text-muted">
+        <i class="fa-solid fa-lock me-1"></i> Sign in to generate and manage your private calendar subscription URL.
+      </div>
+      {% endif %}
+    </div>
+
     <!-- Calendar Month Toolbar & Filter -->
     <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
       <form method="GET" action="/calendar">
@@ -321,6 +387,88 @@
           alert("Error contacting calendar service.");
         }
       });
+    });
+
+    // Personal calendar subscription controls (#1136)
+    const feedCsrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+    const feedUrlInput = document.getElementById("calendarFeedUrlInput");
+    const subscribeWebcalBtn = document.getElementById("subscribeWebcalBtn");
+    const feedStatusBadge = document.getElementById("feedStatusBadge");
+    const feedEnabledControls = document.getElementById("feedEnabledControls");
+    const feedDisabledControls = document.getElementById("feedDisabledControls");
+    const feedActionStatus = document.getElementById("feedActionStatus");
+
+    function setFeedActionMessage(text, isError = false) {
+      if (!feedActionStatus) return;
+      feedActionStatus.textContent = text;
+      feedActionStatus.className = `small mt-2 ${isError ? "text-danger" : "text-success"}`;
+      feedActionStatus.classList.remove("d-none");
+    }
+
+    function applyFeedState(data) {
+      if (data.is_enabled && data.feed_url) {
+        if (feedUrlInput) feedUrlInput.value = data.feed_url;
+        if (subscribeWebcalBtn) subscribeWebcalBtn.href = data.webcal_url || "#";
+        feedEnabledControls?.classList.remove("d-none");
+        feedDisabledControls?.classList.add("d-none");
+        if (feedStatusBadge) {
+          feedStatusBadge.textContent = "Feed Active";
+          feedStatusBadge.className = "badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-2";
+        }
+      } else {
+        if (feedUrlInput) feedUrlInput.value = "";
+        feedEnabledControls?.classList.add("d-none");
+        feedDisabledControls?.classList.remove("d-none");
+        if (feedStatusBadge) {
+          feedStatusBadge.textContent = "Feed Disabled";
+          feedStatusBadge.className = "badge rounded-pill bg-secondary-subtle text-secondary border px-3 py-2";
+        }
+      }
+    }
+
+    document.getElementById("copyFeedUrlBtn")?.addEventListener("click", async () => {
+      if (!feedUrlInput || !feedUrlInput.value) return;
+      try {
+        await navigator.clipboard.writeText(feedUrlInput.value);
+        setFeedActionMessage("Subscription URL copied to clipboard.");
+      } catch (e) {
+        feedUrlInput.select();
+        document.execCommand("copy");
+        setFeedActionMessage("Subscription URL copied.");
+      }
+    });
+
+    async function callFeedEndpoint(url, successMsg) {
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: feedCsrfToken ? { "X-CSRFToken": feedCsrfToken } : {}
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          applyFeedState(data);
+          setFeedActionMessage(successMsg);
+        } else {
+          setFeedActionMessage(data.error || "Unable to update feed settings.", true);
+        }
+      } catch (e) {
+        setFeedActionMessage("Network error updating calendar feed settings.", true);
+      }
+    }
+
+    document.getElementById("regenerateFeedBtn")?.addEventListener("click", () => {
+      if (!confirm("Regenerate your calendar feed URL? The previous link will stop working immediately.")) return;
+      callFeedEndpoint("/api/calendar/feed/regenerate", "New calendar feed URL generated. Previous URL revoked.");
+    });
+    document.getElementById("regenerateDisabledFeedBtn")?.addEventListener("click", () => {
+      callFeedEndpoint("/api/calendar/feed/regenerate", "New active calendar feed URL generated.");
+    });
+    document.getElementById("disableFeedBtn")?.addEventListener("click", () => {
+      if (!confirm("Disable your calendar subscription feed? Subscribed apps will stop syncing until re-enabled.")) return;
+      callFeedEndpoint("/api/calendar/feed/disable", "Calendar feed disabled.");
+    });
+    document.getElementById("enableFeedBtn")?.addEventListener("click", () => {
+      callFeedEndpoint("/api/calendar/feed/enable", "Calendar feed re-enabled.");
     });
   </script>
 </body>

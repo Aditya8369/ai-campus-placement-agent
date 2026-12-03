@@ -1272,6 +1272,18 @@ def placement_calendar_view():
             "pagination": pagination.to_dict()
         }), 200
 
+    auth_uid = flask_session.get("user_id") or flask_session.get("student_id")
+    feed_authenticated = bool(auth_uid)
+    feed_status: Dict[str, Any] = {"has_token": False, "is_enabled": False}
+    feed_url: Optional[str] = None
+    webcal_url: Optional[str] = None
+    if auth_uid:
+        from utils.calendar_feed_service import get_calendar_feed_status
+
+        feed_status = get_calendar_feed_status(str(auth_uid), auto_create=True)
+        if feed_status.get("is_enabled") and feed_status.get("feed_token"):
+            feed_url, webcal_url = _build_calendar_feed_urls(feed_status["feed_token"])
+
     return render_template(
         "calendar.html",
         events=pagination.items,
@@ -1283,7 +1295,11 @@ def placement_calendar_view():
         interviews_count=interviews_count,
         tasks_count=tasks_count,
         deadlines_count=deadlines_count,
-        today_date=datetime.date.today().isoformat()
+        today_date=datetime.date.today().isoformat(),
+        feed_authenticated=feed_authenticated,
+        feed_status=feed_status,
+        feed_url=feed_url,
+        webcal_url=webcal_url,
     )
 
 
@@ -1358,6 +1374,127 @@ def export_calendar_ics():
     response = Response(ics_content, mimetype="text/calendar; charset=utf-8")
     response.headers["Content-Disposition"] = "attachment; filename=preparation_calendar.ics"
     return response
+
+
+def _build_calendar_feed_urls(feed_token: str) -> Tuple[str, str]:
+    """Builds HTTPS/HTTP feed URL and webcal:// subscription URL for the active request host."""
+    base = request.url_root.rstrip("/")
+    feed_url = f"{base}/calendar/feed/{feed_token}.ics"
+    webcal_url = re.sub(r"^https?://", "webcal://", feed_url, flags=re.IGNORECASE)
+    return feed_url, webcal_url
+
+
+def _format_feed_settings_response(status: Dict[str, Any]) -> Dict[str, Any]:
+    feed_url = None
+    webcal_url = None
+    if status.get("is_enabled") and status.get("feed_token"):
+        feed_url, webcal_url = _build_calendar_feed_urls(status["feed_token"])
+    return {
+        "success": True,
+        "has_token": bool(status.get("has_token")),
+        "is_enabled": bool(status.get("is_enabled")),
+        "feed_url": feed_url,
+        "webcal_url": webcal_url,
+        "created_at": status.get("created_at"),
+        "rotated_at": status.get("rotated_at"),
+        "disabled_at": status.get("disabled_at"),
+        "last_accessed_at": status.get("last_accessed_at"),
+    }
+
+
+@tracker_bp.route("/calendar/feed/<token>.ics", methods=["GET"])
+def calendar_subscription_feed(token: str):
+    """
+    Read-only iCalendar subscription feed authenticated by per-user secret token (#1136).
+    Excludes sensitive private notes and returns conditional ETag & sensible cache headers.
+    """
+    from utils.calendar_feed_service import (
+        FEED_CACHE_MAX_AGE_SECONDS,
+        build_user_calendar_feed_ics,
+        resolve_user_for_feed_token,
+    )
+
+    user_id = resolve_user_for_feed_token(token)
+    if not user_id:
+        resp = Response(
+            "Calendar subscription feed not found or disabled.",
+            status=404,
+            mimetype="text/plain; charset=utf-8",
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return resp
+
+    ics_content, etag = build_user_calendar_feed_ics(user_id=user_id)
+    cache_header = f"private, max-age={FEED_CACHE_MAX_AGE_SECONDS}, must-revalidate"
+
+    if_none_match = (request.headers.get("If-None-Match") or "").strip()
+    if if_none_match and (if_none_match == "*" or etag in if_none_match):
+        not_mod = Response("", status=304)
+        not_mod.headers["ETag"] = etag
+        not_mod.headers["Cache-Control"] = cache_header
+        not_mod.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return not_mod
+
+    response = Response(ics_content, status=200, mimetype="text/calendar; charset=utf-8")
+    response.headers["Cache-Control"] = cache_header
+    response.headers["ETag"] = etag
+    response.headers["Content-Disposition"] = 'inline; filename="placement_schedule.ics"'
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@tracker_bp.route("/api/calendar/feed/status", methods=["GET"])
+def api_calendar_feed_status():
+    """Returns current user's personal calendar feed status and URLs (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import get_calendar_feed_status
+
+    status = get_calendar_feed_status(str(user_id), auto_create=False)
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/regenerate", methods=["POST"])
+def api_regenerate_calendar_feed():
+    """Generates a new calendar subscription token and immediately revokes the old URL (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import regenerate_calendar_feed_token
+
+    status = regenerate_calendar_feed_token(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/disable", methods=["POST"])
+def api_disable_calendar_feed():
+    """Disables the current user's personal calendar subscription feed (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import disable_calendar_feed
+
+    status = disable_calendar_feed(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/enable", methods=["POST"])
+def api_enable_calendar_feed():
+    """Re-enables (or provisions) the current user's personal calendar subscription feed (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import enable_calendar_feed
+
+    status = enable_calendar_feed(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
 
 
 @tracker_bp.route("/api/calendar/<event_id>", methods=["PUT", "POST", "DELETE"])

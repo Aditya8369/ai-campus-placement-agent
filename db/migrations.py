@@ -998,6 +998,29 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
+def _migration_022_calendar_feed_tokens(cursor: sqlite3.Cursor) -> None:
+    """Create user_calendar_feed_tokens table for personal webcal/ICS subscriptions (#1136)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_calendar_feed_tokens (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL UNIQUE,
+            token_hash TEXT NOT NULL UNIQUE,
+            feed_token TEXT NOT NULL,
+            is_enabled INTEGER NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            rotated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            disabled_at TIMESTAMP,
+            last_accessed_at TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cal_feed_token_hash ON user_calendar_feed_tokens(token_hash)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cal_feed_user ON user_calendar_feed_tokens(user_id)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1020,6 +1043,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
+    Migration("022_calendar_feed_tokens", "Create user_calendar_feed_tokens table for personal calendar subscriptions", _migration_022_calendar_feed_tokens),
 ]
 
 
