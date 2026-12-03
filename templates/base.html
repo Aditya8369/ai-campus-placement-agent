@@ -28,8 +28,12 @@
       </a>
       <div class="ms-auto d-flex gap-2">
         <a href="/" class="btn btn-sm btn-outline-secondary">Home</a>
+        {% if feature_flags is not defined or feature_flags.get('aptitude', True) %}
         <a href="/aptitude" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-stopwatch me-1"></i>Aptitude</a>
+        {% endif %}
+        {% if feature_flags is not defined or feature_flags.get('gd_practice', True) %}
         <a href="/group-discussion" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-users-rectangle me-1"></i>GD Practice</a>
+        {% endif %}
         <a href="/companies" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-building me-1"></i>Companies</a>
         <a href="/history" class="btn btn-sm btn-outline-secondary">History</a>
         <a href="/search" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1"></i>Search</a>
@@ -49,14 +53,18 @@
         <i class="fa-solid fa-house mb-1" style="font-size: 1.1rem;"></i>
         <span>Home</span>
       </a>
+      {% if feature_flags is not defined or feature_flags.get('aptitude', True) %}
       <a href="/aptitude" class="text-decoration-none text-secondary d-flex flex-column align-items-center" style="font-size: 0.75rem;">
         <i class="fa-solid fa-code mb-1" style="font-size: 1.1rem;"></i>
         <span>Practice</span>
       </a>
+      {% endif %}
+      {% if feature_flags is not defined or feature_flags.get('job_tracker', True) %}
       <a href="/applications" class="text-decoration-none text-secondary d-flex flex-column align-items-center" style="font-size: 0.75rem;">
         <i class="fa-solid fa-briefcase mb-1" style="font-size: 1.1rem;"></i>
         <span>Tracker</span>
       </a>
+      {% endif %}
       <a href="/companies" class="text-decoration-none text-secondary d-flex flex-column align-items-center" style="font-size: 0.75rem;">
         <i class="fa-solid fa-building mb-1" style="font-size: 1.1rem;"></i>
         <span>Companies</span>

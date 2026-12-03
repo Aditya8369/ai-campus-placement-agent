@@ -326,6 +326,27 @@ GEMINI_API_KEY=AIzaSy...your-gemini-api-key-here
 ```
 > **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git.
 
+#### Feature Flags
+Maintainers can enable or disable individual features per deployment using environment variables (handled by `utils/feature_flags.py`). Disabled features are hidden from the navigation/UI and their routes return HTTP `403`. At startup, the app prints only the names of enabled flags (never secrets). Unknown flag names or `FEATURE_*` variables are ignored with a warning.
+
+| Flag Name | Environment Variable | Default | Description |
+|---|---|---|---|
+| `ai_features` | `FEATURE_AI_FEATURES` | `true` | AI-powered resume analysis, cover letters, roadmaps, and bullet rewrites |
+| `demo_mode` | `FEATURE_DEMO_MODE` | `true` | One-click sample resume demo mode |
+| `github_analyzer` | `FEATURE_GITHUB_ANALYZER` | `true` | GitHub profile analyzer and resume GitHub evidence integration |
+| `linkedin_analyzer` | `FEATURE_LINKEDIN_ANALYZER` | `true` | LinkedIn profile analyzer and suggestions |
+| `coding_practice` | `FEATURE_CODING_PRACTICE` | `true` | DSA coding practice workspace and submissions |
+| `mock_interview` | `FEATURE_MOCK_INTERVIEW` | `true` | AI mock interview sessions and interview history |
+| `gd_practice` | `FEATURE_GD_PRACTICE` | `true` | Group Discussion (GD) practice simulator |
+| `aptitude` | `FEATURE_APTITUDE` | `true` | Aptitude practice tests and scoring |
+| `job_tracker` | `FEATURE_JOB_TRACKER` | `true` | Placement application tracker and internship listings |
+| `batch_compare` | `FEATURE_BATCH_COMPARE` | `true` | Multi-company batch resume comparison |
+
+You can also override multiple flags at once with `FEATURE_FLAGS`, for example:
+```env
+FEATURE_FLAGS=ai_features=false,mock_interview=false
+```
+
 #### 6. Start the Flask Application
 Run the main server script:
 ```bash

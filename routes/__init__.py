@@ -139,6 +139,20 @@ def create_app(config_override=None) -> Flask:
     if config_override:
         app.config.update(config_override)
 
+    # Resolve environment-driven feature flags and log enabled flag names at startup
+    from utils.feature_flags import (
+        get_feature_flags,
+        get_flag_for_path,
+        is_feature_enabled,
+        log_enabled_feature_flags,
+    )
+
+    resolved_flags = get_feature_flags()
+    if isinstance(app.config.get("FEATURE_FLAGS"), dict):
+        resolved_flags.update(app.config["FEATURE_FLAGS"])
+    app.config["FEATURE_FLAGS"] = resolved_flags
+    log_enabled_feature_flags(resolved_flags, logger_obj=logger)
+
     initialize_database(config.DATABASE_PATH)
 
     # Initialize CSRF protection extension (#300)
@@ -424,6 +438,49 @@ def create_app(config_override=None) -> Flask:
                 form_type=form_type,
             ),
         }
+
+
+    @app.context_processor
+    def inject_feature_flags():
+        """Injects resolved feature flags and helper into all Jinja templates."""
+        flags = current_app.config.get("FEATURE_FLAGS") or get_feature_flags()
+        return {
+            "feature_flags": flags,
+            "is_feature_enabled": lambda name: bool(flags.get(name, False)),
+        }
+
+
+    @app.before_request
+    def enforce_feature_flags():
+        """Block entry points belonging to disabled feature flags."""
+        flag_name = get_flag_for_path(request.path)
+        if not flag_name:
+            return None
+
+        flags = current_app.config.get("FEATURE_FLAGS")
+        if flags is None:
+            flags = get_feature_flags()
+
+        if flags.get(flag_name, False):
+            return None
+
+        is_json_request = (
+            request.path.startswith("/api/")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            or request.is_json
+            or "application/json" in (request.headers.get("Accept") or "")
+        )
+        message = f"Feature '{flag_name}' is disabled in this deployment."
+        if is_json_request:
+            resp = jsonify({
+                "success": False,
+                "error": "feature_disabled",
+                "feature": flag_name,
+                "message": message,
+            })
+            resp.status_code = 403
+            return resp
+        return make_response(message, 403)
 
 
     @app.before_request
