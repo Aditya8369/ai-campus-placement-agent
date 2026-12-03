@@ -160,9 +160,21 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_ALWAYS_ENFORCE"] = getattr(config, "CAPTCHA_ALWAYS_ENFORCE", True)
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
     app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
+    app.config["APP_ENV"] = getattr(config, "APP_ENV", "production")
+    app.config["ALLOWED_HOSTS"] = getattr(config, "ALLOWED_HOSTS", "")
+    app.config["APP_BASE_URL"] = getattr(config, "APP_BASE_URL", "http://localhost:5000")
+    app.config["BASE_URL"] = getattr(config, "BASE_URL", app.config["APP_BASE_URL"])
+    app.config["TRUSTED_PROXY_COUNT"] = getattr(config, "TRUSTED_PROXY_COUNT", 0)
+    app.config["TRUSTED_PROXY_FOR"] = getattr(config, "TRUSTED_PROXY_FOR", 0)
+    app.config["TRUSTED_PROXY_PROTO"] = getattr(config, "TRUSTED_PROXY_PROTO", 0)
+    app.config["TRUSTED_PROXY_HOST"] = getattr(config, "TRUSTED_PROXY_HOST", 0)
+    app.config["TRUSTED_PROXY_PREFIX"] = getattr(config, "TRUSTED_PROXY_PREFIX", 0)
 
     if config_override:
         app.config.update(config_override)
+
+    # Apply explicit ProxyFix middleware only when trusted proxy hops are configured (#1142)
+    configure_proxy_fix(app)
 
     # Derived from the final SESSION_TIMEOUT_SECONDS, so an override cannot be
     # stranded behind a lifetime computed earlier in this function (#949).
@@ -184,6 +196,26 @@ def create_app(config_override=None) -> Flask:
     csrf.init_app(app)
 
     # Attach app-level hooks and error handlers
+    @app.before_request
+    def validate_host_header():
+        allowed, reason = validate_request_host(request)
+        if not allowed:
+            logger.warning("Rejected request due to host validation: %s", reason)
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({
+                    "status": "error",
+                    "error": "invalid_host",
+                    "message": "Invalid or disallowed Host header.",
+                }), 400
+            return make_response("Invalid or disallowed Host header.", 400)
+        return None
+
     @app.before_request
     def require_login():
         endpoint_name = (request.endpoint or "").split(".")[-1]

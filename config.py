@@ -318,6 +318,20 @@ STATIC_CACHE_MAX_AGE_DEFAULT = int(os.getenv("STATIC_CACHE_MAX_AGE_DEFAULT", "86
 EXTRA_COLLEGES_PATH = os.getenv("EXTRA_COLLEGES_PATH", os.getenv("COLLEGES_EXTRA_PATH", "")).strip()
 EXTRA_BRANCHES_PATH = os.getenv("EXTRA_BRANCHES_PATH", os.getenv("BRANCHES_EXTRA_PATH", "")).strip()
 
+# Reverse Proxy Trust, Host Validation, and External Base URL Settings (#1142)
+ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "").strip()
+APP_BASE_URL = (
+    os.getenv("APP_BASE_URL")
+    or os.getenv("BASE_URL")
+    or "http://localhost:5000"
+).strip().rstrip("/") or "http://localhost:5000"
+BASE_URL = APP_BASE_URL
+TRUSTED_PROXY_COUNT = max(0, int(os.getenv("TRUSTED_PROXY_COUNT", os.getenv("PROXY_FIX_COUNT", "0")) or "0"))
+TRUSTED_PROXY_FOR = max(0, int(os.getenv("TRUSTED_PROXY_FOR", str(TRUSTED_PROXY_COUNT)) or str(TRUSTED_PROXY_COUNT)))
+TRUSTED_PROXY_PROTO = max(0, int(os.getenv("TRUSTED_PROXY_PROTO", str(TRUSTED_PROXY_COUNT)) or str(TRUSTED_PROXY_COUNT)))
+TRUSTED_PROXY_HOST = max(0, int(os.getenv("TRUSTED_PROXY_HOST", "0") or "0"))
+TRUSTED_PROXY_PREFIX = max(0, int(os.getenv("TRUSTED_PROXY_PREFIX", "0") or "0"))
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -348,6 +362,14 @@ class Config:
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH
+    ALLOWED_HOSTS = ALLOWED_HOSTS
+    APP_BASE_URL = APP_BASE_URL
+    BASE_URL = BASE_URL
+    TRUSTED_PROXY_COUNT = TRUSTED_PROXY_COUNT
+    TRUSTED_PROXY_FOR = TRUSTED_PROXY_FOR
+    TRUSTED_PROXY_PROTO = TRUSTED_PROXY_PROTO
+    TRUSTED_PROXY_HOST = TRUSTED_PROXY_HOST
+    TRUSTED_PROXY_PREFIX = TRUSTED_PROXY_PREFIX
 
 
 
