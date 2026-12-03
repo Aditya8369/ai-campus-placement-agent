@@ -473,6 +473,7 @@ def analyze():
         # ATS Layout Format Compatibility Check (#474)
         format_compatibility = None
         pdf_metadata_hygiene = None
+        pdf_link_audit = None
         try:
             target_upload_path = None
             if file_uuid and resume_filename:
@@ -488,6 +489,12 @@ def analyze():
                         filename=resume_filename,
                         target_role=selected_company
                     )
+                    from utils.pdf_link_inspector import audit_pdf_resume_links
+                    pdf_link_audit = audit_pdf_resume_links(
+                        target_upload_path,
+                        extracted_text=extracted_resume_text,
+                        target_role=selected_company,
+                    )
             else:
                 format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
                 if resume_filename.lower().endswith(".pdf"):
@@ -495,6 +502,12 @@ def analyze():
                         {},
                         filename=resume_filename,
                         target_role=selected_company
+                    )
+                    from utils.pdf_link_inspector import audit_pdf_resume_links
+                    pdf_link_audit = audit_pdf_resume_links(
+                        b"",
+                        extracted_text=extracted_resume_text,
+                        target_role=selected_company,
                     )
         except Exception as fc_err:
             logger.warning(f"Non-blocking format compatibility or metadata hygiene check error in analyze: {fc_err}")
@@ -601,7 +614,8 @@ def analyze():
                 analysis_id=file_uuid,
                 student_id=student_id,
                 format_compatibility=format_compatibility,
-                pdf_metadata_hygiene=pdf_metadata_hygiene
+                pdf_metadata_hygiene=pdf_metadata_hygiene,
+                pdf_link_audit=pdf_link_audit
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
@@ -644,6 +658,8 @@ def analyze():
                 analysis_payload["format_compatibility"] = format_compatibility
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
+            if pdf_link_audit:
+                analysis_payload["pdf_link_audit"] = pdf_link_audit
 
         save_analysis(
             analysis_id=file_uuid,
@@ -796,6 +812,7 @@ def start_analysis_async():
         # ATS Layout Format Compatibility Check (#474)
         format_compatibility = None
         pdf_metadata_hygiene = None
+        pdf_link_audit = None
         try:
             target_upload_path = None
             if file_uuid and resume_filename:
@@ -811,6 +828,12 @@ def start_analysis_async():
                         filename=resume_filename,
                         target_role=selected_company
                     )
+                    from utils.pdf_link_inspector import audit_pdf_resume_links
+                    pdf_link_audit = audit_pdf_resume_links(
+                        target_upload_path,
+                        extracted_text=extracted_resume_text,
+                        target_role=selected_company,
+                    )
             else:
                 format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
                 if resume_filename.lower().endswith(".pdf"):
@@ -818,6 +841,12 @@ def start_analysis_async():
                         {},
                         filename=resume_filename,
                         target_role=selected_company
+                    )
+                    from utils.pdf_link_inspector import audit_pdf_resume_links
+                    pdf_link_audit = audit_pdf_resume_links(
+                        b"",
+                        extracted_text=extracted_resume_text,
+                        target_role=selected_company,
                     )
         except Exception as fc_err:
             logger.warning(f"Non-blocking format compatibility or metadata hygiene check error in analyze: {fc_err}")
@@ -894,7 +923,8 @@ def start_analysis_async():
             analysis_id=file_uuid,
             student_id=student_id,
             format_compatibility=format_compatibility,
-            pdf_metadata_hygiene=pdf_metadata_hygiene
+            pdf_metadata_hygiene=pdf_metadata_hygiene,
+            pdf_link_audit=pdf_link_audit
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
@@ -907,7 +937,8 @@ def start_analysis_async():
             "stream_url": f"/api/analysis/stream/{task.task_id}",
             "status_url": f"/api/analysis/status/{task.task_id}",
             "cancel_url": f"/api/analysis/cancel/{task.task_id}",
-            "format_compatibility": format_compatibility
+            "format_compatibility": format_compatibility,
+            "pdf_link_audit": pdf_link_audit
         }), 202
 
     except (RequestEntityTooLarge, ValueError) as ve:
@@ -2100,6 +2131,7 @@ def dashboard(analysis_id: str) -> str:
         bullet_rewrites=bullet_rewrites,
         format_compatibility=format_compatibility,
         format_compatibility_json=json.dumps(format_compatibility),
+        pdf_link_audit=results.get("pdf_link_audit") or (format_compatibility.get("link_audit") if isinstance(format_compatibility, dict) else None),
         ats_confidence=ats_confidence,
         ats_confidence_json=json.dumps(ats_confidence),
         resume_evidence=resume_evidence,
