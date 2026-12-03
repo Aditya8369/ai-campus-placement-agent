@@ -998,18 +998,29 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_reading_comfort_preferences(cursor: sqlite3.Cursor) -> None:
-    """Create reading_comfort_preferences table for per-user typography accessibility (#1223)."""
+def _migration_022_output_prediction_practice(cursor: sqlite3.Cursor) -> None:
+    """Create output_prediction_attempts table to store per-user accuracy by topic (#1224)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS reading_comfort_preferences (
-            student_id TEXT PRIMARY KEY,
-            font_size_step INTEGER NOT NULL DEFAULT 2,
-            line_spacing REAL NOT NULL DEFAULT 1.6,
-            letter_spacing REAL NOT NULL DEFAULT 0.0,
-            dyslexic_font INTEGER NOT NULL DEFAULT 0,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        CREATE TABLE IF NOT EXISTS output_prediction_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            question_id TEXT NOT NULL,
+            language TEXT NOT NULL,
+            topic TEXT NOT NULL,
+            difficulty TEXT NOT NULL,
+            submitted_answer TEXT NOT NULL DEFAULT '',
+            is_correct INTEGER NOT NULL DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_output_pred_student_topic "
+        "ON output_prediction_attempts(student_id, topic)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_output_pred_student_created "
+        "ON output_prediction_attempts(student_id, created_at)"
+    )
 
 
 MIGRATIONS: List[Migration] = [
@@ -1034,7 +1045,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_reading_comfort_preferences", "Create reading_comfort_preferences table for font size, spacing, and dyslexia-friendly font choices", _migration_022_reading_comfort_preferences),
+    Migration("022_output_prediction_practice", "Create output_prediction_attempts table for code reading & output prediction topic accuracy", _migration_022_output_prediction_practice),
 ]
 
 
