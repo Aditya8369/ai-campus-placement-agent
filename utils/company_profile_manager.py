@@ -16,11 +16,16 @@ Key Capabilities:
 import sqlite3
 import json
 import logging
+from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime, timezone
 import uuid
 
 import config
+from utils.company_schema_validator import (
+    load_company_assessment_lookup as _load_assessment_lookup,
+    normalize_assessment_pattern,
+)
 from utils.database import get_db_connection
 
 logger = logging.getLogger(__name__)
@@ -694,8 +699,15 @@ def enrich_company_hiring_guide(company_name: str, raw_details: Optional[Dict[st
     d["verified_by"] = verified_by
     d["verified_info"] = verified_info
     d["general_suggestions"] = general_suggestions
+    d["assessment"] = normalize_assessment_pattern(raw_details.get("assessment"), default_source_name=source_name)
 
     return d
+
+
+def load_company_assessment_lookup(companies_file: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    """Load normalized `assessment` blocks keyed by lowercased company name from `data/companies.json`."""
+    target_path = companies_file or (Path(config.BASE_DIR) / "data" / "companies.json")
+    return _load_assessment_lookup(target_path)
 
 
 # ============================================================================

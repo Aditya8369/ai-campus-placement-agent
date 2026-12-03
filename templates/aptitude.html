@@ -631,6 +631,64 @@
       </div>
     </div>
 
+    <!-- Question-Level Time & Accuracy Analysis (#1218) -->
+    <div class="card border-0 shadow-sm p-4 bg-white mb-4" id="questionTimingAnalysisSection">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+          <h5 class="fw-bold text-dark mb-1">
+            <i class="fa-solid fa-stopwatch text-primary me-2" aria-hidden="true"></i>Question-Level Time &amp; Pacing Analysis
+          </h5>
+          <p class="text-muted small mb-0">
+            Per-question timeline, topics ranked by time per correct answer, costly mistakes, and concrete section pacing targets.
+          </p>
+        </div>
+      </div>
+      <div id="noTimingDataNotice" class="alert alert-light border small d-none mb-0" role="status"></div>
+      <div id="timingAnalysisBody">
+        <div class="row g-3 mb-3">
+          <div class="col-lg-6">
+            <h6 class="fw-bold small text-uppercase text-muted mb-2">Topics Ranked by Time / Correct Answer</h6>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0" id="timingTopicsTable">
+                <thead class="table-light small">
+                  <tr>
+                    <th>Topic</th>
+                    <th>Time / Correct</th>
+                    <th>Correct</th>
+                  </tr>
+                </thead>
+                <tbody id="timingTopicsBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <h6 class="fw-bold small text-uppercase text-muted mb-2">Section Pacing Targets</h6>
+            <div id="sectionPacingTargetsList" class="vstack gap-2"></div>
+          </div>
+        </div>
+        <div class="mb-3" id="slowWrongWrapper">
+          <h6 class="fw-bold small text-uppercase text-danger mb-2">Long Time &amp; Wrong Questions</h6>
+          <ul id="slowWrongQuestionsList" class="list-group list-group-flush small"></ul>
+        </div>
+        <div>
+          <h6 class="fw-bold small text-uppercase text-muted mb-2">Per-Question Timeline</h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0" id="timingTimelineTable">
+              <thead class="table-light small">
+                <tr>
+                  <th>Q#</th>
+                  <th>Topic</th>
+                  <th>Time Spent</th>
+                  <th>Outcome</th>
+                </tr>
+              </thead>
+              <tbody id="timingTimelineBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Dedicated Weakest Topics Report Card (#426) -->
     <div class="card border-0 shadow-sm p-4 bg-white mb-4" id="weakestTopicsResultSection">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
@@ -699,6 +757,9 @@ document.addEventListener("DOMContentLoaded", function () {
   let activeTest = null;
   let currentQuestionIndex = 0;
   let userAnswers = {};
+  let questionTimings = {};
+  let activeTimedQuestionId = null;
+  let questionEnteredAtMs = null;
   let timerInterval = null;
   let timeRemaining = 0;
   let timeTotal = 0;
@@ -868,11 +929,24 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  function flushCurrentQuestionTime() {
+    if (activeTimedQuestionId && questionEnteredAtMs !== null) {
+      const deltaSec = Math.max(0, (Date.now() - questionEnteredAtMs) / 1000);
+      questionTimings[activeTimedQuestionId] = Number(
+        ((questionTimings[activeTimedQuestionId] || 0) + deltaSec).toFixed(1)
+      );
+    }
+    questionEnteredAtMs = Date.now();
+  }
+
   // Initialize Active Test Session
   function initializeTest(testData) {
     activeTest = testData;
     currentQuestionIndex = 0;
     userAnswers = {};
+    questionTimings = {};
+    activeTimedQuestionId = null;
+    questionEnteredAtMs = null;
     timeRemaining = testData.time_limit_seconds;
     timeTotal = testData.time_limit_seconds;
 
@@ -964,9 +1038,12 @@ document.addEventListener("DOMContentLoaded", function () {
   // Render Current Question
   function renderQuestion(idx) {
     if (!activeTest || !activeTest.questions[idx]) return;
+    flushCurrentQuestionTime();
     currentQuestionIndex = idx;
 
     const q = activeTest.questions[idx];
+    activeTimedQuestionId = q.id;
+    questionEnteredAtMs = Date.now();
     const total = activeTest.questions.length;
 
     // Progress updates
@@ -1046,6 +1123,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // Submit Handler
   async function submitTest(isTimeout) {
     if (timerInterval) clearInterval(timerInterval);
+    flushCurrentQuestionTime();
 
     const timeTaken = timeTotal - timeRemaining;
     const qIds = activeTest.questions.map(q => q.id);
@@ -1057,6 +1135,7 @@ document.addEventListener("DOMContentLoaded", function () {
         body: JSON.stringify({
           question_ids: qIds,
           answers: userAnswers,
+          question_timings: questionTimings,
           time_taken_seconds: timeTaken,
           time_limit_seconds: timeTotal,
           timed_out: isTimeout,
@@ -1110,6 +1189,74 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const weakList = evalData.weak_topics || [];
     resultWeakTopicsCount.textContent = weakList.length;
+
+    // Render Question-Level Timing & Pacing Analysis (#1218)
+    const ta = evalData.timing_analysis || {};
+    const noTimingNotice = document.getElementById("noTimingDataNotice");
+    const timingBody = document.getElementById("timingAnalysisBody");
+    const topicsBody = document.getElementById("timingTopicsBody");
+    const targetsList = document.getElementById("sectionPacingTargetsList");
+    const slowWrongList = document.getElementById("slowWrongQuestionsList");
+    const timelineBody = document.getElementById("timingTimelineBody");
+    if (noTimingNotice && timingBody) {
+      if (!ta.has_timing_data) {
+        timingBody.classList.add("d-none");
+        noTimingNotice.classList.remove("d-none");
+        noTimingNotice.textContent = ta.empty_message || "Per-question timing data was not recorded for this attempt.";
+      } else {
+        noTimingNotice.classList.add("d-none");
+        timingBody.classList.remove("d-none");
+        if (topicsBody) {
+          topicsBody.innerHTML = "";
+          (ta.topics_by_time_per_correct || []).forEach(t => {
+            const tr = document.createElement("tr");
+            const td1 = document.createElement("td"); td1.className = "fw-semibold"; td1.textContent = t.topic;
+            const td2 = document.createElement("td"); td2.textContent = t.display_time_per_correct;
+            const td3 = document.createElement("td"); td3.textContent = `${t.correct_count} / ${t.question_count}`;
+            tr.append(td1, td2, td3);
+            topicsBody.appendChild(tr);
+          });
+        }
+        if (targetsList) {
+          targetsList.innerHTML = "";
+          (ta.section_pacing_targets || []).forEach(sec => {
+            const div = document.createElement("div");
+            div.className = "p-2 rounded border bg-light small";
+            div.textContent = sec.recommendation;
+            targetsList.appendChild(div);
+          });
+        }
+        if (slowWrongList) {
+          slowWrongList.innerHTML = "";
+          const sw = ta.slow_wrong_questions || [];
+          if (!sw.length) {
+            const li = document.createElement("li");
+            li.className = "list-group-item px-0 text-muted";
+            li.textContent = "None — no long-duration incorrect questions detected.";
+            slowWrongList.appendChild(li);
+          } else {
+            sw.forEach(item => {
+              const li = document.createElement("li");
+              li.className = "list-group-item px-0";
+              li.textContent = `Q${item.question_number} (${item.topic}): ${item.time_spent_seconds}s — Incorrect`;
+              slowWrongList.appendChild(li);
+            });
+          }
+        }
+        if (timelineBody) {
+          timelineBody.innerHTML = "";
+          (ta.timeline || []).forEach(item => {
+            const tr = document.createElement("tr");
+            const td1 = document.createElement("td"); td1.textContent = `Q${item.question_number}`;
+            const td2 = document.createElement("td"); td2.textContent = item.topic;
+            const td3 = document.createElement("td"); td3.textContent = item.time_spent_seconds != null ? `${item.time_spent_seconds}s` : "—";
+            const td4 = document.createElement("td"); td4.textContent = item.status_label;
+            tr.append(td1, td2, td3, td4);
+            timelineBody.appendChild(tr);
+          });
+        }
+      }
+    }
 
     // Render Topic Table
     resultTopicTableBody.innerHTML = "";
