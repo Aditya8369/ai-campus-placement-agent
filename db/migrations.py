@@ -998,11 +998,23 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_season_rollover(cursor: sqlite3.Cursor) -> None:
-    """Add archive columns, alumni read-only flags, rollover state, and audit logs (#1139)."""
-    from utils.season_rollover_service import ensure_season_rollover_schema
-
-    ensure_season_rollover_schema(cursor)
+def _migration_022_resume_tailoring_checklist(cursor: sqlite3.Cursor) -> None:
+    """Create resume_tailoring_checklist_state table for persisting ticked edit items (#1225)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS resume_tailoring_checklist_state (
+            id TEXT PRIMARY KEY,
+            analysis_id TEXT NOT NULL,
+            item_id TEXT NOT NULL,
+            student_id TEXT NOT NULL DEFAULT 'default_student',
+            is_completed INTEGER NOT NULL DEFAULT 1,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(analysis_id, item_id)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_tailoring_chk_analysis "
+        "ON resume_tailoring_checklist_state(analysis_id)"
+    )
 
 
 MIGRATIONS: List[Migration] = [
@@ -1027,7 +1039,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_season_rollover", "Add archive flags, alumni read-only columns, and season rollover audit tables", _migration_022_season_rollover),
+    Migration("022_resume_tailoring_checklist", "Create resume_tailoring_checklist_state table for persisted job-match edit checklists", _migration_022_resume_tailoring_checklist),
 ]
 
 
