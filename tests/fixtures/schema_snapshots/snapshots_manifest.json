@@ -1,0 +1,119 @@
+{
+  "version": "1.0",
+  "description": "Registry of legacy SQL schema snapshots verified by tests/test_migration_upgrade_snapshots.py (#1143).",
+  "snapshots": [
+    {
+      "filename": "v001_legacy_core.sql",
+      "starting_version": "001_core_schema",
+      "description": "Early core v1 schema (pre-003 tracker columns and pre-020 ToS columns) with sample data.",
+      "expected_row_counts": {
+        "users": 2,
+        "analyses": 1,
+        "interviews": 1,
+        "batch_comparisons": 1,
+        "job_applications": 1,
+        "cohort_benchmarks": 1
+      },
+      "key_record_checks": [
+        {
+          "table": "users",
+          "where": "id = 'usr_v1_001'",
+          "expected": {
+            "name": "Aarav Sharma",
+            "email": "aarav.sharma@campus.edu",
+            "terms_version_accepted": null
+          }
+        },
+        {
+          "table": "job_applications",
+          "where": "id = 'app_v1_001'",
+          "expected": {
+            "company_name": "Microsoft",
+            "location": "Remote",
+            "deadline_date": null
+          }
+        },
+        {
+          "table": "analyses",
+          "where": "id = 'ana_v1_001'",
+          "expected": {
+            "resume_filename": "aarav_v1.pdf",
+            "company_name": "Microsoft"
+          }
+        }
+      ]
+    },
+    {
+      "filename": "v008_mid_release.sql",
+      "starting_version": "008_reports_and_sharing",
+      "description": "Mid-release schema (migrations 001..008 applied; pre-009 college, pre-012 backlogs, pre-014 scores, pre-021 grade scales).",
+      "expected_row_counts": {
+        "users": 2,
+        "analyses": 2,
+        "student_profiles": 1,
+        "job_applications": 1,
+        "bookmarked_interview_questions": 1,
+        "auth_sessions": 1,
+        "shared_reports": 1,
+        "cohort_benchmarks": 1
+      },
+      "key_record_checks": [
+        {
+          "table": "student_profiles",
+          "where": "student_id = 'usr_v8_001'",
+          "expected": {
+            "full_name": "Ananya Rao",
+            "cgpa": 8.92,
+            "backlogs": 0,
+            "college": null,
+            "grade_scale": "cgpa_10",
+            "cgpa_multiplier": 9.5
+          }
+        },
+        {
+          "table": "bookmarked_interview_questions",
+          "where": "id = 'bmq_v8_001'",
+          "expected": {
+            "question_id": "q-lru-cache",
+            "good_score_count": 0,
+            "last_score": null
+          }
+        }
+      ]
+    },
+    {
+      "filename": "v015_pre_recent.sql",
+      "starting_version": "015_account_lockouts",
+      "description": "Pre-recent schema (migrations 001..015 applied; pre-020 ToS and pre-021 grade scales).",
+      "expected_row_counts": {
+        "users": 1,
+        "student_profiles": 1,
+        "analyses": 1,
+        "bookmarked_interview_questions": 1,
+        "feature_flags": 1,
+        "failed_login_attempts": 1
+      },
+      "key_record_checks": [
+        {
+          "table": "student_profiles",
+          "where": "student_id = 'usr_v15_001'",
+          "expected": {
+            "full_name": "Kavya Nair",
+            "college": "NIT Surathkal",
+            "backlogs": 0,
+            "grade_scale": "cgpa_10",
+            "cgpa_multiplier": 9.5
+          }
+        },
+        {
+          "table": "feature_flags",
+          "where": "key = 'resume_v2_scorer'",
+          "expected": {
+            "is_enabled": 1,
+            "rollout_percentage": 50
+          }
+        }
+      ]
+    }
+  ]
+}

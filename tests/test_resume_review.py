@@ -12,6 +12,7 @@ Tests:
    /api/resume/validate-info, and /api/resume/confirm-analysis.
 """
 
+import io
 import os
 import json
 import uuid
@@ -414,3 +415,30 @@ def test_resume_review_by_uuid_view(client):
     html = response.get_data(as_text=True)
     assert "Ananya Sharma" in html
     assert "Review &amp; Correct Resume Details" in html or "Review & Correct Resume Details" in html
+
+
+def test_review_metadata_requires_consent(client, monkeypatch):
+    monkeypatch.setitem(app.config, "ENFORCE_CONSENT_IN_TESTS", True)
+    response = client.post("/api/resume/review-metadata")
+    assert response.status_code == 400
+    assert "Consent" in response.get_json()["error"]
+
+
+def test_review_metadata_counts_text_without_retaining_upload(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "UPLOAD_FOLDER", str(tmp_path))
+    parsed = []
+
+    def extract(path):
+        parsed.append(path)
+        assert os.path.isfile(path)
+        assert os.path.dirname(path) != str(tmp_path)
+        return "Synthetic resume fixture"
+
+    monkeypatch.setattr(flask_app_module, "extract_text_from_file", extract)
+    response = client.post("/api/resume/review-metadata", data={
+        "privacy_consent": "true", "resume": (io.BytesIO(b"%PDF-fixture"), "fixture.pdf"),
+    })
+    assert response.status_code == 200
+    assert response.get_json() == {"characters": len("Synthetic resume fixture")}
+    assert len(parsed) == 1 and not os.path.exists(parsed[0])
+    assert not list(tmp_path.iterdir())

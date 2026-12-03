@@ -38,45 +38,22 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
-from utils.migrations import run_database_migrations, get_migration_status
+from utils.csrf import csrf
 import config
+from db import migrations as migration_registry
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from .common import (
+    WALKTHROUGH_STEPS_CATALOG,
+    get_db_connection,
+)
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -104,7 +81,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -112,7 +88,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -164,9 +139,23 @@ def health_check():
         all_healthy = False
         checks["storage"] = {"status": "unhealthy", "error": str(st_err)}
 
-    # 3. Gemini API key presence
+    # 3. AI provider configuration check
+    from utils.llm.service import get_provider, is_ai_configured
+
+    try:
+        active_provider = get_provider()
+        provider_configured = is_ai_configured(active_provider)
+        checks["ai_provider"] = {
+            "provider": active_provider.provider_name,
+            "model": active_provider.default_model,
+            "status": "configured" if provider_configured else "unconfigured_or_placeholder",
+        }
+    except Exception:
+        provider_configured = False
+        checks["ai_provider"] = {"status": "unconfigured_or_placeholder"}
+
     api_key = config.GEMINI_API_KEY
-    if api_key and api_key != "YOUR_GEMINI_API_KEY_HERE":
+    if (api_key and api_key != "YOUR_GEMINI_API_KEY_HERE") or provider_configured:
         checks["gemini_config"] = {"status": "configured"}
     else:
         checks["gemini_config"] = {"status": "unconfigured_or_placeholder"}
@@ -180,6 +169,13 @@ def health_check():
         "latency_ms": latency_ms,
         "checks": checks,
     }), http_status
+
+
+@api_bp.route("/api/ai-provider", methods=["GET"], endpoint="api_ai_provider")
+def api_ai_provider():
+    """Returns active LLM provider metadata (local vs hosted) without exposing secrets."""
+    from utils.llm_provider import get_provider_info
+    return jsonify({"success": True, **get_provider_info()}), 200
 
 
 @api_bp.route("/status", methods=["GET"], endpoint="system_status_page")
@@ -291,24 +287,59 @@ def api_translations(locale=None):
 
 @api_bp.route("/api/migrations/status", methods=["GET"])
 def api_migrations_status():
-    """Return the current migration status for the configured database."""
-    migration_info = get_migration_status(db_path=config.DATABASE_PATH)
+    """Report the authoritative registry against the configured database (#951)."""
+    conn = get_db_connection()
+    try:
+        applied = set(migration_registry.get_applied_migrations(conn.cursor()))
+    finally:
+        conn.close()
+
+    history = [
+        {
+            "version": mig.version,
+            "description": mig.description,
+            "status": "applied" if mig.version in applied else "pending",
+        }
+        for mig in migration_registry.MIGRATIONS
+    ]
     return jsonify({
         "status": "success",
-        "database_path": config.DATABASE_PATH,
-        "migration_info": migration_info,
+        "source": "db/migrations.py",
+        "database_path": str(config.DATABASE_PATH),
+        "migration_info": {
+            "database_exists": os.path.exists(str(config.DATABASE_PATH)),
+            "applied_count": sum(1 for entry in history if entry["status"] == "applied"),
+            "pending_count": sum(1 for entry in history if entry["status"] == "pending"),
+            "migrations": history,
+        },
     })
 
 
 @api_bp.route("/api/migrations/run", methods=["POST"])
 def api_migrations_run():
-    """Execute all pending migrations against the configured database."""
+    """Apply pending migrations from the authoritative registry (#951)."""
     try:
-        result = run_database_migrations(db_path=config.DATABASE_PATH)
+        conn = get_db_connection()
+        try:
+            already_applied = set(migration_registry.get_applied_migrations(conn.cursor()))
+        finally:
+            conn.close()
+
+        pending_versions = [
+            mig.version
+            for mig in migration_registry.MIGRATIONS
+            if mig.version not in already_applied
+        ]
+        applied_now = migration_registry.run_migrations()
+
         return jsonify({
             "status": "success",
             "message": "Database migrations processed successfully.",
-            **result,
+            "source": "db/migrations.py",
+            "applied_count": applied_now,
+            "applied_versions": pending_versions,
+            "total_versions": len(migration_registry.MIGRATIONS),
+            "pending_count": 0,
         })
     except Exception as exc:
         logger.exception("Database migration run failed")
@@ -364,6 +395,34 @@ def api_walkthrough_reset():
         "dismissed": False,
         "message": "Walkthrough reset successfully."
     }), 200
+
+
+@api_bp.route("/api/grade-converter/convert", methods=["GET", "POST"])
+def api_grade_converter():
+    """Converts between 10-point CGPA, percentage, and 4.0 GPA with transparent formulas (#1148)."""
+    from utils.grade_converter_service import (
+        DEFAULT_CGPA_MULTIPLIER,
+        GradeConversionError,
+        convert_grade,
+    )
+
+    if request.method == "GET":
+        raw_value = request.args.get("value")
+        from_scale = request.args.get("from_scale", "cgpa_10")
+        multiplier = request.args.get("multiplier", DEFAULT_CGPA_MULTIPLIER)
+    else:
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+        raw_value = payload.get("value")
+        from_scale = payload.get("from_scale", "cgpa_10")
+        multiplier = payload.get("multiplier", DEFAULT_CGPA_MULTIPLIER)
+
+    try:
+        result = convert_grade(raw_value, from_scale=from_scale, multiplier=multiplier)
+        return jsonify({"success": True, **result}), 200
+    except GradeConversionError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @api_bp.route("/api/openapi.json", methods=["GET"])
@@ -467,6 +526,90 @@ def api_admin_resolve_incident(incident_id):
 
     resolved = PublicStatusService.resolve_incident(incident_id)
     return jsonify({"status": "success", "resolved": resolved}), 200
+
+
+@api_bp.route("/api/diagnostics/request-size", methods=["GET"], endpoint="api_request_size_diagnostics_legacy")
+@api_bp.route("/api/v1/diagnostics/request-size", methods=["GET"], endpoint="api_request_size_diagnostics_v1")
+def api_request_size_diagnostics_endpoint():
+    """
+    Returns real-time request-size diagnostics summary, active limits,
+    and recent size failure incidents (#784).
+    """
+    from utils.request_size_diagnostics import get_size_diagnostics_summary
+    limit_param = request.args.get("limit", 50)
+    try:
+        limit = int(limit_param)
+    except (ValueError, TypeError):
+        limit = 50
+    summary = get_size_diagnostics_summary(limit=limit)
+    return jsonify(summary), 200
+
+
+@api_bp.route("/api/warmup", methods=["GET", "POST"], endpoint="api_warmup_legacy")
+@api_bp.route("/api/v1/warmup", methods=["GET", "POST"], endpoint="api_warmup_v1")
+def api_warmup_endpoint():
+    """
+    Lightweight serverless warm-up endpoint (#788).
+    Prevents cold starts, tests basic database reachability, and returns
+    instance lifecycle and latency metrics.
+    """
+    from utils.coldstart_monitor import perform_warmup_check
+    result = perform_warmup_check()
+    return jsonify(result), 200
+
+
+@api_bp.route("/api/diagnostics/coldstart", methods=["GET"], endpoint="api_coldstart_diagnostics_legacy")
+@api_bp.route("/api/v1/diagnostics/coldstart", methods=["GET"], endpoint="api_coldstart_diagnostics_v1")
+def api_coldstart_diagnostics_endpoint():
+    """
+    Returns serverless instance lifecycle metrics and warm-up recommendations (#788).
+    """
+    from utils.coldstart_monitor import get_coldstart_diagnostics
+    diagnostics = get_coldstart_diagnostics()
+    return jsonify(diagnostics), 200
+
+
+@api_bp.route("/api/csp-report", methods=["POST"], endpoint="api_csp_report")
+@csrf.exempt
+@rate_limit(scope="csp_report", max_requests=30, window_seconds=60, is_api=True)
+def api_csp_report_endpoint():
+    """
+    Receives, size-limits, validates, and stores de-duplicated CSP violation summaries (#928).
+    Never stores full URLs with query strings or user identifiers.
+    """
+    from utils.csp_report_service import (
+        CSPReportTooLargeError,
+        CSPReportValidationError,
+        get_max_report_bytes,
+        parse_csp_report_payload,
+        record_csp_violations,
+    )
+
+    max_bytes = get_max_report_bytes()
+    if request.content_length is not None and request.content_length > max_bytes:
+        return jsonify({
+            "success": False,
+            "error": f"CSP violation report payload exceeds maximum allowed size ({max_bytes} bytes).",
+        }), 413
+
+    raw_bytes = request.get_data(cache=False, as_text=False)
+    try:
+        items = parse_csp_report_payload(raw_bytes)
+        recorded = record_csp_violations(items)
+        return jsonify({
+            "success": True,
+            "recorded": len(recorded),
+            "summaries": recorded,
+        }), 202
+    except CSPReportTooLargeError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 413
+    except CSPReportValidationError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Unexpected error recording CSP violation report")
+        return jsonify({"success": False, "error": "Failed to store CSP violation report."}), 500
+
+
 
 
 

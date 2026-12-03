@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Campus Drive Calendar & .ics Study Schedule Exporter</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/calendar-export" class="btn btn-primary btn-sm">.ics Calendar Export</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Campus Drive Calendar & <code>.ics</code> Study Schedule Exporter</h1>
+            <p class="text-muted mb-0">
+                Generate an RFC 5545 compliant <code>.ics</code> calendar bundle with company drive dates, daily study
+                blocks, and custom reminders—works directly in Google Calendar, Outlook, and Apple Calendar with
+                <strong>zero OAuth login</strong>.
+            </p>
+        </div>
+
+        <div id="calendarAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <form id="calendarExportForm" class="vstack gap-4">
+            <!-- 1. Company Drive Dates -->
+            <section class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0">1. Company Drive & Assessment Dates</h2>
+                    <button type="button" id="btnAddDriveRow" class="btn btn-outline-primary btn-sm">
+                        + Add Company Drive
+                    </button>
+                </div>
+                <div class="card-body vstack gap-3" id="drivesContainer">
+                    <div class="row g-2 align-items-end border rounded p-3 drive-entry-row">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold" for="driveCompany-0">Company <span
+                                    class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm drive-company" id="driveCompany-0"
+                                value="Google" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold" for="driveRound-0">Round / Event</label>
+                            <input type="text" class="form-control form-control-sm drive-round" id="driveRound-0"
+                                value="Online Technical Assessment">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold" for="driveDate-0">Date <span
+                                    class="text-danger">*</span></label>
+                            <input type="date" class="form-control form-control-sm drive-date" id="driveDate-0"
+                                value="{{ default_drive_date }}" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold" for="driveTime-0">Start Time</label>
+                            <input type="time" class="form-control form-control-sm drive-time" id="driveTime-0"
+                                value="10:00">
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="button" class="btn btn-outline-danger btn-sm btn-remove-drive"
+                                disabled>Remove</button>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold" for="driveLocation-0">Location / Link</label>
+                            <input type="text" class="form-control form-control-sm drive-location" id="driveLocation-0"
+                                value="HackerRank / Placement Portal">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold" for="driveNotes-0">Prep Notes</label>
+                            <input type="text" class="form-control form-control-sm drive-notes" id="driveNotes-0"
+                                placeholder="e.g., Revise Graphs, DP, and System Design">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Daily Study Plan & Reminder Offsets -->
+            <section class="card shadow-sm">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">2. Daily Study Hours & Reminder Offsets</h2>
+                </div>
+                <div class="card-body row g-3">
+                    <div class="col-md-4">
+                        <label for="studyStartDate" class="form-label fw-semibold">Study Schedule Start Date</label>
+                        <input type="date" class="form-control" id="studyStartDate" value="{{ default_start_date }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="dailyStudyHours" class="form-label fw-semibold">Daily Study Hours (0–12)</label>
+                        <input type="number" step="0.5" min="0" max="12" class="form-control" id="dailyStudyHours"
+                            value="2.0">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="studyStartTime" class="form-label fw-semibold">Preferred Daily Study Time</label>
+                        <input type="time" class="form-control" id="studyStartTime" value="19:00">
+                    </div>
+
+                    <div class="col-12">
+                        <span class="form-label fw-semibold d-block">Reminder Offsets (VALARM Alerts)</span>
+                        <div class="d-flex flex-wrap gap-3">
+                            <div class="form-check">
+                                <input class="form-check-input reminder-checkbox" type="checkbox" id="rem24h"
+                                    value="1440" checked>
+                                <label class="form-check-label" for="rem24h">24 hours before (1 day)</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input reminder-checkbox" type="checkbox" id="rem1h" value="60"
+                                    checked>
+                                <label class="form-check-label" for="rem1h">1 hour before</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input reminder-checkbox" type="checkbox" id="rem30m"
+                                    value="30">
+                                <label class="form-check-label" for="rem30m">30 minutes before</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input reminder-checkbox" type="checkbox" id="rem15m"
+                                    value="15">
+                                <label class="form-check-label" for="rem15m">15 minutes before</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer d-flex flex-wrap justify-content-end gap-2">
+                    <button type="button" id="btnPreviewSchedule" class="btn btn-outline-secondary">
+                        Preview Calendar Events
+                    </button>
+                    <button type="submit" id="btnDownloadIcs" class="btn btn-primary">
+                        Download .ics Calendar Bundle
+                    </button>
+                </div>
+            </section>
+        </form>
+
+        <!-- Live Schedule Preview -->
+        <section id="schedulePreviewSection" class="card shadow-sm mt-4 d-none" aria-live="polite">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0">3. Generated Calendar Events Preview</h2>
+                <span id="previewCountsBadge" class="badge bg-primary">0 Events</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Event Summary</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Reminders</th>
+                        </tr>
+                    </thead>
+                    <tbody id="schedulePreviewTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/calendar_export.js') }}"></script>
+</body>
+
+</html>

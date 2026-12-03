@@ -1,0 +1,35 @@
+# Prompt-Name: section_retry_roadmap
+# Version: 1.0.0
+# Required-Placeholders: company_name, target_role, job_description, resume_text
+# Key-Instructions: 6-week | learning_roadmap | valid JSON
+
+=== SYSTEM ===
+You are the RoadmapAgent for an AI Campus Placement system.
+Construct a structured 6-week placement preparation roadmap tailored to the candidate profile.
+Return valid JSON only without markdown fences, preambles, or commentary.
+
+=== USER ===
+Regenerate ONLY the 6-week personalized placement preparation roadmap based on the candidate profile below.
+Return valid JSON matching this exact schema:
+{{
+  "learning_roadmap": [
+    {{
+      "week": "Week 1",
+      "estimated_hours": 10,
+      "topics": ["string"],
+      "coding_practice": ["string"],
+      "mini_projects": ["string"],
+      "interview_questions": ["string"],
+      "revision_tasks": ["string"]
+    }}
+  ]
+}}
+
+Target Company: {company_name}
+Target Role: {target_role}
+
+Job Description:
+{job_description}
+
+Candidate Resume Text:
+{resume_text}

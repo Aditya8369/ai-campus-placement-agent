@@ -9,18 +9,16 @@ from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any, Union
 from db.connection import create_connection, get_connection, transaction
 import config
+from config import Config
 
 logger = logging.getLogger(__name__)
 
-def get_db_connection() -> sqlite3.Connection:
+def get_db_connection() -> Any:
     """
-    Establishes and returns a connection to the SQLite database.
-    Sets row_factory to sqlite3.Row for dictionary-like access.
-    Configures WAL mode and busy timeout to avoid database lock errors.
+    Establishes and returns a connection to the configured database (SQLite by default,
+    or PostgreSQL when DATABASE_URL / POSTGRES_URL is set).
     """
-    conn = sqlite3.connect(Config.DATABASE_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return create_connection()
 
 def get_analysis_by_id(analysis_id: str) -> Optional[Dict[str, Any]]:
     conn = get_db_connection()
@@ -32,8 +30,9 @@ def get_analysis_by_id(analysis_id: str) -> Optional[Dict[str, Any]]:
         if not row:
             return None
 
+        from utils.resume_crypto import resume_crypto
         record = dict(row)
-        raw_result = record.get("result_json")
+        raw_result = record.get("results_json")
         if isinstance(raw_result, str) and raw_result.strip():
             try:
                 record["result"] = json.loads(raw_result)
@@ -43,6 +42,12 @@ def get_analysis_by_id(analysis_id: str) -> Optional[Dict[str, Any]]:
             record["result"] = raw_result
         else:
             record["result"] = {}
+
+        if isinstance(record.get("result"), dict):
+            if record["result"].get("extracted_resume_text"):
+                record["result"]["extracted_resume_text"] = resume_crypto.decrypt_text(record["result"]["extracted_resume_text"])
+            if record["result"].get("resume_text"):
+                record["result"]["resume_text"] = resume_crypto.decrypt_text(record["result"]["resume_text"])
         return record
     finally:
         conn.close()
@@ -61,13 +66,13 @@ def update_analysis_section(
     conn = get_db_connection()
     try:
         row = conn.execute(
-            "SELECT result_json FROM analyses WHERE id = ?",
+            "SELECT results_json FROM analyses WHERE id = ?",
             (analysis_id,),
         ).fetchone()
         if not row:
             raise ValueError(f"Analysis record '{analysis_id}' not found.")
 
-        existing_json = row["result_json"]
+        existing_json = row["results_json"]
         if isinstance(existing_json, str) and existing_json.strip():
             payload = json.loads(existing_json)
         elif isinstance(existing_json, dict):
@@ -100,7 +105,7 @@ def update_analysis_section(
         }
 
         conn.execute(
-            "UPDATE analyses SET result_json = ? WHERE id = ?",
+            "UPDATE analyses SET results_json = ? WHERE id = ?",
             (json.dumps(payload, ensure_ascii=False), analysis_id),
         )
         conn.commit()
@@ -231,11 +236,25 @@ def init_db() -> None:
                 overall_verdict TEXT NOT NULL DEFAULT 'Offer',
                 difficulty_level TEXT NOT NULL DEFAULT 'Medium',
                 tips_and_preparation TEXT,
+                helpful_count INTEGER NOT NULL DEFAULT 0,
                 reported_flag INTEGER NOT NULL DEFAULT 0,
                 report_reason TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+
+        # Table for interview experience helpful votes (#693)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS interview_experience_helpful_votes (
+                id TEXT PRIMARY KEY,
+                experience_id TEXT NOT NULL,
+                student_id TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(experience_id, student_id)
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_helpful_votes_exp ON interview_experience_helpful_votes (experience_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_helpful_votes_student ON interview_experience_helpful_votes (student_id)")
 
         # Table 8: Store student placement preparation calendar events (#190)
         cursor.execute("""
@@ -327,6 +346,23 @@ def init_db() -> None:
             )
         """)
 
+        # Table 11b: Store candidate career preferences & aspirations
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS career_preferences (
+                student_id TEXT PRIMARY KEY,
+                target_roles TEXT,
+                target_companies TEXT,
+                preferred_locations TEXT,
+                preferred_work_modes TEXT,
+                preferred_role_types TEXT,
+                expected_salary_min REAL DEFAULT 0,
+                preferred_industries TEXT,
+                primary_skills TEXT,
+                notes TEXT,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
         # Table 12: Store bookmarked coding practice questions (#234)
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS bookmarked_coding_questions (
@@ -354,11 +390,13 @@ def init_db() -> None:
                 last_practiced_at TIMESTAMP,
                 practice_answer TEXT DEFAULT '',
                 practice_evaluation_json TEXT DEFAULT '{}',
+                last_score REAL,
+                good_score_count INTEGER NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(student_id, question_id)
             )
         """)
-        # Ensure #359 practice mode columns exist if table was previously created (#359)
+        # Ensure #359 practice mode columns and #846 score tracking exist if table was previously created (#359, #846)
         cursor.execute("PRAGMA table_info(bookmarked_interview_questions)")
         existing_cols = {row[1] for row in cursor.fetchall()}
         if "is_practiced" not in existing_cols:
@@ -369,6 +407,10 @@ def init_db() -> None:
             cursor.execute("ALTER TABLE bookmarked_interview_questions ADD COLUMN practice_answer TEXT DEFAULT ''")
         if "practice_evaluation_json" not in existing_cols:
             cursor.execute("ALTER TABLE bookmarked_interview_questions ADD COLUMN practice_evaluation_json TEXT DEFAULT '{}'")
+        if "last_score" not in existing_cols:
+            cursor.execute("ALTER TABLE bookmarked_interview_questions ADD COLUMN last_score REAL")
+        if "good_score_count" not in existing_cols:
+            cursor.execute("ALTER TABLE bookmarked_interview_questions ADD COLUMN good_score_count INTEGER NOT NULL DEFAULT 0")
 
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_interview_bookmarks_student ON bookmarked_interview_questions (student_id, category, created_at DESC)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_interview_bookmarks_practiced ON bookmarked_interview_questions (student_id, is_practiced, created_at DESC)")
@@ -531,6 +573,10 @@ def init_db() -> None:
             cursor.execute("ALTER TABLE analyses ADD COLUMN version_number INTEGER DEFAULT 1")
         if "target_role" not in existing_cols:
             cursor.execute("ALTER TABLE analyses ADD COLUMN target_role TEXT DEFAULT 'Software Engineer'")
+        if "stored_resume_id" not in existing_cols:
+            cursor.execute("ALTER TABLE analyses ADD COLUMN stored_resume_id TEXT")
+        if "stored_resume_label" not in existing_cols:
+            cursor.execute("ALTER TABLE analyses ADD COLUMN stored_resume_label TEXT")
 
         # Schema migration for job_applications table (#193, #298)
         cursor.execute("PRAGMA table_info(job_applications)")
@@ -567,6 +613,32 @@ def init_db() -> None:
             cursor.execute("ALTER TABLE users ADD COLUMN two_factor_secret TEXT")
         if "two_factor_backup_codes" not in user_cols:
             cursor.execute("ALTER TABLE users ADD COLUMN two_factor_backup_codes TEXT")
+        if "is_active" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        if "role" not in user_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'student'")
+
+        # Ensure admin user audit logs table exists (#853)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS admin_user_audit_logs (
+                id TEXT PRIMARY KEY,
+                admin_id TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target_user_id TEXT NOT NULL,
+                target_email TEXT,
+                details TEXT,
+                ip_address TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_admin_user_audit_target ON admin_user_audit_logs(target_user_id)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_admin_user_audit_action ON admin_user_audit_logs(action)"
+        )
 
         # Schema migration for generated-output language preferences
         cursor.execute("PRAGMA table_info(email_notification_preferences)")
@@ -581,6 +653,48 @@ def init_db() -> None:
         student_prof_cols = [col[1] for col in cursor.fetchall()]
         if "college" not in student_prof_cols:
             cursor.execute("ALTER TABLE student_profiles ADD COLUMN college TEXT")
+
+        # Feature flags tables schema (#854)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS feature_flags (
+                key TEXT PRIMARY KEY,
+                description TEXT,
+                is_enabled INTEGER NOT NULL DEFAULT 0,
+                rollout_percentage INTEGER NOT NULL DEFAULT 100,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS feature_flag_audit_logs (
+                id TEXT PRIMARY KEY,
+                flag_key TEXT NOT NULL,
+                admin_id TEXT NOT NULL,
+                action TEXT NOT NULL,
+                previous_state TEXT,
+                new_state TEXT,
+                details TEXT,
+                ip_address TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_ff_audit_flag ON feature_flag_audit_logs(flag_key)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_ff_audit_created ON feature_flag_audit_logs(created_at DESC)"
+        )
+
+        # Ensure Daily User AI Quota tables exist (#923)
+        try:
+            from utils.daily_quota_service import daily_quota_service
+            daily_quota_service._ensure_schema(conn=conn)
+        except Exception as e_dq:
+            logger.debug(f"Could not init daily quota tables in init_db: {e_dq}")
 
         # Indexes for query, sorting, and version lookup performance
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_analyses_created_at ON analyses (created_at DESC)")
@@ -778,6 +892,158 @@ def init_db() -> None:
         """)
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_gd_attempts_student ON gd_practice_attempts (student_id, created_at DESC)")
 
+        # Table 35: Store placement cell batch resume analysis records (#763)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS placement_cell_batches (
+                id TEXT PRIMARY KEY,
+                batch_name TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                consent_confirmed INTEGER NOT NULL DEFAULT 1,
+                total_files INTEGER NOT NULL DEFAULT 0,
+                processed_count INTEGER NOT NULL DEFAULT 0,
+                failed_count INTEGER NOT NULL DEFAULT 0,
+                average_score REAL DEFAULT 0.0,
+                score_distribution TEXT,
+                common_missing_skills TEXT,
+                failed_files TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                completed_at TIMESTAMP
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_pcb_created_at ON placement_cell_batches (created_at DESC)")
+
+        # Table 36: Store placement coordinator intervention queue records (#786)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS faculty_interventions (
+                id TEXT PRIMARY KEY,
+                student_id TEXT NOT NULL,
+                student_name TEXT,
+                student_email TEXT,
+                department TEXT NOT NULL DEFAULT 'Computer Science',
+                graduation_year INTEGER NOT NULL DEFAULT 2026,
+                category TEXT NOT NULL,
+                urgency_level TEXT NOT NULL DEFAULT 'medium',
+                explanation TEXT NOT NULL,
+                explanation_detail TEXT,
+                suggested_action TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                snoozed_until TEXT,
+                action_notes TEXT,
+                resolved_by TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_fac_int_status ON faculty_interventions(status, urgency_level)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_fac_int_student ON faculty_interventions(student_id, category)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_fac_int_category ON faculty_interventions(category)")
+
+        # Table: Deprecated API usage metrics tracking (#445, #553)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS deprecated_api_metrics (
+                id TEXT PRIMARY KEY,
+                item_type TEXT NOT NULL,
+                item_name TEXT NOT NULL,
+                replacement TEXT,
+                endpoint TEXT NOT NULL,
+                http_method TEXT NOT NULL DEFAULT 'GET',
+                user_id TEXT DEFAULT 'anonymous',
+                client_ip TEXT,
+                user_agent TEXT,
+                timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_deprecated_metrics_item ON deprecated_api_metrics (item_type, item_name)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_deprecated_metrics_ts ON deprecated_api_metrics (timestamp DESC)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_deprecated_metrics_endpoint ON deprecated_api_metrics (endpoint)")
+
+        # Table: Track failed login attempts per account and IP (#851)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS failed_login_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                identifier TEXT NOT NULL,
+                ip_address TEXT NOT NULL,
+                attempted_at REAL NOT NULL
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_failed_login_ident_time ON failed_login_attempts (identifier, attempted_at)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_failed_login_ip_time ON failed_login_attempts (ip_address, attempted_at)")
+
+        # Table: Account temporary lockouts (#851)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS account_lockouts (
+                identifier TEXT PRIMARY KEY,
+                locked_until REAL NOT NULL,
+                created_at REAL NOT NULL,
+                notified_at REAL
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_account_lockouts_until ON account_lockouts (locked_until)")
+
+        # Tables: Peer goal accountability groups & member progress (#peer-groups)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS peer_accountability_groups (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT,
+                creator_student_id TEXT NOT NULL,
+                invite_code TEXT UNIQUE NOT NULL,
+                is_private INTEGER DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_groups_invite ON peer_accountability_groups (invite_code)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_groups_creator ON peer_accountability_groups (creator_student_id)")
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS peer_group_members (
+                id TEXT PRIMARY KEY,
+                group_id TEXT NOT NULL,
+                student_id TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'member',
+                share_progress INTEGER DEFAULT 1,
+                joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(group_id, student_id),
+                FOREIGN KEY (group_id) REFERENCES peer_accountability_groups(id) ON DELETE CASCADE
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_members_student ON peer_group_members (student_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_members_group ON peer_group_members (group_id)")
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS peer_group_goals (
+                id TEXT PRIMARY KEY,
+                group_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'general',
+                target_count INTEGER DEFAULT 1,
+                target_date TEXT,
+                description TEXT,
+                created_by_student_id TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (group_id) REFERENCES peer_accountability_groups(id) ON DELETE CASCADE
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_goals_group ON peer_group_goals (group_id)")
+
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS peer_group_member_progress (
+                id TEXT PRIMARY KEY,
+                goal_id TEXT NOT NULL,
+                student_id TEXT NOT NULL,
+                completed_count INTEGER DEFAULT 0,
+                is_completed INTEGER DEFAULT 0,
+                completed_at TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(goal_id, student_id),
+                FOREIGN KEY (goal_id) REFERENCES peer_group_goals(id) ON DELETE CASCADE
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_progress_goal_student ON peer_group_member_progress (goal_id, student_id)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_progress_student ON peer_group_member_progress (student_id)")
+
         cursor.execute("PRAGMA table_info(users)")
         user_cols = [c[1] for c in cursor.fetchall()]
         if "is_verified" not in user_cols:
@@ -787,6 +1053,13 @@ def init_db() -> None:
         if cursor.fetchone()[0] == 0:
             _seed_cohort_benchmarks(cursor)
         
+        # Initialize interview spaced-repetition flashcard tables (#919)
+        try:
+            from utils.interview_flashcard_service import init_flashcard_tables
+            init_flashcard_tables()
+        except Exception as e_fc_tbl:
+            logger.debug(f"Could not init flashcard tables in init_db: {e_fc_tbl}")
+
         conn.commit()
         logger.info("Database schema checked and initialized successfully.")
     except Exception as e:
@@ -794,6 +1067,16 @@ def init_db() -> None:
         raise e
     finally:
         conn.close()
+
+
+def _try_award_achievement_badges(student_id: str, conn: Optional[sqlite3.Connection] = None) -> None:
+    """Non-blocking milestone badge evaluation hook invoked on core student events (#1222)."""
+    try:
+        from utils.achievement_badge_service import evaluate_and_award_badges
+        evaluate_and_award_badges(student_id, conn=conn)
+    except Exception as badge_err:
+        logger.debug(f"Milestone badge evaluation skipped for {student_id}: {badge_err}")
+
 
 def save_analysis(
     analysis_id: str,
@@ -841,16 +1124,46 @@ def save_analysis(
             )
             version_number = cursor.fetchone()[0]
 
-        # Persist resume_text and ats_breakdown in results_dict if passed via kwargs (#494)
+        # Persist resume_text and ats_breakdown in results_dict if passed via kwargs (#494, #922)
+        from utils.resume_crypto import resume_crypto
         if isinstance(results_dict, dict):
+            # Always encrypt both resume_text and extracted_resume_text if present (#922)
+            if results_dict.get("extracted_resume_text"):
+                results_dict["extracted_resume_text"] = resume_crypto.encrypt_text(results_dict["extracted_resume_text"])
+            if results_dict.get("resume_text"):
+                results_dict["resume_text"] = resume_crypto.encrypt_text(results_dict["resume_text"])
             if "resume_text" in kwargs and not results_dict.get("resume_text") and not results_dict.get("extracted_resume_text"):
-                results_dict["resume_text"] = kwargs["resume_text"]
+                raw_text = kwargs["resume_text"]
+                results_dict["resume_text"] = resume_crypto.encrypt_text(raw_text)
             if "ats_breakdown" in kwargs and not results_dict.get("ats_breakdown"):
                 results_dict["ats_breakdown"] = kwargs["ats_breakdown"]
+            if "stored_resume_id" in kwargs:
+                results_dict["stored_resume_id"] = kwargs["stored_resume_id"]
+            if "stored_resume_label" in kwargs:
+                results_dict["stored_resume_label"] = kwargs["stored_resume_label"]
+
+        stored_resume_id = kwargs.get("stored_resume_id")
+        stored_resume_label = kwargs.get("stored_resume_label")
 
         cursor.execute("PRAGMA table_info(analyses)")
         col_names = [c[1] for c in cursor.fetchall()]
-        if "target_role" in col_names:
+        if "stored_resume_id" in col_names and "stored_resume_label" in col_names and "target_role" in col_names:
+            cursor.execute("""
+                INSERT INTO analyses (id, resume_filename, company_name, job_description, results_json, student_id, version_number, target_role, stored_resume_id, stored_resume_label)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                analysis_id,
+                resume_filename,
+                company_name,
+                job_description,
+                json.dumps(results_dict),
+                effective_student_id,
+                version_number,
+                target_role,
+                stored_resume_id,
+                stored_resume_label
+            ))
+        elif "target_role" in col_names:
             cursor.execute("""
                 INSERT INTO analyses (id, resume_filename, company_name, job_description, results_json, student_id, version_number, target_role)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -913,6 +1226,7 @@ def save_analysis(
             )
         except Exception as streak_err:
             logger.warning(f"Failed to record preparation activity on save_analysis: {streak_err}")
+        _try_award_achievement_badges(effective_student_id, conn=conn)
     except Exception as e:
         logger.error(f"Error saving analysis {analysis_id} to database: {str(e)}")
         raise e
@@ -934,10 +1248,20 @@ def get_analysis(analysis_id: str) -> dict:
         cursor.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,))
         row = cursor.fetchone()
         if row:
+            from utils.resume_crypto import resume_crypto
             record = dict(row)
             record["results"] = json.loads(record["results_json"])
+            # Decrypt resume text if encrypted at rest (#922)
+            if isinstance(record.get("results"), dict):
+                if record["results"].get("extracted_resume_text"):
+                    record["results"]["extracted_resume_text"] = resume_crypto.decrypt_text(record["results"]["extracted_resume_text"])
+                if record["results"].get("resume_text"):
+                    record["results"]["resume_text"] = resume_crypto.decrypt_text(record["results"]["resume_text"])
+
             if not record.get("resume_text") and isinstance(record.get("results"), dict):
                 record["resume_text"] = record["results"].get("extracted_resume_text") or record["results"].get("resume_text")
+            elif record.get("resume_text"):
+                record["resume_text"] = resume_crypto.decrypt_text(record["resume_text"])
             return record
         return None
     except Exception as e:
@@ -1303,6 +1627,14 @@ def update_interview_session(interview_id: str, current_question_index: int, ans
         """, (current_question_index, json.dumps(answers_list), 1 if completed else 0, interview_id))
         conn.commit()
         logger.info(f"Interview session {interview_id} updated. Current index: {current_question_index}. Completed: {completed}")
+        if completed:
+            cursor.execute(
+                "SELECT a.student_id FROM interviews i JOIN analyses a ON i.analysis_id = a.id WHERE i.id = ?",
+                (interview_id,)
+            )
+            owner_row = cursor.fetchone()
+            if owner_row and owner_row[0]:
+                _try_award_achievement_badges(str(owner_row[0]), conn=conn)
     except Exception as e:
         logger.error(f"Error updating interview session {interview_id}: {str(e)}")
         raise e
@@ -1379,9 +1711,14 @@ def get_analyses_history(limit: Optional[int] = None) -> List[Dict[str, Any]]:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        query = """
+        cursor.execute("PRAGMA table_info(analyses)")
+        col_names = {c[1] for c in cursor.fetchall()}
+        has_stored_cols = "stored_resume_label" in col_names and "stored_resume_id" in col_names
+
+        extra_cols = ", stored_resume_id, stored_resume_label" if has_stored_cols else ""
+        query = f"""
             SELECT id, resume_filename, company_name, job_description, results_json,
-                   student_id, version_number, created_at
+                   student_id, version_number, created_at{extra_cols}
             FROM analyses
             WHERE student_id != 'demo_visitor' AND id NOT IN ('demo-sample-analysis', 'demo_sample_analysis', 'demo')
             ORDER BY created_at DESC, rowid DESC
@@ -1425,6 +1762,12 @@ def get_analyses_history(limit: Optional[int] = None) -> List[Dict[str, Any]]:
                     target_role = "Software Engineer"
 
                 record["target_role"] = target_role
+
+                # Resolve stored resume attribution (#842)
+                if not record.get("stored_resume_label"):
+                    record["stored_resume_label"] = parsed.get("stored_resume_label")
+                if not record.get("stored_resume_id"):
+                    record["stored_resume_id"] = parsed.get("stored_resume_id")
             except Exception as parse_err:
                 logger.warning(f"Error parsing analysis {record.get('id')} results: {parse_err}")
                 record["ats_score"] = 0
@@ -1591,7 +1934,9 @@ def save_job_application(
     resume_filename: Optional[str] = None,
     resume_version: Optional[int] = None,
     job_description_snapshot: Optional[str] = None,
-    deadline_date: Optional[str] = None
+    deadline_date: Optional[str] = None,
+    scheduled_at_utc: Optional[str] = None,
+    duration_minutes: int = 60,
 ) -> None:
     """
     Saves or updates a candidate job application record (#143, #193, #298).
@@ -1603,34 +1948,74 @@ def save_job_application(
         cursor = conn.cursor()
         date_str = application_date or datetime.date.today().isoformat()
         clean_deadline = deadline_date.strip() if deadline_date and isinstance(deadline_date, str) else None
-        cursor.execute("""
-            INSERT OR REPLACE INTO job_applications (
-                id, student_id, company_name, role_title, status, application_date,
-                job_url, job_description, notes, location, job_type, experience_level,
-                resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
-                deadline_date
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            app_id,
-            student_id.strip() if student_id else "default_student",
-            company_name.strip(),
-            role_title.strip(),
-            status.strip(),
-            date_str,
-            (job_url or "").strip(),
-            (job_description or "").strip(),
-            (notes or "").strip(),
-            (location or "Remote").strip(),
-            (job_type or "Full-Time").strip(),
-            (experience_level or "Entry-Level").strip(),
-            (resume_analysis_id or "").strip() or None,
-            (resume_filename or "").strip() or None,
-            resume_version,
-            (job_description_snapshot or "").strip() or None,
-            clean_deadline
-        ))
+        calc_scheduled_utc = scheduled_at_utc
+        if not calc_scheduled_utc and clean_deadline:
+            from utils.schedule_conflict_service import parse_timestamp_to_utc
+            parsed_dl = parse_timestamp_to_utc(clean_deadline, default_tz="UTC")
+            if parsed_dl is not None:
+                calc_scheduled_utc = parsed_dl.isoformat().replace("+00:00", "Z")
+
+        cursor.execute("PRAGMA table_info(job_applications)")
+        app_cols = {row[1] for row in cursor.fetchall()}
+        if {"scheduled_at_utc", "duration_minutes"}.issubset(app_cols):
+            cursor.execute("""
+                INSERT OR REPLACE INTO job_applications (
+                    id, student_id, company_name, role_title, status, application_date,
+                    job_url, job_description, notes, location, job_type, experience_level,
+                    resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
+                    deadline_date, scheduled_at_utc, duration_minutes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                app_id,
+                student_id.strip() if student_id else "default_student",
+                company_name.strip(),
+                role_title.strip(),
+                status.strip(),
+                date_str,
+                (job_url or "").strip(),
+                (job_description or "").strip(),
+                (notes or "").strip(),
+                (location or "Remote").strip(),
+                (job_type or "Full-Time").strip(),
+                (experience_level or "Entry-Level").strip(),
+                (resume_analysis_id or "").strip() or None,
+                (resume_filename or "").strip() or None,
+                resume_version,
+                (job_description_snapshot or "").strip() or None,
+                clean_deadline,
+                calc_scheduled_utc,
+                int(duration_minutes or 60)
+            ))
+        else:
+            cursor.execute("""
+                INSERT OR REPLACE INTO job_applications (
+                    id, student_id, company_name, role_title, status, application_date,
+                    job_url, job_description, notes, location, job_type, experience_level,
+                    resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
+                    deadline_date
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                app_id,
+                student_id.strip() if student_id else "default_student",
+                company_name.strip(),
+                role_title.strip(),
+                status.strip(),
+                date_str,
+                (job_url or "").strip(),
+                (job_description or "").strip(),
+                (notes or "").strip(),
+                (location or "Remote").strip(),
+                (job_type or "Full-Time").strip(),
+                (experience_level or "Entry-Level").strip(),
+                (resume_analysis_id or "").strip() or None,
+                (resume_filename or "").strip() or None,
+                resume_version,
+                (job_description_snapshot or "").strip() or None,
+                clean_deadline
+            ))
         conn.commit()
         logger.info(f"Saved job application {app_id} for student {student_id}")
+        _try_award_achievement_badges(student_id.strip() if student_id else "default_student", conn=conn)
     except Exception as e:
         logger.error(f"Error saving job application {app_id}: {e}")
         raise e
@@ -1728,7 +2113,10 @@ def update_job_application_status(app_id: str, student_id: str, new_status: str)
             (new_status.strip(), app_id, student_id)
         )
         conn.commit()
-        return cursor.rowcount > 0
+        updated = cursor.rowcount > 0
+        if updated:
+            _try_award_achievement_badges(student_id, conn=conn)
+        return updated
     except Exception as e:
         logger.error(f"Error updating job application status for {app_id}: {e}")
         return False
@@ -1820,7 +2208,10 @@ def update_job_application(
             student_id.strip() if student_id else "default_student"
         ))
         conn.commit()
-        return cursor.rowcount > 0
+        updated = cursor.rowcount > 0
+        if updated:
+            _try_award_achievement_badges(student_id.strip() if student_id else "default_student", conn=conn)
+        return updated
     except Exception as e:
         logger.error(f"Error updating job application {app_id}: {e}")
         return False
@@ -1916,17 +2307,19 @@ def export_job_applications_csv(
         "Created At"
     ])
 
+    from db.tracker import escape_csv_cell
+
     for app_item in applications:
         writer.writerow([
-            app_item.get("id", ""),
-            app_item.get("company_name", ""),
-            app_item.get("role_title", ""),
-            app_item.get("status", ""),
-            app_item.get("application_date", ""),
-            app_item.get("job_url", ""),
-            app_item.get("job_description", ""),
-            app_item.get("notes", ""),
-            app_item.get("created_at", "")
+            escape_csv_cell(app_item.get("id", "")),
+            escape_csv_cell(app_item.get("company_name", "")),
+            escape_csv_cell(app_item.get("role_title", "")),
+            escape_csv_cell(app_item.get("status", "")),
+            escape_csv_cell(app_item.get("application_date", "")),
+            escape_csv_cell(app_item.get("job_url", "")),
+            escape_csv_cell(app_item.get("job_description", "")),
+            escape_csv_cell(app_item.get("notes", "")),
+            escape_csv_cell(app_item.get("created_at", ""))
         ])
 
     return output.getvalue()
@@ -2046,9 +2439,10 @@ def _seed_cohort_benchmarks(cursor: sqlite3.Cursor) -> None:
         ("peer-24", "VeloceBytes_41", "Civil Engineering", 2026, 58, 55, 56.3, "General", 2, "Bronze"),
     ]
     cursor.executemany("""
-        INSERT OR IGNORE INTO cohort_benchmarks 
+        INSERT INTO cohort_benchmarks 
         (id, student_handle, department, grad_year, ats_score, job_match_score, overall_score, target_company, skills_count, tier)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (id) DO NOTHING
     """, seed_peers)
     logger.info(f"Seeded {len(seed_peers)} default peer cohort benchmark records.")
 
@@ -2498,6 +2892,15 @@ def get_student_interview_history(student_id: str = "default_student") -> List[D
             hr_avg = round(sum(type_scores["HR"]) / len(type_scores["HR"]), 1) if type_scores["HR"] else 0.0
             behavioral_avg = round(sum(type_scores["Behavioral"]) / len(type_scores["Behavioral"]), 1) if type_scores["Behavioral"] else 0.0
 
+            # Extract interviewer persona style (#686)
+            from utils.interviewer_style_service import get_style_config
+            detected_style = None
+            if questions and isinstance(questions, list) and len(questions) > 0:
+                detected_style = questions[0].get("interviewer_style")
+            if not detected_style and answers and isinstance(answers, list) and len(answers) > 0:
+                detected_style = answers[0].get("interviewer_style") or answers[0].get("evaluation", {}).get("interviewer_style")
+            style_cfg = get_style_config(detected_style)
+
             history.append({
                 "session_id": rec["session_id"],
                 "analysis_id": rec["analysis_id"],
@@ -2511,7 +2914,11 @@ def get_student_interview_history(student_id: str = "default_student") -> List[D
                 "behavioral_score": behavioral_avg,
                 "date": rec.get("analysis_date", ""),
                 "questions": questions,
-                "answers": answers
+                "answers": answers,
+                "interviewer_style": style_cfg["id"],
+                "interviewer_style_name": style_cfg["name"],
+                "interviewer_style_badge": style_cfg["badge_class"],
+                "interviewer_style_icon": style_cfg["icon"],
             })
         return history
     except Exception as e:
@@ -2603,23 +3010,47 @@ def get_student_interview_performance_analytics(student_id: str = "default_stude
     }
 
 
-def create_user(user_id: str, name: str, email: str, password_hash: str) -> bool:
-    """Create a new user account."""
+def create_user(
+    user_id: str,
+    name: str,
+    email: str,
+    password_hash: str,
+    terms_version_accepted: Optional[str] = None,
+    terms_accepted_at: Optional[str] = None,
+) -> bool:
+    """Create a new user account, optionally storing Terms of Service acceptance (#992)."""
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO users (id, name, email, password_hash)
-            VALUES (?, ?, ?, ?)
-            """,
-            (user_id, name.strip(), email.strip().lower(), password_hash)
-        )
+        if terms_version_accepted is not None:
+            cursor.execute(
+                """
+                INSERT INTO users (id, name, email, password_hash, terms_version_accepted, terms_accepted_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    name.strip(),
+                    email.strip().lower(),
+                    password_hash,
+                    terms_version_accepted,
+                    terms_accepted_at,
+                ),
+            )
+        else:
+            cursor.execute(
+                """
+                INSERT INTO users (id, name, email, password_hash)
+                VALUES (?, ?, ?, ?)
+                """,
+                (user_id, name.strip(), email.strip().lower(), password_hash),
+            )
         conn.commit()
         return True
-    except sqlite3.IntegrityError:
-        return False
     except Exception as exc:
+        from db.connection import is_integrity_error
+        if is_integrity_error(exc):
+            return False
         logger.error(f"Error creating user: {exc}")
         raise
     finally:
@@ -2632,7 +3063,7 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
     try:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT * FROM users WHERE email = ?",
+            "SELECT * FROM users WHERE LOWER(email) = ?",
             (email.strip().lower(),)
         )
         row = cursor.fetchone()
@@ -3080,14 +3511,17 @@ def get_interview_experiences(
     company_name: Optional[str] = None,
     category_filter: Optional[str] = None,
     search_query: Optional[str] = None,
+    sort_by: str = "date_desc",
     include_reported: bool = False
 ) -> List[Dict[str, Any]]:
     """
-    Retrieves company interview experiences with search and round filtering (#189).
+    Retrieves company interview experiences with search, sorting, and round filtering (#189, #693).
     Omits inappropriate/reported posts by default.
     """
+    from utils.interview_helpful_service import ensure_helpful_votes_schema
     conn = get_db_connection()
     try:
+        ensure_helpful_votes_schema(conn)
         cursor = conn.cursor()
         conditions = []
         params = []
@@ -3105,7 +3539,14 @@ def get_interview_experiences(
             params.extend([kw, kw, kw])
 
         where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-        query = f"SELECT * FROM interview_experiences {where_clause} ORDER BY interview_date DESC, created_at DESC"
+
+        order_by = "ORDER BY interview_date DESC, created_at DESC"
+        if sort_by in ("helpful_desc", "most_helpful"):
+            order_by = "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC"
+        elif sort_by == "date_asc":
+            order_by = "ORDER BY interview_date ASC, created_at ASC"
+
+        query = f"SELECT * FROM interview_experiences {where_clause} {order_by}"
 
         cursor.execute(query, params)
         rows = cursor.fetchall()
@@ -3169,33 +3610,74 @@ def save_calendar_event(
     company_name: Optional[str] = None,
     description: Optional[str] = None,
     priority: str = "Medium",
-    completed: bool = False
+    completed: bool = False,
+    start_at_utc: Optional[str] = None,
+    end_at_utc: Optional[str] = None,
+    duration_minutes: int = 60,
+    source_timezone: str = "UTC",
 ) -> str:
     """
     Creates or updates a candidate placement preparation calendar event (#190).
-    Enforces per-student data isolation.
+    Enforces per-student data isolation and stores normalized UTC window fields (#1221).
     """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
-        cursor.execute("""
-            INSERT OR REPLACE INTO preparation_calendar_events (
-                id, student_id, title, event_type, event_date, event_time,
-                company_name, description, priority, completed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            event_id,
-            effective_student_id,
-            title.strip(),
-            event_type.strip().lower(),
-            event_date.strip(),
-            (event_time or "").strip(),
-            (company_name or "").strip(),
-            (description or "").strip(),
-            priority.strip(),
-            1 if completed else 0
-        ))
+        calc_start_utc = start_at_utc
+        calc_end_utc = end_at_utc
+        if not calc_start_utc and event_time:
+            from utils.schedule_conflict_service import compute_utc_window
+            calc_start_utc, calc_end_utc = compute_utc_window(
+                event_date=event_date,
+                event_time=event_time,
+                duration_minutes=duration_minutes,
+                source_timezone=source_timezone,
+            )
+
+        cursor.execute("PRAGMA table_info(preparation_calendar_events)")
+        cal_cols = {row[1] for row in cursor.fetchall()}
+        if {"start_at_utc", "end_at_utc", "duration_minutes", "source_timezone"}.issubset(cal_cols):
+            cursor.execute("""
+                INSERT OR REPLACE INTO preparation_calendar_events (
+                    id, student_id, title, event_type, event_date, event_time,
+                    company_name, description, priority, completed,
+                    start_at_utc, end_at_utc, duration_minutes, source_timezone
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event_id,
+                effective_student_id,
+                title.strip(),
+                event_type.strip().lower(),
+                event_date.strip(),
+                (event_time or "").strip(),
+                (company_name or "").strip(),
+                (description or "").strip(),
+                priority.strip(),
+                1 if completed else 0,
+                calc_start_utc,
+                calc_end_utc,
+                int(duration_minutes or 60),
+                (source_timezone or "UTC").strip()
+            ))
+        else:
+            cursor.execute("""
+                INSERT OR REPLACE INTO preparation_calendar_events (
+                    id, student_id, title, event_type, event_date, event_time,
+                    company_name, description, priority, completed
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event_id,
+                effective_student_id,
+                title.strip(),
+                event_type.strip().lower(),
+                event_date.strip(),
+                (event_time or "").strip(),
+                (company_name or "").strip(),
+                (description or "").strip(),
+                priority.strip(),
+                1 if completed else 0
+            ))
         conn.commit()
         logger.info(f"Saved calendar event {event_id} for student {effective_student_id}")
         return event_id
@@ -4156,6 +4638,11 @@ def is_coding_bookmarked(
         conn.close()
 
 
+MAX_BOOKMARKS_PER_STUDENT = 50
+GOOD_SCORE_THRESHOLD = 75.0
+MASTERY_GOOD_SCORE_COUNT = 2
+
+
 def save_interview_bookmark(
     student_id: str,
     question_id: str,
@@ -4163,11 +4650,13 @@ def save_interview_bookmark(
     category: str = "Technical",
     company_name: str = "General",
     notes: str = "",
-    metadata: Optional[Dict[str, Any]] = None
+    metadata: Optional[Dict[str, Any]] = None,
+    last_score: Optional[float] = None
 ) -> bool:
     """
-    Saves an interview practice question to the candidate's bookmarked collection (#358).
+    Saves an interview practice question to the candidate's bookmarked collection (#358, #846).
     Supports categories: Technical, Behavioral, HR, Company-Specific.
+    Enforces maximum limit of 50 bookmarked questions per student.
     """
     conn = get_db_connection()
     try:
@@ -4186,18 +4675,38 @@ def save_interview_bookmark(
         meta_json = json.dumps(metadata or {})
         b_id = str(uuid.uuid4())
 
+        # Check existing bookmark
+        cursor.execute(
+            "SELECT id FROM bookmarked_interview_questions WHERE student_id = ? AND question_id = ?",
+            (effective_student_id, q_id)
+        )
+        exists = cursor.fetchone() is not None
+
+        if not exists:
+            cursor.execute(
+                "SELECT COUNT(*) FROM bookmarked_interview_questions WHERE student_id = ?",
+                (effective_student_id,)
+            )
+            cnt = cursor.fetchone()[0]
+            if cnt >= MAX_BOOKMARKS_PER_STUDENT:
+                logger.warning(
+                    f"Student {effective_student_id} reached bookmark limit of {MAX_BOOKMARKS_PER_STUDENT} questions"
+                )
+                return False
+
         cursor.execute("""
             INSERT INTO bookmarked_interview_questions (
-                id, student_id, question_id, question_text, category, company_name, notes, metadata_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                id, student_id, question_id, question_text, category, company_name, notes, metadata_json, last_score, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(student_id, question_id) DO UPDATE SET
                 question_text = excluded.question_text,
                 category = excluded.category,
                 company_name = excluded.company_name,
                 notes = excluded.notes,
                 metadata_json = excluded.metadata_json,
+                last_score = COALESCE(excluded.last_score, bookmarked_interview_questions.last_score),
                 created_at = CURRENT_TIMESTAMP
-        """, (b_id, effective_student_id, q_id, q_text, cat, comp, user_notes, meta_json))
+        """, (b_id, effective_student_id, q_id, q_text, cat, comp, user_notes, meta_json, last_score))
         conn.commit()
         logger.info(f"Saved interview bookmark for student {effective_student_id}, question {q_id}")
         return True
@@ -4264,7 +4773,8 @@ def get_interview_bookmarks(
 
         query = f"""
             SELECT id, student_id, question_id, question_text, category, company_name, notes, metadata_json,
-                   is_practiced, last_practiced_at, practice_answer, practice_evaluation_json, created_at
+                   is_practiced, last_practiced_at, practice_answer, practice_evaluation_json,
+                   last_score, good_score_count, created_at
             FROM bookmarked_interview_questions
             WHERE {" AND ".join(conditions)}
             ORDER BY created_at DESC
@@ -4284,6 +4794,8 @@ def get_interview_bookmarks(
             except Exception:
                 rec["practice_evaluation"] = {}
             rec["is_practiced"] = bool(rec.get("is_practiced", 0))
+            rec["last_score"] = rec.get("last_score")
+            rec["good_score_count"] = int(rec.get("good_score_count") or 0)
             bookmarks.append(rec)
         return bookmarks
     except Exception as e:
@@ -4308,7 +4820,8 @@ def get_interview_bookmark_by_id(
 
         cursor.execute("""
             SELECT id, student_id, question_id, question_text, category, company_name, notes, metadata_json,
-                   is_practiced, last_practiced_at, practice_answer, practice_evaluation_json, created_at
+                   is_practiced, last_practiced_at, practice_answer, practice_evaluation_json,
+                   last_score, good_score_count, created_at
             FROM bookmarked_interview_questions
             WHERE student_id = ? AND question_id = ?
             LIMIT 1
@@ -4327,12 +4840,29 @@ def get_interview_bookmark_by_id(
         except Exception:
             rec["practice_evaluation"] = {}
         rec["is_practiced"] = bool(rec.get("is_practiced", 0))
+        rec["last_score"] = rec.get("last_score")
+        rec["good_score_count"] = int(rec.get("good_score_count") or 0)
         return rec
     except Exception as e:
         logger.error(f"Error fetching bookmark {question_id} for student {student_id}: {e}")
         return None
     finally:
         conn.close()
+
+
+def record_bookmark_score(
+    student_id: str,
+    question_id: str,
+    score: float
+) -> Dict[str, Any]:
+    """
+    Records student's latest score for a bookmarked interview question (#846).
+    If score >= 75.0, increments good_score_count.
+    Once good_score_count >= 2, automatically removes the question from the saved list.
+    """
+    from db.interviews import record_bookmark_score as _db_record_bookmark_score
+    db_path = getattr(config, "DATABASE_PATH", None) or getattr(Config, "DATABASE_PATH", None)
+    return _db_record_bookmark_score(student_id=student_id, question_id=question_id, score=score, db_path=db_path)
 
 
 def update_interview_bookmark_practice(
@@ -5372,6 +5902,12 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             cursor.execute("DELETE FROM student_profiles WHERE student_id = ?", (student_id,))
             deleted_counts["student_profiles"] = cursor.rowcount
 
+        # 13b. Delete career preferences if exists
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='career_preferences'")
+        if cursor.fetchone():
+            cursor.execute("DELETE FROM career_preferences WHERE student_id = ?", (student_id,))
+            deleted_counts["career_preferences"] = cursor.rowcount
+
         # 14. Delete bookmarked coding questions if exists
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='bookmarked_coding_questions'")
         if cursor.fetchone():
@@ -5393,6 +5929,17 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
         # 15b. Delete server-side authentication sessions
         cursor.execute("DELETE FROM auth_sessions WHERE user_id = ?", (student_id,))
         deleted_counts["auth_sessions"] = cursor.rowcount
+
+        # 15c. Delete peer accountability group memberships and goal progress
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='peer_group_member_progress'")
+        if cursor.fetchone():
+            cursor.execute("DELETE FROM peer_group_member_progress WHERE student_id = ?", (student_id,))
+            deleted_counts["peer_group_member_progress"] = cursor.rowcount
+
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='peer_group_members'")
+        if cursor.fetchone():
+            cursor.execute("DELETE FROM peer_group_members WHERE student_id = ?", (student_id,))
+            deleted_counts["peer_group_members"] = cursor.rowcount
 
         # 16. Finally, delete the student account from users table
         cursor.execute("DELETE FROM users WHERE id = ?", (student_id,))
@@ -5914,6 +6461,7 @@ def record_preparation_activity(
         # Recalculate streak metrics based on unique active calendar days
         streak_data = _recalculate_student_streak(cursor, effective_student_id)
         conn.commit()
+        _try_award_achievement_badges(effective_student_id, conn=conn)
         return streak_data
     except Exception as e:
         logger.error(f"Error recording preparation activity for {student_id}: {e}")
@@ -6242,6 +6790,8 @@ def get_gemini_usage_summary(days: int = 30) -> Dict[str, Any]:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
+        from datetime import timedelta
+        cutoff_ts = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
 
         cursor.execute("""
             SELECT
@@ -6254,8 +6804,8 @@ def get_gemini_usage_summary(days: int = 30) -> Dict[str, Any]:
                 COALESCE(SUM(estimated_cost_usd), 0.0) as total_cost_usd,
                 COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms
             FROM gemini_api_logs
-            WHERE created_at >= datetime('now', ?)
-        """, (f"-{days} days",))
+            WHERE created_at >= ?
+        """, (cutoff_ts,))
         summary_row = cursor.fetchone()
 
         cursor.execute("""
@@ -6266,10 +6816,10 @@ def get_gemini_usage_summary(days: int = 30) -> Dict[str, Any]:
                 COALESCE(SUM(estimated_cost_usd), 0.0) as endpoint_cost,
                 COALESCE(AVG(latency_ms), 0.0) as endpoint_latency
             FROM gemini_api_logs
-            WHERE created_at >= datetime('now', ?)
+            WHERE created_at >= ?
             GROUP BY endpoint
             ORDER BY call_count DESC
-        """, (f"-{days} days",))
+        """, (cutoff_ts,))
         endpoints_data = [dict(r) for r in cursor.fetchall()]
 
         cursor.execute("""
@@ -6279,10 +6829,10 @@ def get_gemini_usage_summary(days: int = 30) -> Dict[str, Any]:
                 COALESCE(SUM(total_tokens), 0) as model_tokens,
                 COALESCE(SUM(estimated_cost_usd), 0.0) as model_cost
             FROM gemini_api_logs
-            WHERE created_at >= datetime('now', ?)
+            WHERE created_at >= ?
             GROUP BY model_name
             ORDER BY call_count DESC
-        """, (f"-{days} days",))
+        """, (cutoff_ts,))
         models_data = [dict(r) for r in cursor.fetchall()]
 
         cursor.execute("""
@@ -6675,6 +7225,19 @@ from db.interviews import (
     update_preparation_note,
 )
 
+from utils.interview_helpful_service import (
+    toggle_helpful_vote,
+    get_user_helpful_votes,
+    get_contributor_helped_students_count,
+    check_voting_rate_limit,
+)
+
+from db.connection import (
+    create_connection,
+    get_connection,
+    transaction,
+)
+
 from db.reports import (
     create_secure_share_link,
     create_shared_report,
@@ -6741,6 +7304,12 @@ from db.users import (
 )
 
 from db.tracker import (
+    MAX_BULK_BATCH_SIZE,
+    escape_csv_cell,
+    bulk_update_application_status,
+    bulk_add_application_tag,
+    bulk_delete_applications,
+    bulk_export_applications_csv,
     clear_recently_viewed_jobs,
     create_saved_job_description,
     delete_calendar_event,
@@ -6785,11 +7354,586 @@ from db.tracker import (
     get_default_checklist,
     get_dashboard_drive_reminder,
 )
+from utils.interview_helpful_service import (
+    check_voting_rate_limit,
+    get_contributor_helped_students_count,
+    get_user_helpful_votes,
+    toggle_helpful_vote,
+)
 
 logger = logging.getLogger(__name__)
 
+def merge_job_applications(
+    primary_application_id: str,
+    duplicate_application_id: str,
+    student_id: str,
+) -> Dict[str, Any]:
+    """
+    Merge duplicate application data into the user-selected primary application.
+
+    All changes run in one transaction. The primary application keeps its ID.
+    """
+    import json
+
+    primary_id = (primary_application_id or "").strip()
+    duplicate_id = (duplicate_application_id or "").strip()
+    owner_id = (student_id or "default_student").strip()
+
+    if not primary_id or not duplicate_id or primary_id == duplicate_id:
+        raise ValueError("Two different application IDs are required.")
+        # Ensure related application tables exist before starting the merge.
+    from utils.application_reflections_service import ensure_reflections_tables
+    from utils.drive_day_checklist import init_drive_day_checklist_table
+    from utils.application_timeline_service import ensure_application_timeline_table
+
+    ensure_reflections_tables()
+    init_drive_day_checklist_table()
+
+    timeline_conn = get_db_connection()
+    try:
+        ensure_application_timeline_table(timeline_conn)
+    finally:
+        timeline_conn.close()
+
+    with transaction() as cursor:
+        cursor.execute(
+            """
+            SELECT * FROM job_applications
+            WHERE id = ? AND student_id = ?
+            """,
+            (primary_id, owner_id),
+        )
+        primary_row = cursor.fetchone()
+
+        cursor.execute(
+            """
+            SELECT * FROM job_applications
+            WHERE id = ? AND student_id = ?
+            """,
+            (duplicate_id, owner_id),
+        )
+        duplicate_row = cursor.fetchone()
+
+        if not primary_row or not duplicate_row:
+            raise ValueError(
+                "One or both applications were not found for this student."
+            )
+
+        primary = dict(primary_row)
+        duplicate = dict(duplicate_row)
+
+        # Only merge records that match by URL or by company and role.
+        from urllib.parse import urlsplit, urlunsplit
+        import unicodedata
+        import re
+
+        def normalize_text(value):
+            value = unicodedata.normalize("NFKC", str(value or ""))
+            return re.sub(r"\s+", " ", value.strip()).casefold()
+
+        def normalize_url(value):
+            value = str(value or "").strip()
+            if not value:
+                return ""
+
+            try:
+                parsed = urlsplit(value)
+                if not parsed.scheme or not parsed.netloc:
+                    return normalize_text(value).rstrip("/")
+
+                return urlunsplit((
+                    parsed.scheme.lower(),
+                    parsed.netloc.lower(),
+                    parsed.path.rstrip("/"),
+                    parsed.query,
+                    "",
+                )).casefold()
+            except ValueError:
+                return normalize_text(value).rstrip("/")
+
+        primary_url = normalize_url(primary.get("job_url"))
+        duplicate_url = normalize_url(duplicate.get("job_url"))
+
+        same_url = bool(primary_url and duplicate_url and primary_url == duplicate_url)
+
+        primary_company = normalize_text(primary.get("company_name"))
+        duplicate_company = normalize_text(duplicate.get("company_name"))
+        primary_role = normalize_text(primary.get("role_title"))
+        duplicate_role = normalize_text(duplicate.get("role_title"))
+
+        same_company_and_role = bool(
+            primary_company
+            and primary_role
+            and primary_company == duplicate_company
+            and primary_role == duplicate_role
+        )
+
+        if not (same_url or same_company_and_role):
+            raise ValueError(
+                "These applications do not match by job URL or company and role."
+            )
+
+        def combine_text(first, second):
+            first = (first or "").strip()
+            second = (second or "").strip()
+
+            if not first:
+                return second
+            if not second or first == second:
+                return first
+            return f"{first}\n\n--- Merged application notes ---\n{second}"
+
+        # Preserve the primary record's values; fill missing values from duplicate.
+        updates = {
+            "notes": combine_text(primary.get("notes"), duplicate.get("notes")),
+        }
+
+        for field in (
+            "job_url",
+            "job_description",
+            "location",
+            "job_type",
+            "experience_level",
+            "deadline_date",
+            "resume_analysis_id",
+            "resume_filename",
+            "resume_version",
+            "job_description_snapshot",
+            "tags",
+        ):
+            if not primary.get(field) and duplicate.get(field):
+                updates[field] = duplicate[field]
+
+        assignments = ", ".join(f"{field} = ?" for field in updates)
+        cursor.execute(
+            f"UPDATE job_applications SET {assignments} WHERE id = ? AND student_id = ?",
+            (*updates.values(), primary_id, owner_id),
+        )
+
+        # Transfer timeline history.
+        cursor.execute(
+            """
+            UPDATE job_application_activity_timeline
+            SET application_id = ?
+            WHERE application_id = ? AND student_id = ?
+            """,
+            (primary_id, duplicate_id, owner_id),
+        )
+
+        # Transfer interview rounds.
+        cursor.execute(
+            """
+            UPDATE application_rounds
+            SET application_id = ?
+            WHERE application_id = ? AND student_id = ?
+            """,
+            (primary_id, duplicate_id, owner_id),
+        )
+
+        # Transfer reflections.
+        cursor.execute(
+            """
+            UPDATE application_round_reflections
+            SET application_id = ?
+            WHERE application_id = ? AND student_id = ?
+            """,
+            (primary_id, duplicate_id, owner_id),
+        )
+
+        # Transfer contacts before deleting the duplicate.
+        cursor.execute(
+            """
+            UPDATE job_application_contacts
+            SET application_id = ?
+            WHERE application_id = ? AND student_id = ?
+            """,
+            (primary_id, duplicate_id, owner_id),
+        )
+
+            # Ensure the checklist table exists before accessing it.
+        cursor.execute(
+            """
+            SELECT * FROM drive_day_checklists
+            WHERE student_id = ? AND application_id IN (?, ?)
+            """,
+            (owner_id, primary_id, duplicate_id),
+        )
+        checklist_rows = [dict(row) for row in cursor.fetchall()]
+
+        primary_checklist = next(
+            (row for row in checklist_rows if row["application_id"] == primary_id),
+            None,
+        )
+        duplicate_checklist = next(
+            (row for row in checklist_rows if row["application_id"] == duplicate_id),
+            None,
+        )
+
+        if duplicate_checklist and not primary_checklist:
+            cursor.execute(
+                """
+                UPDATE drive_day_checklists
+                SET application_id = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND student_id = ?
+                """,
+                (primary_id, duplicate_checklist["id"], owner_id),
+            )
+
+        elif duplicate_checklist and primary_checklist:
+            try:
+                primary_data = json.loads(
+                    primary_checklist["checklist_json"] or "{}"
+                )
+            except (TypeError, ValueError):
+                primary_data = {}
+
+            try:
+                duplicate_data = json.loads(
+                    duplicate_checklist["checklist_json"] or "{}"
+                )
+            except (TypeError, ValueError):
+                duplicate_data = {}
+
+            if not isinstance(primary_data, dict):
+                primary_data = {}
+
+            if not isinstance(duplicate_data, dict):
+                duplicate_data = {}
+
+            for category, duplicate_items in duplicate_data.items():
+                if not isinstance(duplicate_items, list):
+                    continue
+
+                primary_items = primary_data.setdefault(category, [])
+
+                if not isinstance(primary_items, list):
+                    primary_items = []
+                    primary_data[category] = primary_items
+
+                for duplicate_item in duplicate_items:
+                    if not isinstance(duplicate_item, dict):
+                        if duplicate_item not in primary_items:
+                            primary_items.append(duplicate_item)
+                        continue
+
+                    duplicate_item_id = str(duplicate_item.get("id") or "")
+
+                    matching_item = next(
+                        (
+                            item
+                            for item in primary_items
+                            if isinstance(item, dict)
+                            and duplicate_item_id
+                            and str(item.get("id") or "") == duplicate_item_id
+                        ),
+                        None,
+                    )
+
+                    if matching_item:
+                        # Preserve completion if either copy was completed.
+                        matching_item["completed"] = (
+                            bool(matching_item.get("completed"))
+                            or bool(duplicate_item.get("completed"))
+                        )
+
+                        # Fill missing primary item details.
+                        for key, value in duplicate_item.items():
+                            if not matching_item.get(key) and value:
+                                matching_item[key] = value
+                    elif duplicate_item not in primary_items:
+                        primary_items.append(duplicate_item)
+
+            # Recalculate counters from the actual merged checklist.
+            from utils.drive_day_checklist import calculate_checklist_progress
+
+            progress = calculate_checklist_progress(primary_data)
+
+            cursor.execute(
+                """
+                UPDATE drive_day_checklists
+                SET checklist_json = ?,
+                    total_items = ?,
+                    completed_items = ?,
+                    completion_percentage = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND student_id = ?
+                """,
+                (
+                    json.dumps(primary_data),
+                    progress["total_items"],
+                    progress["completed_items"],
+                    progress["completion_percentage"],
+                    primary_checklist["id"],
+                    owner_id,
+                ),
+            )
+
+            cursor.execute(
+                """
+                DELETE FROM drive_day_checklists
+                WHERE id = ? AND student_id = ?
+                """,
+                (duplicate_checklist["id"], owner_id),
+            )
+                # Delete the duplicate application only after transferring its related data.
+        cursor.execute(
+            """
+            DELETE FROM job_applications
+            WHERE id = ? AND student_id = ?
+            """,
+            (duplicate_id, owner_id),
+        )
+
+        if cursor.rowcount != 1:
+            raise RuntimeError("The duplicate application could not be removed.")
+
+    return {
+        "success": True,
+        "primary_application_id": primary_id,
+        "merged_application_id": duplicate_id,
+    }
+def merge_imported_application_into_existing(
+    application_id: str,
+    student_id: str,
+    imported_values: Dict[str, Any],
+) -> bool:
+    """
+    Merge a CSV row into an existing application without overwriting
+    populated fields or losing existing notes.
+    """
+    import re
+    import unicodedata
+    from urllib.parse import urlsplit, urlunsplit
+
+    target_id = (application_id or "").strip()
+    owner_id = (student_id or "default_student").strip()
+
+    if not target_id:
+        raise ValueError("An existing application ID is required.")
+
+    def normalize_text(value):
+        value = unicodedata.normalize("NFKC", str(value or ""))
+        return re.sub(r"\s+", " ", value.strip()).casefold()
+
+    def normalize_url(value):
+        value = str(value or "").strip()
+        if not value:
+            return ""
+
+        try:
+            parsed = urlsplit(value)
+            if not parsed.scheme or not parsed.netloc:
+                return normalize_text(value).rstrip("/")
+
+            return urlunsplit((
+                parsed.scheme.lower(),
+                parsed.netloc.lower(),
+                parsed.path.rstrip("/"),
+                parsed.query,
+                "",
+            )).casefold()
+        except ValueError:
+            return normalize_text(value).rstrip("/")
+
+    with transaction() as cursor:
+        cursor.execute(
+            """
+            SELECT * FROM job_applications
+            WHERE id = ? AND student_id = ?
+            """,
+            (target_id, owner_id),
+        )
+        row = cursor.fetchone()
+
+        if not row:
+            raise ValueError(
+                "The selected application was not found for this student."
+            )
+
+        existing = dict(row)
+
+        same_url = bool(
+            normalize_url(existing.get("job_url"))
+            and normalize_url(existing.get("job_url"))
+            == normalize_url(imported_values.get("job_url"))
+        )
+
+        same_company_role = bool(
+            normalize_text(existing.get("company_name"))
+            and normalize_text(existing.get("role_title"))
+            and normalize_text(existing.get("company_name"))
+            == normalize_text(imported_values.get("company_name"))
+            and normalize_text(existing.get("role_title"))
+            == normalize_text(imported_values.get("role_title"))
+        )
+
+        if not (same_url or same_company_role):
+            raise ValueError(
+                "The imported row no longer matches the selected application."
+            )
+
+        updates = {}
+
+        # Only fill fields that are currently empty.
+        fillable_fields = (
+            "job_url",
+            "job_description",
+            "location",
+            "job_type",
+            "experience_level",
+            "deadline_date",
+            "resume_analysis_id",
+            "resume_filename",
+            "resume_version",
+            "job_description_snapshot",
+        )
+
+        for field in fillable_fields:
+            incoming = imported_values.get(field)
+            if (
+                not existing.get(field)
+                and incoming is not None
+                and str(incoming).strip()
+            ):
+                updates[field] = incoming
+
+        # Preserve existing notes and append new, non-duplicate notes.
+        old_notes = str(existing.get("notes") or "").strip()
+        new_notes = str(imported_values.get("notes") or "").strip()
+
+        if new_notes and new_notes != old_notes:
+            if not old_notes:
+                updates["notes"] = new_notes
+            elif new_notes not in old_notes:
+                updates["notes"] = (
+                    f"{old_notes}\n\n--- Imported notes ---\n{new_notes}"
+                )
+
+        if updates:
+            assignments = ", ".join(
+                f"{field} = ?" for field in updates
+            )
+            cursor.execute(
+                f"""
+                UPDATE job_applications
+                SET {assignments}
+                WHERE id = ? AND student_id = ?
+                """,
+                (*updates.values(), target_id, owner_id),
+            )
+
+            if cursor.rowcount != 1:
+                raise RuntimeError(
+                    "The existing application could not be updated."
+                )
+
+    return True
+def update_imported_application(
+    application_id: str,
+    student_id: str,
+    imported_values: Dict[str, Any],
+) -> bool:
+    """Update an existing application from CSV without losing notes or history."""
+    import re
+    import unicodedata
+    from urllib.parse import urlsplit, urlunsplit
+
+    target_id = (application_id or "").strip()
+    owner_id = (student_id or "default_student").strip()
+
+    def normalize(value):
+        value = unicodedata.normalize("NFKC", str(value or ""))
+        return re.sub(r"\s+", " ", value.strip()).casefold()
+
+    def normalize_url(value):
+        value = str(value or "").strip()
+        if not value:
+            return ""
+        try:
+            parsed = urlsplit(value)
+            if not parsed.scheme or not parsed.netloc:
+                return normalize(value).rstrip("/")
+            return urlunsplit((
+                parsed.scheme.lower(),
+                parsed.netloc.lower(),
+                parsed.path.rstrip("/"),
+                parsed.query,
+                "",
+            )).casefold()
+        except ValueError:
+            return normalize(value).rstrip("/")
+
+    with transaction() as cursor:
+        cursor.execute(
+            "SELECT * FROM job_applications WHERE id = ? AND student_id = ?",
+            (target_id, owner_id),
+        )
+        row = cursor.fetchone()
+
+        if not row:
+            raise ValueError("Selected application not found.")
+
+        existing = dict(row)
+
+        same_url = bool(
+            normalize_url(existing.get("job_url"))
+            and normalize_url(existing.get("job_url"))
+            == normalize_url(imported_values.get("job_url"))
+        )
+        same_company_role = (
+            normalize(existing.get("company_name"))
+            == normalize(imported_values.get("company_name"))
+            and normalize(existing.get("role_title"))
+            == normalize(imported_values.get("role_title"))
+        )
+
+        if not (same_url or same_company_role):
+            raise ValueError("Imported row no longer matches the selected application.")
+
+        updates = {}
+
+        # Explicit update: replace existing values only when CSV supplies a value.
+        fields = (
+            "status",
+            "application_date",
+            "job_url",
+            "job_description",
+            "location",
+            "job_type",
+            "experience_level",
+        )
+
+        for field in fields:
+            incoming = imported_values.get(field)
+            if incoming is not None and str(incoming).strip():
+                updates[field] = incoming
+
+        # Preserve existing notes; append new imported notes instead of replacing.
+        old_notes = str(existing.get("notes") or "").strip()
+        new_notes = str(imported_values.get("notes") or "").strip()
+
+        if new_notes and new_notes != old_notes and new_notes not in old_notes:
+            updates["notes"] = (
+                f"{old_notes}\n\n--- Imported notes ---\n{new_notes}"
+                if old_notes else new_notes
+            )
+
+        if updates:
+            assignments = ", ".join(f"{field} = ?" for field in updates)
+            cursor.execute(
+                f"UPDATE job_applications SET {assignments} "
+                "WHERE id = ? AND student_id = ?",
+                (*updates.values(), target_id, owner_id),
+            )
+            if cursor.rowcount != 1:
+                raise RuntimeError("Could not update the selected application.")
+
+    return True
+
 __all__ = [
     # Connection & migrations
+    "update_imported_application",
+    "merge_imported_application_into_existing",
     "create_connection",
     "get_connection",
     "transaction",
@@ -6832,6 +7976,10 @@ __all__ = [
     "remove_interview_bookmark",
     "get_interview_bookmarks",
     "get_interview_bookmark_by_id",
+    "record_bookmark_score",
+    "MAX_BOOKMARKS_PER_STUDENT",
+    "GOOD_SCORE_THRESHOLD",
+    "MASTERY_GOOD_SCORE_COUNT",
     "update_interview_bookmark_practice",
     "reset_interview_bookmarks_practice",
     "get_interview_bookmark_practice_stats",
@@ -6839,6 +7987,10 @@ __all__ = [
     "save_interview_experience",
     "get_interview_experiences",
     "report_interview_experience",
+    "toggle_helpful_vote",
+    "get_user_helpful_votes",
+    "get_contributor_helped_students_count",
+    "check_voting_rate_limit",
     "create_preparation_note",
     "get_preparation_notes",
     "get_preparation_note_by_id",
@@ -6850,6 +8002,7 @@ __all__ = [
     "get_gd_attempt_by_id",
     "delete_student_gd_attempts",
     # Tracker
+    "merge_job_applications",
     "save_job_application",
     "get_job_applications",
     "delete_job_application",
@@ -6882,6 +8035,13 @@ __all__ = [
     "save_job_contact",
     "get_job_contacts",
     "delete_job_contact",
+    # Bulk Application Operations (#848)
+    "MAX_BULK_BATCH_SIZE",
+    "escape_csv_cell",
+    "bulk_update_application_status",
+    "bulk_add_application_tag",
+    "bulk_delete_applications",
+    "bulk_export_applications_csv",
     # Coding Practice
     "save_coding_submission",
     "get_coding_submissions",

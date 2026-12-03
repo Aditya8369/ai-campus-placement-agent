@@ -1,135 +1,110 @@
-"""
-Unit tests for Private Job Offers Comparison Service (#330).
-"""
+import os
+import sys
+import unittest
+from pathlib import Path
 
-import pytest
-from app import app
-from utils.database import get_db_connection, init_db
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 from utils.offer_comparison_service import (
-    create_job_offer,
-    get_student_offers,
-    compare_job_offers
+    OFFER_COMPARISON_DISCLAIMER,
+    compare_offer_breakdowns,
 )
 
-
-@pytest.fixture
-def client():
-    app.config["TESTING"] = True
-    app.config["WTF_CSRF_ENABLED"] = False
-    with app.test_client() as client:
-        yield client
+ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
-@pytest.fixture(autouse=True)
-def clean_offers_table():
-    init_db()
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute("DROP TABLE IF EXISTS student_job_offers")
-    conn.commit()
-    conn.close()
-    yield
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute("DROP TABLE IF EXISTS student_job_offers")
-    conn.commit()
-    conn.close()
+class TestOfferComparisonBreakdown(unittest.TestCase):
+    def test_separates_guaranteed_from_variable_and_onetime_totals_match(self):
+        result = compare_offer_breakdowns(
+            offers=[
+                {
+                    "company": "Northstar Labs",
+                    "role": "SDE",
+                    "location": "Bengaluru",
+                    "fixed_pay": 1200000,
+                    "variable_pay": 150000,
+                    "joining_bonus": 100000,
+                    "other_benefits": 50000,
+                    "notice_or_bond_terms": "60 days notice, no bond",
+                    "learning": 9,
+                    "location_score": 8,
+                    "brand": 7,
+                    "growth": 9,
+                },
+                {
+                    "company": "Bluepeak Systems",
+                    "role": "Backend Engineer",
+                    "location": "Hyderabad",
+                    "fixed_pay": 1350000,
+                    "variable_pay": 100000,
+                    "joining_bonus": 0,
+                    "other_benefits": 50000,
+                    "notice_or_bond_terms": "90 days notice, 1-year bond",
+                    "learning": 7,
+                    "location_score": 7,
+                    "brand": 8,
+                    "growth": 7,
+                },
+                {
+                    "company": "Cedarwood Tech",
+                    "role": "Full-Stack",
+                    "location": "Remote",
+                    "fixed_pay": 1100000,
+                    "variable_pay": 200000,
+                    "joining_bonus": 150000,
+                    "other_benefits": 25000,
+                    "notice_or_bond_terms": "30 days notice",
+                    "learning": 8,
+                    "location_score": 9,
+                    "brand": 6,
+                    "growth": 8,
+                },
+            ],
+            factor_weights={"learning": 40, "location": 20, "brand": 10, "growth": 30},
+        )
+
+        self.assertTrue(result["success"])
+        self.assertEqual(len(result["offers"]), 3)
+        self.assertEqual(result["disclaimer"], OFFER_COMPARISON_DISCLAIMER)
+        self.assertIn("no tax", result["disclaimer"].lower())
+
+        o1, o2, o3 = result["offers"]
+        self.assertEqual(o1["guaranteed_pay"], 1200000.0)
+        self.assertEqual(o1["variable_and_onetime_pay"], 250000.0)
+        self.assertEqual(o1["total_entered_package"], 1500000.0)
+
+        self.assertEqual(o2["guaranteed_pay"], 1350000.0)
+        self.assertEqual(o2["variable_and_onetime_pay"], 100000.0)
+        self.assertEqual(o2["total_entered_package"], 1500000.0)
+
+        self.assertEqual(o3["total_entered_package"], 1475000.0)
+        self.assertEqual(result["summary"]["highest_guaranteed_company"], "Bluepeak Systems")
+        self.assertEqual(result["summary"]["highest_weighted_company"], "Northstar Labs")
+
+    def test_missing_optional_fields_handled_without_errors(self):
+        result = compare_offer_breakdowns(
+            offers=[
+                {"company": "Alpha Corp", "role": "SWE", "fixed_pay": 900000},
+                {"company": "Beta Inc", "role": "Analyst", "fixed_pay": ""},
+            ]
+        )
+        self.assertTrue(result["success"])
+        a, b = result["offers"]
+        self.assertEqual(a["guaranteed_pay"], 900000.0)
+        self.assertEqual(a["variable_and_onetime_pay"], 0.0)
+        self.assertEqual(a["total_entered_package"], 900000.0)
+        self.assertEqual(a["location"], "Not specified")
+        self.assertEqual(a["notice_or_bond_terms"], "Not specified")
+        self.assertEqual(b["guaranteed_pay"], 0.0)
+        self.assertEqual(b["weighted_score"], 5.0)
+
+    def test_template_shows_disclaimer_next_to_results(self):
+        html = (ROOT_DIR / "templates" / "offer_comparison.html").read_text(encoding="utf-8")
+        self.assertIn('id="breakdownResultsWrapper"', html)
+        self.assertIn('id="offerComparisonDisclaimer"', html)
+        self.assertIn('id="breakdownComparisonTable"', html)
+        self.assertIn("no tax", html.lower())
 
 
-def test_create_and_get_student_offers():
-    res1 = create_job_offer(
-        student_id="student-offer-a",
-        company_name="Google",
-        role_title="Software Engineer",
-        base_salary=140000,
-        bonus=20000,
-        equity_annual=40000,
-        work_mode="Hybrid"
-    )
-    assert res1["success"] is True
-    assert res1["offer_id"].startswith("off-")
-
-    res2 = create_job_offer(
-        student_id="student-offer-a",
-        company_name="Amazon",
-        role_title="SDE II",
-        base_salary=150000,
-        bonus=30000,
-        equity_annual=35000,
-        work_mode="On-site"
-    )
-    assert res2["success"] is True
-
-    offers = get_student_offers("student-offer-a")
-    assert len(offers) == 2
-    # Verify computed total comp
-    google_offer = next(o for o in offers if o["company_name"] == "Google")
-    assert google_offer["total_compensation"] == 200000
-
-
-def test_compare_job_offers_side_by_side():
-    o1 = create_job_offer("student-a", "Stripe", "Backend", 160000, 20000, 50000)
-    o2 = create_job_offer("student-a", "Netflix", "Senior SWE", 240000, 0, 0)
-
-    comparison = compare_job_offers("student-a", [o1["offer_id"], o2["offer_id"]])
-    assert comparison["success"] is True
-    matrix = comparison["comparison"]
-    assert matrix["insights"]["count"] == 2
-    assert matrix["insights"]["top_total_comp"] == "Netflix"
-    assert len(matrix["attributes"]) >= 10
-
-
-def test_compare_job_offers_multi_tenant_isolation():
-    o_alice = create_job_offer("student-alice", "CompanyA", "RoleA", 100000)
-    o_bob = create_job_offer("student-bob", "CompanyB", "RoleB", 120000)
-
-    # Alice trying to compare with Bob's offer
-    with pytest.raises(KeyError):
-        compare_job_offers("student-alice", [o_alice["offer_id"], o_bob["offer_id"]])
-
-
-def test_api_offers_endpoints(client):
-    with client.session_transaction() as sess:
-        sess["user_id"] = "student-api"
-
-    # Create offer 1
-    res1 = client.post(
-        "/api/offers",
-        json={
-            "company_name": "Apple",
-            "role_title": "iOS Engineer",
-            "base_salary": 135000,
-            "bonus": 15000,
-            "equity_annual": 25000
-        }
-    )
-    assert res1.status_code == 201
-    off1_id = res1.get_json()["offer_id"]
-
-    # Create offer 2
-    res2 = client.post(
-        "/api/offers",
-        json={
-            "company_name": "Meta",
-            "role_title": "Fullstack Engineer",
-            "base_salary": 145000,
-            "bonus": 20000,
-            "equity_annual": 30000
-        }
-    )
-    assert res2.status_code == 201
-    off2_id = res2.get_json()["offer_id"]
-
-    # Compare API
-    res_cmp = client.post(
-        "/api/offers/compare",
-        json={"offer_ids": [off1_id, off2_id]}
-    )
-    assert res_cmp.status_code == 200
-    assert res_cmp.get_json()["success"] is True
-
-
-def test_offers_compare_page_route(client):
-    res = client.get("/offers/compare")
-    assert res.status_code == 200
-    assert "Private Job Offers Comparison" in res.data.decode("utf-8")
+if __name__ == "__main__":
+    unittest.main()
