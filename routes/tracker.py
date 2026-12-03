@@ -782,7 +782,8 @@ def job_applications_tracker():
             resume_analysis_id=resume_snapshot["id"] if resume_snapshot else None,
             resume_filename=resume_snapshot["filename"] if resume_snapshot else None,
             resume_version=resume_snapshot["version"] if resume_snapshot else None,
-            job_description_snapshot=job_description or None
+            job_description_snapshot=job_description or None,
+            deadline_date=deadline_date,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("tracker_added")
@@ -829,6 +830,15 @@ def job_applications_tracker():
     stage_counts = get_application_stage_counts(student_id)
     funnel_analytics = get_application_funnel_analytics(student_id)
 
+    try:
+        from utils.schedule_conflict_service import clamp_gap_minutes, get_student_schedule_conflicts
+        gap_minutes = clamp_gap_minutes(
+            request.args.get("gap_minutes") or flask_session.get("conflict_gap_minutes") or 60
+        )
+        schedule_conflicts = get_student_schedule_conflicts(student_id, min_gap_minutes=gap_minutes)
+    except Exception:
+        schedule_conflicts = {"min_gap_minutes": 60, "conflict_count": 0, "conflicts": []}
+
     if is_api_request:
         return jsonify({
             "success": True,
@@ -838,7 +848,8 @@ def job_applications_tracker():
             "stage_counts": stage_counts,
             "funnel_analytics": funnel_analytics,
             "stages": APPLICATION_STAGES,
-            "applications": applications
+            "applications": applications,
+            "schedule_conflicts": schedule_conflicts,
         }), 200
 
     return render_template(
@@ -855,7 +866,8 @@ def job_applications_tracker():
         job_type_filter=job_type_filter,
         exp_filter=exp_filter,
         sort_by=sort_by,
-        resume_versions=get_student_versions(student_id)
+        resume_versions=get_student_versions(student_id),
+        schedule_conflicts=schedule_conflicts,
     )
 
 
@@ -1223,6 +1235,11 @@ def placement_calendar_view():
         company_name = request.form.get("company_name", "").strip()
         description = request.form.get("description", "").strip()
         priority = request.form.get("priority", "Medium").strip()
+        source_timezone = (request.form.get("timezone") or "UTC").strip()
+        try:
+            duration_minutes = int(request.form.get("duration_minutes") or 60)
+        except (TypeError, ValueError):
+            duration_minutes = 60
 
         if not title or not event_date:
             flash("Event title and scheduled date are required.", "error")
@@ -1239,7 +1256,9 @@ def placement_calendar_view():
             company_name=company_name or None,
             description=description or None,
             priority=priority,
-            completed=False
+            completed=False,
+            duration_minutes=duration_minutes,
+            source_timezone=source_timezone,
         )
         flash("Placement preparation activity added to your calendar!", "success")
         return redirect(url_for("placement_calendar_view", month=event_date[:7]))
@@ -1262,6 +1281,15 @@ def placement_calendar_view():
         base_url="/calendar"
     )
 
+    try:
+        from utils.schedule_conflict_service import clamp_gap_minutes, get_student_schedule_conflicts
+        gap_minutes = clamp_gap_minutes(
+            request.args.get("gap_minutes") or flask_session.get("conflict_gap_minutes") or 60
+        )
+        schedule_conflicts = get_student_schedule_conflicts(student_id, min_gap_minutes=gap_minutes)
+    except Exception:
+        schedule_conflicts = {"min_gap_minutes": 60, "conflict_count": 0, "conflicts": []}
+
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
@@ -1269,7 +1297,8 @@ def placement_calendar_view():
             "count": len(pagination.items),
             "total": len(events),
             "events": pagination.items,
-            "pagination": pagination.to_dict()
+            "pagination": pagination.to_dict(),
+            "schedule_conflicts": schedule_conflicts,
         }), 200
 
     return render_template(
@@ -1283,8 +1312,62 @@ def placement_calendar_view():
         interviews_count=interviews_count,
         tasks_count=tasks_count,
         deadlines_count=deadlines_count,
-        today_date=datetime.date.today().isoformat()
+        today_date=datetime.date.today().isoformat(),
+        schedule_conflicts=schedule_conflicts,
     )
+
+
+@tracker_bp.route("/api/schedule/conflicts", methods=["GET"])
+def api_get_schedule_conflicts():
+    """Return active schedule overlaps and short-gap conflicts across calendar & tracker (#1221)."""
+    from utils.schedule_conflict_service import clamp_gap_minutes, get_student_schedule_conflicts
+
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    raw_gap = request.args.get("gap_minutes")
+    if raw_gap is not None:
+        gap_minutes = clamp_gap_minutes(raw_gap)
+        flask_session["conflict_gap_minutes"] = gap_minutes
+    else:
+        gap_minutes = clamp_gap_minutes(flask_session.get("conflict_gap_minutes") or 60)
+
+    include_ack = request.args.get("include_acknowledged", "false").lower() == "true"
+    summary = get_student_schedule_conflicts(
+        str(student_id),
+        min_gap_minutes=gap_minutes,
+        include_acknowledged=include_ack,
+    )
+    return jsonify({"success": True, **summary}), 200
+
+
+@tracker_bp.route("/api/schedule/conflicts/acknowledge", methods=["POST"])
+def api_acknowledge_schedule_conflict():
+    """Persist acknowledgement for a schedule conflict pair so it stays hidden (#1221)."""
+    from utils.schedule_conflict_service import acknowledge_schedule_conflict, clamp_gap_minutes, get_student_schedule_conflicts
+
+    student_id = (
+        flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    payload = request.get_json(silent=True) or request.form or {}
+    conflict_key = str(payload.get("conflict_key") or "").strip()
+    if not conflict_key:
+        return jsonify({"success": False, "error": "conflict_key is required."}), 400
+
+    ack_result = acknowledge_schedule_conflict(
+        student_id=str(student_id),
+        conflict_key=conflict_key,
+        event_a_key=str(payload.get("event_a_key") or ""),
+        event_b_key=str(payload.get("event_b_key") or ""),
+    )
+    gap_minutes = clamp_gap_minutes(flask_session.get("conflict_gap_minutes") or 60)
+    remaining = get_student_schedule_conflicts(str(student_id), min_gap_minutes=gap_minutes)
+    return jsonify({**ack_result, "conflict_count": remaining["conflict_count"]}), 200
 
 
 @tracker_bp.route("/calendar/export.ics", methods=["GET"])
