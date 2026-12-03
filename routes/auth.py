@@ -1128,6 +1128,12 @@ def profile_view():
 
     grade_conversion = format_profile_grade_summary(completion_info["profile"])
 
+    try:
+        from utils.achievement_badge_service import get_student_badges_summary
+        badge_summary = get_student_badges_summary(student_id, evaluate=True)
+    except Exception:
+        badge_summary = {"earned_count": 0, "total_badges": 0, "public_count": 0, "badges": []}
+
     return render_template(
         "profile.html",
         completion=completion_info,
@@ -1142,6 +1148,7 @@ def profile_view():
         grade_conversion=grade_conversion,
         grade_scales=SUPPORTED_SCALES,
         default_cgpa_multiplier=DEFAULT_CGPA_MULTIPLIER,
+        badge_summary=badge_summary,
     )
 
 
@@ -1165,6 +1172,52 @@ def api_profile_completion():
         "data": data,
         "helped_students_count": helped_students_count,
     }), 200
+
+
+@auth_bp.route("/api/badges", methods=["GET"])
+def api_get_student_badges():
+    """Return all milestone achievement badges and earned status for the current student (#1222)."""
+    from utils.achievement_badge_service import get_student_badges_summary
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+    summary = get_student_badges_summary(str(student_id), evaluate=True)
+    return jsonify({"success": True, **summary}), 200
+
+
+@auth_bp.route("/api/badges/visibility", methods=["POST"])
+def api_toggle_badge_visibility():
+    """Toggle whether an earned milestone badge is showcased on the public portfolio (#1222)."""
+    from utils.achievement_badge_service import set_badge_public_visibility
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+    data = request.get_json(silent=True) or request.form or {}
+    badge_id = str(data.get("badge_id") or "").strip()
+    if not badge_id:
+        return jsonify({"success": False, "error": "badge_id is required."}), 400
+
+    raw_public = data.get("is_public", True)
+    if isinstance(raw_public, str):
+        is_public = raw_public.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        is_public = bool(raw_public)
+
+    try:
+        res = set_badge_public_visibility(str(student_id), badge_id, is_public)
+        return jsonify(res), 200
+    except LookupError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @auth_bp.route("/account/sessions", methods=["GET"])

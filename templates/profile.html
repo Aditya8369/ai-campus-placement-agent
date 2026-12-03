@@ -629,6 +629,112 @@
     </div>
 
     <!-- Security & Password Management Section (#473) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white" id="achievementBadgesSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-title fw-bold text-dark mb-0">
+            <i class="fa-solid fa-medal text-warning me-2" aria-hidden="true"></i>Milestone Achievement Badges
+          </h5>
+          <p class="text-muted small mb-0">
+            Quality-based milestones unlocked automatically from your preparation activity. Choose which earned badges appear on your <a href="/portfolio">public portfolio</a>.
+          </p>
+        </div>
+        <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-1 fw-semibold" id="badgeEarnedSummaryBadge">
+          {{ badge_summary.earned_count if badge_summary is defined else 0 }} / {{ badge_summary.total_badges if badge_summary is defined else 0 }} Earned
+        </span>
+      </div>
+      <div class="card-body p-4">
+        {% if badge_summary is defined and badge_summary.badges %}
+          <div class="row g-3">
+            {% for b in badge_summary.badges %}
+              <div class="col-md-6">
+                <div class="p-3 rounded-3 border h-100 {% if b.earned %}bg-white{% else %}bg-light opacity-75{% endif %}" data-badge-id="{{ b.id }}">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="badge bg-{{ b.color }}-subtle text-{{ b.color }} border border-{{ b.color }}-subtle p-2">
+                        <i class="{{ b.icon }}" aria-hidden="true"></i>
+                      </span>
+                      <div>
+                        <div class="fw-bold text-dark">{{ b.title }}</div>
+                        <div class="small text-muted text-capitalize">{{ b.category }}</div>
+                      </div>
+                    </div>
+                    {% if b.earned %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">
+                        Earned {{ b.earned_date_display }}
+                      </span>
+                    {% else %}
+                      <span class="badge bg-secondary-subtle text-secondary border">Locked</span>
+                    {% endif %}
+                  </div>
+                  <p class="small text-secondary mb-2">{{ b.description }}</p>
+                  {% if b.earned %}
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                      <div class="form-check form-switch mb-0">
+                        <input
+                          class="form-check-input badge-public-toggle"
+                          type="checkbox"
+                          role="switch"
+                          id="badge-public-{{ b.id }}"
+                          data-badge-id="{{ b.id }}"
+                          {% if b.is_public %}checked{% endif %}
+                        />
+                        <label class="form-check-label small fw-semibold" for="badge-public-{{ b.id }}">
+                          Show on public profile
+                        </label>
+                      </div>
+                      <span class="small text-muted badge-visibility-status" id="badge-vis-status-{{ b.id }}">
+                        {% if b.is_public %}Public{% else %}Private{% endif %}
+                      </span>
+                    </div>
+                  {% else %}
+                    <div class="small text-muted pt-2 border-top">
+                      Progress: <strong>{{ b.current_metric_value }}</strong> / {{ b.rule.threshold }}
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <script>
+            (function () {
+              const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+              const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+              document.querySelectorAll(".badge-public-toggle").forEach(function (toggle) {
+                toggle.addEventListener("change", async function () {
+                  const badgeId = this.getAttribute("data-badge-id");
+                  const isPublic = this.checked;
+                  const statusEl = document.getElementById("badge-vis-status-" + badgeId);
+                  this.disabled = true;
+                  try {
+                    const headers = { "Content-Type": "application/json" };
+                    if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+                    const res = await fetch("/api/badges/visibility", {
+                      method: "POST",
+                      headers: headers,
+                      body: JSON.stringify({ badge_id: badgeId, is_public: isPublic })
+                    });
+                    const data = await res.json();
+                    if (data && data.success) {
+                      if (statusEl) statusEl.textContent = isPublic ? "Public" : "Private";
+                    } else {
+                      this.checked = !isPublic;
+                    }
+                  } catch (err) {
+                    this.checked = !isPublic;
+                  } finally {
+                    this.disabled = false;
+                  }
+                });
+              });
+            })();
+          </script>
+        {% else %}
+          <p class="text-muted mb-0 small">Complete analyses, mock interviews, or log offers to start unlocking milestone badges.</p>
+        {% endif %}
+      </div>
+    </div>
+
     <div class="card border-0 shadow-sm mb-4 bg-white" id="passwordManagementSection">
       <div class="card-header bg-white py-3 border-bottom">
         <h5 class="card-title fw-bold text-dark mb-0">
