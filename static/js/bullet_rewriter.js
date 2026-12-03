@@ -24,8 +24,66 @@ document.addEventListener("DOMContentLoaded", () => {
         alertBanner.textContent = message;
     }
 
-    function renderBulletAnalysis(report) {
-        if (!report || !resultsSection || !cardsContainer) return;
+    async function copyText(text, btnEl, successLabel) {
+        const clean = text == null ? "" : String(text).trim();
+        if (!clean) return;
+        let permissionDenied = false;
+        let copied = false;
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            try {
+                await navigator.clipboard.writeText(clean);
+                copied = true;
+            } catch (err) {
+                const name = String((err && err.name) || "");
+                const msg = String((err && err.message) || "");
+                permissionDenied = name === "NotAllowedError" || name === "SecurityError" || /permission|denied|notallowed/i.test(msg);
+            }
+        }
+
+        if (!copied) {
+            let helper = null;
+            try {
+                helper = document.createElement("textarea");
+                helper.value = clean;
+                helper.setAttribute("readonly", "");
+                helper.style.position = "fixed";
+                helper.style.left = "-9999px";
+                document.body.appendChild(helper);
+                helper.select();
+                copied = Boolean(document.execCommand("copy"));
+            } catch (_fallbackErr) {
+                copied = false;
+            } finally {
+                if (helper && helper.parentNode) {
+                    helper.parentNode.removeChild(helper);
+                }
+            }
+        }
+
+        if (copied) {
+            const origText = btnEl.textContent;
+            const origAria = btnEl.getAttribute("aria-label") || "";
+            btnEl.textContent = successLabel;
+            btnEl.setAttribute("aria-label", `${successLabel} Copied to clipboard.`);
+            showBanner("success", "Rewritten bullet copied to clipboard.");
+            setTimeout(() => {
+                btnEl.textContent = origText;
+                if (origAria) btnEl.setAttribute("aria-label", origAria);
+                else btnEl.removeAttribute("aria-label");
+            }, 2000);
+        } else {
+            showBanner(
+                "danger",
+                permissionDenied
+                    ? "Clipboard permission denied. Select the rewritten bullet and press Ctrl+C (or Cmd+C) to copy manually."
+                    : "Could not access clipboard. Please select and copy manually."
+            );
+        }
+    }
+
+    function renderComparisonCards(payload) {
+        if (!resultsSection || !cardsContainer) return;
 
         resultsSection.classList.remove("d-none");
         document.getElementById("statAvgImpactScore").textContent = `${report.average_impact_score} / 100`;
@@ -89,7 +147,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="badge bg-secondary">Impact Score: ${item.impact_score}/100</span>
                 ${weakBadge}
               </div>
-              <div class="d-flex flex-wrap gap-1">${metricBadges}</div>
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm btn-copy-single-bullet"
+                data-idx="${idx}"
+                aria-label="Copy rewritten bullet #${idx + 1}">
+                Copy Rewritten Bullet
+              </button>
             </div>
             <div class="card-body">
               <div class="p-2 rounded border bg-light font-monospace small mb-3">

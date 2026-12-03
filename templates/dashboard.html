@@ -439,9 +439,20 @@
                 <div id="weekCollapse{{ loop.index }}"
                   class="accordion-collapse collapse {% if loop.first %}show{% endif %}">
                   <div class="accordion-body">
-                    <p><strong>Topics:</strong> {{ week.topics | join(', ') }}</p>
-                    <p><strong>Coding Practice:</strong> {{ week.coding_practice | join(', ') }}</p>
-                    <p class="mb-0"><strong>Revision:</strong> {{ week.revision_tasks | join(', ') }}</p>
+                    <div id="roadmapWeekBody{{ loop.index }}">
+                      <p><strong>Topics:</strong> {{ week.topics | join(', ') }}</p>
+                      <p><strong>Coding Practice:</strong> {{ week.coding_practice | join(', ') }}</p>
+                      <p class="mb-0"><strong>Revision:</strong> {{ week.revision_tasks | join(', ') }}</p>
+                    </div>
+                    <div class="mt-2 d-flex justify-content-end">
+                      <button type="button"
+                        class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 btn-copy-roadmap-item"
+                        data-copy-target="roadmapWeekBody{{ loop.index }}"
+                        title="Copy {{ week.week }} roadmap items"
+                        aria-label="Copy {{ week.week }} roadmap items">
+                        <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Week
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -489,9 +500,18 @@
             <!-- Existing successful Interview Questions markup renders here unchanged -->
             <ul class="list-group list-group-flush">
               {% for q in result.interview_questions %}
-              <li class="list-group-item">
-                <span class="badge bg-secondary me-2">{{ q.category if q is mapping else 'Interview' }}</span>
-                {{ q.question if q is mapping else q }}
+              <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                <div>
+                  <span class="badge bg-secondary me-2">{{ q.category if q is mapping else 'Interview' }}</span>
+                  <span class="suggestion-text">{{ q.question if q is mapping else q }}</span>
+                </div>
+                <button type="button"
+                  class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                  data-copy-text="{{ (q.question if q is mapping else q)|e }}"
+                  title="Copy interview question"
+                  aria-label="Copy interview question">
+                  <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                </button>
               </li>
               {% endfor %}
             </ul>
@@ -6429,11 +6449,21 @@
                 <!-- One Small Practice Task per Week (#536) -->
                 {% if w.practice_task %}
                 <div class="p-3 bg-white rounded-3 border-start border-primary border-4 mb-3 shadow-xs">
-                  <h6 class="small fw-bold text-dark mb-1 d-flex align-items-center">
-                    <i class="fa-solid fa-laptop-code text-primary me-2"></i> Weekly Practice Task
-                    <span class="badge bg-primary-subtle text-primary border rounded-pill ms-auto small">1 Task /
-                      Wk</span>
-                  </h6>
+                  <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                    <h6 class="small fw-bold text-dark mb-0 d-flex align-items-center">
+                      <i class="fa-solid fa-laptop-code text-primary me-2"></i> Weekly Practice Task
+                    </h6>
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="badge bg-primary-subtle text-primary border rounded-pill small">1 Task / Wk</span>
+                      <button type="button"
+                        class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-copy-suggestion"
+                        data-copy-text="{{ w.practice_task|e }}"
+                        title="Copy weekly practice task"
+                        aria-label="Copy weekly practice task">
+                        <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </div>
                   <p class="small text-secondary mb-0 fw-semibold">{{ w.practice_task }}</p>
                 </div>
                 {% elif w.mini_projects %}
