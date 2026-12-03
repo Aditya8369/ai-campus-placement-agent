@@ -212,6 +212,11 @@ from utils.job_url_extractor import (
     JobURLExtractionError,
     SSRFSecurityError,
 )
+from utils.job_description_limits import (
+    JOB_DESCRIPTION_MAX_CHARS,
+    build_jd_truncation_metadata,
+    resolve_submitted_job_description,
+)
 from utils.pdf_metadata_service import (
     read_pdf_metadata,
     analyze_pdf_metadata_hygiene,
@@ -343,6 +348,7 @@ def index() -> str:
         role_templates=role_templates,
         saved_job_descriptions=get_saved_job_descriptions(student_id) if student_id else [],
         stored_resumes=stored_resumes,
+        jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
         walkthrough_steps=WALKTHROUGH_STEPS_CATALOG,
         walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False))
     )
@@ -467,8 +473,14 @@ def analyze():
                 ):
                     job_description = format_role_template_as_job_description(role_template)
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=request.form.get("jd_was_truncated"),
+            client_original_length=request.form.get("jd_original_length"),
+            client_strategy=request.form.get("jd_truncation_strategy"),
+        )
+        job_description = jd_info["text"]
+        jd_truncation_meta = build_jd_truncation_metadata(jd_info)
 
         # ATS Layout Format Compatibility Check (#474)
         format_compatibility = None
@@ -519,6 +531,8 @@ def analyze():
             review_data = extract_resume_information(extracted_resume_text, filename=resume_filename, file_uuid=file_uuid)
             review_data["target_company"] = selected_company
             review_data["job_description"] = job_description
+            if jd_truncation_meta:
+                review_data["jd_truncation"] = jd_truncation_meta
             save_resume_review_cache(file_uuid, review_data)
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({
@@ -601,7 +615,8 @@ def analyze():
                 analysis_id=file_uuid,
                 student_id=student_id,
                 format_compatibility=format_compatibility,
-                pdf_metadata_hygiene=pdf_metadata_hygiene
+                pdf_metadata_hygiene=pdf_metadata_hygiene,
+                jd_truncation=jd_truncation_meta
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
@@ -612,7 +627,8 @@ def analyze():
                 "analysis_id": file_uuid,
                 "stream_url": f"/api/analysis/stream/{task.task_id}",
                 "status_url": f"/api/analysis/status/{task.task_id}",
-                "cancel_url": f"/api/analysis/cancel/{task.task_id}"
+                "cancel_url": f"/api/analysis/cancel/{task.task_id}",
+                "jd_truncation": jd_truncation_meta
             }), 202
 
         # Synchronous execution fallback (preserves 100% test compatibility)
@@ -644,6 +660,8 @@ def analyze():
                 analysis_payload["format_compatibility"] = format_compatibility
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
+            if jd_truncation_meta:
+                analysis_payload["jd_truncation"] = jd_truncation_meta
 
         save_analysis(
             analysis_id=file_uuid,
@@ -790,8 +808,14 @@ def start_analysis_async():
                 ):
                     job_description = format_role_template_as_job_description(role_template)
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=request.form.get("jd_was_truncated"),
+            client_original_length=request.form.get("jd_original_length"),
+            client_strategy=request.form.get("jd_truncation_strategy"),
+        )
+        job_description = jd_info["text"]
+        jd_truncation_meta = build_jd_truncation_metadata(jd_info)
 
         # ATS Layout Format Compatibility Check (#474)
         format_compatibility = None
@@ -842,6 +866,8 @@ def start_analysis_async():
             review_data = extract_resume_information(extracted_resume_text, filename=resume_filename, file_uuid=file_uuid)
             review_data["target_company"] = selected_company
             review_data["job_description"] = job_description
+            if jd_truncation_meta:
+                review_data["jd_truncation"] = jd_truncation_meta
             save_resume_review_cache(file_uuid, review_data)
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({
@@ -894,7 +920,8 @@ def start_analysis_async():
             analysis_id=file_uuid,
             student_id=student_id,
             format_compatibility=format_compatibility,
-            pdf_metadata_hygiene=pdf_metadata_hygiene
+            pdf_metadata_hygiene=pdf_metadata_hygiene,
+            jd_truncation=jd_truncation_meta
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
@@ -907,7 +934,8 @@ def start_analysis_async():
             "stream_url": f"/api/analysis/stream/{task.task_id}",
             "status_url": f"/api/analysis/status/{task.task_id}",
             "cancel_url": f"/api/analysis/cancel/{task.task_id}",
-            "format_compatibility": format_compatibility
+            "format_compatibility": format_compatibility,
+            "jd_truncation": jd_truncation_meta
         }), 202
 
     except (RequestEntityTooLarge, ValueError) as ve:
@@ -1206,8 +1234,13 @@ def api_batch_compare():
             flash(validation_error, "error")
             return redirect(url_for("index"))
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info_batch = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=(json_data.get("jd_was_truncated") if request.is_json else request.form.get("jd_was_truncated")),
+            client_original_length=(json_data.get("jd_original_length") if request.is_json else request.form.get("jd_original_length")),
+            client_strategy=(json_data.get("jd_truncation_strategy") if request.is_json else request.form.get("jd_truncation_strategy")),
+        )
+        job_description = jd_info_batch["text"]
 
         batch_result = run_batch_company_comparison(
             resume_text=resume_text,
@@ -2104,6 +2137,7 @@ def dashboard(analysis_id: str) -> str:
         ats_confidence_json=json.dumps(ats_confidence),
         resume_evidence=resume_evidence,
         resume_evidence_json=json.dumps(resume_evidence),
+        jd_truncation=results.get("jd_truncation"),
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar)
     )
