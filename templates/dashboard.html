@@ -554,6 +554,33 @@
     </div>
     {% endif %}
 
+    <!-- Due Referral & Networking Follow-Ups (#1219) -->
+    {% if due_contact_followups is defined and due_contact_followups %}
+    <div class="alert alert-info border-0 rounded-4 shadow-sm mb-4 p-3" id="dueContactFollowupsBanner" role="region" aria-label="Referral follow-ups due">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="fw-bold text-dark">
+          <i class="fa-solid fa-user-check text-primary me-2" aria-hidden="true"></i>
+          Follow-Ups Due ({{ due_contact_followups | length }})
+        </div>
+        <a href="/applications#contactsSection" class="btn btn-sm btn-outline-primary rounded-pill px-3">Manage Contacts</a>
+      </div>
+      <ul class="list-unstyled mb-0 small vstack gap-1">
+        {% for cf in due_contact_followups %}
+        <li class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>
+            <strong>{{ cf.name }}</strong>{% if cf.role %} ({{ cf.role }}){% endif %} · {{ cf.company }}
+            <span class="badge bg-light text-dark border ms-1">{{ cf.status_label }}</span>
+            {% if cf.application_label %}
+              · <a href="{{ cf.application_url }}" class="text-decoration-underline">{{ cf.application_label }}</a>
+            {% endif %}
+          </span>
+          <span class="badge bg-warning text-dark">Due {{ cf.next_follow_up_date }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
     <!-- Revision Comparison Notification Banner (#297) -->
     {% if comparison is defined and comparison and comparison.has_previous %}
     <div

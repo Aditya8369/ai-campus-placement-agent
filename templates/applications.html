@@ -304,6 +304,164 @@
         </table>
       </div>
     </section>
+
+    <!-- Private Referral & Alumni Contacts Section (#1219) -->
+    <section class="card mt-4 shadow-sm" id="contactsSection" aria-labelledby="contactsSectionHeading">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h2 class="h5 mb-0" id="contactsSectionHeading">
+            <i class="fa-solid fa-address-book text-primary me-2" aria-hidden="true"></i>Contacts &amp; Referral Follow-Ups
+          </h2>
+          <p class="small text-muted mb-0">Private alumni and recruiter contacts linked to your applications. Only visible to you.</p>
+        </div>
+        {% if due_contact_followups is defined and due_contact_followups %}
+        <span class="badge bg-warning text-dark rounded-pill px-3 py-1" id="contactsFollowUpDueBadge">
+          {{ due_contact_followups | length }} Follow-Up(s) Due
+        </span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <form id="referralContactForm" class="row g-2 mb-4 pb-3 border-bottom">
+          <input type="hidden" id="contactEditId" value="">
+          <div class="col-md-3">
+            <label for="contactName" class="form-label small fw-semibold">Contact Name *</label>
+            <input type="text" id="contactName" name="name" class="form-control form-control-sm" maxlength="100" required placeholder="e.g., Meera Nair">
+          </div>
+          <div class="col-md-3">
+            <label for="contactRole" class="form-label small fw-semibold">Role / Title</label>
+            <input type="text" id="contactRole" name="role" class="form-control form-control-sm" maxlength="100" placeholder="e.g., Senior SDE">
+          </div>
+          <div class="col-md-3">
+            <label for="contactCompany" class="form-label small fw-semibold">Company *</label>
+            <input type="text" id="contactCompany" name="company" class="form-control form-control-sm" maxlength="100" required placeholder="e.g., Amazon">
+          </div>
+          <div class="col-md-3">
+            <label for="contactSource" class="form-label small fw-semibold">Source</label>
+            <input type="text" id="contactSource" name="source" class="form-control form-control-sm" maxlength="60" placeholder="e.g., College Alumni / LinkedIn">
+          </div>
+          <div class="col-md-4">
+            <label for="contactLink" class="form-label small fw-semibold">Profile / Contact Link</label>
+            <input type="url" id="contactLink" name="contact_link" class="form-control form-control-sm" maxlength="300" placeholder="https://www.linkedin.com/in/...">
+          </div>
+          <div class="col-md-2">
+            <label for="contactStatus" class="form-label small fw-semibold">Outreach Status</label>
+            <select id="contactStatus" name="outreach_status" class="form-select form-select-sm">
+              {% for sk, slabel in (contact_statuses or {'planned':'Planned','messaged':'Messaged','replied':'Replied','referred':'Referred'}).items() %}
+              <option value="{{ sk }}">{{ slabel }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="contactFollowUpDate" class="form-label small fw-semibold">Next Follow-Up Date</label>
+            <input type="date" id="contactFollowUpDate" name="next_follow_up_date" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-3">
+            <label for="contactApplicationId" class="form-label small fw-semibold">Linked Application</label>
+            <select id="contactApplicationId" name="application_id" class="form-select form-select-sm">
+              <option value="">None linked</option>
+              {% for app in applications %}
+              <option value="{{ app.id }}">{{ app.company_name }} — {{ app.role_title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+            <button type="button" id="btnCancelContactEdit" class="btn btn-outline-secondary btn-sm d-none">Cancel Edit</button>
+            <button type="submit" id="btnSaveContact" class="btn btn-primary btn-sm">Save Contact</button>
+          </div>
+        </form>
+
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0" id="referralContactsTable">
+            <thead>
+              <tr>
+                <th>Contact</th>
+                <th>Company &amp; Source</th>
+                <th>Status</th>
+                <th>Next Follow-Up</th>
+                <th>Linked Application</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if referral_contacts is defined and referral_contacts %}
+                {% for c in referral_contacts %}
+                <tr class="referral-contact-row" data-contact-id="{{ c.id }}">
+                  <td>
+                    <div class="fw-semibold">{{ c.name }}</div>
+                    <div class="small text-muted">{{ c.role }}</div>
+                  </td>
+                  <td>
+                    <div>{{ c.company }}</div>
+                    <div class="small text-muted">{{ c.source }}{% if c.contact_link %} · <a href="{{ c.contact_link }}" target="_blank" rel="noopener noreferrer">Link</a>{% endif %}</div>
+                  </td>
+                  <td><span class="badge bg-secondary-subtle text-dark border">{{ c.status_label }}</span></td>
+                  <td>
+                    {% if c.next_follow_up_date %}
+                      <span class="badge {{ 'bg-warning text-dark' if c.is_follow_up_due else 'bg-light text-dark border' }}">{{ c.next_follow_up_date }}</span>
+                    {% else %}
+                      <span class="text-muted small">—</span>
+                    {% endif %}
+                  </td>
+                  <td class="small">
+                    {% if c.application_label %}
+                      <a href="#row-{{ c.application_id }}">{{ c.application_label }}</a>
+                    {% else %}
+                      <span class="text-muted">—</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-nowrap">
+                    <button type="button" class="btn btn-outline-danger btn-sm btn-delete-contact" data-contact-id="{{ c.id }}">Delete</button>
+                  </td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr><td colspan="6" class="text-center text-muted small py-3">No networking contacts saved yet.</td></tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <script>
+        (function () {
+          const form = document.getElementById("referralContactForm");
+          if (!form) return;
+          const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+          const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+          form.addEventListener("submit", async function (e) {
+            e.preventDefault();
+            const fd = new FormData(form);
+            const payload = Object.fromEntries(fd.entries());
+            const editId = document.getElementById("contactEditId").value;
+            const url = editId ? `/api/contacts/${editId}` : "/api/contacts";
+            const method = editId ? "PATCH" : "POST";
+            const headers = { "Content-Type": "application/json" };
+            if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+
+            const res = await fetch(url, { method, headers, body: JSON.stringify(payload) });
+            const data = await res.json();
+            if (data && data.success) {
+              window.location.reload();
+            } else {
+              alert((data && data.error) || "Could not save contact.");
+            }
+          });
+
+          document.querySelectorAll(".btn-delete-contact").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+              const id = this.getAttribute("data-contact-id");
+              const headers = {};
+              if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+              const res = await fetch(`/api/contacts/${id}`, { method: "DELETE", headers });
+              const data = await res.json();
+              if (data && data.success) {
+                this.closest("tr").remove();
+              }
+            });
+          });
+        })();
+      </script>
+    </section>
   </main>
 
   <!-- Import Applications Modal -->

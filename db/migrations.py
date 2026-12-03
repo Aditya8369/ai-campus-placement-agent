@@ -998,6 +998,39 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
+def _migration_022_referral_contacts(cursor: sqlite3.Cursor) -> None:
+    """Create private referral_contacts table linked to tracked applications and follow-up dates (#1219)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS referral_contacts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT '',
+            company TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT '',
+            contact_link TEXT NOT NULL DEFAULT '',
+            outreach_status TEXT NOT NULL DEFAULT 'planned',
+            next_follow_up_date TEXT NOT NULL DEFAULT '',
+            application_id TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_referral_contacts_owner "
+        "ON referral_contacts(student_id, company)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_referral_contacts_followup "
+        "ON referral_contacts(student_id, next_follow_up_date)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_referral_contacts_app "
+        "ON referral_contacts(student_id, application_id)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1020,6 +1053,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
+    Migration("022_referral_contacts", "Create private referral_contacts table linked to tracked applications with follow-up dates", _migration_022_referral_contacts),
 ]
 
 
