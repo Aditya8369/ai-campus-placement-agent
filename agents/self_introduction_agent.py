@@ -10,15 +10,12 @@ scoring structure (Present, Past, Future), clarity, and length.
 import re
 import json
 import logging
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 
 import config
 import prompts
-from utils.gemini import generate_json_response, AIAnalysisError
-from utils.prompt_security import (
-    sanitize_untrusted_text,
-    encapsulate_untrusted_input,
-)
+from utils.gemini import generate_json_response
+from utils.prompt_security import sanitize_untrusted_text
 
 logger = logging.getLogger(__name__)
 

@@ -208,6 +208,17 @@ def academic_questions_guide() -> str:
     return render_template("academic_questions_guide.html")
 
 
+@interview_bp.route("/video-readiness")
+@interview_bp.route("/interview/readiness-check")
+def video_readiness_check() -> str:
+    """
+    Renders the client-side video interview readiness checker (#1134).
+    All camera, microphone, lighting, and connection checks run strictly in the browser;
+    no media or audio leaves the device.
+    """
+    return render_template("video_readiness.html")
+
+
 @interview_bp.route("/interview/<analysis_id>")
 def interview(analysis_id: str) -> str:
     """
@@ -3049,6 +3060,7 @@ def api_aptitude_submit():
     time_limit_seconds = int(payload.get("time_limit_seconds", 600))
     timed_out = bool(payload.get("timed_out", False))
     test_category = payload.get("test_category", "all")
+    question_timings = payload.get("question_timings") or {}
 
     if not question_ids:
         return jsonify({"status": "error", "message": "Field 'question_ids' is required."}), 400
@@ -3061,7 +3073,8 @@ def api_aptitude_submit():
             time_taken_seconds=time_taken_seconds,
             time_limit_seconds=time_limit_seconds,
             timed_out=timed_out,
-            test_category=test_category
+            test_category=test_category,
+            question_timings=question_timings,
         )
         return jsonify({
             "status": "success",

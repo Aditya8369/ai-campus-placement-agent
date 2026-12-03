@@ -100,6 +100,14 @@ def get_logistics_db_connection(db_path: Optional[str] = None) -> sqlite3.Connec
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_drive_logistics_user ON drive_logistics_plans(user_id)"
     )
+    existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(drive_logistics_plans)").fetchall()}
+    for col_name, col_def in (
+        ("archived_at", "TEXT"),
+        ("archived_season", "TEXT"),
+        ("rollover_id", "TEXT"),
+    ):
+        if col_name not in existing_cols:
+            conn.execute(f"ALTER TABLE drive_logistics_plans ADD COLUMN {col_name} {col_def}")
     return conn
 
 
@@ -421,13 +429,15 @@ def create_logistics_plan(
 def list_logistics_plans(
     user_id: str,
     db_path: Optional[str] = None,
+    include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
     conn = get_logistics_db_connection(db_path)
     try:
+        archive_clause = "" if include_archived else " AND archived_at IS NULL"
         rows = conn.execute(
-            """
+            f"""
             SELECT * FROM drive_logistics_plans
-            WHERE user_id = ?
+            WHERE user_id = ?{archive_clause}
             ORDER BY drive_date ASC, reporting_time ASC
             """,
             (user_id,),
