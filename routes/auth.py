@@ -38,6 +38,11 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.proxy_security import (
+    build_external_url,
+    get_client_ip,
+    get_configured_base_url,
+)
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -300,12 +305,7 @@ def login():
             flash("Email and password are required.", "error")
             return render_template("login.html")
 
-        client_ip = (
-            request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-            or request.headers.get("X-Real-IP", "").strip()
-            or request.remote_addr
-            or "127.0.0.1"
-        )
+        client_ip = get_client_ip(request)
 
         from utils.account_lockout_service import lockout_service
         is_locked, remaining_seconds, delay_seconds = lockout_service.check_lockout(email, client_ip)
@@ -1490,11 +1490,8 @@ def forgot_password():
             )
 
             if token_created:
-                reset_url = url_for(
-                    "reset_password",
-                    token=raw_token,
-                    _external=True
-                )
+                reset_path = url_for("reset_password", token=raw_token, _external=False)
+                reset_url = build_external_url(reset_path)
                 try:
                     email_sent = email_service.send_password_reset_email(
                             recipient_email=user["email"],
@@ -1766,7 +1763,7 @@ def register():
                 recipient_email=email,
                 student_name=name,
                 verification_token=verification_token,
-                base_url=request.host_url
+                base_url=get_configured_base_url(),
             )
             email_service.send_welcome_email(recipient_email=email, student_name=name)
         except Exception as mail_err:
@@ -1847,7 +1844,7 @@ def resend_verification():
                 recipient_email=email,
                 student_name=user.get("name", "Student"),
                 verification_token=token,
-                base_url=request.host_url
+                base_url=get_configured_base_url(),
             )
         except Exception as err:
             logger.error(f"Error resending verification email to {email}: {err}")
@@ -2321,7 +2318,7 @@ def _dispatch_email_change_notifications(user: Optional[Dict[str, Any]], details
         return
 
     student_name = (user or {}).get("name") or "Student"
-    base_url = getattr(request, "host_url", "http://localhost:5000")
+    base_url = get_configured_base_url()
     try:
         email_service.send_email_change_verification_email(
             recipient_email=new_email,

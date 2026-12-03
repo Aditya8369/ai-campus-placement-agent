@@ -214,6 +214,12 @@ def scan_and_generate_student_reminders(
                 if rem:
                     generated_reminders.append(rem)
 
+        # 3. Scan private referral_contacts with next_follow_up_date (#1219)
+        from utils.referral_contacts_service import sync_contact_followup_reminders
+        generated_reminders.extend(
+            sync_contact_followup_reminders(conn, sid, today=today, lead_days=lead_days)
+        )
+
         conn.commit()
 
     return list_student_reminders(sid)
