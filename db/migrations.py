@@ -998,43 +998,26 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_schedule_conflicts(cursor: sqlite3.Cursor) -> None:
-    """
-    Add stored UTC window fields on calendar/application items and create
-    schedule_conflict_acknowledgements table for tracker/calendar overlap warnings (#1221).
-    """
-    cursor.execute("PRAGMA table_info(preparation_calendar_events)")
-    cal_cols = {row[1] for row in cursor.fetchall()}
-    if "start_at_utc" not in cal_cols:
-        cursor.execute("ALTER TABLE preparation_calendar_events ADD COLUMN start_at_utc TEXT")
-    if "end_at_utc" not in cal_cols:
-        cursor.execute("ALTER TABLE preparation_calendar_events ADD COLUMN end_at_utc TEXT")
-    if "duration_minutes" not in cal_cols:
-        cursor.execute("ALTER TABLE preparation_calendar_events ADD COLUMN duration_minutes INTEGER DEFAULT 60")
-    if "source_timezone" not in cal_cols:
-        cursor.execute("ALTER TABLE preparation_calendar_events ADD COLUMN source_timezone TEXT DEFAULT 'UTC'")
-
-    cursor.execute("PRAGMA table_info(job_applications)")
-    app_cols = {row[1] for row in cursor.fetchall()}
-    if "scheduled_at_utc" not in app_cols:
-        cursor.execute("ALTER TABLE job_applications ADD COLUMN scheduled_at_utc TEXT")
-    if "duration_minutes" not in app_cols:
-        cursor.execute("ALTER TABLE job_applications ADD COLUMN duration_minutes INTEGER DEFAULT 60")
-
+def _migration_022_calendar_feed_tokens(cursor: sqlite3.Cursor) -> None:
+    """Create user_calendar_feed_tokens table for personal webcal/ICS subscriptions (#1136)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS schedule_conflict_acknowledgements (
+        CREATE TABLE IF NOT EXISTS user_calendar_feed_tokens (
             id TEXT PRIMARY KEY,
-            student_id TEXT NOT NULL,
-            conflict_key TEXT NOT NULL,
-            event_a_key TEXT NOT NULL DEFAULT '',
-            event_b_key TEXT NOT NULL DEFAULT '',
-            acknowledged_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(student_id, conflict_key)
+            user_id TEXT NOT NULL UNIQUE,
+            token_hash TEXT NOT NULL UNIQUE,
+            feed_token TEXT NOT NULL,
+            is_enabled INTEGER NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            rotated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            disabled_at TIMESTAMP,
+            last_accessed_at TIMESTAMP
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_conflict_ack_student "
-        "ON schedule_conflict_acknowledgements(student_id)"
+        "CREATE INDEX IF NOT EXISTS idx_cal_feed_token_hash ON user_calendar_feed_tokens(token_hash)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cal_feed_user ON user_calendar_feed_tokens(user_id)"
     )
 
 
@@ -1060,7 +1043,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_schedule_conflicts", "Store UTC event windows and acknowledged tracker/calendar schedule conflicts", _migration_022_schedule_conflicts),
+    Migration("022_calendar_feed_tokens", "Create user_calendar_feed_tokens table for personal calendar subscriptions", _migration_022_calendar_feed_tokens),
 ]
 
 
