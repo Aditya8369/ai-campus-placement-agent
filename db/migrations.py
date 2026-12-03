@@ -998,36 +998,27 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_referral_contacts(cursor: sqlite3.Cursor) -> None:
-    """Create private referral_contacts table linked to tracked applications and follow-up dates (#1219)."""
+def _migration_022_outreach_drafts(cursor: sqlite3.Cursor) -> None:
+    """Create student_outreach_drafts table storing only explicit user-saved outreach drafts (#1220)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS referral_contacts (
+        CREATE TABLE IF NOT EXISTS student_outreach_drafts (
             id TEXT PRIMARY KEY,
             student_id TEXT NOT NULL,
-            name TEXT NOT NULL,
-            role TEXT NOT NULL DEFAULT '',
-            company TEXT NOT NULL,
-            source TEXT NOT NULL DEFAULT '',
-            contact_link TEXT NOT NULL DEFAULT '',
-            outreach_status TEXT NOT NULL DEFAULT 'planned',
-            next_follow_up_date TEXT NOT NULL DEFAULT '',
-            application_id TEXT,
-            notes TEXT NOT NULL DEFAULT '',
+            template_key TEXT NOT NULL,
+            target_company TEXT NOT NULL,
+            target_role TEXT NOT NULL DEFAULT '',
+            recipient_name TEXT NOT NULL DEFAULT '',
+            personal_detail TEXT NOT NULL,
+            subject TEXT NOT NULL DEFAULT '',
+            message_body TEXT NOT NULL,
+            max_chars INTEGER NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_referral_contacts_owner "
-        "ON referral_contacts(student_id, company)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_referral_contacts_followup "
-        "ON referral_contacts(student_id, next_follow_up_date)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_referral_contacts_app "
-        "ON referral_contacts(student_id, application_id)"
+        "CREATE INDEX IF NOT EXISTS idx_outreach_drafts_sid "
+        "ON student_outreach_drafts(student_id, updated_at DESC)"
     )
 
 
@@ -1053,7 +1044,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_referral_contacts", "Create private referral_contacts table linked to tracked applications with follow-up dates", _migration_022_referral_contacts),
+    Migration("022_outreach_drafts", "Create student_outreach_drafts table for saved alumni and recruiter outreach drafts", _migration_022_outreach_drafts),
 ]
 
 

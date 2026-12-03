@@ -6,7 +6,7 @@
 ## Overview
 
 - **Total Tables**: 157
-- **Total Columns**: 1501
+- **Total Columns**: 1500
 - **Personal Data Columns Marked (`PII`)**: 282 across 142 tables
 
 ## Personal Data Retention & Deletion Paths
@@ -158,6 +158,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`student_learning_resource_progress`](#student_learning_resource_progress) *(contains personal data)*
 - [`student_learning_resources`](#student_learning_resources) *(contains personal data)*
 - [`student_notification_preferences`](#student_notification_preferences) *(contains personal data)*
+- [`student_outreach_drafts`](#student_outreach_drafts) *(contains personal data)*
 - [`student_profiles`](#student_profiles) *(contains personal data)*
 - [`student_resumes`](#student_resumes) *(contains personal data)*
 - [`student_setup_checklists`](#student_setup_checklists) *(contains personal data)*
@@ -2409,6 +2410,25 @@ Stores `student_notification_preferences` records.
 | `email_enabled` | `BOOLEAN` | NO | `1` |  | No | — | `email_enabled` field stored on `student_notification_preferences`. |
 | `in_app_enabled` | `BOOLEAN` | NO | `1` |  | No | — | `in_app_enabled` field stored on `student_notification_preferences`. |
 | `frequency` | `TEXT` | NO | `'realtime'` |  | No | — | `frequency` field stored on `student_notification_preferences`. |
+| `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## student_outreach_drafts
+
+Stores `student_outreach_drafts` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `student_outreach_drafts`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `template_key` | `TEXT` | NO | — |  | No | — | `template_key` field stored on `student_outreach_drafts`. |
+| `target_company` | `TEXT` | NO | — |  | **Yes** (Academic & Career Profile) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
+| `target_role` | `TEXT` | NO | `''` |  | **Yes** (Academic & Career Profile) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
+| `recipient_name` | `TEXT` | NO | `''` |  | No | — | `recipient_name` field stored on `student_outreach_drafts`. |
+| `personal_detail` | `TEXT` | NO | — |  | No | — | `personal_detail` field stored on `student_outreach_drafts`. |
+| `subject` | `TEXT` | NO | `''` |  | No | — | `subject` field stored on `student_outreach_drafts`. |
+| `message_body` | `TEXT` | NO | — |  | No | — | `message_body` field stored on `student_outreach_drafts`. |
+| `max_chars` | `INTEGER` | NO | — |  | No | — | `max_chars` field stored on `student_outreach_drafts`. |
+| `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
 ## student_profiles
