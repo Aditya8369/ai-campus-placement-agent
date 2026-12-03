@@ -283,9 +283,26 @@
       </div>
 
       {% if comparison.trend_chart and comparison.trend_chart|length > 0 %}
+      <!-- Dynamic Chart Summary (#1132) -->
+      <p class="small text-muted mb-2" id="atsTrendSummary">
+        {% if comparison.trend_chart|length == 1 %}
+          ATS score is {{ comparison.trend_chart[0].ats_score }} over 1 analysis.
+        {% else %}
+          {% set start_score = comparison.trend_chart[0].ats_score|float %}
+          {% set end_score = comparison.trend_chart[-1].ats_score|float %}
+          {% if end_score > start_score %}
+            ATS score rose from {{ comparison.trend_chart[0].ats_score }} to {{ comparison.trend_chart[-1].ats_score }} over {{ comparison.trend_chart|length }} analyses.
+          {% elif end_score < start_score %}
+            ATS score changed from {{ comparison.trend_chart[0].ats_score }} to {{ comparison.trend_chart[-1].ats_score }} over {{ comparison.trend_chart|length }} analyses.
+          {% else %}
+            ATS score remained steady at {{ comparison.trend_chart[-1].ats_score }} over {{ comparison.trend_chart|length }} analyses.
+          {% endif %}
+        {% endif %}
+      </p>
+
       <!-- Trend Canvas Wrapper -->
       <div id="atsTrendCanvasWrapper" class="p-3 bg-light rounded-4 border mb-3" style="position: relative; height: 220px; width: 100%;">
-        <canvas id="atsTrendCanvas" role="img" aria-label="ATS score progression line chart across resume revisions"></canvas>
+        <canvas id="atsTrendCanvas" role="img" tabindex="0" aria-label="ATS score progression line chart across resume revisions" aria-describedby="atsTrendSummary"></canvas>
       </div>
 
       <!-- Accessible Data Table Container (#task-accessible-chart-tables) -->

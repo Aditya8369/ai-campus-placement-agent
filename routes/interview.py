@@ -208,6 +208,17 @@ def academic_questions_guide() -> str:
     return render_template("academic_questions_guide.html")
 
 
+@interview_bp.route("/video-readiness")
+@interview_bp.route("/interview/readiness-check")
+def video_readiness_check() -> str:
+    """
+    Renders the client-side video interview readiness checker (#1134).
+    All camera, microphone, lighting, and connection checks run strictly in the browser;
+    no media or audio leaves the device.
+    """
+    return render_template("video_readiness.html")
+
+
 @interview_bp.route("/interview/<analysis_id>")
 def interview(analysis_id: str) -> str:
     """
@@ -3049,6 +3060,7 @@ def api_aptitude_submit():
     time_limit_seconds = int(payload.get("time_limit_seconds", 600))
     timed_out = bool(payload.get("timed_out", False))
     test_category = payload.get("test_category", "all")
+    question_timings = payload.get("question_timings") or {}
 
     if not question_ids:
         return jsonify({"status": "error", "message": "Field 'question_ids' is required."}), 400
@@ -3061,7 +3073,8 @@ def api_aptitude_submit():
             time_taken_seconds=time_taken_seconds,
             time_limit_seconds=time_limit_seconds,
             timed_out=timed_out,
-            test_category=test_category
+            test_category=test_category,
+            question_timings=question_timings,
         )
         return jsonify({
             "status": "success",
@@ -3070,6 +3083,163 @@ def api_aptitude_submit():
     except Exception as e:
         logger.error(f"Error evaluating aptitude submission: {e}")
         return jsonify({"status": "error", "message": "Failed to evaluate aptitude test submission."}), 500
+
+
+def _resolve_mock_assessment_owner() -> Tuple[Optional[str], Optional[Any]]:
+    """Resolve authenticated student_id from session; reject cross-user access."""
+    uid = flask_session.get("user_id")
+    if not uid and isinstance(flask_session.get("user"), dict):
+        uid = flask_session["user"].get("id")
+
+    if uid:
+        uid_str = str(uid).strip()
+        requested = request.args.get("student_id")
+        if requested is None and request.is_json:
+            body = request.get_json(silent=True) or {}
+            requested = body.get("student_id")
+        if requested is not None and str(requested).strip() and str(requested).strip() != uid_str:
+            return None, (
+                jsonify({"status": "error", "message": "Forbidden: cannot access another user's mock assessments."}),
+                403,
+            )
+        return uid_str, None
+
+    if current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+        return "default_student", None
+
+    return None, (jsonify({"status": "error", "message": "Authentication required."}), 401)
+
+
+@interview_bp.route("/mock-assessment", methods=["GET"])
+def mock_assessment_view():
+    """Render full-length company-pattern multi-section mock OA interface (#1217)."""
+    from utils.mock_assessment_service import (
+        list_assessment_patterns,
+        list_user_mock_assessments,
+    )
+
+    uid = flask_session.get("user_id")
+    if not uid and isinstance(flask_session.get("user"), dict):
+        uid = flask_session["user"].get("id")
+    is_authenticated = bool(uid)
+    if not uid and current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+        uid = "default_student"
+        is_authenticated = True
+
+    patterns = list_assessment_patterns()
+    history = list_user_mock_assessments(str(uid)) if uid else []
+    selected_pattern = (request.args.get("pattern") or "").strip().lower()
+    selected_company = (request.args.get("company") or "").strip()
+
+    return render_template(
+        "mock_assessment.html",
+        patterns=patterns,
+        patterns_json=json.dumps(patterns),
+        history=history,
+        is_authenticated=is_authenticated,
+        selected_pattern=selected_pattern,
+        selected_company=selected_company,
+    )
+
+
+@interview_bp.route("/api/mock-assessment/patterns", methods=["GET"])
+def api_mock_assessment_patterns():
+    """Return available company and generic campus mock OA patterns (#1217)."""
+    from utils.mock_assessment_service import list_assessment_patterns
+
+    return jsonify({"status": "success", "patterns": list_assessment_patterns()}), 200
+
+
+@interview_bp.route("/api/mock-assessment/start", methods=["POST"])
+def api_mock_assessment_start():
+    """Start a timed multi-section mock OA for the authenticated student (#1217)."""
+    from utils.mock_assessment_service import start_mock_assessment
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    pattern_id = payload.get("pattern_id")
+    company_name = payload.get("company_name")
+    try:
+        assessment = start_mock_assessment(
+            owner_id,
+            pattern_id=pattern_id,
+            company_name=company_name,
+        )
+        return jsonify({"status": "success", "assessment": assessment}), 201
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to start mock assessment: {exc}")
+        return jsonify({"status": "error", "message": "Failed to start mock assessment."}), 500
+
+
+@interview_bp.route("/api/mock-assessment/submit", methods=["POST"])
+def api_mock_assessment_submit():
+    """Submit completed multi-section mock OA answers and save private result (#1217)."""
+    from utils.mock_assessment_service import submit_mock_assessment
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    payload = request.get_json(silent=True) or {}
+    assessment_id = payload.get("assessment_id", "")
+    section_submissions = payload.get("section_submissions")
+    if section_submissions is None or not isinstance(section_submissions, dict):
+        return jsonify({"status": "error", "message": "section_submissions object is required."}), 400
+
+    try:
+        result = submit_mock_assessment(
+            owner_id,
+            assessment_id,
+            section_submissions=section_submissions,
+        )
+        return jsonify({"status": "success", "result": result}), 200
+    except PermissionError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 403
+    except LookupError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to submit mock assessment: {exc}")
+        return jsonify({"status": "error", "message": "Failed to submit mock assessment."}), 500
+
+
+@interview_bp.route("/api/mock-assessment/history", methods=["GET"])
+def api_mock_assessment_history():
+    """List submitted mock assessment results privately for the authenticated student (#1217)."""
+    from utils.mock_assessment_service import list_user_mock_assessments
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    attempts = list_user_mock_assessments(owner_id)
+    return jsonify({"status": "success", "attempts": attempts, "count": len(attempts)}), 200
+
+
+@interview_bp.route("/api/mock-assessment/attempts/<assessment_id>", methods=["GET"])
+def api_mock_assessment_detail(assessment_id: str):
+    """Fetch one private submitted mock assessment result by ID (#1217)."""
+    from utils.mock_assessment_service import get_mock_assessment_attempt
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    try:
+        attempt = get_mock_assessment_attempt(owner_id, assessment_id)
+        return jsonify({"status": "success", "attempt": attempt}), 200
+    except PermissionError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 403
+    except LookupError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
 
 
 @interview_bp.route("/api/aptitude/history", methods=["GET"])

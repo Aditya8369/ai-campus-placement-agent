@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ai-campus-placement-agent/schemas/achievement_badges.schema.json",
+  "title": "Preparation Milestone Achievement Badges",
+  "description": "Schema for milestone achievement badge definitions and deterministic quality-first award rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "badges"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "badges": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "category",
+          "description",
+          "icon",
+          "color",
+          "rule"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 4
+          },
+          "category": {
+            "type": "string",
+            "enum": ["milestone", "quality", "growth", "consistency", "practice", "outcome"]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 10
+          },
+          "icon": {
+            "type": "string",
+            "pattern": "^fa-[a-z0-9 -]+$"
+          },
+          "color": {
+            "type": "string",
+            "enum": ["primary", "success", "info", "warning", "danger", "secondary", "dark"]
+          },
+          "rule": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "metric",
+              "operator",
+              "threshold",
+              "quality_guard"
+            ],
+            "properties": {
+              "metric": {
+                "type": "string",
+                "enum": [
+                  "completed_analyses_count",
+                  "best_ats_score",
+                  "max_ats_improvement",
+                  "longest_or_current_streak",
+                  "completed_mock_interviews",
+                  "offers_logged_count"
+                ]
+              },
+              "operator": {
+                "type": "string",
+                "enum": [">=", ">", "=="]
+              },
+              "threshold": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "quality_guard": {
+                "type": "string",
+                "minLength": 10
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

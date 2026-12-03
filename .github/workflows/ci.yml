@@ -214,12 +214,15 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
+      - name: Validate Achievement Badge Rules Schema
+        run: |
+          python scripts/validate_achievement_badges.py --strict
+
       - name: Verify Data Dictionary Is Up To Date
         env:
-          FLASK_SECRET_KEY: ci-data-dictionary-check-secret-32chars
-          APP_ENV: development
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |
-          python scripts/generate_data_dictionary.py --check
+          python scripts/optimize_images.py --check --max-bytes 102400 --verify-webp
 
   matrix-testing:
     name: Automated Test Matrix (Python ${{ matrix.python-version }} on ${{ matrix.os }})

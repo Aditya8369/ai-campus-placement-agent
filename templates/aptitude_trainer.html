@@ -17,6 +17,7 @@
             <div class="d-flex flex-wrap gap-2">
                 <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
                 <a href="/aptitude-trainer" class="btn btn-primary btn-sm">Aptitude Mock Trainer</a>
+                <a href="/mock-assessment" class="btn btn-outline-primary btn-sm">Full-Length OA</a>
             </div>
         </div>
     </nav>
@@ -94,7 +95,25 @@
                 </div>
 
                 <h3 class="h6 fw-bold mb-2">Per-Section Accuracy Breakdown</h3>
-                <div id="aptSectionBreakdownContainer" class="row g-3"></div>
+                <div id="aptSectionBreakdownContainer" class="row g-3 mb-3"></div>
+
+                <div id="aptTimingAnalysisPanel" class="border-top pt-3">
+                    <h3 class="h6 fw-bold mb-2">Question-Level Time &amp; Pacing Analysis</h3>
+                    <div id="aptNoTimingMessage" class="alert alert-light border small d-none mb-0"></div>
+                    <div id="aptTimingDetails" class="d-none">
+                        <div id="aptSectionTargetsList" class="vstack gap-2 mb-3"></div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="small fw-semibold mb-1">Topics Ranked by Time / Correct Answer</div>
+                                <ul id="aptTopicsTimeList" class="list-group list-group-flush small"></ul>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="small fw-semibold mb-1">Per-Question Timeline</div>
+                                <ul id="aptQuestionTimelineList" class="list-group list-group-flush small"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
