@@ -998,22 +998,39 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_resume_tailoring_checklist(cursor: sqlite3.Cursor) -> None:
-    """Create resume_tailoring_checklist_state table for persisting ticked edit items (#1225)."""
+def _migration_022_company_csv_import(cursor: sqlite3.Cursor) -> None:
+    """Add eligibility/notes columns on company_profiles and company_import_audit_logs (#1137)."""
+    cursor.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='company_profiles'"
+    )
+    if cursor.fetchone():
+        cursor.execute("PRAGMA table_info(company_profiles)")
+        existing_cols = {row[1] for row in cursor.fetchall()}
+        if "eligibility" not in existing_cols:
+            cursor.execute("ALTER TABLE company_profiles ADD COLUMN eligibility TEXT")
+        if "notes" not in existing_cols:
+            cursor.execute("ALTER TABLE company_profiles ADD COLUMN notes TEXT")
+
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS resume_tailoring_checklist_state (
+        CREATE TABLE IF NOT EXISTS company_import_audit_logs (
             id TEXT PRIMARY KEY,
-            analysis_id TEXT NOT NULL,
-            item_id TEXT NOT NULL,
-            student_id TEXT NOT NULL DEFAULT 'default_student',
-            is_completed INTEGER NOT NULL DEFAULT 1,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(analysis_id, item_id)
+            admin_id TEXT NOT NULL,
+            action TEXT NOT NULL DEFAULT 'bulk_import',
+            filename TEXT,
+            duplicate_strategy TEXT NOT NULL DEFAULT 'skip',
+            total_rows INTEGER NOT NULL DEFAULT 0,
+            created_count INTEGER NOT NULL DEFAULT 0,
+            updated_count INTEGER NOT NULL DEFAULT 0,
+            skipped_count INTEGER NOT NULL DEFAULT 0,
+            invalid_count INTEGER NOT NULL DEFAULT 0,
+            details_json TEXT,
+            ip_address TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_tailoring_chk_analysis "
-        "ON resume_tailoring_checklist_state(analysis_id)"
+        "CREATE INDEX IF NOT EXISTS idx_company_import_audit_created "
+        "ON company_import_audit_logs(created_at DESC)"
     )
 
 
@@ -1039,7 +1056,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_resume_tailoring_checklist", "Create resume_tailoring_checklist_state table for persisted job-match edit checklists", _migration_022_resume_tailoring_checklist),
+    Migration("022_company_csv_import", "Add company eligibility/notes fields and bulk CSV import audit log table", _migration_022_company_csv_import),
 ]
 
 

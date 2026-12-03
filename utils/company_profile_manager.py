@@ -109,6 +109,10 @@ def ensure_company_profiles_table(conn: sqlite3.Connection) -> None:
         cursor.execute("ALTER TABLE company_profiles ADD COLUMN last_updated TEXT")
     if "drive_date" not in existing_cols:
         cursor.execute("ALTER TABLE company_profiles ADD COLUMN drive_date TEXT")
+    if "eligibility" not in existing_cols:
+        cursor.execute("ALTER TABLE company_profiles ADD COLUMN eligibility TEXT")
+    if "notes" not in existing_cols:
+        cursor.execute("ALTER TABLE company_profiles ADD COLUMN notes TEXT")
 
     ensure_company_profile_suggestions_table(conn)
     conn.commit()
@@ -282,7 +286,9 @@ def create_company_profile(
     hiring_workflow: Optional[List[str]] = None,
     primary_tech_stack: Optional[List[str]] = None,
     typical_ctc_range: Optional[str] = None,
-    headquarters: Optional[str] = None
+    headquarters: Optional[str] = None,
+    eligibility: Optional[str] = None,
+    notes: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Creates a new company recruitment profile.
@@ -312,8 +318,8 @@ def create_company_profile(
             INSERT INTO company_profiles (
                 id, company_name, industry, website_url, careers_url, logo_url,
                 overview, hiring_tier, hiring_workflow_json, primary_tech_stack_json,
-                typical_ctc_range, headquarters, is_active, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                typical_ctc_range, headquarters, eligibility, notes, is_active, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
         """, (
             comp_id,
             name,
@@ -327,6 +333,8 @@ def create_company_profile(
             json.dumps(tech_stack),
             typical_ctc_range,
             headquarters,
+            eligibility,
+            notes,
             now,
             now
         ))
@@ -346,7 +354,8 @@ def update_company_profile(
     allowed_fields = {
         "company_name", "industry", "website_url", "careers_url", "logo_url",
         "overview", "hiring_tier", "hiring_workflow", "primary_tech_stack",
-        "typical_ctc_range", "headquarters", "is_active", "drive_date"
+        "typical_ctc_range", "headquarters", "is_active", "drive_date",
+        "eligibility", "notes",
     }
 
     filtered_updates: Dict[str, Any] = {}
