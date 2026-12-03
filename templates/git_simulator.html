@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Git & Open-Source Workflow Command Simulator</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg border-bottom mb-4">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+        <a href="/git-simulator" class="btn btn-primary btn-sm">Git Workflow Simulator</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container pb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        <h1 class="h3 mb-1">Git & Open-Source Workflow Command Simulator</h1>
+        <p class="text-muted mb-0">
+          Practice real-world repository workflows (<code>reset --soft</code>, <code>revert</code>, <code>rebase</code>, <code>cherry-pick</code>, <code>stash</code>, <code>bisect</code>) with branch-graph explanations and destructive-flag warnings (<code>--force</code>, <code>--hard</code>).
+        </p>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <label for="gitScenarioSelect" class="form-label mb-0 small fw-semibold text-nowrap">Scenario:</label>
+        <select id="gitScenarioSelect" class="form-select form-select-sm" style="min-width: 280px;">
+          {% for sc in scenarios %}
+          <option value="{{ sc.id }}" {% if sc.id == active_scenario.id %}selected{% endif %}>
+            [{{ sc.difficulty }}] {{ sc.title }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div id="gitErrorAlertBanner" class="alert alert-danger d-none" role="alert" aria-live="polite"></div>
+
+    <!-- Repository State & Commit DAG Visualizer -->
+    <section class="card shadow-sm mb-4">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <strong id="gitScenarioTitle">{{ active_scenario.title }}</strong>
+          <span id="gitScenarioCategory" class="badge bg-light text-dark border ms-1">{{ active_scenario.category }}</span>
+        </div>
+        <span id="gitScenarioDifficulty" class="badge bg-secondary">{{ active_scenario.difficulty }}</span>
+      </div>
+      <div class="card-body">
+        <p id="gitScenarioPrompt" class="mb-3">{{ active_scenario.prompt }}</p>
+
+        <div class="row g-3 small">
+          <div class="col-md-6">
+            <div class="p-3 rounded bg-dark text-light font-monospace h-100">
+              <div class="text-info fw-bold mb-1">
+                Initial Commit Graph (HEAD → <span id="gitCurrentBranchLabel">{{ active_scenario.repo_state.current_branch }}</span>)
+              </div>
+              <div class="text-secondary mb-2" id="gitWorkingTreeLabel">
+                Working Tree: {{ active_scenario.repo_state.working_tree }}
+              </div>
+              <pre class="mb-0 text-light" id="gitInitialGraphPre">{{ active_scenario.repo_state.initial_graph | join('\n') }}</pre>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="p-3 rounded bg-dark text-light font-monospace h-100">
+              <div class="text-success fw-bold mb-1">Target Repository State</div>
+              <div class="text-secondary mb-2">Goal commit graph after executing safe Git command</div>
+              <pre class="mb-0 text-success-emphasis text-light" id="gitTargetGraphPre">{{ active_scenario.repo_state.target_graph | join('\n') }}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Terminal Command Drill Box -->
+    <section class="card border-primary shadow-sm mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0">Interactive Git Terminal</h2>
+        <button type="button" id="btnToggleGitHint" class="btn btn-outline-secondary btn-sm">
+          Show / Hide Hint
+        </button>
+      </div>
+      <div class="card-body">
+        <div id="gitHintBanner" class="alert alert-info small d-none mb-3">
+          <strong>Workflow Hint:</strong> <span id="gitHintText">{{ active_scenario.hint }}</span>
+        </div>
+
+        <form id="gitTerminalCommandForm" class="vstack gap-3">
+          <div>
+            <label for="gitCommandInput" class="form-label small fw-semibold">
+              Enter the Git command to transition the repository safely:
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-dark text-success font-monospace fw-bold">$</span>
+              <input
+                type="text"
+                id="gitCommandInput"
+                class="form-control bg-dark text-light font-monospace"
+                placeholder="git reset --soft HEAD~1"
+                autocomplete="off"
+                spellcheck="false"
+                required>
+              <button type="submit" id="btnRunGitCommand" class="btn btn-primary">
+                Execute Command
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Evaluation Result, Destructive-Flag Warnings & Branch-Graph Explanation -->
+    <section id="gitEvaluationResultSection" class="d-none vstack gap-3" aria-live="polite">
+      <div id="gitDestructiveWarningsContainer" class="vstack gap-2"></div>
+
+      <div id="gitVerdictCard" class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <strong id="gitVerdictHeader">Evaluation Result</strong>
+          <code id="gitCanonicalCmdBadge" class="small"></code>
+        </div>
+        <div class="card-body">
+          <p id="gitFeedbackMessageText" class="fw-semibold mb-2"></p>
+          <div class="p-3 rounded bg-body-tertiary border small">
+            <strong class="text-primary d-block mb-1">Branch-Graph & DAG Mechanics:</strong>
+            <span id="gitBranchGraphExplanationText"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/git_simulator.js') }}"></script>
+</body>
+</html>
