@@ -66,6 +66,15 @@ def ensure_deadline_reminders_table(conn: sqlite3.Connection) -> None:
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_reminders_student ON application_deadline_reminders(student_id, is_acknowledged)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_reminders_date ON application_deadline_reminders(deadline_date)")
+    cursor.execute("PRAGMA table_info(application_deadline_reminders)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    for col_name, col_def in (
+        ("archived_at", "TEXT"),
+        ("archived_season", "TEXT"),
+        ("rollover_id", "TEXT"),
+    ):
+        if col_name not in existing_cols:
+            cursor.execute(f"ALTER TABLE application_deadline_reminders ADD COLUMN {col_name} {col_def}")
     conn.commit()
 
 
@@ -228,7 +237,8 @@ def scan_and_generate_student_reminders(
 def list_student_reminders(
     student_id: str,
     include_acknowledged: bool = False,
-    urgency_filter: Optional[str] = None
+    urgency_filter: Optional[str] = None,
+    include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
     """Lists saved reminder items for a candidate."""
     sid = (student_id or "").strip()
@@ -237,6 +247,9 @@ def list_student_reminders(
         cursor = conn.cursor()
         query = "SELECT * FROM application_deadline_reminders WHERE student_id = ?"
         params: List[Any] = [sid]
+
+        if not include_archived:
+            query += " AND archived_at IS NULL"
 
         if not include_acknowledged:
             query += " AND is_acknowledged = 0"

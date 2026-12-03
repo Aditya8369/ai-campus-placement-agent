@@ -1836,3 +1836,170 @@ def api_admin_normalize_vocabulary():
         "success",
     )
     return redirect(url_for("admin.admin_vocabulary_moderation_view"))
+
+
+# ==============================================================================
+# Placement Season Rollover & Archival Admin Tools (#1139)
+# ==============================================================================
+
+
+@admin_bp.route("/admin/season-rollover", methods=["GET"])
+def admin_season_rollover_view():
+    """Renders the admin placement season rollover console with audit logs and undo controls (#1139)."""
+    if not _check_admin_access():
+        flash("Unauthorized: Administrator access required.", "error")
+        return redirect(url_for("index"))
+
+    from utils.season_rollover_service import (
+        DEFAULT_UNDO_WINDOW_DAYS,
+        list_rollover_audit_logs,
+        list_season_rollovers,
+    )
+
+    default_cutoff = datetime.now(timezone.utc).date().isoformat()
+    default_year = datetime.now(timezone.utc).year
+    rollovers = list_season_rollovers()
+    audit_logs = list_rollover_audit_logs()
+
+    return render_template(
+        "admin_season_rollover.html",
+        default_cutoff=default_cutoff,
+        default_year=default_year,
+        default_undo_days=DEFAULT_UNDO_WINDOW_DAYS,
+        rollovers=rollovers,
+        audit_logs=audit_logs,
+    )
+
+
+@admin_bp.route("/api/admin/season-rollover/preview", methods=["POST"])
+def api_admin_season_rollover_preview():
+    """Runs a non-destructive dry-run preview showing exact rollover counts (#1139)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.season_rollover_service import SeasonRolloverError, preview_season_rollover
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    try:
+        report = preview_season_rollover(
+            cutoff_date=str(payload.get("cutoff_date") or ""),
+            graduated_batch_year=payload.get("graduated_batch_year"),
+            season_label=payload.get("season_label"),
+        )
+        return jsonify(
+            {
+                "success": True,
+                "dry_run": True,
+                "season_label": report["season_label"],
+                "cutoff_date": report["cutoff_date"],
+                "graduated_batch_year": report["graduated_batch_year"],
+                "counts": report["counts"],
+            }
+        ), 200
+    except SeasonRolloverError as exc:
+        return jsonify({"success": False, "error": exc.message}), exc.status_code
+
+
+@admin_bp.route("/api/admin/season-rollover/export", methods=["GET", "POST"])
+@admin_bp.route("/api/admin/season-rollover/<rollover_id>/export", methods=["GET"])
+def api_admin_season_rollover_export(rollover_id: Optional[str] = None):
+    """Exports matching pre-rollover data or a frozen archived rollover snapshot as JSON or CSV (#1139)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.season_rollover_service import SeasonRolloverError, export_rollover_data
+
+    payload = request.get_json(silent=True) if request.is_json else request.values.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    try:
+        body, mimetype, filename = export_rollover_data(
+            cutoff_date=payload.get("cutoff_date"),
+            graduated_batch_year=payload.get("graduated_batch_year"),
+            season_label=payload.get("season_label"),
+            rollover_id=rollover_id or payload.get("rollover_id"),
+            fmt=str(payload.get("format") or "json"),
+            admin_id=str(admin_id),
+            ip_address=request.remote_addr,
+        )
+        resp = make_response(body)
+        resp.headers["Content-Type"] = mimetype
+        resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return resp
+    except SeasonRolloverError as exc:
+        return jsonify({"success": False, "error": exc.message}), exc.status_code
+
+
+@admin_bp.route("/api/admin/season-rollover/apply", methods=["POST"])
+@admin_bp.route("/admin/season-rollover/apply", methods=["POST"])
+def api_admin_season_rollover_apply():
+    """Executes season rollover archiving, alumni marking, audit logging, and reversible snapshot (#1139)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.season_rollover_service import (
+        DEFAULT_UNDO_WINDOW_DAYS,
+        SeasonRolloverError,
+        apply_season_rollover,
+    )
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    try:
+        result = apply_season_rollover(
+            admin_id=str(admin_id),
+            cutoff_date=str(payload.get("cutoff_date") or ""),
+            graduated_batch_year=payload.get("graduated_batch_year"),
+            season_label=payload.get("season_label"),
+            undo_window_days=int(payload.get("undo_window_days") or DEFAULT_UNDO_WINDOW_DAYS),
+            ip_address=request.remote_addr,
+        )
+        if request.is_json or request.path.startswith("/api/"):
+            return jsonify({"success": True, **result}), 200
+        flash(
+            f"Season rollover '{result['season_label']}' applied "
+            f"({result['counts']['total_archived_records']} records archived, "
+            f"{result['counts']['alumni_users']} accounts marked read-only alumni).",
+            "success",
+        )
+        return redirect(url_for("admin.admin_season_rollover_view"))
+    except SeasonRolloverError as exc:
+        if request.is_json or request.path.startswith("/api/"):
+            return jsonify({"success": False, "error": exc.message}), exc.status_code
+        flash(exc.message, "error")
+        return redirect(url_for("admin.admin_season_rollover_view"))
+
+
+@admin_bp.route("/api/admin/season-rollover/<rollover_id>/undo", methods=["POST"])
+@admin_bp.route("/admin/season-rollover/<rollover_id>/undo", methods=["POST"])
+def api_admin_season_rollover_undo(rollover_id: str):
+    """Reverts an applied season rollover if still inside its undo window (#1139)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.season_rollover_service import SeasonRolloverError, undo_season_rollover
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    try:
+        result = undo_season_rollover(
+            rollover_id=rollover_id,
+            admin_id=str(admin_id),
+            ip_address=request.remote_addr,
+        )
+        if request.is_json or request.path.startswith("/api/"):
+            return jsonify({"success": True, **result}), 200
+        flash(f"Season rollover {rollover_id} has been undone and records restored.", "success")
+        return redirect(url_for("admin.admin_season_rollover_view"))
+    except SeasonRolloverError as exc:
+        if request.is_json or request.path.startswith("/api/"):
+            return jsonify({"success": False, "error": exc.message}), exc.status_code
+        flash(exc.message, "error")
+        return redirect(url_for("admin.admin_season_rollover_view"))

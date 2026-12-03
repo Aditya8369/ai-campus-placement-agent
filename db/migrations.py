@@ -998,19 +998,11 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_announcement_audience_filters(cursor: sqlite3.Cursor) -> None:
-    """Add optional cohort targeting columns to announcements (#1138)."""
-    cursor.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='announcements'"
-    )
-    if not cursor.fetchone():
-        return
-    cursor.execute("PRAGMA table_info(announcements)")
-    existing_cols = {row[1] for row in cursor.fetchall()}
-    if "target_grad_years" not in existing_cols:
-        cursor.execute("ALTER TABLE announcements ADD COLUMN target_grad_years TEXT")
-    if "target_branches" not in existing_cols:
-        cursor.execute("ALTER TABLE announcements ADD COLUMN target_branches TEXT")
+def _migration_022_season_rollover(cursor: sqlite3.Cursor) -> None:
+    """Add archive columns, alumni read-only flags, rollover state, and audit logs (#1139)."""
+    from utils.season_rollover_service import ensure_season_rollover_schema
+
+    ensure_season_rollover_schema(cursor)
 
 
 MIGRATIONS: List[Migration] = [
@@ -1035,7 +1027,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_announcement_audience_filters", "Add optional graduation year and branch audience filters to announcements", _migration_022_announcement_audience_filters),
+    Migration("022_season_rollover", "Add archive flags, alumni read-only columns, and season rollover audit tables", _migration_022_season_rollover),
 ]
 
 

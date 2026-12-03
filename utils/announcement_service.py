@@ -113,6 +113,15 @@ def init_announcements_schema(
             "CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON "
             "announcement_audit_logs (created_at DESC)"
         )
+        cursor.execute("PRAGMA table_info(announcements)")
+        ann_cols = {row[1] for row in cursor.fetchall()}
+        for col_name, col_def in (
+            ("archived_at", "TEXT"),
+            ("archived_season", "TEXT"),
+            ("rollover_id", "TEXT"),
+        ):
+            if col_name not in ann_cols:
+                cursor.execute(f"ALTER TABLE announcements ADD COLUMN {col_name} {col_def}")
         conn.commit()
     except Exception as exc:
         logger.error(f"Error initializing announcements schema: {exc}")
@@ -731,6 +740,7 @@ def get_announcement(
 def list_all_announcements(
     include_inactive: bool = True,
     conn: Optional[sqlite3.Connection] = None,
+    include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
     """Lists announcements for admin management."""
     close_after = False
@@ -743,13 +753,16 @@ def list_all_announcements(
     try:
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
+        archive_cond = "" if include_archived else "archived_at IS NULL"
         if include_inactive:
+            where = f"WHERE {archive_cond}" if archive_cond else ""
             cursor.execute(
-                "SELECT * FROM announcements ORDER BY created_at DESC"
+                f"SELECT * FROM announcements {where} ORDER BY created_at DESC"
             )
         else:
+            extra = f" AND {archive_cond}" if archive_cond else ""
             cursor.execute(
-                "SELECT * FROM announcements WHERE is_active = 1 "
+                f"SELECT * FROM announcements WHERE is_active = 1{extra} "
                 "ORDER BY created_at DESC"
             )
         rows = cursor.fetchall()
@@ -1125,6 +1138,7 @@ def get_active_announcements(
             """
             SELECT * FROM announcements
             WHERE is_active = 1
+              AND archived_at IS NULL
               AND start_time <= ?
               AND end_time >= ?
             ORDER BY CASE WHEN severity = 'warning' THEN 1 ELSE 2 END ASC,
