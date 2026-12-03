@@ -834,17 +834,89 @@
 
         <!-- Weekly Summary & Chart -->
         <div class="col-lg-7">
-          <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
             <span class="fw-semibold text-secondary small">Past 7 Days Effort (Hours)</span>
-            <span class="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1">
-              Total: <strong>{{ study_weekly_data.total_hours if study_weekly_data else '0' }} hrs</strong>
-            </span>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1">
+                Total: <strong>{{ study_weekly_data.total_hours if study_weekly_data else '0' }} hrs</strong>
+              </span>
+              {% if study_weekly_data is defined and study_weekly_data and study_weekly_data.chart_labels %}
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 chart-table-toggle-btn"
+                id="btnToggleWeeklyStudyTable"
+                data-target-chart="weeklyStudyChartWrapper"
+                data-target-table="weeklyStudyTableWrapper"
+                aria-expanded="false"
+                aria-controls="weeklyStudyTableWrapper"
+                title="Switch to accessible data table view">
+                <i class="fa-solid fa-table me-1"></i> <span class="toggle-text">View Data Table</span>
+              </button>
+              {% endif %}
+            </div>
           </div>
 
+          <p class="small text-muted mb-2" id="weeklyStudyChartSummary">
+            {% if study_weekly_data is defined and study_weekly_data and study_weekly_data.total_hours|default(0)|float > 0 %}
+              Logged {{ study_weekly_data.total_hours }} hrs over {{ study_weekly_data.chart_labels|length }} days (Coding {{ study_weekly_data.topic_totals.coding|default(0) }}h, Aptitude {{ study_weekly_data.topic_totals.aptitude|default(0) }}h, Interview {{ study_weekly_data.topic_totals.interview|default(0) }}h, Resume {{ study_weekly_data.topic_totals.resume|default(0) }}h).
+            {% else %}
+              No study hours logged across the past 7 days yet.
+            {% endif %}
+          </p>
+
+          {% if study_weekly_data is defined and study_weekly_data and study_weekly_data.chart_labels %}
           <!-- Weekly Canvas / Bar Chart -->
-          <div style="height: 180px; position: relative;">
-            <canvas id="weeklyStudyBarChart"></canvas>
+          <div id="weeklyStudyChartWrapper" style="height: 180px; position: relative;">
+            <canvas id="weeklyStudyBarChart" role="img" tabindex="0"
+              aria-label="Weekly study hours breakdown bar chart across Coding, Aptitude, Interview, and Resume"
+              aria-describedby="weeklyStudyChartSummary">
+              <p>Weekly study effort bar chart visualization</p>
+            </canvas>
           </div>
+
+          <!-- Accessible Data Table Container (#1132) -->
+          <div id="weeklyStudyTableWrapper" class="d-none chart-data-table-wrapper bg-white rounded-3 p-2 border mb-2"
+            tabindex="0" role="region" aria-label="Weekly study hours breakdown data table">
+            <div class="table-responsive">
+              <table class="table table-sm table-striped table-hover align-middle mb-0" id="weeklyStudyTable">
+                <caption class="small text-muted py-1">
+                  <i class="fa-solid fa-table me-1"></i> Daily study effort breakdown (hours) by preparation topic.
+                </caption>
+                <thead class="table-light">
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Coding (hrs)</th>
+                    <th scope="col">Aptitude (hrs)</th>
+                    <th scope="col">Interview (hrs)</th>
+                    <th scope="col">Resume (hrs)</th>
+                    <th scope="col">Total (hrs)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% set s_series = study_weekly_data.chart_series|default({}) %}
+                  {% for i in range(study_weekly_data.chart_labels|length) %}
+                  {% set c_val = (s_series.coding[i] if s_series.coding is defined and i < s_series.coding|length else 0)|float %}
+                  {% set a_val = (s_series.aptitude[i] if s_series.aptitude is defined and i < s_series.aptitude|length else 0)|float %}
+                  {% set iv_val = (s_series.interview[i] if s_series.interview is defined and i < s_series.interview|length else 0)|float %}
+                  {% set r_val = (s_series.resume[i] if s_series.resume is defined and i < s_series.resume|length else 0)|float %}
+                  <tr>
+                    <th scope="row" class="fw-semibold">{{ study_weekly_data.chart_labels[i] }}</th>
+                    <td>{{ c_val }} hrs</td>
+                    <td>{{ a_val }} hrs</td>
+                    <td>{{ iv_val }} hrs</td>
+                    <td>{{ r_val }} hrs</td>
+                    <td class="fw-bold">{{ (c_val + a_val + iv_val + r_val)|round(2) }} hrs</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          {% else %}
+          <div class="chart-empty-state text-center py-4 bg-white rounded-3 border" role="status" aria-live="polite"
+            id="weeklyStudyEmptyState">
+            <i class="fa-solid fa-chart-bar fa-2x mb-2 text-secondary opacity-50"></i>
+            <p class="small text-muted mb-0">No weekly study chart data recorded yet.</p>
+          </div>
+          {% endif %}
 
           <!-- Topic Hours Pills -->
           <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top">
@@ -2291,7 +2363,7 @@
       <div class="row g-4 align-items-center">
         <div class="col-lg-6">
           <div style="position: relative; height: 320px; width: 100%;">
-            <canvas id="skillCategoryRadarChart" role="img"
+            <canvas id="skillCategoryRadarChart" role="img" tabindex="0"
               aria-label="Radar chart comparing resume skill coverage against target role requirements across 6 skill categories"
               aria-describedby="skillRadarSummary">
               <p>{{ skill_radar.accessible_summary }}</p>
@@ -2803,10 +2875,27 @@
         </div>
 
         {% if trend_series and trend_series.labels and trend_series.labels|length > 0 %}
+        <!-- Dynamic Chart Summary (#1132) -->
+        <p class="small text-muted mb-2" id="progressTrendSummary">
+          {% if trend_series.ats_scores|length == 1 %}
+            ATS score is {{ trend_series.ats_scores[0] }} (job match {{ trend_series.match_scores[0] }}%) over 1 analysis.
+          {% else %}
+            {% set ats_start = trend_series.ats_scores[0]|float %}
+            {% set ats_end = trend_series.ats_scores[-1]|float %}
+            {% set ats_verb = 'rose from' if ats_end > ats_start else ('dropped from' if ats_end < ats_start else 'remained steady at') %}
+            {% if ats_end == ats_start %}
+              ATS score remained steady at {{ trend_series.ats_scores[-1] }} over {{ trend_series.ats_scores|length }} analyses (job match {{ trend_series.match_scores[0] }}% to {{ trend_series.match_scores[-1] }}%).
+            {% else %}
+              ATS score {{ ats_verb }} {{ trend_series.ats_scores[0] }} to {{ trend_series.ats_scores[-1] }} over {{ trend_series.ats_scores|length }} analyses (job match {{ trend_series.match_scores[0] }}% to {{ trend_series.match_scores[-1] }}%).
+            {% endif %}
+          {% endif %}
+        </p>
+
         <!-- Chart View Container -->
         <div id="progressTrendChartWrapper" style="position: relative; height: 220px; width: 100%;">
-          <canvas id="progressTrendChart" role="img"
-            aria-label="Placement readiness progress and score trend chart across recent evaluations">
+          <canvas id="progressTrendChart" role="img" tabindex="0"
+            aria-label="Placement readiness progress and score trend chart across recent evaluations"
+            aria-describedby="progressTrendSummary">
             <p>Placement readiness progress trend chart visualization</p>
           </canvas>
         </div>
@@ -4729,12 +4818,17 @@
             </div>
 
             {% if sc and sc.total_skills and sc.total_skills > 0 %}
+            <!-- Dynamic Chart Summary (#1132) -->
+            <p class="small text-muted text-center mb-2" id="skillsComparisonSummary">
+              Matched {{ sc.matched_count }} of {{ sc.total_skills }} skills ({{ sc.match_percentage }}%); {{ sc.missing_count }} missing skills identified.
+            </p>
             <!-- Chart Container -->
             <div id="skillsChartContainer" class="w-100 d-flex flex-column align-items-center">
               <!-- Chart.js Canvas Container -->
               <div class="skills-chart-wrapper position-relative" style="height: 250px; width: 100%; max-width: 320px;">
-                <canvas id="skillsComparisonChart" role="img"
-                  aria-label="Visual skills comparison chart comparing candidate skills against role requirements">
+                <canvas id="skillsComparisonChart" role="img" tabindex="0"
+                  aria-label="Visual skills comparison chart comparing candidate skills against role requirements"
+                  aria-describedby="skillsComparisonSummary">
                   <p>Visual skills comparison chart visualization</p>
                 </canvas>
                 <!-- Center Metric Overlay -->
@@ -8193,9 +8287,10 @@
     });
 
     // Render Weekly Study Bar Chart with Chart.js
-    const chartCtx = document.getElementById("weeklyStudyBarChart")?.getContext("2d");
+    const weeklyCanvasEl = document.getElementById("weeklyStudyBarChart");
+    const chartCtx = weeklyCanvasEl?.getContext("2d");
     if (chartCtx && window.Chart && studyWeeklyData.chart_labels) {
-      new Chart(chartCtx, {
+      const weeklyChart = new Chart(chartCtx, {
         type: "bar",
         data: {
           labels: studyWeeklyData.chart_labels,
@@ -8250,6 +8345,8 @@
           }
         }
       });
+      weeklyCanvasEl._chartInstance = weeklyChart;
+      window.enableKeyboardChartNavigation?.(weeklyCanvasEl);
     }
     });
   </script>
