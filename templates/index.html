@@ -780,6 +780,21 @@
                       <span>No resume file chosen yet. Upload your PDF or DOCX to verify before initiating AI analysis.</span>
                     </div>
 
+                    <!-- Pre-Analysis Language / Garbled Text Warning -->
+                    <div id="languagePreflightWarning" class="alert alert-warning border-warning-subtle rounded-3 mt-3 d-none" role="alert">
+                      <div class="d-flex align-items-start gap-2">
+                        <i class="fa-solid fa-triangle-exclamation text-warning mt-1"></i>
+                        <div class="flex-grow-1 small">
+                          <div class="fw-bold mb-1" id="languagePreflightTitle">Resume Language / Encoding Notice</div>
+                          <div id="languagePreflightMessage" class="mb-1"></div>
+                          <div id="languagePreflightRecommendation" class="text-muted mb-2"></div>
+                          <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="acknowledgeLanguageWarningBtn">
+                            Continue anyway
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
                     <!-- Unsupported File Type Error Alert -->
                     <div id="uploadTypeErrorAlert"
                       class="alert alert-danger d-none mt-2 p-2 small d-flex align-items-center gap-2 rounded-3"

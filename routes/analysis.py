@@ -5178,13 +5178,27 @@ def search_page():
 @analysis_bp.route("/api/resume/detect-language", methods=["POST"])
 def api_detect_resume_language():
     """
-    Analyzes resume text to determine primary language.
-    Provides non-blocking warnings if non-English content is detected.
+    Analyzes resume text or an uploaded resume file to determine primary language
+    and detect garbled font-encoding issues before analysis.
+    Provides non-blocking warnings if non-English, mixed, or garbled content is detected.
     """
     from utils.resume_language_detector import resume_language_detector
 
-    payload = request.get_json(silent=True) or request.form
-    resume_text = payload.get("resume_text", "")
+    resume_text = ""
+    uploaded_file = request.files.get("resume") if request.files else None
+    if uploaded_file and getattr(uploaded_file, "filename", ""):
+        try:
+            from utils.pdf_reader import extract_text_from_file
+            resume_text = extract_text_from_file(uploaded_file) or ""
+        except Exception as extract_err:
+            logger.warning(f"Language preflight text extraction failed: {type(extract_err).__name__}")
+            return jsonify({
+                "success": False,
+                "error": "Could not extract text from the uploaded resume file."
+            }), 400
+    else:
+        payload = request.get_json(silent=True) or request.form
+        resume_text = payload.get("resume_text", "")
 
     if not resume_text:
         return jsonify({
@@ -5193,6 +5207,7 @@ def api_detect_resume_language():
         }), 400
 
     result = resume_language_detector.detect_language(resume_text)
+    logger.info("Language preflight check: detected_code=%s", result.get("detected_code", "unknown"))
     return jsonify({
         "success": True,
         "detection": result
