@@ -998,28 +998,44 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_outreach_drafts(cursor: sqlite3.Cursor) -> None:
-    """Create student_outreach_drafts table storing only explicit user-saved outreach drafts (#1220)."""
+def _migration_022_web_push_notifications(cursor: sqlite3.Cursor) -> None:
+    """Create web push subscription, preference/quiet-hours, and dispatch log tables (#1135)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS student_outreach_drafts (
+        CREATE TABLE IF NOT EXISTS web_push_subscriptions (
             id TEXT PRIMARY KEY,
-            student_id TEXT NOT NULL,
-            template_key TEXT NOT NULL,
-            target_company TEXT NOT NULL,
-            target_role TEXT NOT NULL DEFAULT '',
-            recipient_name TEXT NOT NULL DEFAULT '',
-            personal_detail TEXT NOT NULL,
-            subject TEXT NOT NULL DEFAULT '',
-            message_body TEXT NOT NULL,
-            max_chars INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
+            endpoint TEXT NOT NULL UNIQUE,
+            p256dh TEXT,
+            auth TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_outreach_drafts_sid "
-        "ON student_outreach_drafts(student_id, updated_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_push_subs_user ON web_push_subscriptions(user_id)"
     )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_push_preferences (
+            user_id TEXT PRIMARY KEY,
+            push_enabled INTEGER NOT NULL DEFAULT 0,
+            quiet_hours_enabled INTEGER NOT NULL DEFAULT 0,
+            quiet_start TEXT DEFAULT '22:00',
+            quiet_end TEXT DEFAULT '07:00',
+            timezone_offset_minutes INTEGER DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_push_dispatch_log (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            reminder_id TEXT NOT NULL,
+            dispatched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, reminder_id)
+        )
+    """)
 
 
 MIGRATIONS: List[Migration] = [
@@ -1044,7 +1060,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_outreach_drafts", "Create student_outreach_drafts table for saved alumni and recruiter outreach drafts", _migration_022_outreach_drafts),
+    Migration("022_web_push_notifications", "Create web push subscription, quiet hours preference, and dispatch log tables", _migration_022_web_push_notifications),
 ]
 
 
