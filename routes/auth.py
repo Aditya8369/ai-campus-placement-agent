@@ -1995,15 +1995,150 @@ def api_toggle_master_notifications():
 
 @auth_bp.route("/notification-preferences", methods=["GET"])
 def notification_preferences_view():
-    """Render notification preferences management page (#260)."""
+    """Render notification preferences management page (#260, #1135)."""
     user_id = flask_session.get("user_id")
     if not user_id:
         flash("Please log in to manage your notification preferences.", "warning")
         return redirect(url_for("login"))
 
     from utils.notification_preferences_manager import get_student_preferences
+    from utils.web_push_service import (
+        get_push_preferences,
+        get_vapid_config,
+        list_user_push_subscriptions,
+    )
+
     prefs = get_student_preferences(user_id)
-    return render_template("notification_preferences.html", preferences_data=prefs)
+    push_prefs = get_push_preferences(str(user_id))
+    vapid = get_vapid_config()
+    subs = list_user_push_subscriptions(str(user_id))
+    return render_template(
+        "notification_preferences.html",
+        preferences_data=prefs,
+        push_prefs=push_prefs,
+        vapid_public_key=vapid["public_key"],
+        vapid_configured=vapid["configured"],
+        push_device_count=len(subs),
+    )
+
+
+@auth_bp.route("/api/push/vapid-public-key", methods=["GET"])
+def api_get_vapid_public_key():
+    """Returns VAPID public key from environment for service worker subscription (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import get_vapid_config
+
+    vapid = get_vapid_config()
+    if not vapid["configured"]:
+        return jsonify({"success": False, "error": "Web push VAPID keys are not configured."}), 503
+    return jsonify({"success": True, "public_key": vapid["public_key"]}), 200
+
+
+@auth_bp.route("/api/push/status", methods=["GET"])
+def api_get_push_status():
+    """Returns push opt-in status, quiet hours, and registered device count (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import (
+        get_push_preferences,
+        get_vapid_config,
+        list_user_push_subscriptions,
+    )
+
+    uid = str(user_id)
+    prefs = get_push_preferences(uid)
+    vapid = get_vapid_config()
+    subs = list_user_push_subscriptions(uid)
+    return jsonify({
+        "success": True,
+        "vapid_configured": vapid["configured"],
+        "vapid_public_key": vapid["public_key"] if vapid["configured"] else "",
+        "device_count": len(subs),
+        "preferences": prefs,
+    }), 200
+
+
+@auth_bp.route("/api/push/subscribe", methods=["POST"])
+def api_push_subscribe():
+    """Registers a browser service-worker push subscription endpoint for the current user (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import register_push_subscription
+
+    payload = request.get_json(silent=True) or {}
+    sub_obj = payload.get("subscription") if isinstance(payload.get("subscription"), dict) else payload
+    try:
+        result = register_push_subscription(str(user_id), sub_obj)
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to register push subscription: {exc}")
+        return jsonify({"success": False, "error": "Failed to save push subscription."}), 500
+
+
+@auth_bp.route("/api/push/unsubscribe", methods=["POST"])
+def api_push_unsubscribe():
+    """Unsubscribes the current device endpoint or disables all push devices for user (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import unsubscribe_push_device
+
+    payload = request.get_json(silent=True) or {}
+    endpoint = payload.get("endpoint")
+    disable_all = bool(payload.get("disable_all", False))
+    try:
+        result = unsubscribe_push_device(
+            str(user_id),
+            endpoint=endpoint,
+            disable_all=disable_all,
+        )
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to unsubscribe push device: {exc}")
+        return jsonify({"success": False, "error": "Failed to unsubscribe push device."}), 500
+
+
+@auth_bp.route("/api/push/preferences", methods=["PUT", "POST"])
+def api_update_push_preferences():
+    """Updates browser push opt-in and quiet hours preferences (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import update_push_preferences
+
+    payload = request.get_json(silent=True) or {}
+    try:
+        prefs = update_push_preferences(
+            str(user_id),
+            push_enabled=payload.get("push_enabled") if "push_enabled" in payload else None,
+            quiet_hours_enabled=payload.get("quiet_hours_enabled") if "quiet_hours_enabled" in payload else None,
+            quiet_start=payload.get("quiet_start") if "quiet_start" in payload else None,
+            quiet_end=payload.get("quiet_end") if "quiet_end" in payload else None,
+            timezone_offset_minutes=(
+                payload.get("timezone_offset_minutes")
+                if "timezone_offset_minutes" in payload
+                else None
+            ),
+        )
+        return jsonify({"success": True, "preferences": prefs}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to update push preferences: {exc}")
+        return jsonify({"success": False, "error": "Failed to update push preferences."}), 500
 
 
 @auth_bp.route("/api/notifications/unread-count", methods=["GET"])
