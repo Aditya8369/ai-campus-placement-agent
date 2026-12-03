@@ -8,7 +8,6 @@ Strictly enforces debug mode is disabled and fail-closed security in production.
 """
 
 import os
-import sys
 
 # Ensure production environment variables by default in WSGI entrypoint
 os.environ.setdefault("APP_ENV", "production")

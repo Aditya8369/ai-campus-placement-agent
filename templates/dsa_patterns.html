@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>DSA Pattern Recognition & Complexity Cheat-Sheet Trainer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/dsa-patterns" class="btn btn-primary btn-sm">DSA Patterns & Complexity</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">DSA Pattern Recognition & Complexity Cheat-Sheet Trainer</h1>
+            <p class="text-muted mb-0">
+                Map input constraints (e.g., <code>N ≤ 10^5 → O(N log N)</code>) to safe Big-O bounds, practice rapid
+                cue-identification drills, and copy clean Python pattern templates.
+            </p>
+        </div>
+
+        <div id="dsaAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Section 1: Constraint-to-Complexity Lookup Table -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">1. Constraint-to-Complexity Lookup Table (1-Second OA Budget ≈ 10<sup>8</sup> Ops)
+                </h2>
+                <div class="d-flex align-items-center gap-2">
+                    <label for="constraintNInput" class="form-label mb-0 small fw-semibold text-nowrap">Test Input
+                        N:</label>
+                    <input type="number" id="constraintNInput" class="form-control form-control-sm font-monospace"
+                        style="width: 140px;" min="1" value="100000">
+                    <button type="button" id="btnLookupConstraintN" class="btn btn-primary btn-sm text-nowrap">
+                        Check Complexity
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-primary py-2 px-3 small mb-3" id="constraintLookupVerdict" aria-live="polite">
+                    For <strong>N = {{ default_lookup.input_n }}</strong> ({{
+                    default_lookup.matched_bucket.constraint_label }}), target
+                    <strong>{{ default_lookup.matched_bucket.target_complexity }}</strong> — {{
+                    default_lookup.matched_bucket.rationale }}
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0" id="constraintComplexityTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Input Constraint</th>
+                                <th>Target Big-O Time</th>
+                                <th>Recommended Algorithmic Patterns</th>
+                                <th>OA Reasoning</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in catalog.constraint_table %}
+                            <tr data-bucket-id="{{ row.id }}"
+                                class="{% if row.id == default_lookup.matched_bucket.id %}table-primary fw-semibold{% endif %}">
+                                <td class="font-monospace small">{{ row.constraint_label }}</td>
+                                <td class="font-monospace small text-primary fw-bold">{{ row.target_complexity }}</td>
+                                <td class="small">{{ row.recommended_patterns | join(', ') }}</td>
+                                <td class="small text-muted">{{ row.rationale }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Rapid Cue-Identification Drill -->
+        <section class="card border-primary shadow-sm mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h2 class="h5 mb-0">2. Rapid Cue-Identification Drill</h2>
+                    <small class="text-muted">Read the problem cues and constraint hint, then select the matching
+                        algorithmic pattern.</small>
+                </div>
+                <button type="button" id="btnNewDsaDrill" class="btn btn-outline-primary btn-sm">
+                    New 5-Scenario Drill
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="dsaDrillScoreBanner" class="alert d-none mb-3" role="status" aria-live="polite"></div>
+
+                <form id="dsaCueDrillForm" class="vstack gap-3">
+                    <div id="dsaDrillQuestionsContainer" class="vstack gap-3">
+                        {% for q in initial_drill.questions %}
+                        <fieldset class="border rounded p-3 dsa-drill-block" data-drill-id="{{ q.drill_id }}">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <legend class="float-none w-auto h6 fw-bold mb-0">Scenario {{ q.question_number }}
+                                </legend>
+                                <span class="badge bg-light text-dark border font-monospace">{{ q.constraint_hint
+                                    }}</span>
+                            </div>
+                            <p class="small mb-2">{{ q.scenario_prompt }}</p>
+                            <div class="row g-2">
+                                {% for opt in q.options %}
+                                <div class="col-md-6">
+                                    <div class="form-check border rounded p-2 ps-4">
+                                        <input class="form-check-input dsa-drill-radio" type="radio"
+                                            name="drill_{{ q.drill_id }}" id="d-{{ q.drill_id }}-{{ opt.pattern_id }}"
+                                            value="{{ opt.pattern_id }}">
+                                        <label class="form-check-label small"
+                                            for="d-{{ q.drill_id }}-{{ opt.pattern_id }}">
+                                            <strong>{{ opt.label }}</strong> <span class="text-muted font-monospace">({{
+                                                opt.time_complexity }})</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="alert small mt-2 mb-0 d-none dsa-drill-explanation" id="exp-{{ q.drill_id }}">
+                            </div>
+                        </fieldset>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" id="btnGradeDsaDrill" class="btn btn-primary">
+                            Check Pattern Recall
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Section 3: Pattern Cues & Template Code Snippets -->
+        <section class="card shadow-sm">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">3. Algorithmic Pattern Cues & Python Template Snippets</h2>
+                <div style="min-width: 240px;">
+                    <label for="dsaPatternSearchInput" class="visually-hidden">Filter DSA patterns by keyword or
+                        cue</label>
+                    <input type="search" id="dsaPatternSearchInput" class="form-control form-control-sm"
+                        placeholder="Search Sliding Window, DAG, Heap...">
+                </div>
+            </div>
+            <div class="card-body vstack gap-3" id="dsaPatternsListContainer">
+                {% for pat in catalog.patterns %}
+                <article class="border rounded p-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <h3 class="h6 fw-bold text-primary mb-0">{{ pat.name }}</h3>
+                            <small class="text-muted">{{ pat.category }}</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-light text-dark border font-monospace">Time: {{ pat.time_complexity
+                                }}</span>
+                            <span class="badge bg-light text-dark border font-monospace">Space: {{ pat.space_complexity
+                                }}</span>
+                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-copy-dsa-template"
+                                data-code="{{ pat.template_code }}">
+                                Copy Template
+                            </button>
+                        </div>
+                    </div>
+
+                    <ul class="small mb-2 ps-3">
+                        {% for cue in pat.cues %}
+                        <li>{{ cue }}</li>
+                        {% endfor %}
+                    </ul>
+
+                    <pre
+                        class="bg-light border rounded p-2 font-monospace small mb-0"><code>{{ pat.template_code }}</code></pre>
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/dsa_patterns.js') }}"></script>
+</body>
+
+</html>

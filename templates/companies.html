@@ -475,6 +475,106 @@
                 </div>
                 {% endif %}
 
+                <!-- Online Assessment Pattern Breakdown (#1216) -->
+                <div class="mb-4" data-assessment-pattern-box>
+                  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <h6 class="fw-bold mb-0 text-dark">
+                      <i class="fa-solid fa-table-list text-primary me-2"></i>Online Assessment Pattern
+                    </h6>
+                    {% if company.assessment %}
+                    <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2.5 py-1 small">
+                      <i class="fa-solid fa-calendar-check me-1"></i>Last verified: {{ company.assessment.last_verified }}
+                    </span>
+                    {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-2.5 py-1 small">
+                      Not available
+                    </span>
+                    {% endif %}
+                  </div>
+
+                  {% if company.assessment and company.assessment.sections %}
+                  <div class="table-responsive border rounded-3 bg-white mb-2">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Section</th>
+                          <th>Questions</th>
+                          <th>Duration</th>
+                          <th>Neg. Marking</th>
+                          <th>Sectional Cutoff</th>
+                          <th>Notes</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for sec in company.assessment.sections %}
+                        <tr>
+                          <td class="fw-semibold text-dark">{{ sec.name }}</td>
+                          <td>
+                            {% if sec.question_count is not none %}
+                              {{ sec.question_count }}
+                            {% else %}
+                              <span class="text-muted fst-italic">Unknown</span>
+                            {% endif %}
+                          </td>
+                          <td>
+                            {% if sec.duration_minutes is not none %}
+                              {{ sec.duration_minutes }} min
+                            {% else %}
+                              <span class="text-muted fst-italic">Unknown</span>
+                            {% endif %}
+                          </td>
+                          <td>
+                            {% if sec.negative_marking is sameas true %}
+                              <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Yes</span>
+                            {% elif sec.negative_marking is sameas false %}
+                              <span class="badge bg-success-subtle text-success border border-success-subtle">No</span>
+                            {% else %}
+                              <span class="text-muted fst-italic">Unknown</span>
+                            {% endif %}
+                          </td>
+                          <td>
+                            {% if sec.sectional_cutoff is sameas true %}
+                              <span class="badge bg-warning-subtle text-dark border border-warning-subtle">Yes</span>
+                            {% elif sec.sectional_cutoff is sameas false %}
+                              <span class="badge bg-secondary-subtle text-secondary border">No</span>
+                            {% else %}
+                              <span class="text-muted fst-italic">Unknown</span>
+                            {% endif %}
+                          </td>
+                          <td class="text-muted">{{ sec.notes or "—" }}</td>
+                        </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                  {% if company.assessment.notes %}
+                  <p class="small text-muted mb-2">{{ company.assessment.notes }}</p>
+                  {% endif %}
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+                    <span>
+                      {% if company.assessment.source_url %}
+                      Source: <a href="{{ company.assessment.source_url|safe_url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-underline">{{ company.assessment.source_name }}</a>
+                      {% else %}
+                      Source: {{ company.assessment.source_name }}
+                      {% endif %}
+                      &middot; Last verified {{ company.assessment.last_verified }}
+                    </span>
+                    <a href="/companies/suggest?type=update&company_id={{ company.id }}&company_name={{ company.company_name|urlencode }}" class="text-decoration-none fw-semibold">
+                      <i class="fa-solid fa-pen-to-square me-1"></i>Submit corrections
+                    </a>
+                  </div>
+                  {% else %}
+                  <div class="p-3 border rounded-3 bg-light d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                    <span class="text-muted mb-0">
+                      Online assessment section breakdown is not available for {{ company.company_name }} yet.
+                    </span>
+                    <a href="/companies/suggest?type=update&company_id={{ company.id }}&company_name={{ company.company_name|urlencode }}" class="text-decoration-none fw-semibold">
+                      <i class="fa-solid fa-pen-to-square me-1"></i>Submit corrections
+                    </a>
+                  </div>
+                  {% endif %}
+                </div>
+
                 <!-- Frequently Asked Interview Questions (#694) -->
                 {% if company.frequently_asked_questions and company.frequently_asked_questions|length > 0 %}
                 <div class="mb-4">

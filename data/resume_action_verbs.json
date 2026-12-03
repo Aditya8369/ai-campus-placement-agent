@@ -1,0 +1,145 @@
+{
+    "schema_version": "1.0",
+    "weak_openers": {
+        "worked on": [
+            "Engineered",
+            "Architected",
+            "Implemented",
+            "Developed"
+        ],
+        "helped with": [
+            "Collaborated on",
+            "Streamlined",
+            "Accelerated",
+            "Delivered"
+        ],
+        "helped": [
+            "Accelerated",
+            "Enabled",
+            "Streamlined",
+            "Co-engineered"
+        ],
+        "responsible for": [
+            "Owned",
+            "Led",
+            "Spearheaded",
+            "Orchestrated"
+        ],
+        "made": [
+            "Built",
+            "Engineered",
+            "Designed",
+            "Constructed"
+        ],
+        "did": [
+            "Executed",
+            "Automated",
+            "Implemented",
+            "Conducted"
+        ],
+        "used": [
+            "Leveraged",
+            "Integrated",
+            "Deployed",
+            "Utilized"
+        ],
+        "assisted in": [
+            "Contributed to",
+            "Co-developed",
+            "Supported",
+            "Refactored"
+        ],
+        "was part of": [
+            "Co-architected",
+            "Delivered",
+            "Engineered",
+            "Built"
+        ],
+        "handled": [
+            "Managed",
+            "Orchestrated",
+            "Resolved",
+            "Scaled"
+        ]
+    },
+    "verb_categories": {
+        "architecture_systems": {
+            "label": "Architecture & Backend Systems",
+            "verbs": [
+                "Architected",
+                "Engineered",
+                "Designed",
+                "Modularized",
+                "Decoupled",
+                "Integrated",
+                "Implemented",
+                "Migrated"
+            ]
+        },
+        "performance_scale": {
+            "label": "Performance, Latency & Scale",
+            "verbs": [
+                "Accelerated",
+                "Optimized",
+                "Reduced",
+                "Scaled",
+                "Eliminated",
+                "Compressed",
+                "Cached",
+                "Parallelized"
+            ]
+        },
+        "data_ml_analytics": {
+            "label": "Data Pipelines, ML & Analytics",
+            "verbs": [
+                "Trained",
+                "Evaluated",
+                "Modeled",
+                "Extracted",
+                "Automated",
+                "Benchmarked",
+                "Forecasted",
+                "Validated"
+            ]
+        },
+        "reliability_devops": {
+            "label": "Reliability, Testing & DevOps",
+            "verbs": [
+                "Containerized",
+                "Hardened",
+                "Instrumented",
+                "Automated",
+                "Resolved",
+                "Standardized",
+                "Provisioned",
+                "Monitored"
+            ]
+        }
+    },
+    "xyz_templates": [
+        {
+            "id": "latency_throughput",
+            "focus": "Latency & Throughput Optimization",
+            "pattern": "{verb} {core_system} using {tech_stack}, reducing p95 response latency by [X%] (from [A ms] to [B ms]) across [N] concurrent requests/sec.",
+            "example": "Optimized FastAPI product search endpoints using Redis read-through caching and composite PostgreSQL indexes, reducing p95 latency by 68% (from 310ms to 98ms) across 1,200 req/sec."
+        },
+        {
+            "id": "automation_efficiency",
+            "focus": "Workflow Automation & Engineering Velocity",
+            "pattern": "{verb} an automated {core_system} with {tech_stack}, cutting manual processing time by [X%] and saving [Y hours/week] for [N] users.",
+            "example": "Engineered an automated CI/CD regression pipeline with GitHub Actions, Docker, and Pytest, cutting release verification time by 75% and eliminating manual staging rollbacks."
+        },
+        {
+            "id": "ml_data_accuracy",
+            "focus": "ML Modeling & Data Pipeline Precision",
+            "pattern": "{verb} {core_system} powered by {tech_stack}, improving prediction accuracy/F1-score by [X%] (to [Y%]) across [N+] records.",
+            "example": "Trained a gradient-boosted fraud detection pipeline using Python, scikit-learn, and SQL, improving recall by 19% (to 94.2%) across 250,000+ transaction records."
+        },
+        {
+            "id": "reliability_adoption",
+            "focus": "Reliability, Test Coverage & User Scale",
+            "pattern": "{verb} {core_system} in {tech_stack}, achieving [99.9%] uptime / [X%] unit test coverage while serving [N+] active users.",
+            "example": "Architected a multi-tenant placement portal in React, Flask, and SQLite, achieving 96% unit test coverage and supporting 1,800+ final-year students during peak drive registration."
+        }
+    ]
+}

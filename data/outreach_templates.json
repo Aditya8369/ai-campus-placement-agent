@@ -1,0 +1,57 @@
+{
+    "schema_version": "1.0",
+    "channels": {
+        "linkedin_connection": {
+            "id": "linkedin_connection",
+            "label": "LinkedIn Connection Note (<= 300 Chars)",
+            "max_chars": 300,
+            "recommended_chars": 280,
+            "has_subject": false,
+            "subject_template": "",
+            "body_template": "Hi {recipient_first_name}, I'm {student_name} ({college_short}), applying for {role}{job_id_paren} at {company}. Built {proof_short}. Would love to connect and share my resume if you're open to a referral!",
+            "tips": [
+                "LinkedIn enforces a strict 300-character ceiling on personalized connection invites.",
+                "Lead with shared context (college alumni, open-source repo, or concrete metric) in the first sentence."
+            ]
+        },
+        "referral_email": {
+            "id": "referral_email",
+            "label": "Referral Request Email (Alumni / Engineer)",
+            "max_chars": 1600,
+            "recommended_chars": 950,
+            "has_subject": true,
+            "subject_template": "Referral Request: {role}{job_id_bracket} at {company} — {student_name}",
+            "body_template": "Hi {recipient_first_name},\n\nI hope you're doing well! I'm {student_name}, a {college_or_background} student, and I'm reaching out regarding the {role}{job_id_phrase} opening at {company}.\n\nWhy I'm a strong fit:\n- {proof_of_work}\n- Strong foundation in Data Structures, Algorithms, and Core CS fundamentals\n\nI've attached my resume (also available at {resume_portfolio_link}) and included the Job ID above to make submitting a referral quick. If you feel my profile aligns with your team's bar, I would be grateful for a referral.\n\nThank you for your time and consideration!\n\nBest regards,\n{student_name}\n{resume_portfolio_link}",
+            "tips": [
+                "Include the exact Job ID / Requisition URL so the referrer can submit in under 60 seconds.",
+                "Keep the body scannable under 180 words with one concrete proof-of-work bullet."
+            ]
+        },
+        "five_day_followup": {
+            "id": "five_day_followup",
+            "label": "5-Day Polite Follow-Up Message",
+            "max_chars": 750,
+            "recommended_chars": 520,
+            "has_subject": true,
+            "subject_template": "Following up: {role}{job_id_bracket} referral at {company} — {student_name}",
+            "body_template": "Hi {recipient_first_name},\n\nI hope your week is going smoothly. I wanted to follow up politely on my note from {days_since_outreach} days ago regarding the {role}{job_id_phrase} role at {company}.\n\nI remain very excited about {company}'s engineering work—especially around {proof_short}. Please let me know if there's any additional detail I can share to make things easy on your end.\n\nThanks again for your time!\n\nBest,\n{student_name}\n{resume_portfolio_link}",
+            "tips": [
+                "Wait 5 business days before following up once, keeping the tone warm and zero-pressure.",
+                "Re-attach or link your resume in the follow-up thread so they don't have to search older messages."
+            ]
+        },
+        "hiring_manager_cold": {
+            "id": "hiring_manager_cold",
+            "label": "Hiring Manager / Recruiter Cold Note",
+            "max_chars": 1200,
+            "recommended_chars": 800,
+            "has_subject": true,
+            "subject_template": "{role}{job_id_bracket} Applicant: Built {proof_short} — {student_name}",
+            "body_template": "Hi {recipient_first_name},\n\nI saw your team is hiring for {role}{job_id_phrase} at {company}. I'm {student_name} ({college_or_background}), and I recently built {proof_of_work}.\n\nI've applied via the careers portal and would welcome the chance to be considered for an interview. You can review my resume and projects here: {resume_portfolio_link}.\n\nThank you for your time,\n{student_name}",
+            "tips": [
+                "Lead with a shipped project or benchmark directly relevant to the hiring manager's team.",
+                "Mention that you have already submitted your portal application so the recruiter can pull your profile immediately."
+            ]
+        }
+    }
+}

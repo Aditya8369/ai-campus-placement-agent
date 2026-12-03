@@ -15,6 +15,34 @@ document.addEventListener("DOMContentLoaded", () => {
     let elapsedSeconds = 0;
     let timerHandle = null;
     let isSubmitted = false;
+    let questionTimings = {};
+    let activeCardId = null;
+    let activeEnteredAt = null;
+
+    function flushTrainerQuestionTime() {
+        if (activeCardId && activeEnteredAt !== null) {
+            const sec = Math.max(0, (Date.now() - activeEnteredAt) / 1000);
+            questionTimings[activeCardId] = Number(((questionTimings[activeCardId] || 0) + sec).toFixed(1));
+        }
+        activeEnteredAt = Date.now();
+    }
+
+    function bindQuestionTimingListeners() {
+        document.querySelectorAll(".apt-question-card").forEach((card) => {
+            if (card.dataset.timingBound === "1") return;
+            card.dataset.timingBound = "1";
+            const qid = card.dataset.questionId;
+            const activate = () => {
+                if (activeCardId !== qid) {
+                    flushTrainerQuestionTime();
+                    activeCardId = qid;
+                    activeEnteredAt = Date.now();
+                }
+            };
+            card.addEventListener("focusin", activate);
+            card.addEventListener("pointerdown", activate);
+        });
+    }
 
     function getCsrfToken() {
         const meta = document.querySelector('meta[name="csrf-token"]');
@@ -118,6 +146,10 @@ document.addEventListener("DOMContentLoaded", () => {
             })
             .join("");
 
+        questionTimings = {};
+        activeCardId = null;
+        activeEnteredAt = Date.now();
+        bindQuestionTimingListeners();
         startTimer(quizData.time_limit_seconds);
     }
 
@@ -154,6 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (isSubmitted) return;
             isSubmitted = true;
             stopTimer();
+            flushTrainerQuestionTime();
 
             const cards = Array.from(document.querySelectorAll(".apt-question-card"));
             const answers = cards.map((card) => {
@@ -162,6 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 return {
                     question_id: qid,
                     selected_index: checked ? parseInt(checked.value, 10) : null,
+                    time_spent_seconds: questionTimings[qid] !== undefined ? questionTimings[qid] : null,
                 };
             });
 
@@ -228,6 +262,50 @@ document.addEventListener("DOMContentLoaded", () => {
                         } Correct Answer: ${item.correct_text}\n\n${item.explanation}`;
                 });
 
+                const ta = data.timing_analysis || {};
+                const noMsgEl = document.getElementById("aptNoTimingMessage");
+                const detailsEl = document.getElementById("aptTimingDetails");
+                if (noMsgEl && detailsEl) {
+                    if (!ta.has_timing_data) {
+                        detailsEl.classList.add("d-none");
+                        noMsgEl.classList.remove("d-none");
+                        noMsgEl.textContent = ta.empty_message || "Per-question timing data was not recorded.";
+                    } else {
+                        noMsgEl.classList.add("d-none");
+                        detailsEl.classList.remove("d-none");
+                        const targetsEl = document.getElementById("aptSectionTargetsList");
+                        if (targetsEl) {
+                            targetsEl.innerHTML = "";
+                            (ta.section_pacing_targets || []).forEach((s) => {
+                                const div = document.createElement("div");
+                                div.className = "p-2 rounded border bg-light small";
+                                div.textContent = s.recommendation;
+                                targetsEl.appendChild(div);
+                            });
+                        }
+                        const topicsEl = document.getElementById("aptTopicsTimeList");
+                        if (topicsEl) {
+                            topicsEl.innerHTML = "";
+                            (ta.topics_by_time_per_correct || []).forEach((t) => {
+                                const li = document.createElement("li");
+                                li.className = "list-group-item px-0";
+                                li.textContent = `${t.topic}: ${t.display_time_per_correct} (${t.correct_count}/${t.question_count} correct)`;
+                                topicsEl.appendChild(li);
+                            });
+                        }
+                        const tlEl = document.getElementById("aptQuestionTimelineList");
+                        if (tlEl) {
+                            tlEl.innerHTML = "";
+                            (ta.timeline || []).forEach((item) => {
+                                const li = document.createElement("li");
+                                li.className = "list-group-item px-0";
+                                li.textContent = `Q${item.question_number} (${item.topic}): ${item.time_spent_seconds != null ? `${item.time_spent_seconds}s` : "—"} — ${item.status_label}`;
+                                tlEl.appendChild(li);
+                            });
+                        }
+                    }
+                }
+
                 resultsSummary.scrollIntoView({ behavior: "smooth", block: "nearest" });
             } catch (err) {
                 isSubmitted = false;
@@ -239,5 +317,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    bindQuestionTimingListeners();
+    activeEnteredAt = Date.now();
     startTimer(currentQuiz.time_limit_seconds);
 });

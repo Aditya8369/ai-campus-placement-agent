@@ -244,7 +244,9 @@ def register_api_versioning(app: Flask) -> None:
                         except Exception:
                             user_id = "anonymous"
 
-                    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+                    from utils.proxy_security import get_client_ip
+
+                    client_ip = get_client_ip(request)
                     user_agent = request.headers.get("User-Agent")
 
                     # Record route-level deprecation metric
