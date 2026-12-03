@@ -6,8 +6,8 @@
 ## Overview
 
 - **Total Tables**: 157
-- **Total Columns**: 1500
-- **Personal Data Columns Marked (`PII`)**: 282 across 142 tables
+- **Total Columns**: 1494
+- **Personal Data Columns Marked (`PII`)**: 280 across 142 tables
 
 ## Personal Data Retention & Deletion Paths
 
@@ -122,6 +122,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`preparation_snapshots`](#preparation_snapshots) *(contains personal data)*
 - [`public_portfolio_reports`](#public_portfolio_reports)
 - [`public_portfolios`](#public_portfolios) *(contains personal data)*
+- [`reading_comfort_preferences`](#reading_comfort_preferences) *(contains personal data)*
 - [`recently_viewed_jobs`](#recently_viewed_jobs) *(contains personal data)*
 - [`recommendation_dismissals`](#recommendation_dismissals) *(contains personal data)*
 - [`recruiter_contacts`](#recruiter_contacts) *(contains personal data)*
@@ -1804,6 +1805,19 @@ Stores `public_portfolios` records.
 | `published_at` | `TIMESTAMP` | YES | — |  | No | — | `published_at` field stored on `public_portfolios`. |
 | `unpublished_at` | `TIMESTAMP` | YES | — |  | No | — | `unpublished_at` field stored on `public_portfolios`. |
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## reading_comfort_preferences
+
+Stores `reading_comfort_preferences` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `student_id` | `TEXT` | YES | — | YES | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `font_size_step` | `INTEGER` | NO | `2` |  | No | — | `font_size_step` field stored on `reading_comfort_preferences`. |
+| `line_spacing` | `REAL` | NO | `1.6` |  | No | — | `line_spacing` field stored on `reading_comfort_preferences`. |
+| `letter_spacing` | `REAL` | NO | `0.0` |  | No | — | `letter_spacing` field stored on `reading_comfort_preferences`. |
+| `dyslexic_font` | `INTEGER` | NO | `0` |  | No | — | `dyslexic_font` field stored on `reading_comfort_preferences`. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
 ## recently_viewed_jobs

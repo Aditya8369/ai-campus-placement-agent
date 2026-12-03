@@ -1167,6 +1167,59 @@ def api_profile_completion():
     }), 200
 
 
+@auth_bp.route("/api/preferences/reading-comfort", methods=["GET", "POST"])
+def api_reading_comfort_preferences():
+    """
+    Get or persist reading comfort typography preferences (#1223):
+    font size step (1-4), line spacing, letter spacing, and dyslexia-friendly font toggle.
+    Stores preferences per user in SQLite when authenticated and in session otherwise.
+    """
+    from utils.reading_comfort_service import (
+        get_reading_preferences,
+        normalize_reading_preferences,
+        save_reading_preferences,
+    )
+
+    auth_user_id = (
+        (flask_session.get("user") or {}).get("id")
+        or flask_session.get("user_id")
+    )
+    is_authenticated = bool(auth_user_id)
+
+    if request.method == "GET":
+        if is_authenticated:
+            prefs = get_reading_preferences(str(auth_user_id))
+        else:
+            session_prefs = flask_session.get("reading_comfort_prefs")
+            prefs = normalize_reading_preferences(session_prefs)
+        return jsonify({
+            "success": True,
+            "authenticated": is_authenticated,
+            "preferences": prefs,
+        }), 200
+
+    payload = request.get_json(silent=True) or request.form or {}
+    if is_authenticated:
+        prefs = save_reading_preferences(str(auth_user_id), payload)
+        persisted_to_user = True
+    else:
+        prefs = normalize_reading_preferences(payload)
+        persisted_to_user = False
+
+    flask_session["reading_comfort_prefs"] = {
+        "font_size_step": prefs["font_size_step"],
+        "line_spacing": prefs["line_spacing"],
+        "letter_spacing": prefs["letter_spacing"],
+        "dyslexic_font": prefs["dyslexic_font"],
+    }
+    return jsonify({
+        "success": True,
+        "authenticated": is_authenticated,
+        "persisted_to_user": persisted_to_user,
+        "preferences": prefs,
+    }), 200
+
+
 @auth_bp.route("/account/sessions", methods=["GET"])
 def account_sessions():
     """Show the signed-in user's active sessions with privacy-conscious details (#473)."""

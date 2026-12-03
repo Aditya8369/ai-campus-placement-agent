@@ -19,6 +19,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
 </head>
 
 <body class="home-page">
@@ -253,6 +254,13 @@
         <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn"
           type="button" title="Toggle theme" aria-label="Toggle theme mode">
           <i class="fa-solid fa-desktop"></i>
+        </button>
+
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 rc-open-panel-btn"
+          type="button" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel"
+          aria-controls="readingComfortPanel" title="Reading Comfort: Font size, spacing & OpenDyslexic"
+          aria-label="Open reading comfort settings">
+          <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i><span class="small">Aa</span>
         </button>
 
         <!-- Motion Preference Selector (#task-reduced-motion) -->
@@ -1885,6 +1893,7 @@
     }
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
+  {% include "_reading_comfort_panel.html" %}
 </body>
 
 </html>

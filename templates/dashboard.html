@@ -21,6 +21,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
   <script>
@@ -60,6 +61,11 @@
         <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn" title="Toggle theme"
           aria-label="Toggle theme">
           <i class="fa-solid fa-desktop"></i>
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3 rc-open-panel-btn"
+          data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel"
+          title="Reading Comfort Settings" aria-label="Open reading comfort settings">
+          <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i>Aa
         </button>
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3">
           <i class="fa-solid fa-arrow-left me-1"></i> <span class="d-none d-sm-inline">New</span> Analysis
@@ -8428,6 +8434,7 @@
     }
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
+  {% include "_reading_comfort_panel.html" %}
 </body>
 
 </html>
