@@ -38,6 +38,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.proxy_security import get_client_ip, get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -830,7 +831,7 @@ def api_admin_send_invitations():
     )
 
     admin_id = flask_session.get("user_id") or "admin"
-    client_ip = request.remote_addr
+    client_ip = get_client_ip(request)
 
     candidate_rows = []
     if "file" in request.files:
@@ -851,7 +852,7 @@ def api_admin_send_invitations():
     if not candidate_rows:
         return jsonify({"success": False, "error": "No candidate rows to invite."}), 400
 
-    base_url = request.host_url
+    base_url = get_configured_base_url()
     result = create_and_send_invitations(
         candidate_rows=candidate_rows,
         admin_id=admin_id,
@@ -878,7 +879,7 @@ def api_admin_revoke_invitation(invite_id: str):
         invitation_id=invite_id,
         admin_id=admin_id,
         reason=reason,
-        ip_address=request.remote_addr,
+        ip_address=get_client_ip(request),
     )
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code
@@ -896,8 +897,8 @@ def api_admin_resend_invitation(invite_id: str):
     result = resend_invitation(
         invitation_id=invite_id,
         admin_id=admin_id,
-        base_url=request.host_url,
-        ip_address=request.remote_addr,
+        base_url=get_configured_base_url(),
+        ip_address=get_client_ip(request),
     )
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code
@@ -1197,12 +1198,7 @@ def api_admin_update_feature_flag(flag_key: str):
 
     description = payload.get("description")
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or request.headers.get("X-Real-IP", "").strip()
-        or request.remote_addr
-        or "127.0.0.1"
-    )
+    client_ip = get_client_ip(request)
 
     success, message = feature_flags.set_flag(
         flag_key=flag_key,
@@ -1379,7 +1375,7 @@ def api_admin_create_announcement():
         is_active = is_active.lower() in ("true", "1", "yes", "on")
 
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
-    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+    client_ip = get_client_ip(request)
 
     try:
         announcement = create_announcement(
@@ -1422,7 +1418,7 @@ def api_admin_update_announcement(announcement_id: str):
         is_active = is_active.lower() in ("true", "1", "yes", "on")
 
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
-    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+    client_ip = get_client_ip(request)
 
     try:
         updated = update_announcement(
@@ -1457,7 +1453,7 @@ def api_admin_delete_announcement(announcement_id: str):
     from utils.announcement_service import delete_announcement
 
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
-    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+    client_ip = get_client_ip(request)
 
     deleted = delete_announcement(
         admin_id=admin_id,

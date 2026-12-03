@@ -214,6 +214,12 @@ def scan_and_generate_student_reminders(
                 if rem:
                     generated_reminders.append(rem)
 
+        # 3. Scan private referral_contacts with next_follow_up_date (#1219)
+        from utils.referral_contacts_service import sync_contact_followup_reminders
+        generated_reminders.extend(
+            sync_contact_followup_reminders(conn, sid, today=today, lead_days=lead_days)
+        )
+
         conn.commit()
 
     return list_student_reminders(sid)
@@ -395,6 +401,7 @@ def send_upcoming_deadline_reminders(
     skipped_count = 0
     failed_count = 0
     sent_details: List[Dict[str, Any]] = []
+    due_reminders_for_push: List[Dict[str, Any]] = []
 
     with get_db_connection() as conn:
         ensure_deadline_reminders_table(conn)
@@ -435,6 +442,15 @@ def send_upcoming_deadline_reminders(
         # Target: items due in the next 2 days (0 <= days_remaining <= days_ahead)
         if not (0 <= days_remaining <= days_ahead):
             continue
+
+        due_reminders_for_push.append(
+            {
+                "id": rem_id,
+                "student_id": sid,
+                "urgency_level": rem["urgency_level"],
+                "days_remaining": days_remaining,
+            }
+        )
 
         # Check student notification preferences
         deadline_pref = get_student_deadline_preferences(sid)
@@ -501,9 +517,23 @@ def send_upcoming_deadline_reminders(
             failed_count += 1
             logger.error(f"Unexpected error sending deadline reminder {rem_id} to {recipient_email}: {ex}")
 
+    push_summary = {"sent_count": 0, "skipped_count": 0, "removed_count": 0, "failed_count": 0}
+    if due_reminders_for_push:
+        try:
+            from utils.web_push_service import dispatch_due_deadline_push_notifications
+
+            push_now = ref_now if isinstance(ref_now, datetime) else datetime.now(timezone.utc)
+            push_summary = dispatch_due_deadline_push_notifications(
+                due_reminders_for_push,
+                now_dt=push_now,
+            )
+        except Exception as push_err:
+            logger.warning(f"Error dispatching deadline web push notifications: {push_err}")
+
     logger.info(
         f"Completed deadline reminder job: scanned_students={len(candidate_ids)}, "
-        f"sent={sent_count}, skipped={skipped_count}, failed={failed_count}"
+        f"sent={sent_count}, skipped={skipped_count}, failed={failed_count}, "
+        f"push_sent={push_summary.get('sent_count', 0)}"
     )
 
     return {
@@ -512,6 +542,7 @@ def send_upcoming_deadline_reminders(
         "sent_count": sent_count,
         "skipped_count": skipped_count,
         "failed_count": failed_count,
-        "reminders_sent": sent_details
+        "reminders_sent": sent_details,
+        "push_summary": push_summary,
     }
 

@@ -77,7 +77,19 @@ class EmailNotificationService:
         self.sender_email = getattr(
             config, "NOTIFICATION_SENDER_EMAIL", "placements@aicampus.edu"
         )
-        self.base_url = getattr(config, "BASE_URL", "http://localhost:5000").rstrip("/")
+        self._base_url_override: Optional[str] = None
+
+    @property
+    def base_url(self) -> str:
+        if self._base_url_override is not None:
+            return self._base_url_override
+        from utils.proxy_security import get_configured_base_url
+
+        return get_configured_base_url()
+
+    @base_url.setter
+    def base_url(self, value: str) -> None:
+        self._base_url_override = (value or "http://localhost:5000").rstrip("/")
 
     @property
     def sender_name(self) -> str:

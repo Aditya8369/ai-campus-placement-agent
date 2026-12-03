@@ -1336,6 +1336,51 @@ function initCompanyExplorer() {
              </div>`
           : "";
 
+        const assessmentSuggestUrl = `/companies/suggest?type=update&company_name=${encodeURIComponent(data.company)}`;
+        const fmtCount = (v) => (v !== null && v !== undefined) ? escapeHtml(String(v)) : `<span class="text-muted fst-italic">Unknown</span>`;
+        const fmtDur = (v) => (v !== null && v !== undefined) ? `${escapeHtml(String(v))} min` : `<span class="text-muted fst-italic">Unknown</span>`;
+        const fmtBoolFlag = (v, trueCls) => {
+          if (v === true) return `<span class="badge ${trueCls}">Yes</span>`;
+          if (v === false) return `<span class="badge bg-success-subtle text-success border border-success-subtle">No</span>`;
+          return `<span class="text-muted fst-italic">Unknown</span>`;
+        };
+        const assessmentPatternHtml = (d.assessment && Array.isArray(d.assessment.sections) && d.assessment.sections.length)
+          ? `<div class="mb-3" data-assessment-pattern-box>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                 <h6 class="fw-bold small text-dark mb-0"><i class="fa-solid fa-table-list text-primary me-2"></i>Online Assessment Pattern:</h6>
+                 <span class="badge bg-info-subtle text-info border border-info-subtle small">Last verified: ${escapeHtml(d.assessment.last_verified || "Date unconfirmed")}</span>
+               </div>
+               <div class="table-responsive bg-white rounded border mb-1">
+                 <table class="table table-sm align-middle mb-0" style="font-size: 0.78rem;">
+                   <thead class="table-light">
+                     <tr><th>Section</th><th>Questions</th><th>Duration</th><th>Neg. Marking</th><th>Sec. Cutoff</th><th>Notes</th></tr>
+                   </thead>
+                   <tbody>
+                     ${d.assessment.sections.map((sec) => `
+                       <tr>
+                         <td class="fw-semibold text-dark">${escapeHtml(sec.name)}</td>
+                         <td>${fmtCount(sec.question_count)}</td>
+                         <td>${fmtDur(sec.duration_minutes)}</td>
+                         <td>${fmtBoolFlag(sec.negative_marking, "bg-danger-subtle text-danger border border-danger-subtle")}</td>
+                         <td>${fmtBoolFlag(sec.sectional_cutoff, "bg-warning-subtle text-dark border border-warning-subtle")}</td>
+                         <td class="text-muted">${sec.notes ? escapeHtml(sec.notes) : "—"}</td>
+                       </tr>
+                     `).join("")}
+                   </tbody>
+                 </table>
+               </div>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted" style="font-size: 0.75rem;">
+                 <span>${d.assessment.source_url ? `Source: <a href="${escapeHtml(d.assessment.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.assessment.source_name || "Official Source")}</a>` : `Source: ${escapeHtml(d.assessment.source_name || "Official Source")}`}</span>
+                 <a href="${assessmentSuggestUrl}" class="fw-semibold text-decoration-none"><i class="fa-solid fa-pen-to-square me-1"></i>Submit corrections</a>
+               </div>
+             </div>`
+          : `<div class="mb-3" data-assessment-pattern-box>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 rounded border bg-white small">
+                 <span class="text-muted">Online assessment pattern details not available yet.</span>
+                 <a href="${assessmentSuggestUrl}" class="fw-semibold text-decoration-none"><i class="fa-solid fa-pen-to-square me-1"></i>Submit corrections</a>
+               </div>
+             </div>`;
+
         // Section 2: General Preparation Suggestions
         const frequentTopicsHtml = Array.isArray(d.frequent_topics) && d.frequent_topics.length
           ? `<div class="mb-3">
@@ -1381,6 +1426,7 @@ function initCompanyExplorer() {
             ${hiringProcessHtml}
             ${technicalRoundsHtml}
             ${hrRoundsHtml}
+            ${assessmentPatternHtml}
           </div>
 
           <!-- General Preparation Suggestions Card -->

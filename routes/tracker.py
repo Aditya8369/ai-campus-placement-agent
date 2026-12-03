@@ -829,6 +829,21 @@ def job_applications_tracker():
     stage_counts = get_application_stage_counts(student_id)
     funnel_analytics = get_application_funnel_analytics(student_id)
 
+    try:
+        from utils.referral_contacts_service import (
+            ALLOWED_OUTREACH_STATUSES,
+            STATUS_LABELS,
+            get_due_contact_followups,
+            list_referral_contacts,
+        )
+        referral_contacts = list_referral_contacts(student_id)
+        due_contact_followups = get_due_contact_followups(student_id)
+    except Exception:
+        referral_contacts = []
+        due_contact_followups = []
+        ALLOWED_OUTREACH_STATUSES = ("planned", "messaged", "replied", "referred")
+        STATUS_LABELS = {"planned": "Planned", "messaged": "Messaged", "replied": "Replied", "referred": "Referred"}
+
     if is_api_request:
         return jsonify({
             "success": True,
@@ -838,7 +853,9 @@ def job_applications_tracker():
             "stage_counts": stage_counts,
             "funnel_analytics": funnel_analytics,
             "stages": APPLICATION_STAGES,
-            "applications": applications
+            "applications": applications,
+            "referral_contacts": referral_contacts,
+            "due_contact_followups": due_contact_followups,
         }), 200
 
     return render_template(
@@ -855,7 +872,10 @@ def job_applications_tracker():
         job_type_filter=job_type_filter,
         exp_filter=exp_filter,
         sort_by=sort_by,
-        resume_versions=get_student_versions(student_id)
+        resume_versions=get_student_versions(student_id),
+        referral_contacts=referral_contacts,
+        due_contact_followups=due_contact_followups,
+        contact_statuses=STATUS_LABELS,
     )
 
 
@@ -3373,6 +3393,128 @@ def api_application_reflections_list(app_id: str):
         return resp, 200
     except Exception as exc:
         return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/outreach-messages", methods=["GET"])
+def cold_outreach_messages_view():
+    """Render LinkedIn & email cold outreach generator for alumni and recruiters (#1220)."""
+    from utils.cold_outreach_service import (
+        COLD_OUTREACH_TEMPLATES,
+        inspect_profile_completeness_for_outreach,
+        list_outreach_drafts,
+    )
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    try:
+        profile = get_student_profile(str(student_id))
+    except Exception:
+        profile = {}
+    profile_status = inspect_profile_completeness_for_outreach(profile)
+
+    try:
+        saved_drafts = list_outreach_drafts(str(student_id))
+    except Exception:
+        saved_drafts = []
+
+    return render_template(
+        "outreach_messages.html",
+        templates=COLD_OUTREACH_TEMPLATES,
+        templates_json=json.dumps(COLD_OUTREACH_TEMPLATES),
+        profile_status=profile_status,
+        saved_drafts=saved_drafts,
+        prefill_company=request.args.get("company", "").strip(),
+        prefill_role=request.args.get("role", "").strip(),
+    )
+
+
+@tracker_bp.route("/api/outreach-messages/generate", methods=["POST"])
+def api_generate_cold_outreach_message():
+    """Generate a character-limited, politeness-checked alumni/recruiter outreach message (#1220)."""
+    from utils.cold_outreach_service import generate_cold_outreach_message
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    payload = request.get_json(silent=True) or request.form or {}
+    try:
+        profile = get_student_profile(str(student_id))
+    except Exception:
+        profile = {}
+
+    use_ai = bool(payload.get("use_ai", False))
+    try:
+        result = generate_cold_outreach_message(
+            template_key=str(payload.get("template_key") or "connection_request"),
+            target_company=str(payload.get("target_company") or payload.get("company") or ""),
+            personal_detail=str(payload.get("personal_detail") or ""),
+            target_role=str(payload.get("target_role") or payload.get("role") or ""),
+            recipient_name=str(payload.get("recipient_name") or ""),
+            profile=profile,
+            use_ai=use_ai,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@tracker_bp.route("/api/outreach-messages/drafts", methods=["GET", "POST"])
+def api_outreach_message_drafts():
+    """List or save explicit user outreach drafts — never sends messages (#1220)."""
+    from utils.cold_outreach_service import list_outreach_drafts, save_outreach_draft
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+
+    if request.method == "GET":
+        drafts = list_outreach_drafts(str(student_id))
+        return jsonify({"success": True, "drafts": drafts}), 200
+
+    payload = request.get_json(silent=True) or request.form or {}
+    try:
+        saved = save_outreach_draft(
+            str(student_id),
+            template_key=str(payload.get("template_key") or ""),
+            target_company=str(payload.get("target_company") or ""),
+            personal_detail=str(payload.get("personal_detail") or ""),
+            message_body=str(payload.get("message_body") or ""),
+            subject=str(payload.get("subject") or ""),
+            target_role=str(payload.get("target_role") or ""),
+            recipient_name=str(payload.get("recipient_name") or ""),
+            draft_id=payload.get("draft_id"),
+        )
+        return jsonify({"success": True, "draft": saved}), 201
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@tracker_bp.route("/api/outreach-messages/drafts/<draft_id>", methods=["DELETE"])
+def api_delete_outreach_message_draft(draft_id: str):
+    """Delete an explicit user-saved outreach draft (#1220)."""
+    from utils.cold_outreach_service import delete_outreach_draft
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    deleted = delete_outreach_draft(str(student_id), draft_id)
+    if not deleted:
+        return jsonify({"success": False, "error": "Draft not found."}), 404
+    return jsonify({"success": True, "deleted_id": draft_id}), 200
+
 
 
 

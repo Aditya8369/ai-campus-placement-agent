@@ -18,8 +18,7 @@ from __future__ import annotations
 
 import logging
 import re
-import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 import prompts
 from utils.gemini import generate_json_response

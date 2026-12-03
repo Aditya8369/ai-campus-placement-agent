@@ -62,6 +62,7 @@ from utils.company_profile_manager import (
     get_suggestion_stats,
     list_company_profiles,
     list_company_suggestions,
+    load_company_assessment_lookup,
     reject_company_suggestion,
     seed_default_company_profiles,
     update_company_profile,
@@ -777,13 +778,16 @@ def companies_search_view():
     watchlist_svc = CompanyWatchlistService()
     followed_ids = set(watchlist_svc.get_followed_company_ids(student_id))
 
-    # Enriched profiles with verification & freshness for modal details and eligibility (#844)
+    # Enriched profiles with verification & freshness for modal details and eligibility (#844, #1216)
+    assessment_lookup = load_company_assessment_lookup()
     enriched_companies = []
     for c in companies:
         c_copy = dict(c)
         comp_name = c.get("company_name", "")
+        if comp_name.strip().lower() in assessment_lookup:
+            c_copy["assessment"] = assessment_lookup[comp_name.strip().lower()]
         c_copy["is_followed"] = c.get("id") in followed_ids or comp_name in followed_ids
-        c_copy["enriched"] = enrich_company_hiring_guide(comp_name, c)
+        c_copy["enriched"] = enrich_company_hiring_guide(comp_name, c_copy)
         c_copy["frequently_asked_questions"] = get_frequently_asked_questions(comp_name)
         
         # Calculate eligibility

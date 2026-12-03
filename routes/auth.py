@@ -38,6 +38,11 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.proxy_security import (
+    build_external_url,
+    get_client_ip,
+    get_configured_base_url,
+)
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -300,12 +305,7 @@ def login():
             flash("Email and password are required.", "error")
             return render_template("login.html")
 
-        client_ip = (
-            request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-            or request.headers.get("X-Real-IP", "").strip()
-            or request.remote_addr
-            or "127.0.0.1"
-        )
+        client_ip = get_client_ip(request)
 
         from utils.account_lockout_service import lockout_service
         is_locked, remaining_seconds, delay_seconds = lockout_service.check_lockout(email, client_ip)
@@ -1167,6 +1167,59 @@ def api_profile_completion():
     }), 200
 
 
+@auth_bp.route("/api/preferences/reading-comfort", methods=["GET", "POST"])
+def api_reading_comfort_preferences():
+    """
+    Get or persist reading comfort typography preferences (#1223):
+    font size step (1-4), line spacing, letter spacing, and dyslexia-friendly font toggle.
+    Stores preferences per user in SQLite when authenticated and in session otherwise.
+    """
+    from utils.reading_comfort_service import (
+        get_reading_preferences,
+        normalize_reading_preferences,
+        save_reading_preferences,
+    )
+
+    auth_user_id = (
+        (flask_session.get("user") or {}).get("id")
+        or flask_session.get("user_id")
+    )
+    is_authenticated = bool(auth_user_id)
+
+    if request.method == "GET":
+        if is_authenticated:
+            prefs = get_reading_preferences(str(auth_user_id))
+        else:
+            session_prefs = flask_session.get("reading_comfort_prefs")
+            prefs = normalize_reading_preferences(session_prefs)
+        return jsonify({
+            "success": True,
+            "authenticated": is_authenticated,
+            "preferences": prefs,
+        }), 200
+
+    payload = request.get_json(silent=True) or request.form or {}
+    if is_authenticated:
+        prefs = save_reading_preferences(str(auth_user_id), payload)
+        persisted_to_user = True
+    else:
+        prefs = normalize_reading_preferences(payload)
+        persisted_to_user = False
+
+    flask_session["reading_comfort_prefs"] = {
+        "font_size_step": prefs["font_size_step"],
+        "line_spacing": prefs["line_spacing"],
+        "letter_spacing": prefs["letter_spacing"],
+        "dyslexic_font": prefs["dyslexic_font"],
+    }
+    return jsonify({
+        "success": True,
+        "authenticated": is_authenticated,
+        "persisted_to_user": persisted_to_user,
+        "preferences": prefs,
+    }), 200
+
+
 @auth_bp.route("/account/sessions", methods=["GET"])
 def account_sessions():
     """Show the signed-in user's active sessions with privacy-conscious details (#473)."""
@@ -1490,11 +1543,8 @@ def forgot_password():
             )
 
             if token_created:
-                reset_url = url_for(
-                    "reset_password",
-                    token=raw_token,
-                    _external=True
-                )
+                reset_path = url_for("reset_password", token=raw_token, _external=False)
+                reset_url = build_external_url(reset_path)
                 try:
                     email_sent = email_service.send_password_reset_email(
                             recipient_email=user["email"],
@@ -1766,7 +1816,7 @@ def register():
                 recipient_email=email,
                 student_name=name,
                 verification_token=verification_token,
-                base_url=request.host_url
+                base_url=get_configured_base_url(),
             )
             email_service.send_welcome_email(recipient_email=email, student_name=name)
         except Exception as mail_err:
@@ -1847,7 +1897,7 @@ def resend_verification():
                 recipient_email=email,
                 student_name=user.get("name", "Student"),
                 verification_token=token,
-                base_url=request.host_url
+                base_url=get_configured_base_url(),
             )
         except Exception as err:
             logger.error(f"Error resending verification email to {email}: {err}")
@@ -1995,15 +2045,150 @@ def api_toggle_master_notifications():
 
 @auth_bp.route("/notification-preferences", methods=["GET"])
 def notification_preferences_view():
-    """Render notification preferences management page (#260)."""
+    """Render notification preferences management page (#260, #1135)."""
     user_id = flask_session.get("user_id")
     if not user_id:
         flash("Please log in to manage your notification preferences.", "warning")
         return redirect(url_for("login"))
 
     from utils.notification_preferences_manager import get_student_preferences
+    from utils.web_push_service import (
+        get_push_preferences,
+        get_vapid_config,
+        list_user_push_subscriptions,
+    )
+
     prefs = get_student_preferences(user_id)
-    return render_template("notification_preferences.html", preferences_data=prefs)
+    push_prefs = get_push_preferences(str(user_id))
+    vapid = get_vapid_config()
+    subs = list_user_push_subscriptions(str(user_id))
+    return render_template(
+        "notification_preferences.html",
+        preferences_data=prefs,
+        push_prefs=push_prefs,
+        vapid_public_key=vapid["public_key"],
+        vapid_configured=vapid["configured"],
+        push_device_count=len(subs),
+    )
+
+
+@auth_bp.route("/api/push/vapid-public-key", methods=["GET"])
+def api_get_vapid_public_key():
+    """Returns VAPID public key from environment for service worker subscription (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import get_vapid_config
+
+    vapid = get_vapid_config()
+    if not vapid["configured"]:
+        return jsonify({"success": False, "error": "Web push VAPID keys are not configured."}), 503
+    return jsonify({"success": True, "public_key": vapid["public_key"]}), 200
+
+
+@auth_bp.route("/api/push/status", methods=["GET"])
+def api_get_push_status():
+    """Returns push opt-in status, quiet hours, and registered device count (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import (
+        get_push_preferences,
+        get_vapid_config,
+        list_user_push_subscriptions,
+    )
+
+    uid = str(user_id)
+    prefs = get_push_preferences(uid)
+    vapid = get_vapid_config()
+    subs = list_user_push_subscriptions(uid)
+    return jsonify({
+        "success": True,
+        "vapid_configured": vapid["configured"],
+        "vapid_public_key": vapid["public_key"] if vapid["configured"] else "",
+        "device_count": len(subs),
+        "preferences": prefs,
+    }), 200
+
+
+@auth_bp.route("/api/push/subscribe", methods=["POST"])
+def api_push_subscribe():
+    """Registers a browser service-worker push subscription endpoint for the current user (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import register_push_subscription
+
+    payload = request.get_json(silent=True) or {}
+    sub_obj = payload.get("subscription") if isinstance(payload.get("subscription"), dict) else payload
+    try:
+        result = register_push_subscription(str(user_id), sub_obj)
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to register push subscription: {exc}")
+        return jsonify({"success": False, "error": "Failed to save push subscription."}), 500
+
+
+@auth_bp.route("/api/push/unsubscribe", methods=["POST"])
+def api_push_unsubscribe():
+    """Unsubscribes the current device endpoint or disables all push devices for user (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import unsubscribe_push_device
+
+    payload = request.get_json(silent=True) or {}
+    endpoint = payload.get("endpoint")
+    disable_all = bool(payload.get("disable_all", False))
+    try:
+        result = unsubscribe_push_device(
+            str(user_id),
+            endpoint=endpoint,
+            disable_all=disable_all,
+        )
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to unsubscribe push device: {exc}")
+        return jsonify({"success": False, "error": "Failed to unsubscribe push device."}), 500
+
+
+@auth_bp.route("/api/push/preferences", methods=["PUT", "POST"])
+def api_update_push_preferences():
+    """Updates browser push opt-in and quiet hours preferences (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import update_push_preferences
+
+    payload = request.get_json(silent=True) or {}
+    try:
+        prefs = update_push_preferences(
+            str(user_id),
+            push_enabled=payload.get("push_enabled") if "push_enabled" in payload else None,
+            quiet_hours_enabled=payload.get("quiet_hours_enabled") if "quiet_hours_enabled" in payload else None,
+            quiet_start=payload.get("quiet_start") if "quiet_start" in payload else None,
+            quiet_end=payload.get("quiet_end") if "quiet_end" in payload else None,
+            timezone_offset_minutes=(
+                payload.get("timezone_offset_minutes")
+                if "timezone_offset_minutes" in payload
+                else None
+            ),
+        )
+        return jsonify({"success": True, "preferences": prefs}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to update push preferences: {exc}")
+        return jsonify({"success": False, "error": "Failed to update push preferences."}), 500
 
 
 @auth_bp.route("/api/notifications/unread-count", methods=["GET"])
@@ -2186,7 +2371,7 @@ def _dispatch_email_change_notifications(user: Optional[Dict[str, Any]], details
         return
 
     student_name = (user or {}).get("name") or "Student"
-    base_url = getattr(request, "host_url", "http://localhost:5000")
+    base_url = get_configured_base_url()
     try:
         email_service.send_email_change_verification_email(
             recipient_email=new_email,
