@@ -6,8 +6,8 @@
 ## Overview
 
 - **Total Tables**: 157
-- **Total Columns**: 1500
-- **Personal Data Columns Marked (`PII`)**: 280 across 142 tables
+- **Total Columns**: 1503
+- **Personal Data Columns Marked (`PII`)**: 281 across 142 tables
 
 ## Personal Data Retention & Deletion Paths
 
@@ -102,6 +102,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`job_application_activity_timeline`](#job_application_activity_timeline) *(contains personal data)*
 - [`job_application_contacts`](#job_application_contacts) *(contains personal data)*
 - [`job_applications`](#job_applications) *(contains personal data)*
+- [`mock_assessment_attempts`](#mock_assessment_attempts) *(contains personal data)*
 - [`multi_role_comparisons`](#multi_role_comparisons) *(contains personal data)*
 - [`notification_delivery_logs`](#notification_delivery_logs) *(contains personal data)*
 - [`output_prediction_attempts`](#output_prediction_attempts) *(contains personal data)*
@@ -1476,6 +1477,28 @@ Student job application tracker entries including company, role, status stage, n
 | `duration_minutes` | `INTEGER` | YES | `60` |  | No | — | `duration_minutes` field stored on `job_applications`. |
 | `is_archived` | `INTEGER` | YES | `0` |  | No | — | `is_archived` field stored on `job_applications`. |
 | `cycle_number` | `INTEGER` | YES | `1` |  | No | — | `cycle_number` field stored on `job_applications`. |
+
+## mock_assessment_attempts
+
+Stores `mock_assessment_attempts` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `mock_assessment_attempts`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `pattern_id` | `TEXT` | NO | — |  | No | — | `pattern_id` field stored on `mock_assessment_attempts`. |
+| `company_name` | `TEXT` | NO | — |  | No | — | `company_name` field stored on `mock_assessment_attempts`. |
+| `status` | `TEXT` | NO | `'in_progress'` |  | No | — | `status` field stored on `mock_assessment_attempts`. |
+| `allow_pause` | `INTEGER` | NO | `0` |  | No | — | `allow_pause` field stored on `mock_assessment_attempts`. |
+| `allow_back_navigation` | `INTEGER` | NO | `0` |  | No | — | `allow_back_navigation` field stored on `mock_assessment_attempts`. |
+| `total_questions` | `INTEGER` | NO | `0` |  | No | — | `total_questions` field stored on `mock_assessment_attempts`. |
+| `total_correct` | `INTEGER` | NO | `0` |  | No | — | `total_correct` field stored on `mock_assessment_attempts`. |
+| `overall_score_pct` | `REAL` | NO | `0.0` |  | No | — | `overall_score_pct` field stored on `mock_assessment_attempts`. |
+| `total_time_used_seconds` | `INTEGER` | NO | `0` |  | No | — | `total_time_used_seconds` field stored on `mock_assessment_attempts`. |
+| `section_summary_json` | `TEXT` | NO | `'[]'` |  | No | — | `section_summary_json` field stored on `mock_assessment_attempts`. |
+| `results_json` | `TEXT` | NO | `'{}'` |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
+| `started_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | `started_at` field stored on `mock_assessment_attempts`. |
+| `submitted_at` | `TIMESTAMP` | YES | — |  | No | — | `submitted_at` field stored on `mock_assessment_attempts`. |
 
 ## multi_role_comparisons
 

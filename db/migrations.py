@@ -998,39 +998,30 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
-def _migration_022_company_csv_import(cursor: sqlite3.Cursor) -> None:
-    """Add eligibility/notes columns on company_profiles and company_import_audit_logs (#1137)."""
-    cursor.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='company_profiles'"
-    )
-    if cursor.fetchone():
-        cursor.execute("PRAGMA table_info(company_profiles)")
-        existing_cols = {row[1] for row in cursor.fetchall()}
-        if "eligibility" not in existing_cols:
-            cursor.execute("ALTER TABLE company_profiles ADD COLUMN eligibility TEXT")
-        if "notes" not in existing_cols:
-            cursor.execute("ALTER TABLE company_profiles ADD COLUMN notes TEXT")
-
+def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
+    """Create private mock_assessment_attempts table for company-pattern OAs (#1217)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS company_import_audit_logs (
+        CREATE TABLE IF NOT EXISTS mock_assessment_attempts (
             id TEXT PRIMARY KEY,
-            admin_id TEXT NOT NULL,
-            action TEXT NOT NULL DEFAULT 'bulk_import',
-            filename TEXT,
-            duplicate_strategy TEXT NOT NULL DEFAULT 'skip',
-            total_rows INTEGER NOT NULL DEFAULT 0,
-            created_count INTEGER NOT NULL DEFAULT 0,
-            updated_count INTEGER NOT NULL DEFAULT 0,
-            skipped_count INTEGER NOT NULL DEFAULT 0,
-            invalid_count INTEGER NOT NULL DEFAULT 0,
-            details_json TEXT,
-            ip_address TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            student_id TEXT NOT NULL,
+            pattern_id TEXT NOT NULL,
+            company_name TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_progress',
+            allow_pause INTEGER NOT NULL DEFAULT 0,
+            allow_back_navigation INTEGER NOT NULL DEFAULT 0,
+            total_questions INTEGER NOT NULL DEFAULT 0,
+            total_correct INTEGER NOT NULL DEFAULT 0,
+            overall_score_pct REAL NOT NULL DEFAULT 0.0,
+            total_time_used_seconds INTEGER NOT NULL DEFAULT 0,
+            section_summary_json TEXT NOT NULL DEFAULT '[]',
+            results_json TEXT NOT NULL DEFAULT '{}',
+            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            submitted_at TIMESTAMP
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_company_import_audit_created "
-        "ON company_import_audit_logs(created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_mock_assess_student "
+        "ON mock_assessment_attempts(student_id, submitted_at DESC)"
     )
 
 
@@ -1056,7 +1047,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
-    Migration("022_company_csv_import", "Add company eligibility/notes fields and bulk CSV import audit log table", _migration_022_company_csv_import),
+    Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
 ]
 
 
