@@ -75,10 +75,7 @@ from utils.text_sanitizer import (
     is_safe_url,
     break_long_words,
 )
-from utils.proxy_security import (
-    configure_proxy_fix,
-    validate_request_host,
-)
+from utils.image_optimizer import get_responsive_image_info
 import config
 
 from .common import (
@@ -150,6 +147,7 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["safe_url"] = sanitize_url
     app.jinja_env.filters["is_safe_url"] = is_safe_url
     app.jinja_env.filters["safe_break"] = break_long_words
+    app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
 

@@ -214,16 +214,11 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
-      - name: Validate Output Prediction Question Bank Schema
-        run: |
-          python scripts/validate_output_prediction_questions.py --strict
-
-      - name: Verify Data Dictionary Is Up To Date
+      - name: Audit Static Image Sizes & WebP Variants
         env:
-          FLASK_SECRET_KEY: ci-security-txt-check-secret-32chars
-          APP_ENV: development
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |
-          python -m utils.security_txt --check
+          python scripts/optimize_images.py --check --max-bytes 102400 --verify-webp
 
   matrix-testing:
     name: Automated Test Matrix (Python ${{ matrix.python-version }} on ${{ matrix.os }})

@@ -63,8 +63,7 @@ dev = [
     "mypy>=1.0.0",
     "pdoc>=14.0.0",
     "interrogate>=1.7.0",
-    "vulture>=2.11",
-    "deptry>=0.16.0",
+    "Pillow>=10.0.0",
 ]
 
 [project.urls]
