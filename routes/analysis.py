@@ -1998,6 +1998,13 @@ def dashboard(analysis_id: str) -> str:
     except Exception as dr_err:
         logger.warning(f"Error checking drive day reminder for dashboard: {dr_err}")
 
+    try:
+        from utils.referral_contacts_service import get_due_contact_followups
+        due_contact_followups = get_due_contact_followups(student_id)
+    except Exception as cf_err:
+        logger.warning(f"Error loading due contact follow-ups for dashboard: {cf_err}")
+        due_contact_followups = []
+
     # Prepare ATS Score Confidence Indicator (#598)
     try:
         from utils.ats_confidence_service import calculate_ats_score_confidence
@@ -2061,6 +2068,7 @@ def dashboard(analysis_id: str) -> str:
         active_study_session=active_study_session,
         active_study_session_json=json.dumps(active_study_session),
         drive_reminder=drive_reminder,
+        due_contact_followups=due_contact_followups,
         analysis=analysis_record,
         analysis_id=analysis_id,
         is_cached=is_cached,

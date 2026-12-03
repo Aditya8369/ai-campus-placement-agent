@@ -829,6 +829,21 @@ def job_applications_tracker():
     stage_counts = get_application_stage_counts(student_id)
     funnel_analytics = get_application_funnel_analytics(student_id)
 
+    try:
+        from utils.referral_contacts_service import (
+            ALLOWED_OUTREACH_STATUSES,
+            STATUS_LABELS,
+            get_due_contact_followups,
+            list_referral_contacts,
+        )
+        referral_contacts = list_referral_contacts(student_id)
+        due_contact_followups = get_due_contact_followups(student_id)
+    except Exception:
+        referral_contacts = []
+        due_contact_followups = []
+        ALLOWED_OUTREACH_STATUSES = ("planned", "messaged", "replied", "referred")
+        STATUS_LABELS = {"planned": "Planned", "messaged": "Messaged", "replied": "Replied", "referred": "Referred"}
+
     if is_api_request:
         return jsonify({
             "success": True,
@@ -838,7 +853,9 @@ def job_applications_tracker():
             "stage_counts": stage_counts,
             "funnel_analytics": funnel_analytics,
             "stages": APPLICATION_STAGES,
-            "applications": applications
+            "applications": applications,
+            "referral_contacts": referral_contacts,
+            "due_contact_followups": due_contact_followups,
         }), 200
 
     return render_template(
@@ -855,7 +872,10 @@ def job_applications_tracker():
         job_type_filter=job_type_filter,
         exp_filter=exp_filter,
         sort_by=sort_by,
-        resume_versions=get_student_versions(student_id)
+        resume_versions=get_student_versions(student_id),
+        referral_contacts=referral_contacts,
+        due_contact_followups=due_contact_followups,
+        contact_statuses=STATUS_LABELS,
     )
 
 
@@ -3373,6 +3393,65 @@ def api_application_reflections_list(app_id: str):
         return resp, 200
     except Exception as exc:
         return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/contacts", methods=["GET", "POST"])
+def api_referral_contacts_collection():
+    """List or create private referral/alumni contacts owned strictly by current user (#1219)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.referral_contacts_service import create_referral_contact, list_referral_contacts
+
+    if request.method == "GET":
+        contacts = list_referral_contacts(
+            owner_id,
+            company_filter=request.args.get("company", ""),
+            status_filter=request.args.get("status", ""),
+            application_id=request.args.get("application_id", ""),
+            due_only=request.args.get("due_only", "false").lower() == "true",
+        )
+        return jsonify({"success": True, "contacts": contacts}), 200
+
+    payload = request.get_json(silent=True) or request.form or {}
+    try:
+        created = create_referral_contact(owner_id, payload)
+        return jsonify({"success": True, "contact": created}), 201
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/contacts/<contact_id>", methods=["GET", "PATCH", "PUT", "DELETE"])
+def api_referral_contact_item(contact_id: str):
+    """Fetch, edit, or delete one private contact with strict owner verification (#1219)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.referral_contacts_service import (
+        delete_referral_contact,
+        get_referral_contact,
+        update_referral_contact,
+    )
+
+    try:
+        if request.method == "GET":
+            contact = get_referral_contact(owner_id, contact_id)
+            return jsonify({"success": True, "contact": contact}), 200
+
+        if request.method == "DELETE":
+            deleted = delete_referral_contact(owner_id, contact_id)
+            if not deleted:
+                return jsonify({"success": False, "error": "Contact not found."}), 404
+            return jsonify({"success": True, "deleted_id": contact_id}), 200
+
+        payload = request.get_json(silent=True) or request.form or {}
+        updated = update_referral_contact(owner_id, contact_id, payload)
+        return jsonify({"success": True, "contact": updated}), 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
 
 
 
