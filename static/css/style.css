@@ -3907,6 +3907,12 @@ footer a:hover {
   animation: fadeIn 0.2s ease-in-out;
 }
 
+canvas[role="img"]:focus-visible {
+  outline: 2px solid var(--primary-blue, #1a73e8);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
 [data-bs-theme="dark"] .chart-table-toggle-btn {
   border-color: #475569;
   color: #e2e8f0;

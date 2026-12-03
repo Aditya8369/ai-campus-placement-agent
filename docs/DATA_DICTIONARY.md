@@ -126,6 +126,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`recently_viewed_jobs`](#recently_viewed_jobs) *(contains personal data)*
 - [`recommendation_dismissals`](#recommendation_dismissals) *(contains personal data)*
 - [`recruiter_contacts`](#recruiter_contacts) *(contains personal data)*
+- [`referral_contacts`](#referral_contacts) *(contains personal data)*
 - [`referral_outreach`](#referral_outreach) *(contains personal data)*
 - [`request_performance_metrics`](#request_performance_metrics)
 - [`resume_upload_fingerprints`](#resume_upload_fingerprints) *(contains personal data)*
@@ -158,6 +159,7 @@ Columns marked **Yes** under `Personal Data` are governed by the following reten
 - [`student_learning_resource_progress`](#student_learning_resource_progress) *(contains personal data)*
 - [`student_learning_resources`](#student_learning_resources) *(contains personal data)*
 - [`student_notification_preferences`](#student_notification_preferences) *(contains personal data)*
+- [`student_outreach_drafts`](#student_outreach_drafts) *(contains personal data)*
 - [`student_profiles`](#student_profiles) *(contains personal data)*
 - [`student_resumes`](#student_resumes) *(contains personal data)*
 - [`student_setup_checklists`](#student_setup_checklists) *(contains personal data)*
@@ -1877,6 +1879,26 @@ Stores `recruiter_contacts` records.
 | `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
+## referral_contacts
+
+Stores `referral_contacts` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `referral_contacts`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `name` | `TEXT` | NO | — |  | **Yes** (Identity) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Display or person name. |
+| `role` | `TEXT` | NO | `''` |  | No | — | `role` field stored on `referral_contacts`. |
+| `company` | `TEXT` | NO | — |  | No | — | `company` field stored on `referral_contacts`. |
+| `source` | `TEXT` | NO | `''` |  | No | — | `source` field stored on `referral_contacts`. |
+| `contact_link` | `TEXT` | NO | `''` |  | No | — | `contact_link` field stored on `referral_contacts`. |
+| `outreach_status` | `TEXT` | NO | `'planned'` |  | No | — | `outreach_status` field stored on `referral_contacts`. |
+| `next_follow_up_date` | `TEXT` | NO | `''` |  | No | — | `next_follow_up_date` field stored on `referral_contacts`. |
+| `application_id` | `TEXT` | YES | — |  | No | — | `application_id` field stored on `referral_contacts`. |
+| `notes` | `TEXT` | NO | `''` |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
+| `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
 ## referral_outreach
 
 Stores `referral_outreach` records.
@@ -2402,6 +2424,25 @@ Stores `student_notification_preferences` records.
 | `email_enabled` | `BOOLEAN` | NO | `1` |  | No | — | `email_enabled` field stored on `student_notification_preferences`. |
 | `in_app_enabled` | `BOOLEAN` | NO | `1` |  | No | — | `in_app_enabled` field stored on `student_notification_preferences`. |
 | `frequency` | `TEXT` | NO | `'realtime'` |  | No | — | `frequency` field stored on `student_notification_preferences`. |
+| `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+## student_outreach_drafts
+
+Stores `student_outreach_drafts` records.
+
+| Column | Type | Nullable | Default | PK | Personal Data | Retention / Deletion | Description |
+|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | YES | — | YES | No | — | Primary key for `student_outreach_drafts`. |
+| `student_id` | `TEXT` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `template_key` | `TEXT` | NO | — |  | No | — | `template_key` field stored on `student_outreach_drafts`. |
+| `target_company` | `TEXT` | NO | — |  | **Yes** (Academic & Career Profile) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
+| `target_role` | `TEXT` | NO | `''` |  | **Yes** (Academic & Career Profile) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
+| `recipient_name` | `TEXT` | NO | `''` |  | No | — | `recipient_name` field stored on `student_outreach_drafts`. |
+| `personal_detail` | `TEXT` | NO | — |  | No | — | `personal_detail` field stored on `student_outreach_drafts`. |
+| `subject` | `TEXT` | NO | `''` |  | No | — | `subject` field stored on `student_outreach_drafts`. |
+| `message_body` | `TEXT` | NO | — |  | No | — | `message_body` field stored on `student_outreach_drafts`. |
+| `max_chars` | `INTEGER` | NO | — |  | No | — | `max_chars` field stored on `student_outreach_drafts`. |
+| `created_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 
 ## student_profiles

@@ -1998,6 +1998,13 @@ def dashboard(analysis_id: str) -> str:
     except Exception as dr_err:
         logger.warning(f"Error checking drive day reminder for dashboard: {dr_err}")
 
+    try:
+        from utils.referral_contacts_service import get_due_contact_followups
+        due_contact_followups = get_due_contact_followups(student_id)
+    except Exception as cf_err:
+        logger.warning(f"Error loading due contact follow-ups for dashboard: {cf_err}")
+        due_contact_followups = []
+
     # Prepare ATS Score Confidence Indicator (#598)
     try:
         from utils.ats_confidence_service import calculate_ats_score_confidence
@@ -2050,6 +2057,14 @@ def dashboard(analysis_id: str) -> str:
             "accessible_summary": "Skill category breakdown unavailable.",
         }
 
+    # Prepare Section Ordering Guidance (#1133)
+    try:
+        from utils.section_order_service import analyze_resume_section_order
+        section_order_guidance = analyze_resume_section_order(raw_resume)
+    except Exception as ord_err:
+        logger.warning(f"Error evaluating resume section order: {ord_err}")
+        section_order_guidance = {"detected": False, "reliable": False, "should_show": False}
+
     return render_template(
         "dashboard.html",
         verified_skill_lookup=verified_skill_lookup,
@@ -2061,6 +2076,7 @@ def dashboard(analysis_id: str) -> str:
         active_study_session=active_study_session,
         active_study_session_json=json.dumps(active_study_session),
         drive_reminder=drive_reminder,
+        due_contact_followups=due_contact_followups,
         analysis=analysis_record,
         analysis_id=analysis_id,
         is_cached=is_cached,
@@ -2105,7 +2121,8 @@ def dashboard(analysis_id: str) -> str:
         resume_evidence=resume_evidence,
         resume_evidence_json=json.dumps(resume_evidence),
         skill_radar=skill_radar,
-        skill_radar_json=json.dumps(skill_radar)
+        skill_radar_json=json.dumps(skill_radar),
+        section_order_guidance=section_order_guidance,
     )
 
     return jsonify({
@@ -4915,6 +4932,7 @@ def api_validate_resume_sections():
     Projects, Experience, Contact) are present, providing soft warnings.
     """
     from utils.resume_section_validator import resume_section_validator
+    from utils.section_order_service import analyze_resume_section_order
 
     payload = request.get_json(silent=True) or request.form
     resume_text = payload.get("resume_text", "")
@@ -4926,10 +4944,37 @@ def api_validate_resume_sections():
         }), 400
 
     validation_result = resume_section_validator.validate_sections(resume_text)
+    section_order = analyze_resume_section_order(
+        resume_text,
+        profile_type=payload.get("profile_type"),
+        years_of_experience=payload.get("years_of_experience"),
+    )
     return jsonify({
         "success": True,
-        "completeness": validation_result
+        "completeness": validation_result,
+        "section_order": section_order,
     }), 200
+
+
+@analysis_bp.route("/api/resume/section-order", methods=["POST"])
+def api_analyze_resume_section_order():
+    """
+    Evaluates detected resume section order against fresher or experienced guidelines (#1133).
+    Non-blocking: returns `should_show: false` when order is already strong or undetectable.
+    """
+    from utils.section_order_service import analyze_resume_section_order
+
+    payload = request.get_json(silent=True) or request.form or {}
+    resume_text = payload.get("resume_text", "")
+    if not resume_text or not str(resume_text).strip():
+        return jsonify({"success": False, "error": "resume_text is required"}), 400
+
+    result = analyze_resume_section_order(
+        str(resume_text),
+        profile_type=payload.get("profile_type"),
+        years_of_experience=payload.get("years_of_experience"),
+    )
+    return jsonify({"success": True, "section_order": result}), 200
 
 
 @analysis_bp.route("/api/resume/check-duplicate", methods=["POST"])
