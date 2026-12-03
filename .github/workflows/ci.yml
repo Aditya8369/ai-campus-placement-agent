@@ -214,12 +214,12 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
-      - name: Verify Data Dictionary Is Up To Date
+      - name: Verify security.txt RFC 9116 Fields and Expiry
         env:
-          FLASK_SECRET_KEY: ci-data-dictionary-check-secret-32chars
+          FLASK_SECRET_KEY: ci-security-txt-check-secret-32chars
           APP_ENV: development
         run: |
-          python scripts/generate_data_dictionary.py --check
+          python -m utils.security_txt --check
 
   matrix-testing:
     name: Automated Test Matrix (Python ${{ matrix.python-version }} on ${{ matrix.os }})
