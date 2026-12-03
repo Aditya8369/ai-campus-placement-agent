@@ -38,6 +38,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.proxy_security import get_client_ip, get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -830,7 +831,7 @@ def api_admin_send_invitations():
     )
 
     admin_id = flask_session.get("user_id") or "admin"
-    client_ip = request.remote_addr
+    client_ip = get_client_ip(request)
 
     candidate_rows = []
     if "file" in request.files:
@@ -851,7 +852,7 @@ def api_admin_send_invitations():
     if not candidate_rows:
         return jsonify({"success": False, "error": "No candidate rows to invite."}), 400
 
-    base_url = request.host_url
+    base_url = get_configured_base_url()
     result = create_and_send_invitations(
         candidate_rows=candidate_rows,
         admin_id=admin_id,
@@ -878,7 +879,7 @@ def api_admin_revoke_invitation(invite_id: str):
         invitation_id=invite_id,
         admin_id=admin_id,
         reason=reason,
-        ip_address=request.remote_addr,
+        ip_address=get_client_ip(request),
     )
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code
@@ -896,8 +897,8 @@ def api_admin_resend_invitation(invite_id: str):
     result = resend_invitation(
         invitation_id=invite_id,
         admin_id=admin_id,
-        base_url=request.host_url,
-        ip_address=request.remote_addr,
+        base_url=get_configured_base_url(),
+        ip_address=get_client_ip(request),
     )
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code
@@ -1197,12 +1198,7 @@ def api_admin_update_feature_flag(flag_key: str):
 
     description = payload.get("description")
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or request.headers.get("X-Real-IP", "").strip()
-        or request.remote_addr
-        or "127.0.0.1"
-    )
+    client_ip = get_client_ip(request)
 
     success, message = feature_flags.set_flag(
         flag_key=flag_key,
@@ -1327,17 +1323,74 @@ def api_admin_get_quota_status():
 # =====================================================================
 
 @admin_bp.route("/admin/announcements", methods=["GET"])
+def _extract_announcement_audience_filters(default_missing_to_empty: bool = False):
+    """
+    Extracts optional graduation-year and branch filters from JSON, form, or query args.
+    When `default_missing_to_empty` is False (e.g. PATCH/PUT update), omitted keys return
+    None so existing filters are preserved, while explicit empty/null clears them to [].
+    """
+    json_payload = request.get_json(silent=True)
+    if isinstance(json_payload, dict):
+        if "target_grad_years" in json_payload:
+            years = json_payload.get("target_grad_years")
+            years_val = [] if years is None else years
+        elif "target_grad_year" in json_payload:
+            years = json_payload.get("target_grad_year")
+            years_val = [] if years is None else years
+        else:
+            years_val = [] if default_missing_to_empty else None
+
+        if "target_branches" in json_payload:
+            branches = json_payload.get("target_branches")
+            branches_val = [] if branches is None else branches
+        elif "target_branch" in json_payload:
+            branches = json_payload.get("target_branch")
+            branches_val = [] if branches is None else branches
+        else:
+            branches_val = [] if default_missing_to_empty else None
+
+        return years_val, branches_val
+
+    source = request.form if request.form else request.args
+    if "target_grad_years" in source:
+        vals = source.getlist("target_grad_years")
+        years_val = vals if len(vals) > 1 else vals[0]
+    elif "target_grad_year" in source:
+        vals = source.getlist("target_grad_year")
+        years_val = vals if len(vals) > 1 else vals[0]
+    else:
+        years_val = [] if default_missing_to_empty else None
+
+    if "target_branches" in source:
+        vals = source.getlist("target_branches")
+        branches_val = vals if len(vals) > 1 else vals[0]
+    elif "target_branch" in source:
+        vals = source.getlist("target_branch")
+        branches_val = vals if len(vals) > 1 else vals[0]
+    else:
+        branches_val = [] if default_missing_to_empty else None
+
+    return years_val, branches_val
+
+
 def admin_announcements_view():
     """
-    Renders administrative portal to create and manage campus urgent announcements (#924).
+    Renders administrative portal to create and manage campus urgent announcements (#924, #1138).
     """
     if not _check_admin_access():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
-    from utils.announcement_service import list_all_announcements, get_announcement_audit_logs
+    from utils.announcement_service import (
+        estimate_announcement_audience,
+        get_announcement_audit_logs,
+        get_available_audience_filters,
+        list_all_announcements,
+    )
 
     announcements = list_all_announcements(include_inactive=True)
     audit_logs = get_announcement_audit_logs(limit=30)
+    audience_options = get_available_audience_filters()
+    audience_preview = estimate_announcement_audience()
 
     return render_template(
         "admin_announcements.html",
@@ -1345,6 +1398,8 @@ def admin_announcements_view():
         audit_logs=audit_logs,
         total_count=len(announcements),
         active_count=sum(1 for a in announcements if a.get("is_active")),
+        audience_options=audience_options,
+        audience_preview=audience_preview,
     )
 
 
@@ -1359,9 +1414,33 @@ def api_admin_list_announcements():
     return jsonify({"success": True, "announcements": announcements}), 200
 
 
+@admin_bp.route("/api/admin/announcements/audience-preview", methods=["GET", "POST"])
+def api_admin_announcement_audience_preview():
+    """Estimates the audience count for candidate graduation-year and branch filters (#1138)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import estimate_announcement_audience
+
+    target_grad_years, target_branches = _extract_announcement_audience_filters(
+        default_missing_to_empty=True
+    )
+    try:
+        preview = estimate_announcement_audience(
+            target_grad_years=target_grad_years,
+            target_branches=target_branches,
+        )
+        return jsonify({"success": True, **preview}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Failed to preview announcement audience")
+        return jsonify({"success": False, "error": "Failed to estimate audience size."}), 500
+
+
 @admin_bp.route("/api/admin/announcements", methods=["POST"])
 def api_admin_create_announcement():
-    """Creates a new scheduled announcement (#924)."""
+    """Creates a new scheduled announcement (#924, #1138)."""
     if not _check_admin_access():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
@@ -1377,9 +1456,12 @@ def api_admin_create_announcement():
     is_active = payload.get("is_active", True)
     if isinstance(is_active, str):
         is_active = is_active.lower() in ("true", "1", "yes", "on")
+    target_grad_years, target_branches = _extract_announcement_audience_filters(
+        default_missing_to_empty=True
+    )
 
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
-    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+    client_ip = get_client_ip(request)
 
     try:
         announcement = create_announcement(
@@ -1391,6 +1473,8 @@ def api_admin_create_announcement():
             link_url=link_url,
             link_label=link_label,
             is_active=is_active,
+            target_grad_years=target_grad_years,
+            target_branches=target_branches,
             ip_address=client_ip,
         )
         return jsonify({"success": True, "announcement": announcement}), 201
@@ -1404,7 +1488,7 @@ def api_admin_create_announcement():
 @admin_bp.route("/api/admin/announcements/<announcement_id>", methods=["PUT", "POST"])
 @admin_bp.route("/api/admin/announcements/<announcement_id>/update", methods=["POST"])
 def api_admin_update_announcement(announcement_id: str):
-    """Updates an existing announcement (#924)."""
+    """Updates an existing announcement (#924, #1138)."""
     if not _check_admin_access():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
@@ -1420,9 +1504,12 @@ def api_admin_update_announcement(announcement_id: str):
     is_active = payload.get("is_active")
     if is_active is not None and isinstance(is_active, str):
         is_active = is_active.lower() in ("true", "1", "yes", "on")
+    target_grad_years, target_branches = _extract_announcement_audience_filters(
+        default_missing_to_empty=False
+    )
 
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
-    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+    client_ip = get_client_ip(request)
 
     try:
         updated = update_announcement(
@@ -1435,6 +1522,8 @@ def api_admin_update_announcement(announcement_id: str):
             link_url=link_url,
             link_label=link_label,
             is_active=is_active,
+            target_grad_years=target_grad_years,
+            target_branches=target_branches,
             ip_address=client_ip,
         )
         if not updated:
@@ -1457,7 +1546,7 @@ def api_admin_delete_announcement(announcement_id: str):
     from utils.announcement_service import delete_announcement
 
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
-    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+    client_ip = get_client_ip(request)
 
     deleted = delete_announcement(
         admin_id=admin_id,
@@ -1747,3 +1836,170 @@ def api_admin_normalize_vocabulary():
         "success",
     )
     return redirect(url_for("admin.admin_vocabulary_moderation_view"))
+
+
+# ==============================================================================
+# Placement Season Rollover & Archival Admin Tools (#1139)
+# ==============================================================================
+
+
+@admin_bp.route("/admin/season-rollover", methods=["GET"])
+def admin_season_rollover_view():
+    """Renders the admin placement season rollover console with audit logs and undo controls (#1139)."""
+    if not _check_admin_access():
+        flash("Unauthorized: Administrator access required.", "error")
+        return redirect(url_for("index"))
+
+    from utils.season_rollover_service import (
+        DEFAULT_UNDO_WINDOW_DAYS,
+        list_rollover_audit_logs,
+        list_season_rollovers,
+    )
+
+    default_cutoff = datetime.now(timezone.utc).date().isoformat()
+    default_year = datetime.now(timezone.utc).year
+    rollovers = list_season_rollovers()
+    audit_logs = list_rollover_audit_logs()
+
+    return render_template(
+        "admin_season_rollover.html",
+        default_cutoff=default_cutoff,
+        default_year=default_year,
+        default_undo_days=DEFAULT_UNDO_WINDOW_DAYS,
+        rollovers=rollovers,
+        audit_logs=audit_logs,
+    )
+
+
+@admin_bp.route("/api/admin/season-rollover/preview", methods=["POST"])
+def api_admin_season_rollover_preview():
+    """Runs a non-destructive dry-run preview showing exact rollover counts (#1139)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.season_rollover_service import SeasonRolloverError, preview_season_rollover
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    try:
+        report = preview_season_rollover(
+            cutoff_date=str(payload.get("cutoff_date") or ""),
+            graduated_batch_year=payload.get("graduated_batch_year"),
+            season_label=payload.get("season_label"),
+        )
+        return jsonify(
+            {
+                "success": True,
+                "dry_run": True,
+                "season_label": report["season_label"],
+                "cutoff_date": report["cutoff_date"],
+                "graduated_batch_year": report["graduated_batch_year"],
+                "counts": report["counts"],
+            }
+        ), 200
+    except SeasonRolloverError as exc:
+        return jsonify({"success": False, "error": exc.message}), exc.status_code
+
+
+@admin_bp.route("/api/admin/season-rollover/export", methods=["GET", "POST"])
+@admin_bp.route("/api/admin/season-rollover/<rollover_id>/export", methods=["GET"])
+def api_admin_season_rollover_export(rollover_id: Optional[str] = None):
+    """Exports matching pre-rollover data or a frozen archived rollover snapshot as JSON or CSV (#1139)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.season_rollover_service import SeasonRolloverError, export_rollover_data
+
+    payload = request.get_json(silent=True) if request.is_json else request.values.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    try:
+        body, mimetype, filename = export_rollover_data(
+            cutoff_date=payload.get("cutoff_date"),
+            graduated_batch_year=payload.get("graduated_batch_year"),
+            season_label=payload.get("season_label"),
+            rollover_id=rollover_id or payload.get("rollover_id"),
+            fmt=str(payload.get("format") or "json"),
+            admin_id=str(admin_id),
+            ip_address=request.remote_addr,
+        )
+        resp = make_response(body)
+        resp.headers["Content-Type"] = mimetype
+        resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return resp
+    except SeasonRolloverError as exc:
+        return jsonify({"success": False, "error": exc.message}), exc.status_code
+
+
+@admin_bp.route("/api/admin/season-rollover/apply", methods=["POST"])
+@admin_bp.route("/admin/season-rollover/apply", methods=["POST"])
+def api_admin_season_rollover_apply():
+    """Executes season rollover archiving, alumni marking, audit logging, and reversible snapshot (#1139)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.season_rollover_service import (
+        DEFAULT_UNDO_WINDOW_DAYS,
+        SeasonRolloverError,
+        apply_season_rollover,
+    )
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    try:
+        result = apply_season_rollover(
+            admin_id=str(admin_id),
+            cutoff_date=str(payload.get("cutoff_date") or ""),
+            graduated_batch_year=payload.get("graduated_batch_year"),
+            season_label=payload.get("season_label"),
+            undo_window_days=int(payload.get("undo_window_days") or DEFAULT_UNDO_WINDOW_DAYS),
+            ip_address=request.remote_addr,
+        )
+        if request.is_json or request.path.startswith("/api/"):
+            return jsonify({"success": True, **result}), 200
+        flash(
+            f"Season rollover '{result['season_label']}' applied "
+            f"({result['counts']['total_archived_records']} records archived, "
+            f"{result['counts']['alumni_users']} accounts marked read-only alumni).",
+            "success",
+        )
+        return redirect(url_for("admin.admin_season_rollover_view"))
+    except SeasonRolloverError as exc:
+        if request.is_json or request.path.startswith("/api/"):
+            return jsonify({"success": False, "error": exc.message}), exc.status_code
+        flash(exc.message, "error")
+        return redirect(url_for("admin.admin_season_rollover_view"))
+
+
+@admin_bp.route("/api/admin/season-rollover/<rollover_id>/undo", methods=["POST"])
+@admin_bp.route("/admin/season-rollover/<rollover_id>/undo", methods=["POST"])
+def api_admin_season_rollover_undo(rollover_id: str):
+    """Reverts an applied season rollover if still inside its undo window (#1139)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.season_rollover_service import SeasonRolloverError, undo_season_rollover
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    try:
+        result = undo_season_rollover(
+            rollover_id=rollover_id,
+            admin_id=str(admin_id),
+            ip_address=request.remote_addr,
+        )
+        if request.is_json or request.path.startswith("/api/"):
+            return jsonify({"success": True, **result}), 200
+        flash(f"Season rollover {rollover_id} has been undone and records restored.", "success")
+        return redirect(url_for("admin.admin_season_rollover_view"))
+    except SeasonRolloverError as exc:
+        if request.is_json or request.path.startswith("/api/"):
+            return jsonify({"success": False, "error": exc.message}), exc.status_code
+        flash(exc.message, "error")
+        return redirect(url_for("admin.admin_season_rollover_view"))

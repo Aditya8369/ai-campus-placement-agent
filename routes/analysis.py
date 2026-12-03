@@ -40,6 +40,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
+from utils.proxy_security import get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -211,6 +212,11 @@ from utils.job_url_extractor import (
     JobURLExtractionError,
     SSRFSecurityError,
 )
+from utils.job_description_limits import (
+    JOB_DESCRIPTION_MAX_CHARS,
+    build_jd_truncation_metadata,
+    resolve_submitted_job_description,
+)
 from utils.pdf_metadata_service import (
     read_pdf_metadata,
     analyze_pdf_metadata_hygiene,
@@ -342,6 +348,7 @@ def index() -> str:
         role_templates=role_templates,
         saved_job_descriptions=get_saved_job_descriptions(student_id) if student_id else [],
         stored_resumes=stored_resumes,
+        jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
         walkthrough_steps=WALKTHROUGH_STEPS_CATALOG,
         walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False))
     )
@@ -378,6 +385,31 @@ def terms_of_service():
         terms_version=get_current_terms_version(),
         contact_email=TERMS_CONTACT_EMAIL,
     )
+
+
+@analysis_bp.route("/.well-known/security.txt", methods=["GET"], endpoint="security_txt")
+def security_txt_endpoint():
+    """
+    Serves the RFC 9116 security.txt metadata file for vulnerability researchers (#1141).
+    """
+    from utils.security_txt import render_security_txt
+
+    content = render_security_txt(app_config=current_app.config)
+    resp = Response(content, status=200, mimetype="text/plain; charset=utf-8")
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+@analysis_bp.route("/security", methods=["GET"], endpoint="security_policy")
+@analysis_bp.route("/vulnerability-disclosure", methods=["GET"], endpoint="security_policy")
+def security_policy():
+    """
+    Renders the public vulnerability disclosure policy page linked from app footers (#1141).
+    """
+    from utils.security_txt import get_disclosure_policy_context
+
+    context = get_disclosure_policy_context(app_config=current_app.config)
+    return render_template("security_policy.html", **context)
 
 
 @analysis_bp.route("/analyze", methods=["POST"])
@@ -466,8 +498,14 @@ def analyze():
                 ):
                     job_description = format_role_template_as_job_description(role_template)
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=request.form.get("jd_was_truncated"),
+            client_original_length=request.form.get("jd_original_length"),
+            client_strategy=request.form.get("jd_truncation_strategy"),
+        )
+        job_description = jd_info["text"]
+        jd_truncation_meta = build_jd_truncation_metadata(jd_info)
 
         # ATS Layout Format Compatibility Check (#474)
         format_compatibility = None
@@ -518,6 +556,8 @@ def analyze():
             review_data = extract_resume_information(extracted_resume_text, filename=resume_filename, file_uuid=file_uuid)
             review_data["target_company"] = selected_company
             review_data["job_description"] = job_description
+            if jd_truncation_meta:
+                review_data["jd_truncation"] = jd_truncation_meta
             save_resume_review_cache(file_uuid, review_data)
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({
@@ -600,7 +640,8 @@ def analyze():
                 analysis_id=file_uuid,
                 student_id=student_id,
                 format_compatibility=format_compatibility,
-                pdf_metadata_hygiene=pdf_metadata_hygiene
+                pdf_metadata_hygiene=pdf_metadata_hygiene,
+                jd_truncation=jd_truncation_meta
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
@@ -611,7 +652,8 @@ def analyze():
                 "analysis_id": file_uuid,
                 "stream_url": f"/api/analysis/stream/{task.task_id}",
                 "status_url": f"/api/analysis/status/{task.task_id}",
-                "cancel_url": f"/api/analysis/cancel/{task.task_id}"
+                "cancel_url": f"/api/analysis/cancel/{task.task_id}",
+                "jd_truncation": jd_truncation_meta
             }), 202
 
         # Synchronous execution fallback (preserves 100% test compatibility)
@@ -643,6 +685,8 @@ def analyze():
                 analysis_payload["format_compatibility"] = format_compatibility
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
+            if jd_truncation_meta:
+                analysis_payload["jd_truncation"] = jd_truncation_meta
 
         save_analysis(
             analysis_id=file_uuid,
@@ -789,8 +833,14 @@ def start_analysis_async():
                 ):
                     job_description = format_role_template_as_job_description(role_template)
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=request.form.get("jd_was_truncated"),
+            client_original_length=request.form.get("jd_original_length"),
+            client_strategy=request.form.get("jd_truncation_strategy"),
+        )
+        job_description = jd_info["text"]
+        jd_truncation_meta = build_jd_truncation_metadata(jd_info)
 
         # ATS Layout Format Compatibility Check (#474)
         format_compatibility = None
@@ -841,6 +891,8 @@ def start_analysis_async():
             review_data = extract_resume_information(extracted_resume_text, filename=resume_filename, file_uuid=file_uuid)
             review_data["target_company"] = selected_company
             review_data["job_description"] = job_description
+            if jd_truncation_meta:
+                review_data["jd_truncation"] = jd_truncation_meta
             save_resume_review_cache(file_uuid, review_data)
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({
@@ -893,7 +945,8 @@ def start_analysis_async():
             analysis_id=file_uuid,
             student_id=student_id,
             format_compatibility=format_compatibility,
-            pdf_metadata_hygiene=pdf_metadata_hygiene
+            pdf_metadata_hygiene=pdf_metadata_hygiene,
+            jd_truncation=jd_truncation_meta
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
@@ -906,7 +959,8 @@ def start_analysis_async():
             "stream_url": f"/api/analysis/stream/{task.task_id}",
             "status_url": f"/api/analysis/status/{task.task_id}",
             "cancel_url": f"/api/analysis/cancel/{task.task_id}",
-            "format_compatibility": format_compatibility
+            "format_compatibility": format_compatibility,
+            "jd_truncation": jd_truncation_meta
         }), 202
 
     except (RequestEntityTooLarge, ValueError) as ve:
@@ -1205,8 +1259,13 @@ def api_batch_compare():
             flash(validation_error, "error")
             return redirect(url_for("index"))
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info_batch = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=(json_data.get("jd_was_truncated") if request.is_json else request.form.get("jd_was_truncated")),
+            client_original_length=(json_data.get("jd_original_length") if request.is_json else request.form.get("jd_original_length")),
+            client_strategy=(json_data.get("jd_truncation_strategy") if request.is_json else request.form.get("jd_truncation_strategy")),
+        )
+        job_description = jd_info_batch["text"]
 
         batch_result = run_batch_company_comparison(
             resume_text=resume_text,
@@ -1997,6 +2056,13 @@ def dashboard(analysis_id: str) -> str:
     except Exception as dr_err:
         logger.warning(f"Error checking drive day reminder for dashboard: {dr_err}")
 
+    try:
+        from utils.referral_contacts_service import get_due_contact_followups
+        due_contact_followups = get_due_contact_followups(student_id)
+    except Exception as cf_err:
+        logger.warning(f"Error loading due contact follow-ups for dashboard: {cf_err}")
+        due_contact_followups = []
+
     # Prepare ATS Score Confidence Indicator (#598)
     try:
         from utils.ats_confidence_service import calculate_ats_score_confidence
@@ -2077,6 +2143,7 @@ def dashboard(analysis_id: str) -> str:
         active_study_session=active_study_session,
         active_study_session_json=json.dumps(active_study_session),
         drive_reminder=drive_reminder,
+        due_contact_followups=due_contact_followups,
         analysis=analysis_record,
         analysis_id=analysis_id,
         is_cached=is_cached,
@@ -2120,6 +2187,7 @@ def dashboard(analysis_id: str) -> str:
         ats_confidence_json=json.dumps(ats_confidence),
         resume_evidence=resume_evidence,
         resume_evidence_json=json.dumps(resume_evidence),
+        jd_truncation=results.get("jd_truncation"),
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
         tailoring_checklist=tailoring_checklist,
@@ -2744,7 +2812,7 @@ def api_export_roadmap_calendar(analysis_id: str):
         analysis_id=analysis_id,
         company_name=company_name,
         target_role=target_role,
-        app_base_url=request.host_url.rstrip("/"),
+        app_base_url=get_configured_base_url(),
     )
 
     clean_comp = re.sub(r"[^a-zA-Z0-9_-]", "_", company_name or "placement")
@@ -2804,7 +2872,7 @@ def api_export_roadmap_calendar_standalone():
         analysis_id=analysis_id,
         company_name=company_name,
         target_role=target_role,
-        app_base_url=request.host_url.rstrip("/"),
+        app_base_url=get_configured_base_url(),
     )
 
     clean_comp = re.sub(r"[^a-zA-Z0-9_-]", "_", company_name or "study")
@@ -5111,6 +5179,7 @@ def api_validate_resume_sections():
     Projects, Experience, Contact) are present, providing soft warnings.
     """
     from utils.resume_section_validator import resume_section_validator
+    from utils.section_order_service import analyze_resume_section_order
 
     payload = request.get_json(silent=True) or request.form
     resume_text = payload.get("resume_text", "")
@@ -5122,10 +5191,37 @@ def api_validate_resume_sections():
         }), 400
 
     validation_result = resume_section_validator.validate_sections(resume_text)
+    section_order = analyze_resume_section_order(
+        resume_text,
+        profile_type=payload.get("profile_type"),
+        years_of_experience=payload.get("years_of_experience"),
+    )
     return jsonify({
         "success": True,
-        "completeness": validation_result
+        "completeness": validation_result,
+        "section_order": section_order,
     }), 200
+
+
+@analysis_bp.route("/api/resume/section-order", methods=["POST"])
+def api_analyze_resume_section_order():
+    """
+    Evaluates detected resume section order against fresher or experienced guidelines (#1133).
+    Non-blocking: returns `should_show: false` when order is already strong or undetectable.
+    """
+    from utils.section_order_service import analyze_resume_section_order
+
+    payload = request.get_json(silent=True) or request.form or {}
+    resume_text = payload.get("resume_text", "")
+    if not resume_text or not str(resume_text).strip():
+        return jsonify({"success": False, "error": "resume_text is required"}), 400
+
+    result = analyze_resume_section_order(
+        str(resume_text),
+        profile_type=payload.get("profile_type"),
+        years_of_experience=payload.get("years_of_experience"),
+    )
+    return jsonify({"success": True, "section_order": result}), 200
 
 
 @analysis_bp.route("/api/resume/check-duplicate", methods=["POST"])

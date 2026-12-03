@@ -1,0 +1,96 @@
+{
+  "version": "1.0",
+  "description": "Known deptry dependency findings baselined at adoption (#1144). New findings fail CI.",
+  "entries": [
+    {
+      "rule": "DEP001",
+      "module": "jsonschema",
+      "path": "utils/changelog_service.py",
+      "reason": "Follow-up: used for JSON schema validation; declare jsonschema in pyproject.toml dependencies."
+    },
+    {
+      "rule": "DEP001",
+      "module": "jsonschema",
+      "path": "utils/vocabulary_service.py",
+      "reason": "Follow-up: used for JSON schema validation; declare jsonschema in pyproject.toml dependencies."
+    },
+    {
+      "rule": "DEP001",
+      "module": "psycopg2",
+      "path": "utils/persistent_db.py",
+      "reason": "Declared in requirements.txt (psycopg2-binary); follow-up to mirror optional/runtime entry in pyproject.toml."
+    },
+    {
+      "rule": "DEP001",
+      "module": "pydantic",
+      "path": "agents/coordinator_schema.py",
+      "reason": "Currently transitive via google-genai; follow-up to declare pydantic explicitly in dependencies."
+    },
+    {
+      "rule": "DEP001",
+      "module": "pypdf",
+      "path": "utils/ci_pipeline_validator.py",
+      "reason": "Follow-up: consolidate PyPDF2/pypdf usage and declare explicitly."
+    },
+    {
+      "rule": "DEP001",
+      "module": "pypdf",
+      "path": "utils/file_validation_service.py",
+      "reason": "Follow-up: consolidate PyPDF2/pypdf usage and declare explicitly."
+    },
+    {
+      "rule": "DEP001",
+      "module": "pypdf",
+      "path": "utils/pdf_metadata_service.py",
+      "reason": "Follow-up: consolidate PyPDF2/pypdf usage and declare explicitly."
+    },
+    {
+      "rule": "DEP001",
+      "module": "requests",
+      "path": "agents/github_agent.py",
+      "reason": "Follow-up: declare requests explicitly in requirements.txt and pyproject.toml."
+    },
+    {
+      "rule": "DEP001",
+      "module": "requests",
+      "path": "utils/job_url_extractor.py",
+      "reason": "Follow-up: declare requests explicitly in requirements.txt and pyproject.toml."
+    },
+    {
+      "rule": "DEP001",
+      "module": "requests",
+      "path": "utils/resume_link_service.py",
+      "reason": "Follow-up: declare requests explicitly in requirements.txt and pyproject.toml."
+    },
+    {
+      "rule": "DEP001",
+      "module": "PIL",
+      "path": "tests/fixtures/resumes/golden/generate.py",
+      "reason": "Test-fixture generator script optional dependency (Pillow)."
+    },
+    {
+      "rule": "DEP001",
+      "module": "PIL",
+      "path": "tests/test_format_compatibility.py",
+      "reason": "Optional Pillow dependency used inside test suite."
+    },
+    {
+      "rule": "DEP001",
+      "module": "PIL",
+      "path": "tests/test_pdf_page_issue_detection.py",
+      "reason": "Optional Pillow dependency used inside test suite."
+    },
+    {
+      "rule": "DEP001",
+      "module": "jinja2",
+      "path": "tests/test_accessible_chart_data_tables.py",
+      "reason": "Transitive Flask template dependency imported directly in test."
+    },
+    {
+      "rule": "DEP001",
+      "module": "playwright",
+      "path": "tests/test_playwright_student_journey.py",
+      "reason": "E2E dependency installed separately in playwright-e2e CI job."
+    }
+  ]
+}

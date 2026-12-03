@@ -8,7 +8,6 @@ expiration tracking, view analytics, and link revocation.
 from __future__ import annotations
 
 import datetime as dt
-import json
 import logging
 import secrets
 import uuid

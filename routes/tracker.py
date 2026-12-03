@@ -782,7 +782,8 @@ def job_applications_tracker():
             resume_analysis_id=resume_snapshot["id"] if resume_snapshot else None,
             resume_filename=resume_snapshot["filename"] if resume_snapshot else None,
             resume_version=resume_snapshot["version"] if resume_snapshot else None,
-            job_description_snapshot=job_description or None
+            job_description_snapshot=job_description or None,
+            deadline_date=deadline_date,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("tracker_added")
@@ -829,6 +830,15 @@ def job_applications_tracker():
     stage_counts = get_application_stage_counts(student_id)
     funnel_analytics = get_application_funnel_analytics(student_id)
 
+    try:
+        from utils.schedule_conflict_service import clamp_gap_minutes, get_student_schedule_conflicts
+        gap_minutes = clamp_gap_minutes(
+            request.args.get("gap_minutes") or flask_session.get("conflict_gap_minutes") or 60
+        )
+        schedule_conflicts = get_student_schedule_conflicts(student_id, min_gap_minutes=gap_minutes)
+    except Exception:
+        schedule_conflicts = {"min_gap_minutes": 60, "conflict_count": 0, "conflicts": []}
+
     if is_api_request:
         return jsonify({
             "success": True,
@@ -838,7 +848,8 @@ def job_applications_tracker():
             "stage_counts": stage_counts,
             "funnel_analytics": funnel_analytics,
             "stages": APPLICATION_STAGES,
-            "applications": applications
+            "applications": applications,
+            "schedule_conflicts": schedule_conflicts,
         }), 200
 
     return render_template(
@@ -855,7 +866,8 @@ def job_applications_tracker():
         job_type_filter=job_type_filter,
         exp_filter=exp_filter,
         sort_by=sort_by,
-        resume_versions=get_student_versions(student_id)
+        resume_versions=get_student_versions(student_id),
+        schedule_conflicts=schedule_conflicts,
     )
 
 
@@ -1223,6 +1235,11 @@ def placement_calendar_view():
         company_name = request.form.get("company_name", "").strip()
         description = request.form.get("description", "").strip()
         priority = request.form.get("priority", "Medium").strip()
+        source_timezone = (request.form.get("timezone") or "UTC").strip()
+        try:
+            duration_minutes = int(request.form.get("duration_minutes") or 60)
+        except (TypeError, ValueError):
+            duration_minutes = 60
 
         if not title or not event_date:
             flash("Event title and scheduled date are required.", "error")
@@ -1239,7 +1256,9 @@ def placement_calendar_view():
             company_name=company_name or None,
             description=description or None,
             priority=priority,
-            completed=False
+            completed=False,
+            duration_minutes=duration_minutes,
+            source_timezone=source_timezone,
         )
         flash("Placement preparation activity added to your calendar!", "success")
         return redirect(url_for("placement_calendar_view", month=event_date[:7]))
@@ -1262,6 +1281,15 @@ def placement_calendar_view():
         base_url="/calendar"
     )
 
+    try:
+        from utils.schedule_conflict_service import clamp_gap_minutes, get_student_schedule_conflicts
+        gap_minutes = clamp_gap_minutes(
+            request.args.get("gap_minutes") or flask_session.get("conflict_gap_minutes") or 60
+        )
+        schedule_conflicts = get_student_schedule_conflicts(student_id, min_gap_minutes=gap_minutes)
+    except Exception:
+        schedule_conflicts = {"min_gap_minutes": 60, "conflict_count": 0, "conflicts": []}
+
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
@@ -1269,8 +1297,21 @@ def placement_calendar_view():
             "count": len(pagination.items),
             "total": len(events),
             "events": pagination.items,
-            "pagination": pagination.to_dict()
+            "pagination": pagination.to_dict(),
+            "schedule_conflicts": schedule_conflicts,
         }), 200
+
+    auth_uid = flask_session.get("user_id") or flask_session.get("student_id")
+    feed_authenticated = bool(auth_uid)
+    feed_status: Dict[str, Any] = {"has_token": False, "is_enabled": False}
+    feed_url: Optional[str] = None
+    webcal_url: Optional[str] = None
+    if auth_uid:
+        from utils.calendar_feed_service import get_calendar_feed_status
+
+        feed_status = get_calendar_feed_status(str(auth_uid), auto_create=True)
+        if feed_status.get("is_enabled") and feed_status.get("feed_token"):
+            feed_url, webcal_url = _build_calendar_feed_urls(feed_status["feed_token"])
 
     return render_template(
         "calendar.html",
@@ -1283,8 +1324,39 @@ def placement_calendar_view():
         interviews_count=interviews_count,
         tasks_count=tasks_count,
         deadlines_count=deadlines_count,
-        today_date=datetime.date.today().isoformat()
+        today_date=datetime.date.today().isoformat(),
+        feed_authenticated=feed_authenticated,
+        feed_status=feed_status,
+        feed_url=feed_url,
+        webcal_url=webcal_url,
     )
+    return jsonify({"success": True, **summary}), 200
+
+
+@tracker_bp.route("/api/schedule/conflicts/acknowledge", methods=["POST"])
+def api_acknowledge_schedule_conflict():
+    """Persist acknowledgement for a schedule conflict pair so it stays hidden (#1221)."""
+    from utils.schedule_conflict_service import acknowledge_schedule_conflict, clamp_gap_minutes, get_student_schedule_conflicts
+
+    student_id = (
+        flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    payload = request.get_json(silent=True) or request.form or {}
+    conflict_key = str(payload.get("conflict_key") or "").strip()
+    if not conflict_key:
+        return jsonify({"success": False, "error": "conflict_key is required."}), 400
+
+    ack_result = acknowledge_schedule_conflict(
+        student_id=str(student_id),
+        conflict_key=conflict_key,
+        event_a_key=str(payload.get("event_a_key") or ""),
+        event_b_key=str(payload.get("event_b_key") or ""),
+    )
+    gap_minutes = clamp_gap_minutes(flask_session.get("conflict_gap_minutes") or 60)
+    remaining = get_student_schedule_conflicts(str(student_id), min_gap_minutes=gap_minutes)
+    return jsonify({**ack_result, "conflict_count": remaining["conflict_count"]}), 200
 
 
 @tracker_bp.route("/calendar/export.ics", methods=["GET"])
@@ -1358,6 +1430,127 @@ def export_calendar_ics():
     response = Response(ics_content, mimetype="text/calendar; charset=utf-8")
     response.headers["Content-Disposition"] = "attachment; filename=preparation_calendar.ics"
     return response
+
+
+def _build_calendar_feed_urls(feed_token: str) -> Tuple[str, str]:
+    """Builds HTTPS/HTTP feed URL and webcal:// subscription URL for the active request host."""
+    base = request.url_root.rstrip("/")
+    feed_url = f"{base}/calendar/feed/{feed_token}.ics"
+    webcal_url = re.sub(r"^https?://", "webcal://", feed_url, flags=re.IGNORECASE)
+    return feed_url, webcal_url
+
+
+def _format_feed_settings_response(status: Dict[str, Any]) -> Dict[str, Any]:
+    feed_url = None
+    webcal_url = None
+    if status.get("is_enabled") and status.get("feed_token"):
+        feed_url, webcal_url = _build_calendar_feed_urls(status["feed_token"])
+    return {
+        "success": True,
+        "has_token": bool(status.get("has_token")),
+        "is_enabled": bool(status.get("is_enabled")),
+        "feed_url": feed_url,
+        "webcal_url": webcal_url,
+        "created_at": status.get("created_at"),
+        "rotated_at": status.get("rotated_at"),
+        "disabled_at": status.get("disabled_at"),
+        "last_accessed_at": status.get("last_accessed_at"),
+    }
+
+
+@tracker_bp.route("/calendar/feed/<token>.ics", methods=["GET"])
+def calendar_subscription_feed(token: str):
+    """
+    Read-only iCalendar subscription feed authenticated by per-user secret token (#1136).
+    Excludes sensitive private notes and returns conditional ETag & sensible cache headers.
+    """
+    from utils.calendar_feed_service import (
+        FEED_CACHE_MAX_AGE_SECONDS,
+        build_user_calendar_feed_ics,
+        resolve_user_for_feed_token,
+    )
+
+    user_id = resolve_user_for_feed_token(token)
+    if not user_id:
+        resp = Response(
+            "Calendar subscription feed not found or disabled.",
+            status=404,
+            mimetype="text/plain; charset=utf-8",
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return resp
+
+    ics_content, etag = build_user_calendar_feed_ics(user_id=user_id)
+    cache_header = f"private, max-age={FEED_CACHE_MAX_AGE_SECONDS}, must-revalidate"
+
+    if_none_match = (request.headers.get("If-None-Match") or "").strip()
+    if if_none_match and (if_none_match == "*" or etag in if_none_match):
+        not_mod = Response("", status=304)
+        not_mod.headers["ETag"] = etag
+        not_mod.headers["Cache-Control"] = cache_header
+        not_mod.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return not_mod
+
+    response = Response(ics_content, status=200, mimetype="text/calendar; charset=utf-8")
+    response.headers["Cache-Control"] = cache_header
+    response.headers["ETag"] = etag
+    response.headers["Content-Disposition"] = 'inline; filename="placement_schedule.ics"'
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@tracker_bp.route("/api/calendar/feed/status", methods=["GET"])
+def api_calendar_feed_status():
+    """Returns current user's personal calendar feed status and URLs (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import get_calendar_feed_status
+
+    status = get_calendar_feed_status(str(user_id), auto_create=False)
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/regenerate", methods=["POST"])
+def api_regenerate_calendar_feed():
+    """Generates a new calendar subscription token and immediately revokes the old URL (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import regenerate_calendar_feed_token
+
+    status = regenerate_calendar_feed_token(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/disable", methods=["POST"])
+def api_disable_calendar_feed():
+    """Disables the current user's personal calendar subscription feed (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import disable_calendar_feed
+
+    status = disable_calendar_feed(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/enable", methods=["POST"])
+def api_enable_calendar_feed():
+    """Re-enables (or provisions) the current user's personal calendar subscription feed (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import enable_calendar_feed
+
+    status = enable_calendar_feed(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
 
 
 @tracker_bp.route("/api/calendar/<event_id>", methods=["PUT", "POST", "DELETE"])
@@ -3373,6 +3566,128 @@ def api_application_reflections_list(app_id: str):
         return resp, 200
     except Exception as exc:
         return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/outreach-messages", methods=["GET"])
+def cold_outreach_messages_view():
+    """Render LinkedIn & email cold outreach generator for alumni and recruiters (#1220)."""
+    from utils.cold_outreach_service import (
+        COLD_OUTREACH_TEMPLATES,
+        inspect_profile_completeness_for_outreach,
+        list_outreach_drafts,
+    )
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    try:
+        profile = get_student_profile(str(student_id))
+    except Exception:
+        profile = {}
+    profile_status = inspect_profile_completeness_for_outreach(profile)
+
+    try:
+        saved_drafts = list_outreach_drafts(str(student_id))
+    except Exception:
+        saved_drafts = []
+
+    return render_template(
+        "outreach_messages.html",
+        templates=COLD_OUTREACH_TEMPLATES,
+        templates_json=json.dumps(COLD_OUTREACH_TEMPLATES),
+        profile_status=profile_status,
+        saved_drafts=saved_drafts,
+        prefill_company=request.args.get("company", "").strip(),
+        prefill_role=request.args.get("role", "").strip(),
+    )
+
+
+@tracker_bp.route("/api/outreach-messages/generate", methods=["POST"])
+def api_generate_cold_outreach_message():
+    """Generate a character-limited, politeness-checked alumni/recruiter outreach message (#1220)."""
+    from utils.cold_outreach_service import generate_cold_outreach_message
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    payload = request.get_json(silent=True) or request.form or {}
+    try:
+        profile = get_student_profile(str(student_id))
+    except Exception:
+        profile = {}
+
+    use_ai = bool(payload.get("use_ai", False))
+    try:
+        result = generate_cold_outreach_message(
+            template_key=str(payload.get("template_key") or "connection_request"),
+            target_company=str(payload.get("target_company") or payload.get("company") or ""),
+            personal_detail=str(payload.get("personal_detail") or ""),
+            target_role=str(payload.get("target_role") or payload.get("role") or ""),
+            recipient_name=str(payload.get("recipient_name") or ""),
+            profile=profile,
+            use_ai=use_ai,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@tracker_bp.route("/api/outreach-messages/drafts", methods=["GET", "POST"])
+def api_outreach_message_drafts():
+    """List or save explicit user outreach drafts — never sends messages (#1220)."""
+    from utils.cold_outreach_service import list_outreach_drafts, save_outreach_draft
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+
+    if request.method == "GET":
+        drafts = list_outreach_drafts(str(student_id))
+        return jsonify({"success": True, "drafts": drafts}), 200
+
+    payload = request.get_json(silent=True) or request.form or {}
+    try:
+        saved = save_outreach_draft(
+            str(student_id),
+            template_key=str(payload.get("template_key") or ""),
+            target_company=str(payload.get("target_company") or ""),
+            personal_detail=str(payload.get("personal_detail") or ""),
+            message_body=str(payload.get("message_body") or ""),
+            subject=str(payload.get("subject") or ""),
+            target_role=str(payload.get("target_role") or ""),
+            recipient_name=str(payload.get("recipient_name") or ""),
+            draft_id=payload.get("draft_id"),
+        )
+        return jsonify({"success": True, "draft": saved}), 201
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@tracker_bp.route("/api/outreach-messages/drafts/<draft_id>", methods=["DELETE"])
+def api_delete_outreach_message_draft(draft_id: str):
+    """Delete an explicit user-saved outreach draft (#1220)."""
+    from utils.cold_outreach_service import delete_outreach_draft
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    deleted = delete_outreach_draft(str(student_id), draft_id)
+    if not deleted:
+        return jsonify({"success": False, "error": "Draft not found."}), 404
+    return jsonify({"success": True, "deleted_id": draft_id}), 200
+
 
 
 
