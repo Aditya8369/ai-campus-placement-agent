@@ -19,6 +19,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
 </head>
 
 <body class="home-page">
@@ -92,6 +93,9 @@
             <li><a class="dropdown-item" href="/coding-practice">
               <i class="fa-solid fa-code me-2 text-primary"></i>Practice DSA
             </a></li>
+            <li><a class="dropdown-item" href="/coding-practice/output-prediction">
+              <i class="fa-solid fa-terminal me-2 text-info"></i>Code Reading &amp; Output Prediction
+            </a></li>
             <li><a class="dropdown-item" href="/notes">
               <i class="fa-solid fa-note-sticky me-2 text-warning"></i>Prep Notes
             </a></li>
@@ -109,6 +113,9 @@
             </a></li>
             <li><a class="dropdown-item" href="/company-checklist">
               <i class="fa-solid fa-list-check me-2 text-success"></i>Company Checklist
+            </a></li>
+            <li><a class="dropdown-item" href="/outreach-messages">
+              <i class="fa-solid fa-paper-plane me-2 text-primary"></i>Alumni &amp; Recruiter Outreach
             </a></li>
           </ul>
         </li>
@@ -250,6 +257,13 @@
         <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn"
           type="button" title="Toggle theme" aria-label="Toggle theme mode">
           <i class="fa-solid fa-desktop"></i>
+        </button>
+
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 rc-open-panel-btn"
+          type="button" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel"
+          aria-controls="readingComfortPanel" title="Reading Comfort: Font size, spacing & OpenDyslexic"
+          aria-label="Open reading comfort settings">
+          <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i><span class="small">Aa</span>
         </button>
 
         <!-- Motion Preference Selector (#task-reduced-motion) -->
@@ -1486,12 +1500,14 @@
   <!-- Footer -->
   <footer class="bg-white border-top py-4 mt-auto">
     <div class="container text-center text-secondary small">
-      <div class="mb-2">
-        {{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}
+      <div class="mb-2 d-flex align-items-center justify-content-center">
+        {% include "_footer_app_icon.html" %}
+        <span>{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</span>
       </div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
+        <a href="{{ url_for('security_policy') }}" class="text-secondary text-decoration-underline me-3">Vulnerability Disclosure</a>
         {% include "_whats_new_footer_link.html" %}
         <a href="{{ url_for('system_status_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-heart-pulse me-1"></i>System Status</a>
         <a href="{{ url_for('api_docs_ui') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-book-open me-1"></i>API Documentation</a>
@@ -1882,6 +1898,7 @@
     }
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
+  {% include "_reading_comfort_panel.html" %}
 </body>
 
 </html>

@@ -29,7 +29,39 @@
     "branches": [
       "All"
     ],
-    "eligibility_source": "Accenture Campus Recruitment & Careers Portal"
+    "eligibility_source": "Accenture Campus Recruitment & Careers Portal",
+    "assessment": {
+      "sections": [
+        {
+          "name": "Cognitive & Technical Assessment",
+          "question_count": 90,
+          "duration_minutes": 90,
+          "negative_marking": false,
+          "sectional_cutoff": true,
+          "notes": "MCQs across reasoning, verbal, numerical, pseudo-code, and networking."
+        },
+        {
+          "name": "Coding Assessment",
+          "question_count": 2,
+          "duration_minutes": 45,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "Requires qualifying Cognitive & Technical stage first."
+        },
+        {
+          "name": "Communication Assessment",
+          "question_count": null,
+          "duration_minutes": 25,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "Question count varies dynamically per candidate audio prompt."
+        }
+      ],
+      "last_verified": "2026-10-18",
+      "source_name": "Accenture Campus Recruitment & Careers Portal",
+      "source_url": "https://www.accenture.com/in-en/careers/life-at-accenture/entry-level",
+      "notes": "Section counts and cutoffs can vary between ASE and AASE campus drives."
+    }
   },
   "Adobe": {
     "overview": "Adobe is an industry-leading multinational computer software company renowned for digital media creation tools (Creative Cloud, Photoshop), document solutions (Acrobat), and enterprise experience cloud platforms.",
@@ -99,7 +131,31 @@
       "IT",
       "STEM"
     ],
-    "eligibility_source": "Amazon Jobs - Student Programs"
+    "eligibility_source": "Amazon Jobs - Student Programs",
+    "assessment": {
+      "sections": [
+        {
+          "name": "Online Coding Challenge",
+          "question_count": 2,
+          "duration_minutes": 70,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "Scored on test cases passed and time/space complexity."
+        },
+        {
+          "name": "Work Style Simulation",
+          "question_count": null,
+          "duration_minutes": 20,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "Behavioral alignment against Amazon Leadership Principles; item count unconfirmed."
+        }
+      ],
+      "last_verified": "2026-10-25",
+      "source_name": "Amazon Jobs - Student Programs",
+      "source_url": "https://amazon.jobs/en/business_categories/student-programs",
+      "notes": "Duration may vary slightly for SDE intern vs FTE campus assessments."
+    }
   },
   "Capgemini": {
     "overview": "Capgemini is a French multinational information technology service and consulting company, specializing in engineering services, digital transformation, and cloud.",
@@ -164,7 +220,39 @@
     "branches": [
       "All"
     ],
-    "eligibility_source": "Cognizant GenC Early Career Portal"
+    "eligibility_source": "Cognizant GenC Early Career Portal",
+    "assessment": {
+      "sections": [
+        {
+          "name": "Communication Assessment",
+          "question_count": null,
+          "duration_minutes": 45,
+          "negative_marking": false,
+          "sectional_cutoff": true,
+          "notes": "Reading, grammar, listening, and spoken fluency modules."
+        },
+        {
+          "name": "Aptitude & Analytical Assessment",
+          "question_count": null,
+          "duration_minutes": 80,
+          "negative_marking": false,
+          "sectional_cutoff": true,
+          "notes": "Quantitative, logical reasoning, and verbal MCQs."
+        },
+        {
+          "name": "Technical / Coding & Automata Fix",
+          "question_count": null,
+          "duration_minutes": 105,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "Track-dependent (GenC / GenC Pro / GenC Next); SQL and programming questions vary by cluster."
+        }
+      ],
+      "last_verified": "2026-10-05",
+      "source_name": "Cognizant GenC Early Career Portal",
+      "source_url": "https://careers.cognizant.com/global/en/student-programs",
+      "notes": "Exact question count depends on candidate cluster assignment."
+    }
   },
   "Deloitte": {
     "overview": "Deloitte is one of the world's leading professional services networks (Big Four), recruiting campus graduates for advisory, enterprise technology transformation, cloud analytics, and cyber risk consulting practices.",
@@ -268,7 +356,23 @@
       "IT",
       "STEM"
     ],
-    "eligibility_source": "Google Students & University Programs"
+    "eligibility_source": "Google Students & University Programs",
+    "assessment": {
+      "sections": [
+        {
+          "name": "Online Coding Assessment",
+          "question_count": 2,
+          "duration_minutes": 90,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "Algorithmic problem solving; test-case pass rate and code efficiency are evaluated."
+        }
+      ],
+      "last_verified": "2026-11-01",
+      "source_name": "Google Students & University Programs",
+      "source_url": "https://careers.google.com/students/",
+      "notes": "Some university roles route qualified applicants directly to phone screen interviews."
+    }
   },
   "HCLTech": {
     "overview": "HCLTech is a global technology company providing digital, engineering, and cloud solutions, recruiting fresh engineering graduates through its First Careers and Graduate Engineer Trainee (GET) programs.",
@@ -333,7 +437,51 @@
     "branches": [
       "All"
     ],
-    "eligibility_source": "Infosys Springboard & Campus Recruitment"
+    "eligibility_source": "Infosys Springboard & Campus Recruitment",
+    "assessment": {
+      "sections": [
+        {
+          "name": "Reasoning Ability",
+          "question_count": 15,
+          "duration_minutes": 25,
+          "negative_marking": false,
+          "sectional_cutoff": true,
+          "notes": "Deductive and data-sufficiency questions."
+        },
+        {
+          "name": "Technical Ability (Quant & Logic)",
+          "question_count": 10,
+          "duration_minutes": 35,
+          "negative_marking": false,
+          "sectional_cutoff": true
+        },
+        {
+          "name": "Verbal Ability",
+          "question_count": 20,
+          "duration_minutes": 20,
+          "negative_marking": false,
+          "sectional_cutoff": true
+        },
+        {
+          "name": "Pseudo-Code",
+          "question_count": 5,
+          "duration_minutes": 10,
+          "negative_marking": false,
+          "sectional_cutoff": null
+        },
+        {
+          "name": "Numerical Puzzle Solving",
+          "question_count": 4,
+          "duration_minutes": 10,
+          "negative_marking": false,
+          "sectional_cutoff": null
+        }
+      ],
+      "last_verified": "2026-10-22",
+      "source_name": "Infosys Springboard & Campus Recruitment",
+      "source_url": "https://www.infosys.com/careers/graduates.html",
+      "notes": "Applies to System Engineer campus drives; Specialist Programmer drives use coding-only rounds."
+    }
   },
   "Microsoft": {
     "overview": "Microsoft is a multinational technology corporation that produces computer software, consumer electronics, personal computers, and cloud services (Azure).",
@@ -401,7 +549,53 @@
     "branches": [
       "All"
     ],
-    "eligibility_source": "TCS NextStep & National Qualifier Test (NQT)"
+    "eligibility_source": "TCS NextStep & National Qualifier Test (NQT)",
+    "assessment": {
+      "sections": [
+        {
+          "name": "Foundation: Numerical Ability",
+          "question_count": 20,
+          "duration_minutes": 25,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "Part A (mandatory Foundation section)."
+        },
+        {
+          "name": "Foundation: Verbal Ability",
+          "question_count": 25,
+          "duration_minutes": 25,
+          "negative_marking": false,
+          "sectional_cutoff": null
+        },
+        {
+          "name": "Foundation: Reasoning Ability",
+          "question_count": 20,
+          "duration_minutes": 25,
+          "negative_marking": false,
+          "sectional_cutoff": null
+        },
+        {
+          "name": "Advanced Quantitative & Reasoning",
+          "question_count": 15,
+          "duration_minutes": 25,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "Evaluated for Digital and Prime shortlist consideration."
+        },
+        {
+          "name": "Advanced Coding",
+          "question_count": 2,
+          "duration_minutes": 90,
+          "negative_marking": false,
+          "sectional_cutoff": null,
+          "notes": "1 basic/medium coding problem (~35 min) and 1 advanced coding problem (~55 min)."
+        }
+      ],
+      "last_verified": "2026-10-14",
+      "source_name": "TCS NextStep & National Qualifier Test (NQT)",
+      "source_url": "https://nextstep.tcs.com/campus/",
+      "notes": "Integrated NQT splits into Foundation (75 min) and Advanced (115 min); per-section cutoff policy varies by Ninja/Digital/Prime band."
+    }
   },
   "Tech Mahindra": {
     "overview": "Tech Mahindra is a major multinational IT services and consulting enterprise, part of the Mahindra Group, specializing in digital transformation, telecommunications software, and enterprise business solutions.",

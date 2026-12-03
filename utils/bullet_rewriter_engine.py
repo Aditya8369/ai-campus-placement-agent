@@ -1,118 +1,32 @@
 import json
-import logging
 import os
 import re
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from config import Config
-from utils.gemini import generate_structured_json
+LATENCY_METRIC_RE = re.compile(
+    r"\b\d+(?:\.\d+)?\s*(?:ms|millisecond|milliseconds|sec|secs|second|seconds|s|rtt|p95|p99|latency)\b",
+    re.IGNORECASE,
+)
 
-logger = logging.getLogger(__name__)
+SCALE_METRIC_RE = re.compile(
+    r"\b\d+(?:,\d{3})*(?:\.\d+)?\+?\s*(?:users|students|requests|req/s|rps|qps|records|rows|mb|gb|tb|concurrent|nodes|events|daily|monthly|k|m)\b",
+    re.IGNORECASE,
+)
 
-DOMAIN_PROFILES: Dict[str, Dict[str, Any]] = {
-    "general_sde": {
-        "label": "Software Engineering (Full-Stack / General)",
-        "action_verbs": ["Engineered", "Architected", "Implemented", "Optimized", "Streamlined", "Refactored"],
-        "metric_prompts": [
-            "[X% latency reduction]",
-            "[N+ active users]",
-            "[X% test coverage increase]",
-            "[N hours/week saved]",
-        ],
-    },
-    "backend_systems": {
-        "label": "Backend & Distributed Systems",
-        "action_verbs": ["Architected", "Scaled", "Optimized", "Automated", "Hardened", "Orchestrated"],
-        "metric_prompts": [
-            "[X% p95 latency reduction]",
-            "[N req/sec throughput]",
-            "[X% database query speedup]",
-            "[99.X% uptime]",
-        ],
-    },
-    "frontend_ui": {
-        "label": "Frontend & Web Performance",
-        "action_verbs": ["Crafted", "Revamped", "Accelerated", "Modularized", "Standardized", "Delivered"],
-        "metric_prompts": [
-            "[X% faster page load]",
-            "[Lighthouse score from X to Y]",
-            "[X% bundle size reduction]",
-            "[N+ reusable components]",
-        ],
-    },
-    "ai_ml": {
-        "label": "AI, Machine Learning & NLP",
-        "action_verbs": ["Trained", "Fine-Tuned", "Evaluated", "Deployed", "Benchmarked", "Reduced"],
-        "metric_prompts": [
-            "[X% F1 / accuracy gain]",
-            "[X% false-positive reduction]",
-            "[Xms inference latency]",
-            "[N+ documents/samples processed]",
-        ],
-    },
-    "data_analytics": {
-        "label": "Data Analytics & Engineering",
-        "action_verbs": ["Synthesized", "Automated", "Modeled", "Consolidated", "Uncovered", "Transformed"],
-        "metric_prompts": [
-            "[N+ records/day processed]",
-            "[X% reporting time saved]",
-            "[X% forecast accuracy improvement]",
-            "[N+ KPI dashboards]",
-        ],
-    },
-}
+ACCURACY_IMPROVEMENT_RE = re.compile(
+    r"(?:\b\d+(?:\.\d+)?\s*%|\b\d+(?:\.\d+)?x\b|\bf1[- ]?score\b|\baccuracy\b|\bprecision\b|\brecall\b|\bcoverage\b|\buptime\b)",
+    re.IGNORECASE,
+)
 
-WEAK_PHRASE_PATTERNS: List[tuple[re.Pattern, str, str]] = [
-    (
-        re.compile(r"^(?:i\s+)?worked\s+on\b", re.IGNORECASE),
-        "Worked on",
-        "Vague opener that hides your specific technical ownership.",
-    ),
-    (
-        re.compile(r"^(?:i\s+)?helped\s+(?:with|in|to)\b", re.IGNORECASE),
-        "Helped with",
-        "Passive phrasing that downplays your direct engineering contribution.",
-    ),
-    (
-        re.compile(r"^(?:i\s+)?was\s+responsible\s+for\b", re.IGNORECASE),
-        "Was responsible for",
-        "Job-description filler; replace with a direct execution verb.",
-    ),
-    (
-        re.compile(r"^(?:i\s+)?assisted\s+(?:with|in)\b", re.IGNORECASE),
-        "Assisted in",
-        "Subordinate phrasing; specify the exact module or workflow you built.",
-    ),
-    (
-        re.compile(r"^(?:i\s+)?participated\s+in\b", re.IGNORECASE),
-        "Participated in",
-        "Describes attendance rather than deliverable output.",
-    ),
-    (
-        re.compile(r"^(?:i\s+)?made\b", re.IGNORECASE),
-        "Made",
-        "Informal verb; replace with Engineered, Built, or Developed.",
-    ),
-    (
-        re.compile(r"^(?:i\s+)?did\b", re.IGNORECASE),
-        "Did",
-        "Generic verb lacking technical specificity.",
-    ),
-    (
-        re.compile(r"\bvarious\b|\bmultiple\b|\bsome\b|\bstuff\b|\bthings\b", re.IGNORECASE),
-        "Vague quantifier (various/multiple/some)",
-        "Replace vague words with concrete scope or a bracketed count prompt.",
-    ),
-]
-
-EXISTING_METRIC_RE = re.compile(
-    r"(\b\d+(?:\.\d+)?\s*%|\b\d+(?:,\d{3})*(?:\.\d+)?\s*(?:x|ms|s|sec|seconds|mins|minutes|hours|hrs|days|users|requests|req/s|qps|rps|records|rows|mb|gb|tb|kb|lakh|lakhs|crore|crores|k|m)\b|\$\s*\d+|\₹\s*\d+)",
+TECH_EXTRACT_RE = re.compile(
+    r"\b(?:Python|Java|C\+\+|TypeScript|JavaScript|Go|Rust|SQL|PostgreSQL|MySQL|SQLite|MongoDB|Redis|React|Next\.js|Angular|Node\.js|Flask|FastAPI|Django|Spring Boot|Docker|Kubernetes|AWS|GCP|Azure|GitHub Actions|Pytest|Kafka|GraphQL|REST|scikit-learn|TensorFlow|PyTorch|Pandas)\b",
     re.IGNORECASE,
 )
 
 
 class BulletRewriterError(Exception):
-    """Raised when bullet rewriter inputs are invalid."""
+    """Raised when resume bullet rewriter inputs fail validation."""
 
     def __init__(self, message: str, status_code: int = 400):
         super().__init__(message)
@@ -120,204 +34,230 @@ class BulletRewriterError(Exception):
         self.status_code = status_code
 
 
-def _extract_numbers(text: str) -> List[str]:
-    return re.findall(r"\b\d+(?:\.\d+)?\b", text or "")
-
-
-def _contains_invented_numbers(original_bullet: str, candidate_rewrite: str) -> bool:
-    """
-    Ensures the AI rewriter NEVER fabricates numbers that were not present in
-    the student's original bullet (bracketed placeholders like [X%] have no digits).
-    """
-    orig_nums = set(_extract_numbers(original_bullet))
-    new_nums = set(_extract_numbers(candidate_rewrite))
-    return not new_nums.issubset(orig_nums)
-
-
-def analyze_bullet_weaknesses(bullet: str) -> Dict[str, Any]:
-    clean = (bullet or "").strip().lstrip("-•* ").strip()
-    flags: List[Dict[str, str]] = []
-
-    for pattern, label, explanation in WEAK_PHRASE_PATTERNS:
-        if pattern.search(clean):
-            flags.append({"phrase": label, "reason": explanation})
-
-    has_metric = bool(EXISTING_METRIC_RE.search(clean))
-    if not has_metric:
-        flags.append(
-            {
-                "phrase": "Missing quantified impact",
-                "reason": "No measurable outcome detected; added a bracketed metric prompt so you can fill in real numbers.",
-            }
+def load_action_verb_bank(bank_path: Optional[str] = None) -> Dict[str, Any]:
+    path = bank_path or os.path.join("data", "resume_action_verbs.json")
+    if not os.path.exists(path):
+        raise BulletRewriterError(
+            f"Resume action-verb bank not found at '{path}'.",
+            status_code=500,
         )
-
-    words = clean.split()
-    if len(words) < 7:
-        flags.append(
-            {
-                "phrase": "Too brief (< 7 words)",
-                "reason": "Expand with the technology used, action taken, and measurable outcome.",
-            }
-        )
-
-    return {
-        "is_weak": len(flags) > 0,
-        "has_existing_metric": has_metric,
-        "flags": flags,
-    }
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
 
 
-def _rewrite_single_bullet_deterministic(
-    bullet: str,
-    domain_key: str,
-    index: int = 0,
+def _extract_core_subject(bullet_text: str, matched_weak_phrase: Optional[str]) -> str:
+    cleaned = bullet_text.lstrip("-•*0123456789.) ").strip().rstrip(".")
+    if matched_weak_phrase:
+        pattern = re.compile(rf"^{re.escape(matched_weak_phrase)}\b", re.IGNORECASE)
+        remainder = pattern.sub("", cleaned).strip()
+        if remainder:
+            return remainder
+    tokens = cleaned.split()
+    if len(tokens) > 1:
+        return " ".join(tokens[1:])
+    return cleaned or "backend service module"
+
+
+def analyze_single_resume_bullet(
+    raw_bullet: str,
+    domain_focus: str = "architecture_systems",
+    bank: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    clean = (bullet or "").strip().lstrip("-•* ").strip()
-    profile = DOMAIN_PROFILES.get(domain_key, DOMAIN_PROFILES["general_sde"])
-    verbs: List[str] = profile["action_verbs"]
-    metric_prompts: List[str] = profile["metric_prompts"]
+    """
+    Deterministically audits a single resume bullet point for:
+      1. Weak/passive opening verbs (e.g., 'worked on', 'helped with', 'responsible for')
+      2. Quantified engineering metrics across Latency, Scale/Throughput, and Accuracy/Efficiency
+      3. Bullet conciseness (10–28 words ideal)
+      4. Generates tailored XYZ-formula rewrite templates (`Accomplished [X] as measured by [Y], by doing [Z]`)
+    """
+    verb_bank = bank or load_action_verb_bank()
+    weak_openers: Dict[str, List[str]] = verb_bank.get("weak_openers", {})
+    categories: Dict[str, Dict[str, Any]] = verb_bank.get("verb_categories", {})
+    xyz_templates: List[Dict[str, str]] = verb_bank.get("xyz_templates", [])
 
-    diagnostics = analyze_bullet_weaknesses(clean)
-    chosen_verb = verbs[index % len(verbs)]
-    chosen_metric = metric_prompts[index % len(metric_prompts)]
+    clean_domain = (domain_focus or "architecture_systems").strip().lower()
+    if clean_domain not in categories:
+        clean_domain = "architecture_systems"
 
-    core_clause = clean
-    replaced_weak_opener = False
-    for pattern, _, _ in WEAK_PHRASE_PATTERNS[:7]:
-        if pattern.search(core_clause):
-            core_clause = pattern.sub("", core_clause).strip(" ,:-")
-            replaced_weak_opener = True
+    cleaned = raw_bullet.lstrip("-•* ").strip()
+    lowered = cleaned.lower()
+    words = [w for w in cleaned.split() if w]
+    word_count = len(words)
+
+    # 1. Check weak openers
+    detected_weak_phrase: Optional[str] = None
+    suggested_verbs: List[str] = list(categories[clean_domain]["verbs"][:4])
+
+    for weak_phrase in sorted(weak_openers.keys(), key=len, reverse=True):
+        if re.match(rf"^{re.escape(weak_phrase)}\b", lowered):
+            detected_weak_phrase = weak_phrase
+            suggested_verbs = weak_openers[weak_phrase]
             break
 
-    if not replaced_weak_opener and core_clause:
-        first_word = core_clause.split()[0].lower()
-        if first_word in {"built", "created", "developed", "used", "wrote", "handled", "managed"}:
-            core_clause = " ".join(core_clause.split()[1:]).strip(" ,:-")
+    has_strong_opener = detected_weak_phrase is None and word_count > 0
 
-    if not core_clause:
-        core_clause = clean
+    # 2. Check quantified metric dimensions (Latency, Scale, Accuracy/Improvement)
+    has_latency_metric = bool(LATENCY_METRIC_RE.search(cleaned))
+    has_scale_metric = bool(SCALE_METRIC_RE.search(cleaned))
+    has_accuracy_metric = bool(ACCURACY_IMPROVEMENT_RE.search(cleaned))
+    any_quantified_metric = has_latency_metric or has_scale_metric or has_accuracy_metric
 
-    # Capitalize cleanly after verb insertion without breaking acronyms
-    if len(core_clause) > 1 and core_clause[0].isupper() and core_clause[1].islower():
-        core_clause = core_clause[0].lower() + core_clause[1:]
-
-    core_clause = core_clause.rstrip(".")
-    if diagnostics["has_existing_metric"]:
-        rewritten = f"{chosen_verb} {core_clause}."
-    else:
-        rewritten = f"{chosen_verb} {core_clause}, achieving {chosen_metric}."
-
-    return {
-        "original": clean,
-        "rewritten": rewritten,
-        "suggested_verbs": verbs,
-        "selected_verb": chosen_verb,
-        "inserted_metric_prompt": "" if diagnostics["has_existing_metric"] else chosen_metric,
-        "diagnostics": diagnostics,
-        "source": "deterministic",
-    }
-
-
-def rewrite_resume_bullets(
-    raw_bullets: Any,
-    domain: str = "general_sde",
-    use_ai: bool = True,
-) -> Dict[str, Any]:
-    """
-    Rewrites one or more resume bullets using a deterministic + AI hybrid pipeline:
-      1. Flags weak/passive phrasing and missing metrics.
-      2. Suggests strong domain-specific action verbs.
-      3. Inserts bracketed metric prompts (e.g. `[X% latency reduction]`) rather than
-         fabricating numbers—and automatically rejects/falls back if an LLM invents digits.
-    """
-    clean_domain = (domain or "general_sde").strip().lower()
-    if clean_domain not in DOMAIN_PROFILES:
-        raise BulletRewriterError(
-            f"Unsupported domain '{domain}'. Valid options: {', '.join(DOMAIN_PROFILES.keys())}."
+    missing_metric_prompts: List[str] = []
+    if not has_latency_metric:
+        missing_metric_prompts.append(
+            "Latency / Speed: Add execution or response time impact (e.g., 'reduced p95 API latency from 320ms to 85ms' or 'cut build time by 45%')."
+        )
+    if not has_scale_metric:
+        missing_metric_prompts.append(
+            "Scale / Volume: Quantify user, traffic, or dataset volume (e.g., 'across 50,000+ records', '1,000+ active users', or '500 req/sec')."
+        )
+    if not has_accuracy_metric:
+        missing_metric_prompts.append(
+            "Accuracy / Reliability: Specify percentage improvement, test coverage, or uptime (e.g., 'improved F1-score by 14%' or '96% unit test coverage')."
         )
 
-    if isinstance(raw_bullets, list):
-        bullets = [str(b).strip().lstrip("-•* ").strip() for b in raw_bullets if str(b).strip()]
-    elif isinstance(raw_bullets, str):
-        bullets = [
-            line.strip().lstrip("-•* ").strip()
-            for line in raw_bullets.splitlines()
-            if line.strip().lstrip("-•* ").strip()
-        ]
-    else:
-        bullets = []
+    # 3. Compute Impact Score (0-100)
+    score = 20
+    if has_strong_opener:
+        score += 25
+    if any_quantified_metric:
+        score += 30
+    if sum((has_latency_metric, has_scale_metric, has_accuracy_metric)) >= 2:
+        score += 10
+    if 10 <= word_count <= 28:
+        score += 15
+    elif 6 <= word_count < 10 or 28 < word_count <= 35:
+        score += 8
 
-    if not bullets:
-        raise BulletRewriterError("Please enter at least one resume bullet point to rewrite.")
+    score = min(100, score)
 
-    if len(bullets) > 12:
-        raise BulletRewriterError("Please submit at most 12 bullet points per batch.")
+    # 4. Synthesize XYZ-Formula Rewrite Templates
+    detected_tech = sorted(
+        {m.group(0) for m in TECH_EXTRACT_RE.finditer(cleaned)},
+        key=lambda s: s.lower(),
+    )
+    tech_phrase = ", ".join(detected_tech[:4]) if detected_tech else "[Primary Tech Stack]"
+    core_subject = _extract_core_subject(cleaned, detected_weak_phrase)
+    lead_verb = suggested_verbs[0] if suggested_verbs else "Engineered"
 
-    profile = DOMAIN_PROFILES[clean_domain]
-    deterministic_results = [
-        _rewrite_single_bullet_deterministic(b, clean_domain, idx)
-        for idx, b in enumerate(bullets)
+    generated_xyz_rewrites: List[Dict[str, str]] = []
+    for tpl in xyz_templates:
+        rendered_xyz = tpl["pattern"].format(
+            verb=lead_verb,
+            core_system=core_subject,
+            tech_stack=tech_phrase,
+        )
+        generated_xyz_rewrites.append(
+            {
+                "id": tpl["id"],
+                "focus": tpl["focus"],
+                "rewritten_bullet": rendered_xyz,
+                "reference_example": tpl["example"],
+            }
+        )
+
+    diagnostics: List[str] = []
+    if detected_weak_phrase:
+        diagnostics.append(
+            f"Weak opener '{detected_weak_phrase}' detected — replace with a high-ownership verb such as {', '.join(suggested_verbs[:3])}."
+        )
+    if not any_quantified_metric:
+        diagnostics.append(
+            "No quantified metric detected — add at least one concrete latency, scale, or accuracy number."
+        )
+    if word_count < 8:
+        diagnostics.append(
+            f"Bullet is brief ({word_count} words) — expand with the tech stack used and measurable outcome."
+        )
+    elif word_count > 30:
+        diagnostics.append(
+            f"Bullet is lengthy ({word_count} words) — tighten to 14–25 words for fast 6-second recruiter scanning."
+        )
+
+    return {
+        "original_bullet": cleaned,
+        "word_count": word_count,
+        "impact_score": score,
+        "has_strong_opener": has_strong_opener,
+        "detected_weak_phrase": detected_weak_phrase,
+        "suggested_verbs": suggested_verbs,
+        "metrics_detected": {
+            "latency": has_latency_metric,
+            "scale": has_scale_metric,
+            "accuracy_or_pct": has_accuracy_metric,
+            "any": any_quantified_metric,
+        },
+        "missing_metric_prompts": missing_metric_prompts,
+        "diagnostics": diagnostics,
+        "detected_technologies": detected_tech,
+        "xyz_rewrites": generated_xyz_rewrites,
+    }
+
+
+def analyze_resume_bullets_batch(
+    raw_bullets_text: str,
+    domain_focus: str = "architecture_systems",
+    bank_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Parses one or more resume bullets (newline-separated) and returns per-bullet
+    weak-verb diagnostics, missing-metric prompts, XYZ-formula templates, and
+    an overall average impact score.
+    """
+    text = (raw_bullets_text or "").strip()
+    if not text:
+        raise BulletRewriterError(
+            "Please paste at least one resume bullet point to analyze and rewrite."
+        )
+
+    lines = [
+        ln.strip()
+        for ln in text.splitlines()
+        if ln.strip() and len(ln.strip().lstrip("-•* ")) >= 3
+    ]
+    if not lines:
+        raise BulletRewriterError("Please enter valid bullet text (at least 3 characters).")
+    if len(lines) > 15:
+        raise BulletRewriterError("Please analyze up to 15 resume bullets per batch.")
+
+    bank = load_action_verb_bank(bank_path)
+    results = [
+        analyze_single_resume_bullet(ln, domain_focus=domain_focus, bank=bank)
+        for ln in lines
     ]
 
-    api_key = (os.getenv("GEMINI_API_KEY") or getattr(Config, "GEMINI_API_KEY", "")).strip()
-    if use_ai and api_key:
-        prompt = f"""
-You are a technical resume editor for campus placements.
-Rewrite each bullet point below for the domain "{profile['label']}".
+    avg_score = round(sum(r["impact_score"] for r in results) / len(results), 1)
+    weak_verb_count = sum(1 for r in results if not r["has_strong_opener"])
+    unquantified_count = sum(1 for r in results if not r["metrics_detected"]["any"])
 
-STRICT INTEGRITY RULES:
-1. Start every bullet with a strong action verb (such as {', '.join(profile['action_verbs'])}).
-2. NEVER invent, guess, or fabricate any numbers, percentages, user counts, or dollar figures not explicitly in the original bullet.
-3. If an original bullet lacks quantified impact, insert a clear bracketed metric placeholder like [X% latency reduction], [N+ users], or [X hours saved] so the student can fill in their real figure.
-
-Input Bullets (JSON array):
-{json.dumps(bullets, ensure_ascii=False)}
-
-Return ONLY valid JSON matching this exact schema:
-{{
-  "rewrites": [
-    {{
-      "original": "exact input bullet",
-      "rewritten": "improved bullet with strong action verb and bracketed metric placeholder if unquantified"
-    }}
-  ]
-}}
-""".strip()
-        try:
-            ai_raw = generate_structured_json(
-                prompt=prompt,
-                model=getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash"),
-            )
-            if isinstance(ai_raw, str):
-                ai_raw = json.loads(ai_raw)
-
-            ai_list = ai_raw.get("rewrites") if isinstance(ai_raw, dict) else None
-            if isinstance(ai_list, list) and len(ai_list) == len(deterministic_results):
-                for idx, ai_item in enumerate(ai_list):
-                    if not isinstance(ai_item, dict):
-                        continue
-                    candidate = str(ai_item.get("rewritten") or "").strip()
-                    orig = deterministic_results[idx]["original"]
-                    if candidate and not _contains_invented_numbers(orig, candidate):
-                        deterministic_results[idx]["rewritten"] = candidate
-                        deterministic_results[idx]["source"] = "ai_verified"
-                    else:
-                        logger.warning(
-                            "Rejected AI rewrite containing unverified digits; kept deterministic bracketed rewrite."
-                        )
-        except Exception as exc:
-            logger.warning(
-                "Gemini bullet rewrite failed (%s); using deterministic rewriter output.",
-                type(exc).__name__,
-            )
-
-    weak_count = sum(1 for item in deterministic_results if item["diagnostics"]["is_weak"])
     return {
-        "domain": clean_domain,
-        "domain_label": profile["label"],
-        "suggested_verbs": profile["action_verbs"],
-        "metric_prompt_examples": profile["metric_prompts"],
-        "total_bullets": len(deterministic_results),
-        "weak_bullets_flagged": weak_count,
-        "results": deterministic_results,
+        "bullet_count": len(results),
+        "average_impact_score": avg_score,
+        "weak_verb_count": weak_verb_count,
+        "unquantified_count": unquantified_count,
+        "domain_focus": domain_focus,
+        "verb_categories": bank.get("verb_categories", {}),
+        "bullets": results,
     }
+
+
+def render_rewritten_bullets_markdown(batch_report: Dict[str, Any]) -> str:
+    lines: List[str] = [
+        "# Polished Resume Bullets (XYZ Impact Formula)",
+        "",
+        f"- **Bullets Analyzed:** {batch_report['bullet_count']}",
+        f"- **Average Impact Score:** {batch_report['average_impact_score']} / 100",
+        f"- **Generated At:** {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
+        "",
+    ]
+
+    for idx, item in enumerate(batch_report["bullets"], start=1):
+        lines.append(f"## Bullet #{idx} (Impact Score: {item['impact_score']}/100)")
+        lines.append(f"- **Original:** `{item['original_bullet']}`")
+        lines.append(f"- **Recommended Action Verbs:** {', '.join(item['suggested_verbs'])}")
+        lines.append("- **XYZ-Formula Rewrite Templates:**")
+        for rw in item["xyz_rewrites"]:
+            lines.append(f"  - **{rw['focus']}:** {rw['rewritten_bullet']}")
+        lines.append("")
+
+    return "\n".join(lines)
