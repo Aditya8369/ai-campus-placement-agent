@@ -18,6 +18,7 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
 
 import config
+from utils.pdf_accessibility import AccessibleDocTemplate
 
 logger = logging.getLogger(__name__)
 
@@ -136,8 +137,12 @@ def generate_optimized_resume_pdf(
     filename = f"optimized_resume_{int(time.time())}.pdf"
     output_path = os.path.join(config.REPORT_FOLDER, filename)
 
-    doc = SimpleDocTemplate(
+    doc = AccessibleDocTemplate(
         output_path,
+        title=f"Optimized Resume - {company_name}",
+        author="AI Campus Placement Agent",
+        subject="ATS-Optimized Placement Resume",
+        lang="en-US",
         pagesize=letter,
         leftMargin=54,
         rightMargin=54,
