@@ -829,6 +829,21 @@ def job_applications_tracker():
     stage_counts = get_application_stage_counts(student_id)
     funnel_analytics = get_application_funnel_analytics(student_id)
 
+    try:
+        from utils.referral_contacts_service import (
+            ALLOWED_OUTREACH_STATUSES,
+            STATUS_LABELS,
+            get_due_contact_followups,
+            list_referral_contacts,
+        )
+        referral_contacts = list_referral_contacts(student_id)
+        due_contact_followups = get_due_contact_followups(student_id)
+    except Exception:
+        referral_contacts = []
+        due_contact_followups = []
+        ALLOWED_OUTREACH_STATUSES = ("planned", "messaged", "replied", "referred")
+        STATUS_LABELS = {"planned": "Planned", "messaged": "Messaged", "replied": "Replied", "referred": "Referred"}
+
     if is_api_request:
         return jsonify({
             "success": True,
@@ -838,7 +853,9 @@ def job_applications_tracker():
             "stage_counts": stage_counts,
             "funnel_analytics": funnel_analytics,
             "stages": APPLICATION_STAGES,
-            "applications": applications
+            "applications": applications,
+            "referral_contacts": referral_contacts,
+            "due_contact_followups": due_contact_followups,
         }), 200
 
     return render_template(
@@ -855,7 +872,10 @@ def job_applications_tracker():
         job_type_filter=job_type_filter,
         exp_filter=exp_filter,
         sort_by=sort_by,
-        resume_versions=get_student_versions(student_id)
+        resume_versions=get_student_versions(student_id),
+        referral_contacts=referral_contacts,
+        due_contact_followups=due_contact_followups,
+        contact_statuses=STATUS_LABELS,
     )
 
 
