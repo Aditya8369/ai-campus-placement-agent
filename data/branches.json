@@ -1,0 +1,173 @@
+{
+  "$schema": "data/schemas/branches.schema.json",
+  "version": "1.0",
+  "description": "Controlled vocabulary for engineering and placement branches with canonical names and common aliases (#1149).",
+  "branches": [
+    {
+      "code": "CSE",
+      "canonical": "Computer Science & Engineering",
+      "aliases": [
+        "CSE",
+        "CS",
+        "C.S.E.",
+        "C.S.",
+        "Computer Science",
+        "Computer Science and Engineering",
+        "Computer Science & Eng",
+        "Comp Sci",
+        "B.Tech CSE",
+        "B.E. CSE",
+        "CSE Core"
+      ]
+    },
+    {
+      "code": "IT",
+      "canonical": "Information Technology",
+      "aliases": [
+        "IT",
+        "I.T.",
+        "Info Tech",
+        "Information Tech",
+        "Information Technology and Engineering",
+        "B.Tech IT",
+        "B.E. IT"
+      ]
+    },
+    {
+      "code": "AI_DS",
+      "canonical": "Artificial Intelligence & Data Science",
+      "aliases": [
+        "AI_DS",
+        "AI & DS",
+        "AIDS",
+        "AI and Data Science",
+        "Artificial Intelligence and Data Science",
+        "AIML",
+        "AI/ML",
+        "AI & ML",
+        "Artificial Intelligence",
+        "Artificial Intelligence and Machine Learning",
+        "CSE AI",
+        "CSE-AIML"
+      ]
+    },
+    {
+      "code": "ECE",
+      "canonical": "Electronics & Communication Engineering",
+      "aliases": [
+        "ECE",
+        "E.C.E.",
+        "EC",
+        "ENTC",
+        "E&TC",
+        "Electronics and Communication",
+        "Electronics & Telecommunication",
+        "Electronics and Telecommunication Engineering",
+        "Electronics Engineering"
+      ]
+    },
+    {
+      "code": "EEE",
+      "canonical": "Electrical & Electronics Engineering",
+      "aliases": [
+        "EEE",
+        "E.E.E.",
+        "EE",
+        "E.E.",
+        "Electrical Engineering",
+        "Electrical and Electronics",
+        "Electrical & Electronics"
+      ]
+    },
+    {
+      "code": "MECH",
+      "canonical": "Mechanical Engineering",
+      "aliases": [
+        "MECH",
+        "ME",
+        "M.E.",
+        "Mechanical",
+        "Mechanical Eng",
+        "B.Tech Mechanical"
+      ]
+    },
+    {
+      "code": "CIVIL",
+      "canonical": "Civil Engineering",
+      "aliases": [
+        "CIVIL",
+        "CE",
+        "C.E.",
+        "Civil",
+        "Civil Eng",
+        "B.Tech Civil"
+      ]
+    },
+    {
+      "code": "DS",
+      "canonical": "Data Science & Analytics",
+      "aliases": [
+        "DS",
+        "Data Science",
+        "Data Analytics",
+        "Business Analytics",
+        "B.Sc Data Science",
+        "M.Sc Data Science"
+      ]
+    },
+    {
+      "code": "CHE",
+      "canonical": "Chemical Engineering",
+      "aliases": [
+        "CHE",
+        "ChE",
+        "Chemical",
+        "Chemical Eng"
+      ]
+    },
+    {
+      "code": "AERO",
+      "canonical": "Aerospace Engineering",
+      "aliases": [
+        "AERO",
+        "AE",
+        "Aerospace",
+        "Aeronautical Engineering"
+      ]
+    },
+    {
+      "code": "BIO",
+      "canonical": "Biotechnology & Bioengineering",
+      "aliases": [
+        "BIO",
+        "BT",
+        "Biotech",
+        "Biotechnology",
+        "Bioengineering",
+        "Biomedical Engineering"
+      ]
+    },
+    {
+      "code": "MCA",
+      "canonical": "Master of Computer Applications",
+      "aliases": [
+        "MCA",
+        "M.C.A.",
+        "Computer Applications",
+        "BCA",
+        "B.C.A."
+      ]
+    },
+    {
+      "code": "MBA",
+      "canonical": "Master of Business Administration",
+      "aliases": [
+        "MBA",
+        "M.B.A.",
+        "BBA",
+        "B.B.A.",
+        "Business Administration"
+      ]
+    }
+  ]
+}

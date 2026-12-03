@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Off-Campus Referral & Cold Outreach CRM — AI Campus Placement Agent</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/outreach-messages" class="btn btn-outline-primary btn-sm">Outreach Templates</a>
+                <a href="/referral-crm" class="btn btn-primary btn-sm">Referral CRM</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Off-Campus Referral & Cold Outreach CRM</h1>
+                <p class="text-muted mb-0">
+                    Track referrer contacts, Job IDs, outreach dates, and automatic <strong>{{ follow_up_days }}-day
+                        follow-up alerts</strong>.
+                </p>
+            </div>
+
+            <!-- JSON Export / Import Controls -->
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/api/referrals/export?download=true" id="btnExportReferralsJson"
+                    class="btn btn-outline-primary btn-sm">
+                    Export JSON
+                </a>
+                <label for="inputImportReferralsJson" class="btn btn-outline-secondary btn-sm mb-0">
+                    Import JSON
+                </label>
+                <input type="file" id="inputImportReferralsJson" accept=".json,application/json" class="d-none">
+            </div>
+        </div>
+
+        <div id="referralAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Summary Counters -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase text-muted fw-bold">Total Contacts</div>
+                            <div class="small text-muted">Active outreach pipeline</div>
+                        </div>
+                        <span id="statTotalReferrals" class="display-6 fw-bold">{{ referrals | length }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card border-warning shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase text-warning-emphasis fw-bold">Follow-Up Due (≥ {{
+                                follow_up_days }}d)</div>
+                            <div class="small text-muted">Sent ≥ {{ follow_up_days }} days ago</div>
+                        </div>
+                        <span id="statFollowUpDue" class="display-6 fw-bold text-warning-emphasis">{{
+                            follow_up_due_count }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card border-success shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase text-success fw-bold">Referred</div>
+                            <div class="small text-muted">Confirmed internal referrals</div>
+                        </div>
+                        <span id="statReferredCount" class="display-6 fw-bold text-success">{{ referred_count }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Referral Outreach Form -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h2 class="h5 mb-0">1. Log Referral Outreach</h2>
+            </div>
+            <div class="card-body">
+                <form id="referralCrmForm" class="row g-3">
+                    <div class="col-md-4">
+                        <label for="refName" class="form-label fw-semibold">Referrer Name <span
+                                class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="refName" name="referrer_name"
+                            placeholder="e.g., Rohan Kulkarni (Alumni)" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="refCompany" class="form-label fw-semibold">Company <span
+                                class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="refCompany" name="company"
+                            placeholder="e.g., Atlassian" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="refRole" class="form-label fw-semibold">Target Role <span
+                                class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="refRole" name="role"
+                            placeholder="e.g., SDE-1 Backend" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="refJobId" class="form-label fw-semibold">Job ID / Req Code</label>
+                        <input type="text" class="form-control" id="refJobId" name="job_id"
+                            placeholder="e.g., JR-49201">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="refOutreachDate" class="form-label fw-semibold">Outreach Date</label>
+                        <input type="date" class="form-control" id="refOutreachDate" name="outreach_date">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="refStatus" class="form-label fw-semibold">Status</label>
+                        <select class="form-select" id="refStatus" name="status">
+                            {% for code, label in statuses.items() %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label for="refNotes" class="form-label fw-semibold">Notes / LinkedIn Thread Link</label>
+                        <input type="text" class="form-control" id="refNotes" name="notes"
+                            placeholder="e.g., Sent tailored resume + GitHub link on LinkedIn">
+                    </div>
+                    <div class="col-12 d-flex justify-content-end">
+                        <button type="submit" id="btnAddReferral" class="btn btn-primary">
+                            Add Referral Contact
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Filterable Referral CRM Table -->
+        <section class="card shadow-sm">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <h2 class="h5 mb-0">2. Outreach Pipeline</h2>
+
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" id="filterFollowUpDueOnly">
+                        <label class="form-check-label small fw-semibold" for="filterFollowUpDueOnly">
+                            5-Day Follow-Up Alerts Only
+                        </label>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="filterReferralStatus"
+                            class="form-label mb-0 small fw-semibold text-nowrap">Status:</label>
+                        <select id="filterReferralStatus" class="form-select form-select-sm">
+                            <option value="all" selected>All Statuses</option>
+                            {% for code, label in statuses.items() %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="searchReferralInput" class="visually-hidden">Search referrer, company, role, or Job
+                            ID</label>
+                        <input type="search" id="searchReferralInput" class="form-control form-control-sm"
+                            placeholder="Search name, company, Job ID...">
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="referralCrmTable">
+                    <thead>
+                        <tr>
+                            <th>Referrer</th>
+                            <th>Company & Role</th>
+                            <th>Job ID</th>
+                            <th>Outreach Date & Alert</th>
+                            <th>Status</th>
+                            <th>Notes</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="referralTableBody">
+                        {% if referrals %}
+                        {% for item in referrals %}
+                        <tr data-id="{{ item.id }}"
+                            class="{% if item.is_follow_up_due %}table-warning{% elif item.status == 'referred' %}table-success{% endif %}">
+                            <td class="fw-semibold">{{ item.referrer_name }}</td>
+                            <td>
+                                <div>{{ item.company }}</div>
+                                <small class="text-muted">{{ item.role }}</small>
+                            </td>
+                            <td class="font-monospace small">{{ item.job_id or '—' }}</td>
+                            <td>
+                                <div>{{ item.outreach_date or 'Not sent' }}</div>
+                                {% if item.is_follow_up_due %}
+                                <span class="badge bg-warning text-dark">{{ item.alert_message }}</span>
+                                {% elif item.alert_message %}
+                                <small class="text-muted">{{ item.alert_message }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <select class="form-select form-select-sm inline-referral-status"
+                                    aria-label="Status for {{ item.referrer_name }} at {{ item.company }}"
+                                    data-id="{{ item.id }}">
+                                    {% for code, label in statuses.items() %}
+                                    <option value="{{ code }}" {% if item.effective_status==code %}selected{% endif %}>
+                                        {{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td class="small text-muted" style="max-width: 220px;">{{ item.notes or '—' }}</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-outline-danger btn-sm btn-delete-referral"
+                                    data-id="{{ item.id }}" aria-label="Delete referral {{ item.referrer_name }}">
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                No referral contacts logged yet. Add your first outreach record above or import a JSON
+                                backup.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/referral_crm.js') }}"></script>
+</body>
+
+</html>

@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "roles": [
+    { "id": "sde", "name": "Software Engineer (SDE)" },
+    { "id": "backend", "name": "Backend Engineer" },
+    { "id": "frontend", "name": "Frontend Engineer" },
+    { "id": "data_science", "name": "Data Scientist / ML" },
+    { "id": "sdet", "name": "QA / SDET" }
+  ],
+  "topics": [
+    {
+      "id": "arrays",
+      "name": "Arrays & Hashing",
+      "description": "Prefix sums, frequency maps, two-sum patterns, and in-place array manipulation.",
+      "priority_roles": ["sde", "backend", "frontend", "data_science", "sdet"],
+      "estimated_problems": 15,
+      "subtopics": ["Hash Maps & Sets", "Prefix Sums", "Sorting & Intervals"]
+    },
+    {
+      "id": "strings",
+      "name": "Strings & Two Pointers",
+      "description": "Palindromes, anagrams, pattern matching, and two-pointer traversals.",
+      "priority_roles": ["sde", "backend", "frontend", "sdet"],
+      "estimated_problems": 12,
+      "subtopics": ["Two Pointers", "Anagrams & Counting", "Substring Matching"]
+    },
+    {
+      "id": "sliding_window",
+      "name": "Sliding Window",
+      "description": "Fixed and variable-size contiguous subarray/substring optimization.",
+      "priority_roles": ["sde", "backend", "frontend"],
+      "estimated_problems": 8,
+      "subtopics": ["Fixed Window", "Variable Window", "Frequency Window"]
+    },
+    {
+      "id": "binary_search",
+      "name": "Binary Search",
+      "description": "Sorted array search, rotated arrays, and binary search on answer space.",
+      "priority_roles": ["sde", "backend", "data_science"],
+      "estimated_problems": 10,
+      "subtopics": ["Lower/Upper Bound", "Rotated Sorted Array", "Search on Answer"]
+    },
+    {
+      "id": "linked_lists",
+      "name": "Linked Lists",
+      "description": "Fast/slow pointers, in-place reversal, merging, and cycle detection.",
+      "priority_roles": ["sde", "backend", "sdet"],
+      "estimated_problems": 8,
+      "subtopics": ["Reversal", "Fast & Slow Pointers", "LRU Cache"]
+    },
+    {
+      "id": "stacks_queues",
+      "name": "Stacks & Queues",
+      "description": "Monotonic stacks, expression evaluation, and deque-based window problems.",
+      "priority_roles": ["sde", "backend", "frontend"],
+      "estimated_problems": 9,
+      "subtopics": ["Valid Parentheses", "Monotonic Stack", "Queue / Deque"]
+    },
+    {
+      "id": "trees",
+      "name": "Trees & Binary Search Trees",
+      "description": "BFS/DFS traversals, LCA, tree diameter, and BST validation.",
+      "priority_roles": ["sde", "backend", "frontend"],
+      "estimated_problems": 14,
+      "subtopics": ["DFS (Pre/In/Post)", "Level Order BFS", "BST Properties", "Lowest Common Ancestor"]
+    },
+    {
+      "id": "heaps",
+      "name": "Heaps & Priority Queues",
+      "description": "Top-K elements, k-way merge, and running median problems.",
+      "priority_roles": ["sde", "backend", "data_science"],
+      "estimated_problems": 8,
+      "subtopics": ["Top-K Pattern", "Merge K Lists", "Two Heaps"]
+    },
+    {
+      "id": "graphs",
+      "name": "Graphs (BFS, DFS & Shortest Paths)",
+      "description": "Connected components, topological sort, union-find, and Dijkstra.",
+      "priority_roles": ["sde", "backend"],
+      "estimated_problems": 14,
+      "subtopics": ["Grid BFS/DFS", "Topological Sort", "Union-Find", "Dijkstra"]
+    },
+    {
+      "id": "recursion_backtracking",
+      "name": "Recursion & Backtracking",
+      "description": "Subsets, permutations, combinations, and constraint search.",
+      "priority_roles": ["sde", "frontend"],
+      "estimated_problems": 10,
+      "subtopics": ["Subsets & Combinations", "Permutations", "Grid Backtracking"]
+    },
+    {
+      "id": "dynamic_programming",
+      "name": "Dynamic Programming",
+      "description": "Memoization, tabulation, knapsack, LIS/LCS, and grid DP.",
+      "priority_roles": ["sde", "data_science"],
+      "estimated_problems": 16,
+      "subtopics": ["1D DP", "2D Grid DP", "0/1 Knapsack", "LCS & LIS"]
+    },
+    {
+      "id": "greedy",
+      "name": "Greedy Algorithms",
+      "description": "Activity selection, interval scheduling, and local optimal choices.",
+      "priority_roles": ["sde", "data_science", "sdet"],
+      "estimated_problems": 8,
+      "subtopics": ["Interval Scheduling", "Jump Game", "Greedy Sorting"]
+    }
+  ]
+}

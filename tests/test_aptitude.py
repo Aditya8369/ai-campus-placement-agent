@@ -31,7 +31,12 @@ from utils.aptitude_service import (
     evaluate_aptitude_submission,
     record_and_evaluate_aptitude_test,
     get_student_aptitude_summary,
+    validate_question_has_single_correct_option,
+    validate_question,
+    validate_all_questions_in_bank,
+    get_available_topics,
     VALID_CATEGORIES,
+    VALID_DIFFICULTIES,
     WEAK_TOPIC_THRESHOLD_PCT
 )
 
@@ -502,3 +507,177 @@ class TestAptitudeEndpoints:
         data = response.get_json()
         assert data["status"] == "success"
         assert "weak_topics" in data
+
+
+# ==============================================================================
+# 6. Tests for Topic Choices, Difficulty Selector & Single Correct Option
+# ==============================================================================
+
+class TestTopicDifficultyAndOptionIntegrity:
+    """Verifies topic choices, difficulty selectors, and single correct option validation."""
+
+    def test_all_questions_in_bank_have_exactly_one_correct_option(self):
+        """Verifies that 100% of questions in the question bank pass the single-correct-option check."""
+        audit_res = validate_all_questions_in_bank(force_reload=True)
+        assert audit_res["valid"] is True, f"Found invalid questions: {audit_res['invalid_questions']}"
+        assert audit_res["invalid_count"] == 0
+        assert audit_res["total_questions"] >= 45
+
+    def test_validate_question_has_single_correct_option_cases(self):
+        """Tests individual validation logic for single correct option rule."""
+        # 1. Valid question passes
+        valid_q = {
+            "id": "test_q_valid",
+            "question": "What is 2 + 2?",
+            "options": ["3", "4", "5", "6"],
+            "answer": "4",
+            "explanation": "2 + 2 equals 4 based on basic arithmetic."
+        }
+        ok, msg = validate_question_has_single_correct_option(valid_q)
+        assert ok is True
+
+        # 2. Duplicate options fail
+        dup_q = {
+            "id": "test_q_dup",
+            "question": "What is 2 + 2?",
+            "options": ["4", "4", "5", "6"],
+            "answer": "4",
+            "explanation": "Duplicate options."
+        }
+        ok, msg = validate_question_has_single_correct_option(dup_q)
+        assert ok is False
+        assert "duplicate" in msg.lower()
+
+        # 3. Answer not in options fails
+        missing_ans_q = {
+            "id": "test_q_miss",
+            "question": "What is 2 + 2?",
+            "options": ["1", "2", "3", "5"],
+            "answer": "4",
+            "explanation": "Answer not provided in options."
+        }
+        ok, msg = validate_question_has_single_correct_option(missing_ans_q)
+        assert ok is False
+        assert "not in options" in msg.lower()
+
+        # 4. Empty explanation fails
+        no_expl_q = {
+            "id": "test_q_no_expl",
+            "question": "What is 2 + 2?",
+            "options": ["3", "4", "5", "6"],
+            "answer": "4",
+            "explanation": ""
+        }
+        ok, msg = validate_question_has_single_correct_option(no_expl_q)
+        assert ok is False
+        assert "explanation" in msg.lower()
+
+    def test_generate_data_structures_questions(self):
+        """Generates Basic Data Structures questions with sanitized options."""
+        test_set = generate_aptitude_test_set(category="data_structures", num_questions=8)
+        assert test_set["category"] == "data_structures"
+        assert test_set["total_questions"] == 8
+        assert len(test_set["questions"]) == 8
+
+        for q in test_set["questions"]:
+            assert q["category"] == "data_structures"
+            assert "answer" not in q
+            assert "explanation" not in q
+            assert len(q["options"]) == 4
+
+    def test_generate_by_difficulty_selector(self):
+        """Generates practice sets filtered by easy, medium, and hard difficulty selectors."""
+        # Easy
+        easy_set = generate_aptitude_test_set(category="data_structures", difficulty="easy", num_questions=4)
+        assert easy_set["difficulty"] == "easy"
+        assert all(q["difficulty"] == "easy" for q in easy_set["questions"])
+
+        # Medium
+        medium_set = generate_aptitude_test_set(category="data_structures", difficulty="medium", num_questions=4)
+        assert medium_set["difficulty"] == "medium"
+        assert all(q["difficulty"] == "medium" for q in medium_set["questions"])
+
+        # Hard
+        hard_set = generate_aptitude_test_set(category="data_structures", difficulty="hard", num_questions=3)
+        assert hard_set["difficulty"] == "hard"
+        assert all(q["difficulty"] == "hard" for q in hard_set["questions"])
+
+    def test_every_generated_question_has_exactly_one_correct_option(self):
+        """Generates mixed and sectional sets and verifies that 100% of questions have exactly one correct option in master bank."""
+        all_q_map = {q["id"]: q for q in load_aptitude_questions()}
+
+        for cat in ["all", "quantitative", "logical_reasoning", "verbal_ability", "data_structures"]:
+            test_set = generate_aptitude_test_set(category=cat, num_questions=6)
+            for q in test_set["questions"]:
+                master = all_q_map[q["id"]]
+                ok, msg = validate_question_has_single_correct_option(master)
+                assert ok is True, f"Question {q['id']} failed validation: {msg}"
+
+    def test_evaluation_reports_score_and_weakest_topics_at_end(self):
+        """Evaluation computes overall score and presents weakest topics with actionable advice."""
+        q_ids = ["dsa_01", "dsa_02", "dsa_03", "dsa_04"]
+        answers = {
+            "dsa_01": "O(1)",      # Arrays: Correct
+            "dsa_02": "O(n)",      # Linked Lists: Incorrect (O(1) is correct)
+            "dsa_03": "3 steps",   # Linked Lists: Incorrect (2 steps is correct)
+            # dsa_04 Stacks: Unattempted
+        }
+
+        res = evaluate_aptitude_submission(
+            question_ids=q_ids,
+            answers=answers,
+            time_taken_seconds=120,
+            time_limit_seconds=600,
+            timed_out=False
+        )
+
+        assert res["total_questions"] == 4
+        assert res["correct_count"] == 1
+        assert res["incorrect_count"] == 2
+        assert res["unattempted_count"] == 1
+        assert res["score_percentage"] == 25.0
+
+        # Weakest topics check
+        assert "weak_topics" in res
+        assert "weakest_topics" in res
+        weak_names = [wt["topic"] for wt in res["weak_topics"]]
+        assert "Linked Lists" in weak_names
+        assert "Stacks and Queues" in weak_names
+
+        # Actionable recommendation present for weak topics
+        ll_topic = next(wt for wt in res["weak_topics"] if wt["topic"] == "Linked Lists")
+        assert ll_topic["accuracy_percentage"] == 0.0
+        assert "Linked Lists" in ll_topic["recommendation"]
+
+    def test_api_topics_and_difficulties_endpoint(self, client):
+        """GET /api/aptitude/topics-and-difficulties returns available categories and difficulties."""
+        response = client.get("/api/aptitude/topics-and-difficulties")
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["status"] == "success"
+        assert "categories" in data
+        assert "data_structures" in data["categories"]
+        assert "difficulties" in data
+        assert "topics_by_category" in data
+        assert "data_structures" in data["topics_by_category"]
+
+    def test_api_start_with_difficulty_selector(self, client):
+        """POST /api/aptitude/start accepts difficulty and topic choices."""
+        response = client.post(
+            "/api/aptitude/start",
+            json={
+                "category": "data_structures",
+                "difficulty": "easy",
+                "num_questions": 5,
+                "time_limit_seconds": 300
+            }
+        )
+        assert response.status_code == 200
+        data = response.get_json()
+        assert data["status"] == "success"
+        test_set = data["data"]
+        assert test_set["category"] == "data_structures"
+        assert test_set["difficulty"] == "easy"
+        assert len(test_set["questions"]) == 5
+        assert all(q["difficulty"] == "easy" for q in test_set["questions"])
+

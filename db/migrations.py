@@ -9,7 +9,7 @@ import logging
 import sqlite3
 from typing import Callable, List, NamedTuple, Optional
 
-from db.connection import get_connection, transaction
+from db.connection import get_table_columns, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +75,7 @@ def _migration_001_core_schema(cursor: sqlite3.Cursor) -> None:
             resume_filename TEXT,
             resume_version INTEGER,
             job_description_snapshot TEXT,
+            tags TEXT DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -241,8 +242,7 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_job_app_contacts_app ON job_application_contacts (application_id, student_id)")
 
     # Ensure deadline_date (#477) and metadata columns are verified in job_applications
-    cursor.execute("PRAGMA table_info(job_applications)")
-    app_cols = {col[1] for col in cursor.fetchall()}
+    app_cols = set(get_table_columns(cursor, "job_applications"))
     for col_name, col_def in [
         ("location", "TEXT DEFAULT 'Remote'"),
         ("job_type", "TEXT DEFAULT 'Full-Time'"),
@@ -252,6 +252,7 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
         ("resume_filename", "TEXT"),
         ("resume_version", "INTEGER"),
         ("job_description_snapshot", "TEXT"),
+        ("tags", "TEXT DEFAULT ''"),
     ]:
         if col_name not in app_cols:
             cursor.execute(f"ALTER TABLE job_applications ADD COLUMN {col_name} {col_def}")
@@ -290,6 +291,7 @@ def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> Non
             department TEXT,
             grad_year INTEGER,
             cgpa REAL,
+            backlogs INTEGER DEFAULT 0,
             target_role TEXT,
             target_company TEXT,
             skills_json TEXT,
@@ -297,6 +299,22 @@ def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> Non
             github_url TEXT,
             has_resume_uploaded INTEGER DEFAULT 0,
             college TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS career_preferences (
+            student_id TEXT PRIMARY KEY,
+            target_roles TEXT,
+            target_companies TEXT,
+            preferred_locations TEXT,
+            preferred_work_modes TEXT,
+            preferred_role_types TEXT,
+            expected_salary_min REAL DEFAULT 0,
+            preferred_industries TEXT,
+            primary_skills TEXT,
+            notes TEXT,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -326,6 +344,8 @@ def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> Non
             last_practiced_at TIMESTAMP,
             practice_answer TEXT DEFAULT '',
             practice_evaluation_json TEXT DEFAULT '{}',
+            last_score REAL,
+            good_score_count INTEGER NOT NULL DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(student_id, question_id)
         )
@@ -345,6 +365,7 @@ def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> Non
             overall_verdict TEXT NOT NULL DEFAULT 'Offer',
             difficulty_level TEXT NOT NULL DEFAULT 'Medium',
             tips_and_preparation TEXT,
+            helpful_count INTEGER NOT NULL DEFAULT 0,
             reported_flag INTEGER NOT NULL DEFAULT 0,
             report_reason TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -353,6 +374,23 @@ def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> Non
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_experiences_company ON interview_experiences (company_name, interview_date DESC)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_experiences_reported_date ON interview_experiences (reported_flag, interview_date DESC, created_at DESC)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_experiences_student ON interview_experiences (student_id, created_at DESC)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_experiences_helpful ON interview_experiences (helpful_count DESC, interview_date DESC)")
+
+    exp_col_names = set(get_table_columns(cursor, "interview_experiences"))
+    if "helpful_count" not in exp_col_names:
+        cursor.execute("ALTER TABLE interview_experiences ADD COLUMN helpful_count INTEGER NOT NULL DEFAULT 0")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS interview_experience_helpful_votes (
+            id TEXT PRIMARY KEY,
+            experience_id TEXT NOT NULL,
+            student_id TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(experience_id, student_id)
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_helpful_votes_exp ON interview_experience_helpful_votes (experience_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_helpful_votes_student ON interview_experience_helpful_votes (student_id)")
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS interview_preparation_notes (
@@ -640,13 +678,353 @@ def _migration_008_reports_and_sharing(cursor: sqlite3.Cursor) -> None:
 
 def _migration_009_student_profile_college(cursor: sqlite3.Cursor) -> None:
     """Add college column to student_profiles table (#654)."""
-    cursor.execute("PRAGMA table_info(student_profiles)")
-    cols = [col[1] for col in cursor.fetchall()]
+    cols = get_table_columns(cursor, "student_profiles")
     if "college" not in cols:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN college TEXT")
 
 
+def _migration_016_faculty_interventions(cursor: sqlite3.Cursor) -> None:
+    """Create faculty_interventions table and indexes for coordinator intervention queue (#786)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS faculty_interventions (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            student_name TEXT,
+            student_email TEXT,
+            department TEXT NOT NULL DEFAULT 'Computer Science',
+            graduation_year INTEGER NOT NULL DEFAULT 2026,
+            category TEXT NOT NULL,
+            urgency_level TEXT NOT NULL DEFAULT 'medium',
+            explanation TEXT NOT NULL,
+            explanation_detail TEXT,
+            suggested_action TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            snoozed_until TEXT,
+            action_notes TEXT,
+            resolved_by TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_fac_int_status ON faculty_interventions(status, urgency_level)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_fac_int_student ON faculty_interventions(student_id, category)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_fac_int_category ON faculty_interventions(category)")
+
+
+def _migration_010_api_retry_records(cursor: sqlite3.Cursor) -> None:
+    """Create api_retry_records table for failed operation request replay (#445, #553)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS api_retry_records (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL DEFAULT 'default_student',
+            operation_type TEXT NOT NULL,
+            endpoint TEXT NOT NULL,
+            http_method TEXT NOT NULL DEFAULT 'POST',
+            payload_json TEXT NOT NULL,
+            idempotency_key TEXT UNIQUE NOT NULL,
+            status TEXT NOT NULL DEFAULT 'failed',
+            error_message TEXT,
+            retry_count INTEGER NOT NULL DEFAULT 0,
+            max_retries INTEGER NOT NULL DEFAULT 3,
+            last_response_json TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            expires_at TIMESTAMP NOT NULL
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_api_retry_records_user ON api_retry_records (user_id, status)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_api_retry_records_expires ON api_retry_records (expires_at)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_api_retry_records_idempotency ON api_retry_records (idempotency_key)")
+
+
+def _migration_011_deprecated_api_metrics(cursor: sqlite3.Cursor) -> None:
+    """Create deprecated_api_metrics table to track deprecated field and route invocations (#445, #553)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS deprecated_api_metrics (
+            id TEXT PRIMARY KEY,
+            item_type TEXT NOT NULL,
+            item_name TEXT NOT NULL,
+            replacement TEXT,
+            endpoint TEXT NOT NULL,
+            http_method TEXT NOT NULL DEFAULT 'GET',
+            user_id TEXT DEFAULT 'anonymous',
+            client_ip TEXT,
+            user_agent TEXT,
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_deprecated_metrics_item ON deprecated_api_metrics (item_type, item_name)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_deprecated_metrics_ts ON deprecated_api_metrics (timestamp DESC)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_deprecated_metrics_endpoint ON deprecated_api_metrics (endpoint)")
+
+
+def _migration_012_student_profile_backlogs(cursor: sqlite3.Cursor) -> None:
+    """Add the backlogs field to existing student profiles (#844)."""
+    existing_cols = set(get_table_columns(cursor, "student_profiles"))
+    if "backlogs" not in existing_cols:
+        cursor.execute(
+            "ALTER TABLE student_profiles ADD COLUMN backlogs INTEGER DEFAULT 0"
+        )
+
+
+def _migration_014_saved_questions_score_tracking(cursor: sqlite3.Cursor) -> None:
+    """Adds last_score and good_score_count columns to bookmarked_interview_questions (#846)."""
+    existing_cols = set(get_table_columns(cursor, "bookmarked_interview_questions"))
+    if "last_score" not in existing_cols:
+        cursor.execute("ALTER TABLE bookmarked_interview_questions ADD COLUMN last_score REAL")
+    if "good_score_count" not in existing_cols:
+        cursor.execute("ALTER TABLE bookmarked_interview_questions ADD COLUMN good_score_count INTEGER NOT NULL DEFAULT 0")
+
+
+def _migration_015_account_lockouts(cursor: sqlite3.Cursor) -> None:
+    """Create failed_login_attempts and account_lockouts tables (#851)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS failed_login_attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            identifier TEXT NOT NULL,
+            ip_address TEXT NOT NULL,
+            attempted_at REAL NOT NULL
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_failed_login_ident_time ON failed_login_attempts (identifier, attempted_at)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_failed_login_ip_time ON failed_login_attempts (ip_address, attempted_at)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS account_lockouts (
+            identifier TEXT PRIMARY KEY,
+            locked_until REAL NOT NULL,
+            created_at REAL NOT NULL,
+            notified_at REAL
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_account_lockouts_until ON account_lockouts (locked_until)")
+
+
 # Documented, sequential migration registry
+def _migration_013_feature_flags(cursor: sqlite3.Cursor) -> None:
+    """Create feature_flags and feature_flag_audit_logs tables for gradual rollouts (#854)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS feature_flags (
+            key TEXT PRIMARY KEY,
+            description TEXT,
+            is_enabled INTEGER NOT NULL DEFAULT 0,
+            rollout_percentage INTEGER NOT NULL DEFAULT 100,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS feature_flag_audit_logs (
+            id TEXT PRIMARY KEY,
+            flag_key TEXT NOT NULL,
+            admin_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            previous_state TEXT,
+            new_state TEXT,
+            details TEXT,
+            ip_address TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_ff_audit_flag ON feature_flag_audit_logs(flag_key)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_ff_audit_created ON feature_flag_audit_logs(created_at DESC)")
+
+
+def _migration_017_learning_resource_progress(cursor: sqlite3.Cursor) -> None:
+    """Create student_learning_resource_progress table for skill & roadmap resources (#885)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS student_learning_resource_progress (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            resource_id TEXT NOT NULL,
+            skill_name TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'not_started',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id, resource_id)
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_slrp_user_id ON student_learning_resource_progress(user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_slrp_resource_id ON student_learning_resource_progress(resource_id)")
+
+
+def _migration_018_peer_accountability_groups(cursor: sqlite3.Cursor) -> None:
+    """Create peer accountability groups, memberships, shared goals, and progress tables."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS peer_accountability_groups (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            description TEXT,
+            creator_student_id TEXT NOT NULL,
+            invite_code TEXT UNIQUE NOT NULL,
+            is_private INTEGER DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_groups_invite ON peer_accountability_groups (invite_code)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_groups_creator ON peer_accountability_groups (creator_student_id)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS peer_group_members (
+            id TEXT PRIMARY KEY,
+            group_id TEXT NOT NULL,
+            student_id TEXT NOT NULL,
+            display_name TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'member',
+            share_progress INTEGER DEFAULT 1,
+            joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(group_id, student_id),
+            FOREIGN KEY (group_id) REFERENCES peer_accountability_groups(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_members_student ON peer_group_members (student_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_members_group ON peer_group_members (group_id)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS peer_group_goals (
+            id TEXT PRIMARY KEY,
+            group_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'general',
+            target_count INTEGER DEFAULT 1,
+            target_date TEXT,
+            description TEXT,
+            created_by_student_id TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (group_id) REFERENCES peer_accountability_groups(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_goals_group ON peer_group_goals (group_id)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS peer_group_member_progress (
+            id TEXT PRIMARY KEY,
+            goal_id TEXT NOT NULL,
+            student_id TEXT NOT NULL,
+            completed_count INTEGER DEFAULT 0,
+            is_completed INTEGER DEFAULT 0,
+            completed_at TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(goal_id, student_id),
+            FOREIGN KEY (goal_id) REFERENCES peer_group_goals(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_progress_goal_student ON peer_group_member_progress (goal_id, student_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_peer_progress_student ON peer_group_member_progress (student_id)")
+
+
+def _migration_019_announcements(cursor: sqlite3.Cursor) -> None:
+    """Create announcements, user dismissals, and audit log tables (#924)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcements (
+            id TEXT PRIMARY KEY,
+            text TEXT NOT NULL,
+            severity TEXT NOT NULL DEFAULT 'info',
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            link_url TEXT,
+            link_label TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_by TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcements_window ON announcements (is_active, start_time, end_time)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements (created_at DESC)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_dismissals (
+            id TEXT PRIMARY KEY,
+            announcement_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            dismissed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(announcement_id, user_id),
+            FOREIGN KEY (announcement_id) REFERENCES announcements(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_dismissals_user ON announcement_dismissals (user_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_dismissals_announcement ON announcement_dismissals (announcement_id)")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_audit_logs (
+            id TEXT PRIMARY KEY,
+            announcement_id TEXT NOT NULL,
+            admin_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            details TEXT,
+            ip_address TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_ann ON announcement_audit_logs (announcement_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_admin ON announcement_audit_logs (admin_id)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_announcement_audit_created ON announcement_audit_logs (created_at DESC)")
+
+
+def _migration_020_terms_of_service_acceptance(cursor: sqlite3.Cursor) -> None:
+    """Add Terms of Service acceptance tracking columns to users and audit log table (#992)."""
+    cursor.execute("PRAGMA table_info(users)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    if "terms_version_accepted" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN terms_version_accepted TEXT")
+    if "terms_accepted_at" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN terms_accepted_at TIMESTAMP")
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS terms_acceptances (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            terms_version TEXT NOT NULL,
+            accepted_at TIMESTAMP NOT NULL,
+            source TEXT NOT NULL DEFAULT 'registration'
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_terms_acceptances_user_version "
+        "ON terms_acceptances (user_id, terms_version, accepted_at DESC)"
+    )
+
+
+def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
+    """Add grade_value, grade_scale, and cgpa_multiplier columns to student_profiles (#1148)."""
+    cursor.execute("PRAGMA table_info(student_profiles)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    if "grade_value" not in existing_cols:
+        cursor.execute("ALTER TABLE student_profiles ADD COLUMN grade_value REAL")
+    if "grade_scale" not in existing_cols:
+        cursor.execute("ALTER TABLE student_profiles ADD COLUMN grade_scale TEXT DEFAULT 'cgpa_10'")
+    if "cgpa_multiplier" not in existing_cols:
+        cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
+
+
+def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
+    """Create private mock_assessment_attempts table for company-pattern OAs (#1217)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS mock_assessment_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            pattern_id TEXT NOT NULL,
+            company_name TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_progress',
+            allow_pause INTEGER NOT NULL DEFAULT 0,
+            allow_back_navigation INTEGER NOT NULL DEFAULT 0,
+            total_questions INTEGER NOT NULL DEFAULT 0,
+            total_correct INTEGER NOT NULL DEFAULT 0,
+            overall_score_pct REAL NOT NULL DEFAULT 0.0,
+            total_time_used_seconds INTEGER NOT NULL DEFAULT 0,
+            section_summary_json TEXT NOT NULL DEFAULT '[]',
+            results_json TEXT NOT NULL DEFAULT '{}',
+            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            submitted_at TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_mock_assess_student "
+        "ON mock_assessment_attempts(student_id, submitted_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -657,6 +1035,19 @@ MIGRATIONS: List[Migration] = [
     Migration("007_monitoring_and_practice", "Create analysis cache, aptitude, gd attempts, gemini logs, telemetry", _migration_007_monitoring_and_practice),
     Migration("008_reports_and_sharing", "Create shared reports and view logs for mentor reviews", _migration_008_reports_and_sharing),
     Migration("009_student_profile_college", "Add college column to student_profiles for campus tracking", _migration_009_student_profile_college),
+    Migration("010_api_retry_records", "Create api_retry_records table for failed operation request replay", _migration_010_api_retry_records),
+    Migration("011_deprecated_api_metrics", "Create deprecated_api_metrics table for API field and route deprecation tracking", _migration_011_deprecated_api_metrics),
+    Migration("012_student_profile_backlogs", "Add backlogs column to student_profiles for eligibility checks", _migration_012_student_profile_backlogs),
+    Migration("013_feature_flags", "Create feature_flags and audit logs for gradual rollout", _migration_013_feature_flags),
+    Migration("014_saved_questions_score_tracking", "Add score tracking to bookmarked interview questions", _migration_014_saved_questions_score_tracking),
+    Migration("015_account_lockouts", "Create account lockout tracking tables", _migration_015_account_lockouts),
+    Migration("016_faculty_interventions", "Create faculty intervention tables", _migration_016_faculty_interventions),
+    Migration("017_learning_resource_progress", "Create learning resource progress table", _migration_017_learning_resource_progress),
+    Migration("018_peer_accountability_groups", "Create peer accountability groups, members, goals, and progress tracking tables", _migration_018_peer_accountability_groups),
+    Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
+    Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
+    Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
+    Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
 ]
 
 

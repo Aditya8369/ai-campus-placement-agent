@@ -5,8 +5,12 @@
  * character counting, and circular score progress dials (#132, #133, #470, #539).
  */
 
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, getCsrfToken } from "./utils.js";
+import { JD_MAX_CHARS, analyzeJdLength, trimJdHead, trimJdHeadAndTail } from "./jd_limit.js";
+import { createAnalysisRun } from "./analysis_lifecycle.js";
+import { createTabLock } from "./analysis_tab_lock.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
+import { isReducedMotion } from "./motion.js";
 
 /**
  * Real-time character counter and limit monitor for resume text and job description inputs (#132).
@@ -19,8 +23,20 @@ export function initCharacterCounters() {
 
   const jdInput = document.getElementById("jdInput");
   const jdCurrent = document.getElementById("jdCurrentChars");
+  const jdMaxEl = document.getElementById("jdMaxChars");
   const jdLimitWarning = document.getElementById("jdCharLimitWarning");
-  const jdMax = 5000;
+  const jdIgnoredCountEl = document.getElementById("jdIgnoredCharsCount");
+  const jdConfirmIgnoredEl = document.getElementById("jdConfirmIgnoredCount");
+  const jdConfirmCheck = document.getElementById("jdTruncationConfirmCheck");
+  const jdPreTrimNotice = document.getElementById("jdPreTrimNotice");
+  const jdWasTruncatedInput = document.getElementById("jdWasTruncatedInput");
+  const jdOriginalLengthInput = document.getElementById("jdOriginalLengthInput");
+  const jdStrategyInput = document.getElementById("jdTruncationStrategyInput");
+  const btnTrimJdHead = document.getElementById("btnTrimJdHead");
+  const btnTrimJdHeadTail = document.getElementById("btnTrimJdHeadTail");
+  const parsedMax = jdMaxEl ? Number(String(jdMaxEl.textContent || "").replace(/,/g, "")) : NaN;
+  const jdMax = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : JD_MAX_CHARS;
+  let isProgrammaticTrim = false;
 
   function updateResumeCounter() {
     if (!resumeInput || !resumeCurrent) return;
@@ -43,21 +59,54 @@ export function initCharacterCounters() {
 
   function updateJdCounter() {
     if (!jdInput || !jdCurrent) return;
-    const len = jdInput.value.length;
-    jdCurrent.textContent = len.toLocaleString();
+    const status = analyzeJdLength(jdInput.value, jdMax);
+    jdCurrent.textContent = status.length.toLocaleString();
 
-    if (len >= jdMax) {
+    if (!isProgrammaticTrim && !status.isOverLimit) {
+      if (jdWasTruncatedInput) jdWasTruncatedInput.value = "false";
+      if (jdOriginalLengthInput) jdOriginalLengthInput.value = "";
+      if (jdStrategyInput) jdStrategyInput.value = "head";
+      if (jdPreTrimNotice) jdPreTrimNotice.classList.add("d-none");
+    }
+
+    if (status.isOverLimit) {
       jdCurrent.classList.add("text-danger", "fw-bold");
       jdCurrent.classList.remove("text-warning");
+      if (jdIgnoredCountEl) jdIgnoredCountEl.textContent = status.ignoredChars.toLocaleString();
+      if (jdConfirmIgnoredEl) jdConfirmIgnoredEl.textContent = status.ignoredChars.toLocaleString();
       if (jdLimitWarning) jdLimitWarning.classList.remove("d-none");
-    } else if (len >= jdMax * 0.9) {
-      jdCurrent.classList.add("text-warning", "fw-bold");
-      jdCurrent.classList.remove("text-danger");
-      if (jdLimitWarning) jdLimitWarning.classList.remove("d-none");
+      if (jdPreTrimNotice) jdPreTrimNotice.classList.add("d-none");
+      if (jdWasTruncatedInput) jdWasTruncatedInput.value = "true";
+      if (jdOriginalLengthInput) jdOriginalLengthInput.value = String(status.length);
+      if (jdStrategyInput) jdStrategyInput.value = "head";
     } else {
       jdCurrent.classList.remove("text-danger", "text-warning", "fw-bold");
       if (jdLimitWarning) jdLimitWarning.classList.add("d-none");
+      if (jdConfirmCheck) jdConfirmCheck.checked = false;
     }
+  }
+
+  function applyJdTrim(mode) {
+    if (!jdInput) return;
+    const trimmed = mode === "head_tail" ? trimJdHeadAndTail(jdInput.value, jdMax) : trimJdHead(jdInput.value, jdMax);
+    if (!trimmed.wasTruncated) return;
+    isProgrammaticTrim = true;
+    jdInput.value = trimmed.text;
+    if (jdWasTruncatedInput) jdWasTruncatedInput.value = "true";
+    if (jdOriginalLengthInput) jdOriginalLengthInput.value = String(trimmed.originalLength);
+    if (jdStrategyInput) jdStrategyInput.value = trimmed.strategy;
+    if (jdConfirmCheck) jdConfirmCheck.checked = true;
+    updateJdCounter();
+    if (jdPreTrimNotice) jdPreTrimNotice.classList.remove("d-none");
+    isProgrammaticTrim = false;
+    jdInput.focus();
+  }
+
+  if (btnTrimJdHead) {
+    btnTrimJdHead.addEventListener("click", () => applyJdTrim("head"));
+  }
+  if (btnTrimJdHeadTail) {
+    btnTrimJdHeadTail.addEventListener("click", () => applyJdTrim("head_tail"));
   }
 
   if (resumeInput) {
@@ -90,6 +139,7 @@ export function initCharacterCounters() {
  */
 export function initCircularProgress() {
   const circles = document.querySelectorAll(".circular-fill-ring");
+  const reduced = isReducedMotion();
   circles.forEach((circle) => {
     const score = circle.getAttribute("data-score");
     if (score) {
@@ -97,10 +147,16 @@ export function initCircularProgress() {
       const circumference = 2 * Math.PI * radius;
       const offset = circumference - (score / 100) * circumference;
 
-      setTimeout(() => {
+      if (reduced) {
+        circle.style.transition = "none";
         circle.style.strokeDasharray = `${circumference} ${circumference}`;
         circle.style.strokeDashoffset = offset;
-      }, 300);
+      } else {
+        setTimeout(() => {
+          circle.style.strokeDasharray = `${circumference} ${circumference}`;
+          circle.style.strokeDashoffset = offset;
+        }, 300);
+      }
     }
   });
 }
@@ -219,7 +275,7 @@ export function initFormUpload() {
     }
 
     if (uploadPromptText) {
-      uploadPromptText.innerHTML = `Ready for analysis: <b>${fileName}</b>`;
+      uploadPromptText.innerHTML = `Ready for analysis: <b>${escapeHtml(fileName)}</b>`;
     }
 
     if (uploadSubText) {
@@ -227,7 +283,7 @@ export function initFormUpload() {
     }
 
     if (fileFeedbackBadge && fileFeedbackBadgeText) {
-      fileFeedbackBadgeText.innerHTML = `<i class="fa-solid ${iconClass} me-1"></i> ${fileName} (${formatFileSize(file.size)})`;
+      fileFeedbackBadgeText.innerHTML = `<i class="fa-solid ${iconClass} me-1"></i> ${escapeHtml(fileName)} (${formatFileSize(file.size)})`;
       fileFeedbackBadge.classList.remove("d-none");
     }
 
@@ -374,9 +430,56 @@ export function initFormUpload() {
   const btnSubmitAnalysis = document.getElementById("btnSubmitAnalysis");
   const submitBtnSpan = document.getElementById("submitBtnSpan");
   const submitBtnIcon = document.getElementById("submitBtnIcon");
+  const btnCancelAnalysis = document.getElementById("btnCancelAnalysis");
+  const streamedSectionsContainer = document.getElementById("streamedSectionsContainer");
+  const streamedSectionsCounter = document.getElementById("streamedSectionsCounter");
+  const streamedSectionsCards = document.getElementById("streamedSectionsCards");
+  const btnViewPartialDashboard = document.getElementById("btnViewPartialDashboard");
+
+  let currentTaskId = null;
+  let currentAnalysisId = null;
+  let cancelUrl = null;
+  const receivedSections = new Map();
 
   let isAnalysisRunning = false;
   let isSubmitting = false;
+  let activeRun = null;
+  let eventSource = null;
+  let pollInterval = null;
+  let redirectTimer = null;
+  let interruptedOnLeave = false;
+
+  // Warn before a second tab spends AI quota on a parallel analysis (#932).
+  const tabWarning = document.getElementById("analysisTabWarning");
+  const btnTabCancelOther = document.getElementById("btnTabCancelOther");
+  const tabLock = createTabLock({
+    scope: uploadForm.dataset.lockScope,
+    onChange: ({ blocked, cancellable }) => {
+      tabWarning?.classList.toggle("d-none", !blocked);
+      btnTabCancelOther?.classList.toggle("d-none", !cancellable);
+    },
+    onCancelRequest: () => btnCancelAnalysis?.click(),
+  });
+  btnTabCancelOther?.addEventListener("click", () => tabLock.cancelOthers());
+  document.getElementById("btnTabContinue")?.addEventListener("click", () => tabLock.continueAnyway());
+
+  function blockedByOtherTab() {
+    if (!tabLock.isBlocked()) return false;
+    tabWarning?.classList.remove("d-none");
+    tabWarning?.scrollIntoView({ block: "center" });
+    tabWarning?.focus({ preventScroll: true });
+    return true;
+  }
+
+  function stopAnalysisWatching() {
+    tabLock.release();
+    if (pollInterval !== null) clearInterval(pollInterval);
+    pollInterval = null;
+    if (eventSource) eventSource.close();
+    eventSource = null;
+    if (redirectTimer !== null) clearTimeout(redirectTimer);
+    redirectTimer = null;
+  }
 
   function setActionButtonsProcessing(processing) {
     isSubmitting = processing;
@@ -395,12 +498,18 @@ export function initFormUpload() {
   }
 
   function enableSubmitButton() {
+    activeRun?.finish();
+    stopAnalysisWatching();
     isAnalysisRunning = false;
     setActionButtonsProcessing(false);
     if (btnSubmitAnalysis) {
       btnSubmitAnalysis.disabled = false;
       btnSubmitAnalysis.classList.remove("disabled");
       btnSubmitAnalysis.removeAttribute("aria-disabled");
+    }
+    if (btnCancelAnalysis) {
+      btnCancelAnalysis.disabled = true;
+      btnCancelAnalysis.classList.add("d-none");
     }
     if (submitBtnSpan) submitBtnSpan.textContent = "Analyze Readiness";
     if (submitBtnIcon) submitBtnIcon.className = "fa-solid fa-wand-magic-sparkles me-2";
@@ -435,6 +544,16 @@ export function initFormUpload() {
   }
 
   function handleRetryAction() {
+    if (btnRetryAnalysis) {
+      btnRetryAnalysis.disabled = true;
+      btnRetryAnalysis.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Replaying...';
+    }
+    const retryBadge = document.getElementById("retryRecordStatusBadge");
+    if (retryBadge) {
+      retryBadge.textContent = "Replaying...";
+      retryBadge.className = "badge bg-info text-white rounded-pill px-2 py-1 small";
+    }
+
     if (progressOverlay) progressOverlay.classList.add("d-none");
     if (progressSpinner) progressSpinner.classList.remove("d-none");
     if (progressErrorAlert) progressErrorAlert.classList.add("d-none");
@@ -451,6 +570,135 @@ export function initFormUpload() {
     btnRetryProgress.addEventListener("click", handleRetryAction);
   }
 
+  // Handle Cancel Button Action (#465, #764)
+  if (btnCancelAnalysis) {
+    btnCancelAnalysis.addEventListener("click", () => {
+      if (!currentTaskId || !activeRun || activeRun.stopped) return;
+      const cancellingRun = activeRun;
+      btnCancelAnalysis.disabled = true;
+      btnCancelAnalysis.classList.add("disabled");
+      btnCancelAnalysis.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Cancelling...';
+
+      const targetCancelUrl = cancelUrl || `/api/analysis/cancel/${currentTaskId}`;
+      fetch(targetCancelUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_id: currentTaskId }),
+      })
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error("Cancellation was not accepted.");
+          return data;
+        })
+        .then((data) => {
+          if (cancellingRun?.stopped || activeRun !== cancellingRun) return;
+          if (progressTitle) progressTitle.textContent = "Analysis Cancelled";
+          if (progressSubtitle) {
+            progressSubtitle.textContent =
+              receivedSections.size > 0
+                ? `Cancelled by user. ${receivedSections.size} generated section(s) have been kept below.`
+                : "Analysis was cancelled. You can adjust your inputs and try again.";
+          }
+          if (progressSpinner) progressSpinner.classList.add("d-none");
+          if (progressErrorIcon) progressErrorIcon.classList.remove("d-none");
+          if (btnViewPartialDashboard && currentAnalysisId && receivedSections.size > 0) {
+            btnViewPartialDashboard.href = `/dashboard/${currentAnalysisId}`;
+            btnViewPartialDashboard.classList.remove("d-none");
+          }
+          enableSubmitButton();
+        })
+        .catch((err) => {
+          if (cancellingRun?.stopped || activeRun !== cancellingRun) return;
+          console.warn("Cancel request failed:", err);
+          btnCancelAnalysis.disabled = false;
+          btnCancelAnalysis.classList.remove("disabled");
+          btnCancelAnalysis.textContent = "Cancel Analysis";
+          if (progressSubtitle) progressSubtitle.textContent = "Cancellation failed. Please try again.";
+        });
+    });
+  }
+
+  // Render streamed section card incrementally as each completes (#764)
+  function renderStreamedSection(secName, secData) {
+    if (!secName || receivedSections.has(secName)) return;
+    receivedSections.set(secName, secData);
+
+    if (streamedSectionsContainer) {
+      streamedSectionsContainer.classList.remove("d-none");
+    }
+    if (streamedSectionsCounter) {
+      streamedSectionsCounter.textContent = `${receivedSections.size} ready`;
+    }
+
+    if (!streamedSectionsCards) return;
+
+    const card = document.createElement("div");
+    card.className = "card border-0 shadow-sm p-3 bg-light rounded-3 text-start mb-2";
+    card.id = `streamedCard_${secName}`;
+
+    let title = secName.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    let badgeHtml = '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small"><i class="fa-solid fa-check me-1"></i> Ready</span>';
+    let contentHtml = "";
+
+    if (secName === "resume_analysis") {
+      title = "Resume Analysis & ATS";
+      const score = secData.ats_score || (secData.ats_breakdown && secData.ats_breakdown.total_score) || 75;
+      const strengthsCount = Array.isArray(secData.strengths) ? secData.strengths.length : 0;
+      const summary = secData.summary || secData.overall_feedback || "Analysis completed.";
+      contentHtml = `
+        <div class="d-flex align-items-center justify-content-between mb-1">
+          <span class="small fw-semibold text-dark">ATS Score: <strong>${score}/100</strong></span>
+          <span class="small text-muted">${strengthsCount} strengths identified</span>
+        </div>
+        <p class="small text-secondary mb-0 text-truncate" title="${summary}">${summary}</p>
+      `;
+    } else if (secName === "job_match") {
+      title = "Job Description Match";
+      const matchPct = secData.match_percentage || 0;
+      const matchedCount = Array.isArray(secData.matched_skills) ? secData.matched_skills.length : 0;
+      const missingCount = Array.isArray(secData.missing_skills) ? secData.missing_skills.length : 0;
+      contentHtml = `
+        <div class="d-flex align-items-center justify-content-between mb-1">
+          <span class="small fw-semibold text-dark">Role Match: <strong>${matchPct}%</strong></span>
+          <span class="small text-muted">${matchedCount} matched, ${missingCount} gaps</span>
+        </div>
+      `;
+    } else if (secName === "skill_gap") {
+      title = "Skill Gap Assessment";
+      const gapsCount = Array.isArray(secData) ? secData.length : 0;
+      contentHtml = `
+        <span class="small fw-semibold text-dark">${gapsCount} prioritized skill gaps identified with resources</span>
+      `;
+    } else if (secName === "learning_roadmap") {
+      title = "6-Week Preparation Roadmap";
+      const weeksCount = Array.isArray(secData) ? secData.length : 6;
+      contentHtml = `
+        <span class="small fw-semibold text-dark">${weeksCount}-week structured preparation roadmap with coding tasks</span>
+      `;
+    } else if (secName === "interview_questions") {
+      title = "Company Interview Questions";
+      const hrCount = secData.hr ? secData.hr.length : 0;
+      const techCount = secData.technical ? secData.technical.length : 0;
+      const behCount = secData.behavioral ? secData.behavioral.length : 0;
+      contentHtml = `
+        <span class="small fw-semibold text-dark">${hrCount + techCount + behCount} customized interview questions (Technical, HR, Behavioral) generated</span>
+      `;
+    } else {
+      contentHtml = `<p class="small text-secondary mb-0">${typeof secData === "string" ? secData : "Section generated."}</p>`;
+    }
+
+    card.innerHTML = `
+      <div class="d-flex align-items-center justify-content-between mb-1">
+        <strong class="small text-primary"><i class="fa-solid fa-file-lines me-1"></i> ${title}</strong>
+        ${badgeHtml}
+      </div>
+      ${contentHtml}
+    `;
+
+    streamedSectionsCards.appendChild(card);
+    streamedSectionsCards.scrollTop = streamedSectionsCards.scrollHeight;
+  }
+
   const stepOrder = ["step1", "step2", "step3", "step4", "step5", "step6"];
   const stepNamesMap = {
     "step1": "Reading resume",
@@ -462,6 +710,17 @@ export function initFormUpload() {
   };
 
   function resetProgressPanel() {
+    if (streamedSectionsCards) streamedSectionsCards.innerHTML = "";
+    if (streamedSectionsContainer) streamedSectionsContainer.classList.add("d-none");
+    if (streamedSectionsCounter) streamedSectionsCounter.textContent = "0 ready";
+    if (btnViewPartialDashboard) btnViewPartialDashboard.classList.add("d-none");
+    if (btnCancelAnalysis) {
+      btnCancelAnalysis.disabled = false;
+      btnCancelAnalysis.classList.remove("disabled", "d-none");
+      btnCancelAnalysis.innerHTML = '<i class="fa-solid fa-ban me-1"></i> Cancel Analysis';
+    }
+    receivedSections.clear();
+
     if (progressOverlay) progressOverlay.removeAttribute("data-state");
     if (progressSpinner) progressSpinner.classList.remove("d-none");
     if (progressSuccessIcon) progressSuccessIcon.classList.add("d-none");
@@ -490,16 +749,20 @@ export function initFormUpload() {
     });
   }
 
-  function startPolling(statusUrl, onMilestone, onError) {
-    if (!statusUrl) return;
+  function startPolling(statusUrl, onMilestone, onError, run = activeRun) {
+    if (!statusUrl || !run || run.stopped) return;
+    if (pollInterval !== null) clearInterval(pollInterval);
     let pollCount = 0;
     const maxPolls = 120;
-    const pollInterval = setInterval(async () => {
+    pollInterval = setInterval(async () => {
+      if (run.stopped) return;
       pollCount++;
       try {
-        const res = await fetch(statusUrl);
+        const res = await fetch(statusUrl, { signal: run.signal });
+        if (run.stopped) return;
         if (!res.ok) throw new Error("Status check failed");
         const statusData = await res.json();
+        if (run.stopped) return;
 
         if (statusData.milestones && statusData.milestones.length > 0) {
           const latest = statusData.milestones[statusData.milestones.length - 1];
@@ -526,6 +789,7 @@ export function initFormUpload() {
           onError("Analysis pipeline timed out. Please try again.");
         }
       } catch (err) {
+        if (run.stopped || err.name === "AbortError") return;
         if (pollCount >= maxPolls) {
           clearInterval(pollInterval);
           onError("Failed to poll analysis status: " + err.message);
@@ -770,11 +1034,40 @@ export function initFormUpload() {
   });
 
   // Periodic autosave every 4 seconds when user is actively editing
-  const draftPeriodicInterval = setInterval(saveFormDraft, 4000);
+  let draftPeriodicInterval = setInterval(saveFormDraft, 4000);
 
   // Before unload listener to save last-second edits
-  window.addEventListener("beforeunload", () => {
+  window.addEventListener("beforeunload", (event) => {
     saveFormDraft();
+    // Ask before an accidental refresh drops a running analysis and invites a second one.
+    if (activeRun && !activeRun.stopped) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+
+  window.addEventListener("pagehide", () => {
+    saveFormDraft();
+    interruptedOnLeave = Boolean(activeRun && !activeRun.stopped);
+    activeRun?.leave();
+    stopAnalysisWatching();
+    clearInterval(draftPeriodicInterval);
+    clearTimeout(draftAutosaveDebounce);
+    clearTimeout(draftIndicatorTimeout);
+  });
+
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    const interrupted = interruptedOnLeave;
+    interruptedOnLeave = false;
+    activeRun = null;
+    enableSubmitButton();
+    if (interrupted && progressTitle) progressTitle.textContent = "Analysis interrupted";
+    if (interrupted && progressSubtitle) {
+      progressSubtitle.textContent = "Start again to continue, or review partial results below.";
+    }
+    clearInterval(draftPeriodicInterval);
+    draftPeriodicInterval = setInterval(saveFormDraft, 4000);
   });
 
   // Discard draft button handler
@@ -936,7 +1229,7 @@ export function initFormUpload() {
           formResetAlertMessage.textContent = "Form cleared successfully. All inputs have been reset.";
         }
         formResetAlert.classList.remove("d-none");
-        formResetAlert.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        formResetAlert.scrollIntoView({ behavior: isReducedMotion() ? "auto" : "smooth", block: "nearest" });
 
         clearTimeout(window._formResetAlertTimeout);
         window._formResetAlertTimeout = setTimeout(() => {
@@ -977,28 +1270,128 @@ export function initFormUpload() {
     });
   }
 
-  uploadForm.addEventListener("submit", (e) => {
-    e.preventDefault();
+  const reviewDialog = document.getElementById("analysisReviewDialog");
+  const reviewStatus = document.getElementById("analysisReviewStatus");
+  const reviewConfirm = document.getElementById("btnConfirmAnalysisReview");
+  const reviewValues = Object.fromEntries(Array.from(
+    reviewDialog.querySelectorAll("[data-review-value]"),
+    (element) => [element.dataset.reviewValue, element],
+  ));
+  const displayedCharacterCount = (text) => Array.from(text).length.toLocaleString();
+  let previewRequest;
 
-    if (isSubmitting) return;
-    if (isAnalysisRunning) return false;
+  reviewDialog.addEventListener("close", () => {
+    if (!reviewDialog.open) previewRequest?.abort();
+  });
+  document.getElementById("btnCancelAnalysisReview").addEventListener("click", () => reviewDialog.close());
+  reviewDialog.querySelectorAll("[data-review-edit]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const key = button.dataset.reviewEdit;
+      const targets = {
+        resume: document.querySelector("#resumeTab [aria-selected='true']"),
+        companies: document.getElementById(batchModeSwitch?.checked ? "batchModeSwitch" : "companySelect"),
+        job: document.getElementById("jdInput"),
+        profile: document.getElementById("studentIdInput"),
+        correction: document.getElementById("reviewStepSwitch"),
+      };
+      reviewDialog.close();
+      if (key === "job") document.getElementById("btnModeJd")?.click();
+      targets[key]?.focus();
+    });
+  });
 
-    const textInput = document.getElementById("resumeTextInput");
-    const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
-    const hasText = textInput && textInput.value.trim().length > 0;
+  uploadForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (isSubmitting || isAnalysisRunning || reviewDialog.open || !uploadForm.reportValidity()) return;
+    if (blockedByOtherTab()) return;
 
-    if (!hasFile && !hasText) {
-      alert("Please upload a PDF or DOCX resume, or paste your resume text first.");
+    const file = fileInput?.files[0];
+    const text = document.getElementById("resumeTextInput").value.trim();
+    const stored = uploadForm.querySelector("[name='stored_resume_id']:checked");
+    if (!file && !text && !stored) {
+      alert("Please upload a PDF or DOCX resume, paste resume text, or choose a stored resume.");
+      return;
+    }
+    const company = document.getElementById("companySelect");
+    const companies = batchModeSwitch?.checked
+      ? Array.from(uploadForm.querySelectorAll(".company-pill-check:checked"), (input) => input.value)
+      : [company.selectedOptions[0]?.textContent.trim() || "General Placement Preparation"];
+    if (companies.length === 0) {
+      alert("Please select at least one company to compare.");
+      batchModeSwitch.focus();
+      return;
+    }
+    const jdVal = document.getElementById("jdInput")?.value || "";
+    const jdStatus = analyzeJdLength(jdVal, JD_MAX_CHARS);
+    const jdConfirmCheckEl = document.getElementById("jdTruncationConfirmCheck");
+    const jdLimitWarnEl = document.getElementById("jdCharLimitWarning");
+    const jdWasTruncInputEl = document.getElementById("jdWasTruncatedInput");
+    if (jdStatus.isOverLimit && jdConfirmCheckEl && !jdConfirmCheckEl.checked) {
+      if (jdLimitWarnEl) {
+        jdLimitWarnEl.classList.remove("d-none");
+        jdLimitWarnEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      alert(`Your job description exceeds the ${jdStatus.limit.toLocaleString()}-character limit by ${jdStatus.ignoredChars.toLocaleString()} characters. Please trim it or confirm truncation to proceed.`);
+      jdConfirmCheckEl.focus();
       return;
     }
 
-    const consentCheck = document.getElementById("privacyConsentCheck");
-    if (consentCheck && !consentCheck.checked) {
-      alert("Please agree to the privacy notice and consent to data processing before analyzing your resume.");
-      consentCheck.focus();
-      return;
-    }
+    reviewValues.companies.textContent = companies.join(", ");
+    reviewValues.job.textContent = jdVal.trim()
+      ? (jdStatus.isOverLimit || jdWasTruncInputEl?.value === "true"
+        ? `Provided (truncated to ${jdStatus.limit.toLocaleString()} chars)`
+        : "Provided")
+      : "Not provided (optional)";
+    reviewValues.profile.textContent = document.getElementById("studentIdInput").value.trim() ? "Provided" : "Not provided (optional)";
+    reviewValues.correction.textContent = document.getElementById("reviewStepSwitch").checked ? "On" : "Off";
+    const uploaded = !stored && !text && file;
+    const fileName = uploaded ? file.name.split(/[\\/]/).pop() : "";
+    reviewValues.resume.textContent = stored ? `${stored.dataset.resumeLabel} · ${stored.dataset.resumeWords} words`
+      : text ? `Pasted resume · ${displayedCharacterCount(text)} characters`
+      : `${fileName} · ${formatFileSize(file.size)} · Checking extracted size…`;
+    reviewConfirm.disabled = Boolean(uploaded);
+    reviewStatus.hidden = true;
+    reviewDialog.showModal();
+    document.getElementById("analysisReviewTitle").focus({ preventScroll: true });
+    if (!uploaded) return;
 
+    previewRequest?.abort();
+    const request = new AbortController();
+    previewRequest = request;
+    const formData = new FormData();
+    formData.set("resume", file);
+    formData.set("privacy_consent", "true");
+    try {
+      const response = await fetch("/api/resume/review-metadata", {
+        method: "POST",
+        headers: { "X-CSRFToken": getCsrfToken() },
+        body: formData,
+        signal: request.signal,
+      });
+      const data = await response.json();
+      if (!response.ok || !Number.isInteger(data.characters)) {
+        throw new Error(data.error || "Could not check the extracted size.");
+      }
+      if (request.signal.aborted || previewRequest !== request) return;
+      reviewValues.resume.textContent = `${fileName} · ${formatFileSize(file.size)} · ${data.characters.toLocaleString()} extracted characters`;
+      reviewConfirm.disabled = false;
+    } catch (error) {
+      if (request.signal.aborted || previewRequest !== request) return;
+      reviewValues.resume.textContent = `${fileName} · ${formatFileSize(file.size)}`;
+      reviewStatus.textContent = `${error.message} Edit the resume or close this review to try again.`;
+      reviewStatus.hidden = false;
+    }
+  });
+
+  reviewConfirm.addEventListener("click", () => {
+    if (!reviewDialog.open || reviewConfirm.disabled || isSubmitting) return;
+    reviewDialog.close();
+    if (uploadForm.reportValidity()) startConfirmedAnalysis();
+  });
+
+  function startConfirmedAnalysis() {
+    // Another tab may have started while the review dialog was open.
+    if (blockedByOtherTab()) return;
     setActionButtonsProcessing(true);
 
     const reviewStepSwitch = document.getElementById("reviewStepSwitch");
@@ -1008,6 +1401,13 @@ export function initFormUpload() {
       return;
     }
 
+    stopAnalysisWatching();
+    activeRun = createAnalysisRun();
+    currentTaskId = null;
+    currentAnalysisId = null;
+    cancelUrl = null;
+    const run = activeRun;
+    tabLock.start();
     disableSubmitButton();
 
     if (batchModeSwitch && batchModeSwitch.checked) {
@@ -1031,10 +1431,12 @@ export function initFormUpload() {
       fetch("/api/analysis/batch-compare", {
         method: "POST",
         body: formData,
-        headers: { "X-Requested-With": "XMLHttpRequest" }
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        signal: run.signal,
       })
         .then(async (response) => {
           const data = await response.json();
+          if (run.stopped) return;
           if (!response.ok || !data.success) {
             throw new Error(data.error || "Batch comparison failed.");
           }
@@ -1045,15 +1447,18 @@ export function initFormUpload() {
           }
           if (progressSpinner) progressSpinner.classList.add("d-none");
           if (progressSuccessIcon) progressSuccessIcon.classList.remove("d-none");
+          run.finish();
+          stopAnalysisWatching();
           if (progressTitle) progressTitle.textContent = "Comparison Complete!";
           if (progressSubtitle) progressSubtitle.textContent = "Redirecting to your Company Comparison Matrix...";
           clearFormDraft();
-          setTimeout(() => {
+          redirectTimer = setTimeout(() => {
+            if (run.departed || activeRun !== run) return;
             window.location.href = data.redirect_url;
           }, 500);
         })
         .catch((err) => {
-          enableSubmitButton();
+          if (run.stopped || err.name === "AbortError") return;
           showPipelineError(err.message || "An unexpected error occurred during batch comparison.", "Batch Comparison");
         });
       return;
@@ -1062,15 +1467,55 @@ export function initFormUpload() {
     resetProgressPanel();
     if (progressOverlay) progressOverlay.classList.remove("d-none");
 
-    let eventSource = null;
-
     function handleMilestone(milestone) {
+      if (run.stopped) return;
       const step = milestone.step;
       const progress = milestone.progress || 0;
       const message = milestone.message || "";
       const status = milestone.status;
       const stepName = milestone.current_step_name || stepNamesMap[step] || step;
       const completedSteps = milestone.completed_steps || [];
+
+      // Check for streaming section completed event (#764)
+      if (
+        milestone.event === "section_completed" ||
+        milestone.step === "section_stream" ||
+        milestone.section ||
+        (milestone.extra && (milestone.extra.section || milestone.extra.event === "section_completed"))
+      ) {
+        const secName =
+          milestone.section ||
+          (milestone.extra && (milestone.extra.section || milestone.extra.section_name));
+        const secData =
+          milestone.data ||
+          milestone.section_data ||
+          (milestone.extra && (milestone.extra.data || milestone.extra.section_data));
+        if (secName && secData) {
+          renderStreamedSection(secName, secData);
+        }
+      }
+
+      if (status === "cancelled" || step === "cancelled") {
+        if (eventSource) {
+          eventSource.close();
+          eventSource = null;
+        }
+        if (progressTitle) progressTitle.textContent = "Analysis Cancelled";
+        if (progressSubtitle) {
+          progressSubtitle.textContent =
+            receivedSections.size > 0
+              ? `Analysis stopped. ${receivedSections.size} generated section(s) are preserved below.`
+              : (milestone.message || "Analysis was cancelled by the user.");
+        }
+        if (progressSpinner) progressSpinner.classList.add("d-none");
+        if (progressErrorIcon) progressErrorIcon.classList.remove("d-none");
+        if (btnViewPartialDashboard && currentAnalysisId && receivedSections.size > 0) {
+          btnViewPartialDashboard.href = `/dashboard/${currentAnalysisId}`;
+          btnViewPartialDashboard.classList.remove("d-none");
+        }
+        enableSubmitButton();
+        return;
+      }
 
       if (analysisProgressBar) {
         analysisProgressBar.style.width = `${progress}%`;
@@ -1125,6 +1570,8 @@ export function initFormUpload() {
       }
 
       if (status === "completed" || step === "completed") {
+        run.finish();
+        stopAnalysisWatching();
         stepOrder.forEach((sId, idx) => {
           const el = document.getElementById(sId);
           if (el) {
@@ -1159,7 +1606,8 @@ export function initFormUpload() {
 
         const redirectUrl =
           milestone.redirect_url || (milestone.extra && milestone.extra.redirect_url) || "/";
-        setTimeout(() => {
+        redirectTimer = setTimeout(() => {
+          if (run.departed || activeRun !== run) return;
           window.location.href = redirectUrl;
         }, 500);
       } else if (status === "error" || step === "error") {
@@ -1177,6 +1625,7 @@ export function initFormUpload() {
     }
 
     function showPipelineError(errMsg, failedStepName, failedStepKey) {
+      if (run.stopped) return;
       enableSubmitButton();
       if (progressOverlay) progressOverlay.setAttribute("data-state", "error");
       if (progressSpinner) progressSpinner.classList.add("d-none");
@@ -1217,11 +1666,72 @@ export function initFormUpload() {
       if (progressErrorStepName) {
         progressErrorStepName.textContent = stepLabel;
       }
+
+      // Errors never discard content that was already shown (#764)
+      let displayMsg = errMsg;
+      if (receivedSections.size > 0) {
+        displayMsg = `${errMsg} (${receivedSections.size} section(s) generated before this issue are kept below).`;
+        if (progressSubtitle) {
+          progressSubtitle.textContent = `Interrupted, but ${receivedSections.size} completed section(s) are preserved below.`;
+        }
+        if (btnViewPartialDashboard && currentAnalysisId) {
+          btnViewPartialDashboard.href = `/dashboard/${currentAnalysisId}`;
+          btnViewPartialDashboard.classList.remove("d-none");
+        }
+      }
+
       if (progressErrorAlert && progressErrorMessage) {
-        progressErrorMessage.textContent = errMsg;
+        progressErrorMessage.textContent = displayMsg;
         progressErrorAlert.classList.remove("d-none");
+
+        const retryBadge = document.getElementById("retryRecordStatusBadge");
+        const retryMeta = document.getElementById("retryRecordMetaInfo");
+        const retryExpiry = document.getElementById("retryRecordExpiryText");
+        const retryAttempts = document.getElementById("retryRecordAttemptsText");
+
+        if (retryBadge) {
+          retryBadge.classList.remove("d-none");
+          retryBadge.textContent = "Ready to Replay";
+          retryBadge.className = "badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-2 py-1 small";
+        }
+        if (retryMeta) {
+          retryMeta.classList.remove("d-none");
+          if (retryExpiry) retryExpiry.textContent = "Expires in 15m";
+          if (retryAttempts) retryAttempts.textContent = "Attempt 0 of 3";
+        }
+
+        // Asynchronously save safe retry record to server
+        fetch("/api/retry-records", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            operation_type: "analysis_run",
+            endpoint: "/api/analysis/start",
+            http_method: "POST",
+            payload: {
+              company: uploadForm?.querySelector("[name='company']")?.value || "",
+              target_role: uploadForm?.querySelector("[name='target_role']")?.value || ""
+            },
+            error_message: `Failed at ${stepLabel}: ${displayMsg}`,
+            ttl_seconds: 900
+          })
+        }).then(r => r.json()).then(res => {
+          if (res.success && res.record) {
+            const rec = res.record;
+            if (retryBadge) {
+              retryBadge.textContent = rec.status === "failed" ? "Ready to Replay" : rec.status;
+            }
+            if (retryExpiry) {
+              const mins = Math.max(1, Math.round((rec.seconds_until_expiry || 900) / 60));
+              retryExpiry.textContent = `Expires in ${mins}m`;
+            }
+            if (retryAttempts) {
+              retryAttempts.textContent = `Attempt ${rec.retry_count} of ${rec.max_retries}`;
+            }
+          }
+        }).catch(() => {});
       } else {
-        alert(`Failed at ${stepLabel}: ${errMsg}`);
+        alert(`Failed at ${stepLabel}: ${displayMsg}`);
         if (progressOverlay) progressOverlay.classList.add("d-none");
       }
       setActionButtonsProcessing(false);
@@ -1231,7 +1741,8 @@ export function initFormUpload() {
 
     fetch("/api/analysis/start", {
       method: "POST",
-      body: formData
+      body: formData,
+      signal: run.signal,
     })
       .then(async (response) => {
         let data = {};
@@ -1240,6 +1751,13 @@ export function initFormUpload() {
         } catch (e) {
           data = {};
         }
+
+        run.acknowledgeTask(data.success ? data.task_id : null);
+        if (run.stopped) return;
+        currentTaskId = data.task_id;
+        currentAnalysisId = data.analysis_id;
+        cancelUrl = data.cancel_url || `/api/analysis/cancel/${data.task_id}`;
+        if (currentTaskId) tabLock.setCancellable();
 
         syncRateLimitFromHeaders(response, "analyze");
 
@@ -1262,6 +1780,8 @@ export function initFormUpload() {
         }
 
         if (data.cached && data.redirect_url) {
+          run.finish();
+          stopAnalysisWatching();
           if (progressOverlay) progressOverlay.setAttribute("data-state", "success");
           if (analysisProgressBar) {
             analysisProgressBar.style.width = "100%";
@@ -1272,7 +1792,8 @@ export function initFormUpload() {
           if (progressTitle) progressTitle.textContent = "Analysis Complete!";
           if (progressSubtitle) progressSubtitle.textContent = "Redirecting to your dashboard...";
           clearFormDraft();
-          setTimeout(() => {
+          redirectTimer = setTimeout(() => {
+            if (run.departed || activeRun !== run) return;
             window.location.href = data.redirect_url;
           }, 400);
           return;
@@ -1294,6 +1815,7 @@ export function initFormUpload() {
           };
 
           eventSource.onerror = (err) => {
+            if (run.stopped) return;
             console.warn("EventSource disconnected; switching to polling fallback.", err);
             if (eventSource) {
               eventSource.close();
@@ -1306,11 +1828,11 @@ export function initFormUpload() {
         }
       })
       .catch((err) => {
+        if (run.stopped || err.name === "AbortError") return;
         console.error("Async analysis dispatch failed:", err);
-        enableSubmitButton();
         showPipelineError(err.message || "Could not start analysis. Please check your network and retry.", "Dispatch");
       });
-  });
+  }
 }
 
 // Auto-initialize when loaded on analysis pages
