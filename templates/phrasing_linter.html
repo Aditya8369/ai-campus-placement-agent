@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Weak Phrasing Linter – AI Campus Placement{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="mb-4">
+    <h1 class="h3 fw-bold text-primary mb-1">
+      <i class="fa-solid fa-spell-check me-2"></i>Resume Weak Phrasing Linter
+    </h1>
+    <p class="text-muted mb-0">
+      Instant, repeatable local rule checks for passive voice, filler phrases, first-person pronouns, inconsistent tense, and repeated opening verbs (no AI calls).
+    </p>
+  </div>
+
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+      <label for="lintResumeInput" class="form-label fw-semibold small">Paste Resume Bullets or Text</label>
+      <textarea id="lintResumeInput" class="form-control font-monospace mb-3" rows="7" placeholder="- Responsible for building REST APIs&#10;- I developed a dashboard for my team"></textarea>
+      <button type="button" id="btnRunLint" class="btn btn-primary btn-sm">
+        <i class="fa-solid fa-bolt me-1"></i>Check Phrasing Locally
+      </button>
+      <span id="lintStatus" class="small text-muted ms-2"></span>
+    </div>
+  </div>
+
+  <div id="lintResultsSection" class="d-none">
+    <div id="lintCleanAlert" class="alert alert-success d-none" role="status">
+      <i class="fa-solid fa-circle-check me-1"></i>No weak phrasing detected! Your text looks crisp and active.
+    </div>
+    <div id="lintFindingsList" class="vstack gap-3"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const input = document.getElementById("lintResumeInput");
+  const btn = document.getElementById("btnRunLint");
+  const statusEl = document.getElementById("lintStatus");
+  const resultsSection = document.getElementById("lintResultsSection");
+  const cleanAlert = document.getElementById("lintCleanAlert");
+  const findingsList = document.getElementById("lintFindingsList");
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  btn.addEventListener("click", async () => {
+    const text = input.value;
+    if (!text.trim()) {
+      statusEl.textContent = "Please paste some text first.";
+      return;
+    }
+    statusEl.textContent = "Checking...";
+    const resp = await fetch("/api/resume/lint-phrasing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.success) {
+      statusEl.textContent = data.error || "Check failed.";
+      return;
+    }
+    resultsSection.classList.remove("d-none");
+    if (data.is_clean) {
+      cleanAlert.classList.remove("d-none");
+      findingsList.innerHTML = "";
+      statusEl.textContent = "0 issues found.";
+      return;
+    }
+    cleanAlert.classList.add("d-none");
+    statusEl.textContent = `${data.total_findings} issue(s) found.`;
+    findingsList.innerHTML = data.findings.map(f => `
+      <div class="card border-warning shadow-sm">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-warning text-dark">${esc(f.rule_name)}</span>
+            <small class="text-muted">Line ${f.line_number}</small>
+          </div>
+          <p class="small mb-1"><strong>Original:</strong> <code>${esc(f.original_sentence)}</code></p>
+          <p class="small mb-1 text-success"><strong>Suggested Replacement:</strong> ${esc(f.suggested_replacement)}</p>
+          <p class="small text-muted mb-0">${esc(f.explanation)}</p>
+        </div>
+      </div>
+    `).join("");
+  });
+})();
+</script>
+{% endblock %}

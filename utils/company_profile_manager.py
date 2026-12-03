@@ -16,11 +16,16 @@ Key Capabilities:
 import sqlite3
 import json
 import logging
+from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime, timezone
 import uuid
 
 import config
+from utils.company_schema_validator import (
+    load_company_assessment_lookup as _load_assessment_lookup,
+    normalize_assessment_pattern,
+)
 from utils.database import get_db_connection
 
 logger = logging.getLogger(__name__)
@@ -102,6 +107,8 @@ def ensure_company_profiles_table(conn: sqlite3.Connection) -> None:
         cursor.execute("ALTER TABLE company_profiles ADD COLUMN verification_status TEXT DEFAULT 'verified'")
     if "last_updated" not in existing_cols:
         cursor.execute("ALTER TABLE company_profiles ADD COLUMN last_updated TEXT")
+    if "drive_date" not in existing_cols:
+        cursor.execute("ALTER TABLE company_profiles ADD COLUMN drive_date TEXT")
 
     ensure_company_profile_suggestions_table(conn)
     conn.commit()
@@ -339,7 +346,7 @@ def update_company_profile(
     allowed_fields = {
         "company_name", "industry", "website_url", "careers_url", "logo_url",
         "overview", "hiring_tier", "hiring_workflow", "primary_tech_stack",
-        "typical_ctc_range", "headquarters", "is_active"
+        "typical_ctc_range", "headquarters", "is_active", "drive_date"
     }
 
     filtered_updates: Dict[str, Any] = {}
@@ -692,8 +699,15 @@ def enrich_company_hiring_guide(company_name: str, raw_details: Optional[Dict[st
     d["verified_by"] = verified_by
     d["verified_info"] = verified_info
     d["general_suggestions"] = general_suggestions
+    d["assessment"] = normalize_assessment_pattern(raw_details.get("assessment"), default_source_name=source_name)
 
     return d
+
+
+def load_company_assessment_lookup(companies_file: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    """Load normalized `assessment` blocks keyed by lowercased company name from `data/companies.json`."""
+    target_path = companies_file or (Path(config.BASE_DIR) / "data" / "companies.json")
+    return _load_assessment_lookup(target_path)
 
 
 # ============================================================================
@@ -981,6 +995,17 @@ def approve_company_suggestion(
 
             if updates:
                 update_company_profile(target_profile["id"], updates)
+                try:
+                    from utils.company_watchlist_service import CompanyWatchlistService
+                    CompanyWatchlistService().notify_followers_of_change(
+                        company_id=target_profile["id"],
+                        company_name=target_profile.get("company_name", "Company"),
+                        change_type="profile_update",
+                        change_summary=f"{target_profile.get('company_name', 'Company')} updated their hiring profile and recruitment criteria.",
+                        details={"updated_fields": list(updates.keys())}
+                    )
+                except Exception:
+                    pass
 
     # Update suggestion status
     with get_db_connection() as conn:

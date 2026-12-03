@@ -129,73 +129,47 @@ def check_database_service() -> Dict[str, Any]:
 
 def check_ai_service(timeout: float = 2.0) -> Dict[str, Any]:
     """
-    Evaluates AI Integration service health (Google Gemini).
-    Verifies API key configuration and client instantiation without invoking paid tokens.
+    Evaluates AI Integration service health via the active `LLMProvider` (#983).
+    Verifies configuration and client readiness without invoking paid tokens.
     Guarantees secrets/keys are never exposed in output.
     """
-    api_key = getattr(config, "GEMINI_API_KEY", None)
-    model_name = getattr(config, "GEMINI_MODEL_NAME", "gemini-1.5-flash")
+    provider_label = "Google Gemini"
+    model_name = getattr(config, "GEMINI_MODEL_NAME", getattr(config, "GEMINI_MODEL", "gemini-1.5-flash"))
 
-    # If key is missing, empty, or default template placeholder:
-    if not api_key or api_key == "YOUR_GEMINI_API_KEY_HERE":
+    try:
+        from utils.llm.service import get_provider
+
+        provider = get_provider()
+        hc = provider.health_check(timeout=timeout)
+        provider_label = hc.get("provider", provider_label)
+        model_name = hc.get("model", model_name)
+        status = hc.get("status", "degraded")
+        configured = bool(hc.get("configured", False))
+        mode = hc.get("mode", "demo_fallback" if not configured else "live")
+        message = hc.get("message", "")
+
         return {
-            "name": "AI Integration (Google Gemini)",
-            "status": "degraded",
+            "name": f"AI Integration ({provider_label})",
+            "status": status,
             "description": "Multi-agent resume analysis, STAR interview coaching, and placement guidance",
             "details": {
-                "provider": "Google Gemini",
+                "provider": provider_label,
                 "model": model_name,
-                "configured": False,
-                "mode": "demo_fallback",
+                "configured": configured,
+                "mode": mode,
                 "fallback_available": True,
-                "message": (
-                    "Live Gemini API key is not configured. The platform is running with "
-                    "deterministic scoring heuristics and synthetic demo mode."
-                ),
+                "message": message,
             },
         }
-
-    # If key is provided, test client initialization safely
-    try:
-        from utils.gemini import get_gemini_client
-        client = get_gemini_client(timeout=timeout)
-        if client is not None:
-            return {
-                "name": "AI Integration (Google Gemini)",
-                "status": "operational",
-                "description": "Multi-agent resume analysis, STAR interview coaching, and placement guidance",
-                "details": {
-                    "provider": "Google Gemini",
-                    "model": model_name,
-                    "configured": True,
-                    "mode": "live",
-                    "fallback_available": True,
-                    "message": "AI multi-agent coordinator and evaluators ready.",
-                },
-            }
-        else:
-            return {
-                "name": "AI Integration (Google Gemini)",
-                "status": "degraded",
-                "description": "Multi-agent resume analysis, STAR interview coaching, and placement guidance",
-                "details": {
-                    "provider": "Google Gemini",
-                    "model": model_name,
-                    "configured": True,
-                    "mode": "demo_fallback",
-                    "fallback_available": True,
-                    "message": "Client initialized in fallback mode.",
-                },
-            }
     except Exception as exc:
         clean_err = scrub_api_key(str(exc))
         logger.warning(f"AI service status check failed initialization: {clean_err}")
         return {
-            "name": "AI Integration (Google Gemini)",
+            "name": f"AI Integration ({provider_label})",
             "status": "unavailable",
             "description": "Multi-agent resume analysis, STAR interview coaching, and placement guidance",
             "details": {
-                "provider": "Google Gemini",
+                "provider": provider_label,
                 "model": model_name,
                 "configured": True,
                 "mode": "error",

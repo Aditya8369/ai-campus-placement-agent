@@ -5,13 +5,30 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Candidate Profile & Placement Readiness - AI Campus Placement Agent</title>
+  <title>Candidate Profile & Placement Readiness - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
+  <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem("placement_motion_pref") || "system";
+        var sys = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var isRed = pref === "reduce" || (pref === "system" && sys);
+        document.documentElement.setAttribute("data-motion-pref", pref);
+        document.documentElement.setAttribute("data-reduced-motion", isRed ? "true" : "false");
+        if (isRed) {
+          document.documentElement.classList.add("reduced-motion");
+        }
+      } catch (e) {}
+    })();
+  </script>
+  {% include "_brand_head.html" %}
 </head>
 
 <body class="bg-light">
@@ -19,7 +36,7 @@
   <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
     <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
       <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        <i class="fa-solid fa-graduation-cap"></i> AI Campus <span class="d-inline">Placement Agent</span>
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
@@ -28,6 +45,41 @@
         <a href="/leaderboard" class="btn btn-outline-warning btn-sm rounded-pill px-3 py-1">
           <i class="fa-solid fa-trophy me-1"></i> Leaderboard
         </a>
+        <a href="/peer-groups" class="btn btn-outline-success btn-sm rounded-pill px-3 py-1" title="Peer Goal Accountability Groups">
+          <i class="fa-solid fa-users-viewfinder me-1"></i> Peer Groups
+        </a>
+        <!-- Motion Preference Dropdown (#task-reduced-motion) -->
+        <div class="dropdown d-inline-block">
+          <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 motion-toggle-btn dropdown-toggle"
+            type="button" id="profileMotionPrefDropdown" data-bs-toggle="dropdown" aria-expanded="false"
+            title="Motion preferences: System, Reduced, or Standard" aria-label="Motion preference settings">
+            <i class="fa-solid fa-person-running me-1" id="motionNavIcon"></i>
+            <span class="small d-none d-md-inline" id="motionNavLabel">Motion</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 motion-dropdown-menu" aria-labelledby="profileMotionPrefDropdown">
+            <li><h6 class="dropdown-header"><i class="fa-solid fa-sliders me-1"></i> Motion Preference</h6></li>
+            <li>
+              <button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="system">
+                <span><i class="fa-solid fa-desktop me-2 text-secondary"></i> System Default (Auto)</span>
+                <i class="fa-solid fa-check small text-primary d-none motion-check" data-for="system"></i>
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="reduce">
+                <span><i class="fa-solid fa-person-walking me-2 text-warning"></i> Reduced Motion</span>
+                <i class="fa-solid fa-check small text-primary d-none motion-check" data-for="reduce"></i>
+              </button>
+            </li>
+            <li>
+              <button class="dropdown-item d-flex justify-content-between align-items-center motion-pref-item" type="button" data-motion-value="allow">
+                <span><i class="fa-solid fa-person-running me-2 text-success"></i> Standard Motion</span>
+                <i class="fa-solid fa-check small text-primary d-none motion-check" data-for="allow"></i>
+              </button>
+            </li>
+            <li><hr class="dropdown-divider my-1"></li>
+            <li><span class="dropdown-item-text text-muted small py-1" style="font-size: 0.75rem;">Disables animations while keeping progress indicators visible.</span></li>
+          </ul>
+        </div>
       </div>
     </div>
   </nav>
@@ -44,6 +96,12 @@
         </p>
       </div>
       <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
+        <a href="/portfolio/settings" class="btn btn-outline-success btn-sm rounded-pill">
+          <i class="fa-solid fa-share-nodes me-1"></i> Public Portfolio
+        </a>
+        <a href="/career-preferences" class="btn btn-outline-primary btn-sm rounded-pill">
+          <i class="fa-solid fa-compass me-1"></i> Career Preferences
+        </a>
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill">
           <i class="fa-solid fa-arrow-left me-1"></i> Dashboard
         </a>
@@ -93,6 +151,11 @@
           <div class="col-md-4 text-md-end mt-3 mt-md-0">
             <span class="text-muted small d-block">Candidate Identifier</span>
             <span class="fw-bold text-dark font-monospace">{{ student_id }}</span>
+            <div class="mt-2" id="profileHelpedStudentsContainer">
+              <span class="badge bg-success-subtle text-success border border-success-subtle py-1.5 px-3 rounded-pill fw-semibold" title="Total helpful votes received on your shared interview experiences">
+                <i class="fa-solid fa-heart text-danger me-1"></i> Helped {{ helped_students_count|default(0) }} students
+              </span>
+            </div>
             {% if profile.college %}
               <div class="mt-2" id="profileCollegeContainer">
                 <span class="text-muted small d-block">College / Institution</span>
@@ -122,15 +185,43 @@
                   <input type="text" id="profileFullName" name="full_name" class="form-control" value="{{ profile.full_name or '' }}" placeholder="e.g. Alex Johnson">
                 </div>
                 <div class="col-md-6">
-                  <label for="profileEmail" class="form-label small fw-semibold">Email Address *</label>
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label for="profileEmail" class="form-label small fw-semibold mb-0">Email Address *</label>
+                    <a href="/settings/email" class="small text-primary text-decoration-underline">Change Email</a>
+                  </div>
                   <input type="email" id="profileEmail" name="email" class="form-control" value="{{ profile.email or '' }}" placeholder="alex@university.edu">
                 </div>
               </div>
 
               <div class="row g-3 mb-3">
-                <div class="col-md-6">
+                <div class="col-md-6 position-relative">
                   <label for="profileCollege" class="form-label small fw-semibold">College / University</label>
-                  <input type="text" id="profileCollege" name="college" class="form-control" value="{{ profile.college or '' }}" placeholder="e.g. Stanford University" list="allowedCollegesList">
+                  <input type="text"
+                         id="profileCollege"
+                         name="college"
+                         class="form-control"
+                         value="{{ profile.college or '' }}"
+                         placeholder="e.g. IIT Bombay, Stanford University"
+                         list="allowedCollegesList"
+                         role="combobox"
+                         aria-autocomplete="list"
+                         aria-expanded="false"
+                         aria-controls="profileCollegeListbox"
+                         aria-activedescendant=""
+                         aria-describedby="profileCollegeHint"
+                         autocomplete="off">
+                  <ul id="profileCollegeListbox"
+                      role="listbox"
+                      aria-label="College suggestions"
+                      class="list-group position-absolute w-100 shadow-sm d-none mt-1"
+                      style="z-index: 1050; max-height: 220px; overflow-y: auto;"></ul>
+                  <div id="profileCollegeHint" class="form-text small" aria-live="polite">
+                    Type an abbreviation or college name, or choose &ldquo;Other&rdquo;.
+                  </div>
+                  <div id="otherCollegeGroup" class="mt-2 d-none">
+                    <label for="profileOtherCollege" class="form-label small fw-semibold text-primary">Custom College Name (Queued for Moderation)</label>
+                    <input type="text" id="profileOtherCollege" name="other_college" class="form-control form-control-sm" maxlength="150" placeholder="Enter your institution name">
+                  </div>
                   {% if suggested_colleges %}
                     <datalist id="allowedCollegesList">
                       {% for col in suggested_colleges %}
@@ -139,25 +230,97 @@
                     </datalist>
                   {% endif %}
                 </div>
-                <div class="col-md-6">
-                  <label for="profilePhone" class="form-label small fw-semibold">Phone Number</label>
-                  <input type="tel" id="profilePhone" name="phone" class="form-control" value="{{ profile.phone or '' }}" placeholder="+91 98765 43210">
-                </div>
-              </div>
-                <div class="col-md-6">
-                  <label for="profileDepartment" class="form-label small fw-semibold">Department / Major</label>
-                  <input type="text" id="profileDepartment" name="department" class="form-control" value="{{ profile.department or '' }}" placeholder="Computer Science & Eng">
+                <div class="col-md-6 position-relative">
+                  <label for="profileDepartment" class="form-label small fw-semibold">Department / Branch</label>
+                  <input type="text"
+                         id="profileDepartment"
+                         name="department"
+                         class="form-control"
+                         value="{{ profile.department or '' }}"
+                         placeholder="e.g. CSE, Computer Science, ECE"
+                         list="allowedBranchesList"
+                         role="combobox"
+                         aria-autocomplete="list"
+                         aria-expanded="false"
+                         aria-controls="profileDepartmentListbox"
+                         aria-activedescendant=""
+                         aria-describedby="profileDepartmentHint"
+                         autocomplete="off">
+                  <ul id="profileDepartmentListbox"
+                      role="listbox"
+                      aria-label="Branch suggestions"
+                      class="list-group position-absolute w-100 shadow-sm d-none mt-1"
+                      style="z-index: 1050; max-height: 220px; overflow-y: auto;"></ul>
+                  <div id="profileDepartmentHint" class="form-text small" aria-live="polite">
+                    Common aliases like CSE or C.S.E. normalize automatically.
+                  </div>
+                  <div id="otherDepartmentGroup" class="mt-2 d-none">
+                    <label for="profileOtherDepartment" class="form-label small fw-semibold text-primary">Custom Branch Name (Queued for Moderation)</label>
+                    <input type="text" id="profileOtherDepartment" name="other_department" class="form-control form-control-sm" maxlength="120" placeholder="Enter your branch or major">
+                  </div>
+                  {% if branch_vocabulary %}
+                    <datalist id="allowedBranchesList">
+                      {% for b in branch_vocabulary %}
+                        <option value="{{ b.canonical }}">
+                      {% endfor %}
+                    </datalist>
+                  {% endif %}
                 </div>
               </div>
 
               <div class="row g-3 mb-3">
                 <div class="col-md-6">
+                  <label for="profilePhone" class="form-label small fw-semibold">Phone Number</label>
+                  <input type="tel" id="profilePhone" name="phone" class="form-control" value="{{ profile.phone or '' }}" placeholder="+91 98765 43210">
+                </div>
+              </div>
+
+              <div class="row g-3 mb-3">
+                <div class="col-md-4">
                   <label for="profileGradYear" class="form-label small fw-semibold">Graduation Year</label>
                   <input type="number" id="profileGradYear" name="grad_year" class="form-control" value="{{ profile.grad_year or '' }}" placeholder="2026">
                 </div>
-                <div class="col-md-6">
-                  <label for="profileCgpa" class="form-label small fw-semibold">Cumulative CGPA</label>
-                  <input type="number" step="0.01" id="profileCgpa" name="cgpa" class="form-control" value="{{ profile.cgpa or '' }}" placeholder="8.75">
+                <div class="col-md-4">
+                  <label for="profileGradeScale" class="form-label small fw-semibold">Grade Scale</label>
+                  <select id="profileGradeScale" name="grade_scale" class="form-select">
+                    <option value="cgpa_10" {% if (profile.grade_scale or 'cgpa_10') == 'cgpa_10' %}selected{% endif %}>10-point CGPA</option>
+                    <option value="percentage" {% if profile.grade_scale == 'percentage' %}selected{% endif %}>Percentage (%)</option>
+                    <option value="gpa_4" {% if profile.grade_scale == 'gpa_4' %}selected{% endif %}>4.0 GPA</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label for="profileCgpa" class="form-label small fw-semibold">Academic Score / CGPA</label>
+                  <input type="number" step="0.01" min="0" max="100" id="profileCgpa" name="grade_value" class="form-control" value="{{ profile.grade_value if profile.grade_value is not none else (profile.cgpa or '') }}" placeholder="8.75">
+                </div>
+                <div class="col-md-4">
+                  <label for="profileCgpaMultiplier" class="form-label small fw-semibold">
+                    CGPA → % Multiplier <span class="text-muted">(University-specific)</span>
+                  </label>
+                  <input type="number" step="0.1" min="1" max="20" id="profileCgpaMultiplier" name="cgpa_multiplier" class="form-control" value="{{ profile.cgpa_multiplier if profile.cgpa_multiplier is not none else 9.5 }}">
+                </div>
+                <div class="col-md-4">
+                  <label for="profileBacklogs" class="form-label small fw-semibold">Active Backlogs</label>
+                  <input type="number" min="0" step="1" id="profileBacklogs" name="backlogs" class="form-control" value="{{ profile.backlogs if profile.backlogs is not none else 0 }}" placeholder="0">
+                </div>
+                {% if grade_conversion %}
+                <div class="col-12">
+                  <div class="alert alert-info py-2 px-3 rounded-3 small mb-0" id="profileGradeConvertedDisplay">
+                    <strong>Stored:</strong> {{ "%.2f"|format(grade_conversion.input_value) }} ({{ grade_conversion.from_scale_label }})
+                    &bull; <strong>Equivalents:</strong>
+                    {{ "%.2f"|format(grade_conversion.converted.cgpa_10) }} / 10 CGPA &bull;
+                    {{ "%.2f"|format(grade_conversion.converted.percentage) }}% &bull;
+                    {{ "%.2f"|format(grade_conversion.converted.gpa_4) }} / 4.0 GPA
+                    <span class="text-muted">({{ grade_conversion.formula_explanation }})</span>
+                  </div>
+                </div>
+                {% endif %}
+                <div class="col-12 mt-2">
+                  {% with widget_id='profileGradeConverter', target_score_id='profileCgpa', target_scale_id='profileGradeScale', target_mult_id='profileCgpaMultiplier', apply_mode='preserve_scale', apply_label='Apply to Profile', initial_scale=(profile.grade_scale or 'cgpa_10'), initial_value=(profile.grade_value if profile.grade_value is not none else (profile.cgpa or 8.5)), initial_multiplier=(profile.cgpa_multiplier if profile.cgpa_multiplier is not none else 9.5) %}
+                    {% include "_grade_converter_widget.html" %}
+                  {% endwith %}
+                </div>
+                <div class="col-12">
+                  <a class="small" href="{{ url_for('interview.academic_questions_guide') }}">How to discuss grades and backlogs in interviews</a>
                 </div>
               </div>
 
@@ -170,11 +333,36 @@
                   <label for="profileTargetCompany" class="form-label small fw-semibold">Target / Dream Company</label>
                   <input type="text" id="profileTargetCompany" name="target_company" class="form-control" value="{{ profile.target_company or '' }}" placeholder="Google, Microsoft, Amazon">
                 </div>
+                <div class="col-12 mt-1">
+                  <div class="alert alert-light border py-1.5 px-3 rounded-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
+                    <span class="text-secondary"><i class="fa-solid fa-compass text-primary me-1"></i> Looking for multi-role preferences or dream company matching?</span>
+                    <a href="/career-preferences" class="btn btn-xs btn-primary rounded-pill px-2.5 py-1 text-decoration-none">Manage Career Preferences &amp; Recommendations &rarr;</a>
+                  </div>
+                </div>
               </div>
 
               <div class="mb-3">
-                <label for="profileSkills" class="form-label small fw-semibold">Key Technical Skills (Comma-separated, at least 3)</label>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label for="profileSkills" class="form-label small fw-semibold mb-0">Key Technical Skills (Comma-separated, at least 3)</label>
+                  <a href="/skills-verification" class="small text-decoration-none fw-semibold text-success">
+                    <i class="fa-solid fa-shield-check me-1"></i>Verify Skills with 10-Question Quiz
+                  </a>
+                </div>
                 <input type="text" id="profileSkills" name="skills" class="form-control" value="{{ skills_csv }}" placeholder="Python, SQL, React, Docker">
+                {% if claimed_skills_status is defined and claimed_skills_status %}
+                <div class="d-flex flex-wrap gap-2 mt-2" id="profileClaimedSkillsStatus">
+                  {% for sk in claimed_skills_status %}
+                  <span class="badge rounded-pill px-2 py-1 {{ 'bg-success-subtle text-success border border-success-subtle' if sk.verified else 'bg-light text-dark border' }}">
+                    {{ sk.name }}
+                    {% if sk.verified %}
+                    <span class="ms-1 fw-bold skill-verified-badge" title="Verified until {{ sk.verified.expires_at[:10] }}">
+                      <i class="fa-solid fa-shield-check"></i> Verified
+                    </span>
+                    {% endif %}
+                  </span>
+                  {% endfor %}
+                </div>
+                {% endif %}
               </div>
 
               <div class="row g-3 mb-4">
@@ -275,6 +463,158 @@
       </div>
     </div>
 
+    <!-- Accessibility & Motion Preferences Section (#task-reduced-motion) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white" id="motionPreferencesSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-title fw-bold text-dark mb-0">
+            <i class="fa-solid fa-universal-access text-primary me-2"></i>Accessibility & Motion Preferences
+          </h5>
+          <p class="text-muted small mb-0">
+            Customize motion effects and animation speeds across the platform to match your accessibility needs.
+          </p>
+        </div>
+        <span id="motionStatusBadge" class="badge bg-secondary-subtle text-secondary border px-3 py-1 rounded-pill fw-semibold">
+          <i class="fa-solid fa-sliders me-1"></i> Checking...
+        </span>
+      </div>
+      <div class="card-body p-4">
+        <p class="text-secondary small mb-3">
+          Users sensitive to movement or vestibular motion can reduce or disable animations and transitions. When reduced motion is active, progress bars, loading spinners, and operation feedback remain completely visible without unnecessary movement.
+        </p>
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <div class="card h-100 border rounded-3 p-3">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="motionPreference" id="motionPrefSystem" value="system">
+                <label class="form-check-label fw-bold text-dark d-block" for="motionPrefSystem">
+                  <i class="fa-solid fa-desktop text-secondary me-1"></i> System Default (Auto)
+                </label>
+              </div>
+              <p class="text-muted small mt-2 mb-0">
+                Automatically synchronizes with your operating system or browser reduced-motion accessibility settings.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card h-100 border rounded-3 p-3">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="motionPreference" id="motionPrefReduce" value="reduce">
+                <label class="form-check-label fw-bold text-dark d-block" for="motionPrefReduce">
+                  <i class="fa-solid fa-person-walking text-warning me-1"></i> Reduced Motion
+                </label>
+              </div>
+              <p class="text-muted small mt-2 mb-0">
+                Removes decorative movement, pulses, card hovers, and page transitions. Loading feedback stays static and visible.
+              </p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card h-100 border rounded-3 p-3">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="motionPreference" id="motionPrefAllow" value="allow">
+                <label class="form-check-label fw-bold text-dark d-block" for="motionPrefAllow">
+                  <i class="fa-solid fa-person-running text-success me-1"></i> Standard Motion
+                </label>
+              </div>
+              <p class="text-muted small mt-2 mb-0">
+                Keeps all visual animations, transitions, and hover motion enabled across all views.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-light p-3 rounded-3 border">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+            <h6 class="fw-bold mb-0 text-dark small">
+              <i class="fa-solid fa-eye me-1 text-primary"></i> Live Feedback Demonstration:
+            </h6>
+            <span id="motionStatusSummary" class="text-muted small">Loading status...</span>
+          </div>
+          <div class="d-flex align-items-center flex-wrap gap-3 mt-2">
+            <div class="d-flex align-items-center gap-2">
+              <div class="spinner-border spinner-border-sm text-primary" role="status">
+                <span class="visually-hidden">Loading spinner demo</span>
+              </div>
+              <span class="small text-secondary">Spinner indicator</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-circle-notch fa-spin text-info fs-6"></i>
+              <span class="small text-secondary">Icon spinner</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 180px;">
+              <span class="small text-secondary text-nowrap">Progress:</span>
+              <div class="progress flex-grow-1" style="height: 12px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar" style="width: 75%;" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100">
+                  <span class="visually-hidden">75% Complete</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reading Comfort & Dyslexia-Friendly Typography (#1223) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white" id="readingComfortProfileSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-title fw-bold text-dark mb-0">
+            <i class="fa-solid fa-text-height text-primary me-2" aria-hidden="true"></i>Reading Comfort &amp; Dyslexia Typography
+          </h5>
+          <p class="text-muted small mb-0">
+            Adjust text size, line spacing, letter spacing, and optional self-hosted OpenDyslexic font across explanations and roadmaps.
+          </p>
+        </div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill fw-semibold rc-status-label">
+          16px · Line 1.6 · Letter +0em
+        </span>
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-3 mb-3 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label fw-semibold small d-block mb-2">Font Size (4 steps)</label>
+            <div class="btn-group w-100" role="group" aria-label="Font size steps">
+              <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="1" aria-pressed="false">Small</button>
+              <button type="button" class="btn btn-primary active btn-sm rc-font-step-btn" data-font-step="2" aria-pressed="true">Default</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="3" aria-pressed="false">Large</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="4" aria-pressed="false">XL</button>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <label for="rcProfileLineSpacing" class="form-label fw-semibold small">Line Spacing</label>
+            <select id="rcProfileLineSpacing" class="form-select form-select-sm rc-line-spacing-select">
+              <option value="1.4">Compact (1.4)</option>
+              <option value="1.6" selected>Default (1.6)</option>
+              <option value="1.8">Relaxed (1.8)</option>
+              <option value="2">Extra Open (2.0)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label for="rcProfileLetterSpacing" class="form-label fw-semibold small">Letter Spacing</label>
+            <select id="rcProfileLetterSpacing" class="form-select form-select-sm rc-letter-spacing-select">
+              <option value="0" selected>Default (0em)</option>
+              <option value="0.02">Slight (+0.02em)</option>
+              <option value="0.05">Wide (+0.05em)</option>
+              <option value="0.08">Extra Wide (+0.08em)</option>
+            </select>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 rounded-3 border bg-light">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input rc-dyslexic-toggle" type="checkbox" role="switch" id="rcProfileDyslexicToggle">
+            <label class="form-check-label fw-semibold small" for="rcProfileDyslexicToggle">
+              Enable self-hosted OpenDyslexic font (SIL OFL 1.1)
+            </label>
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill rc-reset-btn">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i>Reset Defaults
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Active Sessions Section (#473) -->
     <div class="card border-0 shadow-sm mb-4 bg-white" id="activeSessionsSection">
       <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -349,6 +689,112 @@
     </div>
 
     <!-- Security & Password Management Section (#473) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white" id="achievementBadgesSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-title fw-bold text-dark mb-0">
+            <i class="fa-solid fa-medal text-warning me-2" aria-hidden="true"></i>Milestone Achievement Badges
+          </h5>
+          <p class="text-muted small mb-0">
+            Quality-based milestones unlocked automatically from your preparation activity. Choose which earned badges appear on your <a href="/portfolio">public portfolio</a>.
+          </p>
+        </div>
+        <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-1 fw-semibold" id="badgeEarnedSummaryBadge">
+          {{ badge_summary.earned_count if badge_summary is defined else 0 }} / {{ badge_summary.total_badges if badge_summary is defined else 0 }} Earned
+        </span>
+      </div>
+      <div class="card-body p-4">
+        {% if badge_summary is defined and badge_summary.badges %}
+          <div class="row g-3">
+            {% for b in badge_summary.badges %}
+              <div class="col-md-6">
+                <div class="p-3 rounded-3 border h-100 {% if b.earned %}bg-white{% else %}bg-light opacity-75{% endif %}" data-badge-id="{{ b.id }}">
+                  <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="badge bg-{{ b.color }}-subtle text-{{ b.color }} border border-{{ b.color }}-subtle p-2">
+                        <i class="{{ b.icon }}" aria-hidden="true"></i>
+                      </span>
+                      <div>
+                        <div class="fw-bold text-dark">{{ b.title }}</div>
+                        <div class="small text-muted text-capitalize">{{ b.category }}</div>
+                      </div>
+                    </div>
+                    {% if b.earned %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">
+                        Earned {{ b.earned_date_display }}
+                      </span>
+                    {% else %}
+                      <span class="badge bg-secondary-subtle text-secondary border">Locked</span>
+                    {% endif %}
+                  </div>
+                  <p class="small text-secondary mb-2">{{ b.description }}</p>
+                  {% if b.earned %}
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                      <div class="form-check form-switch mb-0">
+                        <input
+                          class="form-check-input badge-public-toggle"
+                          type="checkbox"
+                          role="switch"
+                          id="badge-public-{{ b.id }}"
+                          data-badge-id="{{ b.id }}"
+                          {% if b.is_public %}checked{% endif %}
+                        />
+                        <label class="form-check-label small fw-semibold" for="badge-public-{{ b.id }}">
+                          Show on public profile
+                        </label>
+                      </div>
+                      <span class="small text-muted badge-visibility-status" id="badge-vis-status-{{ b.id }}">
+                        {% if b.is_public %}Public{% else %}Private{% endif %}
+                      </span>
+                    </div>
+                  {% else %}
+                    <div class="small text-muted pt-2 border-top">
+                      Progress: <strong>{{ b.current_metric_value }}</strong> / {{ b.rule.threshold }}
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <script>
+            (function () {
+              const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+              const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+              document.querySelectorAll(".badge-public-toggle").forEach(function (toggle) {
+                toggle.addEventListener("change", async function () {
+                  const badgeId = this.getAttribute("data-badge-id");
+                  const isPublic = this.checked;
+                  const statusEl = document.getElementById("badge-vis-status-" + badgeId);
+                  this.disabled = true;
+                  try {
+                    const headers = { "Content-Type": "application/json" };
+                    if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+                    const res = await fetch("/api/badges/visibility", {
+                      method: "POST",
+                      headers: headers,
+                      body: JSON.stringify({ badge_id: badgeId, is_public: isPublic })
+                    });
+                    const data = await res.json();
+                    if (data && data.success) {
+                      if (statusEl) statusEl.textContent = isPublic ? "Public" : "Private";
+                    } else {
+                      this.checked = !isPublic;
+                    }
+                  } catch (err) {
+                    this.checked = !isPublic;
+                  } finally {
+                    this.disabled = false;
+                  }
+                });
+              });
+            })();
+          </script>
+        {% else %}
+          <p class="text-muted mb-0 small">Complete analyses, mock interviews, or log offers to start unlocking milestone badges.</p>
+        {% endif %}
+      </div>
+    </div>
+
     <div class="card border-0 shadow-sm mb-4 bg-white" id="passwordManagementSection">
       <div class="card-header bg-white py-3 border-bottom">
         <h5 class="card-title fw-bold text-dark mb-0">
@@ -385,5 +831,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/grade_converter.js') }}"></script>
+  <!-- Global Application Scripts (Motion, Accessibility, Theme, Common) -->
+  <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
 </body>
 </html>

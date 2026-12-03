@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Campus Aptitude & Quantitative Reasoning Mock Trainer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/aptitude-trainer" class="btn btn-primary btn-sm">Aptitude Mock Trainer</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Campus Aptitude & Quantitative Reasoning Mock Trainer</h1>
+                <p class="text-muted mb-0">
+                    Practice timed campus elimination rounds across <strong>Quantitative Aptitude</strong>,
+                    <strong>Logical Reasoning</strong>, and <strong>Data Interpretation</strong> with pacing telemetry
+                    and step-by-step solutions.
+                </p>
+            </div>
+
+            <!-- Countdown & Pacing Timer Card -->
+            <div class="card border-primary">
+                <div class="card-body py-2 px-3 d-flex align-items-center gap-3">
+                    <div>
+                        <div class="small text-muted fw-semibold">Remaining Time</div>
+                        <span id="aptitudeTimerDisplay" class="badge bg-primary fs-5 font-monospace" role="timer"
+                            aria-live="polite">
+                            08:00
+                        </span>
+                    </div>
+                    <button type="button" id="btnStartNewAptitudeTest" class="btn btn-outline-primary btn-sm">
+                        New Test
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="aptitudeAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Section Filter Controls -->
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+            <span class="small fw-semibold me-1">Section Focus:</span>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Aptitude section filter">
+                <button type="button" class="btn btn-primary apt-section-btn active" data-section="all">All
+                    Sections</button>
+                {% for code, label in quiz.sections.items() %}
+                <button type="button" class="btn btn-outline-primary apt-section-btn" data-section="{{ code }}">{{ label
+                    }}</button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Results & Pacing Telemetry Summary (Revealed After Grading) -->
+        <section id="aptitudeResultsSummary" class="card border-success shadow-sm mb-4 d-none" aria-live="polite">
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0">Mock Assessment Results & Pacing Telemetry</h2>
+                <span id="aptOverallAccuracyBadge" class="badge bg-light text-dark fs-6">0% Accuracy</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <div class="border rounded p-3 text-center bg-body-tertiary h-100">
+                            <div class="small text-uppercase fw-bold text-muted">Final Score</div>
+                            <div id="aptFinalScoreText" class="h3 fw-bold text-success mb-0">0 / 0</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-3 text-center bg-body-tertiary h-100">
+                            <div class="small text-uppercase fw-bold text-muted">Average Pace</div>
+                            <div id="aptAvgPaceText" class="h3 fw-bold text-primary mb-0">0.0s / q</div>
+                            <small id="aptPacingVerdictText" class="text-muted"></small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-3 text-center bg-body-tertiary h-100">
+                            <div class="small text-uppercase fw-bold text-muted">Total Time Elapsed</div>
+                            <div id="aptTotalTimeText" class="h3 fw-bold mb-0">0s</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 class="h6 fw-bold mb-2">Per-Section Accuracy Breakdown</h3>
+                <div id="aptSectionBreakdownContainer" class="row g-3 mb-3"></div>
+
+                <div id="aptTimingAnalysisPanel" class="border-top pt-3">
+                    <h3 class="h6 fw-bold mb-2">Question-Level Time &amp; Pacing Analysis</h3>
+                    <div id="aptNoTimingMessage" class="alert alert-light border small d-none mb-0"></div>
+                    <div id="aptTimingDetails" class="d-none">
+                        <div id="aptSectionTargetsList" class="vstack gap-2 mb-3"></div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="small fw-semibold mb-1">Topics Ranked by Time / Correct Answer</div>
+                                <ul id="aptTopicsTimeList" class="list-group list-group-flush small"></ul>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="small fw-semibold mb-1">Per-Question Timeline</div>
+                                <ul id="aptQuestionTimelineList" class="list-group list-group-flush small"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Timed MCQ Form -->
+        <form id="aptitudeQuizForm" class="vstack gap-3">
+            <div id="aptitudeQuestionsContainer" class="vstack gap-3">
+                {% for q in quiz.questions %}
+                <fieldset class="card shadow-sm apt-question-card" data-question-id="{{ q.id }}">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small">Question {{ q.question_number }} • {{ q.section_label }}</span>
+                        <span class="badge bg-light text-dark border">{{ q.topic }} ({{ q.difficulty }})</span>
+                    </div>
+                    <div class="card-body">
+                        <p class="fw-semibold mb-3" style="white-space: pre-line;">{{ q.prompt }}</p>
+                        <div class="vstack gap-2">
+                            {% for opt in q.options %}
+                            <div class="form-check">
+                                <input class="form-check-input apt-option-radio" type="radio" name="apt_q_{{ q.id }}"
+                                    id="opt-{{ q.id }}-{{ opt.index }}" value="{{ opt.index }}">
+                                <label class="form-check-label small" for="opt-{{ q.id }}-{{ opt.index }}">
+                                    {{ opt.text }}
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="alert small mt-3 mb-0 d-none apt-explanation-box" id="exp-{{ q.id }}"
+                            style="white-space: pre-line;"></div>
+                    </div>
+                </fieldset>
+                {% endfor %}
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" id="btnSubmitAptitudeQuiz" class="btn btn-primary">
+                    Submit & Grade Mock Test
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <script id="initialAptitudeQuizData" type="application/json">{{ quiz | tojson }}</script>
+    <script src="{{ url_for('static', filename='js/aptitude_trainer.js') }}"></script>
+</body>
+
+</html>

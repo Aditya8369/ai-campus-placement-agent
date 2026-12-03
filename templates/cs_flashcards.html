@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Core CS Rapid-Fire Flashcard Deck (OS, DBMS, CN, OOPS)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <style>
+        .flashcard-stage {
+            perspective: 1200px;
+            cursor: pointer;
+        }
+
+        .flashcard-stage:focus-visible {
+            outline: 3px solid #0d6efd;
+            outline-offset: 4px;
+            border-radius: 0.75rem;
+        }
+
+        .flashcard-inner {
+            transition: transform 0.45s ease;
+            transform-style: preserve-3d;
+            min-height: 290px;
+        }
+
+        .flashcard-face {
+            min-height: 290px;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/cs-flashcards" class="btn btn-primary btn-sm">Core CS Flashcards</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Technical Core CS Rapid-Fire Flashcards</h1>
+                <p class="text-muted mb-0">
+                    Active-recall revision across <strong>OS, DBMS, CN, and OOPS</strong>. Keyboard shortcuts:
+                    <kbd>Space</kbd> / <kbd>Enter</kbd> Flip • <kbd>1</kbd> Needs Review • <kbd>2</kbd> Mastered •
+                    <kbd>←</kbd>/<kbd>→</kbd> Navigate.
+                </p>
+            </div>
+            <button type="button" id="btnResetFlashcards" class="btn btn-outline-secondary btn-sm">
+                Reset Deck Progress
+            </button>
+        </div>
+
+        <!-- Subject Filter Pills & Needs Review Filter -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div class="btn-group" role="group" aria-label="Filter flashcards by Core CS subject">
+                <button type="button" class="btn btn-primary subject-filter-btn active" data-subject="ALL">All
+                    Subjects</button>
+                {% for code, label in deck.subjects.items() %}
+                <button type="button" class="btn btn-outline-primary subject-filter-btn" data-subject="{{ code }}"
+                    title="{{ label }}">
+                    {{ code }}
+                </button>
+                {% endfor %}
+            </div>
+
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="filterNeedsReviewOnly">
+                <label class="form-check-label fw-semibold small" for="filterNeedsReviewOnly">
+                    Drill “Needs Review” Cards Only
+                </label>
+            </div>
+        </div>
+
+        <!-- Mastery & Session Score Summary Strip -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card shadow-sm text-center p-2">
+                    <div class="small text-muted text-uppercase fw-bold">Deck Mastery</div>
+                    <div id="statMasteryPct" class="h4 fw-bold text-primary mb-0">{{ deck.summary.mastery_pct }}%</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card shadow-sm text-center p-2">
+                    <div class="small text-muted text-uppercase fw-bold">Mastered</div>
+                    <div id="statMasteredCount" class="h4 fw-bold text-success mb-0">{{ deck.summary.mastered }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card shadow-sm text-center p-2">
+                    <div class="small text-muted text-uppercase fw-bold">Needs Review</div>
+                    <div id="statNeedsReviewCount" class="h4 fw-bold text-warning-emphasis mb-0">{{
+                        deck.summary.needs_review }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card shadow-sm text-center p-2">
+                    <div class="small text-muted text-uppercase fw-bold">Session Reviewed</div>
+                    <div id="statSessionReviewed" class="h4 fw-bold mb-0">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Keyboard-Accessible Flip Card -->
+        <section class="mx-auto" style="max-width: 780px;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span id="cardPositionLabel" class="small fw-semibold text-muted">Card 1 of {{ deck.cards | length
+                    }}</span>
+                <span id="cardMasteryBadge" class="badge bg-secondary">New</span>
+            </div>
+
+            <div id="flashcardInteractiveRegion" class="flashcard-stage card shadow-sm mb-3" role="button" tabindex="0"
+                aria-pressed="false" aria-label="Flashcard question. Press Space or Enter to flip and reveal answer.">
+                <div class="card-body flashcard-face d-flex flex-column justify-content-between p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span id="cardSubjectBadge" class="badge bg-primary">OS</span>
+                        <span id="cardSideIndicator" class="small text-uppercase fw-bold text-muted">Question (Press
+                            Space to Flip)</span>
+                    </div>
+
+                    <div id="flashcardFrontView">
+                        <h2 id="flashcardQuestionText" class="h4 fw-semibold mb-0"></h2>
+                    </div>
+
+                    <div id="flashcardBackView" class="d-none">
+                        <div class="small text-uppercase fw-bold text-success mb-1">Answer</div>
+                        <p id="flashcardAnswerText" class="mb-3" style="white-space: pre-line;"></p>
+                        <div class="alert alert-info py-2 px-3 small mb-0" id="flashcardTipBox"></div>
+                    </div>
+
+                    <div class="d-flex justify-content-end mt-3">
+                        <button type="button" id="btnFlipFlashcard" class="btn btn-outline-secondary btn-sm">
+                            Flip Card (Space)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mastery Tagging & Navigation Controls -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                <div class="btn-group">
+                    <button type="button" id="btnPrevCard" class="btn btn-outline-secondary">
+                        ← Previous
+                    </button>
+                    <button type="button" id="btnNextCard" class="btn btn-outline-secondary">
+                        Next →
+                    </button>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="button" id="btnMarkNeedsReview" class="btn btn-warning text-dark fw-semibold">
+                        Needs Review (1)
+                    </button>
+                    <button type="button" id="btnMarkMastered" class="btn btn-success fw-semibold">
+                        Mastered (2)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Session Score Summary Panel -->
+            <div id="sessionScoreSummaryCard" class="card border-success shadow-sm d-none" aria-live="polite">
+                <div class="card-header bg-success text-white">
+                    <h2 class="h6 mb-0 fw-bold">Session Score Summary</h2>
+                </div>
+                <div class="card-body">
+                    <p id="sessionScoreSummaryText" class="mb-2"></p>
+                    <button type="button" id="btnRestartSession" class="btn btn-outline-success btn-sm">
+                        Start Another Round
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script id="initialFlashcardDeckData" type="application/json">{{ deck | tojson }}</script>
+    <script src="{{ url_for('static', filename='js/cs_flashcards.js') }}"></script>
+</body>
+
+</html>

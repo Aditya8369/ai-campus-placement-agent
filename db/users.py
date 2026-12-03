@@ -10,13 +10,12 @@ import json
 import logging
 import os
 import secrets
-import sqlite3
 import time
 import uuid
 from typing import Any, Dict, List, Optional
 
 import config
-from db.connection import get_connection, transaction
+from db.connection import get_connection, is_integrity_error, table_exists, transaction
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +37,9 @@ def create_user(
                 (user_id, name.strip(), email.strip().lower(), password_hash)
             )
         return True
-    except sqlite3.IntegrityError:
-        return False
     except Exception as exc:
+        if is_integrity_error(exc):
+            return False
         logger.error(f"Error creating user: {exc}")
         raise
 
@@ -50,7 +49,7 @@ def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
     with get_connection() as conn:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT * FROM users WHERE email = ?",
+            "SELECT * FROM users WHERE LOWER(email) = ?",
             (email.strip().lower(),)
         )
         row = cursor.fetchone()
@@ -463,17 +462,28 @@ def get_email_notification_preferences(student_id: str) -> Dict[str, Any]:
         )
         row = cursor.fetchone()
         if row:
-            return dict(row)
+            rec = dict(row)
+            return {
+                "student_id": rec["student_id"],
+                "email": rec.get("email") or "",
+                "output_language": rec.get("output_language") or "en",
+                "email_enabled": bool(rec.get("email_enabled", 1)),
+                "notify_welcome": bool(rec.get("notify_welcome", 1)),
+                "notify_application_created": bool(rec.get("notify_application_created", 1)),
+                "notify_status_change": bool(rec.get("notify_status_change", 1)),
+                "notify_interview_reminder": bool(rec.get("notify_interview_reminder", 1)),
+                "notify_deadline_reminder": bool(rec.get("notify_deadline_reminder", 1)),
+            }
         return {
             "student_id": student_id,
             "email": "",
             "output_language": "en",
-            "email_enabled": 1,
-            "notify_welcome": 1,
-            "notify_application_created": 1,
-            "notify_status_change": 1,
-            "notify_interview_reminder": 1,
-            "notify_deadline_reminder": 1
+            "email_enabled": True,
+            "notify_welcome": True,
+            "notify_application_created": True,
+            "notify_status_change": True,
+            "notify_interview_reminder": True,
+            "notify_deadline_reminder": True
         }
 
 
@@ -609,8 +619,7 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
         ]
 
         for table in cascade_tables:
-            cursor.execute(f"SELECT name FROM sqlite_master WHERE type='table' AND name='{table}'")
-            if cursor.fetchone():
+            if table_exists(cursor, table):
                 try:
                     cursor.execute(f"DELETE FROM {table} WHERE student_id = ?", (student_id,))
                     deleted_counts[table] = cursor.rowcount

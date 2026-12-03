@@ -1,0 +1,6924 @@
+{
+  "version": "1.0",
+  "description": "Known legacy dead-code findings baselined at adoption (#1144). New findings fail CI.",
+  "entries": [
+    {
+      "path": "agents/bullet_agent.py",
+      "kind": "unused_variable",
+      "symbol": "STRONG_POWER_VERBS",
+      "line": 29
+    },
+    {
+      "path": "agents/bullet_agent.py",
+      "kind": "unused_variable",
+      "symbol": "company_name",
+      "line": 85
+    },
+    {
+      "path": "agents/bullet_agent.py",
+      "kind": "unused_variable",
+      "symbol": "first_word",
+      "line": 108
+    },
+    {
+      "path": "agents/bullet_agent.py",
+      "kind": "unused_variable",
+      "symbol": "role_target",
+      "line": 85
+    },
+    {
+      "path": "agents/coding_agent.py",
+      "kind": "unused_variable",
+      "symbol": "code",
+      "line": 518
+    },
+    {
+      "path": "agents/coding_agent.py",
+      "kind": "unused_variable",
+      "symbol": "language",
+      "line": 518
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_import",
+      "symbol": "Callable",
+      "line": 4
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 3
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_import",
+      "symbol": "bind_log_context",
+      "line": 10
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_import",
+      "symbol": "get_logger",
+      "line": 10
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_variable",
+      "symbol": "analysis_id",
+      "line": 411
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_variable",
+      "symbol": "fallback_payload",
+      "line": 488
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_variable",
+      "symbol": "progress_map",
+      "line": 479
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_variable",
+      "symbol": "rendered_prompt",
+      "line": 186
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_variable",
+      "symbol": "selected_options",
+      "line": 411
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_variable",
+      "symbol": "stored_result",
+      "line": 515
+    },
+    {
+      "path": "agents/coordinator.py",
+      "kind": "unused_variable",
+      "symbol": "stream_gen",
+      "line": 490
+    },
+    {
+      "path": "agents/coordinator_schema.py",
+      "kind": "unused_class",
+      "symbol": "CoordinatorResponseSchema",
+      "line": 232
+    },
+    {
+      "path": "agents/follow_up_note_agent.py",
+      "kind": "unused_variable",
+      "symbol": "note_type",
+      "line": 185
+    },
+    {
+      "path": "agents/internship_agent.py",
+      "kind": "unused_variable",
+      "symbol": "min_match",
+      "line": 24
+    },
+    {
+      "path": "agents/interview_agent.py",
+      "kind": "unused_variable",
+      "symbol": "company_name",
+      "line": 22
+    },
+    {
+      "path": "agents/interview_agent.py",
+      "kind": "unused_variable",
+      "symbol": "kwargs",
+      "line": 22
+    },
+    {
+      "path": "agents/linkedin_agent.py",
+      "kind": "unused_variable",
+      "symbol": "overall_score",
+      "line": 251
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "alignment",
+      "line": 1008
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "bold",
+      "line": 1012
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "bottom_margin",
+      "line": 1002
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "italic",
+      "line": 452
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "left_margin",
+      "line": 1003
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "line_spacing",
+      "line": 1028
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "rgb",
+      "line": 1032
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "right_margin",
+      "line": 1004
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "space_after",
+      "line": 1029
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "space_before",
+      "line": 529
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_attribute",
+      "symbol": "top_margin",
+      "line": 1001
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_variable",
+      "symbol": "c_name",
+      "line": 436
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_variable",
+      "symbol": "candidate_name",
+      "line": 542
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_variable",
+      "symbol": "resume_facts",
+      "line": 929
+    },
+    {
+      "path": "agents/outreach_agent.py",
+      "kind": "unused_variable",
+      "symbol": "resume_summary",
+      "line": 248
+    },
+    {
+      "path": "agents/project_deep_dive_agent.py",
+      "kind": "unused_variable",
+      "symbol": "company_name",
+      "line": 173
+    },
+    {
+      "path": "agents/project_deep_dive_agent.py",
+      "kind": "unused_variable",
+      "symbol": "p_desc",
+      "line": 451
+    },
+    {
+      "path": "agents/project_deep_dive_agent.py",
+      "kind": "unused_variable",
+      "symbol": "question",
+      "line": 421
+    },
+    {
+      "path": "agents/roadmap_agent.py",
+      "kind": "unused_variable",
+      "symbol": "target_role",
+      "line": 543
+    },
+    {
+      "path": "agents/role_prep_agent.py",
+      "kind": "unused_callable",
+      "symbol": "get_supported_roles",
+      "line": 797
+    },
+    {
+      "path": "agents/role_prep_agent.py",
+      "kind": "unused_variable",
+      "symbol": "existing_skills_lower",
+      "line": 837
+    },
+    {
+      "path": "agents/role_prep_agent.py",
+      "kind": "unused_variable",
+      "symbol": "skill_gaps_lower",
+      "line": 838
+    },
+    {
+      "path": "agents/self_introduction_agent.py",
+      "kind": "unused_variable",
+      "symbol": "target_duration",
+      "line": 398
+    },
+    {
+      "path": "agents/star_agent.py",
+      "kind": "unused_variable",
+      "symbol": "question",
+      "line": 261
+    },
+    {
+      "path": "agents/star_agent.py",
+      "kind": "unused_variable",
+      "symbol": "question_type",
+      "line": 261
+    },
+    {
+      "path": "agents/star_agent.py",
+      "kind": "unused_variable",
+      "symbol": "word_count",
+      "line": 390
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "add_checklist_item",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "calculate_checklist_progress",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "delete_checklist_item",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_dashboard_drive_reminder",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_default_checklist",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_drive_day_checklist",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "rename_checklist_item",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "reset_drive_day_checklist",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "save_drive_day_checklist",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "switch_drive_mode",
+      "line": 1370
+    },
+    {
+      "path": "db/tracker.py",
+      "kind": "unused_import",
+      "symbol": "toggle_checklist_item",
+      "line": 1370
+    },
+    {
+      "path": "routes/__init__.py",
+      "kind": "unused_callable",
+      "symbol": "add_static_version",
+      "line": 578
+    },
+    {
+      "path": "routes/__init__.py",
+      "kind": "unused_variable",
+      "symbol": "error",
+      "line": 684
+    },
+    {
+      "path": "routes/__init__.py",
+      "kind": "unused_variable",
+      "symbol": "req_id",
+      "line": 664
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "Any",
+      "line": 19
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 92
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 69
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 74
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "CohortAnalyticsService",
+      "line": 60
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 67
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_LOCALE",
+      "line": 79
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_OUTPUT_LOCALE",
+      "line": 86
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 19
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 43
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 71
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "HTTPException",
+      "line": 39
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 72
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 68
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "JobFeedService",
+      "line": 66
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "JobRecommendationAgent",
+      "line": 63
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 79
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 73
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 19
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "OUTPUT_LOCALE_NAMES",
+      "line": 86
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 19
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 75
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "Pagination",
+      "line": 59
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 18
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 77
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 61
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "RequestEntityTooLarge",
+      "line": 39
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 79
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_OUTPUT_LOCALES",
+      "line": 86
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_ROLES",
+      "line": 78
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 76
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 70
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 19
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "calculate_speaking_time",
+      "line": 76
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "check_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 93
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 93
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "csrf",
+      "line": 92
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "csv",
+      "line": 16
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_password_strength",
+      "line": 58
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_resume_ats_score",
+      "line": 64
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "g",
+      "line": 21
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 92
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "generate_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "get_all_translations_for_locale",
+      "line": 79
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 93
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "get_migration_status",
+      "line": 41
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "get_translation",
+      "line": 79
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "hashlib",
+      "line": 15
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "io",
+      "line": 7
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 10
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "make_response",
+      "line": 21
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "pii_service",
+      "line": 61
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "rate_limit",
+      "line": 40
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 13
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 93
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "resolve_output_locale",
+      "line": 86
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "role_prep_agent",
+      "line": 78
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "run_batch_company_comparison",
+      "line": 62
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "run_database_migrations",
+      "line": 41
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "secrets",
+      "line": 14
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "secure_filename",
+      "line": 37
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "send_file",
+      "line": 21
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 93
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "shutil",
+      "line": 8
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "stream_with_context",
+      "line": 21
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/admin.py",
+      "kind": "unused_import",
+      "symbol": "uuid",
+      "line": 9
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unreachable_code",
+      "symbol": "",
+      "line": 2110
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_attribute",
+      "symbol": "modified",
+      "line": 2799
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "Any",
+      "line": 20
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 182
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 159
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 164
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "CohortAnalyticsService",
+      "line": 145
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 157
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_LOCALE",
+      "line": 169
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_OUTPUT_LOCALE",
+      "line": 176
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 20
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 45
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 161
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 162
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 158
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 169
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 163
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "OUTPUT_LOCALE_NAMES",
+      "line": 176
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 165
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "Pagination",
+      "line": 144
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 18
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "PlacementReadinessDashboardService",
+      "line": 151
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 167
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 146
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "RESUME_TEMPLATES",
+      "line": 195
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 169
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_OUTPUT_LOCALES",
+      "line": 176
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 166
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 160
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 20
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "_saved_job_description_fields",
+      "line": 124
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "calculate_speaking_time",
+      "line": 166
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "check_password_hash",
+      "line": 39
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 183
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 183
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "create_saved_job_description",
+      "line": 46
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "csv",
+      "line": 16
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "current_app",
+      "line": 22
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 17
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "delete_saved_job_description",
+      "line": 46
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_password_strength",
+      "line": 143
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "extract_job_description_from_url",
+      "line": 209
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 182
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "generate_password_hash",
+      "line": 39
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "get_all_translations_for_locale",
+      "line": 169
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 183
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "get_migration_status",
+      "line": 43
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "get_or_compute_pdf_metadata_hygiene",
+      "line": 214
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "get_saved_job_description_by_id",
+      "line": 46
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "get_translation",
+      "line": 169
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "hashlib",
+      "line": 15
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 183
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "resolve_output_locale",
+      "line": 176
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "run_database_migrations",
+      "line": 43
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "secrets",
+      "line": 14
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 183
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "stream_with_context",
+      "line": 22
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 17
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_import",
+      "symbol": "update_saved_job_description",
+      "line": 46
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "file_uuid",
+      "line": 1190
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "filename_lower",
+      "line": 5943
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "initial_recommended_jobs",
+      "line": 1640
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "raw_resume",
+      "line": 4570
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "req",
+      "line": 5937
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "restored_uid",
+      "line": 3721
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "stored_resume_id",
+      "line": 882
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "stored_resume_label",
+      "line": 883
+    },
+    {
+      "path": "routes/analysis.py",
+      "kind": "unused_variable",
+      "symbol": "was_authenticated",
+      "line": 3721
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "Any",
+      "line": 19
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 83
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 60
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 65
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "CohortAnalyticsService",
+      "line": 51
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 58
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_OUTPUT_LOCALE",
+      "line": 77
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 19
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 44
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 62
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "HTTPException",
+      "line": 39
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 63
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 59
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "JobFeedService",
+      "line": 57
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "JobRecommendationAgent",
+      "line": 54
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 70
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 64
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 19
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "OUTPUT_LOCALE_NAMES",
+      "line": 77
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 19
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 66
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "Pagination",
+      "line": 50
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 18
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 68
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 52
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "RequestEntityTooLarge",
+      "line": 39
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "Response",
+      "line": 21
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_OUTPUT_LOCALES",
+      "line": 77
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_ROLES",
+      "line": 69
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 67
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 61
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 19
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "calculate_speaking_time",
+      "line": 67
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "check_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 84
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 84
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "csv",
+      "line": 16
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "current_app",
+      "line": 21
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 17
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_password_strength",
+      "line": 49
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_resume_ats_score",
+      "line": 55
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "g",
+      "line": 21
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 83
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "generate_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 84
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "hashlib",
+      "line": 15
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "io",
+      "line": 7
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "make_response",
+      "line": 21
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "pii_service",
+      "line": 52
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 13
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 84
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "resolve_output_locale",
+      "line": 77
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "role_prep_agent",
+      "line": 69
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "run_batch_company_comparison",
+      "line": 53
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "secure_filename",
+      "line": 37
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "send_file",
+      "line": 21
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 84
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "shutil",
+      "line": 8
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "stream_with_context",
+      "line": 21
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 17
+    },
+    {
+      "path": "routes/api.py",
+      "kind": "unused_import",
+      "symbol": "uuid",
+      "line": 9
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_attribute",
+      "symbol": "permanent",
+      "line": 404
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 126
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 103
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 108
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "CohortAnalyticsService",
+      "line": 94
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 101
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_LOCALE",
+      "line": 113
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 43
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 105
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "HTTPException",
+      "line": 39
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 106
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 102
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "JobFeedService",
+      "line": 100
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "JobRecommendationAgent",
+      "line": 97
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 113
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 107
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 19
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 109
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "Pagination",
+      "line": 93
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 18
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 111
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 95
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "RequestEntityTooLarge",
+      "line": 39
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 113
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_ROLES",
+      "line": 112
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 110
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 104
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 19
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "calculate_speaking_time",
+      "line": 110
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 136
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 136
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "csrf",
+      "line": 126
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "csv",
+      "line": 16
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_resume_ats_score",
+      "line": 98
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "g",
+      "line": 21
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 126
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "get_all_translations_for_locale",
+      "line": 113
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 136
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "get_migration_status",
+      "line": 41
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "get_translation",
+      "line": 113
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "io",
+      "line": 7
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 6
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "pii_service",
+      "line": 95
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 13
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 136
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "role_prep_agent",
+      "line": 112
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "run_batch_company_comparison",
+      "line": 96
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "run_database_migrations",
+      "line": 41
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "secure_filename",
+      "line": 37
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 136
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "shutil",
+      "line": 8
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_variable",
+      "symbol": "failure_count",
+      "line": 331
+    },
+    {
+      "path": "routes/auth.py",
+      "kind": "unused_variable",
+      "symbol": "remaining_seconds",
+      "line": 311
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 102
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 79
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 84
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "CohortAnalyticsService",
+      "line": 70
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 77
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_LOCALE",
+      "line": 89
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_OUTPUT_LOCALE",
+      "line": 96
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 19
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 43
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 81
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "HTTPException",
+      "line": 39
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 82
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 78
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "JobFeedService",
+      "line": 76
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "JobRecommendationAgent",
+      "line": 73
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 89
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 83
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 19
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "OUTPUT_LOCALE_NAMES",
+      "line": 96
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 19
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 85
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "Pagination",
+      "line": 69
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 18
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 87
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 71
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "RequestEntityTooLarge",
+      "line": 39
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "Response",
+      "line": 21
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 89
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_OUTPUT_LOCALES",
+      "line": 96
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_ROLES",
+      "line": 88
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 86
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 80
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 19
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "calculate_speaking_time",
+      "line": 86
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "check_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 103
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 103
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "csv",
+      "line": 16
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "current_app",
+      "line": 21
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 17
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_password_strength",
+      "line": 68
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_resume_ats_score",
+      "line": 74
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "flash",
+      "line": 21
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "g",
+      "line": 21
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 102
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "generate_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "get_all_translations_for_locale",
+      "line": 89
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 103
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "get_migration_status",
+      "line": 41
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "get_translation",
+      "line": 89
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "hashlib",
+      "line": 15
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "make_response",
+      "line": 21
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 6
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "pii_service",
+      "line": 71
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "redirect",
+      "line": 21
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 103
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "resolve_output_locale",
+      "line": 96
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "role_prep_agent",
+      "line": 88
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "run_batch_company_comparison",
+      "line": 72
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "run_database_migrations",
+      "line": 41
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "secrets",
+      "line": 14
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "secure_filename",
+      "line": 37
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 103
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "shutil",
+      "line": 8
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "stream_with_context",
+      "line": 21
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "time",
+      "line": 11
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 17
+    },
+    {
+      "path": "routes/coding_practice.py",
+      "kind": "unused_import",
+      "symbol": "url_for",
+      "line": 21
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 16
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 16
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 51
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "extract_text_from_docx",
+      "line": 38
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "extract_text_from_pdf",
+      "line": 38
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "get_student_profile",
+      "line": 20
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "validate_file_size",
+      "line": 38
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "validate_pdf_content",
+      "line": 38
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_import",
+      "symbol": "validate_resume_file",
+      "line": 38
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_variable",
+      "symbol": "filename_lower",
+      "line": 461
+    },
+    {
+      "path": "routes/common.py",
+      "kind": "unused_variable",
+      "symbol": "headers",
+      "line": 793
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_attribute",
+      "symbol": "modified",
+      "line": 3724
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_callable",
+      "symbol": "api_preparation_note_item",
+      "line": 2090
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_callable",
+      "symbol": "api_preparation_notes",
+      "line": 2042
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "Any",
+      "line": 19
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 158
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 135
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 140
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "CohortAnalyticsService",
+      "line": 126
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 133
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_LOCALE",
+      "line": 145
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 19
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 43
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "GOOD_SCORE_THRESHOLD",
+      "line": 117
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 137
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "HTTPException",
+      "line": 39
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 138
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 134
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "JobFeedService",
+      "line": 132
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "JobRecommendationAgent",
+      "line": 129
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 145
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 139
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 19
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "MASTERY_GOOD_SCORE_COUNT",
+      "line": 117
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "OUTPUT_LOCALE_NAMES",
+      "line": 152
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 141
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 18
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 143
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 127
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "RequestEntityTooLarge",
+      "line": 39
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 145
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_OUTPUT_LOCALES",
+      "line": 152
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_ROLES",
+      "line": 144
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 142
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 136
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 19
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "check_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 163
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 163
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "csv",
+      "line": 16
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "current_app",
+      "line": 21
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_password_strength",
+      "line": 124
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_resume_ats_score",
+      "line": 130
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "g",
+      "line": 21
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 158
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "generate_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "get_all_translations_for_locale",
+      "line": 145
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 163
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "get_migration_status",
+      "line": 41
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "get_translation",
+      "line": 145
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "io",
+      "line": 7
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "make_response",
+      "line": 21
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "pii_service",
+      "line": 127
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 13
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 163
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "resolve_output_locale",
+      "line": 152
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "role_prep_agent",
+      "line": 144
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "run_batch_company_comparison",
+      "line": 128
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "run_database_migrations",
+      "line": 41
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "secrets",
+      "line": 14
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "secure_filename",
+      "line": 37
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 163
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "shutil",
+      "line": 8
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "stream_with_context",
+      "line": 21
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_variable",
+      "symbol": "analysis_id",
+      "line": 778
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_variable",
+      "symbol": "api_preparation_note_item",
+      "line": 3243
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_variable",
+      "symbol": "api_preparation_notes",
+      "line": 3242
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_variable",
+      "symbol": "difficulty",
+      "line": 3263
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_variable",
+      "symbol": "remaining",
+      "line": 1562
+    },
+    {
+      "path": "routes/interview.py",
+      "kind": "unused_variable",
+      "symbol": "session_status",
+      "line": 354
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "Any",
+      "line": 19
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 112
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 89
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 94
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "CohortAnalyticsService",
+      "line": 80
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 87
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_LOCALE",
+      "line": 99
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_OUTPUT_LOCALE",
+      "line": 106
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 19
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 43
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 91
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "HTTPException",
+      "line": 39
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 92
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 88
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "JobFeedService",
+      "line": 86
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 99
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 93
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "OUTPUT_LOCALE_NAMES",
+      "line": 106
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 19
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 95
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "Pagination",
+      "line": 79
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 97
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 81
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "RequestEntityTooLarge",
+      "line": 39
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "Response",
+      "line": 21
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 99
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_OUTPUT_LOCALES",
+      "line": 106
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_ROLES",
+      "line": 98
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 96
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 90
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 19
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "calculate_speaking_time",
+      "line": 96
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "check_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 113
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 113
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "csv",
+      "line": 16
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 17
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_export_freshness",
+      "line": 1496
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_password_strength",
+      "line": 78
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_resume_ats_score",
+      "line": 84
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "g",
+      "line": 21
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 112
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "generate_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "get_all_translations_for_locale",
+      "line": 99
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 113
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "get_migration_status",
+      "line": 41
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "get_student_feature_controls",
+      "line": 1437
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "get_translation",
+      "line": 99
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "hashlib",
+      "line": 15
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "io",
+      "line": 7
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "make_response",
+      "line": 21
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "pii_service",
+      "line": 81
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "rate_limit",
+      "line": 40
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 13
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 113
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "resolve_output_locale",
+      "line": 106
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "role_prep_agent",
+      "line": 98
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "run_batch_company_comparison",
+      "line": 82
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "run_database_migrations",
+      "line": 41
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "secrets",
+      "line": 14
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "secure_filename",
+      "line": 37
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 113
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "shutil",
+      "line": 8
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "stream_with_context",
+      "line": 21
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "time",
+      "line": 11
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 17
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_import",
+      "symbol": "uuid",
+      "line": 9
+    },
+    {
+      "path": "routes/jobs.py",
+      "kind": "unused_variable",
+      "symbol": "force_refresh",
+      "line": 431
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 98
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 75
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 80
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "CohortAnalyticsService",
+      "line": 58
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 73
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_LOCALE",
+      "line": 85
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 43
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 77
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "HTTPException",
+      "line": 39
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 78
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 74
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "JobFeedService",
+      "line": 72
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "JobRecommendationAgent",
+      "line": 61
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 85
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 79
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 19
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "OUTPUT_LOCALE_NAMES",
+      "line": 92
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 19
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 81
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "Pagination",
+      "line": 57
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 18
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 83
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 59
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "RequestEntityTooLarge",
+      "line": 39
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 85
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_OUTPUT_LOCALES",
+      "line": 92
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_ROLES",
+      "line": 84
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 82
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 76
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 19
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "calculate_speaking_time",
+      "line": 82
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "check_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 99
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 99
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "csrf",
+      "line": 98
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "csv",
+      "line": 16
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "current_app",
+      "line": 21
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 17
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_password_strength",
+      "line": 56
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_resume_ats_score",
+      "line": 62
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "g",
+      "line": 21
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 98
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "generate_password_hash",
+      "line": 38
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "get_all_translations_for_locale",
+      "line": 85
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 99
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "get_migration_status",
+      "line": 41
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "get_translation",
+      "line": 85
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "pii_service",
+      "line": 59
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 13
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 99
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "role_prep_agent",
+      "line": 84
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "run_batch_company_comparison",
+      "line": 60
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "run_database_migrations",
+      "line": 41
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "secrets",
+      "line": 14
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 99
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "shutil",
+      "line": 8
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "stream_with_context",
+      "line": 21
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "time",
+      "line": 11
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 17
+    },
+    {
+      "path": "routes/reports.py",
+      "kind": "unused_import",
+      "symbol": "uuid",
+      "line": 9
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "ALL_CATEGORIES",
+      "line": 116
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "CATEGORY_META",
+      "line": 116
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "CSRFError",
+      "line": 154
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "CodingAssessmentAgent",
+      "line": 130
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "CodingPracticeAgent",
+      "line": 135
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "CoordinatorAgent",
+      "line": 128
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "DEFAULT_LOCALE",
+      "line": 141
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "EmailNotificationService",
+      "line": 44
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "GitHubAnalyzerAgent",
+      "line": 132
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "HTTPException",
+      "line": 40
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "InternshipRecommendationAgent",
+      "line": 133
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "InterviewAgent",
+      "line": 129
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "JobFeedService",
+      "line": 127
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "JobRecommendationAgent",
+      "line": 124
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "LOCALE_NAMES",
+      "line": 141
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "LinkedInAgent",
+      "line": 134
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "NOTE_TYPES",
+      "line": 137
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "OUTPUT_LOCALE_NAMES",
+      "line": 148
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "OutreachGeneratorAgent",
+      "line": 136
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "ProjectDeepDiveAgent",
+      "line": 139
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "REDACTION_TOKENS",
+      "line": 115
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "RequestEntityTooLarge",
+      "line": 40
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 141
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_OUTPUT_LOCALES",
+      "line": 148
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "SUPPORTED_ROLES",
+      "line": 140
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "SelfIntroductionAgent",
+      "line": 138
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "StarEvaluationAgent",
+      "line": 131
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "calculate_checklist_progress",
+      "line": 1512
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "calculate_speaking_time",
+      "line": 138
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "check_password_hash",
+      "line": 39
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "clear_sensitive_texts",
+      "line": 155
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "configure_logging",
+      "line": 155
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_password_strength",
+      "line": 112
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "evaluate_resume_ats_score",
+      "line": 125
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "generate_csrf",
+      "line": 154
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "generate_password_hash",
+      "line": 39
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_all_translations_for_locale",
+      "line": 141
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_current_request_id",
+      "line": 155
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_dashboard_drive_reminder",
+      "line": 1512
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_default_checklist",
+      "line": 1512
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_migration_status",
+      "line": 42
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_placement_activity_timeline",
+      "line": 116
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_readiness_effort_summary",
+      "line": 116
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "get_translation",
+      "line": 141
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "io",
+      "line": 7
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "log_placement_activity",
+      "line": 116
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "merge_job_applications",
+      "line": 45
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 6
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "pii_service",
+      "line": 115
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "rate_limit",
+      "line": 41
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "register_sensitive_text",
+      "line": 155
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "resolve_output_locale",
+      "line": 148
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "role_prep_agent",
+      "line": 140
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "run_batch_company_comparison",
+      "line": 123
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "run_database_migrations",
+      "line": 42
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "save_drive_day_checklist",
+      "line": 1512
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "secrets",
+      "line": 14
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "secure_filename",
+      "line": 38
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "send_file",
+      "line": 21
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "set_current_request_id",
+      "line": 155
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "shutil",
+      "line": 8
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "stream_with_context",
+      "line": 21
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 17
+    },
+    {
+      "path": "routes/tracker.py",
+      "kind": "unused_variable",
+      "symbol": "deadline_date",
+      "line": 697
+    },
+    {
+      "path": "scripts/check_docs.py",
+      "kind": "unused_variable",
+      "symbol": "covered",
+      "line": 95
+    },
+    {
+      "path": "scripts/check_docs.py",
+      "kind": "unused_variable",
+      "symbol": "total",
+      "line": 93
+    },
+    {
+      "path": "services/saved_jobs_service.py",
+      "kind": "unused_import",
+      "symbol": "count_saved_job_descriptions",
+      "line": 10
+    },
+    {
+      "path": "utils/access_denial_explainer.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 10
+    },
+    {
+      "path": "utils/account_lockout_service.py",
+      "kind": "unused_attribute",
+      "symbol": "sleep_func",
+      "line": 89
+    },
+    {
+      "path": "utils/account_lockout_service.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 31
+    },
+    {
+      "path": "utils/account_lockout_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 31
+    },
+    {
+      "path": "utils/account_merge_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/account_retention_service.py",
+      "kind": "unused_callable",
+      "symbol": "get_inactive_account_audit_logs",
+      "line": 261
+    },
+    {
+      "path": "utils/account_retention_service.py",
+      "kind": "unused_variable",
+      "symbol": "init_inactive_account_retention_schema",
+      "line": 107
+    },
+    {
+      "path": "utils/ai_disclaimer_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 15
+    },
+    {
+      "path": "utils/ai_disclaimer_service.py",
+      "kind": "unused_variable",
+      "symbol": "theme",
+      "line": 110
+    },
+    {
+      "path": "utils/ai_metrics.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 21
+    },
+    {
+      "path": "utils/ai_metrics.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 20
+    },
+    {
+      "path": "utils/ai_quota_service.py",
+      "kind": "unused_callable",
+      "symbol": "get_status",
+      "line": 165
+    },
+    {
+      "path": "utils/ai_versioning_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 16
+    },
+    {
+      "path": "utils/ai_versioning_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 18
+    },
+    {
+      "path": "utils/analysis_cache.py",
+      "kind": "unused_callable",
+      "symbol": "purge_stale_or_expired_entries",
+      "line": 78
+    },
+    {
+      "path": "utils/analysis_cost_estimator.py",
+      "kind": "unused_import",
+      "symbol": "COST_PER_CANDIDATE_TOKEN",
+      "line": 13
+    },
+    {
+      "path": "utils/analysis_cost_estimator.py",
+      "kind": "unused_import",
+      "symbol": "COST_PER_PROMPT_TOKEN",
+      "line": 13
+    },
+    {
+      "path": "utils/analysis_cost_estimator.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 11
+    },
+    {
+      "path": "utils/analysis_export_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 17
+    },
+    {
+      "path": "utils/analysis_feedback_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 19
+    },
+    {
+      "path": "utils/analysis_feedback_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 17
+    },
+    {
+      "path": "utils/analysis_reproducibility_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 17
+    },
+    {
+      "path": "utils/answer_quality_checklist.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 21
+    },
+    {
+      "path": "utils/answer_quality_checklist.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 21
+    },
+    {
+      "path": "utils/answer_quality_checklist.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 19
+    },
+    {
+      "path": "utils/answer_quality_checklist.py",
+      "kind": "unused_variable",
+      "symbol": "question_type",
+      "line": 78
+    },
+    {
+      "path": "utils/api_deprecation.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 22
+    },
+    {
+      "path": "utils/api_deprecation.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 20
+    },
+    {
+      "path": "utils/api_deprecation.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 22
+    },
+    {
+      "path": "utils/api_replay_service.py",
+      "kind": "unused_callable",
+      "symbol": "list_retry_records",
+      "line": 379
+    },
+    {
+      "path": "utils/api_replay_service.py",
+      "kind": "unused_import",
+      "symbol": "Union",
+      "line": 32
+    },
+    {
+      "path": "utils/application_archive_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 9
+    },
+    {
+      "path": "utils/application_board_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/application_stage_filters.py",
+      "kind": "unused_attribute",
+      "symbol": "VALID_STAGES",
+      "line": 62
+    },
+    {
+      "path": "utils/application_stage_filters.py",
+      "kind": "unused_callable",
+      "symbol": "get_stage_funnel_summary",
+      "line": 194
+    },
+    {
+      "path": "utils/application_stage_filters.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 19
+    },
+    {
+      "path": "utils/application_stage_filters.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 15
+    },
+    {
+      "path": "utils/application_stage_filters.py",
+      "kind": "unused_variable",
+      "symbol": "now",
+      "line": 151
+    },
+    {
+      "path": "utils/application_timeline_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 25
+    },
+    {
+      "path": "utils/application_timeline_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 22
+    },
+    {
+      "path": "utils/application_tracker.py",
+      "kind": "unused_callable",
+      "symbol": "delete_application",
+      "line": 354
+    },
+    {
+      "path": "utils/aptitude_service.py",
+      "kind": "unused_callable",
+      "symbol": "get_supported_difficulties",
+      "line": 239
+    },
+    {
+      "path": "utils/aptitude_service.py",
+      "kind": "unused_variable",
+      "symbol": "DEFAULT_TIME_LIMIT_SECONDS",
+      "line": 30
+    },
+    {
+      "path": "utils/archived_report_comparer.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 9
+    },
+    {
+      "path": "utils/archived_report_comparer.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 9
+    },
+    {
+      "path": "utils/async_pipeline.py",
+      "kind": "unused_attribute",
+      "symbol": "student_id",
+      "line": 60
+    },
+    {
+      "path": "utils/async_pipeline.py",
+      "kind": "unused_callable",
+      "symbol": "get_next_event",
+      "line": 215
+    },
+    {
+      "path": "utils/async_pipeline.py",
+      "kind": "unused_variable",
+      "symbol": "student_id",
+      "line": 295
+    },
+    {
+      "path": "utils/ats_confidence_service.py",
+      "kind": "unused_variable",
+      "symbol": "ats_breakdown",
+      "line": 12
+    },
+    {
+      "path": "utils/ats_confidence_service.py",
+      "kind": "unused_variable",
+      "symbol": "review_data",
+      "line": 12
+    },
+    {
+      "path": "utils/ats_score_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 34
+    },
+    {
+      "path": "utils/ats_score_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 34
+    },
+    {
+      "path": "utils/ats_score_service.py",
+      "kind": "unused_variable",
+      "symbol": "b_key",
+      "line": 962
+    },
+    {
+      "path": "utils/ats_score_service.py",
+      "kind": "unused_variable",
+      "symbol": "full_resume",
+      "line": 523
+    },
+    {
+      "path": "utils/ats_score_service.py",
+      "kind": "unused_variable",
+      "symbol": "missing_degree",
+      "line": 648
+    },
+    {
+      "path": "utils/backup_restoration.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 20
+    },
+    {
+      "path": "utils/backup_retention.py",
+      "kind": "unused_class",
+      "symbol": "BackupRetentionError",
+      "line": 30
+    },
+    {
+      "path": "utils/backup_verification_dashboard.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 11
+    },
+    {
+      "path": "utils/backup_verification_dashboard.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 12
+    },
+    {
+      "path": "utils/backup_verification_dashboard.py",
+      "kind": "unused_import",
+      "symbol": "timedelta",
+      "line": 12
+    },
+    {
+      "path": "utils/basic_analysis_fallback.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 22
+    },
+    {
+      "path": "utils/basic_analysis_fallback.py",
+      "kind": "unused_import",
+      "symbol": "SECTION_WEIGHTS",
+      "line": 24
+    },
+    {
+      "path": "utils/basic_analysis_fallback.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 22
+    },
+    {
+      "path": "utils/basic_analysis_fallback.py",
+      "kind": "unused_import",
+      "symbol": "normalize_skill_name",
+      "line": 33
+    },
+    {
+      "path": "utils/basic_analysis_fallback.py",
+      "kind": "unused_variable",
+      "symbol": "company_name",
+      "line": 48
+    },
+    {
+      "path": "utils/batch_analytics_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 17
+    },
+    {
+      "path": "utils/batch_analyzer.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 14
+    },
+    {
+      "path": "utils/batch_analyzer.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 10
+    },
+    {
+      "path": "utils/behavioural_story_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 28
+    },
+    {
+      "path": "utils/behavioural_story_service.py",
+      "kind": "unused_variable",
+      "symbol": "question_category",
+      "line": 486
+    },
+    {
+      "path": "utils/bookmark_folders.py",
+      "kind": "unused_variable",
+      "symbol": "DEFAULT_FOLDER_COLORS",
+      "line": 33
+    },
+    {
+      "path": "utils/bulk_applications_service.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 16
+    },
+    {
+      "path": "utils/bullet_rewriter.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 24
+    },
+    {
+      "path": "utils/bullet_rewriter.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 19
+    },
+    {
+      "path": "utils/bullet_rewriter.py",
+      "kind": "unused_variable",
+      "symbol": "section",
+      "line": 526
+    },
+    {
+      "path": "utils/bullet_rewriter.py",
+      "kind": "unused_variable",
+      "symbol": "target_role",
+      "line": 526
+    },
+    {
+      "path": "utils/bullet_rewriter_engine.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 5
+    },
+    {
+      "path": "utils/calendar_conflict_service.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 7
+    },
+    {
+      "path": "utils/calendar_recurrence_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 8
+    },
+    {
+      "path": "utils/calendar_recurrence_service.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 7
+    },
+    {
+      "path": "utils/calendar_recurrence_service.py",
+      "kind": "unused_variable",
+      "symbol": "count",
+      "line": 40
+    },
+    {
+      "path": "utils/calendar_timezone_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 17
+    },
+    {
+      "path": "utils/captcha.py",
+      "kind": "unused_variable",
+      "symbol": "form_type",
+      "line": 182
+    },
+    {
+      "path": "utils/career_preferences_service.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 20
+    },
+    {
+      "path": "utils/career_preferences_service.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 21
+    },
+    {
+      "path": "utils/career_preferences_service.py",
+      "kind": "unused_import",
+      "symbol": "Union",
+      "line": 21
+    },
+    {
+      "path": "utils/chart_palette.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 16
+    },
+    {
+      "path": "utils/chart_palette.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 16
+    },
+    {
+      "path": "utils/chart_palette.py",
+      "kind": "unused_variable",
+      "symbol": "DEFAULT_ACCESSIBLE_STYLE",
+      "line": 126
+    },
+    {
+      "path": "utils/ci_pipeline_validator.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 31
+    },
+    {
+      "path": "utils/ci_pipeline_validator.py",
+      "kind": "unused_variable",
+      "symbol": "TEST_CATEGORIES",
+      "line": 48
+    },
+    {
+      "path": "utils/cleanup.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 2
+    },
+    {
+      "path": "utils/coding_export_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 15
+    },
+    {
+      "path": "utils/coding_export_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 16
+    },
+    {
+      "path": "utils/coding_export_service.py",
+      "kind": "unused_variable",
+      "symbol": "coding_export_service",
+      "line": 206
+    },
+    {
+      "path": "utils/coding_hint_ladder_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/coding_hint_ladder_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 7
+    },
+    {
+      "path": "utils/cohort_analytics.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 8
+    },
+    {
+      "path": "utils/cohort_analytics.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 8
+    },
+    {
+      "path": "utils/coldstart_monitor.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 13
+    },
+    {
+      "path": "utils/company_data_validator.py",
+      "kind": "unused_import",
+      "symbol": "Callable",
+      "line": 33
+    },
+    {
+      "path": "utils/company_data_validator.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 25
+    },
+    {
+      "path": "utils/company_data_validator.py",
+      "kind": "unused_variable",
+      "symbol": "context_name",
+      "line": 261
+    },
+    {
+      "path": "utils/company_data_validator.py",
+      "kind": "unused_variable",
+      "symbol": "total_warnings",
+      "line": 842
+    },
+    {
+      "path": "utils/company_prep_guide.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 9
+    },
+    {
+      "path": "utils/company_profile_manager.py",
+      "kind": "unused_callable",
+      "symbol": "delete_company_profile_permanently",
+      "line": 505
+    },
+    {
+      "path": "utils/company_profile_manager.py",
+      "kind": "unused_variable",
+      "symbol": "dt",
+      "line": 626
+    },
+    {
+      "path": "utils/company_schema_validator.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 21
+    },
+    {
+      "path": "utils/company_schema_validator.py",
+      "kind": "unused_variable",
+      "symbol": "value",
+      "line": 99
+    },
+    {
+      "path": "utils/company_timeline_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/company_watchlist_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 26
+    },
+    {
+      "path": "utils/csrf.py",
+      "kind": "unused_import",
+      "symbol": "g",
+      "line": 14
+    },
+    {
+      "path": "utils/csrf.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 7
+    },
+    {
+      "path": "utils/csv_export_service.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 25
+    },
+    {
+      "path": "utils/csv_export_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 25
+    },
+    {
+      "path": "utils/daily_prep_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 18
+    },
+    {
+      "path": "utils/daily_prep_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 18
+    },
+    {
+      "path": "utils/daily_prep_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 14
+    },
+    {
+      "path": "utils/daily_prep_service.py",
+      "kind": "unused_variable",
+      "symbol": "now_dt",
+      "line": 77
+    },
+    {
+      "path": "utils/daily_quota_service.py",
+      "kind": "unused_import",
+      "symbol": "Union",
+      "line": 38
+    },
+    {
+      "path": "utils/data_export_freshness.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 11
+    },
+    {
+      "path": "utils/data_freshness_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/data_import_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/data_retention_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/data_retention_service.py",
+      "kind": "unused_variable",
+      "symbol": "DEFAULT_POLICY",
+      "line": 16
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unreachable_code",
+      "symbol": "",
+      "line": 3888
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_callable",
+      "symbol": "rename_saved_job_description",
+      "line": 5560
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "add_checklist_item",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "calculate_p95",
+      "line": 7015
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "delete_checklist_item",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "export_ai_metrics_csv",
+      "line": 7015
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "get_ai_metrics_summary",
+      "line": 7015
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "get_dashboard_drive_reminder",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "get_default_checklist",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "get_drive_day_checklist",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "record_ai_call_metric",
+      "line": 7015
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "rename_checklist_item",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "reset_drive_day_checklist",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "save_drive_day_checklist",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "switch_drive_mode",
+      "line": 7197
+    },
+    {
+      "path": "utils/database.py",
+      "kind": "unused_import",
+      "symbol": "toggle_checklist_item",
+      "line": 7197
+    },
+    {
+      "path": "utils/deadline_reminders.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 22
+    },
+    {
+      "path": "utils/deadline_reminders.py",
+      "kind": "unused_variable",
+      "symbol": "max_scan_date",
+      "line": 155
+    },
+    {
+      "path": "utils/delivery_history_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 17
+    },
+    {
+      "path": "utils/demo_mode.py",
+      "kind": "unused_callable",
+      "symbol": "is_demo_session",
+      "line": 657
+    },
+    {
+      "path": "utils/dependency_audit.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 23
+    },
+    {
+      "path": "utils/dependency_audit.py",
+      "kind": "unused_variable",
+      "symbol": "fail_on_vulnerabilities",
+      "line": 256
+    },
+    {
+      "path": "utils/drive_day_checklist.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 21
+    },
+    {
+      "path": "utils/drive_day_checklist.py",
+      "kind": "unused_variable",
+      "symbol": "two_days_later",
+      "line": 806
+    },
+    {
+      "path": "utils/drive_logistics_engine.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 3
+    },
+    {
+      "path": "utils/drive_matching_explanation.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 8
+    },
+    {
+      "path": "utils/dsa_checklist_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 13
+    },
+    {
+      "path": "utils/duplicate_analysis_detector.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 10
+    },
+    {
+      "path": "utils/duplicate_resume_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 18
+    },
+    {
+      "path": "utils/duplicate_resume_service.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 15
+    },
+    {
+      "path": "utils/duplicate_resume_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 17
+    },
+    {
+      "path": "utils/duplicate_resume_service.py",
+      "kind": "unused_variable",
+      "symbol": "file_size",
+      "line": 88
+    },
+    {
+      "path": "utils/email_change_service.py",
+      "kind": "unused_attribute",
+      "symbol": "CANCEL_WINDOW_SECONDS",
+      "line": 135
+    },
+    {
+      "path": "utils/email_change_service.py",
+      "kind": "unused_callable",
+      "symbol": "init_email_change_tables",
+      "line": 77
+    },
+    {
+      "path": "utils/email_service.py",
+      "kind": "unused_variable",
+      "symbol": "locale",
+      "line": 217
+    },
+    {
+      "path": "utils/experience_search_service.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 29
+    },
+    {
+      "path": "utils/experience_search_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 25
+    },
+    {
+      "path": "utils/experience_search_service.py",
+      "kind": "unused_variable",
+      "symbol": "DIFFICULTY_WEIGHTS",
+      "line": 36
+    },
+    {
+      "path": "utils/explanation_feedback_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 9
+    },
+    {
+      "path": "utils/faculty_intervention_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 24
+    },
+    {
+      "path": "utils/faculty_intervention_service.py",
+      "kind": "unused_import",
+      "symbol": "create_connection",
+      "line": 27
+    },
+    {
+      "path": "utils/faculty_intervention_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 19
+    },
+    {
+      "path": "utils/fake_ai_client.py",
+      "kind": "unused_variable",
+      "symbol": "company_name",
+      "line": 86
+    },
+    {
+      "path": "utils/fake_ai_client.py",
+      "kind": "unused_variable",
+      "symbol": "job_description",
+      "line": 86
+    },
+    {
+      "path": "utils/fake_ai_client.py",
+      "kind": "unused_variable",
+      "symbol": "kwargs",
+      "line": 75
+    },
+    {
+      "path": "utils/fake_ai_client.py",
+      "kind": "unused_variable",
+      "symbol": "prompt",
+      "line": 75
+    },
+    {
+      "path": "utils/fake_ai_client.py",
+      "kind": "unused_variable",
+      "symbol": "system_instruction",
+      "line": 75
+    },
+    {
+      "path": "utils/feature_flags.py",
+      "kind": "unused_callable",
+      "symbol": "get_flag",
+      "line": 306
+    },
+    {
+      "path": "utils/feature_flags.py",
+      "kind": "unused_import",
+      "symbol": "time",
+      "line": 28
+    },
+    {
+      "path": "utils/file_validation_service.py",
+      "kind": "unused_variable",
+      "symbol": "file_validation_service",
+      "line": 353
+    },
+    {
+      "path": "utils/flashcard_engine.py",
+      "kind": "unused_variable",
+      "symbol": "VALID_MASTERY_STATUSES",
+      "line": 9
+    },
+    {
+      "path": "utils/focus_restoration.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/format_checker.py",
+      "kind": "unused_import",
+      "symbol": "PdfReadError",
+      "line": 25
+    },
+    {
+      "path": "utils/format_checker.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 22
+    },
+    {
+      "path": "utils/format_checker.py",
+      "kind": "unused_variable",
+      "symbol": "checks",
+      "line": 877
+    },
+    {
+      "path": "utils/format_checker.py",
+      "kind": "unused_variable",
+      "symbol": "font_dict",
+      "line": 583
+    },
+    {
+      "path": "utils/format_checker.py",
+      "kind": "unused_variable",
+      "symbol": "font_size",
+      "line": 583
+    },
+    {
+      "path": "utils/format_checker.py",
+      "kind": "unused_variable",
+      "symbol": "reader",
+      "line": 734
+    },
+    {
+      "path": "utils/format_checker.py",
+      "kind": "unused_variable",
+      "symbol": "y_pos",
+      "line": 224
+    },
+    {
+      "path": "utils/gd_coach.py",
+      "kind": "unused_variable",
+      "symbol": "category",
+      "line": 151
+    },
+    {
+      "path": "utils/gemini_response_validator.py",
+      "kind": "unused_callable",
+      "symbol": "validate_and_recover_quiz_questions",
+      "line": 203
+    },
+    {
+      "path": "utils/gemini_response_validator.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 22
+    },
+    {
+      "path": "utils/gemini_response_validator.py",
+      "kind": "unused_variable",
+      "symbol": "data",
+      "line": 207
+    },
+    {
+      "path": "utils/goal_planner_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 15
+    },
+    {
+      "path": "utils/goal_planner_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 16
+    },
+    {
+      "path": "utils/google_oauth_service.py",
+      "kind": "unused_callable",
+      "symbol": "get_configured_redirect_uri",
+      "line": 83
+    },
+    {
+      "path": "utils/google_oauth_service.py",
+      "kind": "unused_callable",
+      "symbol": "is_google_oauth_configured",
+      "line": 63
+    },
+    {
+      "path": "utils/graduation_timeline_service.py",
+      "kind": "unused_variable",
+      "symbol": "math_sem",
+      "line": 32
+    },
+    {
+      "path": "utils/group_discussion_service.py",
+      "kind": "unused_variable",
+      "symbol": "topic_description",
+      "line": 187
+    },
+    {
+      "path": "utils/hr_answer_bank_service.py",
+      "kind": "unused_callable",
+      "symbol": "clear_review",
+      "line": 513
+    },
+    {
+      "path": "utils/hr_answer_bank_service.py",
+      "kind": "unused_variable",
+      "symbol": "question",
+      "line": 661
+    },
+    {
+      "path": "utils/i18n.py",
+      "kind": "unused_callable",
+      "symbol": "reload_locales",
+      "line": 266
+    },
+    {
+      "path": "utils/i18n.py",
+      "kind": "unused_variable",
+      "symbol": "SUPPORTED_LOCALES",
+      "line": 270
+    },
+    {
+      "path": "utils/ics_builder.py",
+      "kind": "unused_import",
+      "symbol": "uuid",
+      "line": 2
+    },
+    {
+      "path": "utils/ics_builder.py",
+      "kind": "unused_variable",
+      "symbol": "VALID_REMINDER_MINUTES",
+      "line": 6
+    },
+    {
+      "path": "utils/in_app_notification_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 15
+    },
+    {
+      "path": "utils/in_app_notification_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 16
+    },
+    {
+      "path": "utils/input_validator.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 22
+    },
+    {
+      "path": "utils/input_validator.py",
+      "kind": "unused_import",
+      "symbol": "Union",
+      "line": 22
+    },
+    {
+      "path": "utils/input_validator.py",
+      "kind": "unused_import",
+      "symbol": "sanitize_filename",
+      "line": 24
+    },
+    {
+      "path": "utils/input_validator.py",
+      "kind": "unused_variable",
+      "symbol": "ALPHANUMERIC_REGEX",
+      "line": 33
+    },
+    {
+      "path": "utils/interview_communication_service.py",
+      "kind": "unused_callable",
+      "symbol": "get_session_communication_audit",
+      "line": 216
+    },
+    {
+      "path": "utils/interview_communication_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 20
+    },
+    {
+      "path": "utils/interview_communication_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 20
+    },
+    {
+      "path": "utils/interview_difficulty_service.py",
+      "kind": "unused_variable",
+      "symbol": "custom_topics",
+      "line": 148
+    },
+    {
+      "path": "utils/interview_faq_service.py",
+      "kind": "unused_import",
+      "symbol": "math",
+      "line": 29
+    },
+    {
+      "path": "utils/interview_faq_service.py",
+      "kind": "unused_variable",
+      "symbol": "PUNCTUATION_CHARS",
+      "line": 58
+    },
+    {
+      "path": "utils/interview_faq_service.py",
+      "kind": "unused_variable",
+      "symbol": "db_path",
+      "line": 440
+    },
+    {
+      "path": "utils/interview_helpful_service.py",
+      "kind": "unused_variable",
+      "symbol": "db_path",
+      "line": 80
+    },
+    {
+      "path": "utils/interview_moderation.py",
+      "kind": "unused_variable",
+      "symbol": "MODERATION_STATUSES",
+      "line": 31
+    },
+    {
+      "path": "utils/interview_performance_breakdown.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 18
+    },
+    {
+      "path": "utils/interview_performance_breakdown.py",
+      "kind": "unused_variable",
+      "symbol": "COMPETENCY_KEYS",
+      "line": 27
+    },
+    {
+      "path": "utils/interview_performance_breakdown.py",
+      "kind": "unused_variable",
+      "symbol": "q_type",
+      "line": 65
+    },
+    {
+      "path": "utils/interview_readiness_trend_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 22
+    },
+    {
+      "path": "utils/interview_readiness_trend_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 19
+    },
+    {
+      "path": "utils/interview_readiness_trend_service.py",
+      "kind": "unused_variable",
+      "symbol": "ALL_TRENDS",
+      "line": 35
+    },
+    {
+      "path": "utils/interview_readiness_trend_service.py",
+      "kind": "unused_variable",
+      "symbol": "overall_avg",
+      "line": 116
+    },
+    {
+      "path": "utils/interview_readiness_trend_service.py",
+      "kind": "unused_variable",
+      "symbol": "task_history",
+      "line": 79
+    },
+    {
+      "path": "utils/interview_session_comparator.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 21
+    },
+    {
+      "path": "utils/interview_session_comparator.py",
+      "kind": "unused_import",
+      "symbol": "dt",
+      "line": 18
+    },
+    {
+      "path": "utils/intro_builder.py",
+      "kind": "unused_callable",
+      "symbol": "generate_introduction_versions",
+      "line": 185
+    },
+    {
+      "path": "utils/intro_builder.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 6
+    },
+    {
+      "path": "utils/intro_builder.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 6
+    },
+    {
+      "path": "utils/job_url_extractor.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 33
+    },
+    {
+      "path": "utils/keyboard_shortcuts_service.py",
+      "kind": "unused_attribute",
+      "symbol": "EDITABLE_TAGS",
+      "line": 61
+    },
+    {
+      "path": "utils/keyboard_shortcuts_service.py",
+      "kind": "unused_variable",
+      "symbol": "shift_key",
+      "line": 85
+    },
+    {
+      "path": "utils/keyword_balance_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 23
+    },
+    {
+      "path": "utils/learning_resource_service.py",
+      "kind": "unused_attribute",
+      "symbol": "resource_id",
+      "line": 40
+    },
+    {
+      "path": "utils/learning_resource_service.py",
+      "kind": "unused_class",
+      "symbol": "LearningResourceValidationError",
+      "line": 28
+    },
+    {
+      "path": "utils/lighthouse_ci.py",
+      "kind": "unused_variable",
+      "symbol": "authenticated",
+      "line": 252
+    },
+    {
+      "path": "utils/lighthouse_ci.py",
+      "kind": "unused_variable",
+      "symbol": "headers",
+      "line": 230
+    },
+    {
+      "path": "utils/lighthouse_ci.py",
+      "kind": "unused_variable",
+      "symbol": "status_code",
+      "line": 230
+    },
+    {
+      "path": "utils/llm/base.py",
+      "kind": "unused_variable",
+      "symbol": "request",
+      "line": 88
+    },
+    {
+      "path": "utils/llm/fake_provider.py",
+      "kind": "unused_callable",
+      "symbol": "clear_calls",
+      "line": 193
+    },
+    {
+      "path": "utils/llm/fake_provider.py",
+      "kind": "unused_callable",
+      "symbol": "enqueue",
+      "line": 189
+    },
+    {
+      "path": "utils/llm_provider.py",
+      "kind": "unused_variable",
+      "symbol": "prompt",
+      "line": 49
+    },
+    {
+      "path": "utils/llm_provider.py",
+      "kind": "unused_variable",
+      "symbol": "request_timeout",
+      "line": 201
+    },
+    {
+      "path": "utils/llm_provider.py",
+      "kind": "unused_variable",
+      "symbol": "system_instruction",
+      "line": 49
+    },
+    {
+      "path": "utils/logger.py",
+      "kind": "unused_attribute",
+      "symbol": "propagate",
+      "line": 167
+    },
+    {
+      "path": "utils/logger.py",
+      "kind": "unused_attribute",
+      "symbol": "session_id",
+      "line": 98
+    },
+    {
+      "path": "utils/mentor_plan_share_service.py",
+      "kind": "unused_import",
+      "symbol": "dt",
+      "line": 19
+    },
+    {
+      "path": "utils/mentor_share_anonymizer.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 21
+    },
+    {
+      "path": "utils/migration_verifier.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 12
+    },
+    {
+      "path": "utils/migration_verifier.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 12
+    },
+    {
+      "path": "utils/migration_verifier.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 9
+    },
+    {
+      "path": "utils/next_action_rules.py",
+      "kind": "unused_attribute",
+      "symbol": "coding_submissions_count",
+      "line": 798
+    },
+    {
+      "path": "utils/next_action_rules.py",
+      "kind": "unused_attribute",
+      "symbol": "target_role",
+      "line": 651
+    },
+    {
+      "path": "utils/next_action_rules.py",
+      "kind": "unused_attribute",
+      "symbol": "urgent_deadline_date",
+      "line": 734
+    },
+    {
+      "path": "utils/notification_preferences_manager.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 13
+    },
+    {
+      "path": "utils/notification_preferences_manager.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 12
+    },
+    {
+      "path": "utils/notification_preferences_manager.py",
+      "kind": "unused_variable",
+      "symbol": "global_enabled",
+      "line": 120
+    },
+    {
+      "path": "utils/notification_sync_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 8
+    },
+    {
+      "path": "utils/offer_comparison_service.py",
+      "kind": "unused_import",
+      "symbol": "dt",
+      "line": 21
+    },
+    {
+      "path": "utils/offer_comparison_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 22
+    },
+    {
+      "path": "utils/offer_decision_engine.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 3
+    },
+    {
+      "path": "utils/offer_decision_notes_service.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 15
+    },
+    {
+      "path": "utils/offer_decision_notes_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 13
+    },
+    {
+      "path": "utils/openapi_spec.py",
+      "kind": "unused_callable",
+      "symbol": "export_openapi_json",
+      "line": 2123
+    },
+    {
+      "path": "utils/orphan_cleanup_service.py",
+      "kind": "unused_callable",
+      "symbol": "get_orphan_cleanup_summary_report",
+      "line": 183
+    },
+    {
+      "path": "utils/orphan_cleanup_service.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 13
+    },
+    {
+      "path": "utils/outreach_generator.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 4
+    },
+    {
+      "path": "utils/pdf_metadata_service.py",
+      "kind": "unused_callable",
+      "symbol": "get_or_compute_pdf_metadata_hygiene",
+      "line": 310
+    },
+    {
+      "path": "utils/pdf_metadata_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 5
+    },
+    {
+      "path": "utils/pdf_page_issue_detector.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 14
+    },
+    {
+      "path": "utils/pdf_page_issue_detector.py",
+      "kind": "unused_variable",
+      "symbol": "cm",
+      "line": 123
+    },
+    {
+      "path": "utils/pdf_page_issue_detector.py",
+      "kind": "unused_variable",
+      "symbol": "font_dict",
+      "line": 123
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_attribute",
+      "symbol": "extracted_length",
+      "line": 348
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_attribute",
+      "symbol": "min_required",
+      "line": 349
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_callable",
+      "symbol": "check_pdf_format",
+      "line": 898
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_callable",
+      "symbol": "extract_resume_input",
+      "line": 136
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_import",
+      "symbol": "check_resume_format_compatibility",
+      "line": 18
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_import",
+      "symbol": "clear_raw_text_cache",
+      "line": 23
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_import",
+      "symbol": "get_last_raw_resume_text",
+      "line": 23
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_import",
+      "symbol": "get_or_compute_format_compatibility",
+      "line": 18
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_import",
+      "symbol": "get_raw_resume_text",
+      "line": 23
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_variable",
+      "symbol": "ScannedResumeError",
+      "line": 353
+    },
+    {
+      "path": "utils/pdf_reader.py",
+      "kind": "unused_variable",
+      "symbol": "page_idx",
+      "line": 438
+    },
+    {
+      "path": "utils/peer_accountability_service.py",
+      "kind": "unused_import",
+      "symbol": "dt",
+      "line": 16
+    },
+    {
+      "path": "utils/peer_accountability_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 18
+    },
+    {
+      "path": "utils/peer_accountability_service.py",
+      "kind": "unused_variable",
+      "symbol": "curr_done",
+      "line": 581
+    },
+    {
+      "path": "utils/per_feature_privacy_controls.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 9
+    },
+    {
+      "path": "utils/per_feature_privacy_controls.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 9
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_callable",
+      "symbol": "track_component",
+      "line": 107
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 35
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 36
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_import",
+      "symbol": "Union",
+      "line": 36
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 30
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_variable",
+      "symbol": "args",
+      "line": 342
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_variable",
+      "symbol": "context",
+      "line": 719
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_variable",
+      "symbol": "exc",
+      "line": 795
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_variable",
+      "symbol": "extra",
+      "line": 719
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_variable",
+      "symbol": "kwargs",
+      "line": 342
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_variable",
+      "symbol": "sender",
+      "line": 719
+    },
+    {
+      "path": "utils/performance_monitor.py",
+      "kind": "unused_variable",
+      "symbol": "template",
+      "line": 719
+    },
+    {
+      "path": "utils/persistent_db.py",
+      "kind": "unused_variable",
+      "symbol": "SUPPORTED_SCHEMES",
+      "line": 28
+    },
+    {
+      "path": "utils/persistent_db.py",
+      "kind": "unused_variable",
+      "symbol": "exc_tb",
+      "line": 681
+    },
+    {
+      "path": "utils/persistent_db.py",
+      "kind": "unused_variable",
+      "symbol": "exc_val",
+      "line": 681
+    },
+    {
+      "path": "utils/pii_redactor.py",
+      "kind": "unused_variable",
+      "symbol": "REDACTION_PLACEHOLDERS",
+      "line": 31
+    },
+    {
+      "path": "utils/placement_cell_service.py",
+      "kind": "unused_import",
+      "symbol": "Path",
+      "line": 22
+    },
+    {
+      "path": "utils/placement_cell_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 24
+    },
+    {
+      "path": "utils/placement_checklist_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 23
+    },
+    {
+      "path": "utils/placement_checklist_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 24
+    },
+    {
+      "path": "utils/placement_checklist_service.py",
+      "kind": "unused_variable",
+      "symbol": "placement_checklist_service",
+      "line": 376
+    },
+    {
+      "path": "utils/placement_deadline_digest_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 8
+    },
+    {
+      "path": "utils/placement_readiness_dashboard_service.py",
+      "kind": "unused_callable",
+      "symbol": "seed_default_tasks_if_empty",
+      "line": 831
+    },
+    {
+      "path": "utils/placement_readiness_dashboard_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 27
+    },
+    {
+      "path": "utils/placement_readiness_dashboard_service.py",
+      "kind": "unused_import",
+      "symbol": "get_analysis",
+      "line": 29
+    },
+    {
+      "path": "utils/placement_readiness_dashboard_service.py",
+      "kind": "unused_import",
+      "symbol": "get_available_roles",
+      "line": 30
+    },
+    {
+      "path": "utils/placement_readiness_dashboard_service.py",
+      "kind": "unused_import",
+      "symbol": "timezone",
+      "line": 24
+    },
+    {
+      "path": "utils/placement_readiness_dashboard_service.py",
+      "kind": "unused_variable",
+      "symbol": "analysis_record",
+      "line": 609
+    },
+    {
+      "path": "utils/placement_readiness_dashboard_service.py",
+      "kind": "unused_variable",
+      "symbol": "student_id",
+      "line": 308
+    },
+    {
+      "path": "utils/portfolio_audit_engine.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 2
+    },
+    {
+      "path": "utils/portfolio_project_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 21
+    },
+    {
+      "path": "utils/portfolio_project_service.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 20
+    },
+    {
+      "path": "utils/portfolio_project_service.py",
+      "kind": "unused_variable",
+      "symbol": "DEFAULT_FOUNDATIONAL_SKILLS",
+      "line": 26
+    },
+    {
+      "path": "utils/portfolio_project_service.py",
+      "kind": "unused_variable",
+      "symbol": "role_name",
+      "line": 642
+    },
+    {
+      "path": "utils/prep_difficulty_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 15
+    },
+    {
+      "path": "utils/prep_difficulty_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 15
+    },
+    {
+      "path": "utils/prep_difficulty_service.py",
+      "kind": "unused_import",
+      "symbol": "extract_candidate_skills",
+      "line": 16
+    },
+    {
+      "path": "utils/prep_difficulty_service.py",
+      "kind": "unused_import",
+      "symbol": "get_available_roles",
+      "line": 16
+    },
+    {
+      "path": "utils/prep_difficulty_service.py",
+      "kind": "unused_import",
+      "symbol": "get_role_profile",
+      "line": 16
+    },
+    {
+      "path": "utils/prep_difficulty_service.py",
+      "kind": "unused_variable",
+      "symbol": "matched_skills",
+      "line": 43
+    },
+    {
+      "path": "utils/prep_snapshot_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 21
+    },
+    {
+      "path": "utils/prep_timetable_service.py",
+      "kind": "unused_import",
+      "symbol": "math",
+      "line": 17
+    },
+    {
+      "path": "utils/prep_timetable_service.py",
+      "kind": "unused_variable",
+      "symbol": "custom_tasks",
+      "line": 104
+    },
+    {
+      "path": "utils/prep_timetable_service.py",
+      "kind": "unused_variable",
+      "symbol": "target_role",
+      "line": 104
+    },
+    {
+      "path": "utils/private_research_mode.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 13
+    },
+    {
+      "path": "utils/profile_completion_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 7
+    },
+    {
+      "path": "utils/progress_tracker.py",
+      "kind": "unused_import",
+      "symbol": "Counter",
+      "line": 288
+    },
+    {
+      "path": "utils/prompt_eval_runner.py",
+      "kind": "unused_variable",
+      "symbol": "system_instruction",
+      "line": 116
+    },
+    {
+      "path": "utils/prompt_eval_runner.py",
+      "kind": "unused_variable",
+      "symbol": "user_prompt",
+      "line": 116
+    },
+    {
+      "path": "utils/prompt_loader.py",
+      "kind": "unused_attribute",
+      "symbol": "template_name",
+      "line": 35
+    },
+    {
+      "path": "utils/prompt_loader.py",
+      "kind": "unused_callable",
+      "symbol": "clear_prompt_cache",
+      "line": 227
+    },
+    {
+      "path": "utils/prompt_security.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 12
+    },
+    {
+      "path": "utils/prompt_security.py",
+      "kind": "unused_import",
+      "symbol": "Union",
+      "line": 12
+    },
+    {
+      "path": "utils/prompt_security.py",
+      "kind": "unused_variable",
+      "symbol": "TAG_USER_INPUT",
+      "line": 24
+    },
+    {
+      "path": "utils/prompt_security.py",
+      "kind": "unused_variable",
+      "symbol": "is_safe",
+      "line": 596
+    },
+    {
+      "path": "utils/prompt_security.py",
+      "kind": "unused_variable",
+      "symbol": "original_jd",
+      "line": 510
+    },
+    {
+      "path": "utils/question_difficulty_feedback.py",
+      "kind": "unused_callable",
+      "symbol": "list_calibrated_questions",
+      "line": 133
+    },
+    {
+      "path": "utils/question_explanation_service.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 19
+    },
+    {
+      "path": "utils/question_flag_service.py",
+      "kind": "unused_import",
+      "symbol": "dt",
+      "line": 18
+    },
+    {
+      "path": "utils/question_flag_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 20
+    },
+    {
+      "path": "utils/question_of_the_day_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 24
+    },
+    {
+      "path": "utils/question_of_the_day_service.py",
+      "kind": "unused_import",
+      "symbol": "hashlib",
+      "line": 18
+    },
+    {
+      "path": "utils/question_of_the_day_service.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 21
+    },
+    {
+      "path": "utils/question_of_the_day_service.py",
+      "kind": "unused_variable",
+      "symbol": "APTITUDE_QUESTIONS_FILE",
+      "line": 33
+    },
+    {
+      "path": "utils/question_of_the_day_service.py",
+      "kind": "unused_variable",
+      "symbol": "INTERVIEW_QUESTIONS_FILE",
+      "line": 34
+    },
+    {
+      "path": "utils/rate_limiter.py",
+      "kind": "unused_attribute",
+      "symbol": "default_limit",
+      "line": 26
+    },
+    {
+      "path": "utils/rate_limiter.py",
+      "kind": "unused_attribute",
+      "symbol": "default_window_seconds",
+      "line": 27
+    },
+    {
+      "path": "utils/recommendation_dismissal_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 19
+    },
+    {
+      "path": "utils/recovery_code_service.py",
+      "kind": "unused_callable",
+      "symbol": "invalidate_all_codes",
+      "line": 262
+    },
+    {
+      "path": "utils/recovery_code_service.py",
+      "kind": "unused_import",
+      "symbol": "Union",
+      "line": 21
+    },
+    {
+      "path": "utils/recovery_code_service.py",
+      "kind": "unused_import",
+      "symbol": "get_user_by_id",
+      "line": 22
+    },
+    {
+      "path": "utils/recovery_code_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 17
+    },
+    {
+      "path": "utils/recruiter_contact_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 14
+    },
+    {
+      "path": "utils/remote_smoke_runner.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 17
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "cause",
+      "line": 41
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "stage",
+      "line": 40
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_class",
+      "symbol": "ReportGenerationError",
+      "line": 32
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_import",
+      "symbol": "Dict",
+      "line": 4
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 4
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_variable",
+      "symbol": "cgpa_str",
+      "line": 1823
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_variable",
+      "symbol": "light_grey_bg",
+      "line": 817
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_variable",
+      "symbol": "p_bg",
+      "line": 931
+    },
+    {
+      "path": "utils/report_generator.py",
+      "kind": "unused_variable",
+      "symbol": "warning_amber",
+      "line": 260
+    },
+    {
+      "path": "utils/request_size_diagnostics.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 17
+    },
+    {
+      "path": "utils/resource_completion_service.py",
+      "kind": "unused_callable",
+      "symbol": "add_custom_resource",
+      "line": 169
+    },
+    {
+      "path": "utils/resource_completion_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 14
+    },
+    {
+      "path": "utils/response_optimizer.py",
+      "kind": "unused_attribute",
+      "symbol": "direct_passthrough",
+      "line": 110
+    },
+    {
+      "path": "utils/restore_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 18
+    },
+    {
+      "path": "utils/restore_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 16
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "alignment",
+      "line": 194
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "bold",
+      "line": 198
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "bottom_margin",
+      "line": 188
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "keep_with_next",
+      "line": 153
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "left_margin",
+      "line": 189
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "rgb",
+      "line": 222
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "right_margin",
+      "line": 190
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "space_after",
+      "line": 218
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "space_before",
+      "line": 217
+    },
+    {
+      "path": "utils/resume_builder.py",
+      "kind": "unused_attribute",
+      "symbol": "top_margin",
+      "line": 187
+    },
+    {
+      "path": "utils/resume_comparison_labels_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 17
+    },
+    {
+      "path": "utils/resume_comparison_labels_service.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 15
+    },
+    {
+      "path": "utils/resume_comparison_labels_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 13
+    },
+    {
+      "path": "utils/resume_crypto.py",
+      "kind": "unused_callable",
+      "symbol": "rotate_text",
+      "line": 182
+    },
+    {
+      "path": "utils/resume_evidence_service.py",
+      "kind": "unused_variable",
+      "symbol": "lowered_resume",
+      "line": 49
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_attribute",
+      "symbol": "alignment",
+      "line": 60
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_attribute",
+      "symbol": "bold",
+      "line": 96
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_attribute",
+      "symbol": "bottom_margin",
+      "line": 47
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_attribute",
+      "symbol": "left_margin",
+      "line": 48
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_attribute",
+      "symbol": "rgb",
+      "line": 97
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_attribute",
+      "symbol": "right_margin",
+      "line": 49
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_attribute",
+      "symbol": "space_after",
+      "line": 104
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_attribute",
+      "symbol": "top_margin",
+      "line": 46
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_callable",
+      "symbol": "generate_optimized_resume_docx",
+      "line": 25
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_callable",
+      "symbol": "generate_optimized_resume_pdf",
+      "line": 118
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_import",
+      "symbol": "Table",
+      "line": 18
+    },
+    {
+      "path": "utils/resume_exporter.py",
+      "kind": "unused_import",
+      "symbol": "TableStyle",
+      "line": 18
+    },
+    {
+      "path": "utils/resume_fact_checker.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 10
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "alignment",
+      "line": 267
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "bold",
+      "line": 281
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "bottom_margin",
+      "line": 229
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "italic",
+      "line": 436
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "left_margin",
+      "line": 230
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "line_spacing",
+      "line": 306
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "rgb",
+      "line": 282
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "right_margin",
+      "line": 231
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "space_after",
+      "line": 277
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "space_before",
+      "line": 276
+    },
+    {
+      "path": "utils/resume_generator.py",
+      "kind": "unused_attribute",
+      "symbol": "top_margin",
+      "line": 228
+    },
+    {
+      "path": "utils/resume_info_extractor.py",
+      "kind": "unused_variable",
+      "symbol": "summary_text",
+      "line": 51
+    },
+    {
+      "path": "utils/resume_library_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 7
+    },
+    {
+      "path": "utils/resume_library_service.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 1
+    },
+    {
+      "path": "utils/resume_link_service.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 25
+    },
+    {
+      "path": "utils/resume_pii_service.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 23
+    },
+    {
+      "path": "utils/resume_role_comparator.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 26
+    },
+    {
+      "path": "utils/resume_section_approval_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 17
+    },
+    {
+      "path": "utils/resume_section_approval_service.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 18
+    },
+    {
+      "path": "utils/resume_section_parser.py",
+      "kind": "unused_variable",
+      "symbol": "LINKEDIN_SIDEBAR_HEADERS",
+      "line": 12
+    },
+    {
+      "path": "utils/roadmap_calendar.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 20
+    },
+    {
+      "path": "utils/roadmap_calendar.py",
+      "kind": "unused_variable",
+      "symbol": "total_events",
+      "line": 383
+    },
+    {
+      "path": "utils/role_skill_gap_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 28
+    },
+    {
+      "path": "utils/role_skill_gap_service.py",
+      "kind": "unused_variable",
+      "symbol": "canonical",
+      "line": 466
+    },
+    {
+      "path": "utils/role_transition_planner.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 11
+    },
+    {
+      "path": "utils/role_transition_planner.py",
+      "kind": "unused_import",
+      "symbol": "math",
+      "line": 9
+    },
+    {
+      "path": "utils/role_transition_planner.py",
+      "kind": "unused_variable",
+      "symbol": "cat",
+      "line": 89
+    },
+    {
+      "path": "utils/role_transition_planner.py",
+      "kind": "unused_variable",
+      "symbol": "re_sub",
+      "line": 52
+    },
+    {
+      "path": "utils/route_template_health_checker.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 8
+    },
+    {
+      "path": "utils/run_bandit_scan.py",
+      "kind": "unused_variable",
+      "symbol": "exit_code",
+      "line": 36
+    },
+    {
+      "path": "utils/saved_data_search_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 19
+    },
+    {
+      "path": "utils/secure_coding_sandbox.py",
+      "kind": "unused_callable",
+      "symbol": "visit_Call",
+      "line": 106
+    },
+    {
+      "path": "utils/secure_coding_sandbox.py",
+      "kind": "unused_callable",
+      "symbol": "visit_Import",
+      "line": 92
+    },
+    {
+      "path": "utils/secure_coding_sandbox.py",
+      "kind": "unused_callable",
+      "symbol": "visit_ImportFrom",
+      "line": 99
+    },
+    {
+      "path": "utils/secure_coding_sandbox.py",
+      "kind": "unused_import",
+      "symbol": "traceback",
+      "line": 21
+    },
+    {
+      "path": "utils/secure_coding_sandbox.py",
+      "kind": "unused_variable",
+      "symbol": "secure_coding_sandbox",
+      "line": 217
+    },
+    {
+      "path": "utils/security_activity_service.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 23
+    },
+    {
+      "path": "utils/seed_data.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 30
+    },
+    {
+      "path": "utils/seed_data.py",
+      "kind": "unused_variable",
+      "symbol": "i_date",
+      "line": 493
+    },
+    {
+      "path": "utils/seed_data.py",
+      "kind": "unused_variable",
+      "symbol": "quiet",
+      "line": 216
+    },
+    {
+      "path": "utils/seed_data.py",
+      "kind": "unused_variable",
+      "symbol": "use_dev",
+      "line": 64
+    },
+    {
+      "path": "utils/sentry_integration.py",
+      "kind": "unused_variable",
+      "symbol": "hint",
+      "line": 257
+    },
+    {
+      "path": "utils/session_resume_comparator.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 30
+    },
+    {
+      "path": "utils/skill_alias_service.py",
+      "kind": "unused_callable",
+      "symbol": "reload_skill_aliases",
+      "line": 116
+    },
+    {
+      "path": "utils/skill_certification_service.py",
+      "kind": "unused_attribute",
+      "symbol": "DEFAULT_LIMIT",
+      "line": 46
+    },
+    {
+      "path": "utils/skill_evidence_mapper.py",
+      "kind": "unused_import",
+      "symbol": "Set",
+      "line": 5
+    },
+    {
+      "path": "utils/skill_evidence_mapper.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 3
+    },
+    {
+      "path": "utils/skill_evidence_mapper.py",
+      "kind": "unused_variable",
+      "symbol": "in_skills_list",
+      "line": 392
+    },
+    {
+      "path": "utils/skill_quiz_service.py",
+      "kind": "unused_variable",
+      "symbol": "warnings",
+      "line": 163
+    },
+    {
+      "path": "utils/sql_practice_runner.py",
+      "kind": "unused_variable",
+      "symbol": "arg1",
+      "line": 206
+    },
+    {
+      "path": "utils/sql_practice_runner.py",
+      "kind": "unused_variable",
+      "symbol": "db_name",
+      "line": 206
+    },
+    {
+      "path": "utils/sql_practice_runner.py",
+      "kind": "unused_variable",
+      "symbol": "trigger_name",
+      "line": 206
+    },
+    {
+      "path": "utils/sri_validator.py",
+      "kind": "unused_variable",
+      "symbol": "m",
+      "line": 149
+    },
+    {
+      "path": "utils/status_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 20
+    },
+    {
+      "path": "utils/storage_quota_service.py",
+      "kind": "unused_import",
+      "symbol": "os",
+      "line": 20
+    },
+    {
+      "path": "utils/student_data_exporter.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 29
+    },
+    {
+      "path": "utils/student_data_exporter.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 29
+    },
+    {
+      "path": "utils/student_data_exporter.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 24
+    },
+    {
+      "path": "utils/student_invitation_service.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 24
+    },
+    {
+      "path": "utils/study_time_tracker.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 21
+    },
+    {
+      "path": "utils/study_time_tracker.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 18
+    },
+    {
+      "path": "utils/study_time_tracker.py",
+      "kind": "unused_variable",
+      "symbol": "DEFAULT_MAX_SESSION_SECONDS",
+      "line": 32
+    },
+    {
+      "path": "utils/subject_confidence_service.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 23
+    },
+    {
+      "path": "utils/subject_confidence_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 21
+    },
+    {
+      "path": "utils/subject_interview_service.py",
+      "kind": "unused_callable",
+      "symbol": "ensure_subject_interview_tables",
+      "line": 191
+    },
+    {
+      "path": "utils/subject_interview_service.py",
+      "kind": "unused_import",
+      "symbol": "dt",
+      "line": 17
+    },
+    {
+      "path": "utils/subject_interview_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 18
+    },
+    {
+      "path": "utils/subject_interview_service.py",
+      "kind": "unused_import",
+      "symbol": "sqlite3",
+      "line": 20
+    },
+    {
+      "path": "utils/subject_interview_service.py",
+      "kind": "unused_variable",
+      "symbol": "question",
+      "line": 265
+    },
+    {
+      "path": "utils/system_status_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 22
+    },
+    {
+      "path": "utils/system_status_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 18
+    },
+    {
+      "path": "utils/text_cleaner.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 39
+    },
+    {
+      "path": "utils/text_sanitizer.py",
+      "kind": "unused_import",
+      "symbol": "Tuple",
+      "line": 31
+    },
+    {
+      "path": "utils/text_sanitizer.py",
+      "kind": "unused_import",
+      "symbol": "escape",
+      "line": 32
+    },
+    {
+      "path": "utils/timed_gd_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 23
+    },
+    {
+      "path": "utils/topic_practice_service.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 32
+    },
+    {
+      "path": "utils/topic_practice_service.py",
+      "kind": "unused_import",
+      "symbol": "re",
+      "line": 31
+    },
+    {
+      "path": "utils/topic_practice_service.py",
+      "kind": "unused_variable",
+      "symbol": "question",
+      "line": 303
+    },
+    {
+      "path": "utils/unsaved_work_recovery.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 11
+    },
+    {
+      "path": "utils/voice_interview_service.py",
+      "kind": "unused_import",
+      "symbol": "datetime",
+      "line": 15
+    },
+    {
+      "path": "utils/weak_phrasing_linter.py",
+      "kind": "unused_import",
+      "symbol": "Optional",
+      "line": 17
+    },
+    {
+      "path": "utils/weekly_summary_email_service.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 19
+    },
+    {
+      "path": "utils/weekly_summary_email_service.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 15
+    },
+    {
+      "path": "utils/workflow_health_checker.py",
+      "kind": "unused_import",
+      "symbol": "List",
+      "line": 16
+    },
+    {
+      "path": "utils/workflow_health_checker.py",
+      "kind": "unused_import",
+      "symbol": "json",
+      "line": 14
+    },
+    {
+      "path": "utils/zap_scanner.py",
+      "kind": "unused_variable",
+      "symbol": "status_code",
+      "line": 327
+    }
+  ]
+}

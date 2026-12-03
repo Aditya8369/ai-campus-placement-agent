@@ -117,6 +117,9 @@ def test_homepage_walkthrough_ui_rendering(client):
     # 5. Interactive Modal
     assert 'id="userWalkthroughModal"' in html
     assert "btnDismissWalkthroughModal" in html
+    assert "Skip for now" in html
+    assert "btnHideWalkthroughModal" in html
+    assert "js/modules/dashboard.js" in html
     assert "btnWalkthroughPrev" in html
     assert "btnWalkthroughNext" in html
     assert "btnResetWalkthroughState" in html
@@ -138,3 +141,13 @@ def test_homepage_walkthrough_dismissed_hides_banner_retains_tour_button(client)
     # The Tour button is still present in the navbar to reopen anytime
     assert 'id="btnOpenWalkthrough"' in html
 
+
+
+def test_account_walkthrough_reset_is_available_in_notification_settings(client):
+    with client.session_transaction() as sess:
+        sess["user_id"] = "walkthrough-fixture-account"
+    response = client.get("/notification-settings")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert 'id="btnResetWalkthroughSettings"' in html
+    assert 'data-walkthrough-account="walkthrough-fixture-account"' in html

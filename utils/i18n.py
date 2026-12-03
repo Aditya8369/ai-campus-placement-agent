@@ -1,19 +1,36 @@
 """
-Internationalization (i18n) and Multilingual Localization Engine (#214).
-Provides localized message catalogs and translation resolution for AI Campus Placement Agent.
-Supported languages: English (en), Hindi (hi), Telugu (te), Spanish (es).
+Internationalization (i18n) and Multilingual Localization Engine (#214, #740).
+Loads localized message catalogs from separate JSON files under `locales/`
+with English (`en.json`) as the fallback.
+
+Supported languages include English, Hindi, Telugu, major Indian state
+languages (Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi,
+Odia), and Spanish.
 """
 
-from typing import Dict, Any, Optional
+import json
+import logging
+from pathlib import Path
+from typing import Dict, Any, List, Optional
 
+logger = logging.getLogger(__name__)
+
+LOCALES_DIR = Path(__file__).resolve().parent.parent / "locales"
 DEFAULT_LOCALE = "en"
-SUPPORTED_LOCALES = ["en", "hi", "te", "es"]
 
-LOCALE_NAMES = {
+LOCALE_NAMES: Dict[str, str] = {
     "en": "English",
     "hi": "हिन्दी (Hindi)",
     "te": "తెలుగు (Telugu)",
-    "es": "Español (Spanish)"
+    "ta": "தமிழ் (Tamil)",
+    "kn": "ಕನ್ನಡ (Kannada)",
+    "ml": "മലയാളം (Malayalam)",
+    "mr": "मराठी (Marathi)",
+    "bn": "বাংলা (Bengali)",
+    "gu": "ગુજરાતી (Gujarati)",
+    "pa": "ਪੰਜਾਬੀ (Punjabi)",
+    "or": "ଓଡ଼ିଆ (Odia)",
+    "es": "Español (Spanish)",
 }
 
 TRANSLATION_CATALOG: Dict[str, Dict[str, str]] = {
@@ -48,23 +65,23 @@ TRANSLATION_CATALOG: Dict[str, Dict[str, str]] = {
         "hero_heading": "Crack Your Dream Campus Placement with Multi-Agent AI",
         "hero_subheading": "Instant ATS compatibility audits, bespoke interview simulations, and tailored skills roadmaps for leading tech recruiters.",
         "footer_copyright": "© 2026 AI Campus Placement Agent. All rights reserved.",
-        "hero_title": "Prepare Smart. Get Placed Faster.",
-        "hero_subtitle": "An intelligent multi-agent placement mentor that analyzes your resume, checks job description matches, suggests projects to bridge skill gaps, generates study roadmaps, and conducts interactive mock interviews.",
+        "hero_title": "Get placement-ready, one focused step at a time.",
+        "hero_subtitle": "Turn your resume into a clear preparation plan. Understand your role fit, close skill gaps, and practice for interviews with AI-guided feedback.",
         "hero_badge_ats": "ATS Score Analysis",
         "hero_badge_projects": "Skill Gap Projects",
         "hero_badge_interview": "Live AI Mock Interviews",
         "workspace_title": "Placement Analysis Workspace",
-        "features_heading": "Powered by Specialized AI Agents",
-        "feature_resume_title": "Resume Analysis Agent",
-        "feature_resume_desc": "Analyzes resume formatting, projects, experiences, and calculates an ATS compatibility score with targeted improvements.",
-        "feature_job_title": "Job Matching Agent",
-        "feature_job_desc": "Compares your skills and projects with target role job descriptions, generating exact match percentages and priority adjustments.",
-        "feature_skill_title": "Skill Gap Agent",
-        "feature_skill_desc": "Checks for missing skills, rates importance/learning complexity, and recommends custom learning pathways and micro-projects.",
-        "feature_roadmap_title": "Learning Roadmap Agent",
-        "feature_roadmap_desc": "Compiles a personalized 6-week preparation curriculum with estimated learning times, coding challenges, and weekly checkpoints.",
-        "feature_interview_title": "Mock Interview Agent",
-        "feature_interview_desc": "Generates tailored interview questions and evaluates your answers in real time with scoring.",
+        "features_heading": "Everything you need to prepare with confidence",
+        "feature_resume_title": "Resume analysis",
+        "feature_resume_desc": "Review resume formatting, projects, experience, ATS compatibility, and targeted improvements.",
+        "feature_job_title": "Job description matching",
+        "feature_job_desc": "Compare skills and projects with a target role and understand where your experience aligns.",
+        "feature_skill_title": "Skill-gap guidance",
+        "feature_skill_desc": "Identify missing skills, understand their priority, and explore learning pathways and projects.",
+        "feature_roadmap_title": "Personalized preparation roadmaps",
+        "feature_roadmap_desc": "Build a six-week preparation curriculum with estimated study time, practice, and checkpoints.",
+        "feature_interview_title": "Mock interview practice",
+        "feature_interview_desc": "Practice tailored questions and receive feedback on your answers and communication.",
         "empty_analyses": "No placement analyses found. Upload your resume to begin preparation.",
         "empty_jobs": "No job applications tracked yet. Add your first opportunity above.",
         "lang_switch_success": "Interface language updated successfully.",
@@ -104,23 +121,23 @@ TRANSLATION_CATALOG: Dict[str, Dict[str, str]] = {
         "hero_heading": "मल्टी-एजेंट एआई के साथ अपनी पसंदीदा नौकरी हासिल करें",
         "hero_subheading": "शीर्ष तकनीकी कंपनियों के लिए त्वरित एटीएस ऑडिट, साक्षात्कार अभ्यास और कौशल रोडमैप।",
         "footer_copyright": "© 2026 एआई कैंपस प्लेसमेंट एजेंट। सर्वाधिकार सुरक्षित।",
-        "hero_title": "स्मार्ट तैयारी करें। जल्दी प्लेसमेंट पाएं।",
-        "hero_subtitle": "एक बुद्धिमान मल्टी-एजेंट मेंटर जो आपके बायोडाटा का विश्लेषण करता है, नौकरी विवरण से मिलान करता है, और मॉक इंटरव्यू आयोजित करता है।",
+        "hero_title": "हर कदम पर बेहतर तैयारी करें।",
+        "hero_subtitle": "अपने रिज़्यूमे से एक स्पष्ट तैयारी योजना बनाएं। भूमिका के साथ अपनी उपयुक्तता समझें, कौशल की कमियां पूरी करें और एआई-आधारित सुझावों के साथ इंटरव्यू का अभ्यास करें।",
         "hero_badge_ats": "एटीएस स्कोर विश्लेषण",
         "hero_badge_projects": "कौशल अंतर प्रोजेक्ट्स",
         "hero_badge_interview": "लाइव एआई मॉक इंटरव्यू",
         "workspace_title": "प्लेसमेंट विश्लेषण वर्कस्पेस",
-        "features_heading": "विशेषज्ञ एआई एजेंटों द्वारा संचालित",
-        "feature_resume_title": "रिज्यूमे विश्लेषण एजेंट",
-        "feature_resume_desc": "बायोडाटा फॉर्मेटिंग, प्रोजेक्ट्स और अनुभवों का विश्लेषण करता है।",
-        "feature_job_title": "जॉब मैचिंग एजेंट",
-        "feature_job_desc": "लक्षित भूमिका के अनुसार आपके कौशल और प्रोजेक्ट्स की तुलना करता है।",
-        "feature_skill_title": "स्किल गैप एजेंट",
-        "feature_skill_desc": "लापता कौशलों की पहचान करता है और सुधार की योजना सुझाता है।",
-        "feature_roadmap_title": "लर्निंग रोडमैप एजेंट",
-        "feature_roadmap_desc": "6-सप्ताह का व्यक्तिगत तैयारी पाठ्यक्रम तैयार करता है।",
-        "feature_interview_title": "मॉक इंटरव्यू एजेंट",
-        "feature_interview_desc": "साक्षात्कार प्रश्न उत्पन्न करता है और वास्तविक समय में उत्तरों का मूल्यांकन करता है।",
+        "features_heading": "आत्मविश्वास के साथ तैयारी के लिए सब कुछ",
+        "feature_resume_title": "रिज़्यूमे विश्लेषण",
+        "feature_resume_desc": "रिज़्यूमे का प्रारूप, प्रोजेक्ट, अनुभव, एटीएस अनुकूलता और सुधार के सुझाव देखें।",
+        "feature_job_title": "नौकरी विवरण से मिलान",
+        "feature_job_desc": "लक्षित भूमिका के साथ अपने कौशल और प्रोजेक्ट की तुलना करके उपयुक्तता समझें।",
+        "feature_skill_title": "कौशल-अंतर मार्गदर्शन",
+        "feature_skill_desc": "कमी वाले कौशल पहचानें, उनकी प्राथमिकता समझें और सीखने के संसाधन खोजें।",
+        "feature_roadmap_title": "व्यक्तिगत तैयारी रोडमैप",
+        "feature_roadmap_desc": "अनुमानित अध्ययन समय, अभ्यास और साप्ताहिक पड़ावों के साथ छह सप्ताह की योजना बनाएं।",
+        "feature_interview_title": "मॉक इंटरव्यू अभ्यास",
+        "feature_interview_desc": "लक्षित प्रश्नों का अभ्यास करें और अपने उत्तरों व संवाद कौशल पर प्रतिक्रिया पाएं।",
         "empty_analyses": "कोई विश्लेषण नहीं मिला। तैयारी शुरू करने के लिए अपना बायोडाटा अपलोड करें।",
         "empty_jobs": "अभी तक कोई आवेदन ट्रैक नहीं किया गया है।",
         "lang_switch_success": "भाषा सफलतापूर्वक बदल दी गई है।",
@@ -210,17 +227,69 @@ TRANSLATION_CATALOG: Dict[str, Dict[str, str]] = {
 }
 
 
-def get_translation(key: str, locale: Optional[str] = None, default: Optional[str] = None, **kwargs) -> str:
+def load_locale_catalogs(locales_dir: Optional[Path] = None) -> Dict[str, Dict[str, str]]:
     """
-    Retrieves the translated text for a specified dictionary key and locale (#214).
-    Falls back to English if key is missing in the chosen locale, and returns default if not in English.
-    Supports interpolation with keyword arguments (e.g. count=5, time='2:35').
+    Loads per-language JSON files from `locales/`.
+    Any new `<lang>.json` file dropped into `locales/` is discovered automatically.
+    """
+    base_dir = Path(locales_dir) if locales_dir else LOCALES_DIR
+    catalogs: Dict[str, Dict[str, str]] = {}
+
+    if not base_dir.is_dir():
+        logger.warning(f"Locales directory not found at {base_dir}")
+        return {DEFAULT_LOCALE: {}}
+
+    for file_path in sorted(base_dir.glob("*.json")):
+        code = file_path.stem.strip().lower()
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                catalogs[code] = {str(k): str(v) for k, v in data.items()}
+        except Exception as exc:
+            logger.warning(f"Failed to load locale file {file_path}: {exc}")
+
+    if DEFAULT_LOCALE not in catalogs:
+        catalogs[DEFAULT_LOCALE] = {}
+
+    return catalogs
+
+
+TRANSLATION_CATALOG: Dict[str, Dict[str, str]] = load_locale_catalogs()
+SUPPORTED_LOCALES: List[str] = [
+    code for code in LOCALE_NAMES.keys() if code in TRANSLATION_CATALOG
+] + [
+    code for code in sorted(TRANSLATION_CATALOG.keys()) if code not in LOCALE_NAMES
+]
+
+
+def reload_locales(locales_dir: Optional[Path] = None) -> Dict[str, Dict[str, str]]:
+    """Reloads locale JSON files from disk and refreshes SUPPORTED_LOCALES."""
+    global TRANSLATION_CATALOG, SUPPORTED_LOCALES
+    TRANSLATION_CATALOG = load_locale_catalogs(locales_dir=locales_dir)
+    SUPPORTED_LOCALES = [
+        code for code in LOCALE_NAMES.keys() if code in TRANSLATION_CATALOG
+    ] + [
+        code for code in sorted(TRANSLATION_CATALOG.keys()) if code not in LOCALE_NAMES
+    ]
+    return TRANSLATION_CATALOG
+
+
+def get_translation(
+    key: str,
+    locale: Optional[str] = None,
+    default: Optional[str] = None,
+    **kwargs,
+) -> str:
+    """
+    Retrieves the translated text for a specified dictionary key and locale (#214, #740).
+    Falls back to English (`en.json`) if key is missing in the chosen locale,
+    and returns `default` (or `key`) if not in English.
     """
     norm_locale = (locale or DEFAULT_LOCALE).strip().lower()
     if norm_locale not in TRANSLATION_CATALOG:
         norm_locale = DEFAULT_LOCALE
 
-    # Check target locale
     locale_dict = TRANSLATION_CATALOG.get(norm_locale, {})
     fallback_dict = TRANSLATION_CATALOG.get(DEFAULT_LOCALE, {})
 
@@ -242,13 +311,31 @@ def get_translation(key: str, locale: Optional[str] = None, default: Optional[st
 
 def get_all_translations_for_locale(locale: Optional[str] = None) -> Dict[str, str]:
     """
-    Returns the complete key-value catalog for client-side JavaScript or full-page templating.
+    Returns the complete key-value catalog for a locale merged over the English fallback.
     """
     norm_locale = (locale or DEFAULT_LOCALE).strip().lower()
     if norm_locale not in TRANSLATION_CATALOG:
         norm_locale = DEFAULT_LOCALE
 
-    # Merge English fallback with target locale
-    merged = dict(TRANSLATION_CATALOG[DEFAULT_LOCALE])
+    merged = dict(TRANSLATION_CATALOG.get(DEFAULT_LOCALE, {}))
     merged.update(TRANSLATION_CATALOG.get(norm_locale, {}))
     return merged
+
+
+def get_ai_language_instruction(locale: Optional[str] = None) -> str:
+    """
+    Builds a model system instruction directive telling the AI to reply in the
+    selected language while keeping technical terms and skill names in English.
+    Returns empty string for English.
+    """
+    norm_locale = (locale or DEFAULT_LOCALE).strip().lower()
+    if norm_locale == DEFAULT_LOCALE or norm_locale not in TRANSLATION_CATALOG:
+        return ""
+
+    lang_name = AI_LANGUAGE_NAMES.get(norm_locale, LOCALE_NAMES.get(norm_locale, norm_locale))
+    return (
+        f"\nLANGUAGE REQUIREMENT: Write all natural-language feedback, summaries, strengths, "
+        f"weaknesses, suggestions, project feedback, experience feedback, and roadmap descriptions "
+        f"in {lang_name} ({norm_locale}). Keep all JSON keys, technical terms, programming languages, "
+        f"frameworks, tools, and skill names (e.g., Python, React, Docker, SQL, ATS) in English."
+    )

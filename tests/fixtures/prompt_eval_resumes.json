@@ -1,0 +1,174 @@
+{
+  "schema_version": "1.0",
+  "description": "Fictional resume evaluation fixtures for prompt regression testing. Contains zero real personal data.",
+  "cases": [
+    {
+      "id": "case_01_strong_backend_python",
+      "title": "Strong Python Backend Intern",
+      "company_name": "Northstar Labs",
+      "company_details": "Cloud SaaS engineering team focused on Python microservices and PostgreSQL.",
+      "job_description": "Seeking a Backend Intern with Python, Flask, PostgreSQL, Docker, REST APIs, and Git.",
+      "resume_text": "Candidate One\nEmail: candidate.one@example.invalid | Phone: +1-555-0101\n\nEDUCATION\nB.Tech in Computer Science, Fictional Institute of Technology (2022 - 2026), CGPA: 8.9/10\n\nSKILLS\nPython, Flask, PostgreSQL, Docker, REST APIs, Git, Linux, Redis\n\nEXPERIENCE\nBackend Engineering Intern, Bluepeak Systems (May 2025 - Jul 2025)\n- Built REST APIs with Python and Flask, reducing p95 latency by 32% across 12 endpoints.\n- Containerized services with Docker and automated PostgreSQL schema migrations.\n\nPROJECTS\nCampus Job Queue\n- Implemented an asynchronous task processor using Python, Redis, and PostgreSQL.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [70, 98],
+        "match_percentage_range": [65, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_02_strong_fullstack_react_node",
+      "title": "Strong Full-Stack React & Node.js Student",
+      "company_name": "Cedarwood Tech",
+      "company_details": "Product engineering team building web dashboards with React and Node.js.",
+      "job_description": "Looking for a Full-Stack Intern skilled in React, TypeScript, Node.js, Express.js, MongoDB, and HTML/CSS.",
+      "resume_text": "Candidate Two\nEmail: candidate.two@example.invalid | Phone: +1-555-0102\n\nEDUCATION\nB.E. in Information Technology, Example State University (2022 - 2026), GPA: 8.7/10\n\nSKILLS\nReact, TypeScript, JavaScript, Node.js, Express.js, MongoDB, HTML, CSS, Git\n\nEXPERIENCE\nWeb Developer Intern, Meadowlark Digital (Jun 2025 - Aug 2025)\n- Developed reusable React and TypeScript components used across 4 customer portals.\n- Created Node.js and Express.js endpoints backed by MongoDB.\n\nPROJECTS\nStudy Planner Web App\n- Built a full-stack planner using React, Node.js, and MongoDB.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [68, 98],
+        "match_percentage_range": [65, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_03_ml_data_science",
+      "title": "Machine Learning & Data Science Candidate",
+      "company_name": "Riverstone Analytics",
+      "company_details": "Applied ML team working on forecasting and NLP pipelines.",
+      "job_description": "ML Intern role requiring Python, PyTorch, Scikit-Learn, Pandas, NumPy, SQL, and Docker.",
+      "resume_text": "Candidate Three\nEmail: candidate.three@example.invalid | Phone: +1-555-0103\n\nEDUCATION\nB.Tech in Artificial Intelligence, Demo Technical University (2022 - 2026), CGPA: 9.1/10\n\nSKILLS\nPython, PyTorch, Scikit-Learn, Pandas, NumPy, SQL, Git\n\nEXPERIENCE\nML Research Intern, Horizon Labs (May 2025 - Jul 2025)\n- Trained PyTorch text classification models, improving F1 score from 0.74 to 0.86.\n- Built feature pipelines with Pandas, NumPy, and SQL.\n\nPROJECTS\nDemand Forecaster\n- Trained gradient boosting models with Scikit-Learn and Pandas on 50k synthetic records.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [65, 96],
+        "match_percentage_range": [55, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_04_weak_sparse_resume",
+      "title": "Sparse Early-Year Resume Without Metrics",
+      "company_name": "Northstar Labs",
+      "company_details": "Cloud SaaS engineering team.",
+      "job_description": "Software Engineer Intern requiring Python, Java, SQL, Docker, Kubernetes, and AWS.",
+      "resume_text": "Candidate Four\nEmail: candidate.four@example.invalid | Phone: +1-555-0104\n\nEDUCATION\nB.Sc. Computer Science, Sample College (2024 - 2027)\n\nSKILLS\nC, HTML\n\nPROJECTS\nCalculator\n- Made a basic calculator for class.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [20, 62],
+        "match_percentage_range": [0, 40],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_05_java_spring_microservices",
+      "title": "Java Spring Boot Backend Candidate",
+      "company_name": "Ironbridge FinTech",
+      "company_details": "High-throughput payment and ledger services in Java.",
+      "job_description": "Backend Intern needing Java, Spring Boot, MySQL, Kafka, REST APIs, and Unit Testing.",
+      "resume_text": "Candidate Five\nEmail: candidate.five@example.invalid | Phone: +1-555-0105\n\nEDUCATION\nB.Tech in Computer Engineering, Mock Valley University (2022 - 2026), CGPA: 8.6/10\n\nSKILLS\nJava, Spring Boot, MySQL, Kafka, REST APIs, Git, Unit Testing\n\nEXPERIENCE\nJava Intern, Silverline Payments (Jun 2025 - Aug 2025)\n- Implemented Spring Boot REST APIs and Kafka consumers for transaction notifications.\n- Wrote JUnit integration tests reaching 85% coverage on core ledger services.\n\nPROJECTS\nOrder Tracking Service\n- Built event-driven microservices with Java, Spring Boot, and MySQL.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [68, 98],
+        "match_percentage_range": [65, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_06_devops_cloud_aws",
+      "title": "DevOps & Cloud Infrastructure Candidate",
+      "company_name": "Skyward Cloud",
+      "company_details": "Platform engineering team managing Kubernetes clusters and IaC.",
+      "job_description": "Cloud Intern requiring AWS, Docker, Kubernetes, Terraform, Linux, CI/CD, and Python.",
+      "resume_text": "Candidate Six\nEmail: candidate.six@example.invalid | Phone: +1-555-0106\n\nEDUCATION\nB.Tech in Electronics and Computing, Placeholder Tech (2022 - 2026), CGPA: 8.4/10\n\nSKILLS\nAWS, Docker, Kubernetes, Terraform, Linux, CI/CD, Python, GitHub Actions\n\nEXPERIENCE\nDevOps Intern, Pinecrest Systems (May 2025 - Jul 2025)\n- Automated AWS VPC and ECS provisioning with Terraform modules.\n- Built CI/CD pipelines in GitHub Actions to build and deploy Docker images to Kubernetes.\n\nPROJECTS\nCluster Health Monitor\n- Scripted Linux and Python probes for Kubernetes pod readiness.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [68, 98],
+        "match_percentage_range": [65, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_07_mobile_flutter_kotlin",
+      "title": "Mobile App Developer (Flutter & Kotlin)",
+      "company_name": "Brightpath Mobile",
+      "company_details": "Consumer mobile apps on Android and iOS.",
+      "job_description": "Mobile Intern needing Flutter, Dart, Kotlin, REST APIs, and Git.",
+      "resume_text": "Candidate Seven\nEmail: candidate.seven@example.invalid | Phone: +1-555-0107\n\nEDUCATION\nB.E. in Computer Science, Oakridge Institute (2022 - 2026), GPA: 8.3/10\n\nSKILLS\nFlutter, Dart, Kotlin, REST APIs, SQLite, Git\n\nEXPERIENCE\nMobile Intern, Sunbeam Apps (May 2025 - Jul 2025)\n- Shipped offline caching in a Flutter and Dart app using SQLite.\n- Integrated Kotlin native modules and REST APIs.\n\nPROJECTS\nCampus Bus Tracker\n- Built cross-platform Flutter app consuming live REST APIs.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [65, 96],
+        "match_percentage_range": [60, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_08_cybersecurity_analyst",
+      "title": "Cybersecurity & AppSec Candidate",
+      "company_name": "Shieldwall Security",
+      "company_details": "Application security and vulnerability assessment.",
+      "job_description": "Security Intern requiring Python, Linux, Computer Networks, REST APIs, and SQL.",
+      "resume_text": "Candidate Eight\nEmail: candidate.eight@example.invalid | Phone: +1-555-0108\n\nEDUCATION\nB.Tech in Cybersecurity, Beacon University (2022 - 2026), CGPA: 8.5/10\n\nSKILLS\nPython, Linux, Computer Networks, SQL, Git, Docker\n\nEXPERIENCE\nSecurity Intern, HarborSec Labs (Jun 2025 - Aug 2025)\n- Audited internal REST APIs and SQL queries for injection risks.\n- Automated Linux log triage scripts in Python.\n\nPROJECTS\nHeader Audit CLI\n- Wrote a Python tool to inspect HTTP security headers across test endpoints.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [62, 95],
+        "match_percentage_range": [55, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_09_embedded_cpp_systems",
+      "title": "Embedded & C++ Systems Candidate",
+      "company_name": "SiliconCrest Hardware",
+      "company_details": "Firmware and low-latency C++ systems.",
+      "job_description": "Systems Intern requiring C++, C, Linux, Operating Systems, Data Structures, and Git.",
+      "resume_text": "Candidate Nine\nEmail: candidate.nine@example.invalid | Phone: +1-555-0109\n\nEDUCATION\nB.Tech in Electronics and Communication, Redwood University (2022 - 2026), CGPA: 8.8/10\n\nSKILLS\nC++, C, Linux, Operating Systems, Data Structures, Algorithms, Git\n\nEXPERIENCE\nFirmware Intern, Copperfield Robotics (May 2025 - Jul 2025)\n- Implemented ring-buffer telemetry drivers in C and C++ on embedded Linux.\n- Profiled memory usage and reduced allocation overhead by 18%.\n\nPROJECTS\nCustom Thread Pool\n- Built a lock-free C++ task scheduler for Linux.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [65, 96],
+        "match_percentage_range": [65, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_10_mismatched_role_pivot",
+      "title": "Frontend Student Applying to Systems/Kubernetes Role",
+      "company_name": "Skyward Cloud",
+      "company_details": "Core infrastructure team using Go and Kubernetes.",
+      "job_description": "Infrastructure Intern requiring Go, Kubernetes, Terraform, Linux, AWS, and Docker.",
+      "resume_text": "Candidate Ten\nEmail: candidate.ten@example.invalid | Phone: +1-555-0110\n\nEDUCATION\nB.Tech in Computer Science, Lakeview College (2022 - 2026), CGPA: 8.1/10\n\nSKILLS\nHTML, CSS, JavaScript, React, Tailwind CSS, Git\n\nEXPERIENCE\nFrontend Intern, Maple Studio (May 2025 - Jul 2025)\n- Designed responsive landing pages using React and Tailwind CSS.\n\nPROJECTS\nPortfolio Gallery\n- Built a static gallery with HTML, CSS, and JavaScript.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [45, 82],
+        "match_percentage_range": [0, 35],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_11_data_analyst_sql_python",
+      "title": "Data Analyst Candidate",
+      "company_name": "Riverstone Analytics",
+      "company_details": "Business intelligence and data modeling.",
+      "job_description": "Data Analyst Intern requiring SQL, Python, Pandas, PostgreSQL, and Data Visualization.",
+      "resume_text": "Candidate Eleven\nEmail: candidate.eleven@example.invalid | Phone: +1-555-0111\n\nEDUCATION\nB.Sc. in Data Science, Summit University (2022 - 2026), GPA: 8.6/10\n\nSKILLS\nSQL, Python, Pandas, NumPy, PostgreSQL, Git\n\nEXPERIENCE\nData Analyst Intern, Clearview Retail (Jun 2025 - Aug 2025)\n- Wrote PostgreSQL queries and Pandas scripts to clean 200k synthetic order rows.\n- Built weekly KPI summaries reducing manual reporting time by 4 hours/week.\n\nPROJECTS\nCohort Retention Notebook\n- Analyzed churn cohorts using Python, Pandas, and SQL.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [62, 95],
+        "match_percentage_range": [55, 100],
+        "roadmap_weeks": 6
+      }
+    },
+    {
+      "id": "case_12_qa_automation_sdet",
+      "title": "QA Automation / SDET Candidate",
+      "company_name": "Northstar Labs",
+      "company_details": "Quality engineering and automated test infrastructure.",
+      "job_description": "SDET Intern requiring Python, PyTest, Selenium, CI/CD, Git, and REST APIs.",
+      "resume_text": "Candidate Twelve\nEmail: candidate.twelve@example.invalid | Phone: +1-555-0112\n\nEDUCATION\nB.Tech in Information Science, Crestline Institute (2022 - 2026), CGPA: 8.4/10\n\nSKILLS\nPython, PyTest, Selenium, CI/CD, Git, REST APIs, Postman\n\nEXPERIENCE\nQA Automation Intern, Veridian Soft (May 2025 - Jul 2025)\n- Automated 65 end-to-end browser flows using Selenium and PyTest.\n- Integrated API regression checks into CI/CD workflows.\n\nPROJECTS\nAPI Contract Tester\n- Created a PyTest suite validating REST APIs response schemas.",
+      "expected": {
+        "required_sections": ["resume_analysis", "job_match", "skill_gap", "learning_roadmap"],
+        "ats_score_range": [65, 96],
+        "match_percentage_range": [65, 100],
+        "roadmap_weeks": 6
+      }
+    }
+  ]
+}
