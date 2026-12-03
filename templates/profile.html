@@ -12,6 +12,7 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
   <script>
     (function () {
@@ -551,6 +552,65 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reading Comfort & Dyslexia-Friendly Typography (#1223) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white" id="readingComfortProfileSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-title fw-bold text-dark mb-0">
+            <i class="fa-solid fa-text-height text-primary me-2" aria-hidden="true"></i>Reading Comfort &amp; Dyslexia Typography
+          </h5>
+          <p class="text-muted small mb-0">
+            Adjust text size, line spacing, letter spacing, and optional self-hosted OpenDyslexic font across explanations and roadmaps.
+          </p>
+        </div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1 rounded-pill fw-semibold rc-status-label">
+          16px · Line 1.6 · Letter +0em
+        </span>
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-3 mb-3 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label fw-semibold small d-block mb-2">Font Size (4 steps)</label>
+            <div class="btn-group w-100" role="group" aria-label="Font size steps">
+              <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="1" aria-pressed="false">Small</button>
+              <button type="button" class="btn btn-primary active btn-sm rc-font-step-btn" data-font-step="2" aria-pressed="true">Default</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="3" aria-pressed="false">Large</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="4" aria-pressed="false">XL</button>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <label for="rcProfileLineSpacing" class="form-label fw-semibold small">Line Spacing</label>
+            <select id="rcProfileLineSpacing" class="form-select form-select-sm rc-line-spacing-select">
+              <option value="1.4">Compact (1.4)</option>
+              <option value="1.6" selected>Default (1.6)</option>
+              <option value="1.8">Relaxed (1.8)</option>
+              <option value="2">Extra Open (2.0)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label for="rcProfileLetterSpacing" class="form-label fw-semibold small">Letter Spacing</label>
+            <select id="rcProfileLetterSpacing" class="form-select form-select-sm rc-letter-spacing-select">
+              <option value="0" selected>Default (0em)</option>
+              <option value="0.02">Slight (+0.02em)</option>
+              <option value="0.05">Wide (+0.05em)</option>
+              <option value="0.08">Extra Wide (+0.08em)</option>
+            </select>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 rounded-3 border bg-light">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input rc-dyslexic-toggle" type="checkbox" role="switch" id="rcProfileDyslexicToggle">
+            <label class="form-check-label fw-semibold small" for="rcProfileDyslexicToggle">
+              Enable self-hosted OpenDyslexic font (SIL OFL 1.1)
+            </label>
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill rc-reset-btn">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i>Reset Defaults
+          </button>
         </div>
       </div>
     </div>

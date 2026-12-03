@@ -998,6 +998,20 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
+def _migration_022_reading_comfort_preferences(cursor: sqlite3.Cursor) -> None:
+    """Create reading_comfort_preferences table for per-user typography accessibility (#1223)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS reading_comfort_preferences (
+            student_id TEXT PRIMARY KEY,
+            font_size_step INTEGER NOT NULL DEFAULT 2,
+            line_spacing REAL NOT NULL DEFAULT 1.6,
+            letter_spacing REAL NOT NULL DEFAULT 0.0,
+            dyslexic_font INTEGER NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1020,6 +1034,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
+    Migration("022_reading_comfort_preferences", "Create reading_comfort_preferences table for font size, spacing, and dyslexia-friendly font choices", _migration_022_reading_comfort_preferences),
 ]
 
 
