@@ -1765,6 +1765,45 @@
       </div>
       {% endif %}
 
+      <!-- Resume Section Ordering Guidance (#1133) -->
+      {% if section_order_guidance is defined and section_order_guidance and section_order_guidance.should_show %}
+      <div class="card border-0 mb-4 rounded-4 shadow-sm bg-info-subtle bg-opacity-25 border border-info-subtle"
+        id="sectionOrderGuidanceCard">
+        <div class="card-body p-3 p-md-4">
+          <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-arrow-up-short-wide text-info fs-5"></i>
+              <h5 class="mb-0 fw-bold text-dark">Suggested Resume Section Order</h5>
+            </div>
+            <span class="badge bg-info text-dark rounded-pill px-3 py-1 small">
+              {{ 'Fresher Resume Tip' if section_order_guidance.profile_type == 'fresher' else 'Experienced Profile Tip' }}
+            </span>
+          </div>
+          <p class="small text-secondary mb-3">{{ section_order_guidance.reason }}</p>
+          <div class="row g-2 small">
+            <div class="col-md-6">
+              <span class="fw-semibold text-muted d-block mb-1">Current Order Detected:</span>
+              <div class="d-flex flex-wrap align-items-center gap-1">
+                {% for label in section_order_guidance.detected_labels %}
+                <span class="badge bg-white text-dark border rounded-pill px-2 py-1">{{ label }}</span>
+                {% if not loop.last %}<i class="fa-solid fa-arrow-right text-muted" style="font-size: 0.65rem;"></i>{% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            <div class="col-md-6">
+              <span class="fw-semibold text-success d-block mb-1">Recommended Order:</span>
+              <div class="d-flex flex-wrap align-items-center gap-1">
+                {% for label in section_order_guidance.recommended_labels %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 fw-semibold">{{ label }}</span>
+                {% if not loop.last %}<i class="fa-solid fa-arrow-right text-success" style="font-size: 0.65rem;"></i>{% endif %}
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
       <!-- ATS-Style Resume Score & Section-Wise Breakdown (#494) -->
       {% if ats_breakdown or r_sum.ats_breakdown %}
       {% set breakdown = ats_breakdown|default(r_sum.ats_breakdown) %}
