@@ -1323,81 +1323,48 @@
         </div>
       </div>
 
-      <!-- Skills Section Reorganizer Card -->
-      <div class="card glass-card p-4 border-0 mb-4" id="skillsReorganizerCard">
+      <!-- Technology Spelling & Consistency Audit Card -->
+      {% set tech_spell = analysis.results.tech_spelling if analysis and analysis.results and analysis.results.tech_spelling is defined else none %}
+      {% if tech_spell and tech_spell.has_issues %}
+      <div class="card glass-card p-4 border-0 mb-4" id="techSpellingCard">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
           <div>
-            <span class="text-primary fw-semibold text-uppercase small">Recruiter-Scannable Skills</span>
+            <span class="text-warning fw-semibold text-uppercase small">ATS Keyword Consistency</span>
             <h4 class="fw-bold mb-1">
-              <i class="fa-solid fa-layer-group text-primary me-2"></i>Skills Section Reorganizer
+              <i class="fa-solid fa-spell-check text-warning me-2"></i>Technology Name &amp; Spelling Audit
             </h4>
             <p class="text-secondary small mb-0">
-              Groups your existing skills into categories ordered by relevance to your target role, without adding any unverified skills.
+              Standardizing technology names improves ATS keyword matching and technical polish.
             </p>
           </div>
-          <div class="d-flex gap-2 align-items-center">
-            <select id="skillsRoleSelect" class="form-select form-select-sm" aria-label="Target role for skills ordering">
-              <option value="software_developer">Software Developer</option>
-              <option value="backend_developer">Backend Developer</option>
-              <option value="frontend_developer">Frontend Developer</option>
-              <option value="full_stack_developer">Full Stack Developer</option>
-              <option value="data_analyst">Data Analyst</option>
-              <option value="data_scientist">Data Scientist</option>
-              <option value="devops_engineer">DevOps Engineer</option>
-            </select>
-            <button type="button" id="btnReorganizeSkills" class="btn btn-sm btn-primary rounded-pill px-3">Reorganize</button>
-          </div>
+          <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 rounded-pill fw-bold">
+            {{ tech_spell.total_mismatches }} Mismatch(es) &bull; {{ tech_spell.total_inconsistencies }} Inconsistency(ies)
+          </span>
         </div>
-        <textarea id="skillsInputText" class="form-control form-control-sm mb-2" rows="2"
-          placeholder="Paste comma-separated skills from your resume...">{% if analysis and analysis.results and analysis.results.job_match and analysis.results.job_match.matched_skills %}{{ analysis.results.job_match.matched_skills|join(', ') }}{% endif %}</textarea>
-        <div id="skillsReorganizedOutputWrap" class="d-none">
-          <div class="d-flex justify-content-between align-items-center mb-1">
-            <span class="small fw-semibold">Proposed Skills Section (Plain Text)</span>
-            <button type="button" id="btnCopyReorganizedSkills" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-              <i class="fa-regular fa-copy me-1"></i> Copy Plain Text
-            </button>
-          </div>
-          <pre id="skillsReorganizedPlainText" class="bg-light p-3 rounded-3 small mb-0"></pre>
+        {% if tech_spell.mismatches %}
+        <div class="mb-3">
+          <div class="small fw-semibold text-dark mb-2">Flagged Mismatches</div>
+          <ul class="list-group list-group-flush small">
+            {% for m in tech_spell.mismatches %}
+            <li class="list-group-item px-0 bg-transparent">
+              Line {{ m.line }}: found <code>{{ m.found }}</code> &rarr; use <strong>{{ m.suggested }}</strong>
+            </li>
+            {% endfor %}
+          </ul>
         </div>
+        {% endif %}
+        {% if tech_spell.inconsistencies %}
+        <div>
+          <div class="small fw-semibold text-dark mb-2">Inconsistent Variants</div>
+          <ul class="list-group list-group-flush small">
+            {% for inc in tech_spell.inconsistencies %}
+            <li class="list-group-item px-0 bg-transparent">{{ inc.message }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
       </div>
-      <script>
-        (function () {
-          const roleEl = document.getElementById("skillsRoleSelect");
-          const inputEl = document.getElementById("skillsInputText");
-          const runBtn = document.getElementById("btnReorganizeSkills");
-          const outWrap = document.getElementById("skillsReorganizedOutputWrap");
-          const preEl = document.getElementById("skillsReorganizedPlainText");
-          const copyBtn = document.getElementById("btnCopyReorganizedSkills");
-          if (!runBtn || !inputEl || !preEl) return;
-
-          function runReorganize() {
-            fetch("/api/resume/reorganize-skills", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                skills_text: inputEl.value,
-                target_role: roleEl ? roleEl.value : "software_developer",
-              }),
-            })
-              .then(function (r) { return r.json(); })
-              .then(function (data) {
-                if (!data.success || !data.reorganized) return;
-                preEl.textContent = data.reorganized.plain_text || "";
-                outWrap.classList.remove("d-none");
-              })
-              .catch(function () {});
-          }
-
-          runBtn.addEventListener("click", runReorganize);
-          if (roleEl) roleEl.addEventListener("change", runReorganize);
-          if (copyBtn) {
-            copyBtn.addEventListener("click", function () {
-              if (!preEl.textContent || !navigator.clipboard) return;
-              navigator.clipboard.writeText(preEl.textContent);
-            });
-          }
-        })();
-      </script>
+      {% endif %}
 
       <!-- ATS Layout & Format Compatibility Card (#474) -->
       {% set format_compat = format_compatibility|default(r_sum.format_compatibility if r_sum is defined else
