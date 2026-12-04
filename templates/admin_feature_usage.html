@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% set seo_noindex = True %}
+  {% include "_seo_meta.html" %}
+  <title>Feature Usage Counters | Admin Portal</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <!-- FontAwesome Icons -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <!-- Custom CSS -->
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js" integrity="sha384-Emf5ZVIUiarAdhkgtqK+5/Z5qIvM6QoVrS+qAVtfyZVuD5lIHrac0me485+Antp0" crossorigin="anonymous"></script>
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Admin Navigation">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 text-truncate" href="/admin/feature-usage">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+        <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill fs-7 ms-2 py-1 px-2">
+          <i class="fa-solid fa-shield-halved me-1"></i> Admin Portal
+        </span>
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2">
+        <a href="/admin/ai-metrics" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-microchip me-1"></i> AI Metrics
+        </a>
+        <a href="/admin/feature-flags" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-flag me-1"></i> Feature Flags
+        </a>
+        <a href="/" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="container py-4 my-auto" id="adminFeatureUsageContainer">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show rounded-4 mb-3" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Header & Export -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+      <div>
+        <h2 class="fw-bold mb-1">
+          <i class="fa-solid fa-chart-simple text-primary me-2"></i>Privacy-Friendly Feature Usage Counters
+        </h2>
+        <p class="text-secondary small mb-0">
+          Aggregate daily counts per feature without user IDs, session IDs, IP addresses, or user content.
+          <a href="/privacy#feature-usage-counters" class="text-decoration-underline ms-1">View public privacy documentation</a>
+        </p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="/admin/feature-usage/export.csv?days={{ summary.days }}{% if summary.selected_feature and summary.selected_feature != 'all' %}&feature={{ summary.selected_feature }}{% endif %}" class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm" id="btnExportFeatureUsageCsv">
+          <i class="fa-solid fa-file-csv me-1"></i> Export CSV
+        </a>
+        <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" id="btnClearFeatureUsage">
+          <i class="fa-solid fa-trash-can me-1"></i> Reset Counters
+        </button>
+      </div>
+    </div>
+
+    <!-- Deployment Opt-Out Setting Card -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white" id="featureUsageSettingCard">
+      <div class="card-body p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h5 class="fw-bold text-dark mb-1">
+            <i class="fa-solid fa-user-shield text-primary me-2"></i>Deployment Usage Counting Setting
+          </h5>
+          <p class="text-muted small mb-0">
+            Disable counting completely for this deployment if your institution prefers zero feature telemetry.
+            Can also be enforced via <code>FEATURE_USAGE_METRICS_ENABLED=false</code>.
+          </p>
+          {% if summary.env_opted_out %}
+          <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill mt-2">
+            Locked Off by Environment Config (FEATURE_USAGE_METRICS_ENABLED=false)
+          </span>
+          {% endif %}
+        </div>
+        <form method="POST" action="/admin/feature-usage/settings" class="d-flex align-items-center gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+          <input type="hidden" name="enabled" value="{{ 'false' if summary.enabled else 'true' }}">
+          <span class="badge rounded-pill px-3 py-2 {{ 'bg-success-subtle text-success border border-success-subtle' if summary.enabled else 'bg-secondary-subtle text-secondary border' }}" id="usageCountingStatusBadge">
+            {{ 'Counting Enabled' if summary.enabled else 'Disabled (Opted Out)' }}
+          </span>
+          <button type="submit" class="btn btn-sm rounded-pill {{ 'btn-outline-danger' if summary.enabled else 'btn-primary' }}" id="btnToggleFeatureUsage" {% if summary.env_opted_out %}disabled{% endif %}>
+            {{ 'Disable Counting' if summary.enabled else 'Enable Counting' }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="card border-0 shadow-sm rounded-4 p-3 bg-white mb-4">
+      <form method="GET" action="/admin/feature-usage" class="row g-2 align-items-end">
+        <div class="col-sm-6 col-md-4">
+          <label for="daysSelect" class="form-label small fw-semibold text-secondary mb-1">
+            <i class="fa-regular fa-calendar me-1"></i> Time Window
+          </label>
+          <select id="daysSelect" name="days" class="form-select form-select-sm rounded-3">
+            <option value="7" {% if summary.days == 7 %}selected{% endif %}>Last 7 Days</option>
+            <option value="14" {% if summary.days == 14 %}selected{% endif %}>Last 14 Days</option>
+            <option value="30" {% if summary.days == 30 %}selected{% endif %}>Last 30 Days</option>
+            <option value="90" {% if summary.days == 90 %}selected{% endif %}>Last 90 Days</option>
+          </select>
+        </div>
+        <div class="col-sm-6 col-md-4">
+          <label for="featureFilterSelect" class="form-label small fw-semibold text-secondary mb-1">
+            <i class="fa-solid fa-filter me-1"></i> Feature
+          </label>
+          <select id="featureFilterSelect" name="feature" class="form-select form-select-sm rounded-3">
+            <option value="all" {% if summary.selected_feature == 'all' %}selected{% endif %}>All Features</option>
+            {% for item in summary.catalog %}
+            <option value="{{ item.feature_key }}" {% if summary.selected_feature == item.feature_key %}selected{% endif %}>{{ item.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 flex-grow-1">
+            <i class="fa-solid fa-magnifying-glass me-1"></i> Apply
+          </button>
+          <a href="/admin/feature-usage" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Reset</a>
+        </div>
+      </form>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-sm-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+          <div class="text-muted small fw-semibold text-uppercase">Total Feature Events</div>
+          <h3 class="fw-bold mb-0 text-dark mt-1" id="kpiTotalFeatureEvents">{{ "{:,}".format(summary.total_events) }}</h3>
+          <small class="text-muted">{{ summary.start_date }} to {{ summary.end_date }} (UTC)</small>
+        </div>
+      </div>
+      <div class="col-sm-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+          <div class="text-muted small fw-semibold text-uppercase">Active Days</div>
+          <h3 class="fw-bold mb-0 text-primary mt-1">{{ summary.active_days }} <span class="fs-6 fw-normal text-muted">/ {{ summary.days }}</span></h3>
+          <small class="text-muted">Calendar days with at least one event</small>
+        </div>
+      </div>
+      <div class="col-sm-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+          <div class="text-muted small fw-semibold text-uppercase">Most Used Feature</div>
+          <h3 class="h5 fw-bold mb-0 text-dark mt-2">
+            {% if summary.top_feature %}
+              {{ summary.top_feature.label }}
+            {% else %}
+              None Recorded
+            {% endif %}
+          </h3>
+          <small class="text-muted">
+            {% if summary.top_feature %}
+              {{ summary.top_feature.total }} events in window
+            {% else %}
+              No counts recorded yet
+            {% endif %}
+          </small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Counts Per Feature Chart + Accessible Data Table -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4" id="featureUsageChartCard">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h5 class="fw-bold mb-0 text-dark">
+          <i class="fa-solid fa-chart-column text-primary me-2"></i>Daily Counts per Feature
+        </h5>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 chart-table-toggle-btn"
+          id="btnToggleFeatureUsageTable"
+          data-target-chart="featureUsageChartWrapper"
+          data-target-table="featureUsageTableWrapper"
+          aria-expanded="false"
+          aria-controls="featureUsageTableWrapper">
+          <i class="fa-solid fa-table me-1"></i> <span class="toggle-text">View Data Table</span>
+        </button>
+      </div>
+
+      {% if summary.total_events > 0 %}
+      <p class="small text-muted mb-2" id="featureUsageSummary">
+        Tracked {{ summary.total_events }} total feature events across {{ summary.features|length }} features over the last {{ summary.days }} days.
+      </p>
+      <div id="featureUsageChartWrapper" style="position: relative; height: 320px; width: 100%;">
+        <canvas id="featureUsageChart" role="img" tabindex="0" aria-label="Daily counts per feature chart" aria-describedby="featureUsageSummary"></canvas>
+      </div>
+      {% else %}
+      <div class="p-5 text-center text-muted bg-light rounded-4" id="featureUsageEmptyChart" role="status">
+        <i class="fa-solid fa-chart-bar fa-3x mb-3 text-secondary opacity-50"></i>
+        <h6 class="fw-semibold text-dark">No feature usage counts recorded yet</h6>
+        <p class="small text-secondary mb-0">
+          {% if summary.enabled %}
+          Counts will increment anonymously as students run analyses, mock interviews, and application tracking.
+          {% else %}
+          Counting is currently disabled for this deployment.
+          {% endif %}
+        </p>
+      </div>
+      {% endif %}
+
+      <div id="featureUsageTableWrapper" class="{% if summary.total_events > 0 %}d-none{% endif %} mt-3 bg-white rounded-3 p-2 border" tabindex="0" role="region" aria-label="Daily feature counts data table">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped table-hover align-middle mb-0" id="featureUsageDailyTable">
+            <caption class="small text-muted py-2">
+              Daily feature counts aggregated strictly by UTC date and feature key (no user identifiers).
+            </caption>
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Date (UTC)</th>
+                {% for f in summary.features %}
+                <th scope="col" class="text-end">{{ f.label }}</th>
+                {% endfor %}
+                <th scope="col" class="text-end">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in summary.daily_table_rows %}
+              <tr>
+                <th scope="row" class="fw-semibold font-monospace small">{{ row.date }}</th>
+                {% for f in summary.features %}
+                <td class="text-end">{{ row.counts[f.feature_key] }}</td>
+                {% endfor %}
+                <td class="text-end fw-bold">{{ row.total }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Totals per Feature Card -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+      <h5 class="fw-bold mb-3 text-dark">
+        <i class="fa-solid fa-layer-group text-primary me-2"></i>Feature Totals ({{ summary.days }} Days)
+      </h5>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0" id="featureTotalsTable">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Feature</th>
+              <th scope="col">Key</th>
+              <th scope="col">Category</th>
+              <th scope="col" class="text-end">Total Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in summary.features %}
+            <tr>
+              <td class="fw-semibold text-dark">{{ f.label }}</td>
+              <td><code>{{ f.feature_key }}</code></td>
+              <td class="text-secondary">{{ f.category }}</td>
+              <td class="text-end fw-bold">{{ f.total }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-top py-4 mt-auto">
+    <div class="container text-center text-secondary small">
+      <div class="mb-1">
+        &copy; 2026 {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} &bull; Privacy-Friendly Feature Usage Counters
+      </div>
+      <div>
+        <a href="/privacy" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
+        <a href="/" class="text-secondary text-decoration-underline">Student Portal</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      const toggleBtn = document.getElementById("btnToggleFeatureUsageTable");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", function() {
+          const chartWrap = document.getElementById("featureUsageChartWrapper");
+          const tableWrap = document.getElementById("featureUsageTableWrapper");
+          const isExpanded = toggleBtn.getAttribute("aria-expanded") === "true";
+          toggleBtn.setAttribute("aria-expanded", String(!isExpanded));
+          if (tableWrap) tableWrap.classList.toggle("d-none");
+          if (chartWrap) chartWrap.classList.toggle("d-none");
+          const labelSpan = toggleBtn.querySelector(".toggle-text");
+          if (labelSpan) {
+            labelSpan.textContent = !isExpanded ? "View Chart" : "View Data Table";
+          }
+        });
+      }
+
+      const clearBtn = document.getElementById("btnClearFeatureUsage");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", async function() {
+          if (!confirm("Reset all stored feature usage counters?")) return;
+          const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+          const resp = await fetch("/api/admin/feature-usage/clear", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrfMeta ? csrfMeta.getAttribute("content") : ""
+            }
+          });
+          if (resp.ok) {
+            window.location.reload();
+          }
+        });
+      }
+
+      const canvas = document.getElementById("featureUsageChart");
+      if (!canvas) return;
+
+      const dates = {{ summary.dates|tojson }};
+      const featureSeries = {{ summary.features|tojson }};
+      const datasets = featureSeries.map(f => ({
+        label: f.label,
+        data: f.daily_counts,
+        backgroundColor: f.color,
+        borderColor: f.color,
+        borderWidth: 1
+      }));
+
+      const chartInstance = new Chart(canvas.getContext("2d"), {
+        type: "bar",
+        data: { labels: dates, datasets: datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+      canvas._chartInstance = chartInstance;
+      window.enableKeyboardChartNavigation?.(canvas);
+    });
+  </script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
+</body>
+</html>

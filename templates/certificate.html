@@ -47,6 +47,7 @@
       .cert-container { margin: 0; border-width: 8px; box-shadow: none; }
     }
   </style>
+  {% include "_brand_head.html" %}
 </head>
 <body>
 
@@ -67,7 +68,7 @@
   <div class="cert-container text-center">
     <i class="fa-solid fa-graduation-cap text-primary fa-3x mb-3"></i>
     <h1 class="cert-header mb-1">Certificate of Placement Readiness</h1>
-    <p class="text-muted small text-uppercase tracking-wider mb-4">AI Campus Placement Agent Verification</p>
+    <p class="text-muted small text-uppercase tracking-wider mb-4">{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} Verification</p>
 
     <p class="fs-5 text-secondary mb-1">This official placement readiness certificate is presented for evaluation of:</p>
     <h2 class="fw-bold text-dark my-3">{{ analysis.resume_filename }}</h2>

@@ -42,42 +42,88 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from utils.database import (
+    MAX_BULK_BATCH_SIZE,
+    merge_imported_application_into_existing,
+    update_imported_application,
+    merge_job_applications,
+    bulk_add_application_tag,
+    bulk_delete_applications,
+    bulk_export_applications_csv,
+    bulk_update_application_status,
+    delete_calendar_event,
+    delete_job_application,
+    delete_skill_self_assessment,
+    export_job_applications_csv,
+    export_job_applications_json,
+    export_job_applications_markdown,
+    get_application_funnel_analytics,
+    get_application_stage_counts,
+    get_calendar_events,
+    get_company_checklist,
+    get_default_technical_skills_catalog,
+    get_job_application_by_id,
+    get_job_applications,
+    get_job_applications_export_summary,
+    get_recent_preparation_activities,
+    get_streak_calendar,
+    get_student_skill_self_assessments,
+    get_student_streak,
+    get_student_versions,
+    get_user_leaderboard_opt_in,
+    get_user_placement_history,
+    record_preparation_activity,
+    reset_company_checklist,
+    save_calendar_event,
+    save_company_checklist,
+    save_job_application,
+    save_skill_self_assessment,
+    set_user_leaderboard_opt_in,
+    update_calendar_event,
+    update_job_application,
+    update_job_application_status,
+)
+from utils.deadline_reminders import (
+    acknowledge_deadline_reminder,
+    get_email_notification_preferences,
+    get_student_deadline_preferences,
+    list_student_reminders,
+    scan_and_generate_student_reminders,
+    send_upcoming_deadline_reminders,
+    update_student_deadline_preferences,
+)
+from utils.company_profile_manager import enrich_company_hiring_guide
+from .common import (
+    APPLICATION_IMPORT_FIELDS,
+    APPLICATION_STAGES,
+    _APPLICATION_IMPORT_PREVIEWS,
+    _find_application_import_duplicate,
+    _application_import_student_id,
+    _build_application_import_preview,
+    _ics_escape,
+    _ics_fold_line,
+    _read_application_import_csv,
+    _resume_link_snapshot,
+    _suggest_application_import_mapping,
+    email_service,
+    get_available_companies,
+    get_db_connection,
+)
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
+from utils.readiness_timeline_service import (
+    get_placement_activity_timeline,
+    get_readiness_effort_summary,
+    log_placement_activity,
+    ALL_CATEGORIES,
+    CATEGORY_META,
+)
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -88,6 +134,7 @@ from agents.internship_agent import InternshipRecommendationAgent
 from agents.linkedin_agent import LinkedInAgent
 from agents.coding_practice_agent import CodingPracticeAgent
 from agents.outreach_agent import OutreachGeneratorAgent
+from agents.follow_up_note_agent import FollowUpNoteAgent, NOTE_TYPES
 from agents.self_introduction_agent import SelfIntroductionAgent, calculate_speaking_time
 from agents.project_deep_dive_agent import ProjectDeepDiveAgent
 from agents.role_prep_agent import role_prep_agent, SUPPORTED_ROLES
@@ -105,7 +152,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -113,11 +159,84 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
 tracker_bp = Blueprint("tracker", __name__)
+
+
+def _current_streak_student_id():
+    return (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+
+
+@tracker_bp.route("/streak", methods=["GET"])
+def streak_tracker_view():
+    student_id = _current_streak_student_id()
+    year = request.args.get("year", type=int)
+    month = request.args.get("month", type=int)
+    streak = get_student_streak(student_id)
+    calendar = get_streak_calendar(student_id, year=year, month=month)
+    recent_activities = get_recent_preparation_activities(student_id, limit=15)
+    milestones = [
+        {"days": 3, "name": "3-Day Spark", "icon": "fa-bolt", "unlocked": streak["longest_streak"] >= 3},
+        {"days": 7, "name": "7-Day Flame", "icon": "fa-fire", "unlocked": streak["longest_streak"] >= 7},
+        {"days": 14, "name": "14-Day Torch", "icon": "fa-fire-flame-curved", "unlocked": streak["longest_streak"] >= 14},
+        {"days": 30, "name": "30-Day Firestorm", "icon": "fa-crown", "unlocked": streak["longest_streak"] >= 30},
+    ]
+    informative_message = (
+        "You haven't started your preparation streak yet! Complete a meaningful activity "
+        "— like analyzing your resume, practicing DSA problems, completing a company checklist item, "
+        "or taking a mock interview — to ignite your streak today."
+    ) if not streak.get("has_started") else None
+
+    return render_template(
+        "streak.html",
+        streak=streak,
+        calendar=calendar,
+        recent_activities=recent_activities,
+        student_id=student_id,
+        informative_message=informative_message,
+        milestones=milestones,
+    )
+
+
+@tracker_bp.route("/api/streak", methods=["GET"])
+def api_get_student_streak():
+    streak = get_student_streak(_current_streak_student_id())
+    return jsonify({
+        "success": True,
+        "streak": streak,
+        "message": "Streak retrieved successfully",
+    }), 200
+
+
+@tracker_bp.route("/api/streak/calendar", methods=["GET"])
+def api_get_streak_calendar():
+    calendar = get_streak_calendar(
+        _current_streak_student_id(),
+        year=request.args.get("year", type=int),
+        month=request.args.get("month", type=int),
+    )
+    return jsonify({"success": True, "calendar": calendar}), 200
+
+
+@tracker_bp.route("/api/preparation/streak", methods=["POST"])
+def api_calculate_preparation_streak():
+    """Calculates a preparation streak with the configured grace period."""
+    from utils.streak_grace_service import calculate_streak_with_grace
+
+    data = request.get_json(silent=True) or {}
+    streak = calculate_streak_with_grace(
+        data.get("activity_dates", []),
+        data.get("current_date"),
+        grace_days_allowed=int(data.get("grace_days", 1)),
+    )
+    return jsonify({"status": "success", "streak": streak}), 200
+
 
 @tracker_bp.route("/leaderboard", methods=["GET"])
 def leaderboard():
@@ -272,13 +391,25 @@ def api_leaderboard():
     }), 200
 
 
+def _get_skill_quiz_student_id() -> str:
+    """Resolve current student identifier for skill assessment and quiz routes."""
+    user_dict = flask_session.get("user")
+    if isinstance(user_dict, dict) and user_dict.get("id"):
+        return str(user_dict["id"])
+    return str(
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+
+
 @tracker_bp.route("/skills-assessment", methods=["GET", "POST"])
 def skills_assessment_view():
     """
     Renders and manages candidate technical skills self-assessment module.
     Allows students to log and review competencies across languages, frameworks, and CS fundamentals.
     """
-    student_id = (flask_session.get("user", {}).get("id") or flask_session.get("user_id") or flask_session.get("student_id") or "default_student")
+    student_id = _get_skill_quiz_student_id()
     catalog = get_default_technical_skills_catalog()
 
     if request.method == "POST":
@@ -325,6 +456,19 @@ def skills_assessment_view():
 
     avg_score = round(total_score / len(assessments)) if assessments else 0
 
+    from utils.skill_quiz_service import (
+        build_verified_skill_lookup,
+        get_verified_badge_for_skill,
+        get_verified_skills_for_student,
+    )
+
+    verified_skills = get_verified_skills_for_student(student_id)
+    verified_lookup = build_verified_skill_lookup(student_id)
+    for item in assessments:
+        item["verified_info"] = get_verified_badge_for_skill(
+            item.get("skill_name", ""), verified_lookup
+        )
+
     return render_template(
         "skills_assessment.html",
         catalog=catalog,
@@ -332,6 +476,8 @@ def skills_assessment_view():
         category_summary=category_summary,
         avg_score=avg_score,
         total_skills=len(assessments),
+        verified_count=len(verified_skills),
+        verified_skills=verified_skills,
         student_id=student_id
     )
 
@@ -400,6 +546,113 @@ def api_skills_assessment():
         }), 200 if deleted else 404
 
 
+@tracker_bp.route("/skills-verification", methods=["GET"])
+def skills_verification_view():
+    """
+    Renders the Skill Verification Quizzes hub where students take 10-question
+    multiple-choice assessments to earn an expiring 'Verified' skill marker (#989).
+    """
+    from utils.skill_quiz_service import (
+        get_quiz_catalog,
+        get_verified_skills_for_student,
+    )
+
+    student_id = _get_skill_quiz_student_id()
+    quiz_catalog = get_quiz_catalog(student_id=student_id)
+    verified_skills = get_verified_skills_for_student(student_id)
+    selected_skill = (request.args.get("skill") or "").strip()
+
+    return render_template(
+        "skill_verification_quiz.html",
+        quiz_catalog=quiz_catalog,
+        verified_skills=verified_skills,
+        selected_skill=selected_skill,
+        student_id=student_id,
+    )
+
+
+@tracker_bp.route("/api/skills-quiz/catalog", methods=["GET"])
+def api_skills_quiz_catalog():
+    """Return available skill verification quizzes and cooldown/verification status."""
+    from utils.skill_quiz_service import get_quiz_catalog
+
+    student_id = _get_skill_quiz_student_id()
+    return jsonify({
+        "status": "success",
+        "skills": get_quiz_catalog(student_id=student_id),
+    }), 200
+
+
+@tracker_bp.route("/api/skills-quiz/<skill_key>/start", methods=["POST"])
+def api_skills_quiz_start(skill_key: str):
+    """Start a randomized 10-question verification quiz while enforcing 7-day cooldown."""
+    from utils.skill_quiz_service import RetakeLimitError, start_quiz
+
+    student_id = _get_skill_quiz_student_id()
+    try:
+        quiz_payload = start_quiz(student_id=student_id, skill_identifier=skill_key)
+    except RetakeLimitError as exc:
+        return jsonify({
+            "status": "error",
+            "code": "retake_limit",
+            "message": str(exc),
+            "next_attempt_at": exc.next_attempt_at,
+            "remaining_seconds": exc.remaining_seconds,
+        }), 429
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 404
+
+    from utils.feature_usage_service import record_feature_usage
+    record_feature_usage("skills_quiz_started")
+    return jsonify({"status": "success", "quiz": quiz_payload}), 200
+
+
+@tracker_bp.route("/api/skills-quiz/<attempt_id>/submit", methods=["POST"])
+def api_skills_quiz_submit(attempt_id: str):
+    """Submit answers for an in-progress verification quiz and award verified badge on pass."""
+    from utils.skill_quiz_service import RetakeLimitError, submit_quiz
+
+    student_id = _get_skill_quiz_student_id()
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"status": "error", "message": "JSON request body is required."}), 400
+
+    answers = payload.get("answers", payload)
+    try:
+        result = submit_quiz(
+            student_id=student_id,
+            attempt_id=attempt_id,
+            answers=answers,
+        )
+    except PermissionError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 403
+    except RetakeLimitError as exc:
+        return jsonify({
+            "status": "error",
+            "code": "retake_limit",
+            "message": str(exc),
+            "next_attempt_at": exc.next_attempt_at,
+            "remaining_seconds": exc.remaining_seconds,
+        }), 429
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+
+    return jsonify({"status": "success", "result": result}), 200
+
+
+@tracker_bp.route("/api/skills-quiz/status", methods=["GET"])
+def api_skills_quiz_status():
+    """Return active (non-expired) verified skills for the current student."""
+    from utils.skill_quiz_service import get_verified_skills_for_student
+
+    student_id = _get_skill_quiz_student_id()
+    return jsonify({
+        "status": "success",
+        "verified_skills": get_verified_skills_for_student(student_id),
+    }), 200
+
+
+@tracker_bp.route("/tracker", methods=["GET"])
 @tracker_bp.route("/applications", methods=["GET", "POST"])
 @tracker_bp.route("/api/applications", methods=["GET", "POST"])
 def job_applications_tracker():
@@ -462,7 +715,57 @@ def job_applications_tracker():
         if resume_snapshot:
             job_description = resume_snapshot["job_description"]
 
-        app_id = f"app-{uuid.uuid4().hex[:12]}"
+        # Changes queued offline name their owner and carry an id so a replay cannot duplicate (#933).
+        queued_for = payload.get("queued_for")
+        if queued_for and queued_for != student_id:
+            return jsonify({
+                "success": False,
+                "error": "This change was queued under a different account."
+            }), 409
+        client_request_id = str(payload.get("client_request_id") or "")
+        if re.fullmatch(r"[A-Za-z0-9-]{8,64}", client_request_id):
+            digest = hashlib.sha256(f"{student_id}:{client_request_id}".encode()).hexdigest()
+            app_id = f"app-{digest[:24]}"
+            saved = get_job_application_by_id(app_id, student_id)
+            if saved and is_api_request:
+                return jsonify({
+                    "success": True,
+                    "duplicate": True,
+                    "app_id": app_id,
+                    "application": saved
+                }), 200
+        else:
+            app_id = f"app-{uuid.uuid4().hex[:12]}"
+        # Detect possible duplicate applications before saving (#1042).
+        duplicate = _find_application_import_duplicate(
+            get_job_applications(student_id=student_id),
+            {
+                "company_name": company,
+                "role_title": role,
+                "job_url": job_url,
+            },
+        )
+
+        if duplicate:
+            error_message = (
+                f"Possible duplicate application detected: "
+                f"{duplicate['reason']}. "
+                f"Existing application ID: {duplicate['application_id']}."
+            )
+
+            if is_api_request:
+                return jsonify({
+                    "success": False,
+                    "duplicate": True,
+                    "error": error_message,
+                    "application_id": duplicate["application_id"],
+                    "reason": duplicate["reason"],
+                }), 409
+
+            flash(error_message, "warning")
+            return redirect(
+                url_for("job_applications_tracker", student_id=student_id)
+            )
         save_job_application(
             app_id=app_id,
             student_id=student_id,
@@ -479,8 +782,11 @@ def job_applications_tracker():
             resume_analysis_id=resume_snapshot["id"] if resume_snapshot else None,
             resume_filename=resume_snapshot["filename"] if resume_snapshot else None,
             resume_version=resume_snapshot["version"] if resume_snapshot else None,
-            job_description_snapshot=job_description or None
+            job_description_snapshot=job_description or None,
+            deadline_date=deadline_date,
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("tracker_added")
 
         # Notify candidate via email if preference enabled (#186)
         try:
@@ -524,6 +830,15 @@ def job_applications_tracker():
     stage_counts = get_application_stage_counts(student_id)
     funnel_analytics = get_application_funnel_analytics(student_id)
 
+    try:
+        from utils.schedule_conflict_service import clamp_gap_minutes, get_student_schedule_conflicts
+        gap_minutes = clamp_gap_minutes(
+            request.args.get("gap_minutes") or flask_session.get("conflict_gap_minutes") or 60
+        )
+        schedule_conflicts = get_student_schedule_conflicts(student_id, min_gap_minutes=gap_minutes)
+    except Exception:
+        schedule_conflicts = {"min_gap_minutes": 60, "conflict_count": 0, "conflicts": []}
+
     if is_api_request:
         return jsonify({
             "success": True,
@@ -533,7 +848,8 @@ def job_applications_tracker():
             "stage_counts": stage_counts,
             "funnel_analytics": funnel_analytics,
             "stages": APPLICATION_STAGES,
-            "applications": applications
+            "applications": applications,
+            "schedule_conflicts": schedule_conflicts,
         }), 200
 
     return render_template(
@@ -550,7 +866,8 @@ def job_applications_tracker():
         job_type_filter=job_type_filter,
         exp_filter=exp_filter,
         sort_by=sort_by,
-        resume_versions=get_student_versions(student_id)
+        resume_versions=get_student_versions(student_id),
+        schedule_conflicts=schedule_conflicts,
     )
 
 
@@ -704,6 +1021,150 @@ def api_applications_export_summary():
     }), 200
 
 
+@tracker_bp.route("/api/applications/bulk", methods=["POST"])
+def api_bulk_application_operations():
+    """
+    Performs atomic batch operations on job applications owned by the signed-in user (#848).
+    Supported actions: 'status', 'tag', 'delete', 'export'.
+    Enforces batch limits and candidate data segregation.
+    """
+    json_data = request.get_json(silent=True) if request.is_json else {}
+    if not isinstance(json_data, dict):
+        json_data = {}
+
+    student_id = (
+        json_data.get("student_id")
+        or request.form.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    action = (json_data.get("action") or request.form.get("action") or "").strip().lower()
+    app_ids = json_data.get("application_ids") or request.form.getlist("application_ids")
+    if not app_ids:
+        raw_ids = (
+            json_data.get("app_ids")
+            or request.form.get("application_ids")
+            or request.form.get("app_ids")
+            or request.form.get("ids")
+        )
+        if isinstance(raw_ids, str):
+            app_ids = [aid.strip() for aid in raw_ids.split(",") if aid.strip()]
+        elif isinstance(raw_ids, list):
+            app_ids = raw_ids
+
+    if not isinstance(app_ids, list) or not app_ids:
+        return jsonify({"success": False, "error": "No application IDs provided.", "affected_count": 0}), 400
+
+    if len(app_ids) > MAX_BULK_BATCH_SIZE:
+        return jsonify({
+            "success": False,
+            "error": f"Batch size exceeds maximum limit of {MAX_BULK_BATCH_SIZE} applications.",
+            "affected_count": 0
+        }), 400
+
+    if action == "status":
+        new_status = json_data.get("status") or request.form.get("status")
+        if not new_status:
+            return jsonify({"success": False, "error": "New status must be provided.", "affected_count": 0}), 400
+        result = bulk_update_application_status(app_ids, student_id, new_status)
+        return jsonify(result), (200 if result.get("success") else 400)
+
+    elif action == "tag":
+        tag = json_data.get("tag") or request.form.get("tag")
+        if not tag:
+            return jsonify({"success": False, "error": "Tag must be provided.", "affected_count": 0}), 400
+        result = bulk_add_application_tag(app_ids, student_id, tag)
+        return jsonify(result), (200 if result.get("success") else 400)
+
+    elif action == "delete":
+        result = bulk_delete_applications(app_ids, student_id)
+        return jsonify(result), (200 if result.get("success") else 400)
+
+    elif action == "export":
+        try:
+            csv_data = bulk_export_applications_csv(app_ids, student_id)
+            safe_student = "".join(c for c in student_id if c.isalnum() or c in ("-", "_"))
+            return Response(
+                csv_data,
+                mimetype="text/csv",
+                headers={
+                    "Content-Disposition": f"attachment; filename=applications_selected_{safe_student}.csv",
+                    "Content-Type": "text/csv; charset=utf-8",
+                },
+            )
+        except Exception as e:
+            return jsonify({"success": False, "error": str(e), "affected_count": 0}), 400
+
+    else:
+        return jsonify({
+            "success": False,
+            "error": f"Invalid bulk action '{action}'. Supported actions: 'status', 'tag', 'delete', 'export'.",
+            "affected_count": 0
+        }), 400
+
+
+@tracker_bp.route("/api/applications/bulk/export", methods=["GET", "POST"])
+def api_bulk_export_applications():
+    """
+    Exports selected job applications to a formula-injection-safe CSV file (#848).
+    """
+    json_data = request.get_json(silent=True) if request.is_json else {}
+    if not isinstance(json_data, dict):
+        json_data = {}
+
+    student_id = (
+        request.args.get("student_id")
+        or json_data.get("student_id")
+        or request.form.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    app_ids = (
+        json_data.get("application_ids")
+        or request.form.getlist("application_ids")
+        or request.args.getlist("application_ids")
+    )
+    if not app_ids:
+        raw_ids = (
+            request.args.get("ids")
+            or request.args.get("application_ids")
+            or json_data.get("app_ids")
+            or request.form.get("application_ids")
+            or request.form.get("ids")
+        )
+        if isinstance(raw_ids, str):
+            app_ids = [aid.strip() for aid in raw_ids.split(",") if aid.strip()]
+        elif isinstance(raw_ids, list):
+            app_ids = raw_ids
+
+    if not isinstance(app_ids, list) or not app_ids:
+        return jsonify({"success": False, "error": "No application IDs provided."}), 400
+
+    if len(app_ids) > MAX_BULK_BATCH_SIZE:
+        return jsonify({
+            "success": False,
+            "error": f"Batch size exceeds maximum limit of {MAX_BULK_BATCH_SIZE} applications."
+        }), 400
+
+    try:
+        csv_data = bulk_export_applications_csv(app_ids, student_id)
+        safe_student = "".join(c for c in student_id if c.isalnum() or c in ("-", "_"))
+        return Response(
+            csv_data,
+            mimetype="text/csv",
+            headers={
+                "Content-Disposition": f"attachment; filename=applications_selected_{safe_student}.csv",
+                "Content-Type": "text/csv; charset=utf-8",
+            },
+        )
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+
 @tracker_bp.route("/my-reports")
 def user_placement_history_view():
     """
@@ -774,6 +1235,11 @@ def placement_calendar_view():
         company_name = request.form.get("company_name", "").strip()
         description = request.form.get("description", "").strip()
         priority = request.form.get("priority", "Medium").strip()
+        source_timezone = (request.form.get("timezone") or "UTC").strip()
+        try:
+            duration_minutes = int(request.form.get("duration_minutes") or 60)
+        except (TypeError, ValueError):
+            duration_minutes = 60
 
         if not title or not event_date:
             flash("Event title and scheduled date are required.", "error")
@@ -790,7 +1256,9 @@ def placement_calendar_view():
             company_name=company_name or None,
             description=description or None,
             priority=priority,
-            completed=False
+            completed=False,
+            duration_minutes=duration_minutes,
+            source_timezone=source_timezone,
         )
         flash("Placement preparation activity added to your calendar!", "success")
         return redirect(url_for("placement_calendar_view", month=event_date[:7]))
@@ -813,6 +1281,15 @@ def placement_calendar_view():
         base_url="/calendar"
     )
 
+    try:
+        from utils.schedule_conflict_service import clamp_gap_minutes, get_student_schedule_conflicts
+        gap_minutes = clamp_gap_minutes(
+            request.args.get("gap_minutes") or flask_session.get("conflict_gap_minutes") or 60
+        )
+        schedule_conflicts = get_student_schedule_conflicts(student_id, min_gap_minutes=gap_minutes)
+    except Exception:
+        schedule_conflicts = {"min_gap_minutes": 60, "conflict_count": 0, "conflicts": []}
+
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
@@ -820,8 +1297,21 @@ def placement_calendar_view():
             "count": len(pagination.items),
             "total": len(events),
             "events": pagination.items,
-            "pagination": pagination.to_dict()
+            "pagination": pagination.to_dict(),
+            "schedule_conflicts": schedule_conflicts,
         }), 200
+
+    auth_uid = flask_session.get("user_id") or flask_session.get("student_id")
+    feed_authenticated = bool(auth_uid)
+    feed_status: Dict[str, Any] = {"has_token": False, "is_enabled": False}
+    feed_url: Optional[str] = None
+    webcal_url: Optional[str] = None
+    if auth_uid:
+        from utils.calendar_feed_service import get_calendar_feed_status
+
+        feed_status = get_calendar_feed_status(str(auth_uid), auto_create=True)
+        if feed_status.get("is_enabled") and feed_status.get("feed_token"):
+            feed_url, webcal_url = _build_calendar_feed_urls(feed_status["feed_token"])
 
     return render_template(
         "calendar.html",
@@ -834,8 +1324,39 @@ def placement_calendar_view():
         interviews_count=interviews_count,
         tasks_count=tasks_count,
         deadlines_count=deadlines_count,
-        today_date=datetime.date.today().isoformat()
+        today_date=datetime.date.today().isoformat(),
+        feed_authenticated=feed_authenticated,
+        feed_status=feed_status,
+        feed_url=feed_url,
+        webcal_url=webcal_url,
     )
+    return jsonify({"success": True, **summary}), 200
+
+
+@tracker_bp.route("/api/schedule/conflicts/acknowledge", methods=["POST"])
+def api_acknowledge_schedule_conflict():
+    """Persist acknowledgement for a schedule conflict pair so it stays hidden (#1221)."""
+    from utils.schedule_conflict_service import acknowledge_schedule_conflict, clamp_gap_minutes, get_student_schedule_conflicts
+
+    student_id = (
+        flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    payload = request.get_json(silent=True) or request.form or {}
+    conflict_key = str(payload.get("conflict_key") or "").strip()
+    if not conflict_key:
+        return jsonify({"success": False, "error": "conflict_key is required."}), 400
+
+    ack_result = acknowledge_schedule_conflict(
+        student_id=str(student_id),
+        conflict_key=conflict_key,
+        event_a_key=str(payload.get("event_a_key") or ""),
+        event_b_key=str(payload.get("event_b_key") or ""),
+    )
+    gap_minutes = clamp_gap_minutes(flask_session.get("conflict_gap_minutes") or 60)
+    remaining = get_student_schedule_conflicts(str(student_id), min_gap_minutes=gap_minutes)
+    return jsonify({**ack_result, "conflict_count": remaining["conflict_count"]}), 200
 
 
 @tracker_bp.route("/calendar/export.ics", methods=["GET"])
@@ -909,6 +1430,127 @@ def export_calendar_ics():
     response = Response(ics_content, mimetype="text/calendar; charset=utf-8")
     response.headers["Content-Disposition"] = "attachment; filename=preparation_calendar.ics"
     return response
+
+
+def _build_calendar_feed_urls(feed_token: str) -> Tuple[str, str]:
+    """Builds HTTPS/HTTP feed URL and webcal:// subscription URL for the active request host."""
+    base = request.url_root.rstrip("/")
+    feed_url = f"{base}/calendar/feed/{feed_token}.ics"
+    webcal_url = re.sub(r"^https?://", "webcal://", feed_url, flags=re.IGNORECASE)
+    return feed_url, webcal_url
+
+
+def _format_feed_settings_response(status: Dict[str, Any]) -> Dict[str, Any]:
+    feed_url = None
+    webcal_url = None
+    if status.get("is_enabled") and status.get("feed_token"):
+        feed_url, webcal_url = _build_calendar_feed_urls(status["feed_token"])
+    return {
+        "success": True,
+        "has_token": bool(status.get("has_token")),
+        "is_enabled": bool(status.get("is_enabled")),
+        "feed_url": feed_url,
+        "webcal_url": webcal_url,
+        "created_at": status.get("created_at"),
+        "rotated_at": status.get("rotated_at"),
+        "disabled_at": status.get("disabled_at"),
+        "last_accessed_at": status.get("last_accessed_at"),
+    }
+
+
+@tracker_bp.route("/calendar/feed/<token>.ics", methods=["GET"])
+def calendar_subscription_feed(token: str):
+    """
+    Read-only iCalendar subscription feed authenticated by per-user secret token (#1136).
+    Excludes sensitive private notes and returns conditional ETag & sensible cache headers.
+    """
+    from utils.calendar_feed_service import (
+        FEED_CACHE_MAX_AGE_SECONDS,
+        build_user_calendar_feed_ics,
+        resolve_user_for_feed_token,
+    )
+
+    user_id = resolve_user_for_feed_token(token)
+    if not user_id:
+        resp = Response(
+            "Calendar subscription feed not found or disabled.",
+            status=404,
+            mimetype="text/plain; charset=utf-8",
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return resp
+
+    ics_content, etag = build_user_calendar_feed_ics(user_id=user_id)
+    cache_header = f"private, max-age={FEED_CACHE_MAX_AGE_SECONDS}, must-revalidate"
+
+    if_none_match = (request.headers.get("If-None-Match") or "").strip()
+    if if_none_match and (if_none_match == "*" or etag in if_none_match):
+        not_mod = Response("", status=304)
+        not_mod.headers["ETag"] = etag
+        not_mod.headers["Cache-Control"] = cache_header
+        not_mod.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return not_mod
+
+    response = Response(ics_content, status=200, mimetype="text/calendar; charset=utf-8")
+    response.headers["Cache-Control"] = cache_header
+    response.headers["ETag"] = etag
+    response.headers["Content-Disposition"] = 'inline; filename="placement_schedule.ics"'
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@tracker_bp.route("/api/calendar/feed/status", methods=["GET"])
+def api_calendar_feed_status():
+    """Returns current user's personal calendar feed status and URLs (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import get_calendar_feed_status
+
+    status = get_calendar_feed_status(str(user_id), auto_create=False)
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/regenerate", methods=["POST"])
+def api_regenerate_calendar_feed():
+    """Generates a new calendar subscription token and immediately revokes the old URL (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import regenerate_calendar_feed_token
+
+    status = regenerate_calendar_feed_token(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/disable", methods=["POST"])
+def api_disable_calendar_feed():
+    """Disables the current user's personal calendar subscription feed (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import disable_calendar_feed
+
+    status = disable_calendar_feed(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
+
+
+@tracker_bp.route("/api/calendar/feed/enable", methods=["POST"])
+def api_enable_calendar_feed():
+    """Re-enables (or provisions) the current user's personal calendar subscription feed (#1136)."""
+    user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.calendar_feed_service import enable_calendar_feed
+
+    status = enable_calendar_feed(str(user_id))
+    return jsonify(_format_feed_settings_response(status)), 200
 
 
 @tracker_bp.route("/api/calendar/<event_id>", methods=["PUT", "POST", "DELETE"])
@@ -1363,24 +2005,120 @@ def preview_application_import():
 
 
 @tracker_bp.route("/applications/import/confirm", methods=["POST"])
+
+@tracker_bp.route("/applications/import/confirm", methods=["POST"])
 def confirm_application_import():
     student_id = _application_import_student_id()
     token = request.form.get("token", "").strip()
     preview = _APPLICATION_IMPORT_PREVIEWS.pop(token, None)
-    if not preview or preview["student_id"] != student_id or time.time() - preview["created_at"] > 1800:
+
+    if (
+        not preview
+        or preview["student_id"] != student_id
+        or time.time() - preview["created_at"] > 1800
+    ):
         flash("This import preview has expired. Please upload the CSV again.", "danger")
         return redirect(url_for("job_applications_tracker", student_id=student_id))
 
-    mapping = {field: request.form.get(f"mapping_{field}", "").strip() for field in APPLICATION_IMPORT_FIELDS}
-    preview_rows = _build_application_import_preview(student_id, preview["headers"], preview["rows"], mapping)
-    existing_apps = get_job_applications(student_id=student_id)
+    mapping = {
+        field: request.form.get(f"mapping_{field}", "").strip()
+        for field in APPLICATION_IMPORT_FIELDS
+    }
+
+    preview_rows = _build_application_import_preview(
+        student_id,
+        preview["headers"],
+        preview["rows"],
+        mapping,
+    )
+
     imported = 0
+    updated = 0
+    merged = 0
     skipped = []
+
     for row in preview_rows:
-        if row["errors"]:
-            skipped.append({"row_number": row["row_number"], "errors": row["errors"]})
-            continue
+        row_number = row["row_number"]
         values = row["values"]
+
+        if row["errors"]:
+            skipped.append({
+                "row_number": row_number,
+                "errors": row["errors"],
+            })
+            continue
+
+        if row["duplicate"]:
+            action = request.form.get(
+                f"duplicate_action_{row_number}", "skip"
+            )
+
+            if row["duplicate_source"] == "csv":
+                if action != "keep_both":
+                    skipped.append({
+                        "row_number": row_number,
+                        "errors": ["Skipped duplicate CSV row."],
+                    })
+                    continue
+
+            elif row["duplicate_source"] == "existing":
+                target_id = request.form.get(
+                    f"duplicate_application_id_{row_number}", ""
+                ).strip()
+
+                # Never trust the submitted target ID. It must match
+                # the duplicate detected again by the server.
+                detected_id = str(
+                    row["duplicate"].get("application_id") or ""
+                )
+
+                if not target_id or target_id != detected_id:
+                    skipped.append({
+                        "row_number": row_number,
+                        "errors": ["Duplicate target validation failed."],
+                    })
+                    continue
+
+                try:
+                    if action == "skip":
+                        skipped.append({
+                            "row_number": row_number,
+                            "errors": ["Skipped by user."],
+                        })
+                        continue
+
+                    elif action == "update":
+                        update_imported_application(
+                            target_id,
+                            student_id,
+                            values,
+                        )
+                        updated += 1
+                        continue
+
+                    elif action == "merge":
+                        merge_imported_application_into_existing(
+                            target_id,
+                            student_id,
+                            values,
+                        )
+                        merged += 1
+                        continue
+
+                    elif action != "keep_both":
+                        skipped.append({
+                            "row_number": row_number,
+                            "errors": ["Invalid duplicate action."],
+                        })
+                        continue
+
+                except (ValueError, RuntimeError) as exc:
+                    skipped.append({
+                        "row_number": row_number,
+                        "errors": [str(exc)],
+                    })
+                    continue
+
         save_job_application(
             app_id=f"app-{uuid.uuid4().hex[:12]}",
             student_id=student_id,
@@ -1395,15 +2133,17 @@ def confirm_application_import():
             job_type=values["job_type"] or "Full-Time",
             experience_level=values["experience_level"] or "Entry-Level",
         )
-        existing_apps.append(values)
         imported += 1
 
     return render_template(
         "application_import_result.html",
         imported=imported,
+        updated=updated,
+        merged=merged,
         skipped=skipped,
         student_id=student_id,
     )
+
 
 
 @tracker_bp.route("/api/applications/<app_id>", methods=["GET", "PUT", "POST"])
@@ -1507,6 +2247,115 @@ def api_application_detail_operations(app_id: str):
     if request.method == "DELETE":
         deleted = delete_job_application(app_id=app_id, student_id=student_id)
         return jsonify({"success": deleted}), (200 if deleted else 404)
+
+
+@tracker_bp.route("/api/applications/<app_id>/follow-up-note", methods=["GET", "POST"])
+def api_application_follow_up_note(app_id: str):
+    """
+    Generates a tailored post-interview thank-you, follow-up, or offer acknowledgement note (#847).
+    Uses the company name from the tracked application and the single detail provided by the student.
+    Drafts are strictly under 150 words and are never sent automatically.
+    """
+    json_data = request.get_json(silent=True) if request.is_json else {}
+    if not isinstance(json_data, dict):
+        json_data = {}
+
+    student_id = (
+        request.args.get("student_id")
+        or json_data.get("student_id")
+        or request.form.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    app_record = get_job_application_by_id(app_id, student_id)
+    if not app_record:
+        return jsonify({"success": False, "error": "Application not found or unauthorized."}), 404
+
+    note_type = (
+        request.args.get("type")
+        or request.args.get("note_type")
+        or json_data.get("type")
+        or json_data.get("note_type")
+        or request.form.get("type")
+        or request.form.get("note_type")
+        or "thank_you"
+    )
+
+    detail = (
+        request.args.get("detail")
+        or request.args.get("interview_detail")
+        or json_data.get("detail")
+        or json_data.get("interview_detail")
+        or request.form.get("detail")
+        or request.form.get("interview_detail")
+        or ""
+    )
+
+    company_name = app_record.get("company_name") or "Target Company"
+    role_title = app_record.get("role_title") or ""
+
+    agent = FollowUpNoteAgent()
+    note_payload = agent.generate_note(
+        company_name=company_name,
+        note_type=note_type,
+        interview_detail=detail,
+        role_title=role_title,
+    )
+    note_payload["application_id"] = app_id
+    note_payload["auto_send"] = False  # Strictly no auto-send
+
+    return jsonify(note_payload), 200
+
+
+@tracker_bp.route("/api/applications/follow-up-note", methods=["POST"])
+def api_generic_follow_up_note():
+    """
+    Direct follow-up note generator by application_id or company_name (#847).
+    """
+    json_data = request.get_json(silent=True) if request.is_json else {}
+    if not isinstance(json_data, dict):
+        json_data = {}
+
+    student_id = (
+        json_data.get("student_id")
+        or request.form.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    app_id = (json_data.get("application_id") or json_data.get("app_id") or request.form.get("application_id") or "").strip()
+    company_name = (json_data.get("company_name") or request.form.get("company_name") or "").strip()
+    role_title = (json_data.get("role_title") or request.form.get("role_title") or "").strip()
+
+    if app_id:
+        app_record = get_job_application_by_id(app_id, student_id)
+        if app_record:
+            company_name = app_record.get("company_name") or company_name
+            role_title = app_record.get("role_title") or role_title
+        elif not company_name:
+            return jsonify({"success": False, "error": "Application not found or unauthorized."}), 404
+
+    if not company_name:
+        return jsonify({"success": False, "error": "Company name or valid application ID is required."}), 400
+
+    note_type = json_data.get("type") or json_data.get("note_type") or request.form.get("type") or "thank_you"
+    detail = json_data.get("detail") or json_data.get("interview_detail") or request.form.get("detail") or ""
+
+    agent = FollowUpNoteAgent()
+    note_payload = agent.generate_note(
+        company_name=company_name,
+        note_type=note_type,
+        interview_detail=detail,
+        role_title=role_title,
+    )
+    if app_id:
+        note_payload["application_id"] = app_id
+    note_payload["auto_send"] = False
+
+    return jsonify(note_payload), 200
 
 
 @tracker_bp.route("/api/export/csv/<data_type>", methods=["GET"])
@@ -1674,6 +2523,29 @@ def api_offers_compare():
     except Exception as e:
         logger.error(f"Error comparing job offers: {e}")
         return jsonify({"success": False, "error": "Internal error comparing offers."}), 500
+
+
+@tracker_bp.route("/api/offers/compare-breakdown", methods=["POST"])
+@csrf.exempt
+def api_offers_compare_breakdown():
+    """
+    Compares 2 or 3 entered job offers with guaranteed vs. variable/one-time
+    pay separation, weighted qualitative factors, and financial disclaimer.
+    """
+    from utils.offer_comparison_service import compare_offer_breakdowns
+
+    payload = request.get_json(silent=True) or {}
+    offers = payload.get("offers") or []
+    factor_weights = payload.get("weights") or {}
+
+    try:
+        result = compare_offer_breakdowns(offers, factor_weights=factor_weights)
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error comparing offer breakdowns: {e}")
+        return jsonify({"success": False, "error": "Unable to compare offers."}), 500
 
 
 @tracker_bp.route("/offers/compare", methods=["GET"])
@@ -1872,6 +2744,952 @@ def api_delete_offer_note(note_id):
     if deleted:
         return jsonify({"status": "success", "message": "Offer decision note removed"}), 200
     return jsonify({"status": "not_found", "message": "Offer note not found"}), 404
+
+
+# ==============================================================================
+# Peer Goal Accountability Groups (#peer-groups)
+# ==============================================================================
+
+@tracker_bp.route("/peer-groups", methods=["GET"])
+@tracker_bp.route("/peer-groups/<group_id>", methods=["GET"])
+def peer_groups_view(group_id=None):
+    """
+    Renders the peer goal accountability groups dashboard.
+    Enables students to create private study circles, invite peers,
+    track shared milestones, and toggle progress privacy.
+    """
+    from utils.peer_accountability_service import (
+        list_student_groups,
+        get_group_details,
+    )
+
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    groups = list_student_groups(student_id)
+
+    target_group_id = group_id or request.args.get("group_id")
+    active_group_data = None
+    group_error = None
+
+    if target_group_id:
+        try:
+            active_group_data = get_group_details(target_group_id, current_student_id=student_id)
+        except PermissionError as pe:
+            group_error = str(pe)
+        except KeyError:
+            group_error = "Accountability group not found."
+        except Exception as e:
+            group_error = f"Error loading group: {e}"
+    elif groups:
+        # Default to first group
+        try:
+            active_group_data = get_group_details(groups[0]["id"], current_student_id=student_id)
+        except Exception:
+            active_group_data = None
+
+    is_api = (
+        request.is_json
+        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in request.headers.get("Accept", "")
+    )
+    if is_api:
+        return jsonify({
+            "status": "success",
+            "groups": groups,
+            "active_group": active_group_data,
+            "error": group_error,
+        }), 200
+
+    return render_template(
+        "peer_groups.html",
+        groups=groups,
+        active_group=active_group_data,
+        group_error=group_error,
+        student_id=student_id,
+    )
+
+
+@tracker_bp.route("/api/peer-groups", methods=["GET", "POST"])
+def api_peer_groups():
+    """
+    GET: Lists all peer groups for the authenticated student.
+    POST: Creates a new private accountability circle with unique invite code.
+    """
+    from utils.peer_accountability_service import list_student_groups, create_peer_group
+
+    if request.method == "GET":
+        student_id = (
+            request.args.get("student_id")
+            or flask_session.get("user_id")
+            or flask_session.get("student_id")
+            or "default_student"
+        ).strip()
+        groups = list_student_groups(student_id)
+        return jsonify({"status": "success", "groups": groups}), 200
+
+    payload = request.get_json(silent=True) or request.form or {}
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    name = (payload.get("name") or "").strip()
+    if not name:
+        return jsonify({"status": "error", "message": "Group name is required."}), 400
+
+    description = payload.get("description", "")
+    display_name = payload.get("display_name")
+
+    try:
+        new_group = create_peer_group(
+            creator_student_id=student_id,
+            name=name,
+            description=description,
+            display_name=display_name,
+        )
+        return jsonify({
+            "status": "success",
+            "message": "Peer accountability group created.",
+            "group": new_group,
+        }), 201
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error creating peer group: {e}")
+        return jsonify({"status": "error", "message": "Failed to create group."}), 500
+
+
+@tracker_bp.route("/api/peer-groups/join", methods=["POST"])
+def api_join_peer_group():
+    """
+    Joins a private peer accountability group via invite code.
+    """
+    from utils.peer_accountability_service import join_peer_group
+
+    payload = request.get_json(silent=True) or request.form or {}
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    invite_code = (payload.get("invite_code") or "").strip()
+    if not invite_code:
+        return jsonify({"status": "error", "message": "Invite code is required."}), 400
+
+    display_name = payload.get("display_name")
+    share_progress = payload.get("share_progress", 1)
+    if isinstance(share_progress, str):
+        share_progress = 1 if share_progress.lower() in ("1", "true", "yes") else 0
+
+    try:
+        res = join_peer_group(
+            student_id=student_id,
+            invite_code=invite_code,
+            display_name=display_name,
+            share_progress=share_progress,
+        )
+        return jsonify({
+            "status": "success",
+            "message": "Enrolled in peer group successfully.",
+            "membership": res,
+        }), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 404
+    except Exception as e:
+        logger.error(f"Error joining peer group: {e}")
+        return jsonify({"status": "error", "message": "Failed to join group."}), 500
+
+
+@tracker_bp.route("/api/peer-groups/<group_id>", methods=["GET"])
+def api_get_peer_group(group_id):
+    """
+    Returns full details for a private peer accountability group,
+    with privacy enforcement masking opted-out members and shielding sensitive application data.
+    """
+    from utils.peer_accountability_service import get_group_details
+
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    try:
+        data = get_group_details(group_id=group_id, current_student_id=student_id)
+        return jsonify({"status": "success", "data": data}), 200
+    except PermissionError as pe:
+        return jsonify({"status": "error", "message": str(pe)}), 403
+    except KeyError as ke:
+        return jsonify({"status": "error", "message": str(ke)}), 404
+    except Exception as e:
+        logger.error(f"Error fetching peer group: {e}")
+        return jsonify({"status": "error", "message": "Failed to fetch group details."}), 500
+
+
+@tracker_bp.route("/api/peer-groups/<group_id>/goals", methods=["POST"])
+def api_create_peer_group_goal(group_id):
+    """
+    Creates a new shared goal/milestone in the peer accountability group.
+    """
+    from utils.peer_accountability_service import create_group_goal
+
+    payload = request.get_json(silent=True) or request.form or {}
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    title = (payload.get("title") or "").strip()
+    if not title:
+        return jsonify({"status": "error", "message": "Goal title is required."}), 400
+
+    category = payload.get("category", "general")
+    target_count = payload.get("target_count", 1)
+    target_date = payload.get("target_date")
+    description = payload.get("description")
+
+    try:
+        goal = create_group_goal(
+            student_id=student_id,
+            group_id=group_id,
+            title=title,
+            category=category,
+            target_count=target_count,
+            target_date=target_date,
+            description=description,
+        )
+        return jsonify({
+            "status": "success",
+            "message": "Shared goal created.",
+            "goal": goal,
+        }), 201
+    except PermissionError as pe:
+        return jsonify({"status": "error", "message": str(pe)}), 403
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error creating peer goal: {e}")
+        return jsonify({"status": "error", "message": "Failed to create goal."}), 500
+
+
+@tracker_bp.route("/api/peer-groups/goals/<goal_id>/progress", methods=["POST"])
+def api_update_peer_goal_progress(goal_id):
+    """
+    Updates completion progress or marks a group task as complete.
+    """
+    from utils.peer_accountability_service import update_goal_progress
+
+    payload = request.get_json(silent=True) or request.form or {}
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    completed_count = payload.get("completed_count")
+    is_completed = payload.get("is_completed")
+    if is_completed is not None and isinstance(is_completed, str):
+        is_completed = is_completed.lower() in ("1", "true", "yes")
+
+    try:
+        prog = update_goal_progress(
+            student_id=student_id,
+            goal_id=goal_id,
+            completed_count=completed_count,
+            is_completed=is_completed,
+        )
+        return jsonify({
+            "status": "success",
+            "message": "Progress recorded.",
+            "progress": prog,
+        }), 200
+    except PermissionError as pe:
+        return jsonify({"status": "error", "message": str(pe)}), 403
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error updating goal progress: {e}")
+        return jsonify({"status": "error", "message": "Failed to record progress."}), 500
+
+
+@tracker_bp.route("/api/peer-groups/<group_id>/privacy", methods=["POST"])
+def api_update_peer_group_privacy(group_id):
+    """
+    Allows a student member to opt in or opt out of public progress sharing with group peers.
+    """
+    from utils.peer_accountability_service import update_member_privacy
+
+    payload = request.get_json(silent=True) or request.form or {}
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    share_progress = payload.get("share_progress")
+    if share_progress is not None:
+        share_progress = 1 if str(share_progress).lower() in ("1", "true", "yes") else 0
+    else:
+        share_progress = 1
+
+    display_name = payload.get("display_name")
+
+    try:
+        updated = update_member_privacy(
+            student_id=student_id,
+            group_id=group_id,
+            share_progress=share_progress,
+            display_name=display_name,
+        )
+        return jsonify({
+            "status": "success",
+            "message": "Privacy settings updated.",
+            "settings": updated,
+        }), 200
+    except PermissionError as pe:
+        return jsonify({"status": "error", "message": str(pe)}), 403
+    except Exception as e:
+        logger.error(f"Error updating peer privacy: {e}")
+        return jsonify({"status": "error", "message": "Failed to update privacy settings."}), 500
+
+
+@tracker_bp.route("/api/peer-groups/<group_id>/leave", methods=["POST"])
+def api_leave_peer_group(group_id):
+    """
+    Leaves a peer accountability group and purges member progress.
+    """
+    from utils.peer_accountability_service import leave_peer_group
+
+    payload = request.get_json(silent=True) or request.form or {}
+    student_id = (
+        payload.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    try:
+        success = leave_peer_group(student_id=student_id, group_id=group_id)
+        if success:
+            return jsonify({"status": "success", "message": "Left accountability group."}), 200
+        return jsonify({"status": "error", "message": "Member not found in group."}), 404
+    except Exception as e:
+        logger.error(f"Error leaving peer group: {e}")
+        return jsonify({"status": "error", "message": "Failed to leave group."}), 500
+
+
+# ==============================================================================
+# Study Time Tracker & Timer Endpoints (#917)
+# ==============================================================================
+
+@tracker_bp.route("/api/study-timer/status", methods=["GET"])
+def api_get_study_timer_status():
+    """Returns currently active timer session and weekly study summary."""
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+
+    active = tracker.get_active_session(student_id)
+    weekly = tracker.get_weekly_study_data(student_id)
+
+    # Check available preparation goals for linking
+    available_goals = []
+    try:
+        from utils.goal_planner_service import GoalPlannerService
+        available_goals = GoalPlannerService().list_student_goals(student_id)
+    except Exception as ge:
+        logger.debug(f"Could not load student goals for timer linking: {ge}")
+
+    return jsonify({
+        "status": "success",
+        "active_session": active,
+        "weekly_data": weekly,
+        "available_goals": available_goals,
+    }), 200
+
+
+@tracker_bp.route("/api/study-timer/start", methods=["POST"])
+def api_start_study_timer():
+    """Starts a live study timer for a specific preparation topic."""
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    topic = payload.get("topic", "").strip()
+    goal_id = payload.get("goal_id")
+    notes = payload.get("notes")
+
+    if goal_id:
+        try:
+            goal_id = int(goal_id)
+        except (ValueError, TypeError):
+            goal_id = None
+
+    if not topic:
+        return jsonify({"status": "error", "message": "Preparation topic is required."}), 400
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+
+    try:
+        session_info = tracker.start_session(
+            student_id=student_id,
+            topic=topic,
+            goal_id=goal_id,
+            notes=notes
+        )
+        return jsonify({
+            "status": "success",
+            "message": f"Timer started for {topic.title()}.",
+            "session": session_info
+        }), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error starting study timer: {e}")
+        return jsonify({"status": "error", "message": f"Failed to start timer: {str(e)}"}), 500
+
+
+@tracker_bp.route("/api/study-timer/stop", methods=["POST"])
+def api_stop_study_timer():
+    """Stops the active study timer session with capping enforcement."""
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    session_id = payload.get("session_id")
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+
+    try:
+        if session_id:
+            stopped = tracker.stop_session(int(session_id), student_id=student_id)
+        else:
+            stopped = tracker.stop_active_session(student_id=student_id)
+
+        if not stopped:
+            return jsonify({"status": "error", "message": "No active study session found."}), 404
+
+        return jsonify({
+            "status": "success",
+            "message": "Study session stopped and logged.",
+            "session": stopped,
+            "is_capped": bool(stopped.get("is_capped")),
+            "capped_reason": stopped.get("capped_reason")
+        }), 200
+    except KeyError:
+        return jsonify({"status": "error", "message": "Session not found."}), 404
+    except Exception as e:
+        logger.error(f"Error stopping study timer: {e}")
+        return jsonify({"status": "error", "message": f"Failed to stop timer: {str(e)}"}), 500
+
+
+@tracker_bp.route("/api/study-timer/log-manual", methods=["POST"])
+def api_log_manual_study_time():
+    """Manually logs study minutes for a topic."""
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    payload = request.get_json(silent=True) or request.form or {}
+    topic = payload.get("topic", "").strip()
+    duration_minutes = payload.get("duration_minutes")
+    session_date = payload.get("date")
+    goal_id = payload.get("goal_id")
+    notes = payload.get("notes")
+
+    if not topic:
+        return jsonify({"status": "error", "message": "Preparation topic is required."}), 400
+
+    try:
+        duration_minutes = float(duration_minutes)
+    except (ValueError, TypeError):
+        return jsonify({"status": "error", "message": "Valid duration in minutes is required."}), 400
+
+    if goal_id:
+        try:
+            goal_id = int(goal_id)
+        except (ValueError, TypeError):
+            goal_id = None
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+
+    try:
+        created = tracker.log_manual_session(
+            student_id=student_id,
+            topic=topic,
+            duration_minutes=duration_minutes,
+            session_date=session_date,
+            goal_id=goal_id,
+            notes=notes
+        )
+        return jsonify({
+            "status": "success",
+            "message": f"Logged {duration_minutes:g} minutes of {topic.title()} study.",
+            "session": created,
+            "is_capped": bool(created.get("is_capped")),
+            "capped_reason": created.get("capped_reason")
+        }), 201
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except Exception as e:
+        logger.error(f"Error logging manual study time: {e}")
+        return jsonify({"status": "error", "message": f"Failed to log study time: {str(e)}"}), 500
+
+
+@tracker_bp.route("/api/study-timer/weekly", methods=["GET"])
+def api_get_weekly_study_data():
+    """Returns weekly study analytics and chart series."""
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    from utils.study_time_tracker import StudyTimeTrackerService
+    tracker = StudyTimeTrackerService()
+    data = tracker.get_weekly_study_data(student_id)
+
+    return jsonify({"status": "success", "data": data}), 200
+
+
+# ==============================================================================
+# Application Round Reflections Journal (#986)
+# ==============================================================================
+
+def _resolve_reflection_owner() -> Tuple[Optional[str], Any]:
+    """
+    Resolves the authenticated owner strictly from the server session (#986).
+    Never trusts client-supplied student_id to access another user's private entries.
+    """
+    user_obj = flask_session.get("user")
+    session_uid = (
+        flask_session.get("user_id")
+        or (user_obj.get("id") if isinstance(user_obj, dict) else None)
+        or flask_session.get("student_id")
+    )
+
+    json_body = request.get_json(silent=True) if request.is_json else None
+    requested_sid = request.args.get("student_id") or (
+        json_body.get("student_id") if isinstance(json_body, dict) else request.form.get("student_id")
+    )
+
+    if not session_uid:
+        if current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+            session_uid = "default_student"
+        elif request.path.startswith("/api/") or request.is_json:
+            return None, (jsonify({"success": False, "error": "Authentication required."}), 401)
+        else:
+            return None, redirect(url_for("login", next=request.path))
+
+    if requested_sid and str(requested_sid).strip() != str(session_uid).strip():
+        return None, (
+            jsonify({"success": False, "error": "Only the owner can access their entries."}),
+            403,
+        )
+
+    return str(session_uid).strip(), None
+
+
+def _reflection_error_response(exc: Exception):
+    if isinstance(exc, PermissionError):
+        return jsonify({"success": False, "error": str(exc)}), 403
+    if isinstance(exc, LookupError):
+        return jsonify({"success": False, "error": str(exc)}), 404
+    if isinstance(exc, ValueError):
+        return jsonify({"success": False, "error": str(exc)}), 400
+    logger.error("Unexpected application reflections error: %s", exc)
+    return jsonify({"success": False, "error": "Failed to process reflection request."}), 500
+
+
+@tracker_bp.route("/reflections", methods=["GET"])
+@tracker_bp.route("/tracker/reflections", methods=["GET"])
+def reflections_journal_page():
+    """Renders the owner's private interview reflections & recurring revision topics page (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    dashboard = ApplicationReflectionsService.get_reflections_dashboard_data(owner_id)
+    apps = get_job_applications(student_id=owner_id)
+    resp = make_response(
+        render_template(
+            "reflections.html",
+            dashboard=dashboard,
+            applications=apps,
+            student_id=owner_id,
+        )
+    )
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    return resp
+
+
+@tracker_bp.route("/api/reflections", methods=["GET", "POST"])
+def api_reflections_collection():
+    """Lists owner-private reflections & recurring topic counts, or creates a round reflection (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    if request.method == "GET":
+        dashboard = ApplicationReflectionsService.get_reflections_dashboard_data(owner_id)
+        resp = jsonify({"success": True, **dashboard})
+        resp.headers["Cache-Control"] = "no-store, private"
+        return resp, 200
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    mark_complete_raw = payload.get("mark_complete", False)
+    mark_complete = (
+        mark_complete_raw.lower() in ("1", "true", "yes")
+        if isinstance(mark_complete_raw, str)
+        else bool(mark_complete_raw)
+    )
+
+    try:
+        reflection = ApplicationReflectionsService.save_reflection(
+            student_id=owner_id,
+            application_id=(payload.get("application_id") or "").strip() or None,
+            round_id=(payload.get("round_id") or "").strip() or None,
+            round_name=payload.get("round_name"),
+            went_well=payload.get("went_well", ""),
+            what_was_hard=payload.get("what_was_hard", ""),
+            topics_to_revise=payload.get("topics_to_revise"),
+            confidence_rating=payload.get("confidence_rating", 3),
+            mark_complete=mark_complete,
+        )
+        return jsonify({"success": True, "reflection": reflection}), 201
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/reflections/<reflection_id>", methods=["GET", "PUT", "PATCH", "DELETE"])
+def api_reflection_detail(reflection_id: str):
+    """Owner-only read, edit, or delete endpoint for a single reflection entry (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        if request.method == "GET":
+            reflection = ApplicationReflectionsService.get_reflection(owner_id, reflection_id)
+            resp = jsonify({"success": True, "reflection": reflection})
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp, 200
+
+        if request.method == "DELETE":
+            ApplicationReflectionsService.delete_reflection(owner_id, reflection_id)
+            return jsonify({"success": True, "message": "Reflection deleted."}), 200
+
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+
+        existing = ApplicationReflectionsService.get_reflection(owner_id, reflection_id)
+        updated = ApplicationReflectionsService.save_reflection(
+            student_id=owner_id,
+            reflection_id=reflection_id,
+            round_name=payload.get("round_name", existing["round_name"]),
+            went_well=payload.get("went_well", existing["went_well"]),
+            what_was_hard=payload.get("what_was_hard", existing["what_was_hard"]),
+            topics_to_revise=(
+                payload["topics_to_revise"]
+                if "topics_to_revise" in payload
+                else existing["topics_to_revise"]
+            ),
+            confidence_rating=payload.get("confidence_rating", existing["confidence_rating"]),
+        )
+        return jsonify({"success": True, "reflection": updated}), 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/applications/<app_id>/rounds", methods=["GET", "POST"])
+def api_application_rounds(app_id: str):
+    """Lists or adds interview/assessment rounds on a tracked application (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        if request.method == "GET":
+            rounds = ApplicationReflectionsService.list_rounds_with_reflections(owner_id, app_id)
+            resp = jsonify({"success": True, "application_id": app_id, "rounds": rounds})
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp, 200
+
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+        completed_raw = payload.get("completed", False)
+        completed = (
+            completed_raw.lower() in ("1", "true", "yes")
+            if isinstance(completed_raw, str)
+            else bool(completed_raw)
+        )
+        rnd = ApplicationReflectionsService.create_round(
+            student_id=owner_id,
+            application_id=app_id,
+            round_name=payload.get("round_name", ""),
+            completed=completed,
+        )
+        return jsonify({"success": True, "round": rnd}), 201
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/applications/<app_id>/rounds/<round_id>/complete", methods=["POST"])
+def api_complete_application_round(app_id: str, round_id: str):
+    """Marks a round on a tracked application as complete so a reflection can be recorded (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        rnd = ApplicationReflectionsService.mark_round_complete(
+            student_id=owner_id,
+            application_id=app_id,
+            round_id=round_id,
+        )
+        return jsonify({"success": True, "round": rnd, "can_reflect": True}), 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/applications/<app_id>/rounds/<round_id>/reflection", methods=["GET", "POST", "PUT"])
+def api_round_reflection_upsert(app_id: str, round_id: str):
+    """Reads, creates, or updates the private reflection for a completed round (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        if request.method == "GET":
+            rounds = ApplicationReflectionsService.list_rounds_with_reflections(owner_id, app_id)
+            match = next((r for r in rounds if r["id"] == round_id), None)
+            if not match:
+                return jsonify({"success": False, "error": "Interview round not found."}), 404
+            resp = jsonify({"success": True, "round": match, "reflection": match.get("reflection")})
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp, 200
+
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+        mark_complete_raw = payload.get("mark_complete", False)
+        mark_complete = (
+            mark_complete_raw.lower() in ("1", "true", "yes")
+            if isinstance(mark_complete_raw, str)
+            else bool(mark_complete_raw)
+        )
+        reflection = ApplicationReflectionsService.save_reflection(
+            student_id=owner_id,
+            application_id=app_id,
+            round_id=round_id,
+            round_name=payload.get("round_name"),
+            went_well=payload.get("went_well", ""),
+            what_was_hard=payload.get("what_was_hard", ""),
+            topics_to_revise=payload.get("topics_to_revise"),
+            confidence_rating=payload.get("confidence_rating", 3),
+            mark_complete=mark_complete,
+        )
+        status_code = 200 if request.method == "PUT" else 201
+        return jsonify({"success": True, "reflection": reflection}), status_code
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/applications/<app_id>/reflections", methods=["GET"])
+def api_application_reflections_list(app_id: str):
+    """Lists all rounds and private reflections for an owned tracked application (#986)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.application_reflections_service import ApplicationReflectionsService
+
+    try:
+        rounds = ApplicationReflectionsService.list_rounds_with_reflections(owner_id, app_id)
+        reflections = [r["reflection"] for r in rounds if r.get("reflection")]
+        resp = jsonify({
+            "success": True,
+            "application_id": app_id,
+            "rounds": rounds,
+            "reflections": reflections,
+        })
+        resp.headers["Cache-Control"] = "no-store, private"
+        return resp, 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/outreach-messages", methods=["GET"])
+def cold_outreach_messages_view():
+    """Render LinkedIn & email cold outreach generator for alumni and recruiters (#1220)."""
+    from utils.cold_outreach_service import (
+        COLD_OUTREACH_TEMPLATES,
+        inspect_profile_completeness_for_outreach,
+        list_outreach_drafts,
+    )
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    try:
+        profile = get_student_profile(str(student_id))
+    except Exception:
+        profile = {}
+    profile_status = inspect_profile_completeness_for_outreach(profile)
+
+    try:
+        saved_drafts = list_outreach_drafts(str(student_id))
+    except Exception:
+        saved_drafts = []
+
+    return render_template(
+        "outreach_messages.html",
+        templates=COLD_OUTREACH_TEMPLATES,
+        templates_json=json.dumps(COLD_OUTREACH_TEMPLATES),
+        profile_status=profile_status,
+        saved_drafts=saved_drafts,
+        prefill_company=request.args.get("company", "").strip(),
+        prefill_role=request.args.get("role", "").strip(),
+    )
+
+
+@tracker_bp.route("/api/outreach-messages/generate", methods=["POST"])
+def api_generate_cold_outreach_message():
+    """Generate a character-limited, politeness-checked alumni/recruiter outreach message (#1220)."""
+    from utils.cold_outreach_service import generate_cold_outreach_message
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    payload = request.get_json(silent=True) or request.form or {}
+    try:
+        profile = get_student_profile(str(student_id))
+    except Exception:
+        profile = {}
+
+    use_ai = bool(payload.get("use_ai", False))
+    try:
+        result = generate_cold_outreach_message(
+            template_key=str(payload.get("template_key") or "connection_request"),
+            target_company=str(payload.get("target_company") or payload.get("company") or ""),
+            personal_detail=str(payload.get("personal_detail") or ""),
+            target_role=str(payload.get("target_role") or payload.get("role") or ""),
+            recipient_name=str(payload.get("recipient_name") or ""),
+            profile=profile,
+            use_ai=use_ai,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@tracker_bp.route("/api/outreach-messages/drafts", methods=["GET", "POST"])
+def api_outreach_message_drafts():
+    """List or save explicit user outreach drafts — never sends messages (#1220)."""
+    from utils.cold_outreach_service import list_outreach_drafts, save_outreach_draft
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+
+    if request.method == "GET":
+        drafts = list_outreach_drafts(str(student_id))
+        return jsonify({"success": True, "drafts": drafts}), 200
+
+    payload = request.get_json(silent=True) or request.form or {}
+    try:
+        saved = save_outreach_draft(
+            str(student_id),
+            template_key=str(payload.get("template_key") or ""),
+            target_company=str(payload.get("target_company") or ""),
+            personal_detail=str(payload.get("personal_detail") or ""),
+            message_body=str(payload.get("message_body") or ""),
+            subject=str(payload.get("subject") or ""),
+            target_role=str(payload.get("target_role") or ""),
+            recipient_name=str(payload.get("recipient_name") or ""),
+            draft_id=payload.get("draft_id"),
+        )
+        return jsonify({"success": True, "draft": saved}), 201
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@tracker_bp.route("/api/outreach-messages/drafts/<draft_id>", methods=["DELETE"])
+def api_delete_outreach_message_draft(draft_id: str):
+    """Delete an explicit user-saved outreach draft (#1220)."""
+    from utils.cold_outreach_service import delete_outreach_draft
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    deleted = delete_outreach_draft(str(student_id), draft_id)
+    if not deleted:
+        return jsonify({"success": False, "error": "Draft not found."}), 404
+    return jsonify({"success": True, "deleted_id": draft_id}), 200
+
+
+
 
 
 

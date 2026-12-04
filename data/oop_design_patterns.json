@@ -1,0 +1,131 @@
+{
+    "schema_version": "1.0",
+    "gof_categories": {
+        "Behavioral": "Behavioral Patterns (Algorithm & Communication)",
+        "Creational": "Creational Patterns (Object Instantiation)",
+        "Structural": "Structural Patterns (Composition & Interfaces)"
+    },
+    "patterns": [
+        {
+            "id": "strategy",
+            "name": "Strategy Pattern",
+            "gof_category": "Behavioral",
+            "solid_principles": [
+                "Open/Closed Principle (OCP)",
+                "Single Responsibility Principle (SRP)"
+            ],
+            "code_smell_summary": "A growing `if/elif/else` chain switching on payment/shipping/discount modes inside one monolithic method, requiring edits to existing code whenever a new rule is added.",
+            "refactoring_guide": "Encapsulate each interchangeable algorithm behind a common interface/Protocol (`PricingStrategy`) and inject the selected strategy into the context class via composition.",
+            "before_python": "class CheckoutService:\n    def calculate_total(self, amount: float, tier: str) -> float:\n        if tier == \"REGULAR\":\n            return amount\n        elif tier == \"STUDENT\":\n            return amount * 0.85\n        elif tier == \"ALUMNI\":\n            return amount * 0.90\n        elif tier == \"FESTIVAL\":\n            return amount * 0.75\n        raise ValueError(f\"Unsupported tier: {tier}\")",
+            "after_python": "from typing import Protocol\n\nclass DiscountStrategy(Protocol):\n    def apply(self, amount: float) -> float: ...\n\nclass StudentDiscount:\n    def apply(self, amount: float) -> float:\n        return amount * 0.85\n\nclass AlumniDiscount:\n    def apply(self, amount: float) -> float:\n        return amount * 0.90\n\nclass CheckoutService:\n    def __init__(self, strategy: DiscountStrategy):\n        self._strategy = strategy\n\n    def calculate_total(self, amount: float) -> float:\n        return self._strategy.apply(amount)",
+            "before_java": "public class CheckoutService {\n    public double calculateTotal(double amount, String tier) {\n        if (\"REGULAR\".equals(tier)) return amount;\n        if (\"STUDENT\".equals(tier)) return amount * 0.85;\n        if (\"ALUMNI\".equals(tier)) return amount * 0.90;\n        throw new IllegalArgumentException(\"Unsupported tier: \" + tier);\n    }\n}",
+            "after_java": "public interface DiscountStrategy {\n    double apply(double amount);\n}\n\npublic class StudentDiscount implements DiscountStrategy {\n    public double apply(double amount) { return amount * 0.85; }\n}\n\npublic class CheckoutService {\n    private final DiscountStrategy strategy;\n    public CheckoutService(DiscountStrategy strategy) { this.strategy = strategy; }\n    public double calculateTotal(double amount) { return strategy.apply(amount); }\n}"
+        },
+        {
+            "id": "factory_method",
+            "name": "Factory Method Pattern",
+            "gof_category": "Creational",
+            "solid_principles": [
+                "Dependency Inversion Principle (DIP)",
+                "Open/Closed Principle (OCP)"
+            ],
+            "code_smell_summary": "Callers directly instantiate concrete transport/notifier classes (`EmailNotifier()`, `SmsNotifier()`, `SlackNotifier()`) via scattered `if/else` blocks across business workflows.",
+            "refactoring_guide": "Define a common product interface (`Notifier`) and centralize object creation inside a factory method/registry so callers depend only on abstractions.",
+            "before_python": "def send_drive_alert(channel: str, recipient: str, msg: str) -> str:\n    if channel == \"email\":\n        return f\"SMTP to {recipient}: {msg}\"\n    elif channel == \"sms\":\n        return f\"SMS Gateway to {recipient}: {msg}\"\n    elif channel == \"webhook\":\n        return f\"POST {recipient}: {msg}\"\n    raise ValueError(\"Unknown channel\")",
+            "after_python": "from typing import Protocol\n\nclass Notifier(Protocol):\n    def send(self, recipient: str, msg: str) -> str: ...\n\nclass EmailNotifier:\n    def send(self, recipient: str, msg: str) -> str:\n        return f\"SMTP to {recipient}: {msg}\"\n\nclass SmsNotifier:\n    def send(self, recipient: str, msg: str) -> str:\n        return f\"SMS Gateway to {recipient}: {msg}\"\n\nclass NotifierFactory:\n    _registry: dict[str, type[Notifier]] = {\n        \"email\": EmailNotifier,\n        \"sms\": SmsNotifier,\n    }\n\n    @classmethod\n    def create(cls, channel: str) -> Notifier:\n        if channel not in cls._registry:\n            raise ValueError(f\"Unsupported channel: {channel}\")\n        return cls._registry[channel]()",
+            "before_java": "public class AlertService {\n    public String sendAlert(String channel, String to, String msg) {\n        if (\"email\".equals(channel)) return \"SMTP to \" + to + \": \" + msg;\n        if (\"sms\".equals(channel)) return \"SMS to \" + to + \": \" + msg;\n        throw new IllegalArgumentException(\"Unknown channel\");\n    }\n}",
+            "after_java": "public interface Notifier {\n    String send(String recipient, String msg);\n}\n\npublic class EmailNotifier implements Notifier {\n    public String send(String recipient, String msg) { return \"SMTP to \" + recipient + \": \" + msg; }\n}\n\npublic class NotifierFactory {\n    public static Notifier create(String channel) {\n        return switch (channel) {\n            case \"email\" -> new EmailNotifier();\n            default -> throw new IllegalArgumentException(\"Unknown channel: \" + channel);\n        };\n    }\n}"
+        },
+        {
+            "id": "observer",
+            "name": "Observer (Pub/Sub Event Listener) Pattern",
+            "gof_category": "Behavioral",
+            "solid_principles": [
+                "Open/Closed Principle (OCP)",
+                "Interface Segregation Principle (ISP)"
+            ],
+            "code_smell_summary": "A core domain service (`OfferService.accept_offer`) directly calls `analytics.track()`, `email.notify_hr()`, and `audit_log.write()`, tightly coupling core state transitions to every downstream side effect.",
+            "refactoring_guide": "Publish domain events from a subject/event bus to subscribed observer callbacks so new listeners subscribe without modifying `OfferService`.",
+            "before_python": "class OfferService:\n    def accept_offer(self, student_id: str, company: str) -> None:\n        # Tightly coupled side effects\n        print(f\"[DB] Offer accepted: {student_id} -> {company}\")\n        print(f\"[Email] Notifying T&P cell for {student_id}\")\n        print(f\"[Analytics] Incrementing placed counter for {company}\")",
+            "after_python": "from typing import Callable\n\nEventHandler = Callable[[str, str], None]\n\nclass OfferEventBus:\n    def __init__(self):\n        self._subscribers: list[EventHandler] = []\n\n    def subscribe(self, handler: EventHandler) -> None:\n        self._subscribers.append(handler)\n\n    def publish(self, student_id: str, company: str) -> None:\n        for handler in self._subscribers:\n            handler(student_id, company)\n\nclass OfferService:\n    def __init__(self, bus: OfferEventBus):\n        self._bus = bus\n\n    def accept_offer(self, student_id: str, company: str) -> None:\n        self._bus.publish(student_id, company)",
+            "before_java": "public class OfferService {\n    public void acceptOffer(String studentId, String company) {\n        System.out.println(\"Email T&P: \" + studentId);\n        System.out.println(\"Analytics: \" + company);\n    }\n}",
+            "after_java": "import java.util.*;\nimport java.util.function.BiConsumer;\n\npublic class OfferEventBus {\n    private final List<BiConsumer<String, String>> listeners = new ArrayList<>();\n    public void subscribe(BiConsumer<String, String> fn) { listeners.add(fn); }\n    public void publish(String studentId, String company) {\n        listeners.forEach(fn -> fn.accept(studentId, company));\n    }\n}"
+        },
+        {
+            "id": "decorator",
+            "name": "Decorator Pattern",
+            "gof_category": "Structural",
+            "solid_principles": [
+                "Open/Closed Principle (OCP)",
+                "Single Responsibility Principle (SRP)"
+            ],
+            "code_smell_summary": "Combinatorial subclass explosion (`CachedLoggedRetryFetcher`, `CachedFetcher`, `RetryFetcher`) created to mix and match cross-cutting behaviors.",
+            "refactoring_guide": "Wrap the core component inside lightweight decorator classes implementing the same interface (`DataFetcher`), stacking caching, logging, or retry behavior dynamically at runtime.",
+            "before_python": "class HttpFetcher:\n    def fetch(self, url: str) -> str:\n        return f\"payload:{url}\"\n\nclass CachedHttpFetcher(HttpFetcher):\n    pass\n\nclass LoggedCachedHttpFetcher(CachedHttpFetcher):\n    pass  # Exponential subclass explosion per feature combo",
+            "after_python": "from typing import Protocol\n\nclass Fetcher(Protocol):\n    def fetch(self, url: str) -> str: ...\n\nclass BaseHttpFetcher:\n    def fetch(self, url: str) -> str:\n        return f\"payload:{url}\"\n\nclass CachingFetcherDecorator:\n    def __init__(self, inner: Fetcher):\n        self._inner = inner\n        self._cache: dict[str, str] = {}\n\n    def fetch(self, url: str) -> str:\n        if url not in self._cache:\n            self._cache[url] = self._inner.fetch(url)\n        return self._cache[url]",
+            "before_java": "public class HttpFetcher {\n    public String fetch(String url) { return \"payload:\" + url; }\n}\nclass LoggedCachedHttpFetcher extends HttpFetcher { /* rigid inheritance */ }",
+            "after_java": "public interface Fetcher {\n    String fetch(String url);\n}\n\npublic class CachingFetcher implements Fetcher {\n    private final Fetcher inner;\n    private final java.util.Map<String, String> cache = new java.util.HashMap<>();\n    public CachingFetcher(Fetcher inner) { this.inner = inner; }\n    public String fetch(String url) {\n        return cache.computeIfAbsent(url, inner::fetch);\n    }\n}"
+        },
+        {
+            "id": "adapter",
+            "name": "Adapter Pattern",
+            "gof_category": "Structural",
+            "solid_principles": [
+                "Dependency Inversion Principle (DIP)",
+                "Single Responsibility Principle (SRP)"
+            ],
+            "code_smell_summary": "Domain code directly parses incompatible third-party SDK formats (`LegacyXmlResumeParser.parse_xml_blob`) scattered across multiple route handlers.",
+            "refactoring_guide": "Create an Adapter class implementing your clean internal `ResumeParser` interface and translating the legacy SDK's incompatible method signature and data format in one place.",
+            "before_python": "class LegacyXmlVendor:\n    def extract_raw_xml(self, blob: bytes) -> dict:\n        return {\"candidate_full_name\": \"Aditya\", \"gpa_10\": 8.9}\n\ndef handle_upload(blob: bytes) -> str:\n    # Domain code coupled to vendor keys\n    raw = LegacyXmlVendor().extract_raw_xml(blob)\n    return raw[\"candidate_full_name\"]",
+            "after_python": "from typing import Protocol\n\nclass ResumeParser(Protocol):\n    def parse(self, blob: bytes) -> dict[str, str]: ...\n\nclass LegacyXmlVendor:\n    def extract_raw_xml(self, blob: bytes) -> dict:\n        return {\"candidate_full_name\": \"Aditya\", \"gpa_10\": 8.9}\n\nclass LegacyXmlResumeAdapter:\n    def __init__(self, vendor: LegacyXmlVendor):\n        self._vendor = vendor\n\n    def parse(self, blob: bytes) -> dict[str, str]:\n        raw = self._vendor.extract_raw_xml(blob)\n        return {\"name\": str(raw[\"candidate_full_name\"]), \"cgpa\": str(raw[\"gpa_10\"])}",
+            "before_java": "class LegacyXmlVendor {\n    public String extractRawXml(byte[] blob) { return \"Aditya\"; }\n}",
+            "after_java": "public interface ResumeParser {\n    String parseName(byte[] blob);\n}\n\npublic class LegacyXmlAdapter implements ResumeParser {\n    private final LegacyXmlVendor vendor;\n    public LegacyXmlAdapter(LegacyXmlVendor vendor) { this.vendor = vendor; }\n    public String parseName(byte[] blob) { return vendor.extractRawXml(blob); }\n}"
+        },
+        {
+            "id": "singleton",
+            "name": "Thread-Safe Singleton (Double-Checked Locking)",
+            "gof_category": "Creational",
+            "solid_principles": [
+                "Single Responsibility Principle (SRP)"
+            ],
+            "code_smell_summary": "Multiple threads concurrently instantiate expensive connection pools or configuration loaders without synchronization, causing race conditions and duplicate resource leaks.",
+            "refactoring_guide": "Guard lazy instance initialization with a `threading.Lock` (or `volatile` double-checked locking in Java) so exactly one shared instance is safely created.",
+            "before_python": "class ConfigRegistry:\n    _instance = None\n\n    def __new__(cls):\n        if cls._instance is None:  # Race condition across threads\n            cls._instance = super().__new__(cls)\n        return cls._instance",
+            "after_python": "import threading\n\nclass ConfigRegistry:\n    _instance = None\n    _lock = threading.Lock()\n\n    def __new__(cls):\n        if cls._instance is None:\n            with cls._lock:\n                if cls._instance is None:\n                    cls._instance = super().__new__(cls)\n        return cls._instance",
+            "before_java": "public class ConfigRegistry {\n    private static ConfigRegistry instance;\n    public static ConfigRegistry getInstance() {\n        if (instance == null) instance = new ConfigRegistry(); // Unsafe\n        return instance;\n    }\n}",
+            "after_java": "public class ConfigRegistry {\n    private static volatile ConfigRegistry instance;\n    private ConfigRegistry() {}\n    public static ConfigRegistry getInstance() {\n        if (instance == null) {\n            synchronized (ConfigRegistry.class) {\n                if (instance == null) instance = new ConfigRegistry();\n            }\n        }\n        return instance;\n    }\n}"
+        }
+    ],
+    "quiz_scenarios": [
+        {
+            "id": "dp-quiz-1",
+            "prompt": "Your `ShippingCostService` contains an 80-line `if/elif` block switching between `STANDARD`, `EXPRESS`, `INTERNATIONAL`, and `SAME_DAY` rate formulas, and every new courier requires modifying `ShippingCostService`. Which pattern cleanly eliminates this `if/elif` smell?",
+            "correct_pattern_id": "strategy",
+            "explanation": "The Strategy pattern encapsulates each shipping-rate algorithm behind a common interface so new rates can be added without modifying `ShippingCostService` (Open/Closed Principle)."
+        },
+        {
+            "id": "dp-quiz-2",
+            "prompt": "Whenever a student marks a placement offer as accepted, your backend must send an email, update analytics metrics, and trigger a webhook—without coupling `OfferService` directly to those three downstream modules. Which pattern fits best?",
+            "correct_pattern_id": "observer",
+            "explanation": "The Observer (Pub/Sub Event Listener) pattern decouples the core domain event producer (`OfferService`) from independent downstream subscribers."
+        },
+        {
+            "id": "dp-quiz-3",
+            "prompt": "You need to combine optional features (`Caching`, `RateLimiting`, `StructuredLogging`) around a base `ApiClient` dynamically at runtime without creating 2^N subclasses like `CachedRateLimitedLoggedApiClient`. Which structural pattern solves this?",
+            "correct_pattern_id": "decorator",
+            "explanation": "The Decorator pattern wraps an `ApiClient` inside composable wrapper objects sharing the same interface, avoiding subclass explosion."
+        },
+        {
+            "id": "dp-quiz-4",
+            "prompt": "You are integrating a legacy third-party campus ERP library whose `fetchStudentRecordXML()` method returns incompatible field names and XML strings instead of your application's `StudentProfile` interface. Which pattern isolates this translation?",
+            "correct_pattern_id": "adapter",
+            "explanation": "The Adapter pattern wraps the incompatible legacy interface and translates its inputs/outputs into the clean interface expected by your domain code."
+        },
+        {
+            "id": "dp-quiz-5",
+            "prompt": "Multiple background worker threads initialize a heavy ML tokenizer simultaneously on startup, occasionally creating duplicate instances in memory. Which pattern and synchronization idiom ensures single-instance initialization?",
+            "correct_pattern_id": "singleton",
+            "explanation": "A Thread-Safe Singleton using double-checked locking (`threading.Lock` in Python or `volatile` + `synchronized` in Java) guarantees only one shared instance is constructed."
+        }
+    ]
+}

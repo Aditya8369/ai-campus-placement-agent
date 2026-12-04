@@ -1,0 +1,31 @@
+{% set _brand = branding|default({'product_name': 'AI Campus Placement Agent', 'primary_color': '#2563eb', 'primary_dark': '#1d4ed8', 'secondary_light': '#eff6ff', 'primary_rgb': '37, 99, 235'}) %}
+<style id="brandingThemeVars">
+  :root,
+  [data-bs-theme="light"] {
+    --primary-blue: {{ _brand.primary_color }};
+    --primary-dark: {{ _brand.primary_dark }};
+    --secondary-light: {{ _brand.secondary_light }};
+    --app-focus-ring: 0 0 0 3px rgba({{ _brand.primary_rgb }}, 0.2);
+    --bs-primary: {{ _brand.primary_color }};
+    --bs-primary-rgb: {{ _brand.primary_rgb }};
+    --bs-link-color: {{ _brand.primary_color }};
+    --bs-link-hover-color: {{ _brand.primary_dark }};
+    --bs-link-color-rgb: {{ _brand.primary_rgb }};
+  }
+  .btn-primary {
+    --bs-btn-bg: {{ _brand.primary_color }};
+    --bs-btn-border-color: {{ _brand.primary_color }};
+    --bs-btn-hover-bg: {{ _brand.primary_dark }};
+    --bs-btn-hover-border-color: {{ _brand.primary_dark }};
+    --bs-btn-active-bg: {{ _brand.primary_dark }};
+    --bs-btn-active-border-color: {{ _brand.primary_dark }};
+  }
+  .btn-outline-primary {
+    --bs-btn-color: {{ _brand.primary_color }};
+    --bs-btn-border-color: {{ _brand.primary_color }};
+    --bs-btn-hover-bg: {{ _brand.primary_color }};
+    --bs-btn-hover-border-color: {{ _brand.primary_color }};
+    --bs-btn-active-bg: {{ _brand.primary_color }};
+    --bs-btn-active-border-color: {{ _brand.primary_color }};
+  }
+</style>

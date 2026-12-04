@@ -1,16 +1,17 @@
 """
-Format compatibility checker for resumes (Issue #474).
+Format compatibility checker for resumes (Issue #474, ATS Formatting Problem Audit).
 
 Rule-based inspection for PDF and document resumes evaluating ATS layout compatibility:
-1. Page Count: Verifies document length is 1-2 pages (standard for campus placement).
-2. Multi-Column Layout: Detects side-by-side columns where text blocks have overlapping
+1. Multi-Column Layout: Detects side-by-side columns where text blocks have overlapping
    vertical ranges and distinct horizontal bands separated by gutters.
-3. Tables & Grids: Detects grid lines, border rectangles, or multi-column aligned tabular rows.
-4. Embedded Images: Detects raster images or graphic objects that cannot be indexed by ATS.
-5. Text Legibility & Encoding: Detects low text density, garbled non-standard encodings,
-   or unprintable glyphs.
+2. Tables & Grids: Detects vector line grids, table cell rectangles, or multi-column tabular rows.
+3. Text Inside Images: Detects raster graphics containing text or scanned pages with low text density.
+4. Headers and Footers: Detects contact details or critical info placed in header/footer margins.
+5. Non-Standard Section Headings: Compares headings against standard ATS taxonomy and flags creative/non-standard names.
+6. Unusual Bullet Characters: Detects decorative symbols, glyphs, arrows, stars, checkmarks, emojis, or wingdings.
+Plus document length bounds (1-2 pages) and text legibility.
 
-All checks are rule-based, non-blocking, and return actionable one-line fixes.
+All problems include where they were found and how to fix them, accompanied by a top-level pass/warning/fail summary.
 """
 
 import io
@@ -18,16 +19,119 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from PyPDF2 import PdfReader
 from PyPDF2.errors import PdfReadError
 
 logger = logging.getLogger(__name__)
 
+# Canonical standard headings recognized by virtually all ATS parsers
+CANONICAL_HEADINGS = {
+    "education", "academic background", "academics", "qualifications", "educational background",
+    "experience", "work experience", "professional experience", "employment", "employment history",
+    "work history", "career history", "internship experience", "internships",
+    "skills", "technical skills", "core competencies", "key skills", "skills & abilities",
+    "technologies", "tools & technologies", "programming languages", "technical expertise",
+    "areas of expertise", "competencies",
+    "projects", "personal projects", "academic projects", "key projects", "technical projects",
+    "selected projects", "relevant projects",
+    "certifications", "certificates", "licenses & certifications", "credentials", "professional certifications",
+    "summary", "professional summary", "executive summary", "profile", "objective", "career objective",
+    "about me", "personal summary",
+    "awards", "honors", "awards & honors", "honors & awards", "achievements", "accomplishments",
+    "publications", "research", "patents",
+    "leadership", "volunteer experience", "volunteering", "extracurricular activities", "extracurriculars",
+    "activities", "community involvement",
+    "languages", "interests", "hobbies", "references"
+}
+
+# Mapping of non-standard / creative section headings to their ATS-canonical counterpart
+NON_STANDARD_HEADINGS_MAP = {
+    "arsenal": "Technical Skills",
+    "toolbox": "Technical Skills",
+    "tool box": "Technical Skills",
+    "superpowers": "Technical Skills",
+    "tech stack": "Technical Skills",
+    "my stack": "Technical Skills",
+    "technologies used": "Technical Skills",
+    "weapons of choice": "Technical Skills",
+    "skills & superpowers": "Technical Skills",
+    "what i know": "Technical Skills",
+    "where i've been": "Work Experience",
+    "where i have been": "Work Experience",
+    "my journey": "Work Experience",
+    "past escapades": "Work Experience",
+    "what i've done": "Work Experience",
+    "what i have done": "Work Experience",
+    "gigs": "Work Experience",
+    "places i worked": "Work Experience",
+    "places worked": "Work Experience",
+    "work timeline": "Work Experience",
+    "stuff i built": "Projects",
+    "things i built": "Projects",
+    "stuff i made": "Projects",
+    "things i made": "Projects",
+    "hacks": "Projects",
+    "hacks & builds": "Projects",
+    "creations": "Projects",
+    "side quests": "Projects",
+    "code creations": "Projects",
+    "my story": "Professional Summary",
+    "who i am": "Professional Summary",
+    "the rundown": "Professional Summary",
+    "elevator pitch": "Professional Summary",
+    "kudos": "Awards & Honors",
+    "brag sheet": "Awards & Honors",
+    "brags": "Awards & Honors",
+    "trophy case": "Awards & Honors",
+    "brain dumps": "Publications",
+    "musings": "Publications",
+    "passions": "Interests",
+    "random facts": "Interests",
+}
+
+# Decorative / non-standard bullet characters that ATS parsers commonly corrupt
+UNUSUAL_BULLET_SYMBOLS = {
+    "➔": "Right arrow",
+    "➜": "Heavy right arrow",
+    "➤": "Black right arrowhead",
+    "➢": "Three-d right arrowhead",
+    "▶": "Black right triangle",
+    "►": "Black right-pointing pointer",
+    "▸": "Black right small triangle",
+    "→": "Right arrow",
+    "⇒": "Right double arrow",
+    "»": "Right double angle quote",
+    "✓": "Checkmark",
+    "✔": "Heavy checkmark",
+    "☑": "Ballot box with check",
+    "✅": "White heavy checkmark",
+    "★": "Black star",
+    "☆": "White star",
+    "✪": "Circled star",
+    "✦": "Four-pointed star",
+    "✧": "White four-pointed star",
+    "❖": "Diamond floral",
+    "◆": "Black diamond",
+    "◇": "White diamond",
+    "■": "Black square",
+    "□": "White square",
+    "▪": "Black small square",
+    "▫": "White small square",
+    "🚀": "Rocket emoji",
+    "💻": "Laptop emoji",
+    "📌": "Pushpin emoji",
+    "🎯": "Target emoji",
+    "🔥": "Fire emoji",
+    "💡": "Lightbulb emoji",
+    "⚡": "Lightning emoji",
+    "👉": "Pointing finger emoji",
+}
+
 
 def check_page_count(reader: PdfReader) -> Dict[str, Any]:
-    """Check 1: Number of pages. Standard campus resumes are 1-2 pages."""
+    """Check: Number of pages. Standard campus resumes are 1-2 pages."""
     try:
         pages = len(reader.pages)
     except Exception:
@@ -64,14 +168,16 @@ def check_page_count(reader: PdfReader) -> Dict[str, Any]:
 
 def check_multi_column_layout(reader: PdfReader) -> Dict[str, Any]:
     """
-    Check 2: Multi-column layout.
+    Check: Multi-column layout.
     Detects side-by-side text columns where blocks have overlapping vertical (y)
     ranges and non-overlapping horizontal (x) ranges.
     """
     multi_column_detected = False
     evidence_lines: List[str] = []
+    location_details: List[str] = []
 
     for page_idx, page in enumerate(reader.pages):
+        page_num = page_idx + 1
         try:
             width = float(page.mediabox.width)
         except Exception:
@@ -131,6 +237,7 @@ def check_multi_column_layout(reader: PdfReader) -> Dict[str, Any]:
 
         if concurrent_lines >= 3:
             multi_column_detected = True
+            location_details.append(f"Page {page_num}: {concurrent_lines} parallel text lines split across columns")
             break
 
         # Also check raw text for two-column vertical pipe dividers
@@ -139,9 +246,12 @@ def check_multi_column_layout(reader: PdfReader) -> Dict[str, Any]:
             pipe_lines = [l for l in raw_text.splitlines() if l.count("|") == 1 and len(l) > 25]
             if len(pipe_lines) >= 4:
                 multi_column_detected = True
+                location_details.append(f"Page {page_num}: {len(pipe_lines)} pipe-separated vertical split lines")
                 break
         except Exception:
             pass
+
+    where_found = location_details[0] if location_details else ("Page 1, parallel columns" if multi_column_detected else "")
 
     if multi_column_detected:
         return {
@@ -150,6 +260,8 @@ def check_multi_column_layout(reader: PdfReader) -> Dict[str, Any]:
             "status": "warn",
             "explanation": "Multi-column or sidebar layout detected. Many ATS engines struggle with multi-column text and scramble reading order across columns.",
             "fix": "Switch to a clean single-column format so ATS parsers read sections sequentially top-to-bottom.",
+            "where_found": where_found,
+            "how_to_fix": "Switch to a clean single-column format so ATS parsers read sections sequentially top-to-bottom.",
             "value": True,
         }
     else:
@@ -159,18 +271,22 @@ def check_multi_column_layout(reader: PdfReader) -> Dict[str, Any]:
             "status": "pass",
             "explanation": "Clean single-column structure detected. Text will be parsed in natural top-to-bottom reading order without column mixing.",
             "fix": "Maintain a linear single-column layout without sidebars or vertical columns.",
+            "where_found": "",
+            "how_to_fix": "Maintain a linear single-column layout without sidebars or vertical columns.",
             "value": False,
         }
 
 
 def check_tables_and_grids(reader: PdfReader) -> Dict[str, Any]:
     """
-    Check 3: Presence of tables or grid layouts.
+    Check: Presence of tables or grid layouts.
     Detects vector line grids, table cell rectangles, and tab-separated columns.
     """
     tables_detected = False
+    table_locations: List[str] = []
 
-    for page in reader.pages:
+    for page_idx, page in enumerate(reader.pages):
+        page_num = page_idx + 1
         try:
             # 1. Check content stream drawing paths for intersecting grid lines
             contents = page.get_contents()
@@ -206,18 +322,26 @@ def check_tables_and_grids(reader: PdfReader) -> Dict[str, Any]:
             # A table grid contains multiple horizontal lines AND vertical lines, or multiple cell rects
             if (h_lines >= 2 and v_lines >= 2) or rectangles >= 3:
                 tables_detected = True
+                table_locations.append(f"Page {page_num}: vector grid ({h_lines} horizontal, {v_lines} vertical lines, {rectangles} cell rects)")
                 break
 
             # 2. Text layout table checks (multiple tabs or pipe-delimited grid rows)
             page_text = page.extract_text() or ""
             tab_rows = [l for l in page_text.splitlines() if l.count("\t") >= 2]
             pipe_rows = [l for l in page_text.splitlines() if l.strip().startswith("|") and l.strip().endswith("|") and l.count("|") >= 3]
-            if len(tab_rows) >= 3 or len(pipe_rows) >= 2:
+            if len(tab_rows) >= 3:
                 tables_detected = True
+                table_locations.append(f"Page {page_num}: {len(tab_rows)} tab-delimited tabular rows")
+                break
+            if len(pipe_rows) >= 2:
+                tables_detected = True
+                table_locations.append(f"Page {page_num}: {len(pipe_rows)} pipe-delimited table rows")
                 break
 
         except Exception as e:
             logger.debug(f"Error checking page tables: {e}")
+
+    where_found = table_locations[0] if table_locations else ("Page 1, table grid" if tables_detected else "")
 
     if tables_detected:
         return {
@@ -226,6 +350,8 @@ def check_tables_and_grids(reader: PdfReader) -> Dict[str, Any]:
             "status": "warn",
             "explanation": "Table or grid structures detected. Complex tables often get flattened or garbled by ATS parsers, mixing up column data.",
             "fix": "Replace tables with simple bulleted lists to ensure reliable ATS extraction.",
+            "where_found": where_found,
+            "how_to_fix": "Replace tables with simple bulleted lists to ensure reliable ATS extraction.",
             "value": True,
         }
     else:
@@ -235,44 +361,55 @@ def check_tables_and_grids(reader: PdfReader) -> Dict[str, Any]:
             "status": "pass",
             "explanation": "No complex table grids detected. Information is structured cleanly as linear text.",
             "fix": "Avoid tables; use simple bullet points for education, experience, and skills.",
+            "where_found": "",
+            "how_to_fix": "Avoid tables; use simple bullet points for education, experience, and skills.",
             "value": False,
         }
 
 
 def check_embedded_images(reader: PdfReader) -> Dict[str, Any]:
     """
-    Check 4: Embedded images and raster graphics.
+    Check: Embedded images and raster graphics.
     Detects images in page.images or /XObject with /Subtype /Image.
     """
     total_images = 0
+    image_locations: List[str] = []
 
-    for page in reader.pages:
+    for page_idx, page in enumerate(reader.pages):
+        page_num = page_idx + 1
+        page_imgs = 0
         # 1. page.images property
         try:
             if hasattr(page, "images") and len(page.images) > 0:
-                total_images += len(page.images)
-                continue
+                page_imgs += len(page.images)
         except Exception:
             pass
 
         # 2. Direct inspection of /Resources -> /XObject
-        try:
-            res = page.get("/Resources")
-            if res and hasattr(res, "get_object"):
-                res = res.get_object()
-            if res:
-                xobjects = res.get("/XObject")
-                if xobjects and hasattr(xobjects, "get_object"):
-                    xobjects = xobjects.get_object()
-                if xobjects:
-                    for name in xobjects:
-                        obj = xobjects[name]
-                        if hasattr(obj, "get_object"):
-                            obj = obj.get_object()
-                        if obj.get("/Subtype") == "/Image":
-                            total_images += 1
-        except Exception as e:
-            logger.debug(f"Error inspecting page XObjects: {e}")
+        if page_imgs == 0:
+            try:
+                res = page.get("/Resources")
+                if res and hasattr(res, "get_object"):
+                    res = res.get_object()
+                if res:
+                    xobjects = res.get("/XObject")
+                    if xobjects and hasattr(xobjects, "get_object"):
+                        xobjects = xobjects.get_object()
+                    if xobjects:
+                        for name in xobjects:
+                            obj = xobjects[name]
+                            if hasattr(obj, "get_object"):
+                                obj = obj.get_object()
+                            if obj.get("/Subtype") == "/Image":
+                                page_imgs += 1
+            except Exception as e:
+                logger.debug(f"Error inspecting page XObjects: {e}")
+
+        if page_imgs > 0:
+            total_images += page_imgs
+            image_locations.append(f"Page {page_num}: {page_imgs} embedded image{'s' if page_imgs != 1 else ''}")
+
+    where_found = image_locations[0] if image_locations else ("Page 1, embedded image" if total_images > 0 else "")
 
     if total_images > 0:
         return {
@@ -281,6 +418,8 @@ def check_embedded_images(reader: PdfReader) -> Dict[str, Any]:
             "status": "warn",
             "explanation": f"{total_images} embedded image{'s' if total_images != 1 else ''} or graphic icon{'s' if total_images != 1 else ''} detected. Real ATS parsers cannot read or index text, skills, or contact info trapped inside images.",
             "fix": "Replace images, profile photos, and icon graphics with selectable plain text.",
+            "where_found": where_found,
+            "how_to_fix": "Replace images, profile photos, and icon graphics with selectable plain text.",
             "value": total_images,
         }
     else:
@@ -290,13 +429,15 @@ def check_embedded_images(reader: PdfReader) -> Dict[str, Any]:
             "status": "pass",
             "explanation": "No embedded raster images or graphic icons found. All resume content is directly indexable by ATS parsers.",
             "fix": "Avoid embedding images, logos, or icon graphics in ATS resumes.",
+            "where_found": "",
+            "how_to_fix": "Avoid embedding images, logos, or icon graphics in ATS resumes.",
             "value": 0,
         }
 
 
 def check_text_legibility(text: str, page_count: int = 1) -> Dict[str, Any]:
     """
-    Check 5: Text legibility, density, and character encoding.
+    Check: Text legibility, density, and character encoding.
     Detects very short or garbled text extraction and corrupted font encodings.
     """
     cleaned = (text or "").strip()
@@ -318,6 +459,8 @@ def check_text_legibility(text: str, page_count: int = 1) -> Dict[str, Any]:
             "status": "warn",
             "explanation": f"Low text density detected ({word_count} words found, ~{int(words_per_page)} words/page). Document appears image-heavy, scanned, or incompletely parsed.",
             "fix": "Export your resume directly to PDF from Microsoft Word or Google Docs with selectable text.",
+            "where_found": f"Document-wide ({word_count} total words across {page_count} page(s))",
+            "how_to_fix": "Export your resume directly to PDF from Microsoft Word or Google Docs with selectable text.",
             "value": {"char_count": char_count, "word_count": word_count},
         }
     elif suspicious_ratio > 0.04:
@@ -327,6 +470,8 @@ def check_text_legibility(text: str, page_count: int = 1) -> Dict[str, Any]:
             "status": "warn",
             "explanation": f"Unusual or corrupted character encodings detected ({total_suspicious} garbled/unprintable characters). ATS systems may misinterpret headings or keywords.",
             "fix": "Use standard Unicode system fonts (e.g., Calibri, Arial, Times New Roman) when exporting to PDF.",
+            "where_found": f"Document text stream ({total_suspicious} corrupt encoding bytes)",
+            "how_to_fix": "Use standard Unicode system fonts (e.g., Calibri, Arial, Times New Roman) when exporting to PDF.",
             "value": {"suspicious_chars": total_suspicious, "ratio": round(suspicious_ratio, 3)},
         }
     else:
@@ -336,14 +481,462 @@ def check_text_legibility(text: str, page_count: int = 1) -> Dict[str, Any]:
             "status": "pass",
             "explanation": f"Clean, extractable text stream detected ({word_count} words across {page_count} page{'s' if page_count != 1 else ''}). Font encoding is standard and ATS-readable.",
             "fix": "Maintain standard system fonts and export directly from your word processor.",
+            "where_found": "",
+            "how_to_fix": "Maintain standard system fonts and export directly from your word processor.",
             "value": {"char_count": char_count, "word_count": word_count},
         }
+
+
+def check_text_inside_images(
+    reader: Optional[PdfReader] = None,
+    text: str = "",
+    total_images: int = 0
+) -> List[Dict[str, Any]]:
+    """
+    Check: Text inside images and scanned documents.
+    Detects pages where raster images exist alongside abnormally low text density (< 30 words),
+    indicating a scanned physical resume or graphic text elements that ATS cannot parse.
+    """
+    problems: List[Dict[str, Any]] = []
+
+    if reader and hasattr(reader, "pages"):
+        for page_idx, page in enumerate(reader.pages):
+            page_num = page_idx + 1
+            page_text = ""
+            try:
+                page_text = (page.extract_text() or "").strip()
+            except Exception:
+                pass
+            word_count = len(page_text.split())
+
+            # Detect images on this page
+            page_img_count = 0
+            try:
+                if hasattr(page, "images") and len(page.images) > 0:
+                    page_img_count = len(page.images)
+            except Exception:
+                pass
+            if page_img_count == 0:
+                try:
+                    res = page.get("/Resources")
+                    if res and hasattr(res, "get_object"):
+                        res = res.get_object()
+                    if res:
+                        xobjects = res.get("/XObject")
+                        if xobjects and hasattr(xobjects, "get_object"):
+                            xobjects = xobjects.get_object()
+                        if xobjects:
+                            for name in xobjects:
+                                obj = xobjects[name]
+                                if hasattr(obj, "get_object"):
+                                    obj = obj.get_object()
+                                if obj.get("/Subtype") == "/Image":
+                                    page_img_count += 1
+                except Exception:
+                    pass
+
+            if page_img_count > 0 and word_count < 30:
+                problems.append({
+                    "id": "text_inside_images",
+                    "category": "text_inside_images",
+                    "name": "Text Inside Images / Scanned Page",
+                    "severity": "fail",
+                    "problem": f"Scanned page or graphic text detected: {page_img_count} image(s) found with only {word_count} extractable words. Applicant Tracking Systems cannot index text trapped inside raster images.",
+                    "where_found": f"Page {page_num}: {page_img_count} image(s) with only {word_count} words",
+                    "how_to_fix": "Export your resume directly to PDF from Microsoft Word or Google Docs with selectable text; never upload photos, scans, or text saved as images.",
+                })
+    elif total_images > 0 and len(text.split()) < 30:
+        problems.append({
+            "id": "text_inside_images",
+            "category": "text_inside_images",
+            "name": "Text Inside Images / Scanned Resume",
+            "severity": "fail",
+            "problem": "Scanned document or graphic text detected. The document contains raster images with very low extractable text count.",
+            "where_found": f"Document text stream ({len(text.split())} words extracted)",
+            "how_to_fix": "Export your resume directly to PDF from Microsoft Word or Google Docs with selectable text.",
+        })
+
+    return problems
+
+
+def check_headers_and_footers(
+    reader: Optional[PdfReader] = None,
+    text: str = ""
+) -> List[Dict[str, Any]]:
+    """
+    Check: Headers and Footers.
+    Detects critical contact info or text located in top header margin (y > page_height - 36pt)
+    or bottom footer margin (y < 36pt) that ATS engines silently strip.
+    """
+    problems: List[Dict[str, Any]] = []
+
+    if reader and hasattr(reader, "pages"):
+        for page_idx, page in enumerate(reader.pages):
+            page_num = page_idx + 1
+            try:
+                page_height = float(page.mediabox.height) if hasattr(page, "mediabox") and page.mediabox else 792.0
+            except Exception:
+                page_height = 792.0
+
+            chunks: List[Dict[str, Any]] = []
+
+            def visitor(t, cm, tm, font_dict, font_size):
+                st = (t or "").strip()
+                if st:
+                    try:
+                        x = float(cm[4] + tm[4])
+                        y = float(cm[5] + tm[5])
+                        chunks.append({"text": st, "x": x, "y": y})
+                    except Exception:
+                        pass
+
+            try:
+                page.extract_text(visitor_text=visitor)
+            except Exception:
+                pass
+
+            # Header zone: top margin within 35 points of the top edge
+            # Footer zone: bottom margin within 35 points of the bottom edge
+            header_chunks = [c for c in chunks if c["y"] > (page_height - 35.0)]
+            footer_chunks = [c for c in chunks if c["y"] < 35.0]
+
+            if header_chunks:
+                header_text = " ".join(c["text"] for c in header_chunks).strip()
+                if header_text and len(header_text) > 3:
+                    avg_y = sum(c["y"] for c in header_chunks) / len(header_chunks)
+                    problems.append({
+                        "id": "headers_footers",
+                        "category": "headers_footers",
+                        "name": "Header Margin Text",
+                        "severity": "warning",
+                        "problem": f"Text or contact info located in the top header margin: '{header_text[:60]}...'. ATS engines frequently discard header margins.",
+                        "where_found": f"Page {page_num}, header zone (y={avg_y:.1f}pt): '{header_text[:40]}'",
+                        "how_to_fix": "Move your name, phone number, email, and LinkedIn links into the main document body instead of using document headers.",
+                    })
+
+            if footer_chunks:
+                footer_text = " ".join(c["text"] for c in footer_chunks).strip()
+                if footer_text and len(footer_text) > 2:
+                    avg_y = sum(c["y"] for c in footer_chunks) / len(footer_chunks)
+                    problems.append({
+                        "id": "headers_footers",
+                        "category": "headers_footers",
+                        "name": "Footer Margin Text",
+                        "severity": "warning",
+                        "problem": f"Text or numbering located in the bottom footer margin: '{footer_text[:60]}...'.",
+                        "where_found": f"Page {page_num}, footer zone (y={avg_y:.1f}pt): '{footer_text[:40]}'",
+                        "how_to_fix": "Remove footer elements or move critical information into the main body; ATS parsers ignore footer margins.",
+                    })
+
+    # Plain text fallback check for running headers/footers
+    if not problems and text:
+        lines = text.splitlines()
+        for idx, line in enumerate(lines[:4]):
+            stripped = line.strip()
+            if re.search(r'^(?:header\s*:|running\s+head\s*:|page\s+\d+\s+of\s+\d+)\b', stripped, re.IGNORECASE):
+                problems.append({
+                    "id": "headers_footers",
+                    "category": "headers_footers",
+                    "name": "Header Margin Text",
+                    "severity": "warning",
+                    "problem": f"Header marker detected: '{stripped[:50]}'. ATS parsers may fail to link content.",
+                    "where_found": f"Line {idx + 1}: '{stripped[:40]}'",
+                    "how_to_fix": "Place all contact info and text into the main body without using separate document headers.",
+                })
+        for idx, line in enumerate(lines[-4:]):
+            stripped = line.strip()
+            actual_line = len(lines) - 4 + idx + 1
+            if re.search(r'^(?:footer\s*:|page\s+\d+\s+of\s+\d+|\d+\s*\|\s*page)\b', stripped, re.IGNORECASE):
+                problems.append({
+                    "id": "headers_footers",
+                    "category": "headers_footers",
+                    "name": "Footer Margin Text",
+                    "severity": "warning",
+                    "problem": f"Footer marker detected: '{stripped[:50]}'.",
+                    "where_found": f"Line {actual_line}: '{stripped[:40]}'",
+                    "how_to_fix": "Remove footer markers from your resume so parsers do not jumble page endings.",
+                })
+
+    return problems
+
+
+def check_non_standard_headings(
+    text: str,
+    reader: Optional[PdfReader] = None
+) -> List[Dict[str, Any]]:
+    """
+    Check: Non-standard section headings.
+    Detects creative, unconventional, or slang section titles (e.g. 'Arsenal', 'Where I've Been',
+    'Stuff I Built') and maps them to standard ATS canonical equivalents.
+    """
+    problems: List[Dict[str, Any]] = []
+    lines = text.splitlines()
+
+    for line_idx, raw_line in enumerate(lines):
+        line = raw_line.strip()
+        if not line or len(line) > 40:
+            continue
+
+        # Clean trailing colons and punctuation
+        cleaned_heading = line.rstrip(":-–—").strip()
+        norm = cleaned_heading.lower()
+
+        # Direct match in non-standard headings dictionary
+        if norm in NON_STANDARD_HEADINGS_MAP:
+            suggested = NON_STANDARD_HEADINGS_MAP[norm]
+            problems.append({
+                "id": "non_standard_headings",
+                "category": "non_standard_headings",
+                "name": "Non-Standard Section Heading",
+                "severity": "warning",
+                "problem": f"Non-standard section heading '{cleaned_heading}' detected. ATS engines rely on standard taxonomy and may fail to identify this section.",
+                "where_found": f"Line {line_idx + 1}, heading '{cleaned_heading}'",
+                "how_to_fix": f"Rename '{cleaned_heading}' to standard ATS heading '{suggested}' so applicant tracking systems categorize your qualifications correctly.",
+                "heading": cleaned_heading,
+                "suggested_standard": suggested,
+            })
+            continue
+
+        # Check for creative phrases inside short uppercase or title-case lines
+        words = norm.split()
+        if 1 <= len(words) <= 4:
+            creative_triggers = {
+                "superpowers": "Technical Skills",
+                "arsenal": "Technical Skills",
+                "toolbox": "Technical Skills",
+                "stack": "Technical Skills",
+                "escapades": "Work Experience",
+                "journey": "Work Experience",
+                "story": "Professional Summary",
+                "creations": "Projects",
+                "hacks": "Projects",
+                "musings": "Publications",
+                "brags": "Awards & Honors",
+            }
+            for trigger, suggestion in creative_triggers.items():
+                if trigger in words and norm not in CANONICAL_HEADINGS:
+                    problems.append({
+                        "id": "non_standard_headings",
+                        "category": "non_standard_headings",
+                        "name": "Non-Standard Section Heading",
+                        "severity": "warning",
+                        "problem": f"Non-standard section heading '{cleaned_heading}' detected.",
+                        "where_found": f"Line {line_idx + 1}, heading '{cleaned_heading}'",
+                        "how_to_fix": f"Rename '{cleaned_heading}' to standard ATS heading '{suggestion}'.",
+                        "heading": cleaned_heading,
+                        "suggested_standard": suggestion,
+                    })
+                    break
+
+    return problems
+
+
+def check_unusual_bullets(
+    text: str,
+    reader: Optional[PdfReader] = None
+) -> List[Dict[str, Any]]:
+    """
+    Check: Unusual bullet characters.
+    Detects decorative symbols, glyphs, arrows, stars, checkmarks, emojis, or wingdings
+    that ATS parsers misread as unprintable replacement characters or question marks.
+    """
+    problems: List[Dict[str, Any]] = []
+    lines = text.splitlines()
+
+    # Pattern for unusual bullets at start of line or bullet segment
+    glyph_chars = "".join(re.escape(k) for k in UNUSUAL_BULLET_SYMBOLS.keys())
+    bullet_regex = re.compile(rf'^\s*([{glyph_chars}])\s*(.*)')
+
+    seen_symbols = set()
+
+    for line_idx, raw_line in enumerate(lines):
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        m = bullet_regex.match(raw_line)
+        if m:
+            symbol = m.group(1)
+            content_snippet = m.group(2).strip()[:35]
+            desc = UNUSUAL_BULLET_SYMBOLS.get(symbol, "Decorative symbol")
+
+            if symbol not in seen_symbols:
+                seen_symbols.add(symbol)
+                problems.append({
+                    "id": "unusual_bullets",
+                    "category": "unusual_bullets",
+                    "name": "Unusual Bullet Character",
+                    "severity": "warning",
+                    "problem": f"Unusual bullet character '{symbol}' ({desc}) detected. ATS parsers frequently encode decorative glyphs as '?' or corrupt blocks.",
+                    "where_found": f"Line {line_idx + 1}: glyph '{symbol}' ('{content_snippet}...')",
+                    "how_to_fix": f"Replace decorative bullet '{symbol}' with a standard round bullet (•) or hyphen (-) to avoid character corruption in ATS parsers.",
+                    "symbol": symbol,
+                })
+            continue
+
+        # Check for Unicode Private Use Area (PUA) characters or Wingdings (U+E000 - U+F8FF)
+        for char in line[:5]:
+            code = ord(char)
+            if 0xE000 <= code <= 0xF8FF:
+                if char not in seen_symbols:
+                    seen_symbols.add(char)
+                    problems.append({
+                        "id": "unusual_bullets",
+                        "category": "unusual_bullets",
+                        "name": "Unusual Bullet Character (Private Use Area / Wingdings)",
+                        "severity": "warning",
+                        "problem": f"Special symbol from Unicode Private Use Area (U+{code:04X}) detected. ATS parsers cannot decode non-standard font glyphs.",
+                        "where_found": f"Line {line_idx + 1}: glyph U+{code:04X}",
+                        "how_to_fix": "Replace special icon glyphs with standard round bullets (•) or hyphens (-).",
+                        "symbol": char,
+                    })
+
+    return problems
+
+
+def detect_all_formatting_problems(
+    reader: Optional[PdfReader] = None,
+    text: str = "",
+    checks: Optional[List[Dict[str, Any]]] = None,
+    total_images: int = 0
+) -> List[Dict[str, Any]]:
+    """
+    Consolidates problem detection across all 6 ATS compatibility areas:
+    1. Multi-column layouts
+    2. Tables
+    3. Text inside images
+    4. Headers and footers
+    5. Non-standard section headings
+    6. Unusual bullet characters
+    """
+    problems: List[Dict[str, Any]] = []
+
+    # Map existing check outcomes if provided
+    check_map = {c["id"]: c for c in (checks or [])}
+
+    # 1. Multi-column layout
+    col_check = check_map.get("multi_column")
+    if col_check and col_check.get("status") == "warn":
+        where_col = col_check.get("where_found") or "Page 1, parallel text columns"
+        problems.append({
+            "id": "multi_column",
+            "category": "multi_column",
+            "name": "Multi-Column Layout",
+            "severity": "warning",
+            "problem": "Multi-column or sidebar layout detected. ATS parsers read across the full width of the page, scrambling reading order between columns.",
+            "where_found": where_col,
+            "how_to_fix": "Switch to a clean single-column format so ATS parsers read sections sequentially top-to-bottom.",
+        })
+
+    # 2. Tables & grids
+    table_check = check_map.get("tables")
+    if table_check and table_check.get("status") == "warn":
+        where_table = table_check.get("where_found") or "Page 1, table grid"
+        problems.append({
+            "id": "tables",
+            "category": "tables",
+            "name": "Tables & Grids",
+            "severity": "warning",
+            "problem": "Table or grid structures detected. Complex tables often get flattened or garbled by ATS parsers, mixing up column data.",
+            "where_found": where_table,
+            "how_to_fix": "Replace tables with simple bulleted lists to ensure reliable ATS extraction.",
+        })
+
+    # 3. Text inside images
+    img_problems = check_text_inside_images(reader=reader, text=text, total_images=total_images)
+    if img_problems:
+        problems.extend(img_problems)
+    elif check_map.get("images") and check_map["images"].get("status") == "warn":
+        img_check = check_map["images"]
+        where_img = img_check.get("where_found") or "Page 1, embedded image"
+        problems.append({
+            "id": "text_inside_images",
+            "category": "text_inside_images",
+            "name": "Embedded Images",
+            "severity": "warning",
+            "problem": img_check.get("explanation", "Embedded raster images or graphic objects detected."),
+            "where_found": where_img,
+            "how_to_fix": "Replace images, profile photos, and icon graphics with selectable plain text.",
+        })
+
+    # 4. Headers and footers
+    hf_problems = check_headers_and_footers(reader=reader, text=text)
+    problems.extend(hf_problems)
+
+    # 5. Non-standard section headings
+    heading_problems = check_non_standard_headings(text=text, reader=reader)
+    problems.extend(heading_problems)
+
+    # 6. Unusual bullet characters
+    bullet_problems = check_unusual_bullets(text=text, reader=reader)
+    problems.extend(bullet_problems)
+
+    return problems
+
+
+def build_format_summary(
+    problems: List[Dict[str, Any]],
+    checks: Optional[List[Dict[str, Any]]] = None
+) -> Dict[str, Any]:
+    """
+    Builds the top-level Pass / Warning / Fail summary:
+    - Fail: critical ATS incompatibilities (e.g. scanned image text, zero text extractability)
+    - Warning: formatting issues detected (multi-column, tables, headers/footers, non-standard headings, unusual bullets)
+    - Pass: clean ATS-friendly document with no issues detected
+    """
+    fail_count = sum(1 for p in problems if p.get("severity") == "fail")
+    warning_count = sum(1 for p in problems if p.get("severity") == "warning")
+    total_problems = len(problems)
+
+    if fail_count > 0:
+        status = "fail"
+        badge = "FAIL - Critical ATS Incompatibilities Detected"
+        message = (
+            f"Found {fail_count} critical issue{'s' if fail_count != 1 else ''} and {warning_count} warning{'s' if warning_count != 1 else ''}. "
+            "The resume contains formatting elements (such as text inside scanned images) that will likely cause ATS parsers to reject or fail indexing."
+        )
+    elif warning_count > 0:
+        status = "warning"
+        badge = "WARNING - Formatting Issues Detected"
+        message = (
+            f"Found {warning_count} formatting issue{'s' if warning_count != 1 else ''}. "
+            "While readable, these elements (multi-column layout, tables, headers/footers, non-standard headings, or unusual bullets) risk parsing errors or data misattribution in ATS software."
+        )
+    else:
+        status = "pass"
+        badge = "PASS - ATS Compatible Layout"
+        message = (
+            "All ATS format compatibility checks passed. The document uses a clean single-column layout, standard section headings, standard bullet characters, and selectable body text without tables or graphic text."
+        )
+
+    categories_with_issues = set(p.get("category", "") for p in problems)
+    passed_categories = max(0, 6 - len(categories_with_issues))
+
+    return {
+        "status": status,
+        "badge": badge,
+        "message": message,
+        "counts": {
+            "total_problems": total_problems,
+            "fail": fail_count,
+            "warning": warning_count,
+            "pass": passed_categories,
+        },
+        "has_issues": total_problems > 0,
+    }
 
 
 def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Path]) -> Dict[str, Any]:
     """
     Main rule-based ATS format compatibility checker for PDF documents.
-    Non-blocking: safely handles any corruptions or exceptions.
+    Evaluates:
+    - Multi-column layouts
+    - Tables & grids
+    - Text inside images / scanned documents
+    - Headers and footers
+    - Non-standard section headings
+    - Unusual bullet characters
+    Returns problem locations, actionable fixes, and top-level pass/warning/fail summary.
     """
     try:
         reader = None
@@ -378,8 +971,22 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
         checks = [c_page, c_col, c_tables, c_img, c_text]
         warn_count = sum(1 for c in checks if c["status"] == "warn")
         passed_count = sum(1 for c in checks if c["status"] == "pass")
-        overall_status = "warn" if warn_count > 0 else "pass"
         score_percentage = round((passed_count / len(checks)) * 100)
+
+        # Detect problems across all 6 required categories
+        total_imgs = c_img.get("value", 0) if isinstance(c_img.get("value"), int) else 0
+        problems = detect_all_formatting_problems(
+            reader=reader,
+            text=full_text,
+            checks=checks,
+            total_images=total_imgs
+        )
+
+        # Generate summary (pass, warning, or fail)
+        summary = build_format_summary(problems, checks)
+
+        # overall_status aligns with tests: "pass", "warn", or "fail"
+        overall_status = "fail" if summary["status"] == "fail" else ("warn" if summary["status"] == "warning" else "pass")
 
         # Include page-level diagnostics if available (#597)
         page_issues_report = None
@@ -389,7 +996,17 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
         except Exception as p_err:
             logger.debug(f"Could not compute page level issues: {p_err}")
 
+        # Audit PDF hyperlink annotations vs plain-text URLs offline (#1242)
+        link_audit = None
+        try:
+            from utils.pdf_link_inspector import audit_pdf_resume_links
+            link_audit = audit_pdf_resume_links(file_input, extracted_text=full_text)
+        except Exception as link_err:
+            logger.debug(f"Could not audit PDF link annotations: {link_err}")
+
         return {
+            "summary": summary,
+            "problems": problems,
             "overall_status": overall_status,
             "passed_count": passed_count,
             "warn_count": warn_count,
@@ -397,6 +1014,7 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
             "score_percentage": score_percentage,
             "checks": checks,
             "page_level_issues": page_issues_report,
+            "link_audit": link_audit,
         }
 
     except Exception as exc:
@@ -462,6 +1080,8 @@ def _check_docx_format_compatibility(docx_path: str) -> Dict[str, Any]:
             "status": "warn" if tables_count > 0 else "pass",
             "explanation": f"{tables_count} table(s) found in document." if tables_count > 0 else "No table grids detected.",
             "fix": "Replace tables with bulleted lists to ensure reliable ATS extraction.",
+            "where_found": f"Document body: {tables_count} table(s) detected" if tables_count > 0 else "",
+            "how_to_fix": "Replace tables with bulleted lists to ensure reliable ATS extraction.",
             "value": tables_count > 0,
         }
         c_img = {
@@ -478,8 +1098,14 @@ def _check_docx_format_compatibility(docx_path: str) -> Dict[str, Any]:
         warn_count = sum(1 for c in checks if c["status"] == "warn")
         passed_count = sum(1 for c in checks if c["status"] == "pass")
 
+        problems = detect_all_formatting_problems(reader=None, text=full_text, checks=checks, total_images=0)
+        summary = build_format_summary(problems, checks)
+        overall_status = "fail" if summary["status"] == "fail" else ("warn" if summary["status"] == "warning" else "pass")
+
         return {
-            "overall_status": "warn" if warn_count > 0 else "pass",
+            "summary": summary,
+            "problems": problems,
+            "overall_status": overall_status,
             "passed_count": passed_count,
             "warn_count": warn_count,
             "total_checks": len(checks),
@@ -535,8 +1161,14 @@ def _fallback_text_check(text: str) -> Dict[str, Any]:
     warn_count = sum(1 for c in checks if c["status"] == "warn")
     passed_count = sum(1 for c in checks if c["status"] == "pass")
 
+    problems = detect_all_formatting_problems(reader=None, text=text, checks=checks, total_images=0)
+    summary = build_format_summary(problems, checks)
+    overall_status = "fail" if summary["status"] == "fail" else ("warn" if summary["status"] == "warning" else "pass")
+
     return {
-        "overall_status": "warn" if warn_count > 0 else "pass",
+        "summary": summary,
+        "problems": problems,
+        "overall_status": overall_status,
         "passed_count": passed_count,
         "warn_count": warn_count,
         "total_checks": len(checks),
@@ -548,16 +1180,28 @@ def _fallback_text_check(text: str) -> Dict[str, Any]:
 def get_or_compute_format_compatibility(analysis_record: Dict[str, Any]) -> Dict[str, Any]:
     """
     Retrieves stored format_compatibility or computes it dynamically if missing.
+    Ensures 'summary' and 'problems' keys are populated.
     """
     if not isinstance(analysis_record, dict):
         return _fallback_text_check("")
 
-    if analysis_record.get("format_compatibility"):
-        return analysis_record["format_compatibility"]
+    fc = analysis_record.get("format_compatibility")
+    if not fc:
+        results = analysis_record.get("results")
+        if isinstance(results, dict) and results.get("format_compatibility"):
+            fc = results["format_compatibility"]
 
-    results = analysis_record.get("results")
-    if isinstance(results, dict) and results.get("format_compatibility"):
-        return results["format_compatibility"]
+    if fc and isinstance(fc, dict):
+        # Backfill summary and problems if missing from cached record
+        if "problems" not in fc or "summary" not in fc:
+            problems = detect_all_formatting_problems(
+                reader=None,
+                text=analysis_record.get("resume_text", ""),
+                checks=fc.get("checks", [])
+            )
+            fc["problems"] = problems
+            fc["summary"] = build_format_summary(problems, fc.get("checks", []))
+        return fc
 
     # Check if upload file exists in UPLOAD_FOLDER
     file_id = analysis_record.get("id") or analysis_record.get("file_uuid")
@@ -574,5 +1218,5 @@ def get_or_compute_format_compatibility(analysis_record: Dict[str, Any]) -> Dict
         pass
 
     # Fallback to resume text
-    resume_text = analysis_record.get("resume_text") or (results.get("extracted_resume_text") if isinstance(results, dict) else "")
+    resume_text = analysis_record.get("resume_text") or (analysis_record.get("results", {}).get("extracted_resume_text") if isinstance(analysis_record.get("results"), dict) else "")
     return _fallback_text_check(resume_text or "")

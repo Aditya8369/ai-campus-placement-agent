@@ -40,6 +40,7 @@ from utils.logger_config import (
 from utils.migrations import run_database_migrations, get_migration_status
 from utils.database import (
     get_active_auth_session,
+    get_user_by_id,
     touch_auth_session,
     create_auth_session,
 )
@@ -52,6 +53,11 @@ from utils.i18n import (
     LOCALE_NAMES,
 )
 from utils.api_versioning import register_api_versioning
+from utils.response_optimizer import (
+    apply_cache_headers,
+    compress_response,
+    get_static_file_version,
+)
 from utils.formatters import (
     format_date_ist,
     format_datetime_ist,
@@ -63,6 +69,13 @@ from utils.formatters import (
     format_indian_number,
     get_display_timezone,
 )
+from utils.text_sanitizer import (
+    render_safe_notes,
+    sanitize_url,
+    is_safe_url,
+    break_long_words,
+)
+from utils.image_optimizer import get_responsive_image_info
 import config
 
 from .common import (
@@ -85,6 +98,10 @@ from .jobs import jobs_bp
 from .reports import reports_bp
 from .admin import admin_bp
 from .api import api_bp
+from .email_preview import email_preview_bp
+from .portfolio import portfolio_bp
+from .pwa import PWA_ENDPOINTS, pwa_bp
+from blueprints.situational_judgement import situational_judgement_bp
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +117,7 @@ def create_app(config_override=None) -> Flask:
     configure_logging(app=app)
     app.secret_key = config.FLASK_SECRET_KEY
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_CONTENT_LENGTH
+    app.config["DEBUG"] = getattr(config, "DEBUG", False)
 
     # Session Cookie Hardening & Environment Configuration (#300)
     app.config["SESSION_COOKIE_HTTPONLY"] = getattr(config, "SESSION_COOKIE_HTTPONLY", True)
@@ -112,7 +130,6 @@ def create_app(config_override=None) -> Flask:
 
     app.config["SESSION_TIMEOUT_SECONDS"] = getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)
     app.config["SESSION_WARNING_SECONDS"] = getattr(config, "SESSION_WARNING_SECONDS", 120)
-    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=app.config["SESSION_TIMEOUT_SECONDS"])
     app.config["DISPLAY_TIMEZONE"] = getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata")
     app.config["TIMEZONE"] = getattr(config, "TIMEZONE", "Asia/Kolkata")
 
@@ -125,6 +142,14 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["format_crore"] = format_crore
     app.jinja_env.filters["format_inr_words"] = format_inr_words
 
+    # Register safe long-text and URL sanitization filters
+    app.jinja_env.filters["safe_notes"] = render_safe_notes
+    app.jinja_env.filters["safe_text"] = render_safe_notes
+    app.jinja_env.filters["safe_url"] = sanitize_url
+    app.jinja_env.filters["is_safe_url"] = is_safe_url
+    app.jinja_env.filters["safe_break"] = break_long_words
+    app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
+
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
 
     # CAPTCHA Protection Settings (#653)
@@ -135,32 +160,68 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_VERIFY_TIMEOUT"] = getattr(config, "CAPTCHA_VERIFY_TIMEOUT", 5.0)
     app.config["CAPTCHA_ALWAYS_ENFORCE"] = getattr(config, "CAPTCHA_ALWAYS_ENFORCE", True)
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
+    app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
+    app.config["BASE_URL"] = getattr(config, "BASE_URL", "http://localhost:5000")
+    app.config["SECURITY_TXT_CONTACT"] = getattr(config, "SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu")
+    app.config["SECURITY_TXT_EXPIRES"] = getattr(config, "SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z")
+    app.config["SECURITY_TXT_LANGUAGES"] = getattr(config, "SECURITY_TXT_LANGUAGES", "en")
+    app.config["SECURITY_TXT_POLICY_URL"] = getattr(config, "SECURITY_TXT_POLICY_URL", "")
+    app.config["SECURITY_TXT_CANONICAL_URL"] = getattr(config, "SECURITY_TXT_CANONICAL_URL", "")
+    app.config["SECURITY_TXT_ACKNOWLEDGMENTS_URL"] = getattr(config, "SECURITY_TXT_ACKNOWLEDGMENTS_URL", "")
+    app.config["SECURITY_TXT_ENCRYPTION_KEY_URL"] = getattr(config, "SECURITY_TXT_ENCRYPTION_KEY_URL", "")
 
     if config_override:
         app.config.update(config_override)
 
-    # Validate required & optional startup configuration (fail fast on invalid/missing required values)
-    from utils.startup_config_validator import (
-        print_startup_config_table,
-        validate_startup_config,
-    )
-    startup_report = validate_startup_config(
-        raise_on_error=not bool(app.config.get("TESTING")),
-    )
-    print_startup_config_table(startup_report, logger_obj=logger)
-    app.config["AI_FEATURES_ENABLED"] = startup_report["ai_features_enabled"]
-    app.config["AI_DISABLED_BANNER"] = startup_report["ai_disabled_banner"]
-    app.config["STARTUP_CONFIG_REPORT"] = startup_report
+    # Apply explicit ProxyFix middleware only when trusted proxy hops are configured (#1142)
+    configure_proxy_fix(app)
 
-    initialize_database(config.DATABASE_PATH)
+    # Derived from the final SESSION_TIMEOUT_SECONDS, so an override cannot be
+    # stranded behind a lifetime computed earlier in this function (#949).
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(
+        seconds=app.config["SESSION_TIMEOUT_SECONDS"]
+    )
+
+    initialize_database(app.config.get("DATABASE_PATH", config.DATABASE_PATH))
+
+    # Initialize performance monitoring & latency breakdown service (#task-performance-monitoring)
+    try:
+        from utils.performance_monitor import init_performance_table, init_performance_monitoring
+        init_performance_table()
+        init_performance_monitoring(app)
+    except Exception as e:
+        logger.error(f"Error initializing performance monitoring: {e}")
 
     # Initialize CSRF protection extension (#300)
     csrf.init_app(app)
 
     # Attach app-level hooks and error handlers
     @app.before_request
+    def validate_host_header():
+        allowed, reason = validate_request_host(request)
+        if not allowed:
+            logger.warning("Rejected request due to host validation: %s", reason)
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({
+                    "status": "error",
+                    "error": "invalid_host",
+                    "message": "Invalid or disallowed Host header.",
+                }), 400
+            return make_response("Invalid or disallowed Host header.", 400)
+        return None
+
+    @app.before_request
     def require_login():
         endpoint_name = (request.endpoint or "").split(".")[-1]
+        # PWA files are public and must never redirect, whatever state the session is in (#931).
+        if endpoint_name in PWA_ENDPOINTS:
+            return None
         now = time.time()
         timeout_seconds = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
 
@@ -204,10 +265,20 @@ def create_app(config_override=None) -> Flask:
             "login",
             "register",
             "verify_email",
+            "verify_email_change_token",
+            "cancel_email_change_by_token",
             "resend_verification",
             "forgot_password",
             "reset_password",
+            "dev_email_preview_view",
             "privacy_policy",
+            "terms_of_service",
+            "security_txt",
+            "security_policy",
+            "accept_updated_terms",
+            "contributors_page",
+            "robots_txt",
+            "sitemap_xml",
             "healthz",
             "health",
             "api_health",
@@ -224,6 +295,7 @@ def create_app(config_override=None) -> Flask:
             "api_walkthrough",
             "api_walkthrough_dismiss",
             "api_walkthrough_reset",
+            "api_grade_converter",
             "admin_moderation_queue_endpoint",
             "admin_moderate_experience_action_endpoint",
             "admin_experience_moderation_logs_endpoint",
@@ -239,6 +311,8 @@ def create_app(config_override=None) -> Flask:
             "api_aptitude_weak_topics",
             "verify_two_factor",
             "view_shared_report",
+            "view_public_portfolio",
+            "report_public_portfolio",
             "resume_templates_gallery",
             "resume_templates_gallery_by_uuid",
             "api_resume_preview",
@@ -250,12 +324,47 @@ def create_app(config_override=None) -> Flask:
             "api_session_resume_compare_reset",
             "api_get_role_templates",
             "api_get_role_template_by_id",
+            "api_get_retry_records",
+            "api_create_retry_record",
+            "api_get_retry_record_item",
+            "api_replay_retry_record",
+            "api_cancel_retry_record",
+            "api_warmup_legacy",
+            "api_warmup_v1",
+            "api_coldstart_diagnostics_legacy",
+            "api_coldstart_diagnostics_v1",
+            "api_csp_report",
         }
 
         user_id = flask_session.get("user_id")
 
         # Validate the server-side registry before allowing a signed cookie to access the account.
         if user_id and endpoint_name not in ("logout", "api_session_logout"):
+            # Check if user account is deactivated (#853)
+            user_record = get_user_by_id(user_id)
+            if user_record and user_record.get("is_active") is not None and not bool(user_record.get("is_active", 1)):
+                logger.info("Rejected request for deactivated user_id=%s", user_id)
+                flask_session.clear()
+                is_json_request = (
+                    request.path.startswith("/api/")
+                    or request.is_json
+                    or "application/json" in request.headers.get("Accept", "")
+                    or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+                )
+                if is_json_request:
+                    resp = jsonify({
+                        "status": "error",
+                        "error": "account_deactivated",
+                        "message": "Your account has been deactivated. Please contact an administrator."
+                    })
+                    resp.status_code = 403
+                    resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
+                    return resp
+                flash("Your account has been deactivated. Please contact an administrator for assistance.", "error")
+                resp = make_response(redirect(url_for("login")))
+                resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
+                return resp
+
             auth_session_id = flask_session.get("auth_session_id")
             auth_session_token = flask_session.get("auth_session_token")
             if auth_session_id and auth_session_token:
@@ -378,6 +487,72 @@ def create_app(config_override=None) -> Flask:
             login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
             return redirect(login_url)
 
+    @app.before_request
+    def enforce_alumni_read_only():
+        """Block mutating requests from graduated alumni accounts marked read-only (#1139)."""
+        if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+            return None
+        endpoint_name = (request.endpoint or "").split(".")[-1]
+        if endpoint_name in ("logout", "api_session_logout", "api_session_keep_alive", "login"):
+            return None
+        if endpoint_name.startswith(("admin_", "api_admin_")):
+            return None
+
+        active_user_id = flask_session.get("user_id")
+        if not active_user_id:
+            return None
+
+        from utils.season_rollover_service import is_user_read_only
+
+        if is_user_read_only(active_user_id, db_path=current_app.config.get("DATABASE_PATH")):
+            msg = "This alumni account is read-only following batch rollover. Historical records remain viewable and exportable."
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({"status": "error", "error": "alumni_read_only", "message": msg}), 403
+            flash(msg, "warning")
+            return make_response(msg, 403)
+        return None
+
+    @app.before_request
+    def enforce_alumni_read_only():
+        """Blocks mutating actions for graduated alumni accounts marked read-only (#1139)."""
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        endpoint_name = (request.endpoint or "").split(".")[-1]
+        if endpoint_name in ("logout", "api_session_logout", "api_session_keep_alive", "login"):
+            return None
+        if endpoint_name.startswith(("admin_", "api_admin_")):
+            return None
+        uid = flask_session.get("user_id")
+        if not uid or uid in ("default_student", "demo_visitor"):
+            return None
+        from utils.season_rollover_service import is_user_read_only
+
+        db_path = current_app.config.get("DATABASE_PATH")
+        if not is_user_read_only(uid, db_path=db_path):
+            return None
+
+        msg = "Graduated alumni accounts are read-only. You can still view and export historical records."
+        is_json_request = (
+            request.path.startswith("/api/")
+            or request.is_json
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        )
+        if is_json_request:
+            return jsonify({
+                "status": "error",
+                "error": "alumni_read_only",
+                "message": msg,
+            }), 403
+        flash(msg, "warning")
+        return redirect(request.referrer or "/")
+
 
     @app.context_processor
     def inject_i18n():
@@ -440,6 +615,156 @@ def create_app(config_override=None) -> Flask:
             ),
         }
 
+    @app.context_processor
+    def inject_feature_flags():
+        """
+        Injects feature flag evaluation helpers into all Jinja templates (#854).
+        Enables `is_enabled(flag_key, user)` in templates.
+        """
+        from utils.feature_flags import is_feature_enabled
+        def _check_flag(flag: str, user=None, default=None):
+            # If user is not provided, automatically fallback to current session user
+            if user is None:
+                user = flask_session.get("user_id")
+            return is_feature_enabled(flag, user=user, default=default)
+
+        return {
+            "is_enabled": _check_flag,
+            "is_feature_enabled": _check_flag,
+        }
+
+    @app.context_processor
+    def inject_announcements():
+        """
+        Injects active announcements into all Jinja templates (#924).
+        """
+        try:
+            from utils.announcement_service import get_active_announcements_for_request
+            announcements = get_active_announcements_for_request()
+        except Exception:
+            announcements = []
+        return {
+            "active_announcements": announcements,
+        }
+
+    @app.context_processor
+    def inject_branding():
+        """
+        Injects white-label college branding configuration into all Jinja templates (#991).
+        """
+        from utils.branding_service import get_branding_config
+
+        return {
+            "branding": get_branding_config(),
+        }
+
+    @app.context_processor
+    def inject_seo_context():
+        """
+        Injects request-aware SEO, Open Graph, Twitter Card, and robots metadata (#1240).
+        """
+        from utils.branding_service import get_branding_config
+        from utils.seo_service import build_seo_metadata, normalize_base_url
+
+        branding_cfg = get_branding_config()
+        product_name = (
+            branding_cfg.get("product_name")
+            if isinstance(branding_cfg, dict)
+            else None
+        )
+        req_path = request.path if request else "/"
+        base_url = (
+            normalize_base_url(request.host_url)
+            if request and request.host_url
+            else normalize_base_url(
+                current_app.config.get("APP_BASE_URL")
+                or current_app.config.get("BASE_URL")
+            )
+        )
+        seo_defaults = build_seo_metadata(
+            path=req_path,
+            base_url=base_url,
+            product_name=product_name,
+        )
+        return {
+            "seo": seo_defaults,
+            "seo_base_url": base_url,
+        }
+
+    @app.context_processor
+    def inject_whats_new():
+        """
+        Injects newest-first 'What's new' changelog entries and unseen badge state (#1150).
+        """
+        try:
+            from utils.changelog_service import get_whats_new_state
+
+            state = get_whats_new_state(
+                user_id=flask_session.get("user_id"),
+                session=flask_session,
+            )
+        except Exception:
+            state = {
+                "entries": [],
+                "latest_entry_id": None,
+                "last_seen_entry_id": None,
+                "unseen_count": 0,
+                "has_unseen": False,
+            }
+        return {"whats_new": state}
+
+    @app.url_defaults
+    def add_static_version(endpoint, values):
+        """Append deterministic content hash query string (?v=...) to static asset URLs (#857)."""
+        if (endpoint == "static" or endpoint.endswith(".static")) and "filename" in values:
+            if "v" not in values:
+                version = get_static_file_version(values["filename"], app.static_folder)
+                if version:
+                    values["v"] = version
+
+
+    @app.context_processor
+    def inject_feature_flags():
+        """Injects resolved feature flags and helper into all Jinja templates."""
+        flags = current_app.config.get("FEATURE_FLAGS") or get_feature_flags()
+        return {
+            "feature_flags": flags,
+            "is_feature_enabled": lambda name: bool(flags.get(name, False)),
+        }
+
+
+    @app.before_request
+    def enforce_feature_flags():
+        """Block entry points belonging to disabled feature flags."""
+        flag_name = get_flag_for_path(request.path)
+        if not flag_name:
+            return None
+
+        flags = current_app.config.get("FEATURE_FLAGS")
+        if flags is None:
+            flags = get_feature_flags()
+
+        if flags.get(flag_name, False):
+            return None
+
+        is_json_request = (
+            request.path.startswith("/api/")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            or request.is_json
+            or "application/json" in (request.headers.get("Accept") or "")
+        )
+        message = f"Feature '{flag_name}' is disabled in this deployment."
+        if is_json_request:
+            resp = jsonify({
+                "success": False,
+                "error": "feature_disabled",
+                "feature": flag_name,
+                "message": message,
+            })
+            resp.status_code = 403
+            return resp
+        return make_response(message, 403)
+
 
     @app.before_request
     def assign_request_id():
@@ -452,13 +777,32 @@ def create_app(config_override=None) -> Flask:
         set_current_request_id(req_id)
 
 
+    @app.before_request
+    def check_request_size_limits():
+        """
+        Enforces size limits on JSON request bodies, text parameters, and uploaded files (#784).
+        Returns field-specific error details, max allowed size, and logs with request ID.
+        """
+        # Validate size on API endpoints or endpoints receiving JSON/payload
+        if request.path.startswith("/api/") or request.is_json:
+            from utils.request_size_diagnostics import validate_request_size, build_size_error_response
+            error_info = validate_request_size(request)
+            if error_info:
+                resp, code = build_size_error_response(error_info, request, status_code=413)
+                return resp, code
+
+
     @app.after_request
     def inject_correlation_headers(response):
         """Echo the X-Request-ID correlation header in every response for client observability."""
         from flask import g
+        from utils.seo_service import NOINDEX_ROBOTS_CONTENT, is_private_path
+
         req_id = getattr(g, "request_id", None)
         if req_id:
             response.headers["X-Request-ID"] = req_id
+        if request and is_private_path(request.path) and "X-Robots-Tag" not in response.headers:
+            response.headers["X-Robots-Tag"] = NOINDEX_ROBOTS_CONTENT
         return response
 
 
@@ -489,11 +833,35 @@ def create_app(config_override=None) -> Flask:
 
 
     @app.errorhandler(413)
+    @app.errorhandler(RequestEntityTooLarge)
     def request_entity_too_large(error):
-        max_mb = getattr(config, "MAX_UPLOAD_SIZE_MB", 5)
-        msg = f"The uploaded file exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file."
-        if request.path.startswith("/api/") or request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            return jsonify({"success": False, "error": msg}), 413
+        """
+        Handles HTTP 413 Payload Too Large / RequestEntityTooLarge errors (#153, #784).
+        Extracts field-specific details (file field, JSON body, etc.), includes the
+        maximum allowed size, and logs the failure with the correlation Request ID.
+        """
+        from utils.request_size_diagnostics import (
+            diagnose_413_exception,
+            build_size_error_response,
+            log_size_failure,
+        )
+
+        error_info = diagnose_413_exception(error, request)
+        req_id = log_size_failure(error_info, request)
+
+        is_api = (
+            request.path.startswith("/api/")
+            or request.is_json
+            or request.args.get("async") == "true"
+            or request.headers.get("Accept") == "application/json"
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        )
+
+        if is_api:
+            resp, code = build_size_error_response(error_info, request, status_code=413)
+            return resp, code
+
+        msg = error_info["message"]
         flash(msg, "error")
         return redirect(url_for("index"))
 
@@ -692,6 +1060,8 @@ def create_app(config_override=None) -> Flask:
                 frame_sources.extend(["https://newassets.hcaptcha.com", "https://*.hcaptcha.com"])
                 connect_sources.extend(["https://api.hcaptcha.com", "https://newassets.hcaptcha.com"])
                 style_sources.append("https://newassets.hcaptcha.com")
+        else:
+            provider = ""
 
         csp_directives = [
             "default-src 'self'",
@@ -704,19 +1074,60 @@ def create_app(config_override=None) -> Flask:
             "frame-ancestors 'self'",
         ]
         response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
+        report_only_enabled = current_app.config.get(
+            "CSP_REPORT_ONLY_ENABLED",
+            getattr(config, "CSP_REPORT_ONLY_ENABLED", True),
+        )
+        if report_only_enabled:
+            from utils.csp_report_service import build_csp_report_only_header
+            response.headers["Content-Security-Policy-Report-Only"] = build_csp_report_only_header(
+                report_uri="/api/csp-report",
+                captcha_provider=provider,
+                captcha_enabled=is_captcha_enabled(),
+            )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
 
-        # For authenticated sessions viewing HTML pages, prevent browser history/disk caching
-        if flask_session.get("user_id") and "text/html" in response.headers.get("Content-Type", ""):
-            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-            response.headers["Pragma"] = "no-cache"
-            response.headers["Expires"] = "0"
+        # Apply caching directives and personal data protection (#857)
+        is_authenticated = bool(flask_session.get("user_id"))
+        max_age_ver = current_app.config.get(
+            "STATIC_CACHE_MAX_AGE_VERSIONED",
+            getattr(config, "STATIC_CACHE_MAX_AGE_VERSIONED", 31536000),
+        )
+        max_age_def = current_app.config.get(
+            "STATIC_CACHE_MAX_AGE_DEFAULT",
+            getattr(config, "STATIC_CACHE_MAX_AGE_DEFAULT", 86400),
+        )
+        response = apply_cache_headers(
+            response,
+            request,
+            is_authenticated=is_authenticated,
+            max_age_versioned=max_age_ver,
+            max_age_default=max_age_def,
+        )
+
+        # Apply gzip response compression (#857)
+        comp_enabled = current_app.config.get(
+            "RESPONSE_COMPRESSION_ENABLED",
+            getattr(config, "RESPONSE_COMPRESSION_ENABLED", True),
+        )
+        comp_min_size = current_app.config.get(
+            "RESPONSE_COMPRESSION_MIN_SIZE",
+            getattr(config, "RESPONSE_COMPRESSION_MIN_SIZE", 500),
+        )
+        response = compress_response(
+            response,
+            request,
+            min_size=comp_min_size,
+            enabled=comp_enabled,
+        )
 
         return response
 
+
+    import click
 
     @app.cli.command("send-deadline-reminders")
     def send_deadline_reminders_cli():
@@ -724,13 +1135,82 @@ def create_app(config_override=None) -> Flask:
         CLI scheduled command to find items due in the next 2 days and dispatch reminder emails (#298).
         Designed for crontab, systemd timers, or APScheduler invocations.
         """
-        import click
         logger.info("Executing scheduled CLI job: send-deadline-reminders...")
         result = send_upcoming_deadline_reminders()
         click.echo(
             f"Deadline reminders complete: sent={result['sent_count']}, "
             f"skipped={result['skipped_count']}, failed={result['failed_count']}"
         )
+
+    @app.cli.command("process-inactive-accounts")
+    @click.option(
+        "--days",
+        type=int,
+        default=None,
+        help="Retention period in days (overrides INACTIVE_ACCOUNT_DAYS).",
+    )
+    @click.option(
+        "--dry-run",
+        is_flag=True,
+        default=False,
+        help="Simulate inactivity check without sending emails or deleting data.",
+    )
+    def process_inactive_accounts_cli(days, dry_run):
+        """
+        Scheduled CLI command to identify inactive accounts, send 30d/7d warnings,
+        and delete expired accounts and associated personal data (#888).
+        """
+        logger.info("Executing scheduled CLI job: process-inactive-accounts...")
+        from utils.account_retention_service import process_inactive_accounts
+
+        result = process_inactive_accounts(retention_days=days, dry_run=dry_run)
+        click.echo(
+            f"Inactive account processing complete: status={result.get('status')}, "
+            f"evaluated={result.get('evaluated_users', 0)}, "
+            f"warnings_30d={result.get('warnings_30d_sent', 0)}, "
+            f"warnings_7d={result.get('warnings_7d_sent', 0)}, "
+            f"deleted={result.get('deleted_count', 0)}"
+        )
+
+    @app.cli.command("validate-company-data")
+    @click.argument("paths", nargs=-1, type=click.Path())
+    @click.option("--live", "--check-live-links", "check_live_links", is_flag=True, default=False, help="Verify external URLs via live HTTP requests.")
+    @click.option("--strict", is_flag=True, default=False, help="Treat warnings as errors.")
+    @click.option("--json", "json_output", is_flag=True, default=False, help="Output validation findings as JSON.")
+    @click.option("--quiet", is_flag=True, default=False, help="Suppress output on successful validation.")
+    def validate_company_data_cli(paths, check_live_links, strict, json_output, quiet):
+        """
+        Validate contributor company JSON files for schema, required fields, duplicates, and broken links (#785).
+        """
+        from utils.company_data_validator import validate_paths, format_terminal_report
+        import json as json_module
+
+        results = validate_paths(
+            paths=list(paths) if paths else None,
+            check_live_links=check_live_links,
+            strict=strict,
+        )
+
+        if json_output:
+            payload = {
+                "all_valid": all(r.is_valid for r in results),
+                "total_files": len(results),
+                "total_companies": sum(r.company_count for r in results),
+                "total_errors": sum(len(r.errors) for r in results),
+                "total_warnings": sum(len(r.warnings) for r in results),
+                "files": [r.to_dict() for r in results],
+            }
+            click.echo(json_module.dumps(payload, indent=2))
+        else:
+            report_text = format_terminal_report(results, quiet=quiet)
+            click.echo(report_text)
+
+        is_success = all(r.is_valid for r in results)
+        if strict and any(len(r.warnings) > 0 for r in results):
+            is_success = False
+
+        if not is_success:
+            raise SystemExit(1)
 
     # Register all feature Blueprints
     app.register_blueprint(auth_bp)
@@ -742,6 +1222,10 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(reports_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(email_preview_bp)
+    app.register_blueprint(portfolio_bp)
+    app.register_blueprint(pwa_bp)
+    app.register_blueprint(situational_judgement_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):

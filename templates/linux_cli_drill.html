@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Linux CLI & Production Debugging Scenario Trainer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/linux-cli-drill" class="btn btn-primary btn-sm">Linux CLI Incident Drill</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Linux CLI & Production Debugging Scenario Trainer</h1>
+                <p class="text-muted mb-0">
+                    Troubleshoot live server incidents (<code>ss</code>, <code>grep</code>, <code>df</code>,
+                    <code>ps</code>, <code>chmod</code>, <code>awk</code>) with <strong>flag-by-flag breakdowns</strong>
+                    and <strong>safe-practice explanations</strong>.
+                </p>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <label for="linuxScenarioSelect" class="form-label mb-0 small fw-semibold text-nowrap">Incident:</label>
+                <select id="linuxScenarioSelect" class="form-select form-select-sm" style="min-width: 290px;">
+                    {% for sc in scenarios %}
+                    <option value="{{ sc.id }}" {% if sc.id==active_scenario.id %}selected{% endif %}>
+                        [{{ sc.difficulty }}] {{ sc.title }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div id="linuxErrorAlertBanner" class="alert alert-danger d-none" role="alert" aria-live="polite"></div>
+
+        <!-- Incident Context & Host Telemetry -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <strong id="linuxScenarioTitle">{{ active_scenario.title }}</strong>
+                    <span id="linuxScenarioCategory" class="badge bg-light text-dark border ms-1">{{
+                        active_scenario.category }}</span>
+                </div>
+                <span id="linuxScenarioDifficulty" class="badge bg-secondary">{{ active_scenario.difficulty }}</span>
+            </div>
+            <div class="card-body">
+                <p id="linuxIncidentContext" class="mb-3">{{ active_scenario.incident_context }}</p>
+
+                <div class="p-3 rounded bg-dark text-light font-monospace small">
+                    <div class="text-info fw-bold mb-1">Host Diagnostic Output Preview:</div>
+                    <pre class="mb-0 text-light"
+                        id="linuxTerminalPreviewPre">{{ active_scenario.simulated_terminal_output }}</pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Shell Prompt -->
+        <section class="card border-primary shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0">Production Shell Console</h2>
+                <button type="button" id="btnToggleLinuxHint" class="btn btn-outline-secondary btn-sm">
+                    Show / Hide Hint
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="linuxHintBanner" class="alert alert-info small d-none mb-3">
+                    <strong>CLI Hint:</strong> <span id="linuxHintText">{{ active_scenario.hint }}</span>
+                </div>
+
+                <form id="linuxCliCommandForm" class="vstack gap-3">
+                    <div>
+                        <label for="linuxCommandInput" class="form-label small fw-semibold">
+                            Enter your Linux diagnostic / remediation command:
+                        </label>
+                        <div class="input-group">
+                            <span
+                                class="input-group-text bg-dark text-success font-monospace fw-bold">ubuntu@prod:~$</span>
+                            <input type="text" id="linuxCommandInput"
+                                class="form-control bg-dark text-light font-monospace"
+                                placeholder="ss -tulpn | grep :8000" autocomplete="off" spellcheck="false" required>
+                            <button type="submit" id="btnRunLinuxCommand" class="btn btn-primary">
+                                Run Command
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Evaluation Result, Flag-by-Flag Breakdown & Safe-Practice Explanation -->
+        <section id="linuxEvalResultSection" class="d-none vstack gap-3" aria-live="polite">
+            <div id="linuxSafetyWarningsBox" class="vstack gap-2"></div>
+
+            <div id="linuxVerdictCard" class="card shadow-sm">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <strong id="linuxVerdictHeader">Command Evaluation</strong>
+                    <code id="linuxCanonicalCmdBadge" class="small"></code>
+                </div>
+                <div class="card-body vstack gap-3">
+                    <p id="linuxFeedbackMessage" class="fw-semibold mb-0"></p>
+
+                    <div>
+                        <h3 class="h6 fw-bold mb-2">Flag-by-Flag Breakdown</h3>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 180px;">Flag / Token</th>
+                                        <th>Function & Operational Meaning</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="linuxFlagBreakdownBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded bg-body-tertiary border small">
+                        <strong class="text-success d-block mb-1">Production Safe-Practice Explanation:</strong>
+                        <span id="linuxSafePracticeText"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/linux_cli_drill.js') }}"></script>
+</body>
+
+</html>

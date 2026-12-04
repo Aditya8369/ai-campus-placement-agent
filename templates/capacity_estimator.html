@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>System Design Capacity & Back-of-the-Envelope Estimator</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg border-bottom mb-4">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+        <a href="/capacity-estimator" class="btn btn-primary btn-sm">Capacity Estimator</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container pb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        <h1 class="h3 mb-1">System Design Capacity & Back-of-the-Envelope Estimator</h1>
+        <p class="text-muted mb-0">
+          Compute <strong>Average & Peak QPS</strong>, <strong>5-Year Storage Footprint</strong>, <strong>Read/Write Bandwidth</strong>, and <strong>80/20 Cache RAM Sizing</strong> anchored by canonical latency constants.
+        </p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm cap-preset-btn" data-preset="url_shortener">
+          Preset: URL Shortener
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm cap-preset-btn" data-preset="social_feed">
+          Preset: Social Media Feed
+        </button>
+        <button type="button" id="btnExportCapacityMd" class="btn btn-outline-primary btn-sm">
+          Export Estimate (.md)
+        </button>
+      </div>
+    </div>
+
+    <div id="capAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+    <!-- Live Sizing KPI Cards -->
+    <div class="row g-3 mb-4" aria-live="polite">
+      <div class="col-6 col-md-3">
+        <div class="card border-primary shadow-sm h-100">
+          <div class="card-body">
+            <div class="small text-uppercase fw-bold text-primary">Peak Read / Write QPS</div>
+            <div id="kpiPeakQps" class="h5 fw-bold text-primary mb-0">
+              {{ "{:,.0f}".format(estimate.qps.peak_read_qps) }} / {{ "{:,.0f}".format(estimate.qps.peak_write_qps) }}
+            </div>
+            <small id="kpiAvgQpsSub" class="text-muted">
+              Avg: {{ "{:,.0f}".format(estimate.qps.avg_read_qps) }} R / {{ "{:,.0f}".format(estimate.qps.avg_write_qps) }} W req/s
+            </small>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card border-success shadow-sm h-100">
+          <div class="card-body">
+            <div class="small text-uppercase fw-bold text-success">5-Year Replicated Storage</div>
+            <div id="kpiFiveYrStorage" class="h5 fw-bold text-success mb-0">
+              {{ estimate.storage.five_year_replicated }}
+            </div>
+            <small id="kpiDailyStorageSub" class="text-muted">
+              Daily raw: {{ estimate.storage.daily_raw }}
+            </small>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card border-info shadow-sm h-100">
+          <div class="card-body">
+            <div class="small text-uppercase fw-bold text-info-emphasis">Peak Read / Write BW</div>
+            <div id="kpiPeakBandwidth" class="h5 fw-bold text-info-emphasis mb-0">
+              {{ estimate.bandwidth.peak_read_bandwidth }}
+            </div>
+            <small id="kpiWriteBwSub" class="text-muted">
+              Peak Write: {{ estimate.bandwidth.peak_write_bandwidth }}
+            </small>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card border-warning shadow-sm h-100">
+          <div class="card-body">
+            <div class="small text-uppercase fw-bold text-warning-emphasis">80/20 Cache RAM Sizing</div>
+            <div id="kpiCacheRam" class="h5 fw-bold text-warning-emphasis mb-0">
+              {{ estimate.cache.recommended_cache_ram }}
+            </div>
+            <small class="text-muted">Redis / Memcached hot set</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Left Column: Workload Parameters -->
+      <div class="col-lg-5">
+        <form id="capacityEstimatorForm" class="card shadow-sm">
+          <div class="card-header">
+            <h2 class="h5 mb-0">1. Workload & Storage Parameters</h2>
+          </div>
+          <div class="card-body vstack gap-3">
+            <div>
+              <label for="capSystemName" class="form-label small fw-semibold">System / Service Name</label>
+              <input type="text" class="form-control form-control-sm" id="capSystemName" name="system_name" value="Distributed URL Shortener & Analytics">
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="capDauMillions" class="form-label small fw-semibold">DAU (Millions)</label>
+                <input type="number" step="0.1" min="0.001" class="form-control form-control-sm" id="capDauMillions" name="dau_millions" value="10.0" required>
+              </div>
+              <div class="col-md-6">
+                <label for="capWritesPerUser" class="form-label small fw-semibold">Writes / User / Day</label>
+                <input type="number" step="0.1" min="0.01" class="form-control form-control-sm" id="capWritesPerUser" name="writes_per_user_per_day" value="1.0" required>
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="capReadWriteRatio" class="form-label small fw-semibold">Read : Write Ratio</label>
+                <input type="number" step="1" min="0.1" class="form-control form-control-sm" id="capReadWriteRatio" name="read_to_write_ratio" value="100" required>
+              </div>
+              <div class="col-md-6">
+                <label for="capPeakMultiplier" class="form-label small fw-semibold">Peak QPS Multiplier</label>
+                <input type="number" step="0.5" min="1" max="20" class="form-control form-control-sm" id="capPeakMultiplier" name="peak_multiplier" value="3.0" required>
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="capMetadataKb" class="form-label small fw-semibold">Metadata Size (KB)</label>
+                <input type="number" step="0.1" min="0.05" class="form-control form-control-sm" id="capMetadataKb" name="metadata_payload_kb" value="1.0" required>
+              </div>
+              <div class="col-md-6">
+                <label for="capMediaMb" class="form-label small fw-semibold">Media per Write (MB)</label>
+                <input type="number" step="0.1" min="0" class="form-control form-control-sm" id="capMediaMb" name="media_attachment_mb" value="0.0">
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="capReplication" class="form-label small fw-semibold">Replication Factor</label>
+                <input type="number" min="1" max="10" class="form-control form-control-sm" id="capReplication" name="replication_factor" value="3">
+              </div>
+              <div class="col-md-6">
+                <label for="capCacheHotPct" class="form-label small fw-semibold">Cache Hot Set (%)</label>
+                <input type="number" min="1" max="100" class="form-control form-control-sm" id="capCacheHotPct" name="cache_hot_percent" value="20">
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end">
+              <button type="submit" id="btnRecalculateCapacity" class="btn btn-primary btn-sm">
+                Calculate Capacity Numbers
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right Column: Reference Latency Constants Table -->
+      <div class="col-lg-7">
+        <section class="card shadow-sm h-100">
+          <div class="card-header">
+            <h2 class="h5 mb-0">2. Canonical Reference Latency Constants (Numbers Every Engineer Should Know)</h2>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Storage / Network Tier</th>
+                  <th>Typical Latency</th>
+                  <th>Scale</th>
+                  <th>System Design Justification</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in latency_constants %}
+                <tr>
+                  <td class="small fw-bold">{{ row.tier }}</td>
+                  <td class="font-monospace small text-primary fw-semibold text-nowrap">{{ row.latency }}</td>
+                  <td class="small text-muted text-nowrap">{{ row.relative_scale }}</td>
+                  <td class="small">{{ row.interview_note }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/capacity_estimator.js') }}"></script>
+</body>
+</html>
