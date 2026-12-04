@@ -1,4 +1,3 @@
-import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Tuple
 
@@ -56,10 +55,12 @@ def generate_multi_channel_drive_notices(payload: Dict[str, Any]) -> Dict[str, A
 
     ctc_or_stipend = str(payload.get("ctc_or_stipend") or "As per company standards").strip()
     job_location = str(payload.get("job_location") or "Pune / Bengaluru / Hybrid").strip()
-    drive_mode = str(payload.get("drive_mode") or "On-Campus + Online Assessment").strip()
+    drive_mode = str(payload.get("drive_mode") or "Online OA + On-Campus Interviews").strip()
     registration_deadline = str(payload.get("registration_deadline") or "").strip()
     if not registration_deadline:
-        raise DriveNoticeError("Registration deadline is required (e.g., 'December 10, 2026, 5:00 PM IST').")
+        raise DriveNoticeError(
+            "Registration deadline is required (e.g., 'December 12, 2026, 5:00 PM IST')."
+        )
 
     registration_link = str(
         payload.get("registration_link") or "https://campus-placement.example.edu/apply"
