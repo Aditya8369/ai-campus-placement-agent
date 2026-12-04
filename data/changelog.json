@@ -1,0 +1,47 @@
+{
+  "$schema": "data/schemas/changelog.schema.json",
+  "version": "1.0",
+  "description": "Dated in-app release notes shown in the 'What's new' dialog (#1150).",
+  "entries": [
+    {
+      "id": "2026-12-01-readiness-weekly-digest",
+      "date": "2026-12-01",
+      "title": "Placement Readiness Weekly Digest & Streak Tracker",
+      "category": "New Feature",
+      "summary": "Review weekly preparation momentum, daily streaks, and focused next actions across mock interviews, coding, and applications.",
+      "link": "/streak"
+    },
+    {
+      "id": "2026-11-29-github-repo-recommender",
+      "date": "2026-11-29",
+      "title": "GitHub Profile & Repository Evidence Recommender",
+      "category": "New Feature",
+      "summary": "Audit your public GitHub repositories against target role requirements and highlight strongest engineering evidence on your resume.",
+      "link": "/github-analyzer"
+    },
+    {
+      "id": "2026-11-26-offer-decision-matrix",
+      "date": "2026-11-26",
+      "title": "Multi-Offer Decision Matrix & Breakdown",
+      "category": "Improvement",
+      "summary": "Compare compensation, role growth, location, and personal weights side by side across competing placement offers.",
+      "link": "/offer-comparison"
+    },
+    {
+      "id": "2026-11-24-core-cs-flashcards",
+      "date": "2026-11-24",
+      "title": "Core CS Rapid-Fire Flashcard Deck",
+      "category": "New Feature",
+      "summary": "Revise Operating Systems, DBMS, Computer Networks, and OOP fundamentals quickly before technical rounds.",
+      "link": "/interview/flashcards"
+    },
+    {
+      "id": "2026-11-20-resume-timeline-check",
+      "date": "2026-11-20",
+      "title": "Resume Timeline & Date Consistency Suggestions",
+      "category": "Improvement",
+      "summary": "Automatically spot date overlaps, unexplained gaps longer than 6 months, inverted dates, and far-future end dates on your resume.",
+      "link": "/"
+    }
+  ]
+}

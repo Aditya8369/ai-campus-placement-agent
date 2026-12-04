@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Campus Placement Document & Verification Vault Checklist</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/document-vault" class="btn btn-primary btn-sm">Document Vault</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Campus Placement Document & Verification Vault Checklist</h1>
+                <p class="text-muted mb-0">
+                    Track physical and scanned documents across Indian campus placement drives and corporate onboarding
+                    (<strong>Pending</strong>, <strong>Ready</strong>, <strong>Verified</strong>).
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="btnPrintDocumentChecklist" class="btn btn-outline-secondary btn-sm">
+                    Print Checklist
+                </button>
+                <a href="/api/document-vault/export.md" id="btnExportDocumentChecklistMd"
+                    class="btn btn-outline-primary btn-sm">
+                    Export Markdown (.md)
+                </a>
+            </div>
+        </div>
+
+        <div id="vaultAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Verification Readiness KPI Strip -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card border-primary shadow-sm text-center p-2">
+                    <div class="small text-uppercase fw-bold text-primary">Readiness</div>
+                    <div id="statVaultReadinessPct" class="h4 fw-bold text-primary mb-0">{{ vault.summary.readiness_pct
+                        }}%</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-success shadow-sm text-center p-2">
+                    <div class="small text-uppercase fw-bold text-success">Verified</div>
+                    <div id="statVaultVerified" class="h4 fw-bold text-success mb-0">{{ vault.summary.verified }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-info shadow-sm text-center p-2">
+                    <div class="small text-uppercase fw-bold text-info-emphasis">Ready</div>
+                    <div id="statVaultReady" class="h4 fw-bold text-info-emphasis mb-0">{{ vault.summary.ready }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-warning shadow-sm text-center p-2">
+                    <div class="small text-uppercase fw-bold text-warning-emphasis">Pending</div>
+                    <div id="statVaultPending" class="h4 fw-bold text-warning-emphasis mb-0">{{ vault.summary.pending }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Custom Document Form -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h2 class="h5 mb-0">1. Add Company-Specific / Custom Document</h2>
+            </div>
+            <div class="card-body">
+                <form id="addCustomDocumentForm" class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label for="customDocTitle" class="form-label small fw-semibold">Document Name <span
+                                class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm" id="customDocTitle" name="title"
+                            placeholder="e.g., Company Medical Fitness Certificate" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="customDocCategory" class="form-label small fw-semibold">Category</label>
+                        <select id="customDocCategory" name="category" class="form-select form-select-sm">
+                            {% for code, lbl in vault.categories.items() %}
+                            <option value="{{ code }}">{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="customDocNote" class="form-label small fw-semibold">Verification Note</label>
+                        <input type="text" class="form-control form-control-sm" id="customDocNote"
+                            name="requirement_note" placeholder="e.g., Signed by registered physician">
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" id="btnAddCustomDocument" class="btn btn-primary btn-sm">
+                            + Add Document
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Filterable Document Vault Table -->
+        <section class="card shadow-sm">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <h2 class="h5 mb-0">2. Placement & Onboarding Document Checklist</h2>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <label for="filterVaultCategory" class="visually-hidden">Filter by category</label>
+                    <select id="filterVaultCategory" class="form-select form-select-sm">
+                        <option value="all" selected>All Categories</option>
+                        {% for code, lbl in vault.categories.items() %}
+                        <option value="{{ code }}">{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="filterVaultStatus" class="visually-hidden">Filter by status</label>
+                    <select id="filterVaultStatus" class="form-select form-select-sm">
+                        <option value="all" selected>All Statuses</option>
+                        {% for code, lbl in vault.statuses.items() %}
+                        <option value="{{ code }}">{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Document</th>
+                            <th>Category</th>
+                            <th style="width: 220px;">Verification Status</th>
+                            <th class="text-end" style="width: 90px;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="documentVaultTableBody">
+                        {% for doc in vault.items %}
+                        <tr data-item-id="{{ doc.id }}"
+                            class="{% if doc.status == 'verified' %}table-success{% elif doc.status == 'ready' %}table-info{% endif %}">
+                            <td>
+                                <div class="fw-semibold">{{ doc.title }}</div>
+                                {% if doc.requirement_note %}
+                                <small class="text-muted">{{ doc.requirement_note }}</small>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge bg-light text-dark border">{{ doc.category_label }}</span></td>
+                            <td>
+                                <select class="form-select form-select-sm vault-status-select"
+                                    aria-label="Status for {{ doc.title }}" data-id="{{ doc.id }}">
+                                    {% for s_code, s_lbl in vault.statuses.items() %}
+                                    <option value="{{ s_code }}" {% if doc.status==s_code %}selected{% endif %}>{{ s_lbl
+                                        }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-outline-danger btn-sm btn-delete-vault-doc"
+                                    data-id="{{ doc.id }}" aria-label="Remove {{ doc.title }}">
+                                    Remove
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/document_vault.js') }}"></script>
+</body>
+
+</html>

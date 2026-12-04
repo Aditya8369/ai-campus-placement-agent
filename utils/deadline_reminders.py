@@ -66,6 +66,15 @@ def ensure_deadline_reminders_table(conn: sqlite3.Connection) -> None:
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_reminders_student ON application_deadline_reminders(student_id, is_acknowledged)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_reminders_date ON application_deadline_reminders(deadline_date)")
+    cursor.execute("PRAGMA table_info(application_deadline_reminders)")
+    existing_cols = {row[1] for row in cursor.fetchall()}
+    for col_name, col_def in (
+        ("archived_at", "TEXT"),
+        ("archived_season", "TEXT"),
+        ("rollover_id", "TEXT"),
+    ):
+        if col_name not in existing_cols:
+            cursor.execute(f"ALTER TABLE application_deadline_reminders ADD COLUMN {col_name} {col_def}")
     conn.commit()
 
 
@@ -214,6 +223,12 @@ def scan_and_generate_student_reminders(
                 if rem:
                     generated_reminders.append(rem)
 
+        # 3. Scan private referral_contacts with next_follow_up_date (#1219)
+        from utils.referral_contacts_service import sync_contact_followup_reminders
+        generated_reminders.extend(
+            sync_contact_followup_reminders(conn, sid, today=today, lead_days=lead_days)
+        )
+
         conn.commit()
 
     return list_student_reminders(sid)
@@ -222,7 +237,8 @@ def scan_and_generate_student_reminders(
 def list_student_reminders(
     student_id: str,
     include_acknowledged: bool = False,
-    urgency_filter: Optional[str] = None
+    urgency_filter: Optional[str] = None,
+    include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
     """Lists saved reminder items for a candidate."""
     sid = (student_id or "").strip()
@@ -231,6 +247,9 @@ def list_student_reminders(
         cursor = conn.cursor()
         query = "SELECT * FROM application_deadline_reminders WHERE student_id = ?"
         params: List[Any] = [sid]
+
+        if not include_archived:
+            query += " AND archived_at IS NULL"
 
         if not include_acknowledged:
             query += " AND is_acknowledged = 0"
@@ -395,6 +414,7 @@ def send_upcoming_deadline_reminders(
     skipped_count = 0
     failed_count = 0
     sent_details: List[Dict[str, Any]] = []
+    due_reminders_for_push: List[Dict[str, Any]] = []
 
     with get_db_connection() as conn:
         ensure_deadline_reminders_table(conn)
@@ -435,6 +455,15 @@ def send_upcoming_deadline_reminders(
         # Target: items due in the next 2 days (0 <= days_remaining <= days_ahead)
         if not (0 <= days_remaining <= days_ahead):
             continue
+
+        due_reminders_for_push.append(
+            {
+                "id": rem_id,
+                "student_id": sid,
+                "urgency_level": rem["urgency_level"],
+                "days_remaining": days_remaining,
+            }
+        )
 
         # Check student notification preferences
         deadline_pref = get_student_deadline_preferences(sid)
@@ -501,9 +530,23 @@ def send_upcoming_deadline_reminders(
             failed_count += 1
             logger.error(f"Unexpected error sending deadline reminder {rem_id} to {recipient_email}: {ex}")
 
+    push_summary = {"sent_count": 0, "skipped_count": 0, "removed_count": 0, "failed_count": 0}
+    if due_reminders_for_push:
+        try:
+            from utils.web_push_service import dispatch_due_deadline_push_notifications
+
+            push_now = ref_now if isinstance(ref_now, datetime) else datetime.now(timezone.utc)
+            push_summary = dispatch_due_deadline_push_notifications(
+                due_reminders_for_push,
+                now_dt=push_now,
+            )
+        except Exception as push_err:
+            logger.warning(f"Error dispatching deadline web push notifications: {push_err}")
+
     logger.info(
         f"Completed deadline reminder job: scanned_students={len(candidate_ids)}, "
-        f"sent={sent_count}, skipped={skipped_count}, failed={failed_count}"
+        f"sent={sent_count}, skipped={skipped_count}, failed={failed_count}, "
+        f"push_sent={push_summary.get('sent_count', 0)}"
     )
 
     return {
@@ -512,6 +555,7 @@ def send_upcoming_deadline_reminders(
         "sent_count": sent_count,
         "skipped_count": skipped_count,
         "failed_count": failed_count,
-        "reminders_sent": sent_details
+        "reminders_sent": sent_details,
+        "push_summary": push_summary,
     }
 

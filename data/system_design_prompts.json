@@ -1,0 +1,302 @@
+{
+    "schema_version": "1.0",
+    "prompts": [
+        {
+            "id": "url_shortener",
+            "title": "Design a Scalable URL Shortener (TinyURL / Bitly)",
+            "design_type": "HLD",
+            "difficulty": "Easy-Medium",
+            "time_budget_minutes": 40,
+            "problem_statement": "Design a service that converts long URLs into compact 7-character short aliases and redirects users with ultra-low latency at massive read-heavy scale.",
+            "functional_requirements": [
+                "POST /api/v1/urls creates a unique short code (optional custom alias & expiration TTL).",
+                "GET /{short_code} redirects via HTTP 301 (permanent) or 302 (analytics-tracked) to the original URL.",
+                "Track click analytics asynchronously without slowing down redirect latency."
+            ],
+            "scale_constraints": [
+                "100M daily active users; 100:1 Read-to-Write ratio (~1,150 writes/sec, ~115,000 redirects/sec).",
+                "7-character Base62 alphabet ([a-zA-Z0-9]) yields 62^7 ≈ 3.5 trillion unique keys.",
+                "Target p99 redirect latency < 20ms."
+            ],
+            "rubric_items": [
+                {
+                    "id": "us_key_gen",
+                    "label": "Collision-Free Short Key Generation (Base62 / KGS / Counter)",
+                    "guidance": "Explain Base62 encoding, distributed range counters (ZooKeeper/Redis), or pre-generated Key Generation Service (KGS) vs. MD5/SHA-256 truncation collisions.",
+                    "keywords": [
+                        "base62",
+                        "counter",
+                        "kgs",
+                        "hash",
+                        "collision",
+                        "unique"
+                    ]
+                },
+                {
+                    "id": "us_redirect_semantics",
+                    "label": "HTTP 301 vs. 302 Redirect Trade-Off & API Contracts",
+                    "guidance": "Compare 301 Moved Permanently (browser caches redirect, lower server load) vs. 302 Found (hits server every time for accurate click analytics).",
+                    "keywords": [
+                        "301",
+                        "302",
+                        "redirect",
+                        "post",
+                        "get",
+                        "ttl"
+                    ]
+                },
+                {
+                    "id": "us_storage_partitioning",
+                    "label": "Database Schema & Horizontal Sharding Strategy",
+                    "guidance": "Define schema (`short_code PK, long_url, user_id, created_at, expires_at`) and shard by `short_code` hash across NoSQL/KV or sharded SQL.",
+                    "keywords": [
+                        "shard",
+                        "partition",
+                        "nosql",
+                        "dynamodb",
+                        "cassandra",
+                        "postgres",
+                        "index",
+                        "primary key"
+                    ]
+                },
+                {
+                    "id": "us_caching_analytics",
+                    "label": "Read-Through Cache (Redis) & Async Click Analytics",
+                    "guidance": "Cache hot URLs in Redis (LRU eviction) to absorb 100k+ QPS reads, and publish click events to Kafka/SQS for async aggregation.",
+                    "keywords": [
+                        "redis",
+                        "cache",
+                        "lru",
+                        "kafka",
+                        "queue",
+                        "async",
+                        "analytics"
+                    ]
+                }
+            ],
+            "reference_notes": "Use a pre-allocated token range from Redis/ZooKeeper encoded in Base62 (7 chars = 3.5T keys) to avoid DB write locks. Store mappings in a KV store sharded by `short_code`, front reads with a Redis LRU cache (80/20 rule), use HTTP 302 when analytics matter, and push click logs to Kafka."
+        },
+        {
+            "id": "rate_limiter",
+            "title": "Design a Distributed API Rate Limiter",
+            "design_type": "HLD",
+            "difficulty": "Medium",
+            "time_budget_minutes": 45,
+            "problem_statement": "Design a high-throughput middleware rate limiter protecting public API gateways from abusive traffic spikes and DDoS bursts across multiple stateless server nodes.",
+            "functional_requirements": [
+                "Throttle requests per user_id, API key, or client IP based on configurable rules (e.g., 100 req/min).",
+                "Return HTTP 429 (Too Many Requests) with standard `X-RateLimit-Remaining` and `Retry-After` headers.",
+                "Support distributed deployment across dozens of API gateway instances with < 2ms overhead."
+            ],
+            "scale_constraints": [
+                "500,000 requests/sec across global API gateway pods.",
+                "Atomic counter updates required to prevent race conditions under concurrent bursts.",
+                "Fail-open behavior if the rate-limiter store experiences a transient network blip."
+            ],
+            "rubric_items": [
+                {
+                    "id": "rl_algorithms",
+                    "label": "Rate-Limiting Algorithm Selection & Boundary Trade-Offs",
+                    "guidance": "Compare Token Bucket / Leaky Bucket vs. Fixed Window (2x boundary spike flaw) vs. Sliding Window Log / Sliding Window Counter.",
+                    "keywords": [
+                        "token bucket",
+                        "leaky bucket",
+                        "sliding window",
+                        "fixed window",
+                        "burst"
+                    ]
+                },
+                {
+                    "id": "rl_atomic_redis",
+                    "label": "Distributed State & Atomic Lua / INCR Operations in Redis",
+                    "guidance": "Explain why in-memory per-node counters fail behind a load balancer and how Redis Lua scripts or atomic `INCR` + `EXPIRE` eliminate race conditions.",
+                    "keywords": [
+                        "redis",
+                        "lua",
+                        "atomic",
+                        "incr",
+                        "race condition",
+                        "ttl",
+                        "expire"
+                    ]
+                },
+                {
+                    "id": "rl_http_headers",
+                    "label": "HTTP 429 Response Semantics & Client Backoff Headers",
+                    "guidance": "Specify `429 Too Many Requests`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` headers.",
+                    "keywords": [
+                        "429",
+                        "retry-after",
+                        "header",
+                        "gateway",
+                        "middleware"
+                    ]
+                },
+                {
+                    "id": "rl_fault_tolerance",
+                    "label": "Failure Mode (Fail-Open vs. Fail-Closed) & Rule Caching",
+                    "guidance": "Discuss failing open so Redis downtime does not block legitimate traffic, and caching rate-limit rules locally on gateway nodes.",
+                    "keywords": [
+                        "fail-open",
+                        "fail open",
+                        "fallback",
+                        "availability",
+                        "replica",
+                        "cluster"
+                    ]
+                }
+            ],
+            "reference_notes": "Place the rate limiter at the API Gateway layer. Use Token Bucket or Sliding Window Counter backed by a sharded Redis cluster executing atomic Lua scripts so read-check-increment is race-free in 1 RTT. Return HTTP 429 with `Retry-After`, and configure fail-open bypass if Redis is unreachable."
+        },
+        {
+            "id": "parking_lot_lld",
+            "title": "Design a Multi-Level Parking Lot System (Object-Oriented LLD)",
+            "design_type": "LLD",
+            "difficulty": "Easy-Medium",
+            "time_budget_minutes": 40,
+            "problem_statement": "Design clean, extensible object-oriented classes, interfaces, and concurrency controls for a multi-floor parking garage supporting motorcycles, compact cars, and EV/large vehicles.",
+            "functional_requirements": [
+                "Support multiple floors, spot types (Bike, Compact, Large, EV), and multiple entry/exit gates.",
+                "Assign the nearest available compatible spot upon entry and issue a ParkingTicket.",
+                "Calculate fees on exit using pluggable pricing strategies (hourly, weekend flat-rate, EV charging)."
+            ],
+            "scale_constraints": [
+                "Concurrent vehicles entering through 4+ gates simultaneously must never be assigned the same spot.",
+                "Extensible to new vehicle types and pricing rules without modifying core ParkingLot logic (Open/Closed Principle)."
+            ],
+            "rubric_items": [
+                {
+                    "id": "pl_entities",
+                    "label": "Core Domain Entities & Class Relationships",
+                    "guidance": "Define `ParkingLot`, `ParkingFloor`, `ParkingSpot`, `Vehicle` hierarchy, `Gate`, `ParkingTicket`, and `Payment`.",
+                    "keywords": [
+                        "class",
+                        "parkinglot",
+                        "parkingspot",
+                        "ticket",
+                        "floor",
+                        "vehicle",
+                        "gate"
+                    ]
+                },
+                {
+                    "id": "pl_patterns",
+                    "label": "Design Patterns (Strategy for Pricing/Allocation, Singleton/Factory)",
+                    "guidance": "Use Strategy Pattern for `SpotAllocationStrategy` (nearest-to-elevator) and `PricingStrategy` (hourly vs. flat-rate).",
+                    "keywords": [
+                        "strategy",
+                        "factory",
+                        "singleton",
+                        "interface",
+                        "solid",
+                        "open/closed",
+                        "polymorphism"
+                    ]
+                },
+                {
+                    "id": "pl_concurrency",
+                    "label": "Thread-Safe Spot Reservation Across Multiple Entry Gates",
+                    "guidance": "Prevent double-booking at concurrent entry gates using per-floor/per-spot locks (`ReentrantLock` / mutex) or atomic compare-and-set.",
+                    "keywords": [
+                        "lock",
+                        "mutex",
+                        "synchronized",
+                        "thread",
+                        "concurrent",
+                        "atomic",
+                        "race"
+                    ]
+                },
+                {
+                    "id": "pl_extensibility",
+                    "label": "Edge Cases (Full Lot, Spot Compatibility, Lost Ticket)",
+                    "guidance": "Handle full-lot rejection gracefully, allow compact cars in large spots if configured, and validate ticket state on exit.",
+                    "keywords": [
+                        "full",
+                        "exception",
+                        "edge",
+                        "occupied",
+                        "available",
+                        "exit"
+                    ]
+                }
+            ],
+            "reference_notes": "Model `ParkingLot` composed of `ParkingFloor`s and `ParkingSpot`s. Decouple spot selection (`SpotAllocationStrategy` using a Min-Heap per floor/type) and fee calculation (`PricingStrategy`) via interfaces. Guard spot state transitions (`AVAILABLE -> OCCUPIED`) with fine-grained locks or atomic CAS."
+        },
+        {
+            "id": "notification_service",
+            "title": "Design a Scalable Multi-Channel Notification Service",
+            "design_type": "HLD",
+            "difficulty": "Medium-Hard",
+            "time_budget_minutes": 45,
+            "problem_statement": "Design a reliable notification platform delivering transactional alerts (OTP, placement drive shortlists) and bulk announcements across Push (FCM/APNs), Email, and SMS.",
+            "functional_requirements": [
+                "Expose unified `POST /api/v1/notifications` supporting priority levels (Critical OTP vs. Bulk Digest).",
+                "Respect per-user channel preferences, quiet hours, and per-user rate limits.",
+                "Guarantee at-least-once delivery with idempotency keys so retries never send duplicate alerts."
+            ],
+            "scale_constraints": [
+                "10M push notifications, 2M emails, and 1M SMS messages per day with bursty spikes when campus shortlists release.",
+                "Critical OTPs must deliver within 3 seconds; bulk notifications within 5 minutes."
+            ],
+            "rubric_items": [
+                {
+                    "id": "ns_decoupled_queues",
+                    "label": "Priority Topic Partitioning & Channel Worker Isolation",
+                    "guidance": "Separate high-priority OTP queues from bulk queues and isolate SMS, Email, and Push workers so a slow SMS gateway never blocks Push/Email.",
+                    "keywords": [
+                        "kafka",
+                        "rabbitmq",
+                        "sqs",
+                        "queue",
+                        "worker",
+                        "priority",
+                        "topic",
+                        "decouple"
+                    ]
+                },
+                {
+                    "id": "ns_idempotency",
+                    "label": "Idempotency Keys & Deduplication Store",
+                    "guidance": "Require a client-supplied `idempotency_key` (e.g., `event_id + user_id`) checked in Redis/DB before invoking third-party providers.",
+                    "keywords": [
+                        "idempotency",
+                        "dedup",
+                        "duplicate",
+                        "redis",
+                        "unique",
+                        "at-least-once"
+                    ]
+                },
+                {
+                    "id": "ns_retries_dlq",
+                    "label": "Exponential Backoff Retries & Dead-Letter Queue (DLQ)",
+                    "guidance": "Retry transient third-party provider 5xx/timeouts with exponential backoff + jitter and route permanent failures to a Dead-Letter Queue for inspection.",
+                    "keywords": [
+                        "retry",
+                        "backoff",
+                        "dlq",
+                        "dead letter",
+                        "dead-letter",
+                        "circuit breaker"
+                    ]
+                },
+                {
+                    "id": "ns_preferences_templates",
+                    "label": "User Preference Cache, Templates & Delivery Tracking",
+                    "guidance": "Check user opt-in preferences before enqueueing, render versioned templates, and store delivery status logs (`SENT`, `DELIVERED`, `FAILED`).",
+                    "keywords": [
+                        "preference",
+                        "opt-out",
+                        "template",
+                        "status",
+                        "log",
+                        "database"
+                    ]
+                }
+            ],
+            "reference_notes": "Validate request + check user opt-in preferences in Redis, deduplicate via `idempotency_key`, and publish to priority-segregated Kafka/SQS topics (`critical_otp` vs `bulk_campaign`). Dedicated channel workers call FCM/SendGrid/Twilio with exponential backoff and a Dead-Letter Queue (DLQ)."
+        }
+    ]
+}

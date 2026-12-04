@@ -18,8 +18,7 @@ from __future__ import annotations
 
 import logging
 import re
-import uuid
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 import prompts
 from utils.gemini import generate_json_response
@@ -269,7 +268,8 @@ class ProjectDeepDiveAgent:
         safe_tech = sanitize_untrusted_text(tech or "Not explicitly specified", max_length=200)
         safe_desc = sanitize_untrusted_text(combined_desc, max_length=3000)
 
-        prompt = prompts.PROJECT_DEEP_DIVE_QUESTIONS_USER_PROMPT_TEMPLATE.format(
+        rendered_qs = prompts.render_prompt(
+            "project_deep_dive_questions",
             company_name=company_name or "Placement",
             project_title=safe_title,
             tech_stack=safe_tech,
@@ -279,9 +279,9 @@ class ProjectDeepDiveAgent:
         try:
             res = generate_json_response(
                 system_instruction=build_secure_system_instruction(
-                    prompts.PROJECT_DEEP_DIVE_QUESTIONS_SYSTEM_INSTRUCTION
+                    rendered_qs.system_instruction
                 ),
-                prompt=prompt,
+                prompt=rendered_qs.user_prompt,
                 feature="interview",
             )
             raw_qs = res.get("questions") if isinstance(res, dict) else None
@@ -308,6 +308,8 @@ class ProjectDeepDiveAgent:
                 "project_title": title,
                 "tech_stack": tech,
                 "questions": valid_questions,
+                "prompt_version": rendered_qs.version,
+                "prompt_template": rendered_qs.name,
             }
 
         except Exception as e:
@@ -355,7 +357,8 @@ class ProjectDeepDiveAgent:
         safe_answer = sanitize_untrusted_text(answer.strip(), max_length=5000)
         encapsulated_answer = encapsulate_untrusted_input(safe_answer, document_type="candidate_project_defense_answer")
 
-        prompt = prompts.PROJECT_DEEP_DIVE_EVAL_USER_PROMPT_TEMPLATE.format(
+        rendered_eval = prompts.render_prompt(
+            "project_deep_dive_eval",
             project_title=title,
             tech_stack=tech,
             project_description=encapsulate_untrusted_input(desc, document_type="resume_project_description"),
@@ -366,9 +369,9 @@ class ProjectDeepDiveAgent:
         try:
             res = generate_json_response(
                 system_instruction=build_secure_system_instruction(
-                    prompts.PROJECT_DEEP_DIVE_EVAL_SYSTEM_INSTRUCTION
+                    rendered_eval.system_instruction
                 ),
-                prompt=prompt,
+                prompt=rendered_eval.user_prompt,
                 feature="interview",
             )
             res = redact_sensitive_information(res)
@@ -400,6 +403,8 @@ class ProjectDeepDiveAgent:
                 "depth_feedback": str(res.get("depth_feedback") or "Sound technical explanation."),
                 "consistency_feedback": str(res.get("consistency_feedback") or "Consistent with project details on resume."),
                 "is_consistent": consistency >= 50,
+                "prompt_version": rendered_eval.version,
+                "prompt_template": rendered_eval.name,
             }
 
         except Exception as e:

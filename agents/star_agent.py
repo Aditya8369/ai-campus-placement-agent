@@ -118,7 +118,8 @@ class StarEvaluationAgent:
         # Attempt LLM evaluation first
         try:
             speech_metrics_str = json.dumps(speech_metrics, indent=2) if speech_metrics else "None recorded."
-            user_prompt = prompts.STAR_USER_PROMPT_TEMPLATE.format(
+            rendered = prompts.render_prompt(
+                "star_eval",
                 question_type=question_type,
                 question=question,
                 answer=clean_answer,
@@ -126,13 +127,16 @@ class StarEvaluationAgent:
             )
 
             raw_json = generate_json_response(
-                system_instruction=prompts.STAR_SYSTEM_INSTRUCTION,
-                prompt=user_prompt,
+                system_instruction=rendered.system_instruction,
+                prompt=rendered.user_prompt,
                 feature="interview",
             )
 
             if isinstance(raw_json, dict) and "situation" in raw_json and "action" in raw_json:
-                return self._sanitize_evaluation_payload(raw_json, clean_answer, speech_metrics)
+                result_payload = self._sanitize_evaluation_payload(raw_json, clean_answer, speech_metrics)
+                result_payload["prompt_version"] = rendered.version
+                result_payload["prompt_template"] = rendered.name
+                return result_payload
             else:
                 logger.warning("StarEvaluationAgent: LLM returned non-standard schema. Falling back to heuristic engine.")
         except Exception as err:

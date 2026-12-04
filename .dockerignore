@@ -18,14 +18,21 @@ venv
 ENV
 env
 
-# Environment
+# Environment & Secrets (must be passed at runtime, never baked into layers)
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
 
-# Database
+# Database & Local Runtime State
 *.db
 *.sqlite
 *.sqlite3
+instance/
+flask_session/
 
 # IDE
 .vscode
@@ -41,17 +48,18 @@ Thumbs.db
 # Logs
 *.log
 
-# Uploads and reports (will be created in container)
+# Uploads and reports (created at runtime in container)
 uploads/*
 reports/*
 !uploads/.gitkeep
 !reports/.gitkeep
 
-# Documentation (already in README)
+# Documentation
 CONTRIBUTING.md
 CODE_OF_CONDUCT.md
 SECURITY.md
 CHANGELOG.md
+docs/
 
 # GitHub
 .github
