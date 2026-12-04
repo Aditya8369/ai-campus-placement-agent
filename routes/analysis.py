@@ -4744,3 +4744,70 @@ def api_get_role_template_by_id(role_id: str):
     }), 200
 
 
+@analysis_bp.route("/project-readme", methods=["GET"])
+def project_readme_view():
+    """
+    Renders the Project README Generator tool, optionally pre-loading projects
+    extracted from a specified or most recent resume analysis.
+    """
+    from utils.readme_generator_service import extract_resume_projects
+
+    resume_projects: List[Dict[str, str]] = []
+    analysis_id = request.args.get("analysis_id", "").strip()
+    if analysis_id:
+        record = get_analysis(analysis_id)
+        if record and _is_student_authorized(record):
+            results_data = record.get("results") or {}
+            resume_text = results_data.get("extracted_resume_text", "")
+            if resume_text:
+                resume_projects = extract_resume_projects(resume_text)
+
+    return render_template(
+        "project_readme.html",
+        resume_projects=resume_projects,
+        analysis_id=analysis_id,
+    )
+
+
+@analysis_bp.route("/api/project-readme/generate", methods=["POST"])
+def api_generate_project_readme():
+    """
+    Generates a grounded Markdown README outline from a pasted or selected project description.
+    """
+    from utils.readme_generator_service import generate_project_readme
+
+    payload = request.get_json(silent=True) or request.form
+    description = payload.get("description", "")
+    project_title = payload.get("project_title", "")
+
+    result = generate_project_readme(description=description, project_title=project_title)
+    if not result.get("success"):
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
+@analysis_bp.route("/api/project-readme/download", methods=["POST"])
+def api_download_project_readme():
+    """
+    Downloads generated Markdown content as README.md.
+    """
+    from utils.readme_generator_service import generate_project_readme
+
+    payload = request.get_json(silent=True) or request.form
+    markdown = payload.get("markdown", "")
+    if not markdown.strip():
+        result = generate_project_readme(
+            description=payload.get("description", ""),
+            project_title=payload.get("project_title", ""),
+        )
+        if not result.get("success"):
+            return jsonify(result), 400
+        markdown = result["markdown"]
+
+    response = make_response(markdown)
+    response.headers["Content-Type"] = "text/markdown; charset=utf-8"
+    response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
+    return response
+
+
+
