@@ -101,6 +101,7 @@ from .api import api_bp
 from .email_preview import email_preview_bp
 from .portfolio import portfolio_bp
 from .pwa import PWA_ENDPOINTS, pwa_bp
+from blueprints.situational_judgement import situational_judgement_bp
 
 logger = logging.getLogger(__name__)
 
@@ -1222,6 +1223,7 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(email_preview_bp)
     app.register_blueprint(portfolio_bp)
     app.register_blueprint(pwa_bp)
+    app.register_blueprint(situational_judgement_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):
