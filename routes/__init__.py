@@ -132,6 +132,8 @@ def create_app(config_override=None) -> Flask:
 
     app.config["SESSION_TIMEOUT_SECONDS"] = getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)
     app.config["SESSION_WARNING_SECONDS"] = getattr(config, "SESSION_WARNING_SECONDS", 120)
+    app.config["SESSION_KEEPALIVE_INTERVAL_SECONDS"] = getattr(config, "SESSION_KEEPALIVE_INTERVAL_SECONDS", 60)
+    app.config["SESSION_DRAFT_AUTOSAVE_MS"] = getattr(config, "SESSION_DRAFT_AUTOSAVE_MS", 400)
     app.config["DISPLAY_TIMEZONE"] = getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata")
     app.config["TIMEZONE"] = getattr(config, "TIMEZONE", "Asia/Kolkata")
 
@@ -516,9 +518,14 @@ def create_app(config_override=None) -> Flask:
         """
         Injects session expiration and timeout settings into all Jinja templates.
         """
+        from utils.session_timeout_service import get_session_timing_config
+
+        timing = get_session_timing_config(current_app.config)
         return {
-            "session_timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
-            "session_warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
+            "session_timeout_seconds": timing["timeout_seconds"],
+            "session_warning_seconds": timing["warning_seconds"],
+            "session_keepalive_interval_seconds": timing["keepalive_interval_seconds"],
+            "session_draft_autosave_ms": timing["draft_autosave_ms"],
             "is_authenticated": bool(flask_session.get("user_id")),
         }
 
