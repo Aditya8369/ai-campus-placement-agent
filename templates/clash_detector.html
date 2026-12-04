@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Placement Season Countdown & Company Drive Clash Detector</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <style>
+        .timeline-track {
+            position: relative;
+            height: 44px;
+            background-color: #f1f5f9;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            overflow: hidden;
+        }
+
+        .timeline-bar {
+            position: absolute;
+            top: 6px;
+            height: 30px;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bar-clear {
+            background-color: #198754;
+        }
+
+        .bar-tight_buffer {
+            background-color: #fd7e14;
+            color: #111;
+        }
+
+        .bar-collision {
+            background-color: #dc3545;
+            opacity: 0.92;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/clash-detector" class="btn btn-primary btn-sm">Drive Clash Detector</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Placement Season Countdown & Drive Clash Detector</h1>
+                <p class="text-muted mb-0">
+                    Spot exact time collisions and tight back-to-back transitions (<strong>
+                        < {{ buffer_minutes }} minutes buffer</strong>) across campus drives and generate priority
+                            resolution steps.
+                </p>
+            </div>
+            <button type="button" id="btnExportClashPlanMd" class="btn btn-outline-primary btn-sm text-nowrap">
+                Export Resolution Plan (.md)
+            </button>
+        </div>
+
+        <div id="clashAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Countdown & Conflict KPIs -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card border-primary shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase fw-bold text-primary">Next Drive Countdown</div>
+                            <div class="small text-muted" id="cdNextDriveLabel">
+                                {{ initial_analysis.countdown.next_company }} ({{ initial_analysis.countdown.next_date
+                                }})
+                            </div>
+                        </div>
+                        <span id="cdDaysRemaining" class="display-6 fw-bold text-primary">
+                            {{ initial_analysis.countdown.days_remaining }}d
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card border-danger shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase fw-bold text-danger">Exact Time Collisions</div>
+                            <div class="small text-muted">Overlapping drive slots</div>
+                        </div>
+                        <span id="statExactCollisions" class="display-6 fw-bold text-danger">
+                            {{ initial_analysis.summary.exact_collisions }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card border-warning shadow-sm h-100">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-uppercase fw-bold text-warning-emphasis">Tight Transitions</div>
+                            <div class="small text-muted">
+                                < {{ buffer_minutes }} min buffer between rounds</div>
+                            </div>
+                            <span id="statTightTransitions" class="display-6 fw-bold text-warning-emphasis">
+                                {{ initial_analysis.summary.tight_transitions }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scheduled Drive Events Editor -->
+            <section class="card shadow-sm mb-4">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h2 class="h5 mb-0">1. Scheduled Company Drive Slots</h2>
+                    <div class="d-flex gap-2">
+                        <button type="button" id="btnAddDriveEventRow" class="btn btn-outline-primary btn-sm">
+                            + Add Drive Slot
+                        </button>
+                        <button type="button" id="btnRunClashDetection" class="btn btn-primary btn-sm">
+                            Detect Clashes & Update Timeline
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body vstack gap-2" id="driveSlotsContainer">
+                    {% for ev in initial_analysis.events %}
+                    <div class="row g-2 align-items-end border rounded p-2 drive-slot-row">
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold mb-1">Company</label>
+                            <input type="text" class="form-control form-control-sm slot-company"
+                                value="{{ ev.company }}" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold mb-1">Round</label>
+                            <input type="text" class="form-control form-control-sm slot-round"
+                                value="{{ ev.round_name }}">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold mb-1">Stage</label>
+                            <select class="form-select form-select-sm slot-stage">
+                                {% for code, lbl in stages.items() %}
+                                <option value="{{ code }}" {% if ev.stage==code %}selected{% endif %}>{{ lbl }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold mb-1">Date</label>
+                            <input type="date" class="form-control form-control-sm slot-date"
+                                value="{{ ev.drive_date }}" required>
+                        </div>
+                        <div class="col-md-1">
+                            <label class="form-label small fw-semibold mb-1">Start</label>
+                            <input type="time" class="form-control form-control-sm slot-start"
+                                value="{{ ev.start_time }}" required>
+                        </div>
+                        <div class="col-md-1">
+                            <label class="form-label small fw-semibold mb-1">End</label>
+                            <input type="time" class="form-control form-control-sm slot-end" value="{{ ev.end_time }}"
+                                required>
+                        </div>
+                        <div class="col-md-1">
+                            <label class="form-label small fw-semibold mb-1">Tier</label>
+                            <select class="form-select form-select-sm slot-tier" aria-label="Priority tier">
+                                <option value="1" {% if ev.priority_tier==1 %}selected{% endif %}>T1</option>
+                                <option value="2" {% if ev.priority_tier==2 %}selected{% endif %}>T2</option>
+                                <option value="3" {% if ev.priority_tier==3 %}selected{% endif %}>T3</option>
+                            </select>
+                        </div>
+                        <div class="col-md-1 d-grid">
+                            <button type="button" class="btn btn-outline-danger btn-sm btn-remove-slot"
+                                aria-label="Remove slot">×</button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- Visual Daily Timeline -->
+            <section class="card shadow-sm mb-4" aria-live="polite">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h2 class="h5 mb-0">2. Visual Drive Timeline (08:00 – 21:00)</h2>
+                    <div class="d-flex gap-2 small">
+                        <span class="badge bg-success">Clear</span>
+                        <span class="badge bg-warning text-dark">Tight Buffer (< {{ buffer_minutes }}m)</span>
+                                <span class="badge bg-danger">Exact Collision</span>
+                    </div>
+                </div>
+                <div class="card-body vstack gap-3" id="visualTimelineContainer"></div>
+            </section>
+
+            <!-- Conflict Alerts & Priority Resolution Steps -->
+            <section class="card shadow-sm" aria-live="polite">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">3. Conflict Alerts & Recommended Priority Resolution Steps</h2>
+                </div>
+                <div class="card-body vstack gap-3" id="conflictAlertsContainer"></div>
+            </section>
+    </main>
+
+    <script id="initialClashAnalysisData" type="application/json">{{ initial_analysis | tojson }}</script>
+    <script id="clashStageLabelsData" type="application/json">{{ stages | tojson }}</script>
+    <script src="{{ url_for('static', filename='js/clash_detector.js') }}"></script>
+</body>
+
+</html>

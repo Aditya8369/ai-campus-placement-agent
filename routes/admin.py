@@ -38,45 +38,32 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.proxy_security import get_client_ip, get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from utils.database import (
+    create_database_backup,
+    get_gemini_usage_summary,
+    verify_database_integrity,
+)
+from utils.interview_moderation import (
+    get_experience_moderation_logs,
+    get_moderation_queue,
+    moderate_interview_experience,
+)
+from utils.company_profile_manager import (
+    get_suggestion_stats,
+    list_company_suggestions,
+)
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -104,7 +91,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -112,7 +98,6 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
@@ -234,6 +219,120 @@ def api_admin_ai_metrics():
     })
 
 
+@admin_bp.route("/admin/performance", methods=["GET"])
+def admin_performance_view():
+    """
+    Admin dashboard displaying request performance telemetry and latency breakdowns (#task-performance-monitoring).
+    Identifies slow endpoints and breakdowns across database, AI service, file processing, and rendering.
+    Requires administrator session, X-Admin-Key header, or admin_key query param.
+    """
+    admin_session = flask_session.get("is_admin") or (flask_session.get("user", {}).get("role") == "admin")
+    admin_header = request.headers.get("X-Admin-Key")
+    admin_param = request.args.get("admin_key")
+    configured_key = getattr(config, "ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
+
+    is_admin = bool(admin_session or (admin_header and admin_header == configured_key) or (admin_param and admin_param == configured_key))
+    if not is_admin:
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    endpoint = request.args.get("endpoint")
+    is_slow_param = request.args.get("is_slow")
+    is_slow = True if is_slow_param in ("1", "true") else (False if is_slow_param in ("0", "false") else None)
+    bottleneck = request.args.get("bottleneck")
+    time_range = request.args.get("time_range")
+    limit = min(500, max(10, int(request.args.get("limit", 100))))
+    offset = max(0, int(request.args.get("offset", 0)))
+
+    from utils.performance_monitor import get_performance_summary
+    summary = get_performance_summary(
+        endpoint=endpoint,
+        is_slow=is_slow,
+        bottleneck=bottleneck,
+        time_range=time_range,
+        limit=limit,
+        offset=offset,
+    )
+
+    if request.is_json or request.headers.get("Accept") == "application/json":
+        return jsonify({"success": True, "data": summary})
+
+    return render_template("admin_performance.html", summary=summary)
+
+
+@admin_bp.route("/admin/performance/export.csv", methods=["GET"])
+def admin_performance_export_csv():
+    """
+    Admin-only CSV export of request performance telemetry (#task-performance-monitoring).
+    Guarantees no user content, passwords, or tokens are exported.
+    """
+    admin_session = flask_session.get("is_admin") or (flask_session.get("user", {}).get("role") == "admin")
+    admin_header = request.headers.get("X-Admin-Key")
+    admin_param = request.args.get("admin_key")
+    configured_key = getattr(config, "ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
+
+    is_admin = bool(admin_session or (admin_header and admin_header == configured_key) or (admin_param and admin_param == configured_key))
+    if not is_admin:
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    endpoint = request.args.get("endpoint")
+    is_slow_param = request.args.get("is_slow")
+    is_slow = True if is_slow_param in ("1", "true") else (False if is_slow_param in ("0", "false") else None)
+    bottleneck = request.args.get("bottleneck")
+    time_range = request.args.get("time_range")
+
+    from utils.performance_monitor import export_performance_metrics_csv
+    csv_data = export_performance_metrics_csv(
+        endpoint=endpoint,
+        is_slow=is_slow,
+        bottleneck=bottleneck,
+        time_range=time_range,
+    )
+
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=request_performance_metrics.csv"}
+    )
+
+
+@admin_bp.route("/api/admin/performance-metrics", methods=["GET"])
+def api_admin_performance_metrics():
+    """
+    Admin-only JSON API exposing request latency breakdowns and bottleneck diagnostics (#task-performance-monitoring).
+    """
+    admin_session = flask_session.get("is_admin") or (flask_session.get("user", {}).get("role") == "admin")
+    admin_header = request.headers.get("X-Admin-Key")
+    admin_param = request.args.get("admin_key")
+    configured_key = getattr(config, "ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
+
+    is_admin = bool(admin_session or (admin_header and admin_header == configured_key) or (admin_param and admin_param == configured_key))
+    if not is_admin:
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    endpoint = request.args.get("endpoint")
+    is_slow_param = request.args.get("is_slow")
+    is_slow = True if is_slow_param in ("1", "true") else (False if is_slow_param in ("0", "false") else None)
+    bottleneck = request.args.get("bottleneck")
+    time_range = request.args.get("time_range")
+    limit = min(500, max(10, int(request.args.get("limit", 100))))
+    offset = max(0, int(request.args.get("offset", 0)))
+
+    from utils.performance_monitor import get_performance_summary
+    summary = get_performance_summary(
+        endpoint=endpoint,
+        is_slow=is_slow,
+        bottleneck=bottleneck,
+        time_range=time_range,
+        limit=limit,
+        offset=offset,
+    )
+
+    return jsonify({
+        "status": "success",
+        "data": summary
+    })
+
+
 @admin_bp.route("/api/admin/database/integrity", methods=["GET"])
 def api_database_integrity():
     """
@@ -332,7 +431,8 @@ def api_admin_restore_database():
     admin_user = flask_session.get("user", {}).get("email") or "admin"
     admin_session = flask_session.get("is_admin") or (flask_session.get("user", {}).get("role") == "admin")
     if not admin_session and admin_header != getattr(config, "ADMIN_SECRET_KEY", "admin-secret"):
-        logger.warning(f"Unauthorized restoration attempt from IP {request.remote_addr}")
+        from utils.security_activity_service import anonymize_ip
+        logger.warning(f"Unauthorized restoration attempt from IP {anonymize_ip(request.remote_addr)}")
         return jsonify({"success": False, "error": "Unauthorized: Administrator privileges required to restore database."}), 403
 
     payload = request.get_json(silent=True) or request.form
@@ -626,4 +726,1312 @@ def api_enroll_student_batch():
     return jsonify({"status": "success", "profile": profile}), 201
 
 
+# =====================================================================
+# STUDENT BULK INVITATION ROUTES (#690)
+# =====================================================================
 
+def _check_admin_access() -> bool:
+    """Verifies that the current requester has administrative credentials."""
+    from utils.two_factor_policy import is_admin_2fa_required
+
+    if flask_session.get("require_2fa_setup") and is_admin_2fa_required():
+        return False
+
+    admin_session = (
+        flask_session.get("is_admin")
+        or (flask_session.get("user", {}).get("role") == "admin")
+        or flask_session.get("user_role") in ["admin", "coordinator"]
+    )
+    admin_header = request.headers.get("X-Admin-Key")
+    admin_param = request.args.get("admin_key")
+    configured_key = getattr(config, "ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
+    return bool(
+        admin_session
+        or (admin_header and admin_header == configured_key)
+        or (admin_param and admin_param == configured_key)
+    )
+
+
+@admin_bp.route("/admin/invite-students", methods=["GET"])
+@admin_bp.route("/admin/invitations", methods=["GET"])
+def admin_invite_students_view():
+    """Renders the placement officer student invitation and batch onboarding portal (#690)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.student_invitation_service import list_invitations
+    status_filter = request.args.get("status", "all")
+    search_query = request.args.get("search", "").strip()
+
+    data = list_invitations(status_filter=status_filter, search_query=search_query)
+
+    if request.is_json or request.headers.get("Accept") == "application/json":
+        return jsonify({"success": True, "data": data}), 200
+
+    return render_template(
+        "admin_invite_students.html",
+        invitations=data.get("invitations", []),
+        counts=data.get("counts", {}),
+        status_filter=status_filter,
+        search_query=search_query,
+    )
+
+
+@admin_bp.route("/admin/invitations/template.csv", methods=["GET"])
+@admin_bp.route("/admin/invite-students/template", methods=["GET"])
+def admin_download_invitation_csv_template():
+    """Provides a downloadable sample CSV template for bulk student onboarding (#690)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.student_invitation_service import generate_invitation_csv_template
+    csv_text = generate_invitation_csv_template()
+    return Response(
+        csv_text,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=student_invitations_template.csv"},
+    )
+
+
+@admin_bp.route("/api/admin/invitations/preview", methods=["POST"])
+def api_admin_preview_invitations_csv():
+    """Parses and validates uploaded CSV and returns preview with error reporting (#690)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.student_invitation_service import parse_and_validate_invitation_csv
+
+    csv_data = ""
+    if "file" in request.files:
+        uploaded_file = request.files["file"]
+        if not uploaded_file.filename:
+            return jsonify({"success": False, "error": "No file selected."}), 400
+        csv_data = uploaded_file.read()
+    else:
+        payload = request.get_json(silent=True) or request.form
+        csv_data = payload.get("csv_content", "")
+
+    if not csv_data:
+        return jsonify({"success": False, "error": "No CSV content provided."}), 400
+
+    preview = parse_and_validate_invitation_csv(csv_data)
+    status_code = 200 if preview.get("success") else 400
+    return jsonify(preview), status_code
+
+
+@admin_bp.route("/api/admin/invitations/send", methods=["POST"])
+def api_admin_send_invitations():
+    """Creates single-use, 14-day expiring invitations and dispatches emails (#690)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.student_invitation_service import (
+        create_and_send_invitations,
+        parse_and_validate_invitation_csv,
+    )
+
+    admin_id = flask_session.get("user_id") or "admin"
+    client_ip = get_client_ip(request)
+
+    candidate_rows = []
+    if "file" in request.files:
+        uploaded_file = request.files["file"]
+        csv_data = uploaded_file.read()
+        preview = parse_and_validate_invitation_csv(csv_data)
+        if not preview.get("success") or not preview.get("valid_rows"):
+            return jsonify({
+                "success": False,
+                "error": preview.get("error") or "No valid rows found in CSV.",
+                "preview": preview,
+            }), 400
+        candidate_rows = preview["valid_rows"]
+    else:
+        payload = request.get_json(silent=True) or request.form
+        candidate_rows = payload.get("rows") or []
+
+    if not candidate_rows:
+        return jsonify({"success": False, "error": "No candidate rows to invite."}), 400
+
+    base_url = get_configured_base_url()
+    result = create_and_send_invitations(
+        candidate_rows=candidate_rows,
+        admin_id=admin_id,
+        base_url=base_url,
+        ip_address=client_ip,
+    )
+
+    status_code = 200 if result.get("success") else 400
+    return jsonify(result), status_code
+
+
+@admin_bp.route("/api/admin/invitations/<invite_id>/revoke", methods=["POST"])
+def api_admin_revoke_invitation(invite_id: str):
+    """Revokes an active invitation link so it stops functioning (#690)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.student_invitation_service import revoke_invitation
+    admin_id = flask_session.get("user_id") or "admin"
+    payload = request.get_json(silent=True) or request.form
+    reason = payload.get("reason", "Revoked by placement officer")
+
+    result = revoke_invitation(
+        invitation_id=invite_id,
+        admin_id=admin_id,
+        reason=reason,
+        ip_address=get_client_ip(request),
+    )
+    status_code = 200 if result.get("success") else 400
+    return jsonify(result), status_code
+
+
+@admin_bp.route("/api/admin/invitations/<invite_id>/resend", methods=["POST"])
+def api_admin_resend_invitation(invite_id: str):
+    """Resends an invitation with a refreshed 14-day expiry window (#690)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.student_invitation_service import resend_invitation
+    admin_id = flask_session.get("user_id") or "admin"
+
+    result = resend_invitation(
+        invitation_id=invite_id,
+        admin_id=admin_id,
+        base_url=get_configured_base_url(),
+        ip_address=get_client_ip(request),
+    )
+    status_code = 200 if result.get("success") else 400
+    return jsonify(result), status_code
+
+
+@admin_bp.route("/admin/invitations/export.csv", methods=["GET"])
+def admin_export_invitations_csv():
+    """Exports invitation statuses with CSV formula injection sanitization (#690)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.student_invitation_service import export_invitations_csv
+    status_filter = request.args.get("status")
+    search_query = request.args.get("search")
+
+    csv_data = export_invitations_csv(status_filter=status_filter, search_query=search_query)
+    filename = f"student_invitations_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.csv"
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@admin_bp.route("/api/admin/invitations/audit-log", methods=["GET"])
+def api_admin_invitations_audit_log():
+    """Retrieves immutable admin invitation audit logs (#690)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.student_invitation_service import get_invitation_audit_logs
+    limit = min(request.args.get("limit", 50, type=int), 200)
+    logs = get_invitation_audit_logs(limit=limit)
+    return jsonify({"success": True, "logs": logs}), 200
+
+
+# =====================================================================
+# FACULTY INTERVENTION QUEUE ROUTES (#786)
+# =====================================================================
+
+@admin_bp.route("/admin/intervention-queue", methods=["GET"])
+@admin_bp.route("/admin/interventions", methods=["GET"])
+def admin_faculty_intervention_queue_view():
+    """
+    Renders the faculty and placement coordinator intervention queue (#786).
+    Identifies disengaged students, missed deadlines, stalled preparation,
+    and repeated low interview evaluations with privacy-preserving explanations.
+    """
+    if not _check_admin_access():
+        if request.is_json or request.headers.get("Accept") == "application/json":
+            return jsonify({"success": False, "error": "Unauthorized: Coordinator access required."}), 403
+        flash("Unauthorized: Placement coordinator or administrator access required.", "error")
+        return redirect(url_for("auth.login"))
+
+    from utils.faculty_intervention_service import FacultyInterventionService
+
+    # Check if a scan should be run (or automatically scan if queue is empty or explicitly requested)
+    should_scan = request.args.get("scan", "0") in ("1", "true", "True")
+    if should_scan:
+        FacultyInterventionService.scan_students_for_interventions()
+
+    category_filter = request.args.get("category", "all")
+    status_filter = request.args.get("status", "pending")
+    urgency_filter = request.args.get("urgency", "all")
+    search_query = request.args.get("search", "").strip()
+    department_filter = request.args.get("department", "all")
+
+    interventions = FacultyInterventionService.get_intervention_queue(
+        category=None if category_filter == "all" else category_filter,
+        status=None if status_filter == "all" else status_filter,
+        urgency=None if urgency_filter == "all" else urgency_filter,
+        search=search_query,
+        department=None if department_filter == "all" else department_filter,
+    )
+    summary = FacultyInterventionService.get_intervention_summary_metrics()
+
+    if request.is_json or request.headers.get("Accept") == "application/json":
+        return jsonify({
+            "success": True,
+            "interventions": interventions,
+            "summary": summary,
+            "filters": {
+                "category": category_filter,
+                "status": status_filter,
+                "urgency": urgency_filter,
+                "search": search_query,
+                "department": department_filter,
+            }
+        }), 200
+
+    return render_template(
+        "faculty_intervention_queue.html",
+        interventions=interventions,
+        summary=summary,
+        selected_category=category_filter,
+        selected_status=status_filter,
+        selected_urgency=urgency_filter,
+        search_query=search_query,
+        selected_department=department_filter,
+    )
+
+
+@admin_bp.route("/api/admin/interventions", methods=["GET"])
+def api_admin_get_interventions():
+    """Returns intervention queue items and summary metrics in JSON format (#786)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Coordinator access required."}), 403
+
+    from utils.faculty_intervention_service import FacultyInterventionService
+
+    category_filter = request.args.get("category")
+    status_filter = request.args.get("status", "pending")
+    urgency_filter = request.args.get("urgency")
+    search_query = request.args.get("search")
+    department_filter = request.args.get("department")
+
+    interventions = FacultyInterventionService.get_intervention_queue(
+        category=category_filter,
+        status=status_filter,
+        urgency=urgency_filter,
+        search=search_query,
+        department=department_filter,
+    )
+    summary = FacultyInterventionService.get_intervention_summary_metrics()
+
+    return jsonify({
+        "success": True,
+        "interventions": interventions,
+        "summary": summary,
+    }), 200
+
+
+@admin_bp.route("/api/admin/interventions/<intervention_id>/action", methods=["POST"])
+def api_admin_intervention_action(intervention_id: str):
+    """
+    Updates intervention status ('in_progress', 'resolved', 'dismissed', 'snoozed')
+    and records faculty coordinator follow-up notes (#786).
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Coordinator access required."}), 403
+
+    from utils.faculty_intervention_service import FacultyInterventionService
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    new_status = payload.get("status", "").strip()
+    notes = payload.get("notes", "").strip()
+    snooze_days = int(payload.get("snooze_days", 7))
+    actor = flask_session.get("user_name") or flask_session.get("user_id") or "Placement Coordinator"
+
+    result = FacultyInterventionService.record_faculty_action(
+        intervention_id=intervention_id,
+        new_status=new_status,
+        notes=notes,
+        resolved_by=actor,
+        snooze_days=snooze_days,
+    )
+
+    status_code = 200 if result.get("success") else 400
+    return jsonify(result), status_code
+
+
+@admin_bp.route("/api/admin/interventions/scan", methods=["POST"])
+def api_admin_intervention_scan():
+    """Triggers an on-demand scan across all student records (#786)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Coordinator access required."}), 403
+
+    from utils.faculty_intervention_service import FacultyInterventionService
+
+    stats = FacultyInterventionService.scan_students_for_interventions()
+    summary = FacultyInterventionService.get_intervention_summary_metrics()
+
+    return jsonify({
+        "success": True,
+        "stats": stats,
+        "summary": summary,
+        "message": f"Scan completed: {stats['scanned_students']} students evaluated.",
+    }), 200
+
+
+# =====================================================================
+# FEATURE FLAG MANAGEMENT & AUDIT ROUTES (#854)
+# =====================================================================
+
+@admin_bp.route("/admin/feature-flags", methods=["GET"])
+@admin_bp.route("/admin/flags", methods=["GET"])
+def admin_feature_flags_view():
+    """
+    Renders the administrative feature flags dashboard (#854).
+    Enables viewing registered and active flags, updating rollout percentage,
+    toggling enabled state, and viewing audit logs.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_flags import feature_flags
+
+    flags = feature_flags.list_flags()
+    recent_logs = feature_flags.get_audit_logs(limit=30)
+
+    enabled_count = sum(1 for f in flags if f["is_enabled"])
+    disabled_count = len(flags) - enabled_count
+
+    from utils.two_factor_policy import is_admin_2fa_required
+
+    return render_template(
+        "admin_feature_flags.html",
+        flags=flags,
+        recent_logs=recent_logs,
+        enabled_count=enabled_count,
+        disabled_count=disabled_count,
+        total_count=len(flags),
+        require_admin_2fa=is_admin_2fa_required(),
+    )
+
+
+@admin_bp.route("/api/admin/security/require-2fa", methods=["GET", "POST"])
+@admin_bp.route("/admin/security/require-2fa", methods=["POST"])
+def api_admin_require_2fa_setting():
+    """Get or update the policy requiring Two-Factor Authentication for admin accounts (#993)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.two_factor_policy import is_admin_2fa_required, set_admin_2fa_required
+
+    if request.method == "GET":
+        return jsonify({"success": True, "require_admin_2fa": is_admin_2fa_required()}), 200
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    raw_val = payload.get("require_admin_2fa")
+    if raw_val is None:
+        raw_val = payload.get("require_2fa")
+    if raw_val is None:
+        raw_val = payload.get("enabled")
+    if raw_val is None:
+        return jsonify({"success": False, "error": "Missing 'require_admin_2fa' boolean setting."}), 400
+
+    if isinstance(raw_val, str):
+        new_val = raw_val.strip().lower() in ("true", "1", "yes", "on")
+    else:
+        new_val = bool(raw_val)
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    saved_val = set_admin_2fa_required(new_val, updated_by=str(admin_id))
+
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify({"success": True, "require_admin_2fa": saved_val}), 200
+
+    flash(
+        f"Admin Two-Factor Authentication requirement {'enabled' if saved_val else 'disabled'}.",
+        "success",
+    )
+    return redirect(url_for("admin.admin_feature_flags_view"))
+
+
+@admin_bp.route("/api/admin/feature-flags", methods=["GET"])
+def api_admin_list_feature_flags():
+    """Retrieves all feature flags with runtime state and rollout percentages (#854)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_flags import feature_flags
+
+    flags = feature_flags.list_flags()
+    return jsonify({"success": True, "flags": flags, "total": len(flags)}), 200
+
+
+@admin_bp.route("/api/admin/feature-flags/<flag_key>", methods=["POST"])
+def api_admin_update_feature_flag(flag_key: str):
+    """
+    Updates or creates a feature flag's state, description, and rollout percentage (#854).
+    Restricted strictly to administrators and logs audit records.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_flags import feature_flags
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    is_enabled = payload.get("is_enabled")
+    if is_enabled is None:
+        return jsonify({"success": False, "error": "Missing 'is_enabled' field."}), 400
+
+    if isinstance(is_enabled, str):
+        is_enabled = is_enabled.lower() in ("true", "1", "yes", "on")
+    else:
+        is_enabled = bool(is_enabled)
+
+    rollout_pct = payload.get("rollout_percentage", 100)
+    try:
+        rollout_pct = max(0, min(100, int(rollout_pct)))
+    except (ValueError, TypeError):
+        rollout_pct = 100
+
+    description = payload.get("description")
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = get_client_ip(request)
+
+    success, message = feature_flags.set_flag(
+        flag_key=flag_key,
+        is_enabled=is_enabled,
+        rollout_percentage=rollout_pct,
+        description=description,
+        admin_id=admin_id,
+        ip_address=client_ip,
+    )
+
+    status_code = 200 if success else 400
+    return jsonify({"success": success, "message": message}), status_code
+
+
+@admin_bp.route("/api/admin/feature-flags/<flag_key>/audit-logs", methods=["GET"])
+def api_admin_feature_flag_audit_logs(flag_key: str):
+    """Retrieves change history for a given feature flag (#854)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.feature_flags import feature_flags
+
+    limit = int(request.args.get("limit", 25))
+    logs = feature_flags.get_audit_logs(flag_key=flag_key, limit=limit)
+    return jsonify({"success": True, "logs": logs}), 200
+
+
+@admin_bp.route("/api/admin/inactive-accounts/process", methods=["POST"])
+def api_admin_process_inactive_accounts():
+    """
+    Triggers automated retention evaluation for inactive accounts (#888).
+    Restricted to administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.account_retention_service import process_inactive_accounts
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    retention_days = (
+        payload.get("retention_days")
+        or payload.get("days")
+        or request.args.get("retention_days")
+        or request.args.get("days")
+    )
+    if retention_days is not None:
+        try:
+            retention_days = int(retention_days)
+        except (ValueError, TypeError):
+            retention_days = None
+    dry_run = bool(payload.get("dry_run") or request.args.get("dry_run"))
+
+    result = process_inactive_accounts(retention_days=retention_days, dry_run=dry_run)
+    return jsonify({"success": True, "result": result}), 200
+
+
+@admin_bp.route("/admin/backups/verification", methods=["GET"])
+def admin_backup_verification_view():
+    """Renders the database backup verification dashboard for administrators (#792)."""
+    if not _check_admin_access():
+        flash("Administrator privileges required.", "danger")
+        return redirect(url_for("auth.login"))
+
+    from utils.backup_verification_dashboard import get_backup_verification_summary
+    summary = get_backup_verification_summary()
+    return render_template("admin_backup_verification.html", summary=summary)
+
+
+
+@admin_bp.route("/api/admin/backups/verification", methods=["GET"])
+def api_admin_backup_verification_summary():
+    """Returns backup verification metrics, file statuses, and staleness in JSON (#792)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+
+    from utils.backup_verification_dashboard import get_backup_verification_summary
+    summary = get_backup_verification_summary()
+    return jsonify(summary), 200
+
+
+@admin_bp.route("/api/admin/backups/verify-single", methods=["GET"])
+def api_admin_verify_single_backup():
+    """Performs deep on-demand integrity verification for a single backup file (#792)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized"}), 403
+
+    filename = request.args.get("filename", "")
+    if not filename:
+        return jsonify({"success": False, "error": "filename parameter is required"}), 400
+
+    from utils.backup_verification_dashboard import verify_specific_backup
+    result = verify_specific_backup(filename)
+    status_code = 200 if result.get("success") else 404
+    return jsonify(result), status_code
+
+# =====================================================================
+# DAILY AI OPERATION QUOTA & AUDIT TRAIL ROUTES (#923)
+# =====================================================================
+
+@admin_bp.route("/api/admin/quotas", methods=["GET"])
+def api_admin_get_quota_status():
+    """
+    Returns daily quota limits and usage for a specific user (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    user_id = request.args.get("user_id", "").strip()
+    if not user_id:
+        return jsonify({"success": False, "error": "Missing user_id parameter."}), 400
+
+    from utils.daily_quota_service import daily_quota_service, OP_ANALYSIS, OP_INTERVIEW_EVAL, OP_SUMMARY
+    statuses = {
+        OP_ANALYSIS: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_ANALYSIS),
+        OP_INTERVIEW_EVAL: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_INTERVIEW_EVAL),
+        OP_SUMMARY: daily_quota_service.get_quota_status(user_id=user_id, operation=OP_SUMMARY),
+    }
+    return jsonify({"success": True, "user_id": user_id, "quotas": statuses}), 200
+
+# =====================================================================
+# Urgent Announcements Management (#924)
+# =====================================================================
+
+@admin_bp.route("/admin/announcements", methods=["GET"])
+def _extract_announcement_audience_filters(default_missing_to_empty: bool = False):
+    """
+    Extracts optional graduation-year and branch filters from JSON, form, or query args.
+    When `default_missing_to_empty` is False (e.g. PATCH/PUT update), omitted keys return
+    None so existing filters are preserved, while explicit empty/null clears them to [].
+    """
+    json_payload = request.get_json(silent=True)
+    if isinstance(json_payload, dict):
+        if "target_grad_years" in json_payload:
+            years = json_payload.get("target_grad_years")
+            years_val = [] if years is None else years
+        elif "target_grad_year" in json_payload:
+            years = json_payload.get("target_grad_year")
+            years_val = [] if years is None else years
+        else:
+            years_val = [] if default_missing_to_empty else None
+
+        if "target_branches" in json_payload:
+            branches = json_payload.get("target_branches")
+            branches_val = [] if branches is None else branches
+        elif "target_branch" in json_payload:
+            branches = json_payload.get("target_branch")
+            branches_val = [] if branches is None else branches
+        else:
+            branches_val = [] if default_missing_to_empty else None
+
+        return years_val, branches_val
+
+    source = request.form if request.form else request.args
+    if "target_grad_years" in source:
+        vals = source.getlist("target_grad_years")
+        years_val = vals if len(vals) > 1 else vals[0]
+    elif "target_grad_year" in source:
+        vals = source.getlist("target_grad_year")
+        years_val = vals if len(vals) > 1 else vals[0]
+    else:
+        years_val = [] if default_missing_to_empty else None
+
+    if "target_branches" in source:
+        vals = source.getlist("target_branches")
+        branches_val = vals if len(vals) > 1 else vals[0]
+    elif "target_branch" in source:
+        vals = source.getlist("target_branch")
+        branches_val = vals if len(vals) > 1 else vals[0]
+    else:
+        branches_val = [] if default_missing_to_empty else None
+
+    return years_val, branches_val
+
+
+def admin_announcements_view():
+    """
+    Renders administrative portal to create and manage campus urgent announcements (#924, #1138).
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import (
+        estimate_announcement_audience,
+        get_announcement_audit_logs,
+        get_available_audience_filters,
+        list_all_announcements,
+    )
+
+    announcements = list_all_announcements(include_inactive=True)
+    audit_logs = get_announcement_audit_logs(limit=30)
+    audience_options = get_available_audience_filters()
+    audience_preview = estimate_announcement_audience()
+
+    return render_template(
+        "admin_announcements.html",
+        announcements=announcements,
+        audit_logs=audit_logs,
+        total_count=len(announcements),
+        active_count=sum(1 for a in announcements if a.get("is_active")),
+        audience_options=audience_options,
+        audience_preview=audience_preview,
+    )
+
+
+@admin_bp.route("/api/admin/announcements", methods=["GET"])
+def api_admin_list_announcements():
+    """Retrieves all announcements for admin management (#924)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import list_all_announcements
+    announcements = list_all_announcements(include_inactive=True)
+    return jsonify({"success": True, "announcements": announcements}), 200
+
+
+@admin_bp.route("/api/admin/announcements/audience-preview", methods=["GET", "POST"])
+def api_admin_announcement_audience_preview():
+    """Estimates the audience count for candidate graduation-year and branch filters (#1138)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import estimate_announcement_audience
+
+    target_grad_years, target_branches = _extract_announcement_audience_filters(
+        default_missing_to_empty=True
+    )
+    try:
+        preview = estimate_announcement_audience(
+            target_grad_years=target_grad_years,
+            target_branches=target_branches,
+        )
+        return jsonify({"success": True, **preview}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Failed to preview announcement audience")
+        return jsonify({"success": False, "error": "Failed to estimate audience size."}), 500
+
+
+@admin_bp.route("/api/admin/announcements", methods=["POST"])
+def api_admin_create_announcement():
+    """Creates a new scheduled announcement (#924, #1138)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import create_announcement
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("text", "")
+    severity = payload.get("severity", "info")
+    start_time = payload.get("start_time")
+    end_time = payload.get("end_time")
+    link_url = payload.get("link_url")
+    link_label = payload.get("link_label")
+    is_active = payload.get("is_active", True)
+    if isinstance(is_active, str):
+        is_active = is_active.lower() in ("true", "1", "yes", "on")
+    target_grad_years, target_branches = _extract_announcement_audience_filters(
+        default_missing_to_empty=True
+    )
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = get_client_ip(request)
+
+    try:
+        announcement = create_announcement(
+            admin_id=admin_id,
+            text=text,
+            severity=severity,
+            start_time=start_time,
+            end_time=end_time,
+            link_url=link_url,
+            link_label=link_label,
+            is_active=is_active,
+            target_grad_years=target_grad_years,
+            target_branches=target_branches,
+            ip_address=client_ip,
+        )
+        return jsonify({"success": True, "announcement": announcement}), 201
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Failed to create announcement")
+        return jsonify({"success": False, "error": "Internal server error creating announcement."}), 500
+
+
+@admin_bp.route("/api/admin/announcements/<announcement_id>", methods=["PUT", "POST"])
+@admin_bp.route("/api/admin/announcements/<announcement_id>/update", methods=["POST"])
+def api_admin_update_announcement(announcement_id: str):
+    """Updates an existing announcement (#924, #1138)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import update_announcement
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    text = payload.get("text")
+    severity = payload.get("severity")
+    start_time = payload.get("start_time")
+    end_time = payload.get("end_time")
+    link_url = payload.get("link_url")
+    link_label = payload.get("link_label")
+    is_active = payload.get("is_active")
+    if is_active is not None and isinstance(is_active, str):
+        is_active = is_active.lower() in ("true", "1", "yes", "on")
+    target_grad_years, target_branches = _extract_announcement_audience_filters(
+        default_missing_to_empty=False
+    )
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = get_client_ip(request)
+
+    try:
+        updated = update_announcement(
+            admin_id=admin_id,
+            announcement_id=announcement_id,
+            text=text,
+            severity=severity,
+            start_time=start_time,
+            end_time=end_time,
+            link_url=link_url,
+            link_label=link_label,
+            is_active=is_active,
+            target_grad_years=target_grad_years,
+            target_branches=target_branches,
+            ip_address=client_ip,
+        )
+        if not updated:
+            return jsonify({"success": False, "error": "Announcement not found."}), 404
+        return jsonify({"success": True, "announcement": updated}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    except Exception:
+        logger.exception("Failed to update announcement")
+        return jsonify({"success": False, "error": "Internal server error updating announcement."}), 500
+
+
+@admin_bp.route("/api/admin/announcements/<announcement_id>", methods=["DELETE"])
+@admin_bp.route("/api/admin/announcements/<announcement_id>/delete", methods=["POST"])
+def api_admin_delete_announcement(announcement_id: str):
+    """Deletes an announcement (#924)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import delete_announcement
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = get_client_ip(request)
+
+    deleted = delete_announcement(
+        admin_id=admin_id,
+        announcement_id=announcement_id,
+        ip_address=client_ip,
+    )
+    if not deleted:
+        return jsonify({"success": False, "error": "Announcement not found."}), 404
+    return jsonify({"success": True, "message": "Announcement deleted successfully."}), 200
+
+
+@admin_bp.route("/api/admin/announcements/audit-logs", methods=["GET"])
+def api_admin_announcements_audit_logs():
+    """Retrieves announcement audit logs (#924)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_service import get_announcement_audit_logs
+
+    limit = request.args.get("limit", 50, type=int)
+    announcement_id = request.args.get("announcement_id")
+    logs = get_announcement_audit_logs(limit=limit, announcement_id=announcement_id)
+    return jsonify({"success": True, "audit_logs": logs}), 200
+
+
+@admin_bp.route("/api/announcements/active", methods=["GET"])
+def api_get_active_announcements():
+    """Public endpoint to fetch active, scheduled, non-dismissed announcements (#924)."""
+    from utils.announcement_service import get_active_announcements_for_request
+    announcements = get_active_announcements_for_request()
+    return jsonify({"success": True, "announcements": announcements}), 200
+
+
+@admin_bp.route("/api/announcements/<announcement_id>/dismiss", methods=["POST"])
+def api_dismiss_announcement(announcement_id: str):
+    """Records announcement dismissal for the current user and/or session (#924)."""
+    from utils.announcement_service import dismiss_announcement
+
+    user_id = flask_session.get("user_id") or flask_session.get("user", {}).get("id")
+    dismiss_announcement(
+        announcement_id=announcement_id,
+        user_id=str(user_id) if user_id else None,
+        session=flask_session,
+    )
+    return jsonify({"success": True, "message": "Announcement dismissed."}), 200
+
+
+
+
+@admin_bp.route("/api/admin/quotas/override", methods=["POST"])
+def api_admin_override_quota():
+    """
+    Sets or raises a daily quota limit for a specific user and records an audit log (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    user_id = payload.get("user_id", "").strip()
+    operation = payload.get("operation", "").strip().lower()
+    limit = payload.get("limit")
+    reason = payload.get("reason", "").strip()
+
+    if not user_id:
+        return jsonify({"success": False, "error": "user_id is required."}), 400
+    if not operation or operation not in ("analysis", "interview_eval", "summary"):
+        return jsonify({"success": False, "error": "operation must be one of: analysis, interview_eval, summary."}), 400
+    if limit is None:
+        return jsonify({"success": False, "error": "limit is required."}), 400
+
+    try:
+        limit_val = max(0, int(limit))
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "limit must be a positive integer."}), 400
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    from utils.daily_quota_service import daily_quota_service
+    res = daily_quota_service.set_user_limit_override(
+        admin_id=admin_id,
+        target_user_id=user_id,
+        operation=operation,
+        custom_limit=limit_val,
+        reason=reason
+    )
+    return jsonify(res), 200
+
+
+@admin_bp.route("/api/admin/quotas/reset", methods=["POST"])
+def api_admin_reset_quota():
+    """
+    Resets the daily quota usage counter to 0 for a user today and records an audit log (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    user_id = payload.get("user_id", "").strip()
+    operation = payload.get("operation", "").strip().lower() or None
+    reason = payload.get("reason", "").strip()
+
+    if not user_id:
+        return jsonify({"success": False, "error": "user_id is required."}), 400
+
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    from utils.daily_quota_service import daily_quota_service
+    res = daily_quota_service.reset_user_daily_usage(
+        admin_id=admin_id,
+        target_user_id=user_id,
+        operation=operation,
+        reason=reason
+    )
+    return jsonify(res), 200
+
+
+@admin_bp.route("/api/admin/quotas/audit-logs", methods=["GET"])
+def api_admin_quota_audit_logs():
+    """
+    Returns audit trail records for daily quota overrides and resets (#923).
+    Requires administrator access.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    target_user_id = request.args.get("user_id", "").strip() or None
+    limit = int(request.args.get("limit", 50))
+
+    from utils.daily_quota_service import daily_quota_service
+    logs = daily_quota_service.get_audit_logs(target_user_id=target_user_id, limit=limit)
+    return jsonify({"success": True, "logs": logs, "count": len(logs)}), 200
+
+
+# =====================================================================
+# CONTENT-SECURITY-POLICY VIOLATION REPORTS ADMIN VIEW (#928)
+# =====================================================================
+
+@admin_bp.route("/admin/csp-violations", methods=["GET"])
+def admin_csp_violations_view():
+    """
+    Renders the administrative CSP violation summary dashboard (#928).
+    Shows grouped `(directive, blocked_host, count)` records without PII or query strings.
+    """
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.csp_report_service import get_csp_violation_summaries
+
+    directive_filter = request.args.get("directive", "").strip() or None
+    data = get_csp_violation_summaries(directive_filter=directive_filter)
+    return render_template("admin_csp_violations.html", data=data)
+
+
+@admin_bp.route("/api/admin/csp-violations", methods=["GET"])
+def api_admin_csp_violations():
+    """Returns grouped CSP violation summaries in JSON for administrators (#928)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.csp_report_service import get_csp_violation_summaries
+
+    directive_filter = request.args.get("directive", "").strip() or None
+    limit = request.args.get("limit", 200, type=int) or 200
+    data = get_csp_violation_summaries(directive_filter=directive_filter, limit=limit)
+    return jsonify({"success": True, **data}), 200
+
+
+@admin_bp.route("/api/admin/csp-violations/clear", methods=["POST"])
+def api_admin_clear_csp_violations():
+    """Clears stored CSP violation summary counts (#928)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.csp_report_service import clear_csp_violation_summaries
+
+    deleted = clear_csp_violation_summaries()
+    return jsonify({"success": True, "deleted": deleted}), 200
+
+
+# =====================================================================
+# COLLEGE & BRANCH VOCABULARY MODERATION & NORMALIZATION (#1149)
+# =====================================================================
+
+@admin_bp.route("/admin/vocabulary", methods=["GET"])
+def admin_vocabulary_moderation_view():
+    """Admin portal for reviewing 'Other' college/branch submissions and migrating free-text values (#1149)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.vocabulary_service import (
+        list_vocabulary_submissions,
+        load_branch_vocabulary,
+        load_college_vocabulary,
+        normalize_existing_profiles,
+    )
+
+    status_filter = (request.args.get("status") or "pending").strip().lower()
+    kind_filter = (request.args.get("kind") or "all").strip().lower()
+    submissions = list_vocabulary_submissions(
+        status=status_filter,
+        kind=kind_filter if kind_filter in ("college", "branch") else None,
+    )
+    dry_run_report = normalize_existing_profiles(dry_run=True)
+
+    return render_template(
+        "admin_vocabulary_moderation.html",
+        submissions=submissions,
+        status_filter=status_filter,
+        kind_filter=kind_filter,
+        dry_run_report=dry_run_report,
+        branches=load_branch_vocabulary(),
+        colleges=load_college_vocabulary(),
+    )
+
+
+@admin_bp.route("/api/admin/vocabulary/submissions", methods=["GET"])
+def api_admin_vocabulary_submissions():
+    """Lists submitted custom 'Other' college/branch moderation items (#1149)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.vocabulary_service import list_vocabulary_submissions
+
+    status_filter = (request.args.get("status") or "pending").strip().lower()
+    kind_filter = (request.args.get("kind") or "").strip().lower() or None
+    submissions = list_vocabulary_submissions(status=status_filter, kind=kind_filter)
+    return jsonify({"success": True, "submissions": submissions}), 200
+
+
+@admin_bp.route("/api/admin/vocabulary/submissions/<submission_id>/moderate", methods=["POST"])
+@admin_bp.route("/admin/vocabulary/submissions/<submission_id>/moderate", methods=["POST"])
+def api_admin_moderate_vocabulary_submission(submission_id: str):
+    """Approves, merges into a canonical name, or rejects a custom 'Other' submission (#1149)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.vocabulary_service import moderate_vocabulary_submission
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+    action = (payload.get("action") or "").strip().lower()
+    mapped_canonical = (payload.get("mapped_canonical") or "").strip() or None
+    admin_id = flask_session.get("user_id") or "admin"
+
+    try:
+        result = moderate_vocabulary_submission(
+            submission_id=submission_id,
+            action=action,
+            mapped_canonical=mapped_canonical,
+            reviewed_by=str(admin_id),
+        )
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify({"success": True, **result}), 200
+
+    flash(f"Submission {result['status']} ({result.get('mapped_canonical') or result['raw_value']}).", "success")
+    return redirect(url_for("admin.admin_vocabulary_moderation_view"))
+
+
+@admin_bp.route("/api/admin/vocabulary/normalize", methods=["POST"])
+@admin_bp.route("/admin/vocabulary/normalize", methods=["POST"])
+def api_admin_normalize_vocabulary():
+    """Previews (`dry_run=true`) or applies (`dry_run=false`) profile vocabulary normalization (#1149)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.vocabulary_service import normalize_existing_profiles
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+    raw_dry = payload.get("dry_run", True)
+    dry_run = raw_dry.strip().lower() in ("true", "1", "yes", "on") if isinstance(raw_dry, str) else bool(raw_dry)
+
+    report = normalize_existing_profiles(dry_run=dry_run)
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify({"success": True, **report}), 200
+
+    flash(
+        f"Vocabulary normalization {'preview' if dry_run else 'applied'}: "
+        f"{report['updates_planned']} planned, {report['updates_applied']} applied.",
+        "success",
+    )
+    return redirect(url_for("admin.admin_vocabulary_moderation_view"))
+
+
+# =====================================================================
+# ADMIN COMPANY CSV BULK IMPORT ROUTES (#1137)
+# =====================================================================
+
+def _read_company_csv_request_input():
+    """Reads CSV bytes/string, optional filename, and JSON/form options from the request."""
+    from utils.company_csv_import_service import MAX_CSV_FILE_BYTES
+
+    if "file" in request.files:
+        uploaded = request.files["file"]
+        filename = (uploaded.filename or "").strip() or "upload.csv"
+        if not uploaded.filename:
+            return None, None, {}, "No CSV file selected."
+        raw_bytes = uploaded.read(MAX_CSV_FILE_BYTES + 1)
+        if not raw_bytes:
+            return None, filename, {}, "The uploaded CSV file is empty."
+        options = request.form.to_dict() if request.form else {}
+        return raw_bytes, filename, options, None
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+    csv_text = payload.get("csv_content", "")
+    filename = payload.get("filename") or "pasted.csv"
+    if not csv_text or not str(csv_text).strip():
+        return None, filename, payload, "No CSV content provided."
+    return str(csv_text), str(filename), payload, None
+
+
+@admin_bp.route("/admin/companies/import", methods=["GET"])
+def admin_company_import_view():
+    """Renders the admin-only CSV bulk company import page with validation preview (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import (
+        MAX_CSV_FILE_BYTES,
+        MAX_CSV_IMPORT_ROWS,
+        get_company_import_audit_logs,
+    )
+    from utils.company_profile_manager import ensure_company_profiles_table
+    from utils.database import get_db_connection
+
+    audit_logs = get_company_import_audit_logs(limit=30)
+    company_count = 0
+    with get_db_connection() as conn:
+        ensure_company_profiles_table(conn)
+        cur = conn.cursor()
+        cur.execute("SELECT COUNT(*) FROM company_profiles")
+        row = cur.fetchone()
+        company_count = int(row[0]) if row else 0
+
+    return render_template(
+        "admin_company_import.html",
+        audit_logs=audit_logs,
+        company_count=company_count,
+        max_file_mb=max(1, MAX_CSV_FILE_BYTES // (1024 * 1024)),
+        max_rows=MAX_CSV_IMPORT_ROWS,
+    )
+
+
+@admin_bp.route("/admin/companies/import/template.csv", methods=["GET"])
+def admin_download_company_import_template():
+    """Downloads a sample CSV template for bulk company onboarding (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import generate_company_import_template_csv
+
+    csv_text = generate_company_import_template_csv()
+    return Response(
+        csv_text,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=company_import_template.csv"},
+    )
+
+
+@admin_bp.route("/admin/companies/export.csv", methods=["GET"])
+def admin_export_companies_csv():
+    """Exports existing company profiles as CSV with formula-injection protection (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import export_companies_to_csv
+
+    csv_data = export_companies_to_csv()
+    filename = f"companies_export_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.csv"
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@admin_bp.route("/api/admin/companies/import/preview", methods=["POST"])
+def api_admin_preview_company_csv():
+    """Validates and classifies uploaded company CSV rows without modifying the database (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import parse_and_preview_company_csv
+
+    csv_data, _filename, _options, err = _read_company_csv_request_input()
+    if err or csv_data is None:
+        return jsonify({"success": False, "error": err or "Invalid CSV upload."}), 400
+
+    preview = parse_and_preview_company_csv(csv_data)
+    status_code = 200 if preview.get("success") else 400
+    return jsonify(preview), status_code
+
+
+@admin_bp.route("/api/admin/companies/import/confirm", methods=["POST"])
+def api_admin_confirm_company_csv_import():
+    """Applies a validated company CSV import only upon explicit admin confirmation (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import apply_company_csv_import
+
+    csv_data, filename, options, err = _read_company_csv_request_input()
+    if err or csv_data is None:
+        return jsonify({"success": False, "error": err or "Invalid CSV upload."}), 400
+
+    raw_confirm = options.get("confirm", True)
+    confirmed = (
+        raw_confirm.strip().lower() in ("true", "1", "yes", "on")
+        if isinstance(raw_confirm, str)
+        else bool(raw_confirm)
+    )
+    if not confirmed:
+        return jsonify({
+            "success": False,
+            "error": "Explicit confirmation is required before importing companies.",
+        }), 400
+
+    duplicate_strategy = (options.get("duplicate_strategy") or "skip").strip().lower()
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+
+    try:
+        result = apply_company_csv_import(
+            csv_content=csv_data,
+            admin_id=str(admin_id),
+            duplicate_strategy=duplicate_strategy,
+            ip_address=client_ip,
+            filename=filename,
+        )
+        status_code = 200 if result.get("success") else 400
+        return jsonify(result), status_code
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception:
+        logger.exception("Failed to apply company CSV import")
+        return jsonify({"success": False, "error": "Internal error applying company CSV import."}), 500
+
+
+@admin_bp.route("/api/admin/companies/import/export-issues.csv", methods=["POST"])
+def api_admin_export_company_import_issues():
+    """Exports preview invalid and duplicate rows safely with CSV injection neutralization (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import (
+        export_preview_issues_csv,
+        parse_and_preview_company_csv,
+    )
+
+    payload = request.get_json(silent=True) or {}
+    if isinstance(payload, dict) and payload.get("csv_content"):
+        preview = parse_and_preview_company_csv(str(payload["csv_content"]))
+        if not preview.get("success"):
+            return jsonify({"success": False, "error": preview.get("error") or "Invalid CSV."}), 400
+        dup_rows = preview.get("duplicate_rows", [])
+        inv_rows = preview.get("invalid_rows", [])
+    else:
+        dup_rows = payload.get("duplicate_rows") or []
+        inv_rows = payload.get("invalid_rows") or []
+
+    csv_data = export_preview_issues_csv(duplicate_rows=dup_rows, invalid_rows=inv_rows)
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=company_import_issues.csv"},
+    )
+
+
+@admin_bp.route("/api/admin/companies/import/audit-logs", methods=["GET"])
+def api_admin_company_import_audit_logs():
+    """Retrieves immutable admin bulk company import audit logs (#1137)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.company_csv_import_service import get_company_import_audit_logs
+
+    limit = request.args.get("limit", 50, type=int)
+    logs = get_company_import_audit_logs(limit=limit)
+    return jsonify({"success": True, "audit_logs": logs}), 200

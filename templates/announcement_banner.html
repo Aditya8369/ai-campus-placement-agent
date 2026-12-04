@@ -1,0 +1,41 @@
+<!-- Urgent Announcements Banner (#924) -->
+{% if active_announcements %}
+<div id="urgentAnnouncementsContainer" class="announcements-wrapper" role="region" aria-label="Campus announcements">
+  {% for ann in active_announcements %}
+  <div class="alert alert-{{ 'warning' if ann.severity == 'warning' else 'info' }} alert-dismissible fade show announcement-banner mb-0 rounded-0 border-start-0 border-end-0 border-top-0 d-flex align-items-center justify-content-between px-3 px-md-4 py-2"
+       id="announcement-{{ ann.id }}"
+       role="alert"
+       data-announcement-id="{{ ann.id }}">
+    <div class="d-flex align-items-center gap-2 flex-grow-1 overflow-hidden">
+      <i class="fa-solid {{ 'fa-triangle-exclamation text-warning' if ann.severity == 'warning' else 'fa-circle-info text-info' }} flex-shrink-0" aria-hidden="true"></i>
+      <div class="announcement-content text-break">
+        {% if ann.is_targeted %}
+        <span class="badge bg-dark bg-opacity-75 text-white me-2" title="Targeted cohort announcement">{{ ann.target_summary }}</span>
+        {% endif %}
+        <span class="announcement-text fw-medium">{{ ann.text | safe }}</span>
+        {% if ann.link_url %}
+        <a href="{{ ann.link_url }}" class="alert-link text-decoration-underline ms-2" target="_blank" rel="noopener noreferrer">
+          {{ ann.link_label or 'Learn more' }} <i class="fa-solid fa-arrow-up-right-from-square fa-2xs" aria-hidden="true"></i>
+        </a>
+        {% endif %}
+      </div>
+    </div>
+    <button type="button" class="btn-close ms-2 flex-shrink-0" data-bs-dismiss="alert" aria-label="Dismiss announcement"
+            onclick="dismissAnnouncementBanner('{{ ann.id }}')"></button>
+  </div>
+  {% endfor %}
+</div>
+<script>
+  function dismissAnnouncementBanner(announcementId) {
+    if (!announcementId) return;
+    fetch('/api/announcements/' + encodeURIComponent(announcementId) + '/dismiss', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    }).catch(function(err) {
+      console.warn('Could not record dismissal on server:', err);
+    });
+  }
+</script>
+{% endif %}

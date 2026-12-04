@@ -116,19 +116,31 @@ def rule_urgent_application_deadline(state: CandidateState) -> Optional[Recommen
     comp = state.urgent_application_company or "Target Company"
     role = state.urgent_application_role or "Role"
 
-    if days <= 0:
+    if days < 0:
+        overdue_by = abs(days)
+        time_desc = f"was due {overdue_by} day{'s' if overdue_by != 1 else ''} ago!"
+        badge = "Overdue"
+        headline = "Overdue Application Deadline"
+        reason = f"Application for {comp} has a deadline that has already passed."
+    elif days == 0:
         time_desc = "is due today!"
         badge = "Due Today"
+        headline = "Upcoming Application Deadline"
+        reason = f"Application for {comp} has an imminent deadline."
     elif days == 1:
         time_desc = "is due tomorrow!"
         badge = "Due Tomorrow"
+        headline = "Upcoming Application Deadline"
+        reason = f"Application for {comp} has an imminent deadline."
     else:
         time_desc = f"is due in {days} days."
         badge = f"Due in {days}d"
+        headline = "Upcoming Application Deadline"
+        reason = f"Application for {comp} has an imminent deadline."
 
     return RecommendedAction(
         id="urgent_application_deadline",
-        title=f"Upcoming Application Deadline: {comp}",
+        title=f"{headline}: {comp}",
         description=f"Your application for {role} at {comp} {time_desc} Review your documents and track your submission.",
         category="application",
         badge=badge,
@@ -137,7 +149,7 @@ def rule_urgent_application_deadline(state: CandidateState) -> Optional[Recommen
         button_text="Open Application Tracker",
         button_url="/applications",
         priority=10,
-        reason=f"Application for {comp} has an imminent deadline.",
+        reason=reason,
     )
 
 
@@ -693,22 +705,34 @@ def load_student_candidate_state(
                     WHERE student_id = ?
                       AND deadline_date IS NOT NULL
                       AND deadline_date != ''
-                      AND LOWER(status) NOT IN ('rejected', 'offer_accepted', 'withdrawn')
+                      AND LOWER(status) NOT IN ('rejected', 'selected', 'offer_accepted', 'withdrawn')
                     ORDER BY deadline_date ASC
                 """, (effective_student_id,))
                 app_rows = cursor.fetchall()
+                # Rows are sorted by deadline_date ASC, so the first upcoming match is the
+                # soonest one and the last overdue match is the most recently passed one.
+                upcoming = None
+                overdue = None
                 for a_row in app_rows:
                     d_parsed = _parse_date(a_row["deadline_date"])
-                    if d_parsed:
-                        delta = (d_parsed - today).days
-                        # Deadline is considered urgent if within next 3 days (or overdue)
-                        if delta <= 3:
-                            state.has_urgent_deadline = True
-                            state.urgent_application_company = a_row["company_name"]
-                            state.urgent_application_role = a_row["role_title"]
-                            state.urgent_deadline_date = a_row["deadline_date"]
-                            state.urgent_days_remaining = max(0, delta)
-                            break
+                    if not d_parsed:
+                        continue
+                    delta = (d_parsed - today).days
+                    if 0 <= delta <= 3:
+                        upcoming = (a_row, delta)
+                        break
+                    if delta < 0:
+                        overdue = (a_row, delta)
+                # A past deadline must not keep the card when a live one exists, and the
+                # sign is preserved so the renderer can tell "overdue" from "due today".
+                chosen = upcoming or overdue
+                if chosen:
+                    a_row, delta = chosen
+                    state.has_urgent_deadline = True
+                    state.urgent_application_company = a_row["company_name"]
+                    state.urgent_application_role = a_row["role_title"]
+                    state.urgent_deadline_date = a_row["deadline_date"]
+                    state.urgent_days_remaining = delta
 
         # 3. Mock Interviews & Last Interview Activity
         cursor.execute("""

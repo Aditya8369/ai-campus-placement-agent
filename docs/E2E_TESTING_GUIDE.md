@@ -58,3 +58,15 @@ pytest tests/test_e2e_student_workflow.py -v --no-cov
 # Execute alongside all unit test suites
 pytest -v --no-cov
 ```
+
+## Offline Upload-to-Report Smoke Test (No API Key Required)
+
+To run the fast offline smoke test from upload to report using `FakeAIClient` and the fictional sample resume (`tests/fixtures/smoke_sample_resume.txt`):
+
+```bash
+# Runs completely offline with no GEMINI_API_KEY
+pytest tests/test_e2e_upload_to_report_smoke.py -v --no-cov
+
+# Or using Python's built-in unittest runner:
+python -m unittest tests.test_e2e_upload_to_report_smoke -v
+```

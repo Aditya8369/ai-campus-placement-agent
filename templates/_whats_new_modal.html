@@ -1,0 +1,164 @@
+<!-- In-App 'What's New' Changelog Dialog (#1150) -->
+<div class="modal fade"
+     id="whatsNewModal"
+     tabindex="-1"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="whatsNewModalTitle"
+     aria-hidden="true"
+     data-mark-seen-url="/api/changelog/seen"
+     data-latest-entry-id="{{ whats_new.latest_entry_id if whats_new is defined and whats_new.latest_entry_id else '' }}"
+     data-csrf-token="{{ csrf_token() }}">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content shadow-lg border-0 rounded-4 overflow-hidden">
+      <div class="modal-header bg-light border-bottom px-4 py-3">
+        <h2 class="modal-title h5 fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="whatsNewModalTitle">
+          <i class="fa-solid fa-wand-magic-sparkles text-primary" aria-hidden="true"></i> What's New
+        </h2>
+        <button type="button"
+                class="btn-close"
+                data-bs-dismiss="modal"
+                id="whatsNewCloseBtn"
+                aria-label="Close What's new dialog"></button>
+      </div>
+      <div class="modal-body px-4 py-3" id="whatsNewEntriesList">
+        {% if whats_new is defined and whats_new.entries %}
+        <div class="vstack gap-3">
+          {% for entry in whats_new.entries %}
+          <article class="border rounded-3 p-3 bg-white whats-new-entry" data-entry-id="{{ entry.id }}" data-entry-date="{{ entry.date }}">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge bg-secondary-subtle text-dark border rounded-pill">{{ entry.category }}</span>
+                {% if entry.is_unseen %}
+                <span class="badge bg-primary text-white rounded-pill whats-new-entry-pill">New</span>
+                {% endif %}
+              </div>
+              <time class="small text-muted font-monospace" datetime="{{ entry.date }}">{{ entry.date }}</time>
+            </div>
+            <h3 class="h6 fw-bold text-dark mb-1">{{ entry.title }}</h3>
+            <p class="small text-secondary mb-0">{{ entry.summary }}</p>
+            {% if entry.link %}
+            <div class="mt-2">
+              <a href="{{ entry.link }}" class="small fw-semibold text-primary text-decoration-underline">
+                Try it now <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
+              </a>
+            </div>
+            {% endif %}
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+          <p class="small mb-0">No release updates published yet.</p>
+        </div>
+        {% endif %}
+      </div>
+      <div class="modal-footer bg-light border-top px-4 py-2 d-flex justify-content-between align-items-center">
+        <span class="small text-muted">Press <kbd>Esc</kbd> to close</span>
+        <button type="button"
+                class="btn btn-secondary btn-sm rounded-pill px-3"
+                data-bs-dismiss="modal"
+                id="whatsNewFooterCloseBtn">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    function initWhatsNewModal() {
+      var modalEl = document.getElementById("whatsNewModal");
+      var triggerBtn = document.getElementById("whatsNewTriggerBtn");
+      if (!modalEl || modalEl.dataset.whatsNewBound === "1") return;
+      modalEl.dataset.whatsNewBound = "1";
+
+      var badgeEl = document.getElementById("whatsNewUnseenBadge");
+      var closeBtn = document.getElementById("whatsNewCloseBtn");
+      var markedSeen = false;
+
+      function hideUnseenIndicators() {
+        if (badgeEl) {
+          badgeEl.classList.add("d-none");
+          badgeEl.setAttribute("data-unseen-count", "0");
+          badgeEl.setAttribute("aria-hidden", "true");
+          badgeEl.textContent = "0";
+        }
+        modalEl.querySelectorAll(".whats-new-entry-pill").forEach(function (pill) {
+          pill.classList.add("d-none");
+        });
+      }
+
+      function markChangelogSeen() {
+        if (markedSeen) return;
+        markedSeen = true;
+        var url = modalEl.getAttribute("data-mark-seen-url") || "/api/changelog/seen";
+        var latestId = modalEl.getAttribute("data-latest-entry-id") || "";
+        var csrfToken = modalEl.getAttribute("data-csrf-token") || "";
+        var headers = { "Content-Type": "application/json" };
+        if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+
+        fetch(url, {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({ entry_id: latestId })
+        })
+          .then(function (resp) {
+            if (resp && resp.ok) {
+              hideUnseenIndicators();
+            }
+          })
+          .catch(function () {});
+      }
+
+      function getFocusableElements() {
+        return Array.prototype.slice.call(
+          modalEl.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+        ).filter(function (el) {
+          return el.offsetParent !== null;
+        });
+      }
+
+      modalEl.addEventListener("shown.bs.modal", function () {
+        markChangelogSeen();
+        if (closeBtn) {
+          closeBtn.focus();
+        } else {
+          modalEl.focus();
+        }
+      });
+
+      modalEl.addEventListener("hidden.bs.modal", function () {
+        if (triggerBtn && typeof triggerBtn.focus === "function") {
+          triggerBtn.focus();
+        }
+      });
+
+      modalEl.addEventListener("keydown", function (evt) {
+        if (evt.key === "Tab") {
+          var focusables = getFocusableElements();
+          if (!focusables.length) return;
+          var first = focusables[0];
+          var last = focusables[focusables.length - 1];
+          if (evt.shiftKey && document.activeElement === first) {
+            evt.preventDefault();
+            last.focus();
+          } else if (!evt.shiftKey && document.activeElement === last) {
+            evt.preventDefault();
+            first.focus();
+          }
+        }
+      });
+
+      if (triggerBtn) {
+        triggerBtn.addEventListener("click", function () {
+          markChangelogSeen();
+        });
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initWhatsNewModal);
+    } else {
+      initWhatsNewModal();
+    }
+  })();
+</script>
