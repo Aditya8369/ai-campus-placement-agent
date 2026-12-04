@@ -2808,3 +2808,44 @@ def api_clear_interview_checkpoint():
     return jsonify({"status": "success", "cleared": cleared}), 200
 
 
+@interview_bp.route("/interview-plan", methods=["GET"])
+def interview_plan_view():
+    """Renders the Short-Notice Interview Prep Planner page."""
+    return render_template("interview_plan.html")
+
+
+@interview_bp.route("/api/interview-plan/generate", methods=["POST"])
+def api_generate_interview_plan():
+    """Generates an adaptive day-by-day interview plan for the remaining days."""
+    from utils.short_notice_plan_service import generate_short_notice_plan
+
+    payload = request.get_json(silent=True) or request.form
+    result = generate_short_notice_plan(
+        interview_date=payload.get("interview_date", ""),
+        company=payload.get("company", ""),
+        role=payload.get("role", ""),
+        hours_per_day=payload.get("hours_per_day", 3.0),
+    )
+    if not result.get("success"):
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
+@interview_bp.route("/api/interview-plan/restore", methods=["POST"])
+def api_restore_interview_plan():
+    """Restores a saved interview plan and checklist ticks from JSON."""
+    from utils.short_notice_plan_service import restore_plan_progress
+
+    if request.files and "file" in request.files:
+        raw_content = request.files["file"].read().decode("utf-8", errors="replace")
+        result = restore_plan_progress(raw_content)
+    else:
+        payload = request.get_json(silent=True)
+        result = restore_plan_progress(payload if payload is not None else "")
+
+    if not result.get("success"):
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
+
