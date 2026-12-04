@@ -164,6 +164,14 @@ SENTRY_TRACES_SAMPLE_RATE = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.0"))
 DISPLAY_TIMEZONE = os.getenv("DISPLAY_TIMEZONE", os.getenv("TIMEZONE", "Asia/Kolkata")).strip() or "Asia/Kolkata"
 TIMEZONE = DISPLAY_TIMEZONE
 
+# Configurable Resume Length & Page Count Thresholds
+RESUME_MIN_WORDS = int(os.getenv("RESUME_MIN_WORDS", "150"))
+RESUME_MAX_WORDS = int(os.getenv("RESUME_MAX_WORDS", "900"))
+RESUME_FRESHER_MAX_PAGES = int(os.getenv("RESUME_FRESHER_MAX_PAGES", "1"))
+RESUME_EXPERIENCED_MAX_PAGES = int(os.getenv("RESUME_EXPERIENCED_MAX_PAGES", "2"))
+RESUME_EXPERIENCED_YEARS = float(os.getenv("RESUME_EXPERIENCED_YEARS", "2.0"))
+RESUME_WORDS_PER_PAGE = int(os.getenv("RESUME_WORDS_PER_PAGE", "450"))
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:

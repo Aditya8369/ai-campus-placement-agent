@@ -846,6 +846,41 @@
         </div>
       </div>
 
+      <!-- Resume Length & Section Space Breakdown Card -->
+      {% set length_info = analysis.results.length_analysis if analysis and analysis.results and analysis.results.length_analysis is defined else none %}
+      {% if length_info %}
+      <div class="card glass-card p-4 border-0 mb-4" id="resumeLengthCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <div>
+            <span class="text-primary fw-semibold text-uppercase small">Resume Length &amp; Space Audit</span>
+            <h4 class="fw-bold mb-1">
+              <i class="fa-solid fa-ruler-vertical text-primary me-2"></i>
+              {{ length_info.page_count }} Page(s) &bull; {{ length_info.word_count }} Words
+            </h4>
+            <p class="text-secondary small mb-0">{{ length_info.message }}</p>
+          </div>
+          <span class="badge {% if length_info.flagged %}bg-warning-subtle text-warning border border-warning-subtle{% else %}bg-success-subtle text-success border border-success-subtle{% endif %} px-3 py-2 rounded-pill fw-bold">
+            {% if length_info.status == 'too_short' %}Too Short{% elif length_info.status == 'too_long' %}Too Long{% else %}Optimal Length{% endif %}
+          </span>
+        </div>
+        {% if length_info.section_breakdown %}
+        <div class="mt-2">
+          <div class="small fw-semibold text-dark mb-2">Space Used by Section</div>
+          <div class="row g-2">
+            {% for sec in length_info.section_breakdown %}
+            <div class="col-md-4">
+              <div class="p-2 rounded-3 bg-light d-flex justify-content-between align-items-center small">
+                <span class="fw-medium">{{ sec.section }}</span>
+                <span class="text-muted">{{ sec.word_count }} words ({{ sec.percentage }}%)</span>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
       <!-- ATS Layout & Format Compatibility Card (#474) -->
       {% set format_compat = format_compatibility|default(r_sum.format_compatibility if r_sum is defined else
       none)|default(analysis.results.format_compatibility if analysis and analysis.results else none) %}

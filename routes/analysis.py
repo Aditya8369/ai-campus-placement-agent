@@ -360,6 +360,20 @@ def analyze():
             analysis_payload["extracted_resume_text"] = extracted_resume_text
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
+            try:
+                from utils.resume_length_service import analyze_resume_length
+                target_upload_path = None
+                if file_uuid and resume_filename:
+                    cand_path = os.path.join(config.UPLOAD_FOLDER, secure_filename(f"{file_uuid}_{resume_filename}"))
+                    if os.path.exists(cand_path):
+                        target_upload_path = cand_path
+                analysis_payload["length_analysis"] = analyze_resume_length(
+                    file_input=target_upload_path,
+                    resume_text=extracted_resume_text,
+                    filename=resume_filename,
+                )
+            except Exception as len_err:
+                logger.warning(f"Non-blocking resume length analysis error: {len_err}")
 
         save_analysis(
             analysis_id=file_uuid,
@@ -4742,5 +4756,39 @@ def api_get_role_template_by_id(role_id: str):
         "success": True,
         "template": template
     }), 200
+
+
+@analysis_bp.route("/api/resume/length-analysis", methods=["POST"])
+def api_resume_length_analysis():
+    """
+    Counts pages and words for PDF/DOCX uploads or text, flags too-short/too-long resumes,
+    and shows which sections use the most space.
+    """
+    from utils.resume_length_service import analyze_resume_length
+
+    uploaded_file = request.files.get("resume") if request.files else None
+    payload = request.get_json(silent=True) or request.form
+    resume_text = payload.get("resume_text", "") if payload else ""
+    raw_exp = payload.get("experience_years") if payload else None
+    exp_years = None
+    if raw_exp not in (None, ""):
+        try:
+            exp_years = float(raw_exp)
+        except (TypeError, ValueError):
+            exp_years = None
+
+    if not uploaded_file and not resume_text.strip():
+        return jsonify({
+            "success": False,
+            "error": "Provide either a resume file (PDF/DOCX) or resume_text."
+        }), 400
+
+    result = analyze_resume_length(
+        file_input=uploaded_file if (uploaded_file and getattr(uploaded_file, "filename", "")) else None,
+        resume_text=resume_text,
+        filename=getattr(uploaded_file, "filename", None) if uploaded_file else None,
+        experience_years=exp_years,
+    )
+    return jsonify({"success": True, "length_analysis": result}), 200
 
 
