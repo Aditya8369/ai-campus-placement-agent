@@ -645,7 +645,8 @@ SYNTHETIC_SAMPLE_ROLE_PREPARATION: Dict[str, Any] = {
 def get_synthetic_sample_analysis() -> Dict[str, Any]:
     """Returns a fresh deep copy of the synthetic sample analysis record."""
     record = copy.deepcopy(SYNTHETIC_SAMPLE_ANALYSIS_RECORD)
-    # Ensure nested dictionary results is properly populated
+    record.setdefault("is_demo", True)
+    record.setdefault("demo_label", "Sample Demo Result (Fictional Resume)")
     return record
 
 
