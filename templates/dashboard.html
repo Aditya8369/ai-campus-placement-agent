@@ -4367,6 +4367,11 @@
                     {{ timeline.summary.future_count }} Future Date{{ 's' if timeline.summary.future_count != 1 else '' }}
                   </span>
                   {% endif %}
+                  {% if timeline.summary and timeline.summary.mixed_format_count > 0 %}
+                  <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill small">
+                    {{ timeline.summary.mixed_format_count }} Mixed Format{{ 's' if timeline.summary.mixed_format_count != 1 else '' }}
+                  </span>
+                  {% endif %}
                 </div>
               </div>
             </div>
