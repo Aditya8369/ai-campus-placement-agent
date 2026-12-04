@@ -588,6 +588,8 @@ def create_app(config_override=None) -> Flask:
             "session_timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
             "session_warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
             "is_authenticated": bool(flask_session.get("user_id")),
+            "ai_features_enabled": current_app.config.get("AI_FEATURES_ENABLED", True),
+            "ai_disabled_banner": current_app.config.get("AI_DISABLED_BANNER"),
         }
 
 
