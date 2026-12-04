@@ -2121,6 +2121,9 @@
               <span class="fw-bold fs-4 text-dark" id="atsBreakdownTotalScore">{{ breakdown.total_score }}</span>
               <span class="text-muted small">/ 100</span>
             </div>
+            <span class="badge bg-light text-secondary border px-2 py-1 rounded-pill small" id="atsScoringProfileBadge">
+              Profile: {{ breakdown.profile_name|default('default') }}
+            </span>
             <span
               class="badge {{ 'bg-success-subtle text-success' if breakdown.total_score >= 80 else ('bg-primary-subtle text-primary' if breakdown.total_score >= 65 else 'bg-warning-subtle text-dark border-warning-subtle') }} border fs-6 px-3 py-2 rounded-pill"
               id="atsBreakdownRatingBadge">
