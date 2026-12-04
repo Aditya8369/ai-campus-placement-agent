@@ -1323,6 +1323,82 @@
         </div>
       </div>
 
+      <!-- Skills Section Reorganizer Card -->
+      <div class="card glass-card p-4 border-0 mb-4" id="skillsReorganizerCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <div>
+            <span class="text-primary fw-semibold text-uppercase small">Recruiter-Scannable Skills</span>
+            <h4 class="fw-bold mb-1">
+              <i class="fa-solid fa-layer-group text-primary me-2"></i>Skills Section Reorganizer
+            </h4>
+            <p class="text-secondary small mb-0">
+              Groups your existing skills into categories ordered by relevance to your target role, without adding any unverified skills.
+            </p>
+          </div>
+          <div class="d-flex gap-2 align-items-center">
+            <select id="skillsRoleSelect" class="form-select form-select-sm" aria-label="Target role for skills ordering">
+              <option value="software_developer">Software Developer</option>
+              <option value="backend_developer">Backend Developer</option>
+              <option value="frontend_developer">Frontend Developer</option>
+              <option value="full_stack_developer">Full Stack Developer</option>
+              <option value="data_analyst">Data Analyst</option>
+              <option value="data_scientist">Data Scientist</option>
+              <option value="devops_engineer">DevOps Engineer</option>
+            </select>
+            <button type="button" id="btnReorganizeSkills" class="btn btn-sm btn-primary rounded-pill px-3">Reorganize</button>
+          </div>
+        </div>
+        <textarea id="skillsInputText" class="form-control form-control-sm mb-2" rows="2"
+          placeholder="Paste comma-separated skills from your resume...">{% if analysis and analysis.results and analysis.results.job_match and analysis.results.job_match.matched_skills %}{{ analysis.results.job_match.matched_skills|join(', ') }}{% endif %}</textarea>
+        <div id="skillsReorganizedOutputWrap" class="d-none">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-semibold">Proposed Skills Section (Plain Text)</span>
+            <button type="button" id="btnCopyReorganizedSkills" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+              <i class="fa-regular fa-copy me-1"></i> Copy Plain Text
+            </button>
+          </div>
+          <pre id="skillsReorganizedPlainText" class="bg-light p-3 rounded-3 small mb-0"></pre>
+        </div>
+      </div>
+      <script>
+        (function () {
+          const roleEl = document.getElementById("skillsRoleSelect");
+          const inputEl = document.getElementById("skillsInputText");
+          const runBtn = document.getElementById("btnReorganizeSkills");
+          const outWrap = document.getElementById("skillsReorganizedOutputWrap");
+          const preEl = document.getElementById("skillsReorganizedPlainText");
+          const copyBtn = document.getElementById("btnCopyReorganizedSkills");
+          if (!runBtn || !inputEl || !preEl) return;
+
+          function runReorganize() {
+            fetch("/api/resume/reorganize-skills", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                skills_text: inputEl.value,
+                target_role: roleEl ? roleEl.value : "software_developer",
+              }),
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (data) {
+                if (!data.success || !data.reorganized) return;
+                preEl.textContent = data.reorganized.plain_text || "";
+                outWrap.classList.remove("d-none");
+              })
+              .catch(function () {});
+          }
+
+          runBtn.addEventListener("click", runReorganize);
+          if (roleEl) roleEl.addEventListener("change", runReorganize);
+          if (copyBtn) {
+            copyBtn.addEventListener("click", function () {
+              if (!preEl.textContent || !navigator.clipboard) return;
+              navigator.clipboard.writeText(preEl.textContent);
+            });
+          }
+        })();
+      </script>
+
       <!-- ATS Layout & Format Compatibility Card (#474) -->
       {% set format_compat = format_compatibility|default(r_sum.format_compatibility if r_sum is defined else
       none)|default(analysis.results.format_compatibility if analysis and analysis.results else none) %}
