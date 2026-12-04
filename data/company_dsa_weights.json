@@ -1,0 +1,176 @@
+{
+    "schema_version": "1.0",
+    "difficulty_points": {
+        "easy": 1.0,
+        "medium": 2.5,
+        "hard": 4.5
+    },
+    "topics": [
+        {
+            "id": "arrays_hashing",
+            "name": "Arrays, Strings & Hashing",
+            "target_easy": 15,
+            "target_medium": 15,
+            "target_hard": 4,
+            "sample_patterns": "Prefix sums, frequency maps, subarrays, string manipulation"
+        },
+        {
+            "id": "two_pointers_sliding_window",
+            "name": "Two Pointers & Sliding Window",
+            "target_easy": 8,
+            "target_medium": 12,
+            "target_hard": 3,
+            "sample_patterns": "Variable window, monotonic deque, sorted pair search"
+        },
+        {
+            "id": "binary_search",
+            "name": "Binary Search & Answer Space",
+            "target_easy": 8,
+            "target_medium": 10,
+            "target_hard": 3,
+            "sample_patterns": "Rotated arrays, predicate binary search (allocate pages / koko bananas)"
+        },
+        {
+            "id": "linked_lists_stacks_queues",
+            "name": "Linked Lists, Stacks & Queues",
+            "target_easy": 10,
+            "target_medium": 10,
+            "target_hard": 2,
+            "sample_patterns": "Fast/slow pointers, monotonic stack, LRU cache"
+        },
+        {
+            "id": "trees_bst",
+            "name": "Trees & Binary Search Trees",
+            "target_easy": 10,
+            "target_medium": 12,
+            "target_hard": 3,
+            "sample_patterns": "DFS/BFS traversals, LCA, diameter, BST validation"
+        },
+        {
+            "id": "graphs_shortest_path",
+            "name": "Graphs, Topological Sort & Shortest Path",
+            "target_easy": 5,
+            "target_medium": 12,
+            "target_hard": 4,
+            "sample_patterns": "BFS/DFS grids, Kahn's algorithm, Dijkstra, Union-Find (DSU)"
+        },
+        {
+            "id": "dynamic_programming",
+            "name": "Dynamic Programming",
+            "target_easy": 5,
+            "target_medium": 14,
+            "target_hard": 5,
+            "sample_patterns": "1D/2D DP, knapsack, LIS, LCS, DP on trees/grids"
+        },
+        {
+            "id": "greedy_heaps",
+            "name": "Greedy & Priority Queues (Heaps)",
+            "target_easy": 8,
+            "target_medium": 10,
+            "target_hard": 3,
+            "sample_patterns": "Interval scheduling, Top-K elements, median stream"
+        }
+    ],
+    "company_weights": {
+        "General SDE": {
+            "arrays_hashing": 18,
+            "two_pointers_sliding_window": 14,
+            "binary_search": 10,
+            "linked_lists_stacks_queues": 10,
+            "trees_bst": 12,
+            "graphs_shortest_path": 12,
+            "dynamic_programming": 14,
+            "greedy_heaps": 10
+        },
+        "Google": {
+            "arrays_hashing": 12,
+            "two_pointers_sliding_window": 10,
+            "binary_search": 10,
+            "linked_lists_stacks_queues": 8,
+            "trees_bst": 14,
+            "graphs_shortest_path": 20,
+            "dynamic_programming": 18,
+            "greedy_heaps": 8
+        },
+        "Microsoft": {
+            "arrays_hashing": 16,
+            "two_pointers_sliding_window": 14,
+            "binary_search": 10,
+            "linked_lists_stacks_queues": 12,
+            "trees_bst": 16,
+            "graphs_shortest_path": 12,
+            "dynamic_programming": 12,
+            "greedy_heaps": 8
+        },
+        "Amazon": {
+            "arrays_hashing": 16,
+            "two_pointers_sliding_window": 14,
+            "binary_search": 10,
+            "linked_lists_stacks_queues": 10,
+            "trees_bst": 16,
+            "graphs_shortest_path": 12,
+            "dynamic_programming": 10,
+            "greedy_heaps": 12
+        },
+        "Adobe": {
+            "arrays_hashing": 15,
+            "two_pointers_sliding_window": 12,
+            "binary_search": 10,
+            "linked_lists_stacks_queues": 12,
+            "trees_bst": 15,
+            "graphs_shortest_path": 12,
+            "dynamic_programming": 16,
+            "greedy_heaps": 8
+        },
+        "Flipkart": {
+            "arrays_hashing": 14,
+            "two_pointers_sliding_window": 12,
+            "binary_search": 12,
+            "linked_lists_stacks_queues": 10,
+            "trees_bst": 12,
+            "graphs_shortest_path": 16,
+            "dynamic_programming": 14,
+            "greedy_heaps": 10
+        },
+        "Zoho": {
+            "arrays_hashing": 28,
+            "two_pointers_sliding_window": 18,
+            "binary_search": 10,
+            "linked_lists_stacks_queues": 14,
+            "trees_bst": 10,
+            "graphs_shortest_path": 6,
+            "dynamic_programming": 6,
+            "greedy_heaps": 8
+        },
+        "TCS": {
+            "arrays_hashing": 30,
+            "two_pointers_sliding_window": 18,
+            "binary_search": 12,
+            "linked_lists_stacks_queues": 12,
+            "trees_bst": 8,
+            "graphs_shortest_path": 6,
+            "dynamic_programming": 6,
+            "greedy_heaps": 8
+        },
+        "Infosys": {
+            "arrays_hashing": 24,
+            "two_pointers_sliding_window": 16,
+            "binary_search": 12,
+            "linked_lists_stacks_queues": 12,
+            "trees_bst": 10,
+            "graphs_shortest_path": 8,
+            "dynamic_programming": 8,
+            "greedy_heaps": 10
+        },
+        "Accenture": {
+            "arrays_hashing": 28,
+            "two_pointers_sliding_window": 18,
+            "binary_search": 12,
+            "linked_lists_stacks_queues": 14,
+            "trees_bst": 10,
+            "graphs_shortest_path": 4,
+            "dynamic_programming": 6,
+            "greedy_heaps": 8
+        }
+    }
+}

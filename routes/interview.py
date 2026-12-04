@@ -41,42 +41,94 @@ from utils.rate_limiter import rate_limit
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from utils.database import (
+    check_voting_rate_limit,
+    create_interview_session,
+    create_preparation_note,
+    delete_preparation_note,
+    get_interview_bookmark_by_id,
+    get_interview_bookmark_practice_stats,
+    get_interview_bookmarks,
+    get_interview_experiences,
+    get_interview_session,
+    get_note_category_counts,
+    get_preparation_note_by_id,
+    get_preparation_notes,
+    get_student_aptitude_attempts,
+    get_student_gd_attempts,
+    get_student_interview_performance_analytics,
+    get_student_weak_aptitude_topics,
+    get_user_helpful_votes,
+    is_interview_bookmarked,
+    record_preparation_activity,
+    remove_interview_bookmark,
+    report_interview_experience,
+    reset_interview_bookmarks_practice,
+    save_interview_bookmark,
+    save_interview_experience,
+    toggle_helpful_vote,
+    transaction,
+    update_interview_bookmark_practice,
+    update_interview_session,
+    update_preparation_note,
+)
+from utils.aptitude_service import (
+    generate_aptitude_test_set,
+    get_available_topics,
+    get_student_aptitude_summary,
+    record_and_evaluate_aptitude_test,
+)
+from utils.group_discussion_service import (
+    MIN_WORD_COUNT,
+    RECOMMENDED_MAX_WORDS,
+    RECOMMENDED_MIN_WORDS,
+    VALID_CATEGORIES,
+    VALID_CONTRIBUTION_TYPES,
+    get_random_topic,
+    get_topic_by_id,
+    get_topics_by_category,
+    load_gd_topics,
+    record_and_evaluate_gd_attempt,
+)
+from utils.topic_practice_service import (
+    evaluate_topic_answer,
+    generate_topic_interview_question,
+    get_supported_topics,
+    record_practice_session,
+)
+from utils.experience_search_service import (
+    get_interview_filter_facets,
+    search_and_filter_interview_experiences,
+)
+from utils.deadline_reminders import get_email_notification_preferences
+from .common import (
+    APTITUDE_CATEGORIES,
+    NOTE_CATEGORIES,
+    _get_current_student_id,
+    _is_student_authorized,
+    email_service,
+    get_analysis,
+    get_db_connection,
+    live_interview_agent,
+    project_deep_dive_agent,
+    self_introduction_agent,
+    star_evaluation_agent,
+)
+from db.interviews import (
+    record_bookmark_score,
+    MAX_BOOKMARKS_PER_STUDENT,
+    GOOD_SCORE_THRESHOLD,
+    MASTERY_GOOD_SCORE_COUNT,
+)
+from utils.interview_faq_service import get_frequently_asked_questions
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
-from utils.demo_mode import *
-from utils.role_skill_gap_service import *
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
@@ -104,7 +156,10 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
+from utils.behavioural_story_service import (
+    behavioural_story_service,
+    CORE_COMPETENCY_TAGS,
+)
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -112,11 +167,57 @@ from utils.logger_config import (
     register_sensitive_text,
     clear_sensitive_texts,
 )
-from .common import *
 
 logger = logging.getLogger(__name__)
 
 interview_bp = Blueprint("interview", __name__)
+
+@interview_bp.route("/api/interview/interviewer-styles", methods=["GET"])
+def api_get_interviewer_styles():
+    """
+    Returns available interviewer styles/personas presets (#686).
+    """
+    from utils.interviewer_style_service import get_available_styles
+    styles = get_available_styles()
+    return jsonify({
+        "status": "success",
+        "styles": styles
+    })
+
+
+@interview_bp.route("/api/interview/interviewer-style", methods=["POST"])
+def api_set_interviewer_style():
+    """
+    Saves candidate preference for interviewer persona (#686).
+    """
+    from utils.interviewer_style_service import normalize_style_id, get_style_config
+    data = request.get_json(silent=True) or {}
+    raw_style = data.get("style") or data.get("style_id") or data.get("interviewer_style")
+    normalized_style = normalize_style_id(raw_style)
+    flask_session["interviewer_style"] = normalized_style
+    return jsonify({
+        "status": "success",
+        "selected_style": normalized_style,
+        "style": get_style_config(normalized_style)
+    })
+
+
+@interview_bp.route("/interview/academic-questions")
+def academic_questions_guide() -> str:
+    """Render the guide without reading the student's profile or interview session."""
+    return render_template("academic_questions_guide.html")
+
+
+@interview_bp.route("/video-readiness")
+@interview_bp.route("/interview/readiness-check")
+def video_readiness_check() -> str:
+    """
+    Renders the client-side video interview readiness checker (#1134).
+    All camera, microphone, lighting, and connection checks run strictly in the browser;
+    no media or audio leaves the device.
+    """
+    return render_template("video_readiness.html")
+
 
 @interview_bp.route("/interview/<analysis_id>")
 def interview(analysis_id: str) -> str:
@@ -125,7 +226,15 @@ def interview(analysis_id: str) -> str:
     Supports optional ?round=HR|Technical|Behavioral filter to practice focused rounds.
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record and analysis_id.startswith("saved_analysis_"):
+        analysis_record = {
+            "id": analysis_id,
+            "student_id": flask_session.get("user_id") or "default_student",
+            "company_name": "Saved Questions",
+            "job_title": "Saved Practice",
+            "results": {"interview_questions": {}}
+        }
+    elif not analysis_record or not _is_student_authorized(analysis_record):
         flash("Cannot initialize mock interview. Parent analysis not found.", "error")
         return redirect(url_for("index"))
 
@@ -142,14 +251,33 @@ def interview(analysis_id: str) -> str:
     selected_difficulty = normalize_difficulty(request.args.get("difficulty"))
     difficulty_meta = get_difficulty_metadata(selected_difficulty)
 
-    # Key session by round and difficulty if customized
-    diff_slug = selected_difficulty.lower()
-    session_id_parts = [analysis_id]
-    if active_round in round_map.values():
-        session_id_parts.append(raw_round)
-    if diff_slug != "intermediate":
-        session_id_parts.append(diff_slug)
-    session_id = "_".join(session_id_parts)
+    # Interviewer style / persona selection (#686)
+    from utils.interviewer_style_service import (
+        get_available_styles,
+        get_style_config,
+        normalize_style_id,
+        apply_interviewer_style_to_questions,
+    )
+    req_style = request.args.get("style") or flask_session.get("interviewer_style") or "friendly"
+    selected_style = normalize_style_id(req_style)
+    flask_session["interviewer_style"] = selected_style
+    style_meta = get_style_config(selected_style)
+    available_styles = get_available_styles()
+
+    # Key session by round, difficulty, and style if customized (or use custom session_id #846)
+    custom_session_id = request.args.get("session_id")
+    if custom_session_id:
+        session_id = custom_session_id
+    else:
+        diff_slug = selected_difficulty.lower()
+        session_id_parts = [analysis_id]
+        if active_round in round_map.values():
+            session_id_parts.append(raw_round)
+        if diff_slug != "intermediate":
+            session_id_parts.append(diff_slug)
+        if selected_style != "friendly":
+            session_id_parts.append(selected_style)
+        session_id = "_".join(session_id_parts)
 
     # Load or initialize the interview session from DB
     interview_session = get_interview_session(session_id)
@@ -199,12 +327,17 @@ def interview(analysis_id: str) -> str:
             min_count=5
         )
 
+        # Apply interviewer style formatting & metadata (#686)
+        flat_questions_list = apply_interviewer_style_to_questions(flat_questions_list, selected_style)
+
         # Save new session into SQLite DB
         create_interview_session(
             interview_id=session_id,
             analysis_id=analysis_id,
             questions_list=flat_questions_list
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("interview_started")
         interview_session = get_interview_session(session_id)
 
     # Ensure existing in-progress session has at least 5 questions
@@ -216,6 +349,7 @@ def interview(analysis_id: str) -> str:
             target_company=analysis_record.get("company_name", "General"),
             min_count=5
         )
+        topped_up_questions = apply_interviewer_style_to_questions(topped_up_questions, selected_style)
         conn = get_db_connection()
         try:
             cursor = conn.cursor()
@@ -243,6 +377,9 @@ def interview(analysis_id: str) -> str:
         active_round=active_round,
         selected_difficulty=selected_difficulty,
         difficulty_meta=difficulty_meta,
+        available_styles=available_styles,
+        current_style=selected_style,
+        style_meta=style_meta,
         company_name=analysis_record.get("company_name", "General"),
     )
 
@@ -291,12 +428,23 @@ def submit_interview_answer(analysis_id: str):
         if is_behav is None:
             is_behav = live_interview_agent.is_behavioral_question(target_question.get("question", ""), q_type)
 
+        # Determine interviewer persona style (#686)
+        from utils.interviewer_style_service import normalize_style_id
+        target_style = normalize_style_id(
+            post_data.get("interviewer_style")
+            or target_question.get("interviewer_style")
+            or session.get("interviewer_style")
+            or flask_session.get("interviewer_style")
+            or "friendly"
+        )
+
         # Call InterviewAgent to dynamically evaluate response accuracy, metrics, and suggestions
         evaluation_results = live_interview_agent.evaluate_answer(
             question_type=q_type,
             question=target_question["question"],
             answer=candidate_response,
-            is_behavioral=is_behav
+            is_behavioral=is_behav,
+            interviewer_style=target_style,
         )
 
         # Enhance with deep STAR evaluation and non-verbal speech telemetry
@@ -361,6 +509,7 @@ def submit_interview_answer(analysis_id: str):
             "time_taken_seconds": time_taken_seconds,
             "time_limit_seconds": time_limit_seconds,
             "time_display": time_display,
+            "interviewer_style": target_style,
         }
 
         # Check if an answer already exists for this question (Retry loop #467)
@@ -435,8 +584,71 @@ def submit_interview_answer(analysis_id: str):
         except Exception as e_streak:
             logger.warning(f"Could not record streak for interview answer: {e_streak}")
 
+        # Score tracking and auto-removal for bookmarked questions (#846)
+        bookmark_mastery = None
+        try:
+            score_cand = evaluation_results.get("score") or evaluation_results.get("star_score") or evaluation_results.get("overall_score")
+            if score_cand is not None:
+                q_text_cur = target_question.get("question", "")
+                q_id_bm = target_question.get("bookmark_question_id") or f"q-{question_index}"
+                mastery_info = record_bookmark_score(streak_student_id, q_id_bm, float(score_cand))
+                if not mastery_info.get("found") and q_text_cur:
+                    mastery_info = record_bookmark_score(streak_student_id, q_text_cur, float(score_cand))
+                if mastery_info.get("found"):
+                    bookmark_mastery = mastery_info
+                    evaluation_results["bookmark_mastery"] = mastery_info
+        except Exception as e_score_track:
+            logger.warning(f"Could not record bookmark score in submit_answer: {e_score_track}")
+
+        # Interview Spaced Repetition Flashcards for low scores (#919)
+        flashcard_created_info = None
+        try:
+            from utils.interview_flashcard_service import record_interview_flashcard_if_low_score
+            eval_score = None
+            if score_cand is not None:
+                eval_score = float(score_cand)
+            else:
+                component_scores = [
+                    evaluation_results.get("technical_accuracy"),
+                    evaluation_results.get("communication_score"),
+                    evaluation_results.get("confidence_score")
+                ]
+                valid_scores = [s for s in component_scores if isinstance(s, (int, float))]
+                if valid_scores:
+                    eval_score = sum(valid_scores) / len(valid_scores)
+
+            if eval_score is not None:
+                model_ans = (
+                    evaluation_results.get("feedback")
+                    or evaluation_results.get("model_answer")
+                    or ""
+                )
+                key_pts = evaluation_results.get("suggestions") or []
+                if evaluation_results.get("tip"):
+                    key_pts = [evaluation_results.get("tip")] + [k for k in key_pts if k != evaluation_results.get("tip")]
+
+                fc_res = record_interview_flashcard_if_low_score(
+                    student_id=streak_student_id,
+                    question=target_question.get("question", ""),
+                    score=eval_score,
+                    category=q_type,
+                    topic=target_question.get("topic", "General"),
+                    difficulty=target_question.get("difficulty", "Medium"),
+                    model_answer=model_ans,
+                    key_points=key_pts,
+                    threshold=70.0
+                )
+                if fc_res and fc_res.get("created"):
+                    flashcard_created_info = fc_res
+                    evaluation_results["flashcard_created"] = True
+                    evaluation_results["flashcard_id"] = fc_res.get("card", {}).get("id")
+        except Exception as e_fc:
+            logger.warning(f"Could not record interview flashcard for low score: {e_fc}")
+
         result_payload = {
             "evaluation": evaluation_results,
+            "bookmark_mastery": bookmark_mastery,
+            "flashcard_info": flashcard_created_info,
             "attempt_number": response_record.get("attempt_number", 1),
             "retry_count": response_record.get("retry_count", 0),
             "retries_left": response_record.get("retries_left", MAX_RETRIES_PER_QUESTION),
@@ -1119,26 +1331,55 @@ def download_interview_transcript(analysis_id: str):
 @interview_bp.route("/interview-history")
 def interview_history_view():
     """
-    Mock Interview Performance History view (#144).
-    Displays historical mock interview attempts, scores by question type, and score progression trends.
+    Mock Interview Performance History view (#144, #787).
+    Displays historical mock interview attempts, scores by question type,
+    score progression trends, and directional interview readiness trend predictions.
     """
-    student_id = request.args.get("student_id", "default_student").strip()
+    from utils.interview_readiness_trend_service import predict_interview_readiness_trend
+    student_id = (request.args.get("student_id") or flask_session.get("user_id") or "default_student").strip()
     analytics = get_student_interview_performance_analytics(student_id=student_id)
-    return render_template("interview_history.html", analytics=analytics, student_id=student_id)
+    readiness_trend = predict_interview_readiness_trend(student_id=student_id)
+    return render_template(
+        "interview_history.html",
+        analytics=analytics,
+        student_id=student_id,
+        readiness_trend=readiness_trend,
+    )
 
 
 @interview_bp.route("/api/interview-history")
 def api_interview_history():
     """
-    API endpoint returning historical mock interview attempts and analytics (#144).
+    API endpoint returning historical mock interview attempts, analytics, and readiness trend (#144, #787).
     """
-    student_id = request.args.get("student_id", "default_student").strip()
+    from utils.interview_readiness_trend_service import predict_interview_readiness_trend
+    student_id = (request.args.get("student_id") or flask_session.get("user_id") or "default_student").strip()
     analytics = get_student_interview_performance_analytics(student_id=student_id)
+    readiness_trend = predict_interview_readiness_trend(student_id=student_id)
     return jsonify({
         "success": True,
         "student_id": student_id,
-        "analytics": analytics
+        "analytics": analytics,
+        "readiness_trend": readiness_trend,
     })
+
+
+@interview_bp.route("/api/interview/readiness-trend")
+@interview_bp.route("/api/interview-readiness-trend")
+def api_interview_readiness_trend():
+    """
+    API endpoint returning interview readiness trend predictions (#787).
+    Projects improving, stable, or at risk trajectory from recent practice scores
+    and completed tasks, clearly labeled as a directional planning estimate.
+    """
+    from utils.interview_readiness_trend_service import predict_interview_readiness_trend
+    student_id = (request.args.get("student_id") or flask_session.get("user_id") or "default_student").strip()
+    trend_prediction = predict_interview_readiness_trend(student_id=student_id)
+    return jsonify({
+        "success": True,
+        "student_id": student_id,
+        "readiness_trend": trend_prediction,
+    }), 200
 
 
 @interview_bp.route("/api/notifications/remind-interview", methods=["POST"])
@@ -1185,6 +1426,7 @@ def interview_experiences_view():
     company_filter = request.args.get("company", "").strip()
     category_filter = request.args.get("category", "All").strip()
     search_query = request.args.get("search", "").strip()
+    sort_by = (request.args.get("sort_by") or request.args.get("sort", "date_desc")).strip()
 
     if request.method == "POST":
         company_name = request.form.get("company_name", "").strip()
@@ -1245,8 +1487,16 @@ def interview_experiences_view():
     experiences = get_interview_experiences(
         company_name=company_filter,
         category_filter=category_filter,
-        search_query=search_query
+        search_query=search_query,
+        sort_by=sort_by,
     )
+
+    # Decorate experiences with helpful vote state for current user (#693)
+    user_voted_ids = get_user_helpful_votes(student_id)
+    for exp in experiences:
+        exp["helpful_count"] = int(exp.get("helpful_count") or 0)
+        exp["user_voted_helpful"] = (exp.get("id") in user_voted_ids)
+        exp["is_own_post"] = (str(exp.get("student_id", "")).strip().lower() == student_id.strip().lower())
 
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", 10, type=int)
@@ -1258,13 +1508,17 @@ def interview_experiences_view():
         base_url="/interview-experiences"
     )
 
+    frequently_asked = get_frequently_asked_questions(company_filter) if company_filter else []
+
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
             "count": len(pagination.items),
             "total": len(experiences),
+            "sort_by": sort_by,
             "experiences": pagination.items,
-            "pagination": pagination.to_dict()
+            "pagination": pagination.to_dict(),
+            "frequently_asked_questions": frequently_asked,
         }), 200
 
     return render_template(
@@ -1274,7 +1528,8 @@ def interview_experiences_view():
         company_filter=company_filter,
         category_filter=category_filter,
         search_query=search_query,
-        student_id=student_id
+        student_id=student_id,
+        frequently_asked_questions=frequently_asked,
     )
 
 
@@ -1290,6 +1545,43 @@ def api_report_interview_experience(exp_id: str):
         "success": reported,
         "message": "Submission reported and flagged for moderation review." if reported else "Experience not found."
     }), (200 if reported else 404)
+
+
+@interview_bp.route("/api/interview-experiences/<exp_id>/helpful", methods=["POST"])
+@interview_bp.route("/api/interview-experiences/<exp_id>/vote", methods=["POST"])
+@rate_limit(max_requests=20, window_seconds=60, scope="helpful_vote", is_api=True)
+def api_toggle_interview_helpful_vote(exp_id: str):
+    """
+    Toggles helpful vote on an approved interview experience (#693).
+    One vote per user per experience, can be removed, and not possible on own posts.
+    Rate limited with sliding window. Voter identities are never exposed publicly.
+    """
+    payload = request.get_json(silent=True) or request.form or {}
+    student_id = (
+        payload.get("student_id")
+        or request.args.get("student_id")
+        or flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+    )
+    if not student_id or not str(student_id).strip():
+        client_ip = limiter.get_client_ip()
+        student_id = f"guest_{client_ip.replace('.', '_').replace(':', '_')}"
+
+    clean_student_id = str(student_id).strip()
+
+    is_allowed, remaining, reset_secs = check_voting_rate_limit(clean_student_id)
+    if not is_allowed:
+        return jsonify({
+            "success": False,
+            "error": "You have exceeded the voting rate limit. Please try again later.",
+            "retry_after": int(reset_secs) + 1,
+        }), 429
+
+    result = toggle_helpful_vote(experience_id=exp_id, student_id=clean_student_id)
+    status_code = result.get("code", 200)
+    res_dict = {k: v for k, v in result.items() if k != "code"}
+    return jsonify(res_dict), status_code
 
 
 @interview_bp.route("/api/self-introduction/<analysis_id>/generate", methods=["POST"])
@@ -1400,6 +1692,16 @@ def api_practice_self_intro(analysis_id: str):
         }), 500
 
 
+from services.preparation_notes_service import (
+    list_preparation_notes,
+    get_preparation_note,
+    get_note_categories_summary,
+    create_preparation_note_service,
+    update_preparation_note_service,
+    delete_preparation_note_service,
+)
+
+
 @interview_bp.route("/notes", methods=["GET", "POST"])
 def interview_notes_view():
     """
@@ -1442,7 +1744,7 @@ def interview_notes_view():
             return redirect(url_for("interview_notes_view", student_id=student_id))
 
         try:
-            created_note = create_preparation_note(
+            created_note = create_preparation_note_service(
                 student_id=student_id,
                 title=title,
                 description=description,
@@ -1470,12 +1772,12 @@ def interview_notes_view():
     category_filter = request.args.get("category", "All").strip()
     search_query = request.args.get("search", "").strip()
 
-    notes = get_preparation_notes(
+    notes = list_preparation_notes(
         student_id=student_id,
         category_filter=category_filter,
         search_query=search_query
     )
-    category_counts = get_note_category_counts(student_id)
+    category_counts = get_note_categories_summary(student_id)
 
     if is_api_request:
         return jsonify({
@@ -1526,7 +1828,7 @@ def api_note_operations(note_id: str):
     ).strip()
 
     if request.method == "GET":
-        note = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+        note = get_preparation_note(note_id=note_id, student_id=student_id)
         if not note:
             return jsonify({
                 "success": False,
@@ -1539,7 +1841,7 @@ def api_note_operations(note_id: str):
 
     if request.method in ["PUT", "POST"]:
         payload = request.get_json(silent=True) or request.form
-        existing = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+        existing = get_preparation_note(note_id=note_id, student_id=student_id)
         if not existing:
             return jsonify({
                 "success": False,
@@ -1556,7 +1858,7 @@ def api_note_operations(note_id: str):
                 "error": "Title and description are required."
             }), 400
 
-        updated = update_preparation_note(
+        updated = update_preparation_note_service(
             note_id=note_id,
             student_id=student_id,
             title=title,
@@ -1564,7 +1866,7 @@ def api_note_operations(note_id: str):
             category=category
         )
         if updated:
-            refreshed = get_preparation_note_by_id(note_id=note_id, student_id=student_id)
+            refreshed = get_preparation_note(note_id=note_id, student_id=student_id)
             return jsonify({
                 "success": True,
                 "message": "Preparation note updated successfully.",
@@ -1576,7 +1878,7 @@ def api_note_operations(note_id: str):
         }), 500
 
     if request.method == "DELETE":
-        deleted = delete_preparation_note(note_id=note_id, student_id=student_id)
+        deleted = delete_preparation_note_service(note_id=note_id, student_id=student_id)
         if deleted:
             return jsonify({
                 "success": True,
@@ -1989,6 +2291,14 @@ def api_save_interview_bookmark():
     if not question_id:
         question_id = f"iq-{hashlib.sha256(question_text.encode('utf-8')).hexdigest()[:12]}"
 
+    if not is_interview_bookmarked(student_id, question_id):
+        existing_bookmarks = get_interview_bookmarks(student_id)
+        if len(existing_bookmarks) >= MAX_BOOKMARKS_PER_STUDENT:
+            return jsonify({
+                "success": False,
+                "error": f"Bookmark limit reached (maximum {MAX_BOOKMARKS_PER_STUDENT} questions). Remove some saved questions to bookmark new ones."
+            }), 400
+
     saved = save_interview_bookmark(
         student_id=student_id,
         question_id=question_id,
@@ -1998,12 +2308,17 @@ def api_save_interview_bookmark():
         notes=notes,
         metadata=metadata
     )
+    if not saved:
+        return jsonify({
+            "success": False,
+            "error": "Failed to save bookmark. Bookmark limit may have been reached."
+        }), 400
     return jsonify({
-        "success": saved,
-        "message": "Question bookmarked successfully" if saved else "Failed to save bookmark",
+        "success": True,
+        "message": "Question bookmarked successfully",
         "question_id": question_id,
         "bookmarked": True
-    }), (200 if saved else 500)
+    }), 200
 
 
 @interview_bp.route("/api/interview/bookmark/<question_id>", methods=["DELETE", "POST"])
@@ -2051,6 +2366,14 @@ def api_toggle_interview_bookmark():
     else:
         if not question_text:
             return jsonify({"success": False, "error": "Question text is required to bookmark"}), 400
+
+        existing_bookmarks = get_interview_bookmarks(student_id)
+        if len(existing_bookmarks) >= MAX_BOOKMARKS_PER_STUDENT:
+            return jsonify({
+                "success": False,
+                "error": f"Bookmark limit reached (maximum {MAX_BOOKMARKS_PER_STUDENT} questions). Remove some saved questions to bookmark new ones."
+            }), 400
+
         saved = save_interview_bookmark(
             student_id=student_id,
             question_id=question_id,
@@ -2059,8 +2382,13 @@ def api_toggle_interview_bookmark():
             company_name=company_name,
             notes=notes
         )
+        if not saved:
+            return jsonify({
+                "success": False,
+                "error": "Failed to save bookmark. Bookmark limit may have been reached."
+            }), 400
         return jsonify({
-            "success": saved,
+            "success": True,
             "bookmarked": True,
             "question_id": question_id,
             "message": "Question bookmarked successfully"
@@ -2068,6 +2396,7 @@ def api_toggle_interview_bookmark():
 
 
 @interview_bp.route("/interview/bookmarks", methods=["GET"])
+@interview_bp.route("/interview/saved-questions", methods=["GET"])
 def interview_bookmarks_view():
     """
     Dedicated Review Page for Bookmarked Interview Questions (#358).
@@ -2134,6 +2463,94 @@ def interview_bookmarks_view():
     )
 
 
+@interview_bp.route("/interview/saved-session", methods=["GET", "POST"])
+@interview_bp.route("/api/interview/practice/start-from-saved", methods=["POST"])
+def start_saved_questions_session():
+    """
+    Initializes a mock interview practice session using only the student's saved questions (#846).
+    """
+    student_id = _get_current_student_id()
+    saved = get_interview_bookmarks(student_id)
+    is_api_route = request.path.startswith("/api/")
+    is_ajax = is_api_route or request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+    if not saved:
+        if is_ajax:
+            return jsonify({
+                "success": False,
+                "error": "No saved questions found to practice. Bookmark questions during your interviews to build your revision list."
+            }), 400
+        flash("You do not have any saved questions yet. Bookmark questions during your interviews to practice them here.", "warning")
+        return redirect(url_for("interview.interview_bookmarks_view"))
+
+    import time
+    analysis_id = f"saved_analysis_{student_id}"
+    session_id = f"saved_session_{student_id}_{int(time.time())}"
+
+    questions_list = []
+    for idx, b in enumerate(saved):
+        is_behav = (b.get("category", "").lower() == "behavioral")
+        questions_list.append({
+            "index": idx,
+            "type": b.get("category", "Technical"),
+            "question": b.get("question_text"),
+            "company": b.get("company_name", "General"),
+            "is_behavioral": is_behav,
+            "bookmark_question_id": b.get("question_id"),
+        })
+
+    # Ensure parent analysis record and interviews session exist
+    with transaction() as cursor:
+        cursor.execute("SELECT 1 FROM analyses WHERE id = ?", (analysis_id,))
+        if cursor.fetchone() is None:
+            cursor.execute(
+                """
+                INSERT INTO analyses (
+                    id, resume_filename, company_name, job_description, results_json, student_id, version_number
+                ) VALUES (?, ?, ?, ?, ?, ?, 1)
+                """,
+                (
+                    analysis_id,
+                    f"SavedQuestions_{student_id}.pdf",
+                    "Saved Questions",
+                    "Mock Interview Practice from Saved Questions",
+                    json.dumps({
+                        "summary": {
+                            "interview_type": "Practice",
+                            "overall_score": 0.0,
+                            "rounds": [],
+                        },
+                        "interview_questions": {
+                            "technical": [q["question"] for q in questions_list if q["type"].lower() == "technical"],
+                            "behavioral": [q["question"] for q in questions_list if q["type"].lower() == "behavioral"],
+                            "hr": [q["question"] for q in questions_list if q["type"].lower() == "hr"],
+                        }
+                    }),
+                    student_id,
+                ),
+            )
+        cursor.execute("DELETE FROM interviews WHERE id = ?", (session_id,))
+        cursor.execute(
+            """
+            INSERT INTO interviews (id, analysis_id, current_question_index, questions_json, answers_json, completed)
+            VALUES (?, ?, 0, ?, ?, 0)
+            """,
+            (session_id, analysis_id, json.dumps(questions_list), json.dumps([])),
+        )
+
+    redirect_url = f"/interview/{analysis_id}?session_id={session_id}&round=All"
+    if is_ajax:
+        return jsonify({
+            "success": True,
+            "session_id": session_id,
+            "analysis_id": analysis_id,
+            "question_count": len(questions_list),
+            "redirect_url": redirect_url
+        }), 200
+
+    return redirect(redirect_url)
+
+
 @interview_bp.route("/interview/bookmarks/export", methods=["GET"])
 def export_interview_bookmarks():
     """
@@ -2155,12 +2572,17 @@ def export_interview_bookmarks():
     )
 
 
+@interview_bp.route("/interview", methods=["GET"])
+@interview_bp.route("/interview/practice", methods=["GET"])
 @interview_bp.route("/interview/bookmarks/practice", methods=["GET"])
+@interview_bp.route("/interview/practice", methods=["GET"])
+@interview_bp.route("/interview/practice-mode", methods=["GET"])
 def interview_saved_practice_view():
     """
-    Focused Practice Mode for Bookmarked Interview Questions (#359).
-    Presents saved questions one-by-one with answer recording, optional
+    Focused Practice Mode for Bookmarked & Frequently Asked Interview Questions (#359, #694).
+    Presents questions one-by-one with answer recording, optional
     AI evaluation, and practice completion tracking.
+    Supports deep-linking via ?question_id=... or ?question_text=...
     """
     student_id = request.args.get("student_id") or _get_current_student_id()
     active_category = request.args.get("category", "All").strip()
@@ -2181,6 +2603,52 @@ def interview_saved_practice_view():
         filtered = [b for b in filtered if not b.get("is_practiced")]
 
     target_question_id = request.args.get("question_id", "").strip()
+
+    # Support direct question practice deep-linking (?question_text=... or ?question=...)
+    practice_q_text = (request.args.get("question_text") or request.args.get("question") or "").strip()
+    if practice_q_text:
+        practice_company = (request.args.get("company") or "General").strip()
+        practice_cat = (request.args.get("category") or "Technical").strip()
+        import hashlib
+        q_hash = hashlib.sha256(practice_q_text.encode("utf-8")).hexdigest()[:12]
+        generated_id = f"faq-{q_hash}"
+
+        matched_bm = next(
+            (
+                b for b in all_bookmarks
+                if b.get("question_id") == generated_id
+                or b.get("question_text", "").strip().lower() == practice_q_text.lower()
+            ),
+            None,
+        )
+        if matched_bm:
+            target_question_id = matched_bm.get("question_id")
+        else:
+            save_interview_bookmark(
+                student_id=student_id,
+                question_id=generated_id,
+                question_text=practice_q_text,
+                category=practice_cat,
+                company_name=practice_company,
+                notes=f"Frequently asked in {practice_company} campus interviews.",
+            )
+            adhoc_entry = {
+                "id": generated_id,
+                "student_id": student_id,
+                "question_id": generated_id,
+                "question_text": practice_q_text,
+                "category": practice_cat,
+                "company_name": practice_company,
+                "notes": f"Frequently asked in {practice_company} campus interviews.",
+                "is_practiced": False,
+                "practice_answer": "",
+                "practice_evaluation": {},
+                "created_at": datetime.now().isoformat(),
+            }
+            all_bookmarks.insert(0, adhoc_entry)
+            filtered.insert(0, adhoc_entry)
+            target_question_id = generated_id
+            stats = get_interview_bookmark_practice_stats(student_id)
 
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
@@ -2335,14 +2803,21 @@ def api_evaluate_saved_question_practice(question_id: str):
             else:
                 eval_result["feedback"] = str(coaching or "Response evaluated successfully.")
 
-    # Automatically save answer, evaluation, and mark as practiced
-    update_interview_bookmark_practice(
-        student_id=student_id,
-        question_id=question_id,
-        is_practiced=True,
-        answer=answer,
-        evaluation=eval_result
-    )
+    # Record score and check auto-removal after 2 good scores (>= 75) (#846)
+    score_val = float(eval_result.get("score") or eval_result.get("star_overall_score") or 75.0)
+    mastery_info = record_bookmark_score(student_id, question_id, score_val)
+    eval_result["mastery"] = mastery_info
+    eval_result["removed"] = mastery_info.get("removed", False)
+
+    # If not auto-removed, save answer and evaluation
+    if not mastery_info.get("removed"):
+        update_interview_bookmark_practice(
+            student_id=student_id,
+            question_id=question_id,
+            is_practiced=True,
+            answer=answer,
+            evaluation=eval_result
+        )
     stats = get_interview_bookmark_practice_stats(student_id)
 
     return jsonify({
@@ -2350,7 +2825,9 @@ def api_evaluate_saved_question_practice(question_id: str):
         "question_id": question_id,
         "is_practiced": True,
         "evaluation": eval_result,
-        "stats": stats
+        "stats": stats,
+        "mastery": mastery_info,
+        "removed": mastery_info.get("removed", False)
     }), 200
 
 
@@ -2448,10 +2925,23 @@ def aptitude_view():
     Supports Quantitative Aptitude, Logical Reasoning, and Verbal Ability tests
     with timed countdowns, auto-submit on timeout, and per-topic diagnostics.
     """
+    from utils.formula_sheet_service import (
+        get_formula_sheet_for_topic,
+        get_formula_sheets_by_category,
+    )
+
     student_id = flask_session.get("user_id") or "default_student"
     summary = get_student_aptitude_summary(student_id)
     recent_attempts = get_student_aptitude_attempts(student_id, limit=10)
     weak_topics = get_student_weak_aptitude_topics(student_id)
+    for wt in weak_topics:
+        sheet = get_formula_sheet_for_topic(wt.get("topic", ""))
+        wt["formula_sheet_slug"] = sheet["slug"] if sheet else None
+        wt["formula_sheet_url"] = sheet["url"] if sheet else None
+
+    formula_sheets_by_category = get_formula_sheets_by_category()
+    selected_category = (request.args.get("category") or "all").strip()
+    selected_topic = (request.args.get("topic") or "").strip()
 
     return render_template(
         "aptitude.html",
@@ -2459,18 +2949,67 @@ def aptitude_view():
         summary=summary,
         recent_attempts=recent_attempts,
         weak_topics=weak_topics,
+        formula_sheets_by_category=formula_sheets_by_category,
+        selected_category=selected_category,
+        selected_topic=selected_topic,
         student_id=student_id
+    )
+
+
+@interview_bp.route("/aptitude/formulas", methods=["GET"])
+def aptitude_formula_index_view():
+    """Render browsable index of printable formula sheets across all aptitude topics (#990)."""
+    from utils.formula_sheet_service import (
+        get_formula_sheets_by_category,
+        load_all_formula_sheets,
+    )
+
+    all_sheets = load_all_formula_sheets()
+    sheets_by_category = get_formula_sheets_by_category()
+    return render_template(
+        "aptitude_formula_index.html",
+        sheets_by_category=sheets_by_category,
+        category_labels=VALID_CATEGORIES,
+        total_sheets=len(all_sheets),
+    )
+
+
+@interview_bp.route("/aptitude/formulas/<topic_slug>", methods=["GET"])
+def aptitude_formula_sheet_view(topic_slug: str):
+    """Render a single printable aptitude formula sheet & shortcut reference (#990)."""
+    from utils.formula_sheet_service import (
+        get_formula_sheet_by_slug,
+        get_formula_sheets_by_category,
+    )
+
+    sheet = get_formula_sheet_by_slug(topic_slug)
+    if sheet is None:
+        return jsonify({"status": "error", "message": "Formula sheet not found."}), 404
+
+    by_category = get_formula_sheets_by_category()
+    related_sheets = [
+        item for item in by_category.get(sheet["category"], [])
+        if item["slug"] != sheet["slug"]
+    ]
+    return render_template(
+        "aptitude_formula_sheet.html",
+        sheet=sheet,
+        related_sheets=related_sheets,
     )
 
 
 @interview_bp.route("/api/aptitude/start", methods=["POST"])
 def api_aptitude_start():
     """
-    Starts a timed aptitude practice set (#426).
+    Starts a timed aptitude and coding practice set (#426).
+    Supports filtering by topic choices (Quantitative, Logical, Verbal, Data Structures)
+    and difficulty levels (Easy, Medium, Hard, All).
     Sanitizes questions by omitting answers and explanations from the student payload.
     """
     payload = request.get_json(silent=True) or request.form.to_dict()
     category = payload.get("category", "all")
+    difficulty = payload.get("difficulty", "all")
+    topic = payload.get("topic")
     num_questions = int(payload.get("num_questions", 10))
     time_limit = payload.get("time_limit_seconds")
     time_limit_seconds = int(time_limit) if time_limit is not None else None
@@ -2478,9 +3017,13 @@ def api_aptitude_start():
     try:
         test_data = generate_aptitude_test_set(
             category=category,
-            num_questions=max(3, min(30, num_questions)),
-            time_limit_seconds=time_limit_seconds
+            num_questions=max(1, min(30, num_questions)),
+            time_limit_seconds=time_limit_seconds,
+            difficulty=difficulty,
+            topic=topic
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("aptitude_started")
         return jsonify({
             "status": "success",
             "data": test_data
@@ -2488,6 +3031,17 @@ def api_aptitude_start():
     except Exception as e:
         logger.error(f"Error starting aptitude test set: {e}")
         return jsonify({"status": "error", "message": "Failed to start aptitude test set."}), 500
+
+
+@interview_bp.route("/api/aptitude/topics-and-difficulties", methods=["GET"])
+def api_aptitude_topics_and_difficulties():
+    """Returns available categories, subtopics, and difficulty levels for practice."""
+    return jsonify({
+        "status": "success",
+        "categories": VALID_CATEGORIES,
+        "difficulties": ["all", "easy", "medium", "hard"],
+        "topics_by_category": get_available_topics(),
+    }), 200
 
 
 @interview_bp.route("/api/aptitude/submit", methods=["POST"])
@@ -2506,6 +3060,7 @@ def api_aptitude_submit():
     time_limit_seconds = int(payload.get("time_limit_seconds", 600))
     timed_out = bool(payload.get("timed_out", False))
     test_category = payload.get("test_category", "all")
+    question_timings = payload.get("question_timings") or {}
 
     if not question_ids:
         return jsonify({"status": "error", "message": "Field 'question_ids' is required."}), 400
@@ -2518,7 +3073,8 @@ def api_aptitude_submit():
             time_taken_seconds=time_taken_seconds,
             time_limit_seconds=time_limit_seconds,
             timed_out=timed_out,
-            test_category=test_category
+            test_category=test_category,
+            question_timings=question_timings,
         )
         return jsonify({
             "status": "success",
@@ -2527,6 +3083,163 @@ def api_aptitude_submit():
     except Exception as e:
         logger.error(f"Error evaluating aptitude submission: {e}")
         return jsonify({"status": "error", "message": "Failed to evaluate aptitude test submission."}), 500
+
+
+def _resolve_mock_assessment_owner() -> Tuple[Optional[str], Optional[Any]]:
+    """Resolve authenticated student_id from session; reject cross-user access."""
+    uid = flask_session.get("user_id")
+    if not uid and isinstance(flask_session.get("user"), dict):
+        uid = flask_session["user"].get("id")
+
+    if uid:
+        uid_str = str(uid).strip()
+        requested = request.args.get("student_id")
+        if requested is None and request.is_json:
+            body = request.get_json(silent=True) or {}
+            requested = body.get("student_id")
+        if requested is not None and str(requested).strip() and str(requested).strip() != uid_str:
+            return None, (
+                jsonify({"status": "error", "message": "Forbidden: cannot access another user's mock assessments."}),
+                403,
+            )
+        return uid_str, None
+
+    if current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+        return "default_student", None
+
+    return None, (jsonify({"status": "error", "message": "Authentication required."}), 401)
+
+
+@interview_bp.route("/mock-assessment", methods=["GET"])
+def mock_assessment_view():
+    """Render full-length company-pattern multi-section mock OA interface (#1217)."""
+    from utils.mock_assessment_service import (
+        list_assessment_patterns,
+        list_user_mock_assessments,
+    )
+
+    uid = flask_session.get("user_id")
+    if not uid and isinstance(flask_session.get("user"), dict):
+        uid = flask_session["user"].get("id")
+    is_authenticated = bool(uid)
+    if not uid and current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+        uid = "default_student"
+        is_authenticated = True
+
+    patterns = list_assessment_patterns()
+    history = list_user_mock_assessments(str(uid)) if uid else []
+    selected_pattern = (request.args.get("pattern") or "").strip().lower()
+    selected_company = (request.args.get("company") or "").strip()
+
+    return render_template(
+        "mock_assessment.html",
+        patterns=patterns,
+        patterns_json=json.dumps(patterns),
+        history=history,
+        is_authenticated=is_authenticated,
+        selected_pattern=selected_pattern,
+        selected_company=selected_company,
+    )
+
+
+@interview_bp.route("/api/mock-assessment/patterns", methods=["GET"])
+def api_mock_assessment_patterns():
+    """Return available company and generic campus mock OA patterns (#1217)."""
+    from utils.mock_assessment_service import list_assessment_patterns
+
+    return jsonify({"status": "success", "patterns": list_assessment_patterns()}), 200
+
+
+@interview_bp.route("/api/mock-assessment/start", methods=["POST"])
+def api_mock_assessment_start():
+    """Start a timed multi-section mock OA for the authenticated student (#1217)."""
+    from utils.mock_assessment_service import start_mock_assessment
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    pattern_id = payload.get("pattern_id")
+    company_name = payload.get("company_name")
+    try:
+        assessment = start_mock_assessment(
+            owner_id,
+            pattern_id=pattern_id,
+            company_name=company_name,
+        )
+        return jsonify({"status": "success", "assessment": assessment}), 201
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to start mock assessment: {exc}")
+        return jsonify({"status": "error", "message": "Failed to start mock assessment."}), 500
+
+
+@interview_bp.route("/api/mock-assessment/submit", methods=["POST"])
+def api_mock_assessment_submit():
+    """Submit completed multi-section mock OA answers and save private result (#1217)."""
+    from utils.mock_assessment_service import submit_mock_assessment
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    payload = request.get_json(silent=True) or {}
+    assessment_id = payload.get("assessment_id", "")
+    section_submissions = payload.get("section_submissions")
+    if section_submissions is None or not isinstance(section_submissions, dict):
+        return jsonify({"status": "error", "message": "section_submissions object is required."}), 400
+
+    try:
+        result = submit_mock_assessment(
+            owner_id,
+            assessment_id,
+            section_submissions=section_submissions,
+        )
+        return jsonify({"status": "success", "result": result}), 200
+    except PermissionError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 403
+    except LookupError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to submit mock assessment: {exc}")
+        return jsonify({"status": "error", "message": "Failed to submit mock assessment."}), 500
+
+
+@interview_bp.route("/api/mock-assessment/history", methods=["GET"])
+def api_mock_assessment_history():
+    """List submitted mock assessment results privately for the authenticated student (#1217)."""
+    from utils.mock_assessment_service import list_user_mock_assessments
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    attempts = list_user_mock_assessments(owner_id)
+    return jsonify({"status": "success", "attempts": attempts, "count": len(attempts)}), 200
+
+
+@interview_bp.route("/api/mock-assessment/attempts/<assessment_id>", methods=["GET"])
+def api_mock_assessment_detail(assessment_id: str):
+    """Fetch one private submitted mock assessment result by ID (#1217)."""
+    from utils.mock_assessment_service import get_mock_assessment_attempt
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    try:
+        attempt = get_mock_assessment_attempt(owner_id, assessment_id)
+        return jsonify({"status": "success", "attempt": attempt}), 200
+    except PermissionError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 403
+    except LookupError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
 
 
 @interview_bp.route("/api/aptitude/history", methods=["GET"])

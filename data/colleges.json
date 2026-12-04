@@ -1,0 +1,175 @@
+{
+  "$schema": "data/schemas/colleges.schema.json",
+  "version": "1.0",
+  "description": "Controlled college and university vocabulary extensible per campus deployment (#1149).",
+  "colleges": [
+    {
+      "id": "iit-bombay",
+      "canonical": "IIT Bombay",
+      "aliases": ["IITB", "IIT-B", "Indian Institute of Technology Bombay", "I.I.T. Bombay"],
+      "domain": "iitb.ac.in"
+    },
+    {
+      "id": "iit-delhi",
+      "canonical": "IIT Delhi",
+      "aliases": ["IITD", "IIT-D", "Indian Institute of Technology Delhi", "I.I.T. Delhi"],
+      "domain": "iitd.ac.in"
+    },
+    {
+      "id": "iit-madras",
+      "canonical": "IIT Madras",
+      "aliases": ["IITM", "IIT-M", "Indian Institute of Technology Madras", "I.I.T. Madras"],
+      "domain": "iitm.ac.in"
+    },
+    {
+      "id": "iit-kanpur",
+      "canonical": "IIT Kanpur",
+      "aliases": ["IITK", "IIT-K", "Indian Institute of Technology Kanpur"],
+      "domain": "iitk.ac.in"
+    },
+    {
+      "id": "iit-kharagpur",
+      "canonical": "IIT Kharagpur",
+      "aliases": ["IITKGP", "IIT KGP", "Indian Institute of Technology Kharagpur"],
+      "domain": "iitkgp.ac.in"
+    },
+    {
+      "id": "iit-roorkee",
+      "canonical": "IIT Roorkee",
+      "aliases": ["IITR", "IIT-R", "Indian Institute of Technology Roorkee"],
+      "domain": "iitr.ac.in"
+    },
+    {
+      "id": "iit-guwahati",
+      "canonical": "IIT Guwahati",
+      "aliases": ["IITG", "IIT-G", "Indian Institute of Technology Guwahati"],
+      "domain": "iitg.ac.in"
+    },
+    {
+      "id": "iit-hyderabad",
+      "canonical": "IIT Hyderabad",
+      "aliases": ["IITH", "IIT-H", "Indian Institute of Technology Hyderabad"],
+      "domain": "iith.ac.in"
+    },
+    {
+      "id": "nit-trichy",
+      "canonical": "NIT Trichy",
+      "aliases": ["NITT", "NIT Tiruchirappalli", "National Institute of Technology Tiruchirappalli"],
+      "domain": "nitt.edu"
+    },
+    {
+      "id": "nit-surathkal",
+      "canonical": "NIT Surathkal",
+      "aliases": ["NITK", "NIT Karnataka", "National Institute of Technology Karnataka"],
+      "domain": "nitk.edu.in"
+    },
+    {
+      "id": "nit-warangal",
+      "canonical": "NIT Warangal",
+      "aliases": ["NITW", "National Institute of Technology Warangal"],
+      "domain": "nitw.ac.in"
+    },
+    {
+      "id": "iiit-hyderabad",
+      "canonical": "IIIT Hyderabad",
+      "aliases": ["IIITH", "IIIT-H", "International Institute of Information Technology Hyderabad"],
+      "domain": "iiit.ac.in"
+    },
+    {
+      "id": "iiit-bangalore",
+      "canonical": "IIIT Bangalore",
+      "aliases": ["IIITB", "IIIT-B", "International Institute of Information Technology Bangalore"],
+      "domain": "iiitb.ac.in"
+    },
+    {
+      "id": "iiit-delhi",
+      "canonical": "IIIT Delhi",
+      "aliases": ["IIITD", "IIIT-D", "Indraprastha Institute of Information Technology Delhi"],
+      "domain": "iiitd.ac.in"
+    },
+    {
+      "id": "bits-pilani",
+      "canonical": "BITS Pilani",
+      "aliases": ["BITS", "Birla Institute of Technology and Science Pilani", "BITS Goa", "BITS Hyderabad"],
+      "domain": "pilani.bits-pilani.ac.in"
+    },
+    {
+      "id": "dtu-delhi",
+      "canonical": "Delhi Technological University (DTU)",
+      "aliases": ["DTU", "Delhi Technological University", "DCE"],
+      "domain": "dtu.ac.in"
+    },
+    {
+      "id": "nsut-delhi",
+      "canonical": "Netaji Subhas University of Technology (NSUT)",
+      "aliases": ["NSUT", "NSIT", "Netaji Subhas University of Technology"],
+      "domain": "nsut.ac.in"
+    },
+    {
+      "id": "vit-vellore",
+      "canonical": "VIT Vellore",
+      "aliases": ["VIT", "Vellore Institute of Technology", "VIT University"],
+      "domain": "vit.ac.in"
+    },
+    {
+      "id": "srm-chennai",
+      "canonical": "SRM Institute of Science and Technology",
+      "aliases": ["SRM", "SRMIST", "SRM University", "SRM Chennai"],
+      "domain": "srmist.edu.in"
+    },
+    {
+      "id": "manipal-mit",
+      "canonical": "Manipal Institute of Technology",
+      "aliases": ["MIT Manipal", "MAHE Manipal", "Manipal University"],
+      "domain": "manipal.edu"
+    },
+    {
+      "id": "coep-pune",
+      "canonical": "COEP Technological University",
+      "aliases": ["COEP", "College of Engineering Pune"],
+      "domain": "coep.org.in"
+    },
+    {
+      "id": "jadavpur-university",
+      "canonical": "Jadavpur University",
+      "aliases": ["JU", "Jadavpur", "FET Jadavpur"],
+      "domain": "jadavpuruniversity.in"
+    },
+    {
+      "id": "anna-university",
+      "canonical": "Anna University",
+      "aliases": ["CEG", "Anna Univ", "College of Engineering Guindy"],
+      "domain": "annauniv.edu"
+    },
+    {
+      "id": "stanford-university",
+      "canonical": "Stanford University",
+      "aliases": ["Stanford"],
+      "domain": "stanford.edu"
+    },
+    {
+      "id": "mit",
+      "canonical": "Massachusetts Institute of Technology (MIT)",
+      "aliases": ["MIT", "Massachusetts Institute of Technology"],
+      "domain": "mit.edu"
+    },
+    {
+      "id": "cmu",
+      "canonical": "Carnegie Mellon University",
+      "aliases": ["CMU", "Carnegie Mellon"],
+      "domain": "cmu.edu"
+    },
+    {
+      "id": "uc-berkeley",
+      "canonical": "UC Berkeley",
+      "aliases": ["Berkeley", "University of California Berkeley", "UCB"],
+      "domain": "berkeley.edu"
+    },
+    {
+      "id": "georgia-tech",
+      "canonical": "Georgia Institute of Technology",
+      "aliases": ["Georgia Tech", "GaTech", "GT"],
+      "domain": "gatech.edu"
+    }
+  ]
+}

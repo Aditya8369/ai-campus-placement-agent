@@ -16,6 +16,7 @@ import hashlib
 import csv
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Dict, Any, Optional, List, Tuple
 
 from flask import (
@@ -37,47 +38,123 @@ from flask import (
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
+from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
+from utils.proxy_security import get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
-from utils.database import *
-from utils.aptitude_service import *
-from utils.group_discussion_service import *
-from utils.student_data_exporter import *
-from utils.topic_practice_service import *
-from utils.experience_search_service import *
-from utils.bookmark_folders import *
-from utils.interview_moderation import *
-from utils.deadline_reminders import *
-from utils.company_profile_manager import *
-from utils.progress_tracker import *
+from utils.database import (
+    create_analysis_annotation,
+    create_saved_job_description,
+    delete_analysis,
+    delete_analysis_annotation,
+    delete_saved_job_description,
+    export_analysis_section_feedback_csv,
+    get_analyses_history,
+    get_analysis_annotation,
+    get_analysis_annotations,
+    get_analysis_section_feedback,
+    get_analysis_section_feedback_summary,
+    get_application_funnel_analytics,
+    get_application_stage_counts,
+    get_batch_comparison,
+    get_feedback_metrics_summary,
+    get_previous_analysis,
+    get_previous_analysis_for_target,
+    get_recent_analyses,
+    get_saved_job_description_by_id,
+    get_saved_job_descriptions,
+    get_student_streak,
+    get_student_versions,
+    get_student_versions_for_target,
+    get_user_feedback_list,
+    save_analysis,
+    save_analysis_section_feedback,
+    submit_user_feedback,
+    update_analysis_annotation,
+    update_saved_job_description,
+)
+from utils.aptitude_service import get_student_aptitude_summary
+from utils.topic_practice_service import get_student_practice_history
+from utils.progress_tracker import (
+    build_longitudinal_series,
+    calculate_version_delta,
+    compare_analysis_versions,
+    compare_two_resume_texts,
+    generate_side_by_side_diff,
+)
+from utils.resume_info_extractor import (
+    extract_resume_information,
+    reconstruct_resume_markdown,
+    validate_reviewed_information,
+)
+from utils.analysis_cache import (
+    compute_analysis_hash,
+    get_cached_analysis,
+    set_cached_analysis,
+)
+from utils.demo_mode import (
+    SYNTHETIC_SAMPLE_JOB_DESCRIPTION,
+    SYNTHETIC_SAMPLE_RESUME_TEXT,
+    enter_demo_session,
+    exit_demo_session,
+    get_synthetic_sample_role_prep,
+)
+from utils.role_skill_gap_service import (
+    analyze_role_skill_gap,
+    get_available_roles,
+    get_role_profile,
+)
+from utils.pdf_reader import (
+    ScannedPDFError,
+    check_pdf_format_compatibility,
+    check_resume_format_compatibility,
+    get_or_compute_format_compatibility,
+)
+from utils.gemini import (
+    AIAnalysisError,
+    scrub_api_key,
+)
+from utils.async_pipeline import (
+    cancel_analysis_task,
+    create_analysis_task,
+    get_analysis_task,
+    start_async_analysis,
+)
+from .common import (
+    APPLICATION_STAGES,
+    WALKTHROUGH_STEPS_CATALOG,
+    _application_import_student_id,
+    _extract_and_validate_resume,
+    _has_privacy_consent,
+    _is_student_authorized,
+    _require_authenticated_student,
+    _saved_job_description_fields,
+    coordinator_agent,
+    get_analysis,
+    get_available_companies,
+    get_resume_review_cache,
+    linkedin_agent,
+    outreach_agent,
+    project_deep_dive_agent,
+    save_resume_review_cache,
+    self_introduction_agent,
+)
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
-from utils.resume_info_extractor import *
 from utils.resume_pii_service import pii_service, REDACTION_TOKENS
-from utils.analysis_cache import *
 from utils.batch_analyzer import run_batch_company_comparison
 from agents.job_recommendation_agent import JobRecommendationAgent
 from utils.demo_mode import *
 from utils.role_skill_gap_service import *
+from utils.placement_readiness_dashboard_service import PlacementReadinessDashboardService
+from utils.weak_topics_service import get_student_weak_topics, update_weak_topic_status
 from utils.ats_score_service import evaluate_resume_ats_score
-from utils.format_checker import *
-from utils.pdf_reader import *
-from utils.gemini import *
-try:
-    from utils.report_generator import *
-except ImportError:
-    from utils.report_generator import (
-        generate_pdf_report,
-        generate_certificate_pdf,
-        generate_skills_gap_pdf,
-        generate_interview_transcript_pdf,
-        generate_interview_transcript_markdown,
-    )
-from utils.async_pipeline import *
+
 from utils.job_feed_service import JobFeedService
+from agents.roadmap_agent import generate_learning_roadmap
 from agents.coordinator import CoordinatorAgent
 from agents.interview_agent import InterviewAgent
 from agents.coding_agent import CodingAssessmentAgent
@@ -104,7 +181,6 @@ from utils.output_localization import (
     resolve_output_locale,
 )
 from utils.csrf import csrf, CSRFError, generate_csrf
-from utils.totp import *
 from utils.logger_config import (
     configure_logging,
     get_current_request_id,
@@ -131,13 +207,125 @@ from utils.session_resume_comparator import (
     clear_session_comparison,
     compare_resume_versions,
 )
-from .common import *
+from utils.job_url_extractor import (
+    extract_job_description_from_url,
+    JobURLExtractionError,
+    SSRFSecurityError,
+)
+from utils.job_description_limits import (
+    JOB_DESCRIPTION_MAX_CHARS,
+    build_jd_truncation_metadata,
+    resolve_submitted_job_description,
+)
+from utils.pdf_metadata_service import (
+    read_pdf_metadata,
+    analyze_pdf_metadata_hygiene,
+    strip_pdf_metadata,
+    get_or_compute_pdf_metadata_hygiene,
+    generate_suggested_filename,
+)
 
 logger = logging.getLogger(__name__)
 
 analysis_bp = Blueprint("analysis", __name__)
 
+
+def _require_authenticated_weak_topic_student():
+    student_id = flask_session.get("user_id") or (flask_session.get("user") or {}).get("id")
+    if student_id:
+        return student_id, None
+    if request.is_json or request.path.startswith("/api/"):
+        return None, (jsonify({"success": False, "error": "Authentication required."}), 401)
+    flash("Please log in to view your weak topics notebook.", "warning")
+    return None, redirect(url_for("login", next=request.path))
+
+
+@analysis_bp.route("/weak-topics", methods=["GET"])
+def weak_topics_view():
+    student_id, auth_response = _require_authenticated_weak_topic_student()
+    if auth_response:
+        return auth_response
+
+    show_resolved = request.args.get("show_resolved", "").strip().lower() in ("1", "true", "yes")
+    data = get_student_weak_topics(student_id=student_id, include_resolved=show_resolved)
+
+    return render_template(
+        "weak_topics.html",
+        student_id=student_id,
+        weak_topics=data["topics"],
+        summary=data["summary"],
+        show_resolved=show_resolved,
+    )
+
+
+@analysis_bp.route("/weak-topics/<topic_key>/status", methods=["POST"])
+def update_weak_topic_status_view(topic_key: str):
+    student_id, auth_response = _require_authenticated_weak_topic_student()
+    if auth_response:
+        return auth_response
+
+    status = request.form.get("status", "active").strip().lower()
+    notes = request.form.get("notes", "").strip()
+    show_resolved = request.form.get("show_resolved", request.args.get("show_resolved", ""))
+    success, error = update_weak_topic_status(
+        student_id=student_id,
+        topic_key=topic_key,
+        status=status,
+        notes=notes,
+    )
+    if not success:
+        flash(error or "Failed to update topic status.", "danger")
+    else:
+        status_label = "resolved and hidden" if status == "resolved" else status
+        flash(f"Topic status updated to '{status_label}'.", "success")
+
+    redirect_kwargs = {"show_resolved": show_resolved} if show_resolved else {}
+    return redirect(url_for("weak_topics_view", **redirect_kwargs))
+
+
+@analysis_bp.route("/api/weak-topics", methods=["GET"])
+def api_get_weak_topics():
+    student_id, auth_response = _require_authenticated_weak_topic_student()
+    if auth_response:
+        return auth_response
+
+    include_resolved = request.args.get("include_resolved", "").strip().lower() in ("1", "true", "yes")
+    data = get_student_weak_topics(student_id=student_id, include_resolved=include_resolved)
+    return jsonify({"success": True, "data": data}), 200
+
+
+@analysis_bp.route("/api/weak-topics/<topic_key>/status", methods=["POST", "PUT", "PATCH"])
+def api_update_weak_topic_status(topic_key: str):
+    student_id, auth_response = _require_authenticated_weak_topic_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    status = (payload.get("status") or "").strip().lower()
+    notes = (payload.get("notes") or "").strip()
+    if not status:
+        return jsonify({"success": False, "error": "Field 'status' is required."}), 400
+
+    success, error = update_weak_topic_status(
+        student_id=student_id,
+        topic_key=topic_key,
+        status=status,
+        notes=notes,
+    )
+    if not success:
+        return jsonify({"success": False, "error": error}), 400
+
+    return jsonify({
+        "success": True,
+        "topic_key": topic_key,
+        "status": status,
+        "notes": notes,
+        "message": f"Topic status updated to '{status}'."
+    }), 200
+
+
 @analysis_bp.route("/")
+@analysis_bp.route("/dashboard")
 def index() -> str:
     """
     Renders the placement landing page containing the configuration forms.
@@ -145,11 +333,22 @@ def index() -> str:
     companies_list = get_available_companies()
     student_id = flask_session.get("user_id")
     role_templates = load_role_templates()
+
+    stored_resumes = []
+    if student_id:
+        try:
+            from utils.resume_library_service import resume_library_service
+            stored_resumes = resume_library_service.list_resumes(student_id)
+        except Exception as e:
+            logger.warning(f"Could not load stored resumes for index view: {e}")
+
     return render_template(
         "index.html",
         companies=companies_list,
         role_templates=role_templates,
         saved_job_descriptions=get_saved_job_descriptions(student_id) if student_id else [],
+        stored_resumes=stored_resumes,
+        jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
         walkthrough_steps=WALKTHROUGH_STEPS_CATALOG,
         walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False))
     )
@@ -161,7 +360,56 @@ def privacy_policy():
     Renders the plain-language privacy notice detailing data collection,
     Gemini AI processing, local database storage, retention, and data deletion.
     """
-    return render_template("privacy.html")
+    from utils.feature_usage_service import (
+        get_privacy_documented_counters,
+        is_feature_usage_enabled,
+    )
+
+    return render_template(
+        "privacy.html",
+        feature_usage_counters=get_privacy_documented_counters(),
+        feature_usage_enabled=is_feature_usage_enabled(),
+    )
+
+
+@analysis_bp.route("/terms", methods=["GET"])
+def terms_of_service():
+    """
+    Renders the plain-language Terms of Service detailing acceptable use,
+    AI-generated content limitations, account suspension, and contact details (#992).
+    """
+    from utils.terms_service import TERMS_CONTACT_EMAIL, get_current_terms_version
+
+    return render_template(
+        "terms.html",
+        terms_version=get_current_terms_version(),
+        contact_email=TERMS_CONTACT_EMAIL,
+    )
+
+
+@analysis_bp.route("/.well-known/security.txt", methods=["GET"], endpoint="security_txt")
+def security_txt_endpoint():
+    """
+    Serves the RFC 9116 security.txt metadata file for vulnerability researchers (#1141).
+    """
+    from utils.security_txt import render_security_txt
+
+    content = render_security_txt(app_config=current_app.config)
+    resp = Response(content, status=200, mimetype="text/plain; charset=utf-8")
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+@analysis_bp.route("/security", methods=["GET"], endpoint="security_policy")
+@analysis_bp.route("/vulnerability-disclosure", methods=["GET"], endpoint="security_policy")
+def security_policy():
+    """
+    Renders the public vulnerability disclosure policy page linked from app footers (#1141).
+    """
+    from utils.security_txt import get_disclosure_policy_context
+
+    context = get_disclosure_policy_context(app_config=current_app.config)
+    return render_template("security_policy.html", **context)
 
 
 @analysis_bp.route("/analyze", methods=["POST"])
@@ -188,6 +436,34 @@ def analyze():
                 return jsonify({"success": False, "error": validation_error}), 400
             flash(validation_error, "error")
             return redirect(url_for("index"))
+
+        # Enforce per-session AI quota & global daily cap (never blocks rule-based features)
+        from utils.ai_quota_service import ai_quota_manager, get_flask_quota_session_id
+        quota_allowed, quota_status = ai_quota_manager.check_and_consume(
+            get_flask_quota_session_id(), is_ai_call=True
+        )
+        if not quota_allowed:
+            is_ajax = request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            status_code = quota_status.get("http_status", 429)
+            msg = quota_status.get("message") or "AI analysis quota reached."
+            if is_ajax:
+                return jsonify({
+                    "success": False,
+                    "error": "Service Maintenance" if status_code == 503 else "Quota Exceeded",
+                    "maintenance": quota_status.get("global_cap_reached", False),
+                    "message": msg,
+                    "quota": quota_status,
+                }), status_code
+            if status_code == 503:
+                flash(msg, "error")
+                return redirect(url_for("index"))
+            return make_response(render_template(
+                "429.html",
+                message=msg,
+                retry_after=quota_status.get("session_reset_seconds", 60),
+                retry_after_seconds=quota_status.get("session_reset_seconds", 60),
+                scope="ai_quota",
+            ), 429)
 
         # Section-by-section approval support (#601)
         # If user approved or corrected individual sections, reassemble them into the analysis input
@@ -222,11 +498,19 @@ def analyze():
                 ):
                     job_description = format_role_template_as_job_description(role_template)
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=request.form.get("jd_was_truncated"),
+            client_original_length=request.form.get("jd_original_length"),
+            client_strategy=request.form.get("jd_truncation_strategy"),
+        )
+        job_description = jd_info["text"]
+        jd_truncation_meta = build_jd_truncation_metadata(jd_info)
 
         # ATS Layout Format Compatibility Check (#474)
         format_compatibility = None
+        pdf_metadata_hygiene = None
+        pdf_link_audit = None
         try:
             target_upload_path = None
             if file_uuid and resume_filename:
@@ -235,10 +519,35 @@ def analyze():
                     target_upload_path = cand_path
             if target_upload_path:
                 format_compatibility = check_resume_format_compatibility(target_upload_path, extracted_resume_text)
+                if resume_filename.lower().endswith(".pdf"):
+                    raw_meta = read_pdf_metadata(target_upload_path)
+                    pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
+                        raw_meta,
+                        filename=resume_filename,
+                        target_role=selected_company
+                    )
+                    from utils.pdf_link_inspector import audit_pdf_resume_links
+                    pdf_link_audit = audit_pdf_resume_links(
+                        target_upload_path,
+                        extracted_text=extracted_resume_text,
+                        target_role=selected_company,
+                    )
             else:
                 format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
+                if resume_filename.lower().endswith(".pdf"):
+                    pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
+                        {},
+                        filename=resume_filename,
+                        target_role=selected_company
+                    )
+                    from utils.pdf_link_inspector import audit_pdf_resume_links
+                    pdf_link_audit = audit_pdf_resume_links(
+                        b"",
+                        extracted_text=extracted_resume_text,
+                        target_role=selected_company,
+                    )
         except Exception as fc_err:
-            logger.warning(f"Non-blocking format compatibility check error in analyze: {fc_err}")
+            logger.warning(f"Non-blocking format compatibility or metadata hygiene check error in analyze: {fc_err}")
             format_compatibility = None
 
         # PII Detection and Redaction Option (#249)
@@ -260,6 +569,8 @@ def analyze():
             review_data = extract_resume_information(extracted_resume_text, filename=resume_filename, file_uuid=file_uuid)
             review_data["target_company"] = selected_company
             review_data["job_description"] = job_description
+            if jd_truncation_meta:
+                review_data["jd_truncation"] = jd_truncation_meta
             save_resume_review_cache(file_uuid, review_data)
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({
@@ -329,6 +640,8 @@ def analyze():
                 company_name=selected_company,
                 resume_filename=resume_filename
             )
+            stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
+            stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
             start_async_analysis(
                 task=task,
                 coordinator_agent=coordinator_agent,
@@ -339,27 +652,54 @@ def analyze():
                 resume_filename=resume_filename,
                 analysis_id=file_uuid,
                 student_id=student_id,
-                format_compatibility=format_compatibility
+                format_compatibility=format_compatibility,
+                pdf_metadata_hygiene=pdf_metadata_hygiene,
+                pdf_link_audit=pdf_link_audit
             )
+            from utils.feature_usage_service import record_feature_usage
+            record_feature_usage("analysis_run")
             return jsonify({
                 "success": True,
                 "status": "started",
                 "task_id": task.task_id,
                 "analysis_id": file_uuid,
                 "stream_url": f"/api/analysis/stream/{task.task_id}",
-                "status_url": f"/api/analysis/status/{task.task_id}"
+                "status_url": f"/api/analysis/status/{task.task_id}",
+                "cancel_url": f"/api/analysis/cancel/{task.task_id}",
+                "jd_truncation": jd_truncation_meta
             }), 202
 
         # Synchronous execution fallback (preserves 100% test compatibility)
-        analysis_payload = coordinator_agent.analyze(
-            resume_text=extracted_resume_text,
-            job_description=job_description,
-            company_name=selected_company
-        )
+        is_basic_analysis = False
+        try:
+            analysis_payload = coordinator_agent.analyze(
+                resume_text=extracted_resume_text,
+                job_description=job_description,
+                company_name=selected_company
+            )
+        except (AIAnalysisError, Exception) as aie:
+            friendly_err = format_ai_error_for_user(aie)
+            logger.warning(f"AI failure in analysis workflow: {scrub_api_key(str(aie))}. Activating rule-based basic fallback.")
+            from utils.basic_analysis_fallback import generate_basic_fallback_analysis
+            analysis_payload = generate_basic_fallback_analysis(
+                resume_text=extracted_resume_text,
+                job_description=job_description,
+                company_name=selected_company,
+                error_reason=scrub_api_key(friendly_err)
+            )
+            is_basic_analysis = True
+
+        stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
+        stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
+
         if isinstance(analysis_payload, dict):
             analysis_payload["extracted_resume_text"] = extracted_resume_text
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
+            if pdf_metadata_hygiene:
+                analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
+            if pdf_link_audit:
+                analysis_payload["pdf_link_audit"] = pdf_link_audit
 
         save_analysis(
             analysis_id=file_uuid,
@@ -367,29 +707,51 @@ def analyze():
             company_name=selected_company,
             job_description=job_description,
             results_dict=analysis_payload,
-            student_id=student_id
+            student_id=student_id,
+            stored_resume_id=stored_resume_id,
+            stored_resume_label=stored_resume_label
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("analysis_run")
 
-        set_cached_analysis(
-            input_hash=input_hash,
-            analysis_id=file_uuid,
-            student_id=student_id
-        )
+        # Do not cache basic fallback analyses (#849)
+        if not is_basic_analysis:
+            set_cached_analysis(
+                input_hash=input_hash,
+                analysis_id=file_uuid,
+                student_id=student_id
+            )
+
+        if is_basic_analysis:
+            flash("AI services are temporarily unavailable. Displaying basic rule-based analysis.", "info")
+
+        if isinstance(analysis_payload, dict) and analysis_payload.get("security_warning"):
+            flash(analysis_payload["security_warning"], "warning")
+
+        if request.is_json:
+            return jsonify({
+                "success": True,
+                "is_basic_analysis": is_basic_analysis,
+                "analysis_id": file_uuid,
+                "analysis_label": analysis_payload.get("analysis_label", "basic analysis (AI unavailable)") if is_basic_analysis else "full",
+                "redirect_url": url_for("dashboard", analysis_id=file_uuid)
+            }), 200
 
         return redirect(url_for("dashboard", analysis_id=file_uuid))
 
     except (RequestEntityTooLarge, ValueError) as ve:
-        max_mb = getattr(config, "MAX_UPLOAD_SIZE_MB", 5)
-        err_msg = (
-            f"The uploaded file exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file."
-            if isinstance(ve, RequestEntityTooLarge)
-            else str(ve)
-        )
-        logger.warning(f"Validation error in analysis workflow: {err_msg}")
+        if isinstance(ve, RequestEntityTooLarge):
+            from utils.request_size_diagnostics import diagnose_413_exception, build_size_error_response
+            err_info = diagnose_413_exception(ve, request)
+            if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
+                resp, code = build_size_error_response(err_info, request, status_code=413)
+                return resp, code
+            flash(err_info["message"], "error")
+            return redirect(url_for("index"))
+        logger.warning(f"Validation error in analysis workflow: {str(ve)}")
         if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
-            status_code = 413 if isinstance(ve, RequestEntityTooLarge) else 400
-            return jsonify({"success": False, "error": err_msg}), status_code
-        flash(err_msg, "error")
+            return jsonify({"success": False, "error": str(ve)}), 400
+        flash(str(ve), "error")
         return redirect(url_for("index"))
     except AIAnalysisError as aie:
         logger.warning(f"AIAnalysisError in analysis workflow: {scrub_api_key(str(aie))}")
@@ -405,7 +767,6 @@ def analyze():
         return redirect(url_for("index"))
     except Exception as e:
         logger.error(f"Analysis workflow crashed: {scrub_api_key(str(e))}")
-    except Exception as e:
         if isinstance(e, HTTPException) and e.code == 413:
             max_mb = getattr(config, "MAX_UPLOAD_SIZE_MB", 5)
             msg = f"The uploaded file exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file."
@@ -449,6 +810,21 @@ def start_analysis_async():
         if validation_error:
             return jsonify({"success": False, "error": validation_error}), 400
 
+        # Enforce per-session AI quota & global daily cap
+        from utils.ai_quota_service import ai_quota_manager, get_flask_quota_session_id
+        quota_allowed, quota_status = ai_quota_manager.check_and_consume(
+            get_flask_quota_session_id(), is_ai_call=True
+        )
+        if not quota_allowed:
+            status_code = quota_status.get("http_status", 429)
+            return jsonify({
+                "success": False,
+                "error": "Service Maintenance" if status_code == 503 else "Quota Exceeded",
+                "maintenance": quota_status.get("global_cap_reached", False),
+                "message": quota_status.get("message") or "AI analysis quota reached.",
+                "quota": quota_status,
+            }), status_code
+
         selected_company = request.form.get("company", "General").strip()
         job_description = request.form.get("job_description", "").strip()
         student_id = flask_session["user_id"]
@@ -470,11 +846,19 @@ def start_analysis_async():
                 ):
                     job_description = format_role_template_as_job_description(role_template)
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=request.form.get("jd_was_truncated"),
+            client_original_length=request.form.get("jd_original_length"),
+            client_strategy=request.form.get("jd_truncation_strategy"),
+        )
+        job_description = jd_info["text"]
+        jd_truncation_meta = build_jd_truncation_metadata(jd_info)
 
         # ATS Layout Format Compatibility Check (#474)
         format_compatibility = None
+        pdf_metadata_hygiene = None
+        pdf_link_audit = None
         try:
             target_upload_path = None
             if file_uuid and resume_filename:
@@ -483,10 +867,35 @@ def start_analysis_async():
                     target_upload_path = cand_path
             if target_upload_path:
                 format_compatibility = check_resume_format_compatibility(target_upload_path, extracted_resume_text)
+                if resume_filename.lower().endswith(".pdf"):
+                    raw_meta = read_pdf_metadata(target_upload_path)
+                    pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
+                        raw_meta,
+                        filename=resume_filename,
+                        target_role=selected_company
+                    )
+                    from utils.pdf_link_inspector import audit_pdf_resume_links
+                    pdf_link_audit = audit_pdf_resume_links(
+                        target_upload_path,
+                        extracted_text=extracted_resume_text,
+                        target_role=selected_company,
+                    )
             else:
                 format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
+                if resume_filename.lower().endswith(".pdf"):
+                    pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
+                        {},
+                        filename=resume_filename,
+                        target_role=selected_company
+                    )
+                    from utils.pdf_link_inspector import audit_pdf_resume_links
+                    pdf_link_audit = audit_pdf_resume_links(
+                        b"",
+                        extracted_text=extracted_resume_text,
+                        target_role=selected_company,
+                    )
         except Exception as fc_err:
-            logger.warning(f"Non-blocking format compatibility check error in analyze: {fc_err}")
+            logger.warning(f"Non-blocking format compatibility or metadata hygiene check error in analyze: {fc_err}")
             format_compatibility = None
 
         # PII Detection and Redaction Option (#249)
@@ -508,6 +917,8 @@ def start_analysis_async():
             review_data = extract_resume_information(extracted_resume_text, filename=resume_filename, file_uuid=file_uuid)
             review_data["target_company"] = selected_company
             review_data["job_description"] = job_description
+            if jd_truncation_meta:
+                review_data["jd_truncation"] = jd_truncation_meta
             save_resume_review_cache(file_uuid, review_data)
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({
@@ -546,6 +957,9 @@ def start_analysis_async():
             resume_filename=resume_filename
         )
 
+        stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
+        stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
+
         start_async_analysis(
             task=task,
             coordinator_agent=coordinator_agent,
@@ -556,8 +970,12 @@ def start_analysis_async():
             resume_filename=resume_filename,
             analysis_id=file_uuid,
             student_id=student_id,
-            format_compatibility=format_compatibility
+            format_compatibility=format_compatibility,
+            pdf_metadata_hygiene=pdf_metadata_hygiene,
+            pdf_link_audit=pdf_link_audit
         )
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("analysis_run")
 
         return jsonify({
             "success": True,
@@ -566,23 +984,24 @@ def start_analysis_async():
             "analysis_id": file_uuid,
             "stream_url": f"/api/analysis/stream/{task.task_id}",
             "status_url": f"/api/analysis/status/{task.task_id}",
-            "format_compatibility": format_compatibility
+            "cancel_url": f"/api/analysis/cancel/{task.task_id}",
+            "format_compatibility": format_compatibility,
+            "pdf_link_audit": pdf_link_audit
         }), 202
 
     except (RequestEntityTooLarge, ValueError) as ve:
-        max_mb = getattr(config, "MAX_UPLOAD_SIZE_MB", 5)
-        err_msg = (
-            f"The uploaded file exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file."
-            if isinstance(ve, RequestEntityTooLarge)
-            else str(ve)
-        )
-        status_code = 413 if isinstance(ve, RequestEntityTooLarge) else 400
-        return jsonify({"success": False, "error": err_msg}), status_code
+        if isinstance(ve, RequestEntityTooLarge):
+            from utils.request_size_diagnostics import diagnose_413_exception, build_size_error_response
+            err_info = diagnose_413_exception(ve, request)
+            resp, code = build_size_error_response(err_info, request, status_code=413)
+            return resp, code
+        return jsonify({"success": False, "error": str(ve)}), 400
     except Exception as e:
         if isinstance(e, HTTPException) and e.code == 413:
-            max_mb = getattr(config, "MAX_UPLOAD_SIZE_MB", 5)
-            msg = f"The uploaded file exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file."
-            return jsonify({"success": False, "error": msg}), 413
+            from utils.request_size_diagnostics import diagnose_413_exception, build_size_error_response
+            err_info = diagnose_413_exception(e, request)
+            resp, code = build_size_error_response(err_info, request, status_code=413)
+            return resp, code
         logger.error(f"Failed to start async analysis: {str(e)}")
         friendly_message = format_ai_error_for_user(e)
         return jsonify({"success": False, "error": friendly_message}), 500
@@ -606,10 +1025,10 @@ def stream_analysis_progress(task_id: str):
                 for ev in events:
                     yield f"data: {json.dumps(ev)}\n\n"
                     last_index += 1
-                    if ev.get("status") in ("completed", "error"):
+                    if ev.get("status") in ("completed", "error", "cancelled"):
                         return
             else:
-                if task.status in ("completed", "error"):
+                if task.status in ("completed", "error", "cancelled") or task.is_cancelled:
                     return
                 # SSE heartbeat comment to keep HTTP connection alive
                 yield ": keep-alive\n\n"
@@ -631,6 +1050,35 @@ def get_analysis_task_status(task_id: str):
         return jsonify({"success": False, "error": f"Analysis task '{task_id}' not found"}), 404
 
     return jsonify({"success": True, **task.to_dict()}), 200
+
+
+@analysis_bp.route("/api/analysis/cancel", methods=["POST"])
+@analysis_bp.route("/api/analysis/cancel/<task_id>", methods=["POST"])
+def cancel_analysis(task_id: Optional[str] = None):
+    """
+    Cancels an in-progress or queued background placement analysis task (#465, #764).
+    Accepts task_id either as URL route param or in JSON request body {"task_id": "..."}.
+    """
+    effective_task_id = task_id
+    if not effective_task_id:
+        req_json = request.get_json(silent=True) or {}
+        effective_task_id = req_json.get("task_id") or request.form.get("task_id")
+
+    if not effective_task_id:
+        return jsonify({"success": False, "error": "Missing task_id parameter."}), 400
+
+    student_id = flask_session.get("student_id") or flask_session.get("user_id")
+    success, msg = cancel_analysis_task(effective_task_id, student_id=student_id)
+    if not success:
+        status_code = 404 if "not found" in msg.lower() else 400
+        return jsonify({"success": False, "error": msg}), status_code
+
+    return jsonify({
+        "success": True,
+        "status": "cancelled",
+        "task_id": effective_task_id,
+        "message": msg
+    }), 200
 
 
 @analysis_bp.route("/analyze/rerun/<analysis_id>", methods=["GET", "POST"])
@@ -726,11 +1174,25 @@ def rerun_analysis(analysis_id: str):
                     logger.warning(f"Could not copy file {fname} for re-run: {e}")
 
     try:
-        analysis_payload = coordinator_agent.analyze(
-            resume_text=resume_text,
-            job_description=job_description,
-            company_name=company_name
-        )
+        is_basic = False
+        try:
+            analysis_payload = coordinator_agent.analyze(
+                resume_text=resume_text,
+                job_description=job_description,
+                company_name=company_name
+            )
+        except (AIAnalysisError, Exception) as aie:
+            from utils.gemini import format_ai_error_for_user
+            friendly_err = format_ai_error_for_user(aie)
+            logger.warning(f"AI failure on re-run for {analysis_id}: {scrub_api_key(str(aie))}. Using basic fallback.")
+            from utils.basic_analysis_fallback import generate_basic_fallback_analysis
+            analysis_payload = generate_basic_fallback_analysis(
+                resume_text=resume_text,
+                job_description=job_description,
+                company_name=company_name,
+                error_reason=scrub_api_key(friendly_err)
+            )
+            is_basic = True
 
         save_analysis(
             analysis_id=new_analysis_id,
@@ -741,17 +1203,24 @@ def rerun_analysis(analysis_id: str):
             student_id=student_id
         )
 
-        input_hash = compute_analysis_hash(resume_text, job_description, company_name)
-        set_cached_analysis(
-            input_hash=input_hash,
-            analysis_id=new_analysis_id,
-            student_id=student_id
-        )
+        # Do not cache basic fallback analyses (#849)
+        if not is_basic:
+            input_hash = compute_analysis_hash(resume_text, job_description, company_name)
+            set_cached_analysis(
+                input_hash=input_hash,
+                analysis_id=new_analysis_id,
+                student_id=student_id
+            )
 
-        flash("Analysis re-run complete! Fresh evaluation generated.", "success")
+        if is_basic:
+            flash("AI services are still unavailable. Displaying basic rule-based analysis.", "info")
+        else:
+            flash("Analysis re-run complete! Fresh evaluation generated.", "success")
+
         if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return jsonify({
                 "success": True,
+                "is_basic_analysis": is_basic,
                 "analysis_id": new_analysis_id,
                 "redirect_url": url_for("dashboard", analysis_id=new_analysis_id)
             }), 200
@@ -816,8 +1285,13 @@ def api_batch_compare():
             flash(validation_error, "error")
             return redirect(url_for("index"))
 
-        if len(job_description) > 15000:
-            job_description = job_description[:15000]
+        jd_info_batch = resolve_submitted_job_description(
+            job_description,
+            client_was_truncated=(json_data.get("jd_was_truncated") if request.is_json else request.form.get("jd_was_truncated")),
+            client_original_length=(json_data.get("jd_original_length") if request.is_json else request.form.get("jd_original_length")),
+            client_strategy=(json_data.get("jd_truncation_strategy") if request.is_json else request.form.get("jd_truncation_strategy")),
+        )
+        job_description = jd_info_batch["text"]
 
         batch_result = run_batch_company_comparison(
             resume_text=resume_text,
@@ -887,6 +1361,18 @@ def api_get_batch_compare(batch_id: str):
         "batch_id": batch_id,
         "data": record.get("results", {})
     }), 200
+
+
+@analysis_bp.route("/api/resume/review-metadata", methods=["POST"])
+def api_resume_review_metadata():
+    """Count locally extracted text without starting analysis or retaining the upload."""
+    if not _has_privacy_consent(request):
+        return jsonify({"error": "Consent is required to check the resume."}), 400
+    with TemporaryDirectory() as upload_folder:
+        text, _, _, error = _extract_and_validate_resume(request, upload_folder=upload_folder)
+    if error:
+        return jsonify({"error": error}), 400
+    return jsonify({"characters": len(text)})
 
 
 @analysis_bp.route("/resume/review", methods=["GET", "POST"])
@@ -1068,6 +1554,18 @@ def api_confirm_resume_analysis():
                 cleanup_temporary_upload(file_uuid=file_uuid)
             except Exception:
                 pass
+
+
+@analysis_bp.route("/api/resume/github-evidence", methods=["POST"])
+@csrf.exempt
+def api_resume_github_evidence():
+    """Fetches public GitHub repo suggestions & draft resume bullets without storing tokens or personal data."""
+    from utils.github_resume_service import analyze_github_for_resume
+
+    data = request.get_json(silent=True) or request.form
+    username = (data.get("github_username") or "").strip()
+    result = analyze_github_for_resume(username)
+    return jsonify(result), 200
 
 
 @analysis_bp.route("/dashboard/<analysis_id>")
@@ -1370,21 +1868,9 @@ def dashboard(analysis_id: str) -> str:
     elif not isinstance(raw_missing, list):
         raw_missing = []
 
-    clean_matched = []
-    seen_matched = set()
-    for s in raw_matched:
-        s_clean = str(s).strip()
-        if s_clean and s_clean.lower() not in seen_matched:
-            clean_matched.append(s_clean)
-            seen_matched.add(s_clean.lower())
-
-    clean_missing = []
-    seen_missing = set()
-    for s in raw_missing:
-        s_clean = str(s).strip()
-        if s_clean and s_clean.lower() not in seen_missing and s_clean.lower() not in seen_matched:
-            clean_missing.append(s_clean)
-            seen_missing.add(s_clean.lower())
+    # Normalize skill synonyms and aliases before matching (#843)
+    from utils.skill_alias_service import reconcile_matched_and_missing_skills
+    clean_matched, clean_missing = reconcile_matched_and_missing_skills(raw_matched, raw_missing)
 
     matched_count = len(clean_matched)
     missing_count = len(clean_missing)
@@ -1422,6 +1908,20 @@ def dashboard(analysis_id: str) -> str:
     skill_gap_resources = check_learning_resources(
         results.get("skill_gap") if isinstance(results.get("skill_gap"), list) else []
     )
+    from utils.skill_certification_service import skill_certification_service
+    skill_gap_resources = skill_certification_service.enrich_skill_gap_items(skill_gap_resources)
+    from utils.learning_resource_service import enrich_items_with_resources
+    current_uid = flask_session.get("user_id") or getattr(g, "user_id", None)
+    skill_gap_resources = enrich_items_with_resources(skill_gap_resources, user_id=current_uid)
+    try:
+        cand_skills_for_projects = extract_candidate_skills(analysis_record)
+        skill_gap_resources = enrich_skill_gaps_with_portfolio_projects(
+            skill_gap_resources,
+            candidate_skills=cand_skills_for_projects,
+            role_name=results.get("target_role") or "Placement Target"
+        )
+    except Exception as pg_err:
+        logger.warning(f"Error enriching skill_gap_resources with portfolio projects: {pg_err}")
     if not skill_evidence or not skill_evidence.get("skills"):
         try:
             from utils.skill_evidence_mapper import map_skill_evidence
@@ -1505,6 +2005,16 @@ def dashboard(analysis_id: str) -> str:
             or (available_roles[0]["id"] if available_roles else "software_developer")
         )
         role_gap_analysis = analyze_role_skill_gap(analysis_record, selected_role_id)
+        if role_gap_analysis and isinstance(role_gap_analysis.get("missing_skills"), list):
+            role_gap_analysis["missing_skills"] = skill_certification_service.enrich_skill_gap_items(
+                role_gap_analysis["missing_skills"]
+            )
+            cand_skills_for_projects = extract_candidate_skills(analysis_record)
+            role_gap_analysis["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                role_gap_analysis["missing_skills"],
+                candidate_skills=cand_skills_for_projects,
+                role_name=role_gap_analysis.get("role_name")
+            )
     except Exception as rsg_err:
         logger.warning(f"Error preparing role-targeted skill gap benchmark for dashboard: {rsg_err}")
         available_roles = []
@@ -1553,6 +2063,17 @@ def dashboard(analysis_id: str) -> str:
             "deferred_skills": []
         }
 
+    # Attach learning resource progress to initial timeline roadmap (#885)
+    if current_uid and initial_timeline_roadmap.get("plan"):
+        try:
+            from utils.learning_resource_service import get_user_resource_progress
+            u_prog = get_user_resource_progress(current_uid)
+            for wk in initial_timeline_roadmap["plan"]:
+                for cr in wk.get("curated_resources", []):
+                    cr["status"] = u_prog.get(cr["id"], "not_started")
+        except Exception as prog_err:
+            logger.warning(f"Error attaching resource progress: {prog_err}")
+
         # Drive Day Checklist Reminder (#651)
     drive_reminder = None
     try:
@@ -1560,6 +2081,13 @@ def dashboard(analysis_id: str) -> str:
         drive_reminder = get_dashboard_drive_reminder(student_id)
     except Exception as dr_err:
         logger.warning(f"Error checking drive day reminder for dashboard: {dr_err}")
+
+    try:
+        from utils.referral_contacts_service import get_due_contact_followups
+        due_contact_followups = get_due_contact_followups(student_id)
+    except Exception as cf_err:
+        logger.warning(f"Error loading due contact follow-ups for dashboard: {cf_err}")
+        due_contact_followups = []
 
     # Prepare ATS Score Confidence Indicator (#598)
     try:
@@ -1597,9 +2125,51 @@ def dashboard(analysis_id: str) -> str:
             "summary": "Evidence cards could not be loaded."
         }
 
+    # Prepare Skill Category Radar Chart Data
+    try:
+        from utils.skill_radar_service import build_skill_radar_from_analysis
+        skill_radar = build_skill_radar_from_analysis(analysis_record, role_gap_analysis=role_gap_analysis)
+    except Exception as radar_err:
+        logger.warning(f"Error building skill radar data: {radar_err}")
+        skill_radar = {
+            "labels": [],
+            "resume_series": [],
+            "target_role_series": [],
+            "categories": [],
+            "total_matched": 0,
+            "total_missing": 0,
+            "accessible_summary": "Skill category breakdown unavailable.",
+        }
+
+    # Prepare Job-Specific Resume Tailoring Checklist (#1225)
+    try:
+        from utils.tailoring_checklist_service import build_tailoring_checklist_for_analysis
+        tailoring_checklist = build_tailoring_checklist_for_analysis(analysis_record)
+    except Exception as tc_err:
+        logger.warning(f"Error building tailoring checklist for dashboard: {tc_err}")
+        tailoring_checklist = {
+            "has_checklist": False,
+            "total_items": 0,
+            "completed_count": 0,
+            "completion_percentage": 0,
+            "matched_keywords": [],
+            "missing_keywords": [],
+            "items": [],
+            "resume_text": "",
+        }
+
     return render_template(
         "dashboard.html",
+        verified_skill_lookup=verified_skill_lookup,
+        get_verified_badge=get_verified_badge,
+        portfolio_recommendations=portfolio_recommendations,
+        portfolio_recommendations_json=json.dumps(portfolio_recommendations),
+        study_weekly_data=study_weekly_data,
+        study_weekly_data_json=json.dumps(study_weekly_data),
+        active_study_session=active_study_session,
+        active_study_session_json=json.dumps(active_study_session),
         drive_reminder=drive_reminder,
+        due_contact_followups=due_contact_followups,
         analysis=analysis_record,
         analysis_id=analysis_id,
         is_cached=is_cached,
@@ -1639,11 +2209,230 @@ def dashboard(analysis_id: str) -> str:
         bullet_rewrites=bullet_rewrites,
         format_compatibility=format_compatibility,
         format_compatibility_json=json.dumps(format_compatibility),
+        pdf_link_audit=results.get("pdf_link_audit") or (format_compatibility.get("link_audit") if isinstance(format_compatibility, dict) else None),
         ats_confidence=ats_confidence,
         ats_confidence_json=json.dumps(ats_confidence),
         resume_evidence=resume_evidence,
-        resume_evidence_json=json.dumps(resume_evidence)
+        resume_evidence_json=json.dumps(resume_evidence),
+        jd_truncation=results.get("jd_truncation"),
+        skill_radar=skill_radar,
+        skill_radar_json=json.dumps(skill_radar),
+        tailoring_checklist=tailoring_checklist,
+        tailoring_checklist_json=json.dumps(tailoring_checklist)
     )
+
+    return jsonify({
+        "status": "success",
+        "success": True,
+        "analysis_id": analysis_id,
+        "resume_links": links_data
+    }), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/tailoring-checklist", methods=["GET"])
+def api_get_tailoring_checklist(analysis_id: str):
+    """Return deterministic job-specific resume tailoring checklist with persisted ticks (#1225)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+
+    from utils.tailoring_checklist_service import build_tailoring_checklist_for_analysis
+    checklist = build_tailoring_checklist_for_analysis(analysis_record)
+    return jsonify({"success": True, "analysis_id": analysis_id, "checklist": checklist}), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/tailoring-checklist/toggle", methods=["POST"])
+def api_toggle_tailoring_checklist_item(analysis_id: str):
+    """Persist ticked/unticked checklist item state for a specific analysis (#1225)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+
+    data = request.get_json(silent=True) or request.form or {}
+    item_id = str(data.get("item_id") or "").strip()
+    if not item_id:
+        return jsonify({"success": False, "error": "item_id is required."}), 400
+
+    raw_completed = data.get("completed", True)
+    if isinstance(raw_completed, str):
+        completed = raw_completed.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        completed = bool(raw_completed)
+
+    student_id = (
+        flask_session.get("user_id")
+        or analysis_record.get("student_id")
+        or "default_student"
+    )
+    from utils.tailoring_checklist_service import (
+        build_tailoring_checklist_for_analysis,
+        set_checklist_item_status,
+    )
+
+    state = set_checklist_item_status(
+        analysis_id=analysis_id,
+        item_id=item_id,
+        completed=completed,
+        student_id=str(student_id),
+    )
+    checklist = build_tailoring_checklist_for_analysis(analysis_record)
+    return jsonify({
+        "success": True,
+        "item": state,
+        "completed_count": checklist["completed_count"],
+        "total_items": checklist["total_items"],
+        "completion_percentage": checklist["completion_percentage"],
+    }), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/tailoring-checklist/wording", methods=["POST"])
+def api_tailoring_checklist_wording(analysis_id: str):
+    """Return optional AI/template wording suggestion for one checklist edit (#1225)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+
+    data = request.get_json(silent=True) or {}
+    action_type = str(data.get("action_type") or "add_keyword").strip()
+    title = str(data.get("title") or "").strip()
+    target_section = str(data.get("target_section") or "Technical Skills").strip()
+    keywords = data.get("keywords") or []
+    if not isinstance(keywords, list):
+        keywords = [str(keywords)]
+
+    from utils.tailoring_checklist_service import generate_optional_wording_suggestion
+    result = generate_optional_wording_suggestion(
+        action_type=action_type,
+        title=title,
+        target_section=target_section,
+        keywords=keywords,
+        job_description=str(analysis_record.get("job_description") or ""),
+        company_name=str(analysis_record.get("company_name") or "this role"),
+    )
+    return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/tailoring-checklist/rematch", methods=["POST"])
+def api_rematch_with_tailored_resume(analysis_id: str):
+    """
+    Re-run job match using updated resume text after applying tailoring edits,
+    saving the updated analysis and returning exact match/ATS score changes (#1225).
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+
+    data = request.get_json(silent=True) or request.form or {}
+    resume_text = str(data.get("resume_text") or "").strip()
+    if not resume_text:
+        return jsonify({"success": False, "error": "Updated resume text is required to re-run the match."}), 400
+
+    job_description = str(data.get("job_description") or analysis_record.get("job_description") or "").strip()
+    company_name = str(analysis_record.get("company_name") or "General").strip()
+    resume_filename = str(analysis_record.get("resume_filename") or "resume.pdf").strip()
+    student_id = flask_session.get("user_id") or analysis_record.get("student_id") or "default_student"
+
+    prev_results = analysis_record.get("results") if isinstance(analysis_record.get("results"), dict) else {}
+    prev_job_match = prev_results.get("job_match") if isinstance(prev_results.get("job_match"), dict) else {}
+    prev_resume_analysis = prev_results.get("resume_analysis") if isinstance(prev_results.get("resume_analysis"), dict) else {}
+    previous_match_percentage = int(prev_job_match.get("match_percentage") or 0)
+    previous_ats_score = int(prev_resume_analysis.get("ats_score") or 0)
+    prev_matched_lower = {
+        str(s).strip().lower() for s in (prev_job_match.get("matched_skills") or []) if str(s).strip()
+    }
+
+    is_basic = False
+    try:
+        analysis_payload = coordinator_agent.analyze(
+            resume_text=resume_text,
+            job_description=job_description,
+            company_name=company_name,
+        )
+    except (AIAnalysisError, Exception) as aie:
+        logger.warning(f"AI unavailable during tailoring rematch for {analysis_id}: {scrub_api_key(str(aie))}. Using deterministic fallback.")
+        from utils.basic_analysis_fallback import generate_basic_fallback_analysis
+        analysis_payload = generate_basic_fallback_analysis(
+            resume_text=resume_text,
+            job_description=job_description,
+            company_name=company_name,
+            error_reason=scrub_api_key(format_ai_error_for_user(aie)),
+        )
+        is_basic = True
+
+    new_job_match = analysis_payload.get("job_match") if isinstance(analysis_payload.get("job_match"), dict) else {}
+    new_resume_analysis = analysis_payload.get("resume_analysis") if isinstance(analysis_payload.get("resume_analysis"), dict) else {}
+    new_match_percentage = int(new_job_match.get("match_percentage") or 0)
+    new_ats_score = int(new_resume_analysis.get("ats_score") or 0)
+    new_matched_skills = [str(s).strip() for s in (new_job_match.get("matched_skills") or []) if str(s).strip()]
+    newly_matched_skills = [s for s in new_matched_skills if s.lower() not in prev_matched_lower]
+
+    new_analysis_id = str(uuid.uuid4())
+    save_analysis(
+        analysis_id=new_analysis_id,
+        resume_filename=resume_filename,
+        company_name=company_name,
+        job_description=job_description,
+        results_dict=analysis_payload,
+        student_id=student_id,
+        resume_text=resume_text,
+    )
+
+    from utils.tailoring_checklist_service import build_resume_tailoring_checklist
+    updated_checklist = build_resume_tailoring_checklist(
+        resume_text=resume_text,
+        job_description=job_description,
+        analysis_results=analysis_payload,
+        analysis_id=new_analysis_id,
+    )
+
+    try:
+        redirect_url = url_for("dashboard", analysis_id=new_analysis_id)
+    except Exception:
+        redirect_url = f"/dashboard/{new_analysis_id}"
+
+    return jsonify({
+        "success": True,
+        "is_basic_analysis": is_basic,
+        "previous_analysis_id": analysis_id,
+        "new_analysis_id": new_analysis_id,
+        "redirect_url": redirect_url,
+        "previous_match_percentage": previous_match_percentage,
+        "new_match_percentage": new_match_percentage,
+        "match_delta": new_match_percentage - previous_match_percentage,
+        "previous_ats_score": previous_ats_score,
+        "new_ats_score": new_ats_score,
+        "ats_delta": new_ats_score - previous_ats_score,
+        "newly_matched_skills": newly_matched_skills,
+        "checklist": updated_checklist,
+    }), 200
+
+
+@analysis_bp.route("/api/resume/check-links", methods=["POST"])
+def api_check_resume_links_stateless():
+    """
+    Stateless endpoint to extract and evaluate links from resume text (#845).
+    Body: {"resume_text": "...", "check_reachability": true}
+    """
+    data = request.get_json(silent=True) or request.form or {}
+    resume_text = data.get("resume_text", "")
+    check_reachability = str(data.get("check_reachability", "true")).lower() in ("true", "1", "yes")
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "anonymous"
+
+    from utils.resume_link_service import analyze_resume_links
+    try:
+        links_data = analyze_resume_links(
+            resume_text=resume_text,
+            check_reachability=check_reachability,
+            user_id=student_id
+        )
+        return jsonify({
+            "status": "success",
+            "success": True,
+            "resume_links": links_data
+        }), 200
+    except Exception as exc:
+        logger.error(f"Error checking resume links: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
 
 
 @analysis_bp.route("/api/analysis/<analysis_id>/linkedin-suggestions", methods=["GET", "POST"])
@@ -1754,6 +2543,9 @@ def api_generate_tailored_cover_letter():
         company_name=company_name,
         tone=tone
     )
+    if result.get("success"):
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("cover_letter_generated")
 
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code
@@ -1803,6 +2595,9 @@ def api_analysis_tailored_cover_letter(analysis_id: str):
         company_name=company_name,
         tone=tone
     )
+    if result.get("success"):
+        from utils.feature_usage_service import record_feature_usage
+        record_feature_usage("cover_letter_generated")
 
     status_code = 200 if result.get("success") else 400
     return jsonify(result), status_code
@@ -1883,34 +2678,72 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
         hours_per_week=hours_per_week,
         target_role=target_role
     )
+
+    # Attach user progress if logged in (#885)
+    current_uid = flask_session.get("user_id") or getattr(g, "user_id", None)
+    if current_uid and roadmap_data.get("plan"):
+        from utils.learning_resource_service import get_user_resource_progress
+        u_prog = get_user_resource_progress(current_uid)
+        for wk in roadmap_data["plan"]:
+            for cr in wk.get("curated_resources", []):
+                cr["status"] = u_prog.get(cr["id"], "not_started")
+
     return jsonify(roadmap_data), 200
 
 
-@analysis_bp.route("/api/roadmap/generate", methods=["POST"])
-def api_generate_roadmap_standalone():
+# ---------------------------------------------------------------------------
+# Learning Resources Progress API Endpoints (#885)
+# ---------------------------------------------------------------------------
+
+@analysis_bp.route("/api/learning-resources/progress", methods=["GET"])
+def api_get_learning_resources_progress():
     """
-    Direct endpoint to generate a personalized learning roadmap for missing skills (#536).
-    Takes missing_skills list, weeks, and hours_per_week.
+    Returns progress mapping (resource_id -> status) for the logged-in student.
     """
+    user_id = flask_session.get("user_id") or getattr(g, "user_id", None)
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.learning_resource_service import get_user_resource_progress
+    progress = get_user_resource_progress(user_id)
+    return jsonify({"success": True, "progress": progress}), 200
+
+
+@analysis_bp.route("/api/learning-resources/progress", methods=["POST"])
+def api_update_learning_resource_progress():
+    """
+    Updates the student's progress for a learning resource ('not_started', 'started', 'done').
+    """
+    user_id = flask_session.get("user_id") or getattr(g, "user_id", None)
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
     payload = request.get_json(silent=True) or request.form or {}
-    missing_skills = payload.get("missing_skills", [])
-    try:
-        weeks = int(payload.get("weeks", 6))
-    except (ValueError, TypeError):
-        weeks = 6
-    try:
-        hours_per_week = int(payload.get("hours_per_week", 10))
-    except (ValueError, TypeError):
-        hours_per_week = 10
-    target_role = payload.get("target_role", "Target Role")
+    resource_id = payload.get("resource_id")
+    status = payload.get("status")
+    skill_name = payload.get("skill_name", "")
 
-    roadmap_data = generate_learning_roadmap(
-        missing_skills=missing_skills,
-        weeks=weeks,
-        hours_per_week=hours_per_week,
-        target_role=target_role
-    )
-    return jsonify(roadmap_data), 200
+    if not resource_id or not status:
+        return jsonify({"success": False, "error": "resource_id and status are required."}), 400
+
+    from utils.learning_resource_service import set_user_resource_progress, VALID_STATUSES
+    if status.lower().strip() not in VALID_STATUSES:
+        return jsonify({
+            "success": False,
+            "error": f"Invalid status '{status}'. Must be one of {sorted(VALID_STATUSES)}."
+        }), 400
+
+    try:
+        result = set_user_resource_progress(
+            user_id=user_id,
+            resource_id=resource_id,
+            status=status,
+            skill_name=skill_name
+        )
+        return jsonify(result), 200
+    except Exception as e:
+        logger.exception(f"Failed to update resource progress: {e}")
+        return jsonify({"success": False, "error": str(e)}), 500
 
 
 @analysis_bp.route("/api/analysis/<analysis_id>/roadmap/calendar.ics", methods=["GET", "POST"])
@@ -2006,7 +2839,7 @@ def api_export_roadmap_calendar(analysis_id: str):
         analysis_id=analysis_id,
         company_name=company_name,
         target_role=target_role,
-        app_base_url=request.host_url.rstrip("/"),
+        app_base_url=get_configured_base_url(),
     )
 
     clean_comp = re.sub(r"[^a-zA-Z0-9_-]", "_", company_name or "placement")
@@ -2066,7 +2899,7 @@ def api_export_roadmap_calendar_standalone():
         analysis_id=analysis_id,
         company_name=company_name,
         target_role=target_role,
-        app_base_url=request.host_url.rstrip("/"),
+        app_base_url=get_configured_base_url(),
     )
 
     clean_comp = re.sub(r"[^a-zA-Z0-9_-]", "_", company_name or "study")
@@ -2188,6 +3021,135 @@ def api_evaluate_resume_ats_score():
         }), 200
     except Exception as exc:
         logger.error(f"Error in api_evaluate_resume_ats_score: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/timeline", methods=["GET"])
+def api_get_analysis_timeline(analysis_id: str):
+    """
+    Returns the date consistency, timeline gaps, and overlaps review for a candidate resume (#840).
+    Guarantees neutral phrasing without assumed reasons, constructive suggestions, and
+    reflects any flags dismissed by the candidate.
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"status": "error", "success": False, "error": "Analysis not found or unauthorized."}), 404
+
+    results = analysis_record.get("results") or {}
+    raw_resume = (
+        analysis_record.get("resume_text")
+        or results.get("extracted_resume_text")
+        or results.get("resume_text")
+        or ""
+    )
+    from utils.resume_timeline_service import analyze_resume_timeline
+    dismissed_ids = flask_session.get(f"dismissed_timeline_flags_{analysis_id}", [])
+    gap_threshold = request.args.get("gap_threshold", default=6, type=int)
+
+    timeline_data = analyze_resume_timeline(
+        raw_resume,
+        gap_threshold_months=gap_threshold,
+        dismissed_flag_ids=dismissed_ids
+    )
+
+    return jsonify({
+        "status": "success",
+        "success": True,
+        "analysis_id": analysis_id,
+        "timeline": timeline_data
+    }), 200
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/dismiss-timeline-flag", methods=["POST"])
+def api_dismiss_timeline_flag(analysis_id: str):
+    """
+    Allows a student to dismiss or restore a timeline gap/overlap flag (#840).
+    Saves state in session and updates persistent record if present.
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"status": "error", "success": False, "error": "Analysis not found or unauthorized."}), 404
+
+    payload = request.get_json(silent=True) or request.form or {}
+    flag_id = payload.get("flag_id")
+    dismissed = payload.get("dismissed", True)
+    if isinstance(dismissed, str):
+        dismissed = dismissed.lower() in ("true", "1", "yes")
+
+    if not flag_id:
+        return jsonify({"status": "error", "success": False, "error": "flag_id is required."}), 400
+
+    session_key = f"dismissed_timeline_flags_{analysis_id}"
+    dismissed_set = set(flask_session.get(session_key, []))
+
+    if dismissed:
+        dismissed_set.add(flag_id)
+    else:
+        dismissed_set.discard(flag_id)
+
+    flask_session[session_key] = list(dismissed_set)
+    flask_session.modified = True
+
+    # Re-evaluate timeline to return updated counts
+    results = analysis_record.get("results") or {}
+    raw_resume = (
+        analysis_record.get("resume_text")
+        or results.get("extracted_resume_text")
+        or results.get("resume_text")
+        or ""
+    )
+    from utils.resume_timeline_service import analyze_resume_timeline
+    updated_timeline = analyze_resume_timeline(
+        raw_resume,
+        dismissed_flag_ids=list(dismissed_set)
+    )
+
+    # If results dictionary is in analysis_record, update timeline_analysis
+    if isinstance(analysis_record.get("results"), dict):
+        analysis_record["results"]["timeline_analysis"] = updated_timeline
+        try:
+            update_analysis_section(
+                analysis_id=analysis_id,
+                section_db_key="timeline_analysis",
+                section_payload=updated_timeline,
+                section_key="timeline_analysis",
+            )
+        except Exception as save_err:
+            logger.debug(f"Could not persist updated timeline to db: {save_err}")
+
+    return jsonify({
+        "status": "success",
+        "success": True,
+        "flag_id": flag_id,
+        "is_dismissed": bool(dismissed),
+        "active_flags_count": updated_timeline["active_flags_count"],
+        "dismissed_flags_count": updated_timeline["dismissed_flags_count"],
+        "has_active_flags": updated_timeline["has_active_flags"],
+    }), 200
+
+
+@analysis_bp.route("/api/resume/timeline-check", methods=["POST"])
+def api_check_resume_timeline():
+    """
+    Direct stateless endpoint to parse and evaluate resume timeline consistency (#840).
+    Accepts JSON body:
+      - resume_text: raw text of resume
+      - gap_threshold_months: (optional, default 6)
+    """
+    try:
+        data = request.get_json(silent=True) or {}
+        resume_text = data.get("resume_text", "")
+        gap_threshold = int(data.get("gap_threshold_months", 6))
+
+        from utils.resume_timeline_service import analyze_resume_timeline
+        timeline_result = analyze_resume_timeline(resume_text, gap_threshold_months=gap_threshold)
+        return jsonify({
+            "status": "success",
+            "success": True,
+            "timeline": timeline_result
+        }), 200
+    except Exception as exc:
+        logger.error(f"Error in api_check_resume_timeline: {exc}")
         return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
 
 
@@ -2365,6 +3327,28 @@ def api_evaluate_resume_format_compatibility():
         return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
 
 
+@analysis_bp.route("/api/job-description/check-quality", methods=["POST"])
+def api_check_job_description_quality():
+    """
+    Evaluates job description quality score, detected sections, and missing parts (#602).
+    Never stores the description and never rejects valid short text automatically.
+    """
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    jd_text = (payload.get("job_description") or payload.get("text") or "").strip()
+
+    from utils.jd_quality_checker_service import evaluate_job_description_quality
+    try:
+        report = evaluate_job_description_quality(jd_text)
+        return jsonify({
+            "status": "success",
+            "success": True,
+            "report": report
+        }), 200
+    except Exception as exc:
+        logger.error(f"Error checking job description quality: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+
+
 @analysis_bp.route("/api/resume/bullet-rewrites/<analysis_id>", methods=["GET"])
 def get_bullet_rewrites_api(analysis_id: str):
     """Return detected weak bullets and suggested rewrites for an analysis (#429)."""
@@ -2381,46 +3365,163 @@ def get_bullet_rewrites_api(analysis_id: str):
         return jsonify({"error": str(e), "has_bullets": False, "bullets": []}), 500
 
 
+@analysis_bp.route("/resume/phrasing-linter", methods=["GET"])
+def phrasing_linter_view():
+    """Renders the local rule-based Weak Phrasing Linter page (no AI calls)."""
+    from utils.weak_phrasing_linter import RULES_CATALOG
+    return render_template("phrasing_linter.html", rules=RULES_CATALOG)
+
+
+@analysis_bp.route("/api/resume/lint-phrasing", methods=["POST"])
+@csrf.exempt
+def api_lint_resume_phrasing():
+    """Runs local rule-based weak phrasing detection without any AI calls."""
+    from utils.weak_phrasing_linter import lint_resume_phrasing
+
+    data = request.get_json(silent=True) or request.form
+    text = data.get("text", "")
+    if not text or not str(text).strip():
+        return jsonify({"success": False, "error": "Please provide resume text to check."}), 400
+
+    result = lint_resume_phrasing(str(text))
+    return jsonify(result), 200
+
+
 @analysis_bp.route("/api/tasks/dependencies", methods=["GET", "POST"])
 def api_task_dependencies():
     """
-    Evaluates prerequisite dependencies, lock states, and completes tasks (#606).
+    Generates personalized weekly preparation timetable based on daily hours (#605).
     """
-    from utils.task_dependency_service import (
-        DEFAULT_TASK_DEPENDENCY_GRAPH,
-        evaluate_task_dependency_states,
-        complete_task_with_validation
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    availability = payload.get("availability")
+    if availability is None:
+        availability = (
+            payload.get("daily_hours")
+            or payload.get("daily_study_time")
+            or payload.get("hours")
+            or payload.get("available_hours")
+            or {}
+        )
+    preferred_slot = payload.get("preferred_slot", "Evening (18:00 - 21:00)")
+    custom_tasks = payload.get("custom_tasks")
+
+    from utils.prep_timetable_service import generate_weekly_timetable
+    try:
+        result = generate_weekly_timetable(
+            availability=availability,
+            preferred_slot=preferred_slot,
+            custom_tasks=custom_tasks
+        )
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Error generating timetable: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+
+
+@analysis_bp.route("/api/study-time/allocate", methods=["POST"])
+@analysis_bp.route("/api/study-schedule/daily", methods=["GET", "POST"])
+def api_allocate_study_time():
+    """
+    Generates structured daily preparation schedule based on user's available study time.
+    Accepts daily study hours (e.g. 2.0) or daily availability map.
+    """
+    if request.method == "GET":
+        raw_hours = (
+            request.args.get("hours")
+            or request.args.get("daily_hours")
+            or request.args.get("daily_study_time")
+            or 2.0
+        )
+        preferred_slot = request.args.get("preferred_slot") or "Evening (18:00 - 21:00)"
+        payload = {"daily_hours": raw_hours, "preferred_slot": preferred_slot}
+    else:
+        payload = request.get_json(silent=True) or request.form.to_dict() or {}
+
+    available_time = payload.get("available_time")
+    if available_time is None:
+        available_time = (
+            payload.get("daily_hours")
+            or payload.get("daily_study_time")
+            or payload.get("hours")
+            or payload.get("study_time")
+            or payload.get("availability")
+            or 2.0
+        )
+    preferred_slot = payload.get("preferred_slot", "Evening (18:00 - 21:00)")
+    custom_tasks = payload.get("custom_tasks")
+
+    from utils.prep_timetable_service import allocate_daily_study_time
+    try:
+        result = allocate_daily_study_time(
+            available_time=available_time,
+            preferred_slot=preferred_slot,
+            custom_tasks=custom_tasks
+        )
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Error allocating daily study time: {exc}")
+        return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
+
+
+@analysis_bp.route("/api/snapshots", methods=["GET", "POST"])
+def api_snapshots_collection():
+    """
+    Lists student preparation progress snapshots or creates a new manual/automatic snapshot (#607).
+    """
+    student_id = flask_session.get("user_id") or "default_student"
+    from utils.prep_snapshot_service import (
+        create_progress_snapshot,
+        list_student_snapshots,
+        compare_two_snapshots
     )
 
     if request.method == "GET":
-        completed_ids = request.args.getlist("completed")
-        try:
-            res = evaluate_task_dependency_states(DEFAULT_TASK_DEPENDENCY_GRAPH, completed_ids)
-            return jsonify(res), 200
-        except ValueError as ve:
-            return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
+        compare_a = request.args.get("compare_a")
+        compare_b = request.args.get("compare_b")
+        snapshots = list_student_snapshots(student_id)
+
+        if compare_a and compare_b:
+            snap_map = {s["id"]: s for s in snapshots}
+            if compare_a in snap_map and compare_b in snap_map:
+                comparison = compare_two_snapshots(snap_map[compare_a], snap_map[compare_b])
+                return jsonify({"status": "success", "comparison": comparison}), 200
+            return jsonify({"status": "error", "message": "One or both snapshots not found."}), 404
+
+        return jsonify({"status": "success", "snapshots": snapshots}), 200
 
     payload = request.get_json(silent=True) or request.form.to_dict()
-    action = payload.get("action", "evaluate")
-    tasks = payload.get("tasks") or DEFAULT_TASK_DEPENDENCY_GRAPH
-    completed_ids = payload.get("completed_ids") or []
+    label = payload.get("label", "Manual Snapshot")
+    ats_score = payload.get("ats_score")
+    coding_score = payload.get("coding_score")
+    interview_score = payload.get("interview_score")
+    skill_gaps_count = payload.get("skill_gaps_count")
+    matched_skills_count = payload.get("matched_skills_count")
 
-    if action == "complete":
-        task_id = payload.get("task_id")
-        if not task_id:
-            return jsonify({"status": "error", "success": False, "error": "task_id is required."}), 400
-        ok, err_msg, updated_completed = complete_task_with_validation(task_id, tasks, completed_ids)
-        if not ok:
-            return jsonify({"status": "error", "success": False, "error": err_msg}), 400
-        evaluation = evaluate_task_dependency_states(tasks, updated_completed)
-        evaluation["updated_completed_ids"] = updated_completed
-        return jsonify(evaluation), 200
+    new_snap = create_progress_snapshot(
+        student_id=student_id,
+        label=label,
+        ats_score=int(ats_score) if ats_score is not None else None,
+        coding_score=int(coding_score) if coding_score is not None else None,
+        interview_score=int(interview_score) if interview_score is not None else None,
+        skill_gaps_count=int(skill_gaps_count) if skill_gaps_count is not None else None,
+        matched_skills_count=int(matched_skills_count) if matched_skills_count is not None else None
+    )
+    return jsonify({"status": "success", "snapshot": new_snap}), 201
 
-    try:
-        res = evaluate_task_dependency_states(tasks, completed_ids)
-        return jsonify(res), 200
-    except ValueError as ve:
-        return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
+
+@analysis_bp.route("/api/snapshots/<snapshot_id>", methods=["DELETE"])
+def api_delete_snapshot(snapshot_id: str):
+    """Deletes an owned preparation progress snapshot (#607)."""
+    student_id = flask_session.get("user_id") or "default_student"
+    from utils.prep_snapshot_service import delete_student_snapshot
+    deleted = delete_student_snapshot(student_id, snapshot_id)
+    if deleted:
+        return jsonify({"status": "success", "message": "Snapshot deleted."}), 200
+    return jsonify({"status": "error", "message": "Snapshot not found or unauthorized."}), 404
 
 
 
@@ -2680,6 +3781,16 @@ def api_analyze_skill_gap():
                 candidate_skills = analysis_record
 
         result = analyze_role_skill_gap(candidate_skills, role_id)
+        if result and isinstance(result.get("missing_skills"), list):
+            try:
+                c_skills = extract_candidate_skills(candidate_skills)
+                result["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                    result["missing_skills"],
+                    candidate_skills=c_skills,
+                    role_name=result.get("role_name")
+                )
+            except Exception as pe_err:
+                logger.warning(f"Error enriching missing skills in api_analyze_skill_gap: {pe_err}")
         return jsonify({
             "status": "success",
             "success": True,
@@ -2707,6 +3818,16 @@ def api_analysis_role_skill_gap(analysis_id: str):
         role_id = request.args.get("role") or request.args.get("role_id") or default_role
 
         result = analyze_role_skill_gap(analysis_record, role_id)
+        if result and isinstance(result.get("missing_skills"), list):
+            try:
+                cand_skills_for_projects = extract_candidate_skills(analysis_record)
+                result["missing_skills"] = enrich_skill_gaps_with_portfolio_projects(
+                    result["missing_skills"],
+                    candidate_skills=cand_skills_for_projects,
+                    role_name=result.get("role_name")
+                )
+            except Exception as pe_err:
+                logger.warning(f"Error enriching missing skills in api_analysis_role_skill_gap: {pe_err}")
         return jsonify({
             "status": "success",
             "success": True,
@@ -3690,6 +4811,77 @@ def resume_template_download(file_uuid: Optional[str] = None):
     )
 
 
+@analysis_bp.route("/api/analysis/<analysis_id>/download-clean-resume", methods=["GET"])
+def api_download_clean_resume(analysis_id: str):
+    """
+    Generates and downloads a clean, metadata-stripped copy of the uploaded PDF resume (#841).
+    Ensures author, title, creator, producer, and identifying metadata are stripped.
+    Strictly restricted to the uploading student.
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found or unauthorized."}), 404
+
+    # Locate uploaded PDF or generate clean PDF from extracted content
+    fname = analysis_record.get("resume_filename") or "resume.pdf"
+    file_id = analysis_record.get("id") or analysis_id
+    results = analysis_record.get("results") or {}
+    cand_info = results.get("candidate_info") or results.get("resume_analysis", {})
+    candidate_name = None
+    if isinstance(cand_info, dict):
+        candidate_name = cand_info.get("name") or cand_info.get("candidate_name")
+    target_role = analysis_record.get("target_role") or analysis_record.get("company_name")
+
+    suggested_filename = generate_suggested_filename(candidate_name, target_role)
+
+    # Check for stored PDF file in UPLOAD_FOLDER
+    target_pdf_path = None
+    if os.path.exists(config.UPLOAD_FOLDER):
+        for candidate in (
+            f"{file_id}_{fname}",
+            f"{file_id}.pdf",
+            f"{file_id}_resume.pdf",
+            fname
+        ):
+            cand_path = os.path.join(config.UPLOAD_FOLDER, secure_filename(candidate))
+            if os.path.exists(cand_path) and cand_path.lower().endswith(".pdf"):
+                target_pdf_path = cand_path
+                break
+
+        if not target_pdf_path:
+            for item in os.listdir(config.UPLOAD_FOLDER):
+                if item.startswith(f"{file_id}") and item.lower().endswith(".pdf"):
+                    target_pdf_path = os.path.join(config.UPLOAD_FOLDER, item)
+                    break
+
+    try:
+        if target_pdf_path and os.path.exists(target_pdf_path):
+            clean_stream = strip_pdf_metadata(target_pdf_path)
+        else:
+            # Fallback: synthesize a clean single-column PDF from resume data
+            raw_resume = (
+                analysis_record.get("resume_text")
+                or results.get("extracted_resume_text")
+                or results.get("resume_text")
+                or "Resume"
+            )
+            synthesized_data = dict(DEFAULT_SAMPLE_RESUME)
+            if candidate_name:
+                synthesized_data["candidate_name"] = candidate_name
+            pdf_bytes = generate_resume_pdf(synthesized_data, template="classic")
+            clean_stream = strip_pdf_metadata(pdf_bytes)
+
+        return send_file(
+            clean_stream,
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=suggested_filename
+        )
+    except Exception as e:
+        logger.error(f"Failed to generate clean resume PDF for analysis {analysis_id}: {e}")
+        return jsonify({"success": False, "error": f"Failed to generate clean resume: {str(e)}"}), 500
+
+
 @analysis_bp.route("/history", methods=["GET"])
 def history_view():
     """
@@ -3986,13 +5178,27 @@ def search_page():
 @analysis_bp.route("/api/resume/detect-language", methods=["POST"])
 def api_detect_resume_language():
     """
-    Analyzes resume text to determine primary language.
-    Provides non-blocking warnings if non-English content is detected.
+    Analyzes resume text or an uploaded resume file to determine primary language
+    and detect garbled font-encoding issues before analysis.
+    Provides non-blocking warnings if non-English, mixed, or garbled content is detected.
     """
     from utils.resume_language_detector import resume_language_detector
 
-    payload = request.get_json(silent=True) or request.form
-    resume_text = payload.get("resume_text", "")
+    resume_text = ""
+    uploaded_file = request.files.get("resume") if request.files else None
+    if uploaded_file and getattr(uploaded_file, "filename", ""):
+        try:
+            from utils.pdf_reader import extract_text_from_file
+            resume_text = extract_text_from_file(uploaded_file) or ""
+        except Exception as extract_err:
+            logger.warning(f"Language preflight text extraction failed: {type(extract_err).__name__}")
+            return jsonify({
+                "success": False,
+                "error": "Could not extract text from the uploaded resume file."
+            }), 400
+    else:
+        payload = request.get_json(silent=True) or request.form
+        resume_text = payload.get("resume_text", "")
 
     if not resume_text:
         return jsonify({
@@ -4001,6 +5207,7 @@ def api_detect_resume_language():
         }), 400
 
     result = resume_language_detector.detect_language(resume_text)
+    logger.info("Language preflight check: detected_code=%s", result.get("detected_code", "unknown"))
     return jsonify({
         "success": True,
         "detection": result
@@ -4014,6 +5221,7 @@ def api_validate_resume_sections():
     Projects, Experience, Contact) are present, providing soft warnings.
     """
     from utils.resume_section_validator import resume_section_validator
+    from utils.section_order_service import analyze_resume_section_order
 
     payload = request.get_json(silent=True) or request.form
     resume_text = payload.get("resume_text", "")
@@ -4025,10 +5233,37 @@ def api_validate_resume_sections():
         }), 400
 
     validation_result = resume_section_validator.validate_sections(resume_text)
+    section_order = analyze_resume_section_order(
+        resume_text,
+        profile_type=payload.get("profile_type"),
+        years_of_experience=payload.get("years_of_experience"),
+    )
     return jsonify({
         "success": True,
-        "completeness": validation_result
+        "completeness": validation_result,
+        "section_order": section_order,
     }), 200
+
+
+@analysis_bp.route("/api/resume/section-order", methods=["POST"])
+def api_analyze_resume_section_order():
+    """
+    Evaluates detected resume section order against fresher or experienced guidelines (#1133).
+    Non-blocking: returns `should_show: false` when order is already strong or undetectable.
+    """
+    from utils.section_order_service import analyze_resume_section_order
+
+    payload = request.get_json(silent=True) or request.form or {}
+    resume_text = payload.get("resume_text", "")
+    if not resume_text or not str(resume_text).strip():
+        return jsonify({"success": False, "error": "resume_text is required"}), 400
+
+    result = analyze_resume_section_order(
+        str(resume_text),
+        profile_type=payload.get("profile_type"),
+        years_of_experience=payload.get("years_of_experience"),
+    )
+    return jsonify({"success": True, "section_order": result}), 200
 
 
 @analysis_bp.route("/api/resume/check-duplicate", methods=["POST"])
@@ -4309,6 +5544,157 @@ def redact_resume_pii_endpoint():
     }), 200
 
 
+@analysis_bp.route("/resume/mentor-share", methods=["GET"])
+def mentor_share_anonymizer_view():
+    """
+    Renders the Mentor-Share Resume Anonymizer & Review Screen (#1061).
+    Separate from pre-AI-call PII redaction: lets students strip personal
+    contact details (name, email, phone, address, profile links), review
+    and edit every replacement, and export as text or Markdown.
+    """
+    from utils.mentor_share_anonymizer import MENTOR_SHARE_WARNING
+
+    analysis_id = request.args.get("analysis_id", "").strip()
+    initial_text = ""
+    known_name = ""
+
+    if analysis_id:
+        try:
+            record = get_analysis(analysis_id)
+            if record and _is_student_authorized(record):
+                results = record.get("results") or {}
+                cand_info = results.get("candidate_info") or {}
+                resume_analysis = results.get("resume_analysis") or {}
+                known_name = (
+                    record.get("candidate_name")
+                    or cand_info.get("name")
+                    or cand_info.get("candidate_name")
+                    or ""
+                )
+                initial_text = (
+                    record.get("resume_text")
+                    or results.get("extracted_resume_text")
+                    or results.get("resume_text")
+                    or resume_analysis.get("summary")
+                    or ""
+                )
+        except Exception as exc:
+            logger.warning(f"Failed to preload analysis {analysis_id} for mentor-share: {exc}")
+
+    return render_template(
+        "mentor_share_anonymizer.html",
+        analysis_id=analysis_id,
+        initial_text=initial_text,
+        known_name=known_name,
+        mentor_warning=MENTOR_SHARE_WARNING,
+    )
+
+
+@analysis_bp.route("/api/resume/mentor-share/detect", methods=["POST"])
+@csrf.exempt
+def api_mentor_share_detect():
+    """
+    Detects name, email, phone, address, and profile links in a resume and
+    returns an anonymized copy + editable replacement list (#1061).
+    """
+    from utils.mentor_share_anonymizer import anonymize_for_mentor_share
+
+    text_to_scan = ""
+    known_name = None
+
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        text_to_scan = data.get("text", "")
+        known_name = data.get("known_name") or None
+        analysis_id = (data.get("analysis_id") or "").strip()
+        if not text_to_scan and analysis_id:
+            record = get_analysis(analysis_id)
+            if record and _is_student_authorized(record):
+                results = record.get("results") or {}
+                cand_info = results.get("candidate_info") or {}
+                text_to_scan = (
+                    record.get("resume_text")
+                    or results.get("extracted_resume_text")
+                    or results.get("resume_text")
+                    or ""
+                )
+                if not known_name:
+                    known_name = record.get("candidate_name") or cand_info.get("name")
+    elif "resume" in request.files:
+        uploaded_file = request.files["resume"]
+        if uploaded_file and uploaded_file.filename != "":
+            try:
+                text_to_scan, _, _, err = _extract_and_validate_resume(request)
+                if err:
+                    return jsonify({"success": False, "error": err}), 400
+            except Exception as exc:
+                return jsonify({"success": False, "error": f"Failed to extract text: {str(exc)}"}), 400
+    else:
+        text_to_scan = request.form.get("text", "")
+        known_name = request.form.get("known_name") or None
+
+    if not text_to_scan or not text_to_scan.strip():
+        return jsonify({
+            "success": False,
+            "error": "Please paste resume text or upload a resume file first."
+        }), 400
+
+    result = anonymize_for_mentor_share(text_to_scan, known_name=known_name)
+    return jsonify(result), 200
+
+
+@analysis_bp.route("/api/resume/mentor-share/apply", methods=["POST"])
+@csrf.exempt
+def api_mentor_share_apply():
+    """
+    Applies student-edited placeholders and toggles to produce an updated
+    anonymized resume copy (#1061).
+    """
+    from utils.mentor_share_anonymizer import apply_mentor_replacements
+
+    data = request.get_json(silent=True) or {}
+    raw_text = data.get("text", "")
+    replacements = data.get("replacements") or []
+
+    if not raw_text or not raw_text.strip():
+        return jsonify({"success": False, "error": "Resume text is required."}), 400
+
+    result = apply_mentor_replacements(raw_text, replacements)
+    return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/api/resume/mentor-share/export", methods=["POST"])
+@csrf.exempt
+def api_mentor_share_export():
+    """
+    Exports the reviewed anonymized resume copy as plain text (.txt) or
+    Markdown (.md) for sharing with seniors or mentors (#1061).
+    """
+    from utils.mentor_share_anonymizer import export_mentor_share_copy
+
+    data = request.get_json(silent=True) or request.form
+    anonymized_text = data.get("anonymized_text", "")
+    export_format = data.get("format", "txt")
+    include_note = bool(data.get("include_header_note", False))
+
+    if not anonymized_text or not str(anonymized_text).strip():
+        return jsonify({"success": False, "error": "No anonymized resume text to export."}), 400
+
+    exported = export_mentor_share_copy(
+        str(anonymized_text),
+        export_format=str(export_format),
+        include_header_note=include_note,
+    )
+
+    buffer = io.BytesIO(exported["content"].encode("utf-8"))
+    return send_file(
+        buffer,
+        mimetype=exported["mimetype"],
+        as_attachment=True,
+        download_name=exported["filename"],
+    )
+
+
 @analysis_bp.route("/api/interview/practice/history", methods=["GET"])
 def api_practice_history():
     """Retrieves chronological practice session history for the logged-in student."""
@@ -4322,6 +5708,17 @@ def api_practice_history():
     }), 200
 
 
+from services.saved_jobs_service import (
+    validate_and_sanitize_saved_job_fields,
+    list_saved_job_descriptions,
+    get_saved_job_description,
+    create_new_saved_job_description,
+    update_existing_saved_job_description,
+    delete_existing_saved_job_description,
+    extract_job_description_from_url_service,
+)
+
+
 @analysis_bp.route("/saved-job-descriptions", methods=["GET", "POST"])
 def saved_job_descriptions_view():
     student_id, auth_response = _require_authenticated_student()
@@ -4329,17 +5726,17 @@ def saved_job_descriptions_view():
         return auth_response
 
     if request.method == "POST":
-        fields, error = _saved_job_description_fields(request.form)
+        fields, error = validate_and_sanitize_saved_job_fields(request.form)
         if error:
             flash(error, "danger")
         else:
-            create_saved_job_description(student_id=student_id, **fields)
+            create_new_saved_job_description(student_id=student_id, fields=fields)
             flash("Job description saved to your private library.", "success")
             return redirect(url_for("saved_job_descriptions_view"))
 
     return render_template(
         "saved_job_descriptions.html",
-        saved_job_descriptions=get_saved_job_descriptions(student_id),
+        saved_job_descriptions=list_saved_job_descriptions(student_id),
         editing=None
     )
 
@@ -4349,16 +5746,16 @@ def edit_saved_job_description_view(saved_id):
     student_id, auth_response = _require_authenticated_student()
     if auth_response:
         return auth_response
-    saved = get_saved_job_description_by_id(saved_id, student_id)
+    saved = get_saved_job_description(saved_id, student_id)
     if not saved:
         flash("Saved job description not found or access denied.", "danger")
         return redirect(url_for("saved_job_descriptions_view"))
 
     if request.method == "POST":
-        fields, error = _saved_job_description_fields(request.form)
+        fields, error = validate_and_sanitize_saved_job_fields(request.form)
         if error:
             flash(error, "danger")
-        elif update_saved_job_description(saved_id, student_id, **fields):
+        elif update_existing_saved_job_description(saved_id, student_id, fields):
             flash("Saved job description updated.", "success")
             return redirect(url_for("saved_job_descriptions_view"))
         else:
@@ -4368,7 +5765,7 @@ def edit_saved_job_description_view(saved_id):
 
     return render_template(
         "saved_job_descriptions.html",
-        saved_job_descriptions=get_saved_job_descriptions(student_id),
+        saved_job_descriptions=list_saved_job_descriptions(student_id),
         editing=saved
     )
 
@@ -4378,7 +5775,7 @@ def delete_saved_job_description_view(saved_id):
     student_id, auth_response = _require_authenticated_student()
     if auth_response:
         return auth_response
-    if delete_saved_job_description(saved_id, student_id):
+    if delete_existing_saved_job_description(saved_id, student_id):
         flash("Saved job description deleted.", "success")
     else:
         flash("Saved job description not found or access denied.", "danger")
@@ -4392,14 +5789,14 @@ def api_saved_job_descriptions():
         return auth_response
 
     if request.method == "GET":
-        descriptions = get_saved_job_descriptions(student_id)
+        descriptions = list_saved_job_descriptions(student_id)
         return jsonify({"success": True, "saved_job_descriptions": descriptions}), 200
 
     payload = request.get_json(silent=True) or request.form
-    fields, error = _saved_job_description_fields(payload)
+    fields, error = validate_and_sanitize_saved_job_fields(payload)
     if error:
         return jsonify({"success": False, "error": error}), 400
-    saved = create_saved_job_description(student_id=student_id, **fields)
+    saved = create_new_saved_job_description(student_id=student_id, fields=fields)
     return jsonify({"success": True, "saved_job_description": saved}), 201
 
 
@@ -4408,27 +5805,83 @@ def api_saved_job_description_item(saved_id):
     student_id, auth_response = _require_authenticated_student()
     if auth_response:
         return auth_response
-    saved = get_saved_job_description_by_id(saved_id, student_id)
+    saved = get_saved_job_description(saved_id, student_id)
     if not saved:
         return jsonify({"success": False, "error": "Saved job description not found or access denied."}), 404
 
     if request.method == "GET":
         return jsonify({"success": True, "saved_job_description": saved}), 200
     if request.method == "DELETE":
-        deleted = delete_saved_job_description(saved_id, student_id)
+        deleted = delete_existing_saved_job_description(saved_id, student_id)
         return jsonify({"success": deleted, "message": "Saved job description deleted." if deleted else "Delete failed."}), 200 if deleted else 500
 
     payload = request.get_json(silent=True) or request.form
-    fields, error = _saved_job_description_fields(payload)
+    fields, error = validate_and_sanitize_saved_job_fields(payload)
     if error:
         return jsonify({"success": False, "error": error}), 400
-    updated = update_saved_job_description(saved_id, student_id, **fields)
+    updated = update_existing_saved_job_description(saved_id, student_id, fields)
     if not updated:
         return jsonify({"success": False, "error": "Saved job description could not be updated."}), 500
     return jsonify({
         "success": True,
-        "saved_job_description": get_saved_job_description_by_id(saved_id, student_id)
+        "saved_job_description": get_saved_job_description(saved_id, student_id)
     }), 200
+
+
+@analysis_bp.route("/api/job-description/extract-url", methods=["POST"])
+@analysis_bp.route("/api/job-description/import-link", methods=["POST"])
+@csrf.exempt
+def api_extract_job_description_url():
+    """
+    Extracts and normalizes job posting description text from a student-provided URL (#689).
+    Enforces SSRF prevention (blocking private, loopback, link-local IPs and dangerous ports),
+    short timeouts, download limits, redirect IP validation, and readability extraction.
+    """
+    payload = request.get_json(silent=True) or request.form or {}
+    url = (payload.get("url") or payload.get("link") or payload.get("job_url") or "").strip()
+
+    if not url:
+        return jsonify({
+            "status": "error",
+            "success": False,
+            "error": "Please provide a valid job posting link."
+        }), 400
+
+    try:
+        result = extract_job_description_from_url_service(url)
+        return jsonify({
+            "status": "success",
+            "success": True,
+            "url": url,
+            "job_description": result["job_description"],
+            "character_count": result["character_count"],
+            "title": result.get("title", ""),
+            "company": result.get("company", ""),
+        }), 200
+    except SSRFSecurityError as e:
+        logger.warning(f"SSRF safety check blocked job URL request: {url} -> {e}")
+        return jsonify({
+            "status": "error",
+            "success": False,
+            "error_type": "security_restriction",
+            "error": f"The provided URL cannot be fetched for security reasons: {str(e)} Please copy and paste the job description text manually."
+        }), 400
+    except JobURLExtractionError as e:
+        logger.info(f"Job URL extraction failed for {url}: {e}")
+        return jsonify({
+            "status": "error",
+            "success": False,
+            "error_type": "extraction_failed",
+            "error": str(e)
+        }), 422
+    except Exception as e:
+        logger.exception(f"Unexpected error while extracting job URL {url}: {e}")
+        return jsonify({
+            "status": "error",
+            "success": False,
+            "error_type": "server_error",
+            "error": "Failed to extract job description from the provided link. Please copy and paste the job description text manually."
+        }), 500
 
 
 @analysis_bp.route("/api/goals", methods=["GET", "POST"])
@@ -4742,5 +6195,72 @@ def api_get_role_template_by_id(role_id: str):
         "success": True,
         "template": template
     }), 200
+
+
+@analysis_bp.route("/project-readme", methods=["GET"])
+def project_readme_view():
+    """
+    Renders the Project README Generator tool, optionally pre-loading projects
+    extracted from a specified or most recent resume analysis.
+    """
+    from utils.readme_generator_service import extract_resume_projects
+
+    resume_projects: List[Dict[str, str]] = []
+    analysis_id = request.args.get("analysis_id", "").strip()
+    if analysis_id:
+        record = get_analysis(analysis_id)
+        if record and _is_student_authorized(record):
+            results_data = record.get("results") or {}
+            resume_text = results_data.get("extracted_resume_text", "")
+            if resume_text:
+                resume_projects = extract_resume_projects(resume_text)
+
+    return render_template(
+        "project_readme.html",
+        resume_projects=resume_projects,
+        analysis_id=analysis_id,
+    )
+
+
+@analysis_bp.route("/api/project-readme/generate", methods=["POST"])
+def api_generate_project_readme():
+    """
+    Generates a grounded Markdown README outline from a pasted or selected project description.
+    """
+    from utils.readme_generator_service import generate_project_readme
+
+    payload = request.get_json(silent=True) or request.form
+    description = payload.get("description", "")
+    project_title = payload.get("project_title", "")
+
+    result = generate_project_readme(description=description, project_title=project_title)
+    if not result.get("success"):
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
+@analysis_bp.route("/api/project-readme/download", methods=["POST"])
+def api_download_project_readme():
+    """
+    Downloads generated Markdown content as README.md.
+    """
+    from utils.readme_generator_service import generate_project_readme
+
+    payload = request.get_json(silent=True) or request.form
+    markdown = payload.get("markdown", "")
+    if not markdown.strip():
+        result = generate_project_readme(
+            description=payload.get("description", ""),
+            project_title=payload.get("project_title", ""),
+        )
+        if not result.get("success"):
+            return jsonify(result), 400
+        markdown = result["markdown"]
+
+    response = make_response(markdown)
+    response.headers["Content-Type"] = "text/markdown; charset=utf-8"
+    response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
+    return response
+
 
 
