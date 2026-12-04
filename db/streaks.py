@@ -41,9 +41,10 @@ def record_preparation_activity(
         with transaction(db_path) as cursor:
             cursor.execute(
                 """
-                INSERT OR IGNORE INTO preparation_activity_log (
+                INSERT INTO preparation_activity_log (
                     id, student_id, activity_date, activity_type, metadata_json, created_at
                 ) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT (student_id, activity_date, activity_type) DO NOTHING
                 """,
                 (rec_id, effective_student_id, target_date, act_type, meta_json),
             )

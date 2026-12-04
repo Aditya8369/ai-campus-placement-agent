@@ -10,15 +10,11 @@ Supported Roles:
 - Software Engineer
 """
 
-import json
 import logging
 from typing import Dict, Any, List, Optional
-import config
-from utils.gemini import generate_json_response
 from utils.role_recommendation_explainer import (
     explain_role_recommendation,
     generate_all_roles_explanation_summary,
-    ROLE_SKILL_PROFILES
 )
 
 logger = logging.getLogger(__name__)

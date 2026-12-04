@@ -1,0 +1,17 @@
+Jordan Example
+Email: jordan.example@example.invalid | Phone: +1-555-0199
+
+EDUCATION
+B.Tech in Computer Science, Fictional Institute of Technology (2022 - 2026) | CGPA: 8.7/10
+
+SKILLS
+Python, Flask, PostgreSQL, Docker, REST APIs, Git, Linux
+
+EXPERIENCE
+Backend Engineering Intern, Northstar Labs (May 2025 - Jul 2025)
+- Engineered Flask REST APIs backed by PostgreSQL, reducing p95 latency by 28%.
+- Containerized microservices with Docker and automated schema migrations.
+
+PROJECTS
+Campus Placement Tracker
+- Built a Python and PostgreSQL web application used for fictional smoke testing.

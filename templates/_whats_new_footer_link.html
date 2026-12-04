@@ -1,0 +1,20 @@
+<button type="button"
+        id="whatsNewTriggerBtn"
+        class="btn btn-link btn-sm p-0 text-secondary text-decoration-underline align-baseline me-3"
+        data-bs-toggle="modal"
+        data-bs-target="#whatsNewModal"
+        aria-haspopup="dialog"
+        aria-controls="whatsNewModal">
+  <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>What's new
+  {% if whats_new is defined and whats_new.has_unseen %}
+  <span id="whatsNewUnseenBadge"
+        class="badge rounded-pill bg-primary text-white ms-1"
+        data-unseen-count="{{ whats_new.unseen_count }}"
+        aria-label="{{ whats_new.unseen_count }} unseen updates">{{ whats_new.unseen_count }}</span>
+  {% else %}
+  <span id="whatsNewUnseenBadge"
+        class="badge rounded-pill bg-primary text-white ms-1 d-none"
+        data-unseen-count="0"
+        aria-hidden="true">0</span>
+  {% endif %}
+</button>

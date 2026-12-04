@@ -1,0 +1,312 @@
+{
+    "schema_version": "1.0",
+    "challenges": [
+        {
+            "id": "second_highest_salary",
+            "title": "Second Highest Distinct Salary",
+            "difficulty": "Easy",
+            "company_tags": [
+                "Amazon",
+                "Infosys",
+                "TCS"
+            ],
+            "problem_statement": "Write a SQL query to find the second highest distinct salary from the `employees` table. Return a single column named `second_highest_salary` (return `NULL` if no second distinct salary exists).",
+            "setup_sql": [
+                "CREATE TABLE employees (emp_id INTEGER PRIMARY KEY, emp_name TEXT NOT NULL, department TEXT NOT NULL, salary INTEGER NOT NULL);",
+                "INSERT INTO employees VALUES (1, 'Aarav', 'Engineering', 1200000);",
+                "INSERT INTO employees VALUES (2, 'Diya', 'Engineering', 1500000);",
+                "INSERT INTO employees VALUES (3, 'Rohan', 'Product', 1500000);",
+                "INSERT INTO employees VALUES (4, 'Sneha', 'Data', 1100000);",
+                "INSERT INTO employees VALUES (5, 'Vikram', 'Product', 950000);"
+            ],
+            "tables": [
+                {
+                    "name": "employees",
+                    "columns": [
+                        {
+                            "name": "emp_id",
+                            "type": "INTEGER PK"
+                        },
+                        {
+                            "name": "emp_name",
+                            "type": "TEXT"
+                        },
+                        {
+                            "name": "department",
+                            "type": "TEXT"
+                        },
+                        {
+                            "name": "salary",
+                            "type": "INTEGER"
+                        }
+                    ],
+                    "sample_rows": [
+                        [
+                            1,
+                            "Aarav",
+                            "Engineering",
+                            1200000
+                        ],
+                        [
+                            2,
+                            "Diya",
+                            "Engineering",
+                            1500000
+                        ],
+                        [
+                            3,
+                            "Rohan",
+                            "Product",
+                            1500000
+                        ],
+                        [
+                            4,
+                            "Sneha",
+                            "Data",
+                            1100000
+                        ]
+                    ]
+                }
+            ],
+            "starter_query": "SELECT MAX(salary) AS second_highest_salary\nFROM employees\nWHERE salary < (SELECT MAX(salary) FROM employees);",
+            "reference_solution": "SELECT MAX(salary) AS second_highest_salary FROM employees WHERE salary < (SELECT MAX(salary) FROM employees);",
+            "order_sensitive": false,
+            "hint": "Use a scalar subquery `SELECT MAX(salary) FROM employees` to exclude the highest salary, then take `MAX(salary)` of the remaining rows so `NULL` is returned cleanly when fewer than 2 distinct salaries exist."
+        },
+        {
+            "id": "department_top_earners",
+            "title": "Top Earner Per Engineering Department",
+            "difficulty": "Medium",
+            "company_tags": [
+                "Google",
+                "Microsoft",
+                "Flipkart"
+            ],
+            "problem_statement": "Find the highest-paid employee(s) in each department. Return `department`, `emp_name`, and `salary`, ordered alphabetically by `department` ascending and `emp_name` ascending.",
+            "setup_sql": [
+                "CREATE TABLE dept_employees (emp_id INTEGER PRIMARY KEY, emp_name TEXT NOT NULL, department TEXT NOT NULL, salary INTEGER NOT NULL);",
+                "INSERT INTO dept_employees VALUES (101, 'Kavya', 'Backend', 1800000);",
+                "INSERT INTO dept_employees VALUES (102, 'Manish', 'Backend', 1650000);",
+                "INSERT INTO dept_employees VALUES (103, 'Neha', 'Frontend', 1550000);",
+                "INSERT INTO dept_employees VALUES (104, 'Pranav', 'Frontend', 1550000);",
+                "INSERT INTO dept_employees VALUES (105, 'Ananya', 'Data Science', 1900000);"
+            ],
+            "tables": [
+                {
+                    "name": "dept_employees",
+                    "columns": [
+                        {
+                            "name": "emp_id",
+                            "type": "INTEGER PK"
+                        },
+                        {
+                            "name": "emp_name",
+                            "type": "TEXT"
+                        },
+                        {
+                            "name": "department",
+                            "type": "TEXT"
+                        },
+                        {
+                            "name": "salary",
+                            "type": "INTEGER"
+                        }
+                    ],
+                    "sample_rows": [
+                        [
+                            101,
+                            "Kavya",
+                            "Backend",
+                            1800000
+                        ],
+                        [
+                            102,
+                            "Manish",
+                            "Backend",
+                            1650000
+                        ],
+                        [
+                            103,
+                            "Neha",
+                            "Frontend",
+                            1550000
+                        ],
+                        [
+                            104,
+                            "Pranav",
+                            "Frontend",
+                            1550000
+                        ]
+                    ]
+                }
+            ],
+            "starter_query": "WITH ranked AS (\n  SELECT department, emp_name, salary,\n         DENSE_RANK() OVER (PARTITION BY department ORDER BY salary DESC) AS rnk\n  FROM dept_employees\n)\nSELECT department, emp_name, salary\nFROM ranked\nWHERE rnk = 1\nORDER BY department ASC, emp_name ASC;",
+            "reference_solution": "WITH ranked AS (SELECT department, emp_name, salary, DENSE_RANK() OVER (PARTITION BY department ORDER BY salary DESC) AS rnk FROM dept_employees) SELECT department, emp_name, salary FROM ranked WHERE rnk = 1 ORDER BY department ASC, emp_name ASC;",
+            "order_sensitive": true,
+            "hint": "Use `DENSE_RANK() OVER (PARTITION BY department ORDER BY salary DESC)` inside a `WITH` CTE so tied top earners in the same department are both retained."
+        },
+        {
+            "id": "placement_conversion_funnel",
+            "title": "Company Offer Conversion Rate (%)",
+            "difficulty": "Medium",
+            "company_tags": [
+                "Adobe",
+                "Razorpay",
+                "Atlassian"
+            ],
+            "problem_statement": "Compute each company's total candidates interviewed and percentage of candidates who received `Offered` status (`offer_rate_pct`, rounded to 1 decimal place). Include only companies with at least 2 candidates, ordered by `offer_rate_pct` descending and `company` ascending.",
+            "setup_sql": [
+                "CREATE TABLE drive_candidates (candidate_id INTEGER PRIMARY KEY, company TEXT NOT NULL, status TEXT NOT NULL);",
+                "INSERT INTO drive_candidates VALUES (1, 'Atlassian', 'Offered');",
+                "INSERT INTO drive_candidates VALUES (2, 'Atlassian', 'Rejected');",
+                "INSERT INTO drive_candidates VALUES (3, 'Atlassian', 'Offered');",
+                "INSERT INTO drive_candidates VALUES (4, 'Razorpay', 'Offered');",
+                "INSERT INTO drive_candidates VALUES (5, 'Razorpay', 'Rejected');",
+                "INSERT INTO drive_candidates VALUES (6, 'Razorpay', 'Rejected');",
+                "INSERT INTO drive_candidates VALUES (7, 'Razorpay', 'Rejected');",
+                "INSERT INTO drive_candidates VALUES (8, 'SoloCorp', 'Offered');"
+            ],
+            "tables": [
+                {
+                    "name": "drive_candidates",
+                    "columns": [
+                        {
+                            "name": "candidate_id",
+                            "type": "INTEGER PK"
+                        },
+                        {
+                            "name": "company",
+                            "type": "TEXT"
+                        },
+                        {
+                            "name": "status",
+                            "type": "TEXT"
+                        }
+                    ],
+                    "sample_rows": [
+                        [
+                            1,
+                            "Atlassian",
+                            "Offered"
+                        ],
+                        [
+                            2,
+                            "Atlassian",
+                            "Rejected"
+                        ],
+                        [
+                            4,
+                            "Razorpay",
+                            "Offered"
+                        ],
+                        [
+                            8,
+                            "SoloCorp",
+                            "Offered"
+                        ]
+                    ]
+                }
+            ],
+            "starter_query": "SELECT\n  company,\n  COUNT(*) AS total_candidates,\n  ROUND(100.0 * SUM(CASE WHEN status = 'Offered' THEN 1 ELSE 0 END) / COUNT(*), 1) AS offer_rate_pct\nFROM drive_candidates\nGROUP BY company\nHAVING COUNT(*) >= 2\nORDER BY offer_rate_pct DESC, company ASC;",
+            "reference_solution": "SELECT company, COUNT(*) AS total_candidates, ROUND(100.0 * SUM(CASE WHEN status = 'Offered' THEN 1 ELSE 0 END) / COUNT(*), 1) AS offer_rate_pct FROM drive_candidates GROUP BY company HAVING COUNT(*) >= 2 ORDER BY offer_rate_pct DESC, company ASC;",
+            "order_sensitive": true,
+            "hint": "Multiply by `100.0` (floating-point literal) before dividing by `COUNT(*)` in SQLite to avoid integer division truncation, and filter groups with `HAVING COUNT(*) >= 2`."
+        },
+        {
+            "id": "unplaced_high_cgpa_students",
+            "title": "High-CGPA Students Without Active Offers (LEFT JOIN)",
+            "difficulty": "Easy",
+            "company_tags": [
+                "Wipro",
+                "Accenture",
+                "Zoho"
+            ],
+            "problem_statement": "List `student_id`, `full_name`, and `cgpa` for students with `cgpa >= 8.5` who do NOT have any row with `status = 'Accepted'` in `student_offers`, ordered by `cgpa` descending.",
+            "setup_sql": [
+                "CREATE TABLE students (student_id INTEGER PRIMARY KEY, full_name TEXT NOT NULL, cgpa REAL NOT NULL);",
+                "CREATE TABLE student_offers (offer_id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL, company TEXT NOT NULL, status TEXT NOT NULL);",
+                "INSERT INTO students VALUES (1, 'Aditya Mahajan', 9.1);",
+                "INSERT INTO students VALUES (2, 'Priya Nair', 8.8);",
+                "INSERT INTO students VALUES (3, 'Siddharth Rao', 8.6);",
+                "INSERT INTO students VALUES (4, 'Tanvi Joshi', 8.1);",
+                "INSERT INTO student_offers VALUES (10, 2, 'Google', 'Accepted');",
+                "INSERT INTO student_offers VALUES (11, 3, 'TCS', 'Pending');"
+            ],
+            "tables": [
+                {
+                    "name": "students",
+                    "columns": [
+                        {
+                            "name": "student_id",
+                            "type": "INTEGER PK"
+                        },
+                        {
+                            "name": "full_name",
+                            "type": "TEXT"
+                        },
+                        {
+                            "name": "cgpa",
+                            "type": "REAL"
+                        }
+                    ],
+                    "sample_rows": [
+                        [
+                            1,
+                            "Aditya Mahajan",
+                            9.1
+                        ],
+                        [
+                            2,
+                            "Priya Nair",
+                            8.8
+                        ],
+                        [
+                            3,
+                            "Siddharth Rao",
+                            8.6
+                        ]
+                    ]
+                },
+                {
+                    "name": "student_offers",
+                    "columns": [
+                        {
+                            "name": "offer_id",
+                            "type": "INTEGER PK"
+                        },
+                        {
+                            "name": "student_id",
+                            "type": "INTEGER FK"
+                        },
+                        {
+                            "name": "company",
+                            "type": "TEXT"
+                        },
+                        {
+                            "name": "status",
+                            "type": "TEXT"
+                        }
+                    ],
+                    "sample_rows": [
+                        [
+                            10,
+                            2,
+                            "Google",
+                            "Accepted"
+                        ],
+                        [
+                            11,
+                            3,
+                            "TCS",
+                            "Pending"
+                        ]
+                    ]
+                }
+            ],
+            "starter_query": "SELECT s.student_id, s.full_name, s.cgpa\nFROM students s\nLEFT JOIN student_offers o\n  ON s.student_id = o.student_id AND o.status = 'Accepted'\nWHERE s.cgpa >= 8.5 AND o.offer_id IS NULL\nORDER BY s.cgpa DESC;",
+            "reference_solution": "SELECT s.student_id, s.full_name, s.cgpa FROM students s LEFT JOIN student_offers o ON s.student_id = o.student_id AND o.status = 'Accepted' WHERE s.cgpa >= 8.5 AND o.offer_id IS NULL ORDER BY s.cgpa DESC;",
+            "order_sensitive": true,
+            "hint": "Put `o.status = 'Accepted'` inside the `LEFT JOIN ... ON` clause rather than the `WHERE` clause so students with `'Pending'` offers are not filtered out prematurely."
+        }
+    ]
+}

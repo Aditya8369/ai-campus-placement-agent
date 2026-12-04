@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}My Company Watchlist - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Watchlist Header -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 mb-4 bg-white position-relative overflow-hidden">
+    <div class="row align-items-center position-relative z-1">
+      <div class="col-lg-8 mb-3 mb-lg-0">
+        <div class="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill bg-primary-subtle text-primary fw-semibold small mb-3">
+          <i class="fa-solid fa-bookmark"></i> Private Candidate Watchlist
+        </div>
+        <h1 class="h2 fw-bold text-dark mb-2">Followed Companies & Placement Alerts</h1>
+        <p class="text-secondary mb-0">
+          Track hiring drives, updated interview round patterns, and approved experiences from companies you follow.
+          Your watchlist is strictly private to your account.
+        </p>
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <a href="/companies" class="btn btn-outline-primary rounded-pill px-4 me-2">
+          <i class="fa-solid fa-magnifying-glass me-1"></i> Explore Directory
+        </a>
+        <span class="badge bg-light text-dark border rounded-pill px-3 py-2 small d-inline-block mt-2 mt-lg-0">
+          <i class="fa-solid fa-layer-group text-primary me-1"></i> {{ total_count }} / {{ max_limit }} Followed
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Watchlist Content -->
+  {% if companies and companies|length > 0 %}
+  <div class="row g-4" id="watchlistContainer">
+    {% for company in companies %}
+    <div class="col-lg-4 col-md-6" id="watchCard{{ company.company_id }}">
+      <div class="card h-100 border-0 shadow-sm rounded-4 p-4 d-flex flex-column bg-white transition-hover">
+        <!-- Header -->
+        <div class="d-flex align-items-start justify-content-between mb-3">
+          <div class="d-flex align-items-center gap-3">
+            <div class="rounded-3 bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; font-size: 1.25rem;">
+              {{ company.company_name[:2]|upper }}
+            </div>
+            <div>
+              <h5 class="fw-bold mb-0 text-dark">{{ company.company_name }}</h5>
+              <small class="text-muted d-block">
+                <i class="fa-solid fa-clock-rotate-left me-1"></i>Updated: {{ company.latest_update_display }}
+              </small>
+            </div>
+          </div>
+          <!-- Hiring Tier Badge -->
+          {% if company.hiring_tier %}
+          <span class="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1 small">
+            {{ company.hiring_tier }}
+          </span>
+          {% endif %}
+        </div>
+
+        <!-- Drive Date Badge -->
+        {% if company.drive_date %}
+        <div class="alert alert-warning py-1.5 px-3 rounded-pill d-inline-flex align-items-center gap-2 small mb-3">
+          <i class="fa-solid fa-calendar-days text-warning-emphasis"></i>
+          <span>Drive Date: <strong>{{ company.drive_date }}</strong></span>
+        </div>
+        {% endif %}
+
+        <!-- Industry & Overview -->
+        <p class="text-secondary small mb-3 flex-grow-1" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+          {{ company.overview or "No company overview summary available." }}
+        </p>
+
+        <!-- Actions -->
+        <div class="d-flex gap-2 pt-3 border-top mt-auto">
+          <a href="/companies?search={{ company.company_name }}" class="btn btn-outline-primary btn-sm rounded-3 flex-grow-1">
+            <i class="fa-solid fa-eye me-1"></i> View Profile
+          </a>
+          <a href="/company-checklist?company={{ company.company_name }}" class="btn btn-primary btn-sm rounded-3" title="Interview Checklist">
+            <i class="fa-solid fa-list-check me-1"></i> Prep
+          </a>
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-3 unfollow-btn" data-company-id="{{ company.company_id }}" title="Unfollow Company">
+            <i class="fa-solid fa-bookmark-slash"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <!-- Empty State -->
+  <div class="card border-0 shadow-sm rounded-4 p-5 text-center bg-white my-4">
+    <div class="mb-3">
+      <div class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center text-muted" style="width: 80px; height: 80px; font-size: 2rem;">
+        <i class="fa-regular fa-bookmark"></i>
+      </div>
+    </div>
+    <h4 class="fw-bold text-dark">Your Watchlist is Empty</h4>
+    <p class="text-secondary mx-auto mb-4" style="max-width: 520px;">
+      Follow hiring companies from the placement directory to receive alerts whenever their hiring workflow, drive schedule, or student interview experiences are updated.
+    </p>
+    <div>
+      <a href="/companies" class="btn btn-primary rounded-pill px-4 py-2">
+        <i class="fa-solid fa-building me-1"></i> Browse Hiring Companies
+      </a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.unfollow-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const companyId = btn.getAttribute('data-company-id');
+      if (!confirm('Are you sure you want to unfollow this company?')) return;
+      try {
+        const res = await fetch(`/api/companies/${companyId}/unfollow`, { method: 'POST' });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+          const card = document.getElementById(`watchCard${companyId}`);
+          if (card) card.remove();
+          if (document.querySelectorAll('#watchlistContainer > div').length === 0) {
+            window.location.reload();
+          }
+        } else {
+          alert(data.message || 'Failed to unfollow.');
+        }
+      } catch (err) {
+        alert('Error connecting to server.');
+      }
+    });
+  });
+});
+</script>
+{% endblock %}
