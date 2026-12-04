@@ -4744,3 +4744,24 @@ def api_get_role_template_by_id(role_id: str):
     }), 200
 
 
+@analysis_bp.route("/api/resume/reorganize-skills", methods=["POST"])
+def api_reorganize_skills():
+    """
+    Groups existing resume skills into categories and orders them by relevance
+    to the selected target role without adding any new skills.
+    """
+    from utils.skills_reorganizer_service import reorganize_skills
+
+    payload = request.get_json(silent=True) or request.form
+    skills_input = payload.get("skills") if payload and "skills" in payload else (payload.get("skills_text", "") if payload else "")
+    target_role = (payload.get("target_role") or payload.get("role_id") or "software_developer") if payload else "software_developer"
+
+    result = reorganize_skills(skills_input=skills_input, target_role=target_role)
+    if not result["original_skills"]:
+        return jsonify({
+            "success": False,
+            "error": "Provide at least one skill to reorganize."
+        }), 400
+    return jsonify({"success": True, "reorganized": result}), 200
+
+
