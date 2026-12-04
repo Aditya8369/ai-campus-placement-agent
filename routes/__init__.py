@@ -139,6 +139,19 @@ def create_app(config_override=None) -> Flask:
     if config_override:
         app.config.update(config_override)
 
+    # Validate required & optional startup configuration (fail fast on invalid/missing required values)
+    from utils.startup_config_validator import (
+        print_startup_config_table,
+        validate_startup_config,
+    )
+    startup_report = validate_startup_config(
+        raise_on_error=not bool(app.config.get("TESTING")),
+    )
+    print_startup_config_table(startup_report, logger_obj=logger)
+    app.config["AI_FEATURES_ENABLED"] = startup_report["ai_features_enabled"]
+    app.config["AI_DISABLED_BANNER"] = startup_report["ai_disabled_banner"]
+    app.config["STARTUP_CONFIG_REPORT"] = startup_report
+
     initialize_database(config.DATABASE_PATH)
 
     # Initialize CSRF protection extension (#300)
@@ -400,6 +413,8 @@ def create_app(config_override=None) -> Flask:
             "session_timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
             "session_warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
             "is_authenticated": bool(flask_session.get("user_id")),
+            "ai_features_enabled": current_app.config.get("AI_FEATURES_ENABLED", True),
+            "ai_disabled_banner": current_app.config.get("AI_DISABLED_BANNER"),
         }
 
 

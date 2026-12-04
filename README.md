@@ -326,6 +326,22 @@ GEMINI_API_KEY=AIzaSy...your-gemini-api-key-here
 ```
 > **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git.
 
+#### Configuration & Environment Settings Reference
+At startup, `utils/startup_config_validator.py` validates required and optional settings, prints a secret-free status table, fails fast if a required setting is missing or invalid, and disables AI features with a UI banner when only optional AI credentials are missing.
+
+| Setting | Level | Default | Description |
+|---|---|---|---|
+| `FLASK_SECRET_KEY` | Required (production) | `dev-secret-key` (dev only) | Flask session signing secret |
+| `AI_PROVIDER` | Required | `gemini` | AI backend provider (`gemini`, `ollama`, `mock`, `none`) |
+| `GEMINI_API_KEY` | Optional | `""` | Google Gemini API key; if missing with `AI_PROVIDER=gemini`, AI features are disabled with a banner |
+| `MAX_UPLOAD_SIZE_MB` | Optional | `5` | Maximum resume upload size in MB (`1..100`) |
+| `GEMINI_REQUEST_TIMEOUT` | Optional | `30.0` | Timeout in seconds for AI requests (`1.0..300.0`) |
+| `GEMINI_RETRY_ATTEMPTS` | Optional | `3` | Retry count for transient AI errors (`0..10`) |
+| `MIN_PDF_TEXT_CHARS` | Optional | `100` | Minimum extracted PDF characters before flagging scanned PDFs (`0..10000`) |
+| `ANALYSIS_CACHE_TTL_HOURS` | Optional | `24` | Analysis cache TTL in hours (`1..720`) |
+| `SMTP_PASSWORD` | Optional | `""` | Optional SMTP password for email notifications (redacted in logs) |
+| `SENTRY_DSN` | Optional | `""` | Optional Sentry DSN for error monitoring (redacted in logs) |
+
 #### 6. Start the Flask Application
 Run the main server script:
 ```bash

@@ -39,6 +39,13 @@
 
   <!-- Main Content Container -->
   <main class="py-3 mb-5 mb-lg-0">
+    {% if ai_disabled_banner is defined and ai_disabled_banner %}
+    <div class="container">
+      <div id="aiDisabledBanner" class="alert alert-warning border-warning-subtle rounded-3 mb-3 small" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-2"></i>{{ ai_disabled_banner }}
+      </div>
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 
