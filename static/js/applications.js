@@ -1,0 +1,249 @@
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("applicationTrackerForm");
+    const tableBody = document.getElementById("applicationsTableBody");
+    const filterSelect = document.getElementById("filterApplicationStatus");
+    const importInput = document.getElementById("inputImportApplicationsJson");
+    const alertBanner = document.getElementById("trackerAlertBanner");
+    const urgentCounter = document.getElementById("urgentDeadlineCounter");
+
+    const STATUS_OPTIONS = [
+        ["saved", "Saved"],
+        ["applied", "Applied"],
+        ["online_assessment", "Online Assessment"],
+        ["interview", "Interview"],
+        ["offer", "Offer"],
+        ["rejected", "Rejected"],
+    ];
+
+    let currentSortBy = "deadline";
+    let currentSortDir = "asc";
+    let currentStatusFilter = "all";
+
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute("content") : "";
+    }
+
+    function escapeHtml(val) {
+        const div = document.createElement("div");
+        div.textContent = val == null ? "" : String(val);
+        return div.innerHTML;
+    }
+
+    function showAlert(type, message) {
+        if (!alertBanner) return;
+        alertBanner.className = `alert alert-${type}`;
+        alertBanner.textContent = message;
+    }
+
+    function renderRows(applications) {
+        if (!tableBody) return;
+
+        const urgentTotal = applications.filter((a) => a.is_due_within_3_days).length;
+        if (urgentCounter) {
+            urgentCounter.textContent = `${urgentTotal} Due Within 3 Days`;
+        }
+
+        if (!applications.length) {
+            tableBody.innerHTML = `
+        <tr id="emptyApplicationsRow">
+          <td colspan="7" class="text-center text-muted py-4">
+            No matching applications found.
+          </td>
+        </tr>`;
+            return;
+        }
+
+        tableBody.innerHTML = applications
+            .map((item) => {
+                const rowClass = item.is_due_within_3_days
+                    ? "table-warning"
+                    : item.is_overdue
+                        ? "table-danger"
+                        : "";
+
+                const statusOptionsHtml = STATUS_OPTIONS.map(
+                    ([key, label]) =>
+                        `<option value="${key}" ${item.status === key ? "selected" : ""}>${label}</option>`
+                ).join("");
+
+                let deadlineHtml = `<span class="text-muted">—</span>`;
+                if (item.deadline) {
+                    let badge = "";
+                    if (item.is_due_within_3_days) {
+                        badge = `<span class="badge bg-warning text-dark ms-1">${escapeHtml(item.urgency_label)}</span>`;
+                    } else if (item.is_overdue) {
+                        badge = `<span class="badge bg-danger ms-1">${escapeHtml(item.urgency_label)}</span>`;
+                    }
+                    deadlineHtml = `<span>${escapeHtml(item.deadline)}</span>${badge}`;
+                }
+
+                const linkHtml = item.link
+                    ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">Open</a>`
+                    : `<span class="text-muted">—</span>`;
+
+                return `
+          <tr data-id="${escapeHtml(item.id)}" data-status="${escapeHtml(item.status)}" class="${rowClass}">
+            <td class="fw-semibold">${escapeHtml(item.company)}</td>
+            <td>${escapeHtml(item.role)}</td>
+            <td>
+              <select
+                class="form-select form-select-sm inline-status-select"
+                aria-label="Update status for ${escapeHtml(item.company)} ${escapeHtml(item.role)}"
+                data-id="${escapeHtml(item.id)}">
+                ${statusOptionsHtml}
+              </select>
+            </td>
+            <td>${deadlineHtml}</td>
+            <td>${linkHtml}</td>
+            <td class="small text-muted" style="max-width: 240px;">${escapeHtml(item.notes || "—")}</td>
+            <td class="text-end">
+              <button
+                type="button"
+                class="btn btn-outline-danger btn-sm btn-delete-app"
+                data-id="${escapeHtml(item.id)}"
+                aria-label="Delete ${escapeHtml(item.company)} ${escapeHtml(item.role)}">
+                Delete
+              </button>
+            </td>
+          </tr>`;
+            })
+            .join("");
+    }
+
+    async function refreshApplications() {
+        const params = new URLSearchParams({
+            status: currentStatusFilter,
+            sort_by: currentSortBy,
+            sort_dir: currentSortDir,
+        });
+        const resp = await fetch(`/api/applications?${params.toString()}`);
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+            renderRows(data.applications);
+        }
+    }
+
+    if (form) {
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const formData = new FormData(form);
+            const payload = Object.fromEntries(formData.entries());
+
+            const resp = await fetch("/api/applications", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                },
+                body: JSON.stringify(payload),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                showAlert("danger", data.message || "Could not record application.");
+                return;
+            }
+
+            form.reset();
+            showAlert("success", `Recorded application for ${data.application.company} (${data.application.role}).`);
+            await refreshApplications();
+        });
+    }
+
+    if (filterSelect) {
+        filterSelect.addEventListener("change", async () => {
+            currentStatusFilter = filterSelect.value;
+            await refreshApplications();
+        });
+    }
+
+    document.querySelectorAll(".sort-header").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const targetSort = btn.dataset.sort;
+            if (currentSortBy === targetSort) {
+                currentSortDir = currentSortDir === "asc" ? "desc" : "asc";
+            } else {
+                currentSortBy = targetSort;
+                currentSortDir = "asc";
+            }
+
+            document.querySelectorAll(".sort-header .sort-indicator").forEach((el) => {
+                el.textContent = "↕";
+            });
+            const indicator = btn.querySelector(".sort-indicator");
+            if (indicator) {
+                indicator.textContent = currentSortDir === "asc" ? "↑" : "↓";
+            }
+
+            await refreshApplications();
+        });
+    });
+
+    if (tableBody) {
+        tableBody.addEventListener("change", async (e) => {
+            const select = e.target.closest(".inline-status-select");
+            if (!select) return;
+
+            const appId = select.dataset.id;
+            const resp = await fetch(`/api/applications/${encodeURIComponent(appId)}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                },
+                body: JSON.stringify({ status: select.value }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                showAlert("danger", data.message || "Failed to update status.");
+                return;
+            }
+            await refreshApplications();
+        });
+
+        tableBody.addEventListener("click", async (e) => {
+            const delBtn = e.target.closest(".btn-delete-app");
+            if (!delBtn) return;
+
+            const appId = delBtn.dataset.id;
+            const resp = await fetch(`/api/applications/${encodeURIComponent(appId)}`, {
+                method: "DELETE",
+                headers: {
+                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                },
+            });
+            if (resp.ok) {
+                showAlert("info", "Application removed.");
+                await refreshApplications();
+            }
+        });
+    }
+
+    if (importInput) {
+        importInput.addEventListener("change", async () => {
+            const file = importInput.files && importInput.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const resp = await fetch("/api/applications/import", {
+                method: "POST",
+                headers: {
+                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                },
+                body: formData,
+            });
+            const data = await resp.json();
+            importInput.value = "";
+
+            if (!resp.ok || !data.success) {
+                showAlert("danger", data.message || "JSON import failed.");
+                return;
+            }
+
+            showAlert("success", `Successfully imported ${data.imported_count} application(s).`);
+            await refreshApplications();
+        });
+    }
+});

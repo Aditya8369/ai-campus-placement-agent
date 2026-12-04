@@ -24,9 +24,12 @@ import logging
 import uuid
 from typing import Any, Dict, List, Optional
 
-from utils.database import get_db_connection
-
 logger = logging.getLogger(__name__)
+
+
+def get_db_connection():
+    from utils.database import get_db_connection as _get_db_connection
+    return _get_db_connection()
 
 
 def init_job_offers_table():
@@ -184,3 +187,129 @@ def compare_job_offers(student_id: str, offer_ids: List[str]) -> Dict[str, Any]:
     }
 
     return {"success": True, "comparison": comparison_matrix}
+
+
+OFFER_COMPARISON_DISCLAIMER = (
+    "Disclaimer: Totals and weighted scores use only the values you entered. "
+    "This tool provides no tax, legal, or financial advice—please review your "
+    "official offer letters and consult a qualified advisor before making a decision."
+)
+
+DEFAULT_FACTOR_WEIGHTS = {
+    "learning": 25.0,
+    "location": 20.0,
+    "brand": 25.0,
+    "growth": 30.0,
+}
+
+
+def _safe_non_negative_float(val: Any, default: float = 0.0) -> float:
+    if val is None or val == "":
+        return default
+    try:
+        parsed = float(val)
+        return max(0.0, parsed)
+    except (ValueError, TypeError):
+        return default
+
+
+def _safe_rating(val: Any, default: float = 5.0) -> float:
+    if val is None or val == "":
+        return default
+    try:
+        parsed = float(val)
+        return max(1.0, min(10.0, parsed))
+    except (ValueError, TypeError):
+        return default
+
+
+def compare_offer_breakdowns(
+    offers: List[Dict[str, Any]],
+    factor_weights: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Compares 2 or 3 student-entered job offers side-by-side, separating
+    guaranteed fixed pay from variable/one-time amounts and computing a
+    weighted qualitative score across learning, location, brand, and growth.
+    Uses only values entered by the student; missing optional fields default safely.
+    """
+    if not isinstance(offers, list) or len(offers) < 2 or len(offers) > 3:
+        raise ValueError("Please provide 2 or 3 offers to compare.")
+
+    weights_in = factor_weights if isinstance(factor_weights, dict) else {}
+    weights = {
+        k: _safe_non_negative_float(weights_in.get(k), DEFAULT_FACTOR_WEIGHTS[k])
+        for k in DEFAULT_FACTOR_WEIGHTS
+    }
+    total_weight = sum(weights.values())
+
+    normalized_offers: List[Dict[str, Any]] = []
+    for idx, raw in enumerate(offers, start=1):
+        if not isinstance(raw, dict):
+            raise ValueError(f"Offer {idx} must be an object.")
+
+        company = str(raw.get("company") or raw.get("company_name") or "").strip()
+        role = str(raw.get("role") or raw.get("role_title") or "").strip()
+        if not company or not role:
+            raise ValueError(f"Offer {idx}: company and role are required.")
+
+        location = str(raw.get("location") or "").strip() or "Not specified"
+        fixed_pay = round(_safe_non_negative_float(raw.get("fixed_pay"), 0.0), 2)
+        variable_pay = round(_safe_non_negative_float(raw.get("variable_pay"), 0.0), 2)
+        joining_bonus = round(_safe_non_negative_float(raw.get("joining_bonus"), 0.0), 2)
+        other_benefits = round(_safe_non_negative_float(raw.get("other_benefits"), 0.0), 2)
+        notice_or_bond = str(
+            raw.get("notice_or_bond_terms") or raw.get("notice_bond") or ""
+        ).strip() or "Not specified"
+
+        guaranteed_pay = fixed_pay
+        variable_and_onetime = round(variable_pay + joining_bonus, 2)
+        total_entered_ctc = round(fixed_pay + variable_pay + joining_bonus + other_benefits, 2)
+        recurring_package = round(fixed_pay + variable_pay + other_benefits, 2)
+
+        ratings_in = raw.get("ratings") if isinstance(raw.get("ratings"), dict) else raw
+        ratings = {
+            "learning": _safe_rating(ratings_in.get("learning"), 5.0),
+            "location": _safe_rating(ratings_in.get("location_score", ratings_in.get("location_rating")), 5.0),
+            "brand": _safe_rating(ratings_in.get("brand"), 5.0),
+            "growth": _safe_rating(ratings_in.get("growth"), 5.0),
+        }
+
+        if total_weight > 0:
+            weighted_score = round(
+                sum(ratings[k] * weights[k] for k in DEFAULT_FACTOR_WEIGHTS) / total_weight,
+                2,
+            )
+        else:
+            weighted_score = round(sum(ratings.values()) / len(ratings), 2)
+
+        normalized_offers.append({
+            "company": company,
+            "role": role,
+            "location": location,
+            "fixed_pay": fixed_pay,
+            "variable_pay": variable_pay,
+            "joining_bonus": joining_bonus,
+            "other_benefits": other_benefits,
+            "notice_or_bond_terms": notice_or_bond,
+            "guaranteed_pay": guaranteed_pay,
+            "variable_and_onetime_pay": variable_and_onetime,
+            "recurring_package": recurring_package,
+            "total_entered_package": total_entered_ctc,
+            "ratings": ratings,
+            "weighted_score": weighted_score,
+        })
+
+    best_guaranteed = max(normalized_offers, key=lambda o: o["guaranteed_pay"])
+    best_weighted = max(normalized_offers, key=lambda o: o["weighted_score"])
+
+    return {
+        "success": True,
+        "offers": normalized_offers,
+        "weights": weights,
+        "summary": {
+            "highest_guaranteed_company": best_guaranteed["company"],
+            "highest_weighted_company": best_weighted["company"],
+        },
+        "disclaimer": OFFER_COMPARISON_DISCLAIMER,
+    }

@@ -20,8 +20,6 @@ import sqlite3
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
-import config
-
 logger = logging.getLogger(__name__)
 
 CATEGORIES = ["documents", "technical_setup", "logistics", "mindset"]
@@ -308,14 +306,10 @@ DEFAULT_ONLINE_CHECKLIST: Dict[str, List[Dict[str, Any]]] = {
 }
 
 
-def get_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
-    """Provides thread-safe connection to the SQLite database."""
-    target_path = db_path or getattr(config, "DATABASE_PATH", "campus_agent.db")
-    conn = sqlite3.connect(target_path, timeout=10.0)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=5000")
-    return conn
+def get_db_connection(db_path: Optional[str] = None):
+    """Provides thread-safe connection to the configured database (SQLite or PostgreSQL)."""
+    from db.connection import create_connection
+    return create_connection(db_path)
 
 
 def init_drive_day_checklist_table(conn: Optional[sqlite3.Connection] = None) -> None:

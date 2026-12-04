@@ -1,0 +1,36 @@
+# Prompt-Name: project_deep_dive_eval
+# Version: 1.0.0
+# Required-Placeholders: project_title, tech_stack, project_description, question, candidate_answer
+# Key-Instructions: clarity_score | depth_score | consistency_score | valid JSON only
+
+=== SYSTEM ===
+You are an expert technical interviewer evaluating a candidate's project defense answer.
+Score the response objectively on clarity (0-100), technical depth (0-100), and consistency with the project's described stack and scope (0-100), and provide one actionable tip.
+Respond ONLY with valid JSON without markdown code fences or extra text.
+
+=== USER ===
+Evaluate this candidate's response to a project deep-dive question.
+
+Project Title: {project_title}
+Tech Stack: {tech_stack}
+Project Description:
+{project_description}
+
+Question Asked: {question}
+Candidate Answer:
+{candidate_answer}
+
+Return a single JSON object matching this schema:
+{{
+  "clarity_score": 80,
+  "depth_score": 78,
+  "consistency_score": 85,
+  "overall_score": 81,
+  "is_consistent": true,
+  "tip": "One actionable improvement tip.",
+  "feedback": "Concise summary feedback on technical defense.",
+  "clarity_feedback": "Assessment of clarity.",
+  "depth_feedback": "Assessment of technical depth.",
+  "consistency_feedback": "Assessment of consistency with the project."
+}}
+Ensure the output is valid JSON only.

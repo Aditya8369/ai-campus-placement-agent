@@ -1,8 +1,8 @@
 import logging
-import json
 import re
 from typing import Dict, Any, List, Optional
 from utils.gemini import generate_json_response
+import prompts
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +126,9 @@ class LinkedInAgent:
             "missing_keywords": missing_keywords,
             "headline_rewrites": headline_rewrites,
             "ai_suggestions": ai_suggestions,
-            "target_role": target_role
+            "target_role": target_role,
+            "prompt_version": prompts.get_prompt_version("linkedin_recommendations"),
+            "prompt_template": "linkedin_recommendations",
         }
 
     def _evaluate_headline(self, headline: str, target_role: str) -> tuple[int, List[str]]:
@@ -258,24 +260,20 @@ class LinkedInAgent:
         """
         Uses Gemini if available, with robust deterministic fallback for offline/instant scenarios.
         """
-        system_instruction = "You are an expert technical recruiter and executive career coach. Return structured JSON."
-        prompt = f"""
-Analyze this student's LinkedIn profile components and generate 3 compelling headline rewrites and 4 concise profile suggestions.
-
-Target Role: {target_role}
-Current Headline: {headline}
-Summary/About: {about}
-Experience/Projects: {experience}
-Skills: {", ".join(user_skills)}
-
-Return ONLY valid JSON matching this schema:
-{{
-  "headline_rewrites": ["Rewrite 1", "Rewrite 2", "Rewrite 3"],
-  "suggestions": ["Suggestion 1", "Suggestion 2", "Suggestion 3", "Suggestion 4"]
-}}
-"""
+        rendered = prompts.render_prompt(
+            "linkedin_recommendations",
+            target_role=target_role,
+            headline=headline,
+            about=about,
+            experience=experience,
+            skills=", ".join(user_skills),
+        )
         try:
-            data = generate_json_response(system_instruction=system_instruction, prompt=prompt, feature="outreach")
+            data = generate_json_response(
+                system_instruction=rendered.system_instruction,
+                prompt=rendered.user_prompt,
+                feature="outreach",
+            )
             if isinstance(data, dict):
                 rewrites = data.get("headline_rewrites", [])
                 suggestions = data.get("suggestions", [])
@@ -662,48 +660,17 @@ Return ONLY valid JSON matching this schema:
         if not clean_text:
             return None
 
-        system_instruction = (
-            "You are an expert technical recruiter and executive LinkedIn optimization coach. "
-            "You format candidates' resumes into high-converting, search-optimized LinkedIn profiles. "
-            "CRITICAL CONSTRAINT: You MUST strictly use ONLY facts, skills, companies, education, and projects "
-            "explicitly mentioned in the candidate's resume text below. Do NOT fabricate, assume, or extrapolate "
-            "any unmentioned employers, colleges, certifications, or quantitative metrics. "
-            "Every generated headline MUST be strictly 220 characters or fewer. "
-            "The About section MUST be written entirely in the first person ('I', 'my'). "
-            "Return valid JSON only."
+        rendered_assets = prompts.render_prompt(
+            "linkedin_assets",
+            target_role=target_role,
+            resume_text=clean_text[:4000],
         )
-
-        prompt = f"""
-Generate 3 distinct LinkedIn headline options, a first-person About section draft, and target recruiter keywords based STRICTLY on this candidate's resume.
-
-Target Role: {target_role}
-Candidate Resume Text:
-\"\"\"
-{clean_text[:4000]}
-\"\"\"
-
-Requirements:
-1. headline_options: Exactly 3 distinct options.
-   - Option 1 (Role & Core Stack): Search-friendly, lists target role and core skills verified in resume.
-   - Option 2 (Impact & Experience): Highlights hands-on project or internship experience verified in resume.
-   - Option 3 (Specialization & Vision): Highlights technical focus area and placement aspiration.
-   - HARD LIMIT: Each headline MUST be strictly <= 220 characters in length.
-2. about_section: A 2-3 paragraph first-person ('I', 'my') professional summary synthesizing only the candidate's actual skills, projects, and education. If the resume has very little content, write a concise, genuine statement without fabricating experience.
-3. recruiter_keywords: A list of 8-15 high-volume search keywords that campus recruiters query on LinkedIn for {target_role} that align with the candidate's background.
-
-Return ONLY valid JSON matching this schema:
-{{
-  "headline_options": [
-    {{"headline": "Headline 1", "type": "Role & Core Stack", "description": "Search-optimized role and stack"}},
-    {{"headline": "Headline 2", "type": "Impact & Experience", "description": "Highlighting tangible contributions"}},
-    {{"headline": "Headline 3", "type": "Specialization & Vision", "description": "Domain focus and ambition"}}
-  ],
-  "about_section": "First-person narrative text...",
-  "recruiter_keywords": ["keyword1", "keyword2"]
-}}
-"""
         try:
-            data = generate_json_response(system_instruction=system_instruction, prompt=prompt, feature="outreach")
+            data = generate_json_response(
+                system_instruction=rendered_assets.system_instruction,
+                prompt=rendered_assets.user_prompt,
+                feature="outreach",
+            )
             if not isinstance(data, dict):
                 return None
 
@@ -763,7 +730,9 @@ Return ONLY valid JSON matching this schema:
                 "matched_keywords": matched_keywords[:10],
                 "recommended_keywords": recommended_keywords[:10],
                 "is_sparse": entities.get("is_sparse", False),
-                "headline_limit": 220
+                "headline_limit": 220,
+                "prompt_version": rendered_assets.version,
+                "prompt_template": rendered_assets.name,
             }
         except Exception as e:
             logger.warning(f"Gemini LLM call failed in generate_linkedin_suggestions: {e}. Falling back to rule-based engine.")

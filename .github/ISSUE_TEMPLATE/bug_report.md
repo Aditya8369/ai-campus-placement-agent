@@ -25,6 +25,12 @@ A clear and concise description of what you expected to happen.
 
 A clear and concise description of what actually happened.
 
+## Environment
+
+- **OS:** e.g. Windows 11 / Ubuntu 22.04 / macOS
+- **Browser (if UI):** e.g. Chrome 120 / Firefox
+- **Python Version:** e.g. 3.11
+
 ## Screenshots
 
 If applicable, add screenshots to help explain your problem.

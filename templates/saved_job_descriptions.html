@@ -4,15 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Saved Job Descriptions - AI Campus Placement Agent</title>
+  <title>Saved Job Descriptions - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
 </head>
 <body class="bg-light min-vh-100 d-flex flex-column">
   <nav class="navbar navbar-light bg-white border-bottom py-2">
     <div class="container d-flex justify-content-between align-items-center">
-      <a class="navbar-brand fw-bold" href="/"><i class="fa-solid fa-graduation-cap me-1"></i> AI Campus Placement Agent</a>
+      <a class="navbar-brand fw-bold" href="/"><i class="fa-solid fa-graduation-cap me-1"></i> {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</a>
       <div class="d-flex gap-2">
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill">New Analysis</a>
         <a href="/logout" class="btn btn-outline-danger btn-sm rounded-pill">Logout</a>
@@ -94,14 +95,21 @@
                 <span class="badge bg-primary-subtle text-primary text-truncate" style="max-width: 180px;">{{ saved.company_name }}</span>
                 <span class="small text-muted">{{ saved.updated_at[:10] if saved.updated_at else '' }}</span>
               </div>
-              <h5 class="fw-bold mb-1">{{ saved.role_title }}</h5>
+              <h5 class="fw-bold mb-1 safe-text-break">{{ saved.role_title }}</h5>
               {% if saved.source %}
-                <p class="small text-muted mb-2 text-truncate"><i class="fa-solid fa-link me-1"></i>{{ saved.source }}</p>
+                <p class="small text-muted mb-2 safe-text-break">
+                  <i class="fa-solid fa-link me-1"></i>
+                  {% if saved.source|is_safe_url %}
+                    <a href="{{ saved.source|safe_url }}" target="_blank" rel="noopener noreferrer" class="safe-link text-muted">{{ saved.source }}</a>
+                  {% else %}
+                    <span>{{ saved.source }}</span>
+                  {% endif %}
+                </p>
               {% else %}
                 <p class="small text-muted mb-2"><i class="fa-solid fa-bookmark me-1"></i>Direct Entry</p>
               {% endif %}
-              <p class="small text-secondary flex-grow-1">{{ saved.description[:220] }}{% if saved.description|length > 220 %}...{% endif %}</p>
-              {% if saved.notes %}<p class="small bg-light rounded-3 p-2 mb-3"><strong>Notes:</strong> {{ saved.notes }}</p>{% endif %}
+              <p class="small text-secondary flex-grow-1 safe-text-break">{{ saved.description[:220] }}{% if saved.description|length > 220 %}...{% endif %}</p>
+              {% if saved.notes %}<div class="small bg-light rounded-3 p-2 mb-3 user-notes-content safe-text-break"><strong>Notes:</strong> {{ saved.notes|safe_notes }}</div>{% endif %}
               <div class="d-flex gap-2 pt-3 border-top align-items-center">
                 <a href="{{ url_for('index') }}?saved_job_description={{ saved.id }}" class="btn btn-primary btn-sm rounded-pill flex-grow-1" title="Load into placement analysis"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Use for Analysis</a>
                 <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-bs-toggle="modal" data-bs-target="#renameModal{{ saved.id }}" title="Rename"><i class="fa-solid fa-i-cursor"></i> Rename</button>
