@@ -470,3 +470,23 @@ def analyze_resume_links(
             f"{broken_count} broken, {malformed_count} malformed."
         )
     }
+
+
+def analyze_pdf_links_offline(
+    pdf_input: Any,
+    extracted_text: Optional[str] = None,
+    target_role: Optional[str] = None,
+    is_technical_role: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """
+    Offline PDF link audit wrapper (#1242). Compares PDF `/Link` annotations against
+    plain-text URLs and checks GitHub/LinkedIn presence without making any network calls.
+    """
+    from utils.pdf_link_inspector import audit_pdf_resume_links
+
+    return audit_pdf_resume_links(
+        pdf_input,
+        extracted_text=extracted_text,
+        target_role=target_role,
+        is_technical_role=is_technical_role,
+    )

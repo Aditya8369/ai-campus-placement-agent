@@ -1,6 +1,5 @@
 """
 Unit and Integration Tests for Feature Flags Service (#854).
-============================================================
 Tests cover:
 1. Default flag states (code definitions and unregistered defaults).
 2. Environment variable overrides (`FEATURE_<FLAG>=true|false`).

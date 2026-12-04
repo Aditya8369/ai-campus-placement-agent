@@ -201,9 +201,15 @@
       </div>
 
       {% if summary.daily_metrics and summary.daily_metrics|length > 0 %}
+        <!-- Dynamic Chart Summary (#1132) -->
+        {% set total_daily_calls = summary.daily_metrics | sum(attribute='total_calls') %}
+        <p class="small text-muted mb-2" id="dailyMetricsSummary">
+          Recorded {{ total_daily_calls }} total AI calls over {{ summary.daily_metrics|length }} day(s), from {{ summary.daily_metrics[0].date }} ({{ summary.daily_metrics[0].total_calls }} calls, {{ summary.daily_metrics[0].avg_latency_ms }} ms avg) to {{ summary.daily_metrics[-1].date }} ({{ summary.daily_metrics[-1].total_calls }} calls, {{ summary.daily_metrics[-1].avg_latency_ms }} ms avg).
+        </p>
+
         <!-- Chart Canvas View Container -->
         <div id="dailyMetricsChartWrapper" style="position: relative; height: 260px; width: 100%;">
-          <canvas id="dailyMetricsChart" role="img" aria-label="Daily AI call volume and latency chart"></canvas>
+          <canvas id="dailyMetricsChart" role="img" tabindex="0" aria-label="Daily AI call volume and latency chart" aria-describedby="dailyMetricsSummary"></canvas>
         </div>
 
         <!-- Accessible Data Table Container (#task-accessible-chart-tables) -->

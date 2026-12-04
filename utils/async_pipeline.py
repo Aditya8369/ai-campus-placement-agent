@@ -328,7 +328,8 @@ def start_async_analysis(
     format_compatibility: Optional[Dict[str, Any]] = None,
     pdf_metadata_hygiene: Optional[Dict[str, Any]] = None,
     stored_resume_id: Optional[str] = None,
-    stored_resume_label: Optional[str] = None
+    stored_resume_label: Optional[str] = None,
+    pdf_link_audit: Optional[Dict[str, Any]] = None
 ) -> None:
     """
     Dispatches the multi-agent analysis to the background ThreadPoolExecutor.
@@ -352,7 +353,8 @@ def start_async_analysis(
         format_compatibility,
         pdf_metadata_hygiene,
         stored_resume_id,
-        stored_resume_label
+        stored_resume_label,
+        pdf_link_audit
     )
 
 
@@ -369,7 +371,8 @@ def _run_analysis_pipeline(
     format_compatibility: Optional[Dict[str, Any]] = None,
     pdf_metadata_hygiene: Optional[Dict[str, Any]] = None,
     stored_resume_id: Optional[str] = None,
-    stored_resume_label: Optional[str] = None
+    stored_resume_label: Optional[str] = None,
+    pdf_link_audit: Optional[Dict[str, Any]] = None
 ) -> None:
     """
     Worker thread routine running the sequential multi-agent analysis pipeline.
@@ -513,6 +516,8 @@ def _run_analysis_pipeline(
                 analysis_payload["format_compatibility"] = format_compatibility
             if pdf_metadata_hygiene and "pdf_metadata_hygiene" not in analysis_payload:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
+            if pdf_link_audit and "pdf_link_audit" not in analysis_payload:
+                analysis_payload["pdf_link_audit"] = pdf_link_audit
 
         # Persist completed analysis to SQLite database
         try:

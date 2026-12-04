@@ -3,13 +3,22 @@ import os
 import json
 import logging
 from typing import Dict, Any, List, Optional, Set, Tuple
-import config
-from utils.pdf_reader import standardize_resume_sections
-from utils.resume_info_extractor import (
-    extract_skills_list,
-    extract_projects_entries,
-    extract_experience_entries
-)
+try:
+    import config
+except Exception:
+    config = None  # type: ignore[assignment]
+try:
+    from utils.pdf_reader import standardize_resume_sections
+    from utils.resume_info_extractor import (
+        extract_skills_list,
+        extract_projects_entries,
+        extract_experience_entries
+    )
+except Exception:
+    standardize_resume_sections = None  # type: ignore[assignment]
+    extract_skills_list = None  # type: ignore[assignment]
+    extract_projects_entries = None  # type: ignore[assignment]
+    extract_experience_entries = None  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 
@@ -84,25 +93,72 @@ SKILL_PRACTICAL_GUIDANCE = {
 }
 
 
+SKILL_ALIAS_GROUPS: Tuple[Tuple[str, ...], ...] = (
+    ("JavaScript", "JS", "ECMAScript"),
+    ("TypeScript", "TS"),
+    ("Python", "Py"),
+    ("Node.js", "NodeJS", "Node js", "Node"),
+    ("React", "React.js", "ReactJS"),
+    ("Vue", "Vue.js", "VueJS"),
+    ("Next.js", "NextJS", "Next js"),
+    ("Express", "Express.js", "ExpressJS"),
+    ("PostgreSQL", "Postgres", "psql"),
+    ("MongoDB", "Mongo"),
+    ("Kubernetes", "K8s"),
+    ("AWS", "Amazon Web Services"),
+    ("GCP", "Google Cloud", "Google Cloud Platform"),
+    ("Machine Learning", "ML"),
+    ("Artificial Intelligence", "AI"),
+    ("Natural Language Processing", "NLP"),
+    ("REST APIs", "REST API", "RESTful API", "RESTful APIs"),
+    ("Object-Oriented Programming", "OOP"),
+    ("CI/CD", "CICD", "Continuous Integration"),
+)
+
+
+def get_skill_aliases(skill: str) -> List[str]:
+    """Return all known aliases (including ``skill`` itself) for alias-aware matching."""
+    clean = skill.strip()
+    if not clean:
+        return []
+    low = clean.lower()
+    for group in SKILL_ALIAS_GROUPS:
+        if any(alias.lower() == low for alias in group):
+            ordered = [clean]
+            for alias in group:
+                if alias.lower() != low:
+                    ordered.append(alias)
+            return ordered
+    return [clean]
+
+
+def _single_skill_pattern_src(s: str) -> str:
+    low = s.lower()
+    if low == "c++":
+        return r"(?:^|[\s,;/()\[\]])C\+\+(?:$|[\s,;/()\[\].])"
+    if low == "c#":
+        return r"(?:^|[\s,;/()\[\]])C\#(?:$|[\s,;/()\[\].])"
+    if low == "c":
+        return r"(?:^|[\s,;/()\[\]])C(?:$|[\s,;/()\[\].])"
+    if low == "r":
+        return r"(?:^|[\s,;/()\[\]])R(?:$|[\s,;/()\[\].])"
+    if low == ".net":
+        return r"(?:^|[\s,;/()\[\]])\.NET(?:$|[\s,;/()\[\].])"
+    return r"\b" + re.escape(s) + r"\b"
+
+
 def _build_skill_regex(skill: str) -> re.Pattern:
     """
-    Constructs a boundary-safe regular expression pattern for a skill string.
-    Accounts for special characters such as C++, C#, .NET, Node.js.
+    Constructs a boundary-safe regular expression pattern for a skill string
+    and its known aliases (e.g. JS <-> JavaScript, K8s <-> Kubernetes).
     """
-    s = skill.strip()
-    if s.lower() == "c++":
-        return re.compile(r"(?:^|[\s,;/()\[\]])C\+\+(?:$|[\s,;/()\[\].])", re.IGNORECASE)
-    elif s.lower() == "c#":
-        return re.compile(r"(?:^|[\s,;/()\[\]])C\#(?:$|[\s,;/()\[\].])", re.IGNORECASE)
-    elif s.lower() == "c":
-        return re.compile(r"(?:^|[\s,;/()\[\]])C(?:$|[\s,;/()\[\].])")
-    elif s.lower() == "r":
-        return re.compile(r"(?:^|[\s,;/()\[\]])R(?:$|[\s,;/()\[\].])")
-    elif s.lower() == ".net":
-        return re.compile(r"(?:^|[\s,;/()\[\]])\.NET(?:$|[\s,;/()\[\].])", re.IGNORECASE)
-    else:
-        escaped = re.escape(s)
-        return re.compile(r"\b" + escaped + r"\b", re.IGNORECASE)
+    aliases = get_skill_aliases(skill)
+    if not aliases:
+        return re.compile(r"(?!x)x")
+    if len(aliases) == 1 and aliases[0].lower() in {"c", "r"}:
+        return re.compile(_single_skill_pattern_src(aliases[0]))
+    combined = "|".join(_single_skill_pattern_src(alias) for alias in aliases)
+    return re.compile(f"(?:{combined})", re.IGNORECASE)
 
 
 def extract_contextual_snippet(text: str, skill: str, max_chars: int = 150) -> str:
@@ -162,9 +218,12 @@ def detect_skills_in_resume(
 
     # 2. Extract from Technical Skills section if parsed
     if not sections:
-        sections = standardize_resume_sections(resume_text)
+        sections = _safe_standardize_sections(resume_text)
     
-    extracted_from_skills_sec = extract_skills_list(sections.get("skills", ""), resume_text)
+    if extract_skills_list is not None:
+        extracted_from_skills_sec = extract_skills_list(sections.get("skills", ""), resume_text)
+    else:
+        extracted_from_skills_sec = _fallback_extract_skills(sections.get("skills", ""))
     for s in extracted_from_skills_sec:
         clean = s.strip()
         if clean and len(clean) >= 2:
@@ -207,7 +266,8 @@ def generate_skill_guidance(skill_name: str) -> Tuple[str, str, List[str]]:
     suggestions = [
         f"Add a concrete bullet point under your 'Projects' or 'Work Experience' section detailing how you utilized {clean_name}.",
         f"Recommended Project: {rec_project}",
-        f"Sample Resume Bullet: \"{example_bullet}\""
+        f"Sample Resume Bullet: \"{example_bullet}\"",
+        f"Or remove {clean_name} from your Skills list if you cannot discuss it confidently in an interview.",
     ]
 
     return rec_project, example_bullet, suggestions
@@ -232,7 +292,8 @@ def map_skill_evidence(
         if not raw_text:
             filename = analysis_record.get("resume_filename", "")
             if filename:
-                candidate_path = os.path.join(config.UPLOAD_FOLDER, filename)
+                upload_dir = getattr(config, "UPLOAD_FOLDER", "uploads") if config else "uploads"
+                candidate_path = os.path.join(upload_dir, filename)
                 if os.path.exists(candidate_path):
                     try:
                         from utils.pdf_reader import extract_text_from_file
@@ -241,11 +302,12 @@ def map_skill_evidence(
                         logger.warning(f"Could not read upload resume file {candidate_path}: {err}")
 
     # Standardize sections
-    sections = standardize_resume_sections(raw_text)
+    sections = _safe_standardize_sections(raw_text)
+    has_skills_section = bool((sections.get("skills") or "").strip())
 
     # Extract structured project and experience blocks
-    projects_list = extract_projects_entries(sections.get("projects", ""))
-    experience_list = extract_experience_entries(sections.get("experience", ""))
+    projects_list = extract_projects_entries(sections.get("projects", "")) if extract_projects_entries else []
+    experience_list = extract_experience_entries(sections.get("experience", "")) if extract_experience_entries else []
 
     # If no raw resume text is available, synthesize context from analysis_record results
     analysis_results = (analysis_record.get("results") or {}) if analysis_record else {}
@@ -481,13 +543,67 @@ def map_skill_evidence(
             "Add project bullet points demonstrating practical implementation."
         )
 
+    missing_skills_section_message = None
+    if raw_text and not has_skills_section:
+        missing_skills_section_message = (
+            "No Skills section was found in your resume. Add a dedicated Skills section "
+            "so recruiters and ATS can verify your listed skills against your projects and experience."
+        )
+        if not target_skills:
+            overall_summary = missing_skills_section_message
+
     return {
         "total_skills": total_evaluated,
         "supported_skills_count": strong_count,
         "unsupported_skills_count": unsupported_count,
         "partial_skills_count": partial_count,
         "evidence_score": evidence_score,
+        "has_skills_section": has_skills_section,
+        "missing_skills_section_message": missing_skills_section_message,
         "summary": overall_summary,
         "skills": mapped_skills
     }
+
+
+def _safe_standardize_sections(resume_text: str) -> Dict[str, str]:
+    if standardize_resume_sections is not None:
+        return standardize_resume_sections(resume_text)
+    buckets: Dict[str, List[str]] = {
+        "summary": [],
+        "skills": [],
+        "projects": [],
+        "experience": [],
+        "education": [],
+        "certifications": [],
+    }
+    heading_map = {
+        "summary": re.compile(r"^\s*(?:summary|objective|profile)\s*:?\s*$", re.IGNORECASE),
+        "skills": re.compile(r"^\s*(?:technical\s+|core\s+)?skills\s*:?\s*$", re.IGNORECASE),
+        "projects": re.compile(r"^\s*(?:key\s+|academic\s+|personal\s+)?projects\s*:?\s*$", re.IGNORECASE),
+        "experience": re.compile(r"^\s*(?:work\s+|professional\s+)?(?:experience|internships?)\s*:?\s*$", re.IGNORECASE),
+        "education": re.compile(r"^\s*education\s*:?\s*$", re.IGNORECASE),
+        "certifications": re.compile(r"^\s*certifications?\s*:?\s*$", re.IGNORECASE),
+    }
+    current = "summary"
+    for line in (resume_text or "").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        matched = None
+        for sec, rx in heading_map.items():
+            if rx.match(stripped):
+                matched = sec
+                break
+        if matched:
+            current = matched
+        else:
+            buckets[current].append(stripped)
+    return {k: "\n".join(v) for k, v in buckets.items()}
+
+
+def _fallback_extract_skills(skills_text: str) -> List[str]:
+    if not skills_text:
+        return []
+    cleaned = re.sub(r"^(?:skills|technical\s+skills)\s*:\s*", "", skills_text.strip(), flags=re.IGNORECASE)
+    return [part.strip(" \t\r\n-*•–") for part in re.split(r"[,;\n|]+", cleaned) if part.strip(" \t\r\n-*•–")]
 

@@ -1,0 +1,124 @@
+{
+    "schema_version": "1.0",
+    "categories": {
+        "tech_ai": "Technology & AI Disruption",
+        "workplace_policy": "Workplace Culture & IT Policy",
+        "economy_dpi": "Economy, Fintech & Public Policy"
+    },
+    "rebuttal_phrases": [
+        "That is a valid operational concern; however, looking at the data from...",
+        "I see why short-term metrics suggest that, yet if we examine the long-term scalability...",
+        "Building on what my peer mentioned, we can bridge both perspectives by introducing...",
+        "While that holds true for legacy workflows, modern compliance and automation change the equation because..."
+    ],
+    "topics": [
+        {
+            "id": "ai_entry_level_jobs",
+            "title": "Will Generative AI Replace Entry-Level Software Engineers or Amplify Them?",
+            "category": "tech_ai",
+            "difficulty": "Medium",
+            "context_summary": "AI coding assistants accelerate boilerplate generation, unit testing, and code review, prompting debate over fresher hiring volumes versus higher architectural expectations.",
+            "opening_hooks": {
+                "for": "Good morning everyone. Every major computing abstraction—from assembly to compilers to cloud SDKs—eliminated repetitive syntax while expanding total software demand; Generative AI is the next step in that continuum.",
+                "against": "Good morning everyone. While AI boosts senior developer velocity, automating routine CRUD and QA tasks shrinks the traditional training ground where fresh graduates historically built foundational engineering judgment.",
+                "balanced": "Good morning everyone. Generative AI neither makes junior engineers obsolete nor leaves their role unchanged—it shifts the entry-level bar from writing boilerplate syntax to verifying, debugging, and integrating systems."
+            },
+            "for_points": [
+                "Developer productivity studies show AI pair-programmers cut boilerplate and test-authoring time by 30–50%, enabling smaller product teams to ship more features.",
+                "Lower software development costs unlock technology adoption across MSMEs, healthcare, and public infrastructure, creating net-new engineering roles.",
+                "Engineers who master prompt engineering, evaluation harnesses, and system debugging deliver mid-level output much earlier in their careers."
+            ],
+            "against_points": [
+                "Routine bug-fix tickets and basic unit-test tasks—historically assigned to freshers—are increasingly automated, compressing entry-level headcount.",
+                "Over-reliance on generated code risks subtle security vulnerabilities, licensing issues, and shallow debugging intuition among new hires.",
+                "Companies face higher upfront GPU/API inference costs and need fewer, more specialized hires rather than large generalist batches."
+            ],
+            "data_statistics": [
+                "GitHub & industry RCT benchmarks report up to 55% faster task completion on bounded coding tasks when using AI assistants.",
+                "NASSCOM estimates India's AI and data engineering talent demand continues to grow at >25% CAGR despite flattening legacy IT support hiring."
+            ],
+            "closing_synthesis": "To summarize, AI automates routine code generation rather than engineering ownership; freshers who focus on system design, verification, and domain problem-solving will thrive."
+        },
+        {
+            "id": "hybrid_vs_rto_freshers",
+            "title": "Work From Office (RTO) vs. Hybrid Work: What Is Best for Campus Freshers?",
+            "category": "workplace_policy",
+            "difficulty": "Easy",
+            "context_summary": "Many IT and product companies have mandated 3-to-5 day Return-to-Office policies, sparking discussion around mentorship velocity versus commute fatigue and cost of living.",
+            "opening_hooks": {
+                "for": "Good morning everyone. For a campus graduate entering their first production codebase, osmotic learning—overhearing architecture discussions and pairing at a whiteboard—compresses six months of remote trial-and-error into weeks.",
+                "against": "Good morning everyone. Mandate-driven full-time office attendance reintroduces two-hour metro commutes and high metro-city rent without guaranteeing mentorship when teams are distributed across time zones.",
+                "balanced": "Good morning everyone. The real debate is not physical presence versus remote isolation, but intentional onboarding—structured hybrid models (3 days in-office) capture in-person mentorship while preserving deep-work focus."
+            },
+            "for_points": [
+                "In-person code reviews and quick desk-side debugging unblock freshers in minutes instead of multi-hour Slack threads.",
+                "Cross-functional visibility with product managers, QA, and senior architects builds trust and accelerates early promotions.",
+                "Structured office routines help graduates transition smoothly from college schedules to enterprise engineering discipline."
+            ],
+            "against_points": [
+                "Daily commutes of 2–3 hours in Tier-1 tech hubs like Bengaluru, Pune, or Gurugram erode deep-coding energy and personal upskilling time.",
+                "High urban housing and relocation costs reduce effective savings on entry-level compensation packages.",
+                "Many engineering squads operate across global time zones, meaning employees still spend half their day on video calls even inside the office."
+            ],
+            "data_statistics": [
+                "Stanford & global hybrid-work studies indicate structured 2–3 day hybrid schedules preserve productivity while cutting attrition by over 30% compared to rigid 5-day mandates.",
+                "Tier-1 tech hub commuters spend an average of 90–120 minutes daily in transit, equating to ~400 hours per year."
+            ],
+            "closing_synthesis": "In conclusion, a structured 3-day hybrid model gives freshers high-bandwidth mentorship on collaboration days while protecting deep-focus execution and financial sustainability."
+        },
+        {
+            "id": "dpi_upi_fintech_leap",
+            "title": "India's Digital Public Infrastructure (UPI & ONDC): Blueprint for Global Fintech?",
+            "category": "economy_dpi",
+            "difficulty": "Medium",
+            "context_summary": "Open, interoperable protocols like UPI and ONDC have transformed digital payments and commerce in India, raising questions on global exportability, zero-MDR sustainability, and cybersecurity.",
+            "opening_hooks": {
+                "for": "Good morning everyone. By treating payments as an open, interoperable public utility rather than a closed private walled garden, UPI turned India into the world's largest real-time digital payments ecosystem.",
+                "against": "Good morning everyone. While UPI achieved unmatched transaction volume, zero Merchant Discount Rate (MDR) economics and concentration across two dominant apps raise long-term infrastructure sustainability questions.",
+                "balanced": "Good morning everyone. India's Digital Public Infrastructure proves that public-private protocol design unlocks massive financial inclusion, provided it is paired with sustainable revenue models and strong fraud resilience."
+            },
+            "for_points": [
+                "Interoperability across banks and third-party apps eliminated vendor lock-in and onboarded hundreds of millions of small merchants via zero-cost QR codes.",
+                "Modular API layers (Aadhaar e-KYC, UPI, Account Aggregator, ONDC) dramatically lowered customer acquisition and credit underwriting costs.",
+                "Cross-border UPI linkages with Singapore, UAE, France, and Sri Lanka demonstrate international scalability."
+            ],
+            "against_points": [
+                "Zero-MDR mandates squeeze payment service providers' margins, making long-term infrastructure upgrades reliant on government subsidies.",
+                "Rapid adoption by first-time digital users has triggered social-engineering scams, demanding continuous investment in real-time fraud detection.",
+                "Duopoly market share concentration creates systemic risk if third-party app caps are not carefully managed."
+            ],
+            "data_statistics": [
+                "NPCI data shows UPI consistently processes over 14–16 billion monthly transactions worth more than ₹20 lakh crore.",
+                "India accounts for nearly 46% of global real-time digital payment transactions according to international payment reports."
+            ],
+            "closing_synthesis": "To wrap up, DPI's open-protocol architecture is a replicable global model for inclusive fintech when backed by sustainable unit economics and proactive consumer fraud safeguards."
+        },
+        {
+            "id": "dpdp_privacy_vs_ai_innovation",
+            "title": "Strict Data Privacy Laws (DPDP Act) vs. Rapid AI Innovation: Conflict or Catalyst?",
+            "category": "economy_dpi",
+            "difficulty": "Hard",
+            "context_summary": "India's Digital Personal Data Protection (DPDP) framework enforces explicit consent, purpose limitation, and breach penalties while AI startups rely on large datasets for model training.",
+            "opening_hooks": {
+                "for": "Good morning everyone. Sustainable AI adoption depends on user trust; clear consent and data-minimization guardrails under the DPDP Act push teams to build cleaner, privacy-by-design data pipelines.",
+                "against": "Good morning everyone. Heavy compliance overhead and strict purpose-limitation rules risk slowing down early-stage AI startups that lack large legal teams to audit legacy training datasets.",
+                "balanced": "Good morning everyone. Data privacy regulations and AI innovation are not zero-sum—synthetic data, federated learning, and automated PII redaction let startups innovate responsibly within legal guardrails."
+            },
+            "for_points": [
+                "Explicit consent and data-retention limits reduce breach blast radius and protect startups from massive statutory penalties.",
+                "Privacy-by-design architecture (PII anonymization, RBAC, audit logs) makes Indian SaaS products globally enterprise-ready (GDPR/SOC2 aligned).",
+                "Encourages investment in high-quality curated and synthetic datasets rather than indiscriminate scraping."
+            ],
+            "against_points": [
+                "Small engineering teams face higher compliance and data-governance costs during early product discovery.",
+                "Ambiguity around publicly available data scraping versus consent-based processing can delay model iteration.",
+                "Cross-border data transfer restrictions may complicate multi-region cloud GPU training setups."
+            ],
+            "data_statistics": [
+                "Under India's DPDP Act, statutory penalties for severe data-security breaches can reach up to ₹250 crore.",
+                "Enterprise buyers increasingly require SOC2/GDPR/DPDP compliance before signing B2B SaaS contracts."
+            ],
+            "closing_synthesis": "Ultimately, strong privacy engineering acts as a competitive moat—teams that automate consent and PII governance early build safer, globally trusted AI products."
+        }
+    ]
+}

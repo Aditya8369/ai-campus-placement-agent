@@ -75,10 +75,7 @@ from utils.text_sanitizer import (
     is_safe_url,
     break_long_words,
 )
-from utils.proxy_security import (
-    configure_proxy_fix,
-    validate_request_host,
-)
+from utils.image_optimizer import get_responsive_image_info
 import config
 
 from .common import (
@@ -150,6 +147,7 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["safe_url"] = sanitize_url
     app.jinja_env.filters["is_safe_url"] = is_safe_url
     app.jinja_env.filters["safe_break"] = break_long_words
+    app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
 
@@ -162,15 +160,14 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_ALWAYS_ENFORCE"] = getattr(config, "CAPTCHA_ALWAYS_ENFORCE", True)
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
     app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
-    app.config["APP_ENV"] = getattr(config, "APP_ENV", "production")
-    app.config["ALLOWED_HOSTS"] = getattr(config, "ALLOWED_HOSTS", "")
-    app.config["APP_BASE_URL"] = getattr(config, "APP_BASE_URL", "http://localhost:5000")
-    app.config["BASE_URL"] = getattr(config, "BASE_URL", app.config["APP_BASE_URL"])
-    app.config["TRUSTED_PROXY_COUNT"] = getattr(config, "TRUSTED_PROXY_COUNT", 0)
-    app.config["TRUSTED_PROXY_FOR"] = getattr(config, "TRUSTED_PROXY_FOR", 0)
-    app.config["TRUSTED_PROXY_PROTO"] = getattr(config, "TRUSTED_PROXY_PROTO", 0)
-    app.config["TRUSTED_PROXY_HOST"] = getattr(config, "TRUSTED_PROXY_HOST", 0)
-    app.config["TRUSTED_PROXY_PREFIX"] = getattr(config, "TRUSTED_PROXY_PREFIX", 0)
+    app.config["BASE_URL"] = getattr(config, "BASE_URL", "http://localhost:5000")
+    app.config["SECURITY_TXT_CONTACT"] = getattr(config, "SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu")
+    app.config["SECURITY_TXT_EXPIRES"] = getattr(config, "SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z")
+    app.config["SECURITY_TXT_LANGUAGES"] = getattr(config, "SECURITY_TXT_LANGUAGES", "en")
+    app.config["SECURITY_TXT_POLICY_URL"] = getattr(config, "SECURITY_TXT_POLICY_URL", "")
+    app.config["SECURITY_TXT_CANONICAL_URL"] = getattr(config, "SECURITY_TXT_CANONICAL_URL", "")
+    app.config["SECURITY_TXT_ACKNOWLEDGMENTS_URL"] = getattr(config, "SECURITY_TXT_ACKNOWLEDGMENTS_URL", "")
+    app.config["SECURITY_TXT_ENCRYPTION_KEY_URL"] = getattr(config, "SECURITY_TXT_ENCRYPTION_KEY_URL", "")
 
     if config_override:
         app.config.update(config_override)
@@ -275,6 +272,8 @@ def create_app(config_override=None) -> Flask:
             "dev_email_preview_view",
             "privacy_policy",
             "terms_of_service",
+            "security_txt",
+            "security_policy",
             "accept_updated_terms",
             "contributors_page",
             "robots_txt",
@@ -487,6 +486,72 @@ def create_app(config_override=None) -> Flask:
             login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
             return redirect(login_url)
 
+    @app.before_request
+    def enforce_alumni_read_only():
+        """Block mutating requests from graduated alumni accounts marked read-only (#1139)."""
+        if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+            return None
+        endpoint_name = (request.endpoint or "").split(".")[-1]
+        if endpoint_name in ("logout", "api_session_logout", "api_session_keep_alive", "login"):
+            return None
+        if endpoint_name.startswith(("admin_", "api_admin_")):
+            return None
+
+        active_user_id = flask_session.get("user_id")
+        if not active_user_id:
+            return None
+
+        from utils.season_rollover_service import is_user_read_only
+
+        if is_user_read_only(active_user_id, db_path=current_app.config.get("DATABASE_PATH")):
+            msg = "This alumni account is read-only following batch rollover. Historical records remain viewable and exportable."
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({"status": "error", "error": "alumni_read_only", "message": msg}), 403
+            flash(msg, "warning")
+            return make_response(msg, 403)
+        return None
+
+    @app.before_request
+    def enforce_alumni_read_only():
+        """Blocks mutating actions for graduated alumni accounts marked read-only (#1139)."""
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        endpoint_name = (request.endpoint or "").split(".")[-1]
+        if endpoint_name in ("logout", "api_session_logout", "api_session_keep_alive", "login"):
+            return None
+        if endpoint_name.startswith(("admin_", "api_admin_")):
+            return None
+        uid = flask_session.get("user_id")
+        if not uid or uid in ("default_student", "demo_visitor"):
+            return None
+        from utils.season_rollover_service import is_user_read_only
+
+        db_path = current_app.config.get("DATABASE_PATH")
+        if not is_user_read_only(uid, db_path=db_path):
+            return None
+
+        msg = "Graduated alumni accounts are read-only. You can still view and export historical records."
+        is_json_request = (
+            request.path.startswith("/api/")
+            or request.is_json
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        )
+        if is_json_request:
+            return jsonify({
+                "status": "error",
+                "error": "alumni_read_only",
+                "message": msg,
+            }), 403
+        flash(msg, "warning")
+        return redirect(request.referrer or "/")
+
 
     @app.context_processor
     def inject_i18n():
@@ -653,6 +718,49 @@ def create_app(config_override=None) -> Flask:
                 version = get_static_file_version(values["filename"], app.static_folder)
                 if version:
                     values["v"] = version
+
+
+    @app.context_processor
+    def inject_feature_flags():
+        """Injects resolved feature flags and helper into all Jinja templates."""
+        flags = current_app.config.get("FEATURE_FLAGS") or get_feature_flags()
+        return {
+            "feature_flags": flags,
+            "is_feature_enabled": lambda name: bool(flags.get(name, False)),
+        }
+
+
+    @app.before_request
+    def enforce_feature_flags():
+        """Block entry points belonging to disabled feature flags."""
+        flag_name = get_flag_for_path(request.path)
+        if not flag_name:
+            return None
+
+        flags = current_app.config.get("FEATURE_FLAGS")
+        if flags is None:
+            flags = get_feature_flags()
+
+        if flags.get(flag_name, False):
+            return None
+
+        is_json_request = (
+            request.path.startswith("/api/")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            or request.is_json
+            or "application/json" in (request.headers.get("Accept") or "")
+        )
+        message = f"Feature '{flag_name}' is disabled in this deployment."
+        if is_json_request:
+            resp = jsonify({
+                "success": False,
+                "error": "feature_disabled",
+                "feature": flag_name,
+                "message": message,
+            })
+            resp.status_code = 403
+            return resp
+        return make_response(message, 403)
 
 
     @app.before_request
