@@ -139,6 +139,10 @@ def create_app(config_override=None) -> Flask:
     if config_override:
         app.config.update(config_override)
 
+    # Validate ATS scoring profiles configuration at startup
+    from utils.scoring_profile_service import load_and_validate_scoring_config
+    app.config["SCORING_PROFILES"] = load_and_validate_scoring_config(raise_on_error=True)
+
     initialize_database(config.DATABASE_PATH)
 
     # Initialize CSRF protection extension (#300)

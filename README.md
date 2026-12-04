@@ -326,6 +326,13 @@ GEMINI_API_KEY=AIzaSy...your-gemini-api-key-here
 ```
 > **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git.
 
+#### Configurable Scoring Profiles (`data/scoring_profiles.json`)
+ATS scoring weights, rating thresholds, length thresholds, and required sections are configured in `data/scoring_profiles.json` and validated at startup (`utils/scoring_profile_service.py`):
+- **`default`**: Balanced 100-point weights (`contact_info: 15`, `summary: 10`, `skills: 20`, `experience: 20`, `projects: 20`, `education: 15`).
+- **`fresher`**: Emphasizes `projects` (25) and `education` (20) with `experience` (10).
+- **`experienced`**: Emphasizes `experience` (35) with `projects` (10) and `education` (10).
+- Set `ATS_SCORING_PROFILE=fresher` (or `experienced` / `default`) to switch the active profile without editing code; the active profile name is shown in the dashboard ATS breakdown.
+
 #### 6. Start the Flask Application
 Run the main server script:
 ```bash
