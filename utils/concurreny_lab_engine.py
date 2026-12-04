@@ -80,6 +80,10 @@ def grade_concurrency_lab_submissions(
     submissions: List[Dict[str, Any]],
     dataset_path: Optional[str] = None,
 ) -> Dict[str, Any]:
+    """
+    Grades diagnostic concurrency quiz answers and returns side-by-side broken vs.
+    thread-safe Python & Java fixes plus step-by-step walkthroughs.
+    """
     if not isinstance(submissions, list) or len(submissions) == 0:
         raise ConcurrencyLabError(
             "Please answer at least one concurrency scenario before submitting."
@@ -132,7 +136,9 @@ def grade_concurrency_lab_submissions(
                 "correct_index": correct_idx,
                 "correct_text": options[correct_idx] if 0 <= correct_idx < len(options) else "",
                 "step_by_step_fix": sc.get("step_by_step_fix", []),
+                "python_buggy": sc.get("python_buggy", ""),
                 "python_fixed": sc.get("python_fixed", ""),
+                "java_buggy": sc.get("java_buggy", ""),
                 "java_fixed": sc.get("java_fixed", ""),
             }
         )

@@ -61,7 +61,7 @@
             "difficulty": "Medium",
             "title": "Writer Thread Starvation Under Continuous Read Traffic",
             "bug_classification": "Thread Starvation (Unfair Reader-Preference Lock)",
-            "python_buggy": "# Reader-preference pattern:\n# Whenever active_readers > 0, incoming readers bypass waiting writers.\n# Under steady read load, writer threads wait indefinitely to update config.",
+            "python_buggy": "# Reader-preference pattern:\n# Whenever active_readers > 0, incoming readers bypass waiting writers.\n# Under steady read load, writer threads wait indefinitely to update config.\nclass UnfairConfigStore:\n    def __init__(self, initial: str):\n        self.value = initial\n        self.readers = 0",
             "java_buggy": "import java.util.concurrent.locks.ReentrantReadWriteLock;\n\npublic class ConfigCache {\n    // Default non-fair ReadWriteLock lets continuous readers starve writers\n    private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock(false);\n    private String config = \"v1\";\n\n    public String read() {\n        rwLock.readLock().lock();\n        try { return config; } finally { rwLock.readLock().unlock(); }\n    }\n    public void update(String next) {\n        rwLock.writeLock().lock();\n        try { config = next; } finally { rwLock.writeLock().unlock(); }\n    }\n}",
             "question": "Under heavy continuous read traffic (`10,000 reads/sec`), configuration `update()` calls stall for tens of seconds. What is occurring and how is it resolved?",
             "options": [
