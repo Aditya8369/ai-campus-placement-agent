@@ -13,38 +13,54 @@ from typing import Dict, Any, List, Optional
 def check_date_timeline_consistency(resume_text: str) -> List[Dict[str, Any]]:
     """
     Detects years and date ranges (e.g., 2020 - 2024, Jan 2023 - Present)
-    and checks for inverted ranges or future dates beyond current year + 1.
+    and checks for inverted ranges or far-future dates without flagging ongoing
+    ('Present') roles or expected graduation years within 5 years.
     """
     issues = []
     current_year = datetime.datetime.now().year
 
     # Match year ranges: 2018 - 2022 or 2021-Present
     range_pattern = re.compile(
-        r"\b(20\d{2}|19\d{2})\s*(?:-|–|to)\s*(20\d{2}|19\d{2}|present|current)\b",
+        r"\b(20\d{2}|19\d{2})\s*(?:-|–|to)\s*(20\d{2}|19\d{2}|present|current|ongoing|now)\b",
         re.IGNORECASE,
     )
 
-    for match in range_pattern.finditer(resume_text):
-        start_year = int(match.group(1))
-        end_str = match.group(2).lower()
-        end_year = current_year if end_str in ("present", "current") else int(end_str)
+    for line_idx, raw_line in enumerate((resume_text or "").splitlines(), 1):
+        line_lower = raw_line.lower()
+        is_edu_or_expected = any(
+            kw in line_lower
+            for kw in ("expected", "anticipated", "graduat", "b.tech", "b.e.", "b.sc", "m.tech", "mca", "degree", "university", "college", "education")
+        )
+        max_allowed_end = current_year + 5 if is_edu_or_expected else current_year + 1
 
-        if start_year > end_year:
-            issues.append({
-                "type": "inverted_date_range",
-                "severity": "high",
-                "claim": match.group(0),
-                "message": f"Inverted date range detected ({start_year} is after {end_year}).",
-            })
-        
-        if start_year > current_year + 1 or (end_str not in ("present", "current") and end_year > current_year + 1):
-            issues.append({
-                "type": "future_date",
-                "severity": "medium",
-                "claim": match.group(0),
-                "message": f"Future date claim detected ({start_year} > current year {current_year}).",
-            })
+        for match in range_pattern.finditer(raw_line):
+            start_year = int(match.group(1))
+            end_str = match.group(2).lower()
+            end_year = current_year if end_str in ("present", "current", "ongoing", "now") else int(end_str)
 
+            if start_year > end_year:
+                issues.append({
+                    "type": "inverted_date_range",
+                    "severity": "high",
+                    "claim": match.group(0),
+                    "line": raw_line.strip(),
+                    "line_number": line_idx,
+                    "message": f"Inverted date range detected ({start_year} is after {end_year}).",
+                    "suggestion": "Swap the start and end dates or fix a year typo.",
+                })
+
+            if start_year > current_year + 1 or (
+                end_str not in ("present", "current", "ongoing", "now") and end_year > max_allowed_end
+            ):
+                issues.append({
+                    "type": "future_date",
+                    "severity": "medium",
+                    "claim": match.group(0),
+                    "line": raw_line.strip(),
+                    "line_number": line_idx,
+                    "message": f"Future date claim detected ({match.group(0)} relative to {current_year}).",
+                    "suggestion": "Verify the year or label upcoming completion as 'Expected'.",
+                })
 
     return issues
 
