@@ -1,0 +1,139 @@
+{
+    "schema_version": "1.0",
+    "subjects": {
+        "OS": "Operating Systems",
+        "DBMS": "Database Management Systems",
+        "CN": "Computer Networks",
+        "OOPS": "Object-Oriented Programming"
+    },
+    "cards": [
+        {
+            "id": "os-01",
+            "subject": "OS",
+            "difficulty": "Medium",
+            "question": "What are the four necessary conditions (Coffman conditions) for a deadlock to occur?",
+            "answer": "1. Mutual Exclusion (at least one non-shareable resource)\n2. Hold and Wait (process holds a resource while waiting for others)\n3. No Preemption (resources cannot be forcibly reclaimed)\n4. Circular Wait (closed chain of processes waiting on each other)",
+            "interview_tip": "Breaking any single condition prevents deadlock—ordering resource acquisition breaks Circular Wait."
+        },
+        {
+            "id": "os-02",
+            "subject": "OS",
+            "difficulty": "Easy",
+            "question": "What is the key difference between a Process and a Thread?",
+            "answer": "A process is an independent execution unit with its own isolated virtual address space, file descriptors, and PCB. Threads within the same process share code, heap, and open files while maintaining separate stacks, program counters, and registers.",
+            "interview_tip": "Context-switching threads is faster than processes because page tables/TLB do not need to be flushed."
+        },
+        {
+            "id": "os-03",
+            "subject": "OS",
+            "difficulty": "Medium",
+            "question": "What is Thrashing in virtual memory and how does the Working Set model prevent it?",
+            "answer": "Thrashing occurs when a system spends more CPU time servicing page faults than executing instructions due to insufficient physical frames. The Working Set model tracks the set of pages actively referenced within a recent time window Δ and only runs processes whose working sets fit in RAM.",
+            "interview_tip": "Mention Page Fault Frequency (PFF) monitoring as an alternative OS control mechanism."
+        },
+        {
+            "id": "os-04",
+            "subject": "OS",
+            "difficulty": "Hard",
+            "question": "Compare Mutex and Semaphore in process synchronization.",
+            "answer": "A Mutex is a binary locking mechanism with strict ownership—only the thread that acquired the lock can release it. A Counting Semaphore is a signaling counter (wait/signal) without ownership that controls access to N identical resource instances.",
+            "interview_tip": "Mutexes support priority inheritance to mitigate priority inversion; semaphores generally do not."
+        },
+        {
+            "id": "dbms-01",
+            "subject": "DBMS",
+            "difficulty": "Easy",
+            "question": "Explain the ACID properties of database transactions.",
+            "answer": "Atomicity (all-or-nothing execution), Consistency (preserves schema/integrity constraints), Isolation (concurrent transactions behave as if serialized), and Durability (committed changes survive crashes via WAL/redo logs).",
+            "interview_tip": "Tie Atomicity & Durability to Write-Ahead Logging (WAL) and Isolation to MVCC / locks."
+        },
+        {
+            "id": "dbms-02",
+            "subject": "DBMS",
+            "difficulty": "Medium",
+            "question": "What is the difference between 3NF (Third Normal Form) and BCNF?",
+            "answer": "A table in 2NF is in 3NF if every non-prime attribute is non-transitively dependent on every candidate key. BCNF is stricter: for every non-trivial functional dependency X -> Y, X MUST be a superkey (even if Y is a prime attribute).",
+            "interview_tip": "3NF preserves all functional dependencies; BCNF eliminates all FD redundancy but may not preserve dependencies."
+        },
+        {
+            "id": "dbms-03",
+            "subject": "DBMS",
+            "difficulty": "Medium",
+            "question": "Why do relational databases use B+ Trees instead of Hash Indexes for primary storage?",
+            "answer": "B+ Trees store all data pointers in sorted, doubly-linked leaf nodes, enabling O(log N) point lookups AND fast sequential range scans (BETWEEN, <, >) with high fan-out that minimizes disk I/O. Hash indexes only support O(1) equality checks.",
+            "interview_tip": "High fan-out keeps B+ Tree height to 3–4 levels even for tens of millions of rows."
+        },
+        {
+            "id": "dbms-04",
+            "subject": "DBMS",
+            "difficulty": "Hard",
+            "question": "Distinguish between Phantom Read and Non-Repeatable Read.",
+            "answer": "A Non-Repeatable Read occurs when a transaction re-reads the same existing row and sees modified values committed by another transaction. A Phantom Read occurs when a re-executed range query returns newly inserted or deleted rows matching the WHERE predicate.",
+            "interview_tip": "Repeatable Read prevents non-repeatable reads; Serializable (or next-key gap locks) prevents phantoms."
+        },
+        {
+            "id": "cn-01",
+            "subject": "CN",
+            "difficulty": "Easy",
+            "question": "Walk through the TCP 3-Way Handshake and why 2 steps are insufficient.",
+            "answer": "1. Client sends SYN (seq=x).\n2. Server replies SYN-ACK (seq=y, ack=x+1).\n3. Client sends ACK (seq=x+1, ack=y+1).\nTwo steps fail because the server cannot verify the client received its initial sequence number or distinguish delayed duplicate SYNs from fresh connections.",
+            "interview_tip": "Connection teardown uses a 4-way FIN/ACK exchange because TCP is full-duplex."
+        },
+        {
+            "id": "cn-02",
+            "subject": "CN",
+            "difficulty": "Medium",
+            "question": "Compare TCP and UDP across reliability, ordering, congestion control, and use cases.",
+            "answer": "TCP is connection-oriented, guarantees ordered byte-stream delivery via ACKs/retransmissions, and enforces flow & congestion control (HTTP/HTTPS, SSH, SQL). UDP is connectionless, best-effort, low-overhead datagram delivery suited for DNS, WebRTC, and live video/gaming.",
+            "interview_tip": "Mention HTTP/3 runs over QUIC (built atop UDP) to avoid TCP head-of-line blocking."
+        },
+        {
+            "id": "cn-03",
+            "subject": "CN",
+            "difficulty": "Medium",
+            "question": "What happens step-by-step when you enter an HTTPS URL in a browser?",
+            "answer": "1. DNS resolution (browser/OS cache -> recursive resolver -> authoritative NS) maps domain to IP.\n2. TCP 3-way handshake establishes transport connection on port 443.\n3. TLS handshake verifies X.509 certificate and negotiates symmetric session keys.\n4. Browser sends encrypted HTTP GET request and renders the response.",
+            "interview_tip": "TLS 1.3 reduces the cryptographic handshake to 1-RTT (or 0-RTT on session resumption)."
+        },
+        {
+            "id": "cn-04",
+            "subject": "CN",
+            "difficulty": "Hard",
+            "question": "How does ARP (Address Resolution Protocol) work within a local subnet?",
+            "answer": "When a host knows the destination IPv4 address on its subnet but lacks its MAC address, it broadcasts an ARP Request (FF:FF:FF:FF:FF:FF). The matching host replies with a unicast ARP Reply containing its MAC address, which is cached in the sender's ARP table.",
+            "interview_tip": "If the destination IP is outside the local subnet, ARP resolves the default gateway router's MAC address."
+        },
+        {
+            "id": "oops-01",
+            "subject": "OOPS",
+            "difficulty": "Easy",
+            "question": "Differentiate between Compile-Time Polymorphism and Runtime Polymorphism.",
+            "answer": "Compile-time (static) polymorphism resolves calls during compilation via method/operator overloading. Runtime (dynamic) polymorphism resolves overridden virtual methods at execution time based on the actual object instance via vtable/dynamic dispatch.",
+            "interview_tip": "In C++, forgetting the `virtual` keyword on a base destructor can cause partial destruction leaks."
+        },
+        {
+            "id": "oops-02",
+            "subject": "OOPS",
+            "difficulty": "Medium",
+            "question": "State the five SOLID principles of object-oriented design.",
+            "answer": "S — Single Responsibility Principle\nO — Open/Closed Principle (open for extension, closed for modification)\nL — Liskov Substitution Principle\nI — Interface Segregation Principle\nD — Dependency Inversion Principle (depend on abstractions, not concretions)",
+            "interview_tip": "Give a quick example: Strategy Pattern demonstrates Open/Closed and Dependency Inversion."
+        },
+        {
+            "id": "oops-03",
+            "subject": "OOPS",
+            "difficulty": "Medium",
+            "question": "Contrast Abstraction vs. Encapsulation with a real-world engineering example.",
+            "answer": "Abstraction hides internal implementation complexity behind a clean interface (e.g., a `PaymentGateway.charge()` interface). Encapsulation bundles state and behavior together while restricting direct field mutation via access modifiers (`private` fields + controlled methods).",
+            "interview_tip": "Abstraction is a design-level concern ('what it does'); encapsulation is an implementation-level safeguard ('how data is protected')."
+        },
+        {
+            "id": "oops-04",
+            "subject": "OOPS",
+            "difficulty": "Hard",
+            "question": "What is the Diamond Problem in multiple inheritance and how do C++ and Java/Python resolve it?",
+            "answer": "When Class D inherits from B and C, both of which inherit from Base A, D risks ambiguous duplicate copies of A. C++ resolves it using `virtual` inheritance; Java disallows multiple class inheritance (using interfaces with explicit default method overrides); Python uses C3 Linearization (MRO).",
+            "interview_tip": "Favor Composition over Inheritance to avoid fragile deep class hierarchies."
+        }
+    ]
+}

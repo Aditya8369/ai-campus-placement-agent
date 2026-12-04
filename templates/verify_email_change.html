@@ -9,10 +9,11 @@
     <div class="mb-3 text-success">
       <i class="bi bi-check-circle-fill display-3"></i>
     </div>
-    <h3 class="fw-bold mb-2">Email Address Updated!</h3>
+    <h3 class="fw-bold mb-2">{{ 'Account Secured!' if result.reverted_email is defined or result.already_secured is defined else 'Email Address Updated!' }}</h3>
     <p class="text-secondary mb-4">
       {{ result.message }}
     </p>
+    {% if result.old_email and result.new_email %}
     <div class="p-3 bg-light rounded-3 mb-4 text-start small">
       <div class="d-flex justify-content-between py-1">
         <span class="text-muted">Previous Address:</span>
@@ -23,6 +24,7 @@
         <strong class="text-success">{{ result.new_email }}</strong>
       </div>
     </div>
+    {% endif %}
     <a href="{{ url_for('login') }}" class="btn btn-primary px-4 py-2 fw-semibold">
       Continue to Login / Dashboard &rarr;
     </a>

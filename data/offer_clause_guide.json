@@ -1,0 +1,88 @@
+{
+    "schema_version": "1.0",
+    "disclaimer": "Educational Guidance Only — Not Legal Advice: This checklist is designed strictly for educational awareness to help campus graduates understand common Indian employment offer terms. It does not constitute legal, tax, or financial advice. Consult a qualified legal professional before signing binding agreements.",
+    "clauses": [
+        {
+            "id": "training_bond_clawback",
+            "title": "Service Agreement, Training Bond & Liquidated Damages",
+            "category": "Retention & Clawback",
+            "severity_if_flagged": "high",
+            "what_to_check": "Check whether the offer requires a mandatory 12–24 month service bond, blank cheque/security deposit, or disproportionate penalty for early exit.",
+            "red_flag_patterns": [
+                "\\b(?:bond|service\\s+agreement|liquidated\\s+damages|indemnity\\s+bond)\\b",
+                "\\b(?:18|24|36)\\s*months?\\s+(?:service|lock[- ]in|commitment)\\b",
+                "\\b(?:penalty|recover|pay\\s+back)\\s+(?:of\\s+)?(?:rs\\.?|inr|₹)?\\s*[1-9]\\d{4,}\\b"
+            ],
+            "green_flag_benchmark": "No upfront security deposit; any training recovery is strictly pro-rated to documented external certification costs.",
+            "polite_hr_question": "Could you please clarify whether there is a minimum service commitment or training recovery clause, and if applicable, how the recovery amount is pro-rated over the tenure?"
+        },
+        {
+            "id": "notice_period_buyout",
+            "title": "Notice Period Duration & Buyout Option",
+            "category": "Exit & Mobility",
+            "severity_if_flagged": "medium",
+            "what_to_check": "Compare notice periods during probation (typically 15–30 days) versus post-confirmation (30–90 days), and check whether shortfall buyout is at management discretion.",
+            "red_flag_patterns": [
+                "\\b(?:90|ninety)\\s*days?\\s+notice\\b",
+                "\\bthree\\s+months?\\s+notice\\b",
+                "\\bbuyout\\s+(?:at\\s+the\\s+)?sole\\s+discretion\\b"
+            ],
+            "green_flag_benchmark": "15–30 days notice during probation and 30–60 days post-confirmation with mutual buyout flexibility.",
+            "polite_hr_question": "Could you share the exact notice period during probation versus after confirmation, and whether notice shortfall buyout is permitted subject to project handover?"
+        },
+        {
+            "id": "ctc_variable_deductions",
+            "title": "CTC Breakdown: Fixed Base vs. Variable Pay, PF & Gratuity",
+            "category": "Compensation",
+            "severity_if_flagged": "high",
+            "what_to_check": "Verify how much of the headline CTC is guaranteed monthly fixed base versus annual performance variable, employer PF contribution, insurance, or 5-year gratuity.",
+            "red_flag_patterns": [
+                "\\b(?:20|25|30|35|40)%\\s*(?:variable|performance\\s+bonus|incentive)\\b",
+                "\\bctc\\s+includes\\s+gratuity\\b",
+                "\\bvariable\\s+pay\\s+(?:is\\s+)?discretionary\\b"
+            ],
+            "green_flag_benchmark": "At least 85–90% of CTC is guaranteed fixed pay with clear, written quarterly/annual variable payout criteria.",
+            "polite_hr_question": "Could you provide the detailed monthly annexure showing fixed base pay, employer PF/gratuity components, and the payout schedule/eligibility criteria for the variable bonus?"
+        },
+        {
+            "id": "probation_confirmation",
+            "title": "Probation Period & Confirmation Criteria",
+            "category": "Employment Terms",
+            "severity_if_flagged": "medium",
+            "what_to_check": "Look for probation duration (usually 3–6 months), whether probation can be unilaterally extended indefinitely, and whether confirmation is automatic or review-based.",
+            "red_flag_patterns": [
+                "\\bprobation\\s+(?:of\\s+)?(?:9|12)\\s*months?\\b",
+                "\\bextended\\s+at\\s+(?:the\\s+)?sole\\s+discretion\\b",
+                "\\bdeemed\\s+to\\s+continue\\s+on\\s+probation\\b"
+            ],
+            "green_flag_benchmark": "3 to 6 months probation with a documented midpoint review and written confirmation upon completion.",
+            "polite_hr_question": "What is the standard probation duration for graduate hires, and what performance milestones are evaluated for formal confirmation?"
+        },
+        {
+            "id": "joining_relocation_clawback",
+            "title": "Joining Bonus & Relocation Assistance Clawback",
+            "category": "Compensation",
+            "severity_if_flagged": "medium",
+            "what_to_check": "Check if a joining or relocation bonus must be repaid in full if you leave within 12 months, and whether repayment is calculated on gross (pre-tax) or net (post-tax) payout.",
+            "red_flag_patterns": [
+                "\\b(?:joining|sign[- ]on|relocation)\\s+bonus\\b[^.\\n]{0,80}\\b(?:recover|repay|clawback|refund)\\b",
+                "\\b100%\\s+(?:recovery|repayment)\\s+of\\s+(?:joining|relocation)\\b"
+            ],
+            "green_flag_benchmark": "Clawback applies only within 6–12 months on a pro-rated basis and is calculated on net post-tax amount received.",
+            "polite_hr_question": "If a joining or relocation bonus includes a retention period, is any recovery pro-rated by months served and calculated on the net post-tax amount?"
+        },
+        {
+            "id": "ip_moonlighting_noncompete",
+            "title": "IP Assignment, Open-Source Contributions & Post-Exit Restrictions",
+            "category": "IP & Restrictions",
+            "severity_if_flagged": "low",
+            "what_to_check": "Verify that personal weekend projects or existing open-source repositories created prior to joining are excluded from company IP claims.",
+            "red_flag_patterns": [
+                "\\b(?:all|any)\\s+inventions\\s+(?:made|conceived)\\s+(?:at\\s+any\\s+time|24/7|outside\\s+working\\s+hours)\\b",
+                "\\bnon[- ]compete\\b[^.\\n]{0,60}\\b(?:12|24)\\s*months?\\b"
+            ],
+            "green_flag_benchmark": "IP assignment is scoped to work created using company resources or directly related to company business during employment.",
+            "polite_hr_question": "Can we list my pre-existing open-source repositories as prior inventions in the IP schedule so they remain clearly separated from company work?"
+        }
+    ]
+}

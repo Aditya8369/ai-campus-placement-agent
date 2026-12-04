@@ -1,0 +1,89 @@
+{
+  "schema_version": "1.0.0",
+  "badges": [
+    {
+      "id": "first_analysis",
+      "title": "First Resume Analysis",
+      "category": "milestone",
+      "description": "Completed your first end-to-end resume evaluation and job-match report.",
+      "icon": "fa-solid fa-file-circle-check",
+      "color": "primary",
+      "rule": {
+        "metric": "completed_analyses_count",
+        "operator": ">=",
+        "threshold": 1,
+        "quality_guard": "Counts persisted real student analyses; excludes empty or synthetic demo views."
+      }
+    },
+    {
+      "id": "ats_strong_resume",
+      "title": "ATS Score Above 75",
+      "category": "quality",
+      "description": "Reached an ATS resume quality score strictly above 75 on a real evaluation.",
+      "icon": "fa-solid fa-shield-halved",
+      "color": "success",
+      "rule": {
+        "metric": "best_ats_score",
+        "operator": ">",
+        "threshold": 75,
+        "quality_guard": "Rewards verified resume quality (ATS > 75) rather than repeated low-score uploads."
+      }
+    },
+    {
+      "id": "score_improver",
+      "title": "Score Improver (+10 pts)",
+      "category": "growth",
+      "description": "Improved your ATS resume score by at least 10 points over an earlier baseline.",
+      "icon": "fa-solid fa-arrow-trend-up",
+      "color": "info",
+      "rule": {
+        "metric": "max_ats_improvement",
+        "operator": ">=",
+        "threshold": 10,
+        "quality_guard": "Requires measurable positive gain (>= +10 points) between chronological evaluations."
+      }
+    },
+    {
+      "id": "streak_7_days",
+      "title": "7-Day Prep Streak",
+      "category": "consistency",
+      "description": "Maintained daily placement preparation across 7 consecutive days.",
+      "icon": "fa-solid fa-fire",
+      "color": "warning",
+      "rule": {
+        "metric": "longest_or_current_streak",
+        "operator": ">=",
+        "threshold": 7,
+        "quality_guard": "Requires distinct calendar days of recorded activity; multiple events on one day do not advance streak."
+      }
+    },
+    {
+      "id": "ten_mock_interviews",
+      "title": "10 Mock Interviews",
+      "category": "practice",
+      "description": "Completed 10 full AI mock interview sessions end to end.",
+      "icon": "fa-solid fa-microphone-lines",
+      "color": "primary",
+      "rule": {
+        "metric": "completed_mock_interviews",
+        "operator": ">=",
+        "threshold": 10,
+        "quality_guard": "Counts only finished sessions with completed = 1; abandoned or partial sessions are ignored."
+      }
+    },
+    {
+      "id": "first_offer_logged",
+      "title": "First Offer Logged",
+      "category": "outcome",
+      "description": "Recorded your first selection or placement offer in the application tracker.",
+      "icon": "fa-solid fa-trophy",
+      "color": "success",
+      "rule": {
+        "metric": "offers_logged_count",
+        "operator": ">=",
+        "threshold": 1,
+        "quality_guard": "Requires an application reaching Selected or Offer status rather than raw application volume."
+      }
+    }
+  ]
+}

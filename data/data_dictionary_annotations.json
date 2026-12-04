@@ -1,0 +1,268 @@
+{
+  "version": "1.0",
+  "description": "Human-readable table/column descriptions, personal-data sensitivity tags, and retention/deletion links for docs/DATA_DICTIONARY.md (#1145).",
+  "retention_deletion_paths": {
+    "account_delete": {
+      "label": "Account & Cascading Delete",
+      "mechanism": "User-triggered via `/account/delete` (`db/users.py: delete_user_account_and_personal_data`) or automated inactivity purge via `INACTIVE_ACCOUNT_DAYS` (`utils/account_retention_service.py`)."
+    },
+    "analysis_delete": {
+      "label": "Per-Analysis or Account Delete",
+      "mechanism": "User-triggered deletion per report on `/history` (`DELETE /delete/<analysis_id>`) or cascading account erase via `/account/delete` (`db/users.py: delete_user_account_and_personal_data`)."
+    },
+    "retention_policy": {
+      "label": "Configurable Media/Draft Retention + Account Delete",
+      "mechanism": "Controlled by `utils/data_retention_service.py` (30 days, 90 days, 1 year, or indefinite) and removed on `/account/delete`."
+    },
+    "ip_anonymization": {
+      "label": "Subnet Truncated + Account Delete",
+      "mechanism": "IPv4 truncated to `/24` and IPv6 to `/48` by `ANONYMIZE_IPS` (`utils/security_activity_service.py`); purged with account deletion via `/account/delete`."
+    },
+    "ephemeral_token": {
+      "label": "Short-Lived Token Expiry + Account Delete",
+      "mechanism": "Expires automatically after verification/reset/session TTL and removed on `/account/delete` (`db/users.py`)."
+    },
+    "system_telemetry": {
+      "label": "Operational Telemetry (No User PII)",
+      "mechanism": "Stores aggregate or correlation metrics only; periodic log/metric pruning (`PERFORMANCE_RETENTION_DAYS`, `/admin/csp-violations/clear`)."
+    },
+    "catalog_reference": {
+      "label": "Shared Non-Personal Reference Data",
+      "mechanism": "Managed by administrators/maintainers; contains no student personal data."
+    }
+  },
+  "tables": {
+    "users": {
+      "description": "Registered student and administrator accounts, authentication credentials, 2FA secrets, and Terms acceptance metadata.",
+      "default_retention": "account_delete"
+    },
+    "student_profiles": {
+      "description": "Candidate academic and career profile used for placement readiness, eligibility checks, and completion tracking.",
+      "default_retention": "account_delete"
+    },
+    "analyses": {
+      "description": "Stored resume evaluation runs, ATS scores, extracted resume text, job descriptions, and AI guidance payloads.",
+      "default_retention": "analysis_delete"
+    },
+    "interviews": {
+      "description": "Interactive mock interview sessions, generated questions, candidate answers, scores, and completion state.",
+      "default_retention": "analysis_delete"
+    },
+    "job_applications": {
+      "description": "Student job application tracker entries including company, role, status stage, notes, and deadlines.",
+      "default_retention": "account_delete"
+    },
+    "job_application_contacts": {
+      "description": "Recruiter contact details and follow-up notes associated with tracked job applications.",
+      "default_retention": "account_delete"
+    },
+    "auth_sessions": {
+      "description": "Server-side active login session registry with hashed opaque tokens, client labels, and revocation status.",
+      "default_retention": "ephemeral_token"
+    },
+    "email_notification_preferences": {
+      "description": "Per-student email address, opt-in flags, and preferred output locale for notifications.",
+      "default_retention": "account_delete"
+    },
+    "email_verification_tokens": {
+      "description": "Single-use email verification tokens issued during registration.",
+      "default_retention": "ephemeral_token"
+    },
+    "password_reset_tokens": {
+      "description": "Short-lived tokens issued for self-service password resets.",
+      "default_retention": "ephemeral_token"
+    },
+    "pending_email_changes": {
+      "description": "Pending email change requests holding confirmation and security cancellation tokens before confirmation.",
+      "default_retention": "ephemeral_token"
+    },
+    "account_recovery_codes": {
+      "description": "Hashed one-time 2FA recovery codes stored per user account.",
+      "default_retention": "account_delete"
+    },
+    "security_activity_log": {
+      "description": "Per-user account security audit log recording logins, password changes, 2FA updates, and anonymized IPs.",
+      "default_retention": "ip_anonymization"
+    },
+    "inactive_account_warnings": {
+      "description": "Tracks 30-day and 7-day inactivity warning notices sent prior to automated account deletion.",
+      "default_retention": "account_delete"
+    },
+    "terms_acceptances": {
+      "description": "Audit log of Terms of Service versions and timestamps accepted by each user.",
+      "default_retention": "account_delete"
+    },
+    "student_resumes": {
+      "description": "Stored candidate resume versions and extracted text saved in the resume library.",
+      "default_retention": "account_delete"
+    },
+    "voice_interview_submissions": {
+      "description": "Recorded audio paths, transcripts, and speech analytics from voice interview practice.",
+      "default_retention": "retention_policy"
+    },
+    "coding_submissions": {
+      "description": "Submitted code solutions, language, test pass counts, and evaluation feedback.",
+      "default_retention": "account_delete"
+    },
+    "gd_practice_attempts": {
+      "description": "Group discussion practice essays and AI evaluation feedback scores.",
+      "default_retention": "account_delete"
+    },
+    "interview_experiences": {
+      "description": "Student-submitted campus interview experience reports and moderation state.",
+      "default_retention": "account_delete"
+    },
+    "ai_call_metrics": {
+      "description": "Privacy-safe operational telemetry for AI invocations (latency, tokens, error codes; zero prompts or content).",
+      "default_retention": "system_telemetry"
+    },
+    "gemini_api_logs": {
+      "description": "Aggregated Gemini API token and estimated cost logs without candidate prompt content.",
+      "default_retention": "system_telemetry"
+    },
+    "csp_violation_summaries": {
+      "description": "De-duplicated `(directive, blocked_host, hit_count)` Content-Security-Policy violation counters (zero PII).",
+      "default_retention": "system_telemetry"
+    },
+    "feature_flags": {
+      "description": "Administrative feature toggle and percentage rollout configuration.",
+      "default_retention": "catalog_reference"
+    },
+    "cohort_benchmarks": {
+      "description": "Aggregated non-identifying cohort skill and readiness benchmarks.",
+      "default_retention": "catalog_reference"
+    },
+    "schema_migrations": {
+      "description": "Tracks database schema migration versions applied to the database.",
+      "default_retention": "catalog_reference"
+    }
+  },
+  "columns": {
+    "users.id": {
+      "description": "Unique internal account identifier.",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
+    },
+    "users.name": {
+      "description": "Display name entered by the user at registration.",
+      "personal_data": true,
+      "pii_category": "Identity",
+      "retention_ref": "account_delete"
+    },
+    "users.email": {
+      "description": "Verified college or personal email address used for login and alerts.",
+      "personal_data": true,
+      "pii_category": "Contact Info",
+      "retention_ref": "account_delete"
+    },
+    "users.password_hash": {
+      "description": "Salted cryptographic password hash (never plaintext).",
+      "personal_data": true,
+      "pii_category": "Credentials",
+      "retention_ref": "account_delete"
+    },
+    "users.two_factor_secret": {
+      "description": "Shared TOTP authenticator secret for 2FA verification.",
+      "personal_data": true,
+      "pii_category": "Credentials",
+      "retention_ref": "account_delete"
+    },
+    "users.two_factor_backup_codes": {
+      "description": "Hashed backup recovery codes JSON.",
+      "personal_data": true,
+      "pii_category": "Credentials",
+      "retention_ref": "account_delete"
+    },
+    "users.google_sub": {
+      "description": "Google OAuth subject identifier linked after verified email sign-in.",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.student_id": {
+      "description": "Foreign key linking profile fields to the owning user account.",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.full_name": {
+      "description": "Student's full name displayed on profile and exports.",
+      "personal_data": true,
+      "pii_category": "Identity",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.email": {
+      "description": "Student's profile contact email address.",
+      "personal_data": true,
+      "pii_category": "Contact Info",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.phone": {
+      "description": "Optional student telephone number.",
+      "personal_data": true,
+      "pii_category": "Contact Info",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.college": {
+      "description": "Student's college or university name.",
+      "personal_data": true,
+      "pii_category": "Academic Profile",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.department": {
+      "description": "Student's academic branch or department.",
+      "personal_data": true,
+      "pii_category": "Academic Profile",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.cgpa": {
+      "description": "Canonical 10-point CGPA score.",
+      "personal_data": true,
+      "pii_category": "Academic Profile",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.linkedin_url": {
+      "description": "Student's LinkedIn profile URL.",
+      "personal_data": true,
+      "pii_category": "Social / Portfolio Link",
+      "retention_ref": "account_delete"
+    },
+    "student_profiles.github_url": {
+      "description": "Student's GitHub profile URL.",
+      "personal_data": true,
+      "pii_category": "Social / Portfolio Link",
+      "retention_ref": "account_delete"
+    },
+    "analyses.student_id": {
+      "description": "Owning student account ID isolating saved analyses.",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "analysis_delete"
+    },
+    "analyses.results_json": {
+      "description": "Structured evaluation JSON including extracted resume text (encrypted when key configured).",
+      "personal_data": true,
+      "pii_category": "Resume & Career Data",
+      "retention_ref": "analysis_delete"
+    },
+    "auth_sessions.ip_address": {
+      "description": "Anonymized client IP subnet recorded for session visibility.",
+      "personal_data": true,
+      "pii_category": "Network / IP",
+      "retention_ref": "ip_anonymization"
+    },
+    "auth_sessions.user_agent": {
+      "description": "Browser/device label for active session management.",
+      "personal_data": true,
+      "pii_category": "Device Metadata",
+      "retention_ref": "ephemeral_token"
+    },
+    "security_activity_log.ip_address": {
+      "description": "Truncated IPv4 (/24) or IPv6 (/48) network prefix for security audit trail.",
+      "personal_data": true,
+      "pii_category": "Network / IP",
+      "retention_ref": "ip_anonymization"
+    }
+  }
+}

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Multi-Offer Decision Matrix & Weighted Trade-Off Scorer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/offer-matrix" class="btn btn-primary btn-sm">Offer Decision Matrix</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Multi-Offer Decision Matrix & Weighted Trade-Off Scorer</h1>
+                <p class="text-muted mb-0">
+                    Customize criterion weights (<strong>1–5</strong>), score up to <strong>{{ max_offers }}
+                        offers</strong> side-by-side (<strong>1–10</strong>), compare normalized weighted totals, and
+                    export as Markdown or JSON.
+                </p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="btnAddOfferColumn" class="btn btn-outline-primary btn-sm">
+                    + Add Offer (Max {{ max_offers }})
+                </button>
+                <button type="button" id="btnExportMatrixMarkdown" class="btn btn-outline-secondary btn-sm">
+                    Export Markdown
+                </button>
+                <button type="button" id="btnExportMatrixJson" class="btn btn-outline-secondary btn-sm">
+                    Export JSON
+                </button>
+            </div>
+        </div>
+
+        <div id="matrixAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Top Winner Summary Banner -->
+        <section id="winnerSummaryCard" class="card border-success shadow-sm mb-4" aria-live="polite">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="small text-uppercase fw-bold text-success">Highest Weighted Fit</div>
+                    <h2 id="winnerTitleText" class="h5 mb-0">Offer A — Software Engineer</h2>
+                </div>
+                <div class="text-end">
+                    <div class="small text-muted">Normalized Weighted Total</div>
+                    <div id="winnerScoreText" class="h3 fw-bold text-success mb-0">0.00 / 100</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Weighted Scoring Matrix -->
+        <section class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0">Weighted Trade-Off Scoring Table</h2>
+                <span class="small text-muted">Weights: 1 (Low) to 5 (Critical) • Scores: 1 to 10</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0" id="offerDecisionTable">
+                    <thead class="table-light">
+                        <tr id="offerHeaderRow">
+                            <th style="min-width: 240px;">Decision Criterion</th>
+                            <th style="width: 130px;" class="text-center">Weight (1–5)</th>
+                            <th style="width: 110px;" class="text-center">Norm. %</th>
+                            <!-- Dynamic Offer Columns Rendered by JS -->
+                        </tr>
+                    </thead>
+                    <tbody id="offerCriteriaBody">
+                        {% for crit in criteria %}
+                        <tr data-criterion-id="{{ crit.id }}">
+                            <td>
+                                <div class="fw-semibold">{{ crit.label }}</div>
+                                <small class="text-muted">{{ crit.description }}</small>
+                            </td>
+                            <td class="text-center">
+                                <label class="visually-hidden" for="weight-{{ crit.id }}">Weight for {{ crit.label
+                                    }}</label>
+                                <input type="number" min="1" max="5" step="1"
+                                    class="form-control form-control-sm text-center mx-auto criterion-weight-input"
+                                    style="max-width: 80px;" id="weight-{{ crit.id }}" data-criterion-id="{{ crit.id }}"
+                                    value="{{ crit.default_weight }}">
+                            </td>
+                            <td class="text-center small fw-semibold text-muted norm-weight-cell"
+                                data-criterion-id="{{ crit.id }}">
+                                0%
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr id="offerTotalsRow">
+                            <th class="fw-bold">Normalized Weighted Total (0–100)</th>
+                            <th class="text-center" id="totalWeightUnitsCell">0</th>
+                            <th class="text-center">100%</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script id="offerMatrixCriteriaData" type="application/json">{{ criteria | tojson }}</script>
+    <script src="{{ url_for('static', filename='js/offer_matrix.js') }}"></script>
+</body>
+
+</html>

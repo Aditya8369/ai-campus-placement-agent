@@ -30,16 +30,11 @@ class InMemoryRateLimiter:
 
     def get_client_ip(self) -> str:
         """
-        Extracts genuine client IP address considering reverse proxies (X-Forwarded-For).
-        Falls back to remote_addr if headers are not present.
+        Extracts genuine client IP address using trusted reverse-proxy settings.
         """
-        if request.headers.get("X-Forwarded-For"):
-            # The first IP in the list represents the originating client
-            client_ip = request.headers["X-Forwarded-For"].split(",")[0].strip()
-            return client_ip
-        if request.headers.get("X-Real-IP"):
-            return request.headers["X-Real-IP"].strip()
-        return request.remote_addr or "127.0.0.1"
+        from utils.proxy_security import get_client_ip
+
+        return get_client_ip(request)
 
     def is_allowed(
         self, key: str, max_requests: int, window_seconds: int
@@ -248,13 +243,38 @@ def get_rate_limit_status(
     )
     reset_secs_int = int(reset_seconds) + 1 if (remaining < max_requests and reset_seconds > 0) else 0
 
-    return {
+    status = {
         "scope": scope,
         "limit": max_requests,
         "remaining": remaining,
         "reset_seconds": reset_secs_int,
         "window_seconds": effective_window,
     }
+
+    # Integrate daily per-user quota remaining in status (#923)
+    try:
+        from flask import session as flask_session
+        user_id = flask_session.get("user_id") or flask_session.get("student_id")
+        daily_op = None
+        if scope in ("analyze", "analyze_submission", "batch_compare"):
+            daily_op = "analysis"
+        elif scope in ("interview_eval", "star_eval"):
+            daily_op = "interview_eval"
+        elif scope in ("generate_outreach", "summary"):
+            daily_op = "summary"
+
+        if user_id and daily_op:
+            from utils.daily_quota_service import daily_quota_service
+            d_status = daily_quota_service.get_quota_status(user_id=user_id, operation=daily_op)
+            status["daily_limit"] = d_status["limit"]
+            status["daily_remaining"] = d_status["remaining"]
+            status["daily_used"] = d_status["used"]
+            status["daily_reset_seconds"] = d_status["reset_seconds"]
+            status["daily_reset_time"] = d_status["reset_time"]
+    except Exception:
+        pass
+
+    return status
 
 
 def rate_limit(
@@ -297,6 +317,78 @@ def rate_limit(
                 default_window=window_seconds,
             )
 
+            # Check Daily Per-User AI Quota (#923)
+            # Only checked for genuine authenticated users in session (excluding anonymous/default fallback)
+            from flask import session as flask_session
+            user_id = flask_session.get("user_id") or flask_session.get("student_id")
+            daily_op = None
+            if scope in ("analyze", "analyze_submission", "batch_compare"):
+                daily_op = "analysis"
+            elif scope in ("interview_eval", "star_eval"):
+                daily_op = "interview_eval"
+            elif scope in ("generate_outreach", "summary"):
+                daily_op = "summary"
+
+            if user_id and user_id != "default_student" and daily_op:
+                try:
+                    from utils.daily_quota_service import daily_quota_service
+                    quota_ok, q_status = daily_quota_service.consume_quota(user_id=user_id, operation=daily_op)
+                    if not quota_ok:
+                        reset_secs = q_status["reset_seconds"]
+                        hours = reset_secs // 3600
+                        mins = (reset_secs % 3600) // 60
+                        time_str = f"{hours}h {mins}m" if hours > 0 else f"{mins}m"
+                        friendly_message = (
+                            f"You have reached your daily limit of {q_status['limit']} {daily_op} requests. "
+                            f"Daily quota resets at midnight in {time_str}."
+                        )
+                        logger.warning(f"Daily quota exhausted for user {user_id} on operation '{daily_op}'.")
+
+                        is_json_request = (
+                            is_api is True
+                            or (is_api is None and (
+                                request.is_json
+                                or request.path.startswith("/api/")
+                                or request.headers.get("Accept") == "application/json"
+                                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+                            ))
+                        )
+
+                        if is_json_request:
+                            resp = jsonify({
+                                "success": False,
+                                "error": "Daily Quota Exceeded",
+                                "message": friendly_message,
+                                "daily_limit": q_status["limit"],
+                                "daily_remaining": 0,
+                                "daily_used": q_status["used"],
+                                "reset_seconds": reset_secs,
+                                "reset_time": q_status["reset_time"]
+                            })
+                            resp.status_code = 429
+                            resp.headers["Retry-After"] = str(reset_secs)
+                            resp.headers["X-Daily-Limit"] = str(q_status["limit"])
+                            resp.headers["X-Daily-Remaining"] = "0"
+                            return resp
+
+                        try:
+                            html_content = render_template(
+                                "429.html",
+                                message=friendly_message,
+                                retry_hint=f"try again tomorrow (resets in {time_str})",
+                                retry_after=reset_secs,
+                                retry_after_seconds=reset_secs,
+                                scope=daily_op,
+                            )
+                            resp = make_response(html_content, 429)
+                        except Exception:
+                            flash(friendly_message, "error")
+                            resp = make_response(redirect(url_for(redirect_endpoint)))
+                        resp.headers["Retry-After"] = str(reset_secs)
+                        return resp
+                except Exception as q_err:
+                    logger.error(f"Error checking daily quota for user {user_id}: {q_err}")
+
             client_ip = limiter.get_client_ip()
             bucket_key = f"{scope or f.__name__}:{client_ip}"
 
@@ -313,8 +405,10 @@ def rate_limit(
                     f"Please {retry_hint}."
                 )
 
+                from utils.security_activity_service import anonymize_ip
+                safe_client_ip = anonymize_ip(client_ip)
                 logger.warning(
-                    f"Rate limit exceeded for client {client_ip} on '{bucket_key}'. "
+                    f"Rate limit exceeded for client {safe_client_ip} on '{scope}'. "
                     f"Throttled for {reset_seconds:.1f}s ({retry_hint})."
                 )
 

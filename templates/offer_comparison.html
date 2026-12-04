@@ -16,6 +16,130 @@
         </button>
     </div>
 
+    <!-- 2 or 3 Offer CTC Breakdown & Weighted Comparison Form -->
+    <div class="card border-0 shadow-sm mb-4" id="offerBreakdownSection">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <h5 class="fw-bold mb-1">Compare 2 or 3 Offers (Guaranteed vs. Variable Pay &amp; Factors)</h5>
+                    <p class="text-muted small mb-0">Enter your offer details below. Calculations use only the numbers you enter.</p>
+                </div>
+                <button type="button" id="btnToggleThirdOffer" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-plus me-1"></i>Add 3rd Offer
+                </button>
+            </div>
+
+            <div class="row g-3" id="offerBreakdownInputs">
+                {% for idx in [1, 2, 3] %}
+                <div class="col-lg-4 offer-input-col {% if idx == 3 %}d-none{% endif %}" data-offer-index="{{ idx }}">
+                    <div class="border rounded p-3 h-100">
+                        <h6 class="fw-bold text-primary mb-2">Offer {{ idx }}</h6>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Company *</label>
+                            <input type="text" class="form-control form-control-sm bd-company" placeholder="e.g. Company {{ idx }}">
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Role *</label>
+                                <input type="text" class="form-control form-control-sm bd-role" placeholder="e.g. SDE">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Location</label>
+                                <input type="text" class="form-control form-control-sm bd-location" placeholder="e.g. Bengaluru">
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Fixed Pay (Guaranteed)</label>
+                                <input type="number" min="0" class="form-control form-control-sm bd-fixed" placeholder="0">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Variable Pay</label>
+                                <input type="number" min="0" class="form-control form-control-sm bd-variable" placeholder="0">
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Joining Bonus (One-time)</label>
+                                <input type="number" min="0" class="form-control form-control-sm bd-joining" placeholder="0">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Other Benefits (Value)</label>
+                                <input type="number" min="0" class="form-control form-control-sm bd-benefits" placeholder="0">
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Notice / Bond Terms</label>
+                            <input type="text" class="form-control form-control-sm bd-notice" placeholder="e.g. 60 days notice, no bond">
+                        </div>
+                        <div class="row g-1">
+                            <div class="col-3">
+                                <label class="form-label mb-0" style="font-size: 0.72rem;">Learning (1-10)</label>
+                                <input type="number" min="1" max="10" value="5" class="form-control form-control-sm bd-rate-learning">
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label mb-0" style="font-size: 0.72rem;">Location (1-10)</label>
+                                <input type="number" min="1" max="10" value="5" class="form-control form-control-sm bd-rate-location">
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label mb-0" style="font-size: 0.72rem;">Brand (1-10)</label>
+                                <input type="number" min="1" max="10" value="5" class="form-control form-control-sm bd-rate-brand">
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label mb-0" style="font-size: 0.72rem;">Growth (1-10)</label>
+                                <input type="number" min="1" max="10" value="5" class="form-control form-control-sm bd-rate-growth">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Factor Weights -->
+            <div class="border rounded p-3 mt-3">
+                <div class="fw-semibold small mb-2">Factor Weights (used for weighted comparison score)</div>
+                <div class="row g-2">
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-1" for="wtLearning">Learning Weight</label>
+                        <input type="number" min="0" id="wtLearning" class="form-control form-control-sm" value="25">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-1" for="wtLocation">Location Weight</label>
+                        <input type="number" min="0" id="wtLocation" class="form-control form-control-sm" value="20">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-1" for="wtBrand">Brand Weight</label>
+                        <input type="number" min="0" id="wtBrand" class="form-control form-control-sm" value="25">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-1" for="wtGrowth">Growth Weight</label>
+                        <input type="number" min="0" id="wtGrowth" class="form-control form-control-sm" value="30">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
+                <button type="button" id="btnRunBreakdownCompare" class="btn btn-primary btn-sm">
+                    <i class="fas fa-table me-1"></i>Compare Breakdown
+                </button>
+                <span id="breakdownError" class="text-danger small d-none"></span>
+            </div>
+
+            <!-- Side-by-Side Results + Visible Disclaimer -->
+            <div id="breakdownResultsWrapper" class="mt-4 d-none">
+                <div id="offerComparisonDisclaimer" class="alert alert-warning small mb-3" role="note">
+                    <i class="fas fa-circle-info me-1"></i>
+                    <span id="offerComparisonDisclaimerText">
+                        Disclaimer: Totals and weighted scores use only the values you entered. This tool provides no tax, legal, or financial advice—please review your official offer letters and consult a qualified advisor before making a decision.
+                    </span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle mb-0" id="breakdownComparisonTable"></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Available Offers Selection Form -->
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
@@ -221,5 +345,104 @@ function renderComparisonMatrix(matrix) {
 
     document.getElementById('comparison-results').style.display = 'block';
 }
+
+(function initOfferBreakdown() {
+    const toggleBtn = document.getElementById('btnToggleThirdOffer');
+    const thirdCol = document.querySelector('.offer-input-col[data-offer-index="3"]');
+    const runBtn = document.getElementById('btnRunBreakdownCompare');
+    const errEl = document.getElementById('breakdownError');
+    const resultsWrap = document.getElementById('breakdownResultsWrapper');
+    const tableEl = document.getElementById('breakdownComparisonTable');
+    const disclaimerText = document.getElementById('offerComparisonDisclaimerText');
+
+    if (toggleBtn && thirdCol) {
+        toggleBtn.addEventListener('click', () => {
+            const hidden = thirdCol.classList.toggle('d-none');
+            toggleBtn.innerHTML = hidden
+                ? '<i class="fas fa-plus me-1"></i>Add 3rd Offer'
+                : '<i class="fas fa-minus me-1"></i>Remove 3rd Offer';
+        });
+    }
+
+    function esc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    if (runBtn) {
+        runBtn.addEventListener('click', async () => {
+            errEl.classList.add('d-none');
+            const cols = Array.from(document.querySelectorAll('.offer-input-col'))
+                .filter(c => !c.classList.contains('d-none'));
+
+            const offers = cols.map(c => ({
+                company: c.querySelector('.bd-company').value.trim(),
+                role: c.querySelector('.bd-role').value.trim(),
+                location: c.querySelector('.bd-location').value.trim(),
+                fixed_pay: c.querySelector('.bd-fixed').value,
+                variable_pay: c.querySelector('.bd-variable').value,
+                joining_bonus: c.querySelector('.bd-joining').value,
+                other_benefits: c.querySelector('.bd-benefits').value,
+                notice_or_bond_terms: c.querySelector('.bd-notice').value.trim(),
+                learning: c.querySelector('.bd-rate-learning').value,
+                location_score: c.querySelector('.bd-rate-location').value,
+                brand: c.querySelector('.bd-rate-brand').value,
+                growth: c.querySelector('.bd-rate-growth').value,
+            }));
+
+            const weights = {
+                learning: document.getElementById('wtLearning').value,
+                location: document.getElementById('wtLocation').value,
+                brand: document.getElementById('wtBrand').value,
+                growth: document.getElementById('wtGrowth').value,
+            };
+
+            try {
+                const resp = await fetch('/api/offers/compare-breakdown', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({offers, weights})
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    errEl.textContent = data.error || 'Please check your offer inputs.';
+                    errEl.classList.remove('d-none');
+                    return;
+                }
+
+                if (data.disclaimer && disclaimerText) {
+                    disclaimerText.textContent = data.disclaimer;
+                }
+
+                const rows = [
+                    { label: 'Company & Role', fn: o => `<strong>${esc(o.company)}</strong><br><small class="text-muted">${esc(o.role)}</small>` },
+                    { label: 'Location', fn: o => esc(o.location) },
+                    { label: 'Guaranteed Fixed Pay', fn: o => `<strong>${o.guaranteed_pay.toLocaleString()}</strong>` },
+                    { label: 'Variable Pay (Not Guaranteed)', fn: o => o.variable_pay.toLocaleString() },
+                    { label: 'Joining Bonus (One-Time)', fn: o => o.joining_bonus.toLocaleString() },
+                    { label: 'Total Variable + One-Time', fn: o => o.variable_and_onetime_pay.toLocaleString() },
+                    { label: 'Other Benefits (Entered Value)', fn: o => o.other_benefits.toLocaleString() },
+                    { label: 'Total Entered Package (Year 1)', fn: o => `<strong>${o.total_entered_package.toLocaleString()}</strong>` },
+                    { label: 'Notice / Bond Terms', fn: o => esc(o.notice_or_bond_terms) },
+                    { label: 'Weighted Factor Score (1-10)', fn: o => `<span class="badge bg-primary">${o.weighted_score} / 10</span>` },
+                ];
+
+                let html = '<thead class="table-light"><tr><th>Breakdown Item</th>';
+                data.offers.forEach(o => { html += `<th class="text-center">${esc(o.company)}</th>`; });
+                html += '</tr></thead><tbody>';
+                rows.forEach(r => {
+                    html += `<tr><td class="fw-semibold">${r.label}</td>`;
+                    data.offers.forEach(o => { html += `<td class="text-center">${r.fn(o)}</td>`; });
+                    html += '</tr>';
+                });
+                html += '</tbody>';
+                tableEl.innerHTML = html;
+                resultsWrap.classList.remove('d-none');
+            } catch (e) {
+                errEl.textContent = 'Error comparing offers.';
+                errEl.classList.remove('d-none');
+            }
+        });
+    }
+})();
 </script>
 {% endblock %}
