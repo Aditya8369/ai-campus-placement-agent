@@ -846,6 +846,49 @@
         </div>
       </div>
 
+      <!-- Technology Spelling & Consistency Audit Card -->
+      {% set tech_spell = analysis.results.tech_spelling if analysis and analysis.results and analysis.results.tech_spelling is defined else none %}
+      {% if tech_spell and tech_spell.has_issues %}
+      <div class="card glass-card p-4 border-0 mb-4" id="techSpellingCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <div>
+            <span class="text-warning fw-semibold text-uppercase small">ATS Keyword Consistency</span>
+            <h4 class="fw-bold mb-1">
+              <i class="fa-solid fa-spell-check text-warning me-2"></i>Technology Name &amp; Spelling Audit
+            </h4>
+            <p class="text-secondary small mb-0">
+              Standardizing technology names improves ATS keyword matching and technical polish.
+            </p>
+          </div>
+          <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 rounded-pill fw-bold">
+            {{ tech_spell.total_mismatches }} Mismatch(es) &bull; {{ tech_spell.total_inconsistencies }} Inconsistency(ies)
+          </span>
+        </div>
+        {% if tech_spell.mismatches %}
+        <div class="mb-3">
+          <div class="small fw-semibold text-dark mb-2">Flagged Mismatches</div>
+          <ul class="list-group list-group-flush small">
+            {% for m in tech_spell.mismatches %}
+            <li class="list-group-item px-0 bg-transparent">
+              Line {{ m.line }}: found <code>{{ m.found }}</code> &rarr; use <strong>{{ m.suggested }}</strong>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+        {% if tech_spell.inconsistencies %}
+        <div>
+          <div class="small fw-semibold text-dark mb-2">Inconsistent Variants</div>
+          <ul class="list-group list-group-flush small">
+            {% for inc in tech_spell.inconsistencies %}
+            <li class="list-group-item px-0 bg-transparent">{{ inc.message }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
       <!-- ATS Layout & Format Compatibility Card (#474) -->
       {% set format_compat = format_compatibility|default(r_sum.format_compatibility if r_sum is defined else
       none)|default(analysis.results.format_compatibility if analysis and analysis.results else none) %}

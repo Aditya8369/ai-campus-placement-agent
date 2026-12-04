@@ -360,6 +360,11 @@ def analyze():
             analysis_payload["extracted_resume_text"] = extracted_resume_text
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
+            try:
+                from utils.tech_spelling_service import check_tech_spelling
+                analysis_payload["tech_spelling"] = check_tech_spelling(extracted_resume_text)
+            except Exception as spell_err:
+                logger.warning(f"Non-blocking tech spelling check error: {spell_err}")
 
         save_analysis(
             analysis_id=file_uuid,
@@ -4742,5 +4747,25 @@ def api_get_role_template_by_id(role_id: str):
         "success": True,
         "template": template
     }), 200
+
+
+@analysis_bp.route("/api/resume/tech-spelling", methods=["POST"])
+def api_check_tech_spelling():
+    """
+    Checks resume text for technology misspellings, casing mismatches,
+    and inconsistent variants of the same technology name.
+    """
+    from utils.tech_spelling_service import check_tech_spelling
+
+    payload = request.get_json(silent=True) or request.form
+    resume_text = payload.get("resume_text", "") if payload else ""
+    if not resume_text.strip():
+        return jsonify({
+            "success": False,
+            "error": "resume_text is required."
+        }), 400
+
+    result = check_tech_spelling(resume_text)
+    return jsonify({"success": True, "tech_spelling": result}), 200
 
 
