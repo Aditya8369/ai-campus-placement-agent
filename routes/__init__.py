@@ -277,6 +277,8 @@ def create_app(config_override=None) -> Flask:
             "terms_of_service",
             "accept_updated_terms",
             "contributors_page",
+            "robots_txt",
+            "sitemap_xml",
             "healthz",
             "health",
             "api_health",
@@ -589,6 +591,39 @@ def create_app(config_override=None) -> Flask:
         }
 
     @app.context_processor
+    def inject_seo_context():
+        """
+        Injects request-aware SEO, Open Graph, Twitter Card, and robots metadata (#1240).
+        """
+        from utils.branding_service import get_branding_config
+        from utils.seo_service import build_seo_metadata, normalize_base_url
+
+        branding_cfg = get_branding_config()
+        product_name = (
+            branding_cfg.get("product_name")
+            if isinstance(branding_cfg, dict)
+            else None
+        )
+        req_path = request.path if request else "/"
+        base_url = (
+            normalize_base_url(request.host_url)
+            if request and request.host_url
+            else normalize_base_url(
+                current_app.config.get("APP_BASE_URL")
+                or current_app.config.get("BASE_URL")
+            )
+        )
+        seo_defaults = build_seo_metadata(
+            path=req_path,
+            base_url=base_url,
+            product_name=product_name,
+        )
+        return {
+            "seo": seo_defaults,
+            "seo_base_url": base_url,
+        }
+
+    @app.context_processor
     def inject_whats_new():
         """
         Injects newest-first 'What's new' changelog entries and unseen badge state (#1150).
@@ -650,9 +685,13 @@ def create_app(config_override=None) -> Flask:
     def inject_correlation_headers(response):
         """Echo the X-Request-ID correlation header in every response for client observability."""
         from flask import g
+        from utils.seo_service import NOINDEX_ROBOTS_CONTENT, is_private_path
+
         req_id = getattr(g, "request_id", None)
         if req_id:
             response.headers["X-Request-ID"] = req_id
+        if request and is_private_path(request.path) and "X-Robots-Tag" not in response.headers:
+            response.headers["X-Robots-Tag"] = NOINDEX_ROBOTS_CONTENT
         return response
 
 

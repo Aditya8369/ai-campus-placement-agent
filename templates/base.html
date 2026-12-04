@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  {% block meta %}{% endblock %}
+  {% block meta %}{% include "_seo_meta.html" %}{% endblock %}
   <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#2563eb' }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
