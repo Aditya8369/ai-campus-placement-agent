@@ -1011,6 +1011,7 @@ We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for set
 ## Community & Support
 
 - 🆘 [Support Guide](SUPPORT.md) - Get help and common solutions
+- 🏫 [Placement Cell Hosting & Admin Guide](docs/PLACEMENT_CELL_GUIDE.md) - Non-developer guide for deploying, editing company/role/FAQ data, backups, and student privacy
 - 📘 [Production Incident Runbook](docs/RUNBOOK.md) - On-call diagnostics, user communication, and recovery procedures
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
