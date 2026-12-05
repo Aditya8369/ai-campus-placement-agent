@@ -709,10 +709,10 @@ def analyze():
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
             try:
-                from utils.education_audit_service import audit_education_section
-                analysis_payload["education_audit"] = audit_education_section(extracted_resume_text)
-            except Exception as edu_err:
-                logger.warning(f"Non-blocking education audit error: {edu_err}")
+                from utils.contact_audit_service import audit_contact_details
+                analysis_payload["contact_audit"] = audit_contact_details(extracted_resume_text)
+            except Exception as contact_err:
+                logger.warning(f"Non-blocking contact audit error: {contact_err}")
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -6379,18 +6379,18 @@ def api_download_project_readme():
     return response
 
 
-@analysis_bp.route("/api/resume/education-audit", methods=["POST"])
-def api_education_audit():
-    """Audits resume Education section completeness, grade scales, and ordering."""
-    from utils.education_audit_service import audit_education_section
+@analysis_bp.route("/api/resume/contact-audit", methods=["POST"])
+def api_contact_audit():
+    """Audits email, phone, LinkedIn, and GitHub formats offline without visiting links."""
+    from utils.contact_audit_service import audit_contact_details
 
     payload = request.get_json(silent=True) or request.form
     resume_text = (payload.get("resume_text", "") if payload else "").strip()
     if not resume_text:
         return jsonify({"success": False, "error": "resume_text is required."}), 400
 
-    result = audit_education_section(resume_text)
-    return jsonify({"success": True, "education_audit": result}), 200
+    result = audit_contact_details(resume_text)
+    return jsonify({"success": True, "contact_audit": result}), 200
 
 
 
