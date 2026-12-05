@@ -2659,12 +2659,224 @@ export function initJobRecommendations() {
   }
 }
 
+export function initRoadmapRescheduler() {
+  const btnBehind = document.getElementById("btnImBehindRoadmap");
+  const panel = document.getElementById("roadmapBehindFormContainer");
+  const btnClose = document.getElementById("btnCloseBehindPanel");
+  const btnCancel = document.getElementById("btnCancelRoadmapReschedule");
+  const btnApply = document.getElementById("btnApplyRoadmapReschedule");
+  const weeksInput = document.getElementById("behindWeeksLostInput");
+  const hoursInput = document.getElementById("behindAvailableHoursInput");
+  const errorBox = document.getElementById("roadmapRescheduleError");
+
+  const summaryBox = document.getElementById("roadmapRescheduleSummaryBox");
+  const headlineEl = document.getElementById("roadmapRescheduleHeadline");
+  const changesListEl = document.getElementById("roadmapChangesList");
+  const btnToggleOriginal = document.getElementById("btnToggleOriginalRoadmap");
+  const btnResetOriginal = document.getElementById("btnResetToOriginalRoadmap");
+  const origContainer = document.getElementById("originalRoadmapTimelineContainer");
+  const origCardsEl = document.getElementById("originalRoadmapCards");
+  const timelineEl = document.getElementById("customRoadmapTimeline");
+
+  if (!timelineEl) return;
+
+  function renderPlanWeeksIntoTimeline(plan, analysisId) {
+    if (!Array.isArray(plan)) return;
+    timelineEl.classList.remove("d-none");
+    timelineEl.innerHTML = plan
+      .map((w, idx) => {
+        const weekName = String(w.week || `Week ${idx + 1}`);
+        const weekId = weekName.replace(/\s+/g, "_");
+        const skillsHtml = (w.skills || [])
+          .map(
+            (sk) =>
+              `<span class="badge bg-primary-subtle text-primary border rounded-pill small py-1 px-2"><i class="fa-solid fa-bullseye me-1"></i>${escapeHtml(sk)}</span>`
+          )
+          .join(" ");
+        const topicsHtml = (w.topics || w.tasks || [])
+          .map(
+            (t, tIdx) =>
+              `<li class="mb-1"><label class="form-check-label d-flex align-items-start"><input type="checkbox" class="form-check-input roadmap-task-check me-2 flex-shrink-0 mt-1" data-analysis-id="${escapeHtml(analysisId)}" data-task-id="${escapeHtml(weekId)}_top_${tIdx + 1}"><span>${escapeHtml(t)}</span></label></li>`
+          )
+          .join("");
+        const practiceHtml = w.practice_task
+          ? `<div class="p-3 bg-white rounded-3 border-start border-primary border-4 mb-3 shadow-xs"><h6 class="small fw-bold text-dark mb-1"><i class="fa-solid fa-laptop-code text-primary me-2"></i>Weekly Practice Task</h6><p class="small text-secondary mb-0 fw-semibold">${escapeHtml(w.practice_task)}</p></div>`
+          : "";
+        return `
+          <div class="timeline-node" data-week-index="${idx + 1}">
+            <div class="card border-0 bg-light p-4 rounded-4 shadow-sm week-card" data-week-id="${escapeHtml(weekId)}">
+              <div class="d-flex justify-content-between align-items-center flex-wrap mb-2 gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <h5 class="fw-bold mb-0 text-primary">${escapeHtml(weekName)}</h5>
+                  ${skillsHtml}
+                </div>
+                <span class="badge ${w.is_paused ? "bg-warning text-dark" : "bg-primary text-white"} rounded-pill py-2 px-3">
+                  ${escapeHtml(String(w.estimated_hours ?? 10))} Hours / week
+                </span>
+              </div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <h6 class="fw-semibold text-secondary"><i class="fa-solid fa-book-open me-2 text-primary"></i> Topics to Learn</h6>
+                  <ul class="mb-0 small list-unstyled">${topicsHtml}</ul>
+                </div>
+                <div class="col-md-6">${practiceHtml}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+    initRoadmapTracker();
+  }
+
+  function renderOriginalCards(originalPlan) {
+    if (!origCardsEl || !Array.isArray(originalPlan)) return;
+    origCardsEl.innerHTML = originalPlan
+      .map((ow) => {
+        const topics = (ow.topics || ow.tasks || []).slice(0, 3);
+        const itemsHtml = topics.map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+        const skillsHtml = (ow.skills || []).length
+          ? `<div class="text-primary mb-1">${escapeHtml((ow.skills || []).join(", "))}</div>`
+          : "";
+        return `
+          <div class="col-md-6">
+            <div class="p-3 bg-light rounded-3 border h-100 small">
+              <div class="fw-bold text-dark mb-1">${escapeHtml(String(ow.week || "Week"))} (${escapeHtml(String(ow.estimated_hours ?? 10))} hrs/wk)</div>
+              ${skillsHtml}
+              <ul class="mb-0 ps-3 text-secondary">${itemsHtml}</ul>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function closePanel() {
+    if (panel) panel.classList.add("d-none");
+    if (errorBox) {
+      errorBox.classList.add("d-none");
+      errorBox.textContent = "";
+    }
+  }
+
+  if (btnBehind && panel) {
+    btnBehind.addEventListener("click", () => {
+      panel.classList.toggle("d-none");
+      if (!panel.classList.contains("d-none") && weeksInput) {
+        weeksInput.focus();
+      }
+    });
+  }
+  if (btnClose) btnClose.addEventListener("click", closePanel);
+  if (btnCancel) btnCancel.addEventListener("click", closePanel);
+
+  if (btnToggleOriginal && origContainer) {
+    btnToggleOriginal.addEventListener("click", () => {
+      const hidden = origContainer.classList.toggle("d-none");
+      btnToggleOriginal.innerHTML = hidden
+        ? '<i class="fa-solid fa-clock-rotate-left me-1"></i> View Original Roadmap'
+        : '<i class="fa-solid fa-eye-slash me-1"></i> Hide Original Roadmap';
+    });
+  }
+
+  if (btnApply) {
+    btnApply.addEventListener("click", async () => {
+      const analysisId = btnApply.getAttribute("data-analysis-id") || "";
+      if (!analysisId) return;
+      const weeksLost = weeksInput ? parseInt(weeksInput.value || "0", 10) : 0;
+      const hoursPerWeek = hoursInput && hoursInput.value !== "" ? parseFloat(hoursInput.value) : null;
+
+      if (Number.isNaN(weeksLost) || weeksLost < 0) {
+        if (errorBox) {
+          errorBox.textContent = "Please enter 0 or more weeks lost.";
+          errorBox.classList.remove("d-none");
+        }
+        return;
+      }
+      if (hoursPerWeek !== null && (Number.isNaN(hoursPerWeek) || hoursPerWeek < 0)) {
+        if (errorBox) {
+          errorBox.textContent = "Available hours per week cannot be negative.";
+          errorBox.classList.remove("d-none");
+        }
+        return;
+      }
+
+      btnApply.disabled = true;
+      try {
+        const res = await fetch(`/api/analysis/${encodeURIComponent(analysisId)}/roadmap/reschedule`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCsrfToken(),
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: JSON.stringify({
+            weeks_lost: weeksLost,
+            available_hours_per_week: hoursPerWeek,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || "Failed to reschedule roadmap.");
+        }
+
+        renderOriginalCards(data.original_plan);
+        renderPlanWeeksIntoTimeline(data.plan, analysisId);
+
+        if (summaryBox && headlineEl && changesListEl) {
+          const s = data.summary || {};
+          headlineEl.textContent = `${s.remaining_weeks || 0} weeks \u2022 ${s.available_hours_per_week ?? 0} hrs/wk \u2022 ${s.high_priority_preserved_count || 0} high-priority skill(s) kept`;
+          changesListEl.innerHTML = (data.changes || [])
+            .map((ch) => `<li>${escapeHtml(ch.message || "")}</li>`)
+            .join("");
+          summaryBox.classList.remove("d-none");
+        }
+        closePanel();
+        if (typeof showToast === "function") {
+          showToast("Roadmap redistributed deterministically without losing high-priority gaps.");
+        }
+      } catch (err) {
+        if (errorBox) {
+          errorBox.textContent = err.message || "Could not adjust roadmap.";
+          errorBox.classList.remove("d-none");
+        }
+      } finally {
+        btnApply.disabled = false;
+      }
+    });
+  }
+
+  if (btnResetOriginal) {
+    btnResetOriginal.addEventListener("click", async () => {
+      const analysisId = btnResetOriginal.getAttribute("data-analysis-id") || "";
+      if (!analysisId) return;
+      try {
+        const res = await fetch(`/api/analysis/${encodeURIComponent(analysisId)}/roadmap/reschedule`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCsrfToken(),
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: JSON.stringify({ reset: true }),
+        });
+        if (res.ok) {
+          window.location.reload();
+        }
+      } catch (err) {
+        console.warn("Failed to reset roadmap schedule:", err);
+      }
+    });
+  }
+}
+
 export function initDashboard() {
   initCircularProgress();
   initSkillGapFilter();
   initRoleSkillGapSelector();
   initRoadmapExport();
   initRoadmapTracker();
+  initRoadmapRescheduler();
   initProgressTracker();
   initOutreachGenerator();
   initCopySuggestions();
