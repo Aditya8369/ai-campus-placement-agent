@@ -2141,22 +2141,9 @@ def dashboard(analysis_id: str) -> str:
             "accessible_summary": "Skill category breakdown unavailable.",
         }
 
-    # Prepare Job-Specific Resume Tailoring Checklist (#1225)
-    try:
-        from utils.tailoring_checklist_service import build_tailoring_checklist_for_analysis
-        tailoring_checklist = build_tailoring_checklist_for_analysis(analysis_record)
-    except Exception as tc_err:
-        logger.warning(f"Error building tailoring checklist for dashboard: {tc_err}")
-        tailoring_checklist = {
-            "has_checklist": False,
-            "total_items": 0,
-            "completed_count": 0,
-            "completion_percentage": 0,
-            "matched_keywords": [],
-            "missing_keywords": [],
-            "items": [],
-            "resume_text": "",
-        }
+    roadmap_reschedule = None
+    if isinstance(analysis_record.get("results"), dict):
+        roadmap_reschedule = analysis_record["results"].get("roadmap_reschedule")
 
     return render_template(
         "dashboard.html",
@@ -2217,8 +2204,8 @@ def dashboard(analysis_id: str) -> str:
         jd_truncation=results.get("jd_truncation"),
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
-        tailoring_checklist=tailoring_checklist,
-        tailoring_checklist_json=json.dumps(tailoring_checklist)
+        roadmap_reschedule=roadmap_reschedule,
+        roadmap_reschedule_json=json.dumps(roadmap_reschedule),
     )
 
     return jsonify({
@@ -2689,6 +2676,109 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
                 cr["status"] = u_prog.get(cr["id"], "not_started")
 
     return jsonify(roadmap_data), 200
+
+
+def _collect_missing_skills_for_roadmap(results: Dict[str, Any]) -> List[Any]:
+    job_match = results.get("job_match") or results.get("job_compatibility") or {}
+    missing_skills: List[Any] = []
+    raw_missing = job_match.get("missing_skills") or []
+    if isinstance(raw_missing, list):
+        missing_skills.extend(raw_missing)
+    elif isinstance(raw_missing, str) and raw_missing.strip():
+        missing_skills.extend([s.strip() for s in raw_missing.split(",") if s.strip()])
+
+    if results.get("skill_gap") and isinstance(results["skill_gap"], list):
+        for sg in results["skill_gap"]:
+            if isinstance(sg, dict):
+                skill_name = sg.get("skill") or sg.get("missing_skill")
+                if skill_name:
+                    missing_skills.append({
+                        "skill": skill_name,
+                        "importance": sg.get("importance") or sg.get("priority", "Medium"),
+                        "difficulty": sg.get("difficulty", "Medium"),
+                    })
+            elif isinstance(sg, str) and sg.strip():
+                missing_skills.append(sg.strip())
+    return missing_skills
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/roadmap/reschedule", methods=["POST"])
+def api_reschedule_analysis_roadmap(analysis_id: str):
+    """
+    Deterministically adjusts a student's 6-week roadmap when they fall behind
+    (weeks lost or reduced hours per week) without calling any AI service (#1237).
+    Preserves the original roadmap and returns a structured change log.
+    """
+    from utils.roadmap_rescheduler import extract_skill_priorities, reschedule_roadmap
+    from utils.database import update_analysis_section
+
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"status": "error", "success": False, "error": "Analysis not found or access denied."}), 404
+
+    payload = request.get_json(silent=True) or request.form or {}
+    results = analysis_record.get("results") or {}
+
+    if str(payload.get("reset", "")).lower() in ("1", "true", "yes"):
+        try:
+            update_analysis_section(analysis_id, "roadmap_reschedule", None, "learning_roadmap")
+        except Exception as db_err:
+            logger.warning(f"Failed clearing roadmap_reschedule for {analysis_id}: {db_err}")
+        return jsonify({"success": True, "reset": True}), 200
+
+    try:
+        weeks_lost = max(0, int(payload.get("weeks_lost", 0)))
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "weeks_lost must be a non-negative integer."}), 400
+
+    raw_hours = payload.get("available_hours_per_week")
+    available_hours: Optional[float] = None
+    if raw_hours is not None and str(raw_hours).strip() != "":
+        try:
+            available_hours = float(raw_hours)
+            if available_hours < 0:
+                return jsonify({"success": False, "error": "available_hours_per_week cannot be negative."}), 400
+        except (ValueError, TypeError):
+            return jsonify({"success": False, "error": "available_hours_per_week must be numeric."}), 400
+
+    completed_weeks = payload.get("completed_weeks") or []
+    if isinstance(completed_weeks, str):
+        completed_weeks = [int(x) for x in completed_weeks.split(",") if x.strip().isdigit()]
+
+    missing_skills = _collect_missing_skills_for_roadmap(results)
+    high_skills, skill_priorities = extract_skill_priorities(results)
+    target_role = analysis_record.get("target_role") or "Target Role"
+
+    baseline_roadmap = generate_learning_roadmap(
+        missing_skills=missing_skills,
+        weeks=6,
+        hours_per_week=10,
+        target_role=target_role,
+    )
+    original_plan = baseline_roadmap.get("plan") or results.get("learning_roadmap") or []
+    if not original_plan and isinstance(results.get("learning_roadmap"), list):
+        original_plan = results["learning_roadmap"]
+
+    rescheduled = reschedule_roadmap(
+        original_plan,
+        weeks_lost=weeks_lost,
+        available_hours_per_week=available_hours,
+        completed_week_numbers=completed_weeks,
+        high_priority_skills=high_skills,
+        skill_priorities=skill_priorities,
+    )
+
+    try:
+        update_analysis_section(
+            analysis_id,
+            "roadmap_reschedule",
+            rescheduled,
+            "learning_roadmap",
+        )
+    except Exception as db_err:
+        logger.warning(f"Could not persist roadmap_reschedule for {analysis_id}: {db_err}")
+
+    return jsonify(rescheduled), 200
 
 
 # ---------------------------------------------------------------------------
