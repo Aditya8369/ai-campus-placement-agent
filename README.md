@@ -303,11 +303,26 @@ Activate your newly created virtual environment before installing packages:
 Your terminal prompt will now display `(venv)`.
 
 #### 4. Upgrade pip and Install Dependencies
-Install all required libraries specified in `requirements.txt`:
+Use the pinned Python runtime in `.python-version` (`3.11.9`, also mirrored in `runtime.txt`) and install exact hash-verified versions from `requirements-lock.txt`:
 ```bash
 python -m pip install --upgrade pip
+pip install --require-hashes --no-deps -r requirements-lock.txt
 pip install -r requirements.txt
 ```
+
+##### Updating Dependencies
+When adding or upgrading packages in `requirements.txt`:
+1. Update the constraint in `requirements.txt`.
+2. Regenerate the hashed lock file:
+   ```bash
+   pip install pip-tools
+   pip-compile --generate-hashes --output-file=requirements-lock.txt requirements.txt
+   ```
+3. Verify the lock file matches `requirements.txt` and `.python-version`:
+   ```bash
+   python utils/lockfile_validator.py
+   ```
+   CI fails automatically if `requirements-lock.txt` is out of date with `requirements.txt`.
 
 #### 5. Configure Environment Variables
 Create your local `.env` configuration file from the provided safe template:
