@@ -1120,6 +1120,37 @@
                 </div>
               </div>
 
+              <!-- Non-English Resume Confirmation Warning (#1238) -->
+              <input type="hidden" name="confirm_non_english" id="confirmNonEnglishInput" value="false">
+              <div id="languageConfirmationBox"
+                   class="alert alert-warning border-warning rounded-3 p-3 mb-3 d-none"
+                   role="alertdialog"
+                   aria-labelledby="languageWarningHeading"
+                   aria-describedby="languageWarningMessage">
+                <div class="d-flex align-items-start gap-2">
+                  <i class="fa-solid fa-language text-warning fs-4 mt-1 flex-shrink-0" aria-hidden="true"></i>
+                  <div class="flex-grow-1">
+                    <h6 class="fw-bold text-warning-emphasis mb-1" id="languageWarningHeading">
+                      Mostly Non-English Resume Detected
+                    </h6>
+                    <p class="small text-dark mb-1" id="languageWarningMessage">
+                      Most of this resume appears to be written in another language.
+                    </p>
+                    <p class="small text-secondary mb-3" id="languageWarningRecommendation">
+                      Because our ATS scorer and keyword matcher are English-centric, this may result in a low score and misleading skill gaps.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn btn-sm btn-warning fw-semibold rounded-pill px-3" id="btnConfirmLanguageContinue">
+                        <i class="fa-solid fa-check me-1" aria-hidden="true"></i> Continue Anyway
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnCancelLanguageWarning">
+                        <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i> Cancel
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <!-- Action Buttons: Analyze Readiness & Clear All -->
               <div class="d-flex flex-column flex-sm-row gap-2 mt-3">
                 <button type="submit" id="btnSubmitAnalysis"

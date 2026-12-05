@@ -381,6 +381,31 @@ def terms_of_service():
     )
 
 
+def _check_resume_language_gate(req, resume_text: str) -> Optional[Dict[str, Any]]:
+    """
+    Run offline language/script check before analysis starts (#1238).
+    Returns a transient warning payload if most of the text is non-English and
+    the student has not confirmed continuing. Never persists language externally.
+    """
+    confirmed = (
+        req.form.get("confirm_non_english") in ("1", "true", "yes", "on")
+        or req.form.get("language_confirmed") in ("1", "true", "yes", "on")
+    )
+    if confirmed:
+        return None
+    from utils.resume_language_detector import assess_resume_language
+
+    assessment = assess_resume_language(resume_text)
+    if not assessment.get("requires_confirmation"):
+        return None
+    return {
+        "detected_language": assessment.get("detected_language", "Non-English"),
+        "non_english_ratio": assessment.get("non_english_ratio", 0.0),
+        "message": assessment.get("message", ""),
+        "recommendation": assessment.get("recommendation", ""),
+    }
+
+
 @analysis_bp.route("/analyze", methods=["POST"])
 @rate_limit(scope="analyze_submission", is_api=False)
 def analyze():
@@ -404,6 +429,18 @@ def analyze():
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({"success": False, "error": validation_error}), 400
             flash(validation_error, "error")
+            return redirect(url_for("index"))
+
+        language_warning = _check_resume_language_gate(request, extracted_resume_text)
+        if language_warning:
+            if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({
+                    "success": False,
+                    "requires_language_confirmation": True,
+                    "error": language_warning["message"],
+                    "language_warning": language_warning,
+                }), 409
+            flash(f"{language_warning['message']} {language_warning['recommendation']}", "warning")
             return redirect(url_for("index"))
 
         # Enforce per-session AI quota & global daily cap (never blocks rule-based features)
@@ -753,6 +790,15 @@ def start_analysis_async():
         extracted_resume_text, resume_filename, file_uuid, validation_error = _extract_and_validate_resume(request)
         if validation_error:
             return jsonify({"success": False, "error": validation_error}), 400
+
+        language_warning = _check_resume_language_gate(request, extracted_resume_text)
+        if language_warning:
+            return jsonify({
+                "success": False,
+                "requires_language_confirmation": True,
+                "error": language_warning["message"],
+                "language_warning": language_warning,
+            }), 409
 
         # Enforce per-session AI quota & global daily cap
         from utils.ai_quota_service import ai_quota_manager, get_flask_quota_session_id
