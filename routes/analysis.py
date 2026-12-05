@@ -6263,4 +6263,24 @@ def api_download_project_readme():
     return response
 
 
+@analysis_bp.route("/api/resume/no-experience-guidance", methods=["POST"])
+def api_no_experience_guidance():
+    """
+    Evaluates a resume with No-Experience Guidance Mode either auto-detected
+    or explicitly toggled on/off via ``no_experience_mode``.
+    """
+    from utils.ats_score_service import evaluate_resume_ats_score
+
+    payload = request.get_json(silent=True) or {}
+    resume_text = (payload.get("resume_text", "") if isinstance(payload, dict) else "").strip()
+    if not resume_text:
+        return jsonify({"success": False, "error": "resume_text is required."}), 400
+
+    raw_mode = payload.get("no_experience_mode")
+    mode_flag = bool(raw_mode) if raw_mode is not None else None
+    result = evaluate_resume_ats_score(resume_text, no_experience_mode=mode_flag)
+    return jsonify({"success": True, "ats_breakdown": result}), 200
+
+
+
 
