@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "AI Campus Placement - JD Clipper",
+  "version": "1.0.0",
+  "description": "Clip selected text or job posting descriptions on explicit click and send to your own AI Campus Placement Agent instance.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Send Job Description to AI Campus Placement"
+  }
+}
