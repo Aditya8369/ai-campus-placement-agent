@@ -349,6 +349,7 @@ def index() -> str:
         saved_job_descriptions=get_saved_job_descriptions(student_id) if student_id else [],
         stored_resumes=stored_resumes,
         jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
+        prefill_job_description=(request.args.get("job_description") or "")[:JOB_DESCRIPTION_MAX_CHARS],
         walkthrough_steps=WALKTHROUGH_STEPS_CATALOG,
         walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False))
     )

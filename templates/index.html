@@ -1019,7 +1019,7 @@
                   </div>
                   {% endif %}
                   <textarea name="job_description" id="jdInput" rows="4" class="form-control rounded-3" aria-label="Job description or target role benchmark"
-                    placeholder="Paste the job post description here to check your matching compatibility..."></textarea>
+                    placeholder="Paste the job post description here to check your matching compatibility...">{{ prefill_job_description|default('') }}</textarea>
                   <input type="hidden" name="jd_was_truncated" id="jdWasTruncatedInput" value="false">
                   <input type="hidden" name="jd_original_length" id="jdOriginalLengthInput" value="">
                   <input type="hidden" name="jd_truncation_strategy" id="jdTruncationStrategyInput" value="head">
