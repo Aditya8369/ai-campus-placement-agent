@@ -6263,4 +6263,26 @@ def api_download_project_readme():
     return response
 
 
+@analysis_bp.route("/api/resume/normalize-dates", methods=["POST"])
+def api_normalize_resume_dates():
+    """
+    Detects date styles in resume text, proposes before-and-after changes for a chosen
+    target style, leaves ambiguous dates unchanged with flags, and returns copyable text.
+    """
+    from utils.date_style_normalizer import normalize_resume_dates
+
+    payload = request.get_json(silent=True) or request.form
+    resume_text = (payload.get("resume_text", "") if payload else "")
+    target_style = (payload.get("target_style", "MMM YYYY") if payload else "MMM YYYY")
+
+    if not resume_text.strip():
+        return jsonify({"success": False, "error": "resume_text is required."}), 400
+
+    result = normalize_resume_dates(resume_text=resume_text, target_style=target_style)
+    if not result.get("success"):
+        return jsonify(result), 400
+    return jsonify(result), 200
+
+
+
 
