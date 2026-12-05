@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Weekly Study Plan & Topic Time-Box Scheduler</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/study-planner" class="btn btn-primary btn-sm">Weekly Study Planner</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Weekly Study Plan & Topic Time-Box Scheduler</h1>
+                <p class="text-muted mb-0">
+                    Allocate available weekday and weekend hours into focused <strong>45–90 minute blocks</strong>
+                    across DSA, Core CS, Aptitude, and Mock Interviews with <strong>Markdown</strong> and <strong>.ics
+                        calendar</strong> export.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/api/study-planner/export?format=ics" class="btn btn-outline-primary btn-sm">
+                    Export Calendar (.ics)
+                </a>
+                <a href="/api/study-planner/export?format=markdown" class="btn btn-outline-secondary btn-sm">
+                    Export Timetable (.md)
+                </a>
+            </div>
+        </div>
+
+        <div id="plannerAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card border-primary text-center p-2">
+                    <div class="small text-uppercase fw-bold text-primary">Weekly Focused Blocks</div>
+                    <div id="statPlannerBlocks" class="h4 fw-bold text-primary mb-0">
+                        {{ timetable.summary.total_blocks }} Blocks ({{ timetable.summary.total_hours }} hrs)
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-success text-center p-2">
+                    <div class="small text-uppercase fw-bold text-success">Completed Sessions</div>
+                    <div id="statPlannerCompleted" class="h4 fw-bold text-success mb-0">
+                        {{ timetable.summary.completed_blocks }} / {{ timetable.summary.total_blocks }} ({{
+                        timetable.summary.completion_pct }}%)
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-center p-2">
+                    <div class="small text-uppercase fw-bold text-muted">DSA / Core CS Allocation</div>
+                    <div id="statPlannerSplit" class="h4 fw-bold mb-0">
+                        {{ timetable.summary.track_hours.dsa }}h / {{ timetable.summary.track_hours.core_cs }}h
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h2 class="h5 mb-0">1. Configure Weekly Availability & Block Duration</h2>
+            </div>
+            <div class="card-body">
+                <form id="studyPlannerConfigForm" class="row g-3 align-items-end">
+                    <div class="col-md-2">
+                        <label for="planWeekdayHrs" class="form-label small fw-semibold">Weekday Hrs/Day</label>
+                        <input type="number" step="0.5" min="0" max="8" class="form-control form-control-sm"
+                            id="planWeekdayHrs" name="weekday_hours_per_day" value="2.0">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="planWeekendHrs" class="form-label small fw-semibold">Weekend Hrs/Day</label>
+                        <input type="number" step="0.5" min="0" max="12" class="form-control form-control-sm"
+                            id="planWeekendHrs" name="weekend_hours_per_day" value="4.0">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="planBlockMins" class="form-label small fw-semibold">Block Length</label>
+                        <select id="planBlockMins" name="block_minutes" class="form-select form-select-sm">
+                            <option value="45">45 Minutes</option>
+                            <option value="60" selected>60 Minutes</option>
+                            <option value="75">75 Minutes</option>
+                            <option value="90">90 Minutes</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="planWeekdayStart" class="form-label small fw-semibold">Weekday Start (Hr)</label>
+                        <input type="number" min="5" max="22" class="form-control form-control-sm" id="planWeekdayStart"
+                            name="weekday_start_hour" value="18">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="planWeekendStart" class="form-label small fw-semibold">Weekend Start (Hr)</label>
+                        <input type="number" min="5" max="22" class="form-control form-control-sm" id="planWeekendStart"
+                            name="weekend_start_hour" value="10">
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" id="btnGenerateWeeklyPlan" class="btn btn-primary btn-sm">
+                            Generate Timetable
+                        </button>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="weightDsa" class="form-label small fw-semibold">DSA Weight (%)</label>
+                        <input type="number" min="0" max="100" class="form-control form-control-sm" id="weightDsa"
+                            name="weight_dsa" value="45">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="weightCoreCs" class="form-label small fw-semibold">Core CS Weight (%)</label>
+                        <input type="number" min="0" max="100" class="form-control form-control-sm" id="weightCoreCs"
+                            name="weight_core_cs" value="25">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="weightAptitude" class="form-label small fw-semibold">Aptitude Weight (%)</label>
+                        <input type="number" min="0" max="100" class="form-control form-control-sm" id="weightAptitude"
+                            name="weight_aptitude" value="15">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="weightMock" class="form-label small fw-semibold">Mock / STAR Weight (%)</label>
+                        <input type="number" min="0" max="100" class="form-control form-control-sm" id="weightMock"
+                            name="weight_mock" value="15">
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section class="row g-3" id="weeklyTimetableGrid" aria-live="polite">
+            {% for day in timetable.days %}
+            <div class="col-md-6 col-lg-4">
+                <article class="card shadow-sm h-100 {% if day.is_weekend %}border-primary{% endif %}">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>{{ day.day_name }}</strong>
+                        <span class="badge bg-secondary font-monospace">{{ day.total_minutes }}m</span>
+                    </div>
+                    <div class="card-body vstack gap-2">
+                        {% if day.blocks %}
+                        {% for blk in day.blocks %}
+                        <div class="form-check border rounded p-2 ps-4 bg-body-tertiary">
+                            <input class="form-check-input study-block-checkbox" type="checkbox" id="blk-{{ blk.id }}"
+                                data-id="{{ blk.id }}" {% if blk.completed %}checked{% endif %}>
+                            <label
+                                class="form-check-label small {% if blk.completed %}text-decoration-line-through text-muted{% endif %}"
+                                for="blk-{{ blk.id }}">
+                                <span class="font-monospace fw-bold text-primary d-block">{{ blk.start_time }}–{{
+                                    blk.end_time }} ({{ blk.duration_minutes }}m)</span>
+                                <span class="badge bg-light text-dark border mb-1">{{ blk.track_label }}</span>
+                                <span class="d-block">{{ blk.topic_title }}</span>
+                            </label>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <p class="small text-muted mb-0">No blocks scheduled.</p>
+                        {% endif %}
+                    </div>
+                </article>
+            </div>
+            {% endfor %}
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/study_planner.js') }}"></script>
+</body>
+
+</html>

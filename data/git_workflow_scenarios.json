@@ -1,0 +1,192 @@
+{
+    "schema_version": "1.0",
+    "scenarios": [
+        {
+            "id": "soft_reset_last_commit",
+            "title": "Undo Last Local Commit Without Losing Staged Changes",
+            "category": "History & Undo",
+            "difficulty": "Easy",
+            "repo_state": {
+                "current_branch": "feat/auth-jwt",
+                "working_tree": "clean",
+                "initial_graph": [
+                    "main:         A --- B",
+                    "                     \\",
+                    "feat/auth-jwt:        C --- D (HEAD)"
+                ],
+                "target_graph": [
+                    "main:         A --- B",
+                    "                     \\",
+                    "feat/auth-jwt:        C (HEAD)  [changes from D preserved in Staging Index]"
+                ]
+            },
+            "prompt": "You just created commit `D` on your local feature branch `feat/auth-jwt`, but forgot to include a unit test file. Undo commit `D` while keeping all of `D`'s changes staged in the index.",
+            "accepted_patterns": [
+                "^git\\s+reset\\s+--soft\\s+HEAD(?:~1|\\^1?|@\\{1\\})$",
+                "^git\\s+reset\\s+HEAD(?:~1|\\^1?)\\s+--soft$"
+            ],
+            "canonical_command": "git reset --soft HEAD~1",
+            "hint": "Use `git reset` with the `--soft` mode pointing one commit back from `HEAD` (`HEAD~1` or `HEAD^`).",
+            "branch_graph_explanation": "`git reset --soft HEAD~1` moves the `feat/auth-jwt` branch pointer and `HEAD` backward from `D` to `C`, leaving the Staging Index and Working Directory untouched so you can add the missing test file and re-commit cleanly.",
+            "risky_alternatives": [
+                {
+                    "flag_token": "--hard",
+                    "warning": "Destructive Flag (`--hard`): `git reset --hard HEAD~1` permanently discards all uncommitted and committed changes in `D` from both your staging area and working tree!"
+                }
+            ]
+        },
+        {
+            "id": "safe_revert_public_commit",
+            "title": "Safely Undo a Buggy Commit Already Pushed to Shared `main`",
+            "category": "Collaboration & Hotfixes",
+            "difficulty": "Easy",
+            "repo_state": {
+                "current_branch": "main",
+                "working_tree": "clean",
+                "initial_graph": [
+                    "origin/main:  A --- B --- C (bad commit `a1b2c3d`)",
+                    "main:         A --- B --- C (HEAD)"
+                ],
+                "target_graph": [
+                    "origin/main:  A --- B --- C",
+                    "main:         A --- B --- C --- C' (HEAD, inverse commit reverting `a1b2c3d`)"
+                ]
+            },
+            "prompt": "Commit `a1b2c3d` (`C`) was already pushed to `origin/main` and pulled by teammates, but it introduced a regression. Create a new inverse commit on `main` that undoes `a1b2c3d` without rewriting shared history.",
+            "accepted_patterns": [
+                "^git\\s+revert\\s+(?:--no-edit\\s+)?(?:a1b2c3d|HEAD)(?:\\s+--no-edit)?$"
+            ],
+            "canonical_command": "git revert a1b2c3d",
+            "hint": "Never rewrite shared `main` history with `reset` + `--force`; use the command that records a new inverse commit.",
+            "branch_graph_explanation": "`git revert a1b2c3d` computes the inverse diff of `C` and appends a brand-new commit `C'` on top of `main`. Existing commit SHAs remain intact, so teammates can `git pull` cleanly without history divergence.",
+            "risky_alternatives": [
+                {
+                    "flag_token": "--force",
+                    "warning": "Destructive Force Push (`--force` / `-f`): Rewriting `main` and force-pushing breaks every teammate's local clone and causes duplicate merge commits."
+                },
+                {
+                    "flag_token": "--hard",
+                    "warning": "History Rewrite (`--hard`): Resetting `main` rewrites published commit history; prefer `git revert` on shared branches."
+                }
+            ]
+        },
+        {
+            "id": "rebase_onto_upstream_main",
+            "title": "Sync Open-Source Fork Feature Branch Onto `upstream/main`",
+            "category": "Open-Source PR Workflow",
+            "difficulty": "Medium",
+            "repo_state": {
+                "current_branch": "fix/pagination-bug",
+                "working_tree": "clean (upstream/main already fetched)",
+                "initial_graph": [
+                    "upstream/main:      A --- B --- D --- E",
+                    "                           \\",
+                    "fix/pagination-bug:         C --- F (HEAD)"
+                ],
+                "target_graph": [
+                    "upstream/main:      A --- B --- D --- E",
+                    "                                       \\",
+                    "fix/pagination-bug:                     C' --- F' (HEAD, linear history)"
+                ]
+            },
+            "prompt": "While working on your open-source PR branch `fix/pagination-bug`, new commits `D` and `E` landed on `upstream/main` (already fetched). Replay your local commits `C` and `F` cleanly on top of `upstream/main` to maintain a linear commit graph.",
+            "accepted_patterns": [
+                "^git\\s+rebase\\s+(?:-i\\s+|--interactive\\s+)?upstream/main$"
+            ],
+            "canonical_command": "git rebase upstream/main",
+            "hint": "Use `git rebase <target-branch>` while checked out on `fix/pagination-bug` to replay your branch commits onto `upstream/main`.",
+            "branch_graph_explanation": "`git rebase upstream/main` temporarily detaches commits `C` and `F`, fast-forwards the branch base to `E` (`upstream/main`), and reapplies them as new commits `C'` and `F'`, eliminating noisy merge commits before updating your PR.",
+            "risky_alternatives": [
+                {
+                    "flag_token": "--force",
+                    "warning": "Tip: After rebasing a PR branch you already pushed to your fork, use `git push --force-with-lease` rather than raw `--force` so you never overwrite remote commits pushed by a maintainer."
+                }
+            ]
+        },
+        {
+            "id": "cherry_pick_hotfix",
+            "title": "Port a Single Security Hotfix Commit to `release/v2.1`",
+            "category": "Collaboration & Hotfixes",
+            "difficulty": "Medium",
+            "repo_state": {
+                "current_branch": "release/v2.1",
+                "working_tree": "clean",
+                "initial_graph": [
+                    "main:         A --- B --- X (hotfix `9f8e7d6`) --- Y (experimental)",
+                    "                     \\",
+                    "release/v2.1:         R1 (HEAD)"
+                ],
+                "target_graph": [
+                    "main:         A --- B --- X --- Y",
+                    "                     \\",
+                    "release/v2.1:         R1 --- X' (HEAD, hotfix `9f8e7d6` applied)"
+                ]
+            },
+            "prompt": "You are checked out on `release/v2.1`. Commit `9f8e7d6` on `main` fixes a critical CSRF token bug, while commit `Y` is unfinished experimental work. Apply ONLY commit `9f8e7d6` onto `release/v2.1`.",
+            "accepted_patterns": [
+                "^git\\s+cherry-pick\\s+(?:-x\\s+)?9f8e7d6$"
+            ],
+            "canonical_command": "git cherry-pick 9f8e7d6",
+            "hint": "Use the Git command designed to copy a single specific commit SHA onto your currently checked-out branch.",
+            "branch_graph_explanation": "`git cherry-pick 9f8e7d6` extracts the patch introduced by commit `X` (`9f8e7d6`) and applies it directly on top of `R1` as `X'`, leaving experimental commit `Y` behind on `main`.",
+            "risky_alternatives": []
+        },
+        {
+            "id": "stash_dirty_worktree",
+            "title": "Temporarily Shelve Uncommitted Changes Before Switching Branches",
+            "category": "Working Tree Management",
+            "difficulty": "Easy",
+            "repo_state": {
+                "current_branch": "feat/dashboard",
+                "working_tree": "dirty (modified `app.py` and `styles.css`)",
+                "initial_graph": [
+                    "main:           A --- B",
+                    "                       \\",
+                    "feat/dashboard:         C (HEAD) + [uncommitted changes in working tree]"
+                ],
+                "target_graph": [
+                    "main:           A --- B",
+                    "                       \\",
+                    "feat/dashboard:         C (HEAD) [clean working tree; WIP saved on stash@{0}]"
+                ]
+            },
+            "prompt": "You have half-finished edits in `app.py` and `styles.css` on `feat/dashboard` that aren't ready to commit, and you need a clean working tree immediately to review a teammate's PR. Save your dirty changes onto the stash stack.",
+            "accepted_patterns": [
+                "^git\\s+stash(?:\\s+(?:push|save)(?:\\s+-m\\s+[\"'][^\"']+[\"'])?)?$"
+            ],
+            "canonical_command": "git stash push -m \"wip: dashboard layout\"",
+            "hint": "Use `git stash` (or `git stash push -m \"...\"`) to shelve tracked modifications and restore a clean working directory.",
+            "branch_graph_explanation": "`git stash` records your uncommitted index and working-tree edits onto the `stash@{0}` ref stack and resets tracked files back to `HEAD` (`C`), letting you switch branches cleanly and restore later with `git stash pop`.",
+            "risky_alternatives": [
+                {
+                    "flag_token": "--hard",
+                    "warning": "Destructive Flag (`--hard`): `git reset --hard` permanently destroys your uncommitted edits instead of saving them to the stash!"
+                }
+            ]
+        },
+        {
+            "id": "bisect_regression_hunt",
+            "title": "Binary-Search 256 Commits to Isolate a Test Regression",
+            "category": "Debugging & Diagnostics",
+            "difficulty": "Medium",
+            "repo_state": {
+                "current_branch": "main",
+                "working_tree": "clean",
+                "initial_graph": [
+                    "main:  v1.0 (good) --- [254 commits] --- HEAD (bad: pytest failing)"
+                ],
+                "target_graph": [
+                    "main:  v1.0 --- ... --- C_bad (first failing commit isolated in ~8 steps)"
+                ]
+            },
+            "prompt": "Unit tests passed at tag `v1.0` 256 commits ago, but `HEAD` is currently failing. Start a binary search across commit history to locate the exact regression commit in `O(log N)` steps.",
+            "accepted_patterns": [
+                "^git\\s+bisect\\s+start(?:\\s+HEAD\\s+v1\\.0)?$"
+            ],
+            "canonical_command": "git bisect start",
+            "hint": "Use Git's built-in binary search subcommand (`git bisect start`, followed by `git bisect bad` and `git bisect good v1.0`).",
+            "branch_graph_explanation": "`git bisect start` initiates a binary search over the commit DAG between `v1.0` (`good`) and `HEAD` (`bad`), checking out midpoint commits so you pinpoint the exact offending commit in `log2(256) = 8` checks.",
+            "risky_alternatives": []
+        }
+    ]
+}

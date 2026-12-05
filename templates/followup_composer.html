@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Post-Interview Thank-You & Status Follow-Up Email Composer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/followup-composer" class="btn btn-primary btn-sm">Follow-Up Email Composer</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Post-Interview Thank-You & Status Follow-Up Email Composer</h1>
+            <p class="text-muted mb-0">
+                Draft tone-calibrated <strong>24-hour thank-you emails</strong>, <strong>7-day recruiter
+                    check-ins</strong>, and <strong>polite offer deadline-extension requests</strong> with one-click
+                clipboard copy.
+            </p>
+        </div>
+
+        <div id="followupAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <div class="row g-4">
+            <!-- Left Column: Email Context Form -->
+            <div class="col-lg-6">
+                <form id="followupComposerForm" class="card shadow-sm">
+                    <div class="card-header">
+                        <h2 class="h5 mb-0">1. Interview & Recruiter Details</h2>
+                    </div>
+                    <div class="card-body vstack gap-3">
+                        <div class="row g-2">
+                            <div class="col-md-7">
+                                <label for="followupScenarioSelect" class="form-label small fw-semibold">Follow-Up
+                                    Scenario</label>
+                                <select id="followupScenarioSelect" name="scenario" class="form-select form-select-sm">
+                                    {% for code, sc in scenarios.items() %}
+                                    <option value="{{ code }}">{{ sc.label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label for="followupToneSelect" class="form-label small fw-semibold">Tone
+                                    Calibration</label>
+                                <select id="followupToneSelect" name="tone" class="form-select form-select-sm">
+                                    {% for t_code, t_cfg in tones.items() %}
+                                    <option value="{{ t_code }}">{{ t_cfg.label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label for="followupStudentName" class="form-label small fw-semibold">Your Name <span
+                                        class="text-danger">*</span></label>
+                                <input type="text" class="form-control form-control-sm" id="followupStudentName"
+                                    name="student_name" placeholder="e.g., Aditya Mahajan" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="followupRecipientName" class="form-label small fw-semibold">Interviewer /
+                                    Recruiter Name</label>
+                                <input type="text" class="form-control form-control-sm" id="followupRecipientName"
+                                    name="recipient_name" placeholder="e.g., Ananya Sharma">
+                            </div>
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label for="followupCompany" class="form-label small fw-semibold">Company <span
+                                        class="text-danger">*</span></label>
+                                <input type="text" class="form-control form-control-sm" id="followupCompany"
+                                    name="company" placeholder="e.g., Google" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="followupRole" class="form-label small fw-semibold">Target Role <span
+                                        class="text-danger">*</span></label>
+                                <input type="text" class="form-control form-control-sm" id="followupRole" name="role"
+                                    placeholder="e.g., Software Engineer" required>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="followupHighlight" class="form-label small fw-semibold">Specific Topic / System
+                                Discussed in Round</label>
+                            <input type="text" class="form-control form-control-sm" id="followupHighlight"
+                                name="conversation_highlight"
+                                placeholder="e.g., designing low-latency caching and fault-tolerant APIs">
+                        </div>
+
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label for="followupRoundStage" class="form-label small fw-semibold">Round Stage</label>
+                                <input type="text" class="form-control form-control-sm" id="followupRoundStage"
+                                    name="round_stage" value="technical & system design round">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="followupDaysElapsed" class="form-label small fw-semibold">Days
+                                    Elapsed</label>
+                                <input type="number" min="1" max="60" class="form-control form-control-sm"
+                                    id="followupDaysElapsed" name="days_elapsed" value="7">
+                            </div>
+                            <div class="col-md-3">
+                                <label for="followupExtensionDate" class="form-label small fw-semibold">Extend
+                                    Until</label>
+                                <input type="text" class="form-control form-control-sm" id="followupExtensionDate"
+                                    name="requested_deadline_date" value="December 18, 2026">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="followupStrength" class="form-label small fw-semibold">Key Technical Strength /
+                                Portfolio Link</label>
+                            <input type="text" class="form-control form-control-sm" id="followupPortfolioLink"
+                                name="portfolio_or_phone" placeholder="https://github.com/your-handle | +91-98XXXXXXXX">
+                        </div>
+
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" id="btnGenerateFollowupEmail" class="btn btn-primary">
+                                Generate Follow-Up Email
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Right Column: Generated Subject & Body with One-Click Copy -->
+            <div class="col-lg-6">
+                <section class="card shadow-sm h-100" aria-live="polite">
+                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <h2 class="h5 mb-0">2. Ready-to-Send Email Draft</h2>
+                        <span id="followupTelemetryBadge" class="badge bg-secondary font-monospace">0 words (~0s
+                            read)</span>
+                    </div>
+                    <div class="card-body vstack gap-3">
+                        <div class="small text-muted" id="followupWindowBanner">
+                            <strong>Recommended Send Window:</strong> Within 12–24 hours after your technical or HR
+                            interview
+                        </div>
+
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="followupSubjectOutput" class="form-label small fw-semibold mb-0">Subject
+                                    Line</label>
+                                <button type="button" id="btnCopyFollowupSubject"
+                                    class="btn btn-outline-secondary btn-sm py-0 px-2">
+                                    Copy Subject
+                                </button>
+                            </div>
+                            <input type="text" id="followupSubjectOutput"
+                                class="form-control form-control-sm font-monospace">
+                        </div>
+
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="followupBodyOutput" class="form-label small fw-semibold mb-0">Email Body
+                                    (Editable)</label>
+                                <button type="button" id="btnCopyFollowupBody"
+                                    class="btn btn-outline-primary btn-sm py-0 px-2">
+                                    Copy Email Body
+                                </button>
+                            </div>
+                            <textarea id="followupBodyOutput" class="form-control small" rows="10"
+                                placeholder="Enter your name, company, and role on the left, then click Generate Follow-Up Email..."></textarea>
+                        </div>
+
+                        <div class="alert alert-info py-2 px-3 small mb-0" id="followupTipBox">
+                            <strong>Etiquette Tip:</strong> Send thank-you notes within 24 hours referencing one
+                            concrete discussion topic from your interview.
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/followup_composer.js') }}"></script>
+</body>
+
+</html>

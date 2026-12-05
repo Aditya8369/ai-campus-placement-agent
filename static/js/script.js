@@ -18,7 +18,7 @@
  * - cover_letter.js: Tailored cover letter studio
  */
 
-import { getCsrfToken, escapeHtml, showToast, copyToClipboard } from "./modules/utils.js";
+import { getCsrfToken, escapeHtml, showToast, copyToClipboard, extractPlainText, writeToClipboard, announceCopyStatus, copyWithFeedback } from "./modules/utils.js";
 import { getPreferredTheme, setTheme, updateThemeIcon, initThemeToggle } from "./modules/theme.js";
 import { initCommon, initBackToTop, initAccessibility, initRecentAnalysesDrawer, initSessionTimeout, clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./modules/common.js";
 import { initChartAccessibility, toggleChartTableView } from "./modules/chart_accessibility.js";
@@ -40,6 +40,10 @@ export {
   escapeHtml,
   showToast,
   copyToClipboard,
+  extractPlainText,
+  writeToClipboard,
+  announceCopyStatus,
+  copyWithFeedback,
   initThemeToggle,
   getPreferredTheme,
   setTheme,
@@ -1336,6 +1340,51 @@ function initCompanyExplorer() {
              </div>`
           : "";
 
+        const assessmentSuggestUrl = `/companies/suggest?type=update&company_name=${encodeURIComponent(data.company)}`;
+        const fmtCount = (v) => (v !== null && v !== undefined) ? escapeHtml(String(v)) : `<span class="text-muted fst-italic">Unknown</span>`;
+        const fmtDur = (v) => (v !== null && v !== undefined) ? `${escapeHtml(String(v))} min` : `<span class="text-muted fst-italic">Unknown</span>`;
+        const fmtBoolFlag = (v, trueCls) => {
+          if (v === true) return `<span class="badge ${trueCls}">Yes</span>`;
+          if (v === false) return `<span class="badge bg-success-subtle text-success border border-success-subtle">No</span>`;
+          return `<span class="text-muted fst-italic">Unknown</span>`;
+        };
+        const assessmentPatternHtml = (d.assessment && Array.isArray(d.assessment.sections) && d.assessment.sections.length)
+          ? `<div class="mb-3" data-assessment-pattern-box>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                 <h6 class="fw-bold small text-dark mb-0"><i class="fa-solid fa-table-list text-primary me-2"></i>Online Assessment Pattern:</h6>
+                 <span class="badge bg-info-subtle text-info border border-info-subtle small">Last verified: ${escapeHtml(d.assessment.last_verified || "Date unconfirmed")}</span>
+               </div>
+               <div class="table-responsive bg-white rounded border mb-1">
+                 <table class="table table-sm align-middle mb-0" style="font-size: 0.78rem;">
+                   <thead class="table-light">
+                     <tr><th>Section</th><th>Questions</th><th>Duration</th><th>Neg. Marking</th><th>Sec. Cutoff</th><th>Notes</th></tr>
+                   </thead>
+                   <tbody>
+                     ${d.assessment.sections.map((sec) => `
+                       <tr>
+                         <td class="fw-semibold text-dark">${escapeHtml(sec.name)}</td>
+                         <td>${fmtCount(sec.question_count)}</td>
+                         <td>${fmtDur(sec.duration_minutes)}</td>
+                         <td>${fmtBoolFlag(sec.negative_marking, "bg-danger-subtle text-danger border border-danger-subtle")}</td>
+                         <td>${fmtBoolFlag(sec.sectional_cutoff, "bg-warning-subtle text-dark border border-warning-subtle")}</td>
+                         <td class="text-muted">${sec.notes ? escapeHtml(sec.notes) : "—"}</td>
+                       </tr>
+                     `).join("")}
+                   </tbody>
+                 </table>
+               </div>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted" style="font-size: 0.75rem;">
+                 <span>${d.assessment.source_url ? `Source: <a href="${escapeHtml(d.assessment.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.assessment.source_name || "Official Source")}</a>` : `Source: ${escapeHtml(d.assessment.source_name || "Official Source")}`}</span>
+                 <a href="${assessmentSuggestUrl}" class="fw-semibold text-decoration-none"><i class="fa-solid fa-pen-to-square me-1"></i>Submit corrections</a>
+               </div>
+             </div>`
+          : `<div class="mb-3" data-assessment-pattern-box>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 rounded border bg-white small">
+                 <span class="text-muted">Online assessment pattern details not available yet.</span>
+                 <a href="${assessmentSuggestUrl}" class="fw-semibold text-decoration-none"><i class="fa-solid fa-pen-to-square me-1"></i>Submit corrections</a>
+               </div>
+             </div>`;
+
         // Section 2: General Preparation Suggestions
         const frequentTopicsHtml = Array.isArray(d.frequent_topics) && d.frequent_topics.length
           ? `<div class="mb-3">
@@ -1381,6 +1430,7 @@ function initCompanyExplorer() {
             ${hiringProcessHtml}
             ${technicalRoundsHtml}
             ${hrRoundsHtml}
+            ${assessmentPatternHtml}
           </div>
 
           <!-- General Preparation Suggestions Card -->
@@ -4135,7 +4185,7 @@ function initMockInterview() {
                 <span class="badge ${se.action.present ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'} rounded-pill">A: ${se.action.score}%</span>
                 <span class="badge ${se.result.present ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'} rounded-pill">R: ${se.result.score}%</span>
               </div>
-              ${se.coaching && se.coaching.suggested_star_rewrite ? `<div class="small text-muted fst-italic"><b>Coach's Model Rewrite:</b> "${se.coaching.suggested_star_rewrite}"</div>` : ''}
+              ${se.coaching && se.coaching.suggested_star_rewrite ? `<div class="small text-muted fst-italic d-flex justify-content-between align-items-start gap-2 mt-1"><span><b>Coach's Model Rewrite:</b> <span class="suggestion-text">"${escapeHtml(se.coaching.suggested_star_rewrite)}"</span></span><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(se.coaching.suggested_star_rewrite)}" title="Copy model STAR rewrite" aria-label="Copy model STAR rewrite"><i class="fa-regular fa-copy" aria-hidden="true"></i></button></div>` : ''}
             </div>
           `;
         } else if (evalData.star_method_analysis && evalData.star_method_analysis.feedback) {
@@ -4304,9 +4354,14 @@ function initMockInterview() {
           <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">
             <i class="fa-solid fa-clipboard-check me-1"></i> AI Feedback &amp; Analysis
           </span>
-          ${timingBadgeHtml}
+          <div class="d-flex align-items-center gap-2">
+            ${timingBadgeHtml}
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-feedback" data-copy-text="${escapeHtml(evalData.feedback || "")}" title="Copy feedback" aria-label="Copy feedback">
+              <i class="fa-regular fa-copy" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
-        <div class="mb-2 lh-base"><b>Feedback:</b> ${evalData.feedback}</div>
+        <div class="mb-2 lh-base feedback-copy-text"><b>Feedback:</b> ${evalData.feedback}</div>
         <div class="row g-2 mt-2 mb-2">
           <div class="col-sm-4"><span class="badge bg-primary-subtle text-primary border border-primary-subtle w-100 py-1">Tech: ${evalData.technical_accuracy}/100</span></div>
           <div class="col-sm-4"><span class="badge bg-success-subtle text-success border border-success-subtle w-100 py-1">Comm: ${evalData.communication_score}/100</span></div>
@@ -4321,8 +4376,8 @@ function initMockInterview() {
           ${(evalData.suggestions || []).map(s => `
             <li class="mb-1 p-2 bg-white rounded-3 border d-flex justify-content-between align-items-center gap-2">
               <span class="small text-dark">${escapeHtml(s)}</span>
-              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(s)}" title="Copy suggestion">
-                <i class="fa-regular fa-copy"></i>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(s)}" title="Copy suggestion" aria-label="Copy suggestion">
+                <i class="fa-regular fa-copy" aria-hidden="true"></i>
               </button>
             </li>
           `).join("")}
@@ -5747,80 +5802,35 @@ function initCopySuggestions() {
   }
 
   async function copyTextToClipboard(text) {
-    if (!text || typeof text !== "string") return false;
-    const cleanText = text.trim();
-    if (!cleanText) return false;
-
-    // 1. Try modern navigator.clipboard API if available and permitted
-    if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === "function") {
-      try {
-        await navigator.clipboard.writeText(cleanText);
-        return true;
-      } catch (err) {
-        console.warn("navigator.clipboard.writeText failed, trying execCommand fallback:", err);
-      }
-    }
-
-    // 2. Fallback using document.execCommand('copy') for older browsers, iOS Safari, HTTP, and iframes
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = cleanText;
-      // Prevent mobile keyboard popping up and viewport scrolling
-      textarea.style.position = "fixed";
-      textarea.style.top = "0";
-      textarea.style.left = "-9999px";
-      textarea.style.width = "2em";
-      textarea.style.height = "2em";
-      textarea.style.padding = "0";
-      textarea.style.border = "none";
-      textarea.style.outline = "none";
-      textarea.style.boxShadow = "none";
-      textarea.style.background = "transparent";
-      textarea.style.fontSize = "16px";
-      textarea.setAttribute("readonly", "");
-      textarea.setAttribute("aria-hidden", "true");
-
-      document.body.appendChild(textarea);
-
-      // Handle iOS Safari selection range
-      textarea.focus();
-      textarea.select();
-      textarea.setSelectionRange(0, textarea.value.length);
-
-      const successful = document.execCommand("copy");
-      document.body.removeChild(textarea);
-
-      if (!successful) {
-        throw new Error("execCommand('copy') returned false");
-      }
-      return true;
-    } catch (fallbackErr) {
-      console.error("Clipboard copy failed across all methods:", fallbackErr);
-      return false;
-    }
+    return writeToClipboard(text);
   }
 
-  function triggerButtonFeedback(btn, isSuccess) {
+  function triggerButtonFeedback(btn, isSuccess, feedbackLabel = null) {
     if (!btn) return;
     if (btn.dataset.copyingInProgress === "true") return;
     btn.dataset.copyingInProgress = "true";
 
     const originalHtml = btn.innerHTML;
     const originalTitle = btn.getAttribute("title") || "";
+    const originalAriaLabel = btn.getAttribute("aria-label") || "";
     const hasText = btn.textContent.trim().length > 0;
 
     if (isSuccess) {
+      const okMsg = feedbackLabel || "Copied to clipboard!";
       btn.classList.add("copied");
       btn.innerHTML = hasText
-        ? '<i class="fa-solid fa-check text-success me-1"></i> Copied!'
-        : '<i class="fa-solid fa-check text-success"></i>';
-      btn.setAttribute("title", "Copied to clipboard!");
+        ? '<i class="fa-solid fa-check text-success me-1" aria-hidden="true"></i> Copied!'
+        : '<i class="fa-solid fa-check text-success" aria-hidden="true"></i>';
+      btn.setAttribute("title", okMsg);
+      btn.setAttribute("aria-label", okMsg);
     } else {
+      const errMsg = feedbackLabel || "Failed to copy";
       btn.classList.add("copy-error");
       btn.innerHTML = hasText
-        ? '<i class="fa-solid fa-triangle-exclamation text-danger me-1"></i> Failed'
-        : '<i class="fa-solid fa-triangle-exclamation text-danger"></i>';
-      btn.setAttribute("title", "Failed to copy");
+        ? '<i class="fa-solid fa-triangle-exclamation text-danger me-1" aria-hidden="true"></i> Failed'
+        : '<i class="fa-solid fa-triangle-exclamation text-danger" aria-hidden="true"></i>';
+      btn.setAttribute("title", errMsg);
+      btn.setAttribute("aria-label", errMsg);
     }
 
     setTimeout(() => {
@@ -5831,13 +5841,20 @@ function initCopySuggestions() {
       } else {
         btn.removeAttribute("title");
       }
+      if (originalAriaLabel) {
+        btn.setAttribute("aria-label", originalAriaLabel);
+      } else {
+        btn.removeAttribute("aria-label");
+      }
       delete btn.dataset.copyingInProgress;
     }, 2000);
   }
 
-  // Event delegation to catch clicks on any .btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, or .btn-copy-bullet-template
+  // Event delegation to catch clicks on suggestion cards, rewritten bullets, feedback blocks, and roadmap items (#1245)
   document.addEventListener("click", async (e) => {
-    const btn = e.target.closest(".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, .btn-copy-bullet-template");
+    const btn = e.target.closest(
+      ".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, .btn-copy-bullet-template, .btn-copy-feedback, .btn-copy-roadmap-item"
+    );
     if (!btn) return;
 
     e.preventDefault();
@@ -5846,40 +5863,47 @@ function initCopySuggestions() {
     // 1. Check data-copy-text or data-copy-value
     let textToCopy = btn.dataset.copyText || btn.dataset.copyValue;
 
-    // 2. Check data-copy-target (id of element containing text)
+    // 2. Check data-copy-target (id of element containing text, stripping badges and HTML)
     if (!textToCopy && btn.dataset.copyTarget) {
       const targetEl = document.getElementById(btn.dataset.copyTarget);
       if (targetEl) {
-        textToCopy = targetEl.value !== undefined ? targetEl.value : targetEl.innerText || targetEl.textContent;
+        textToCopy = extractPlainText(targetEl);
       }
     }
 
-    // 3. Fallback: Search parent or sibling container
+    // 3. Fallback: Extract plain text from semantic text element or parent container (excluding .badge and buttons)
     if (!textToCopy) {
-      const parentContainer = btn.closest("li, .list-group-item, .alert, .p-3, .chat-bubble");
+      const parentContainer = btn.closest("li, .list-group-item, .alert, .p-3, .chat-bubble, .accordion-body");
       if (parentContainer) {
-        const textEl = parentContainer.querySelector(".resume-bullet-text, .suggestion-text, span, p");
-        if (textEl) {
-          textToCopy = textEl.innerText || textEl.textContent;
-        }
+        const textEl = parentContainer.querySelector(".resume-bullet-text, .suggestion-text, .feedback-copy-text, p");
+        textToCopy = extractPlainText(textEl || parentContainer);
       }
+    } else {
+      textToCopy = extractPlainText(textToCopy);
     }
 
     if (!textToCopy || !textToCopy.trim()) {
-      showCopyToast("No recommendation text found to copy.", false);
-      triggerButtonFeedback(btn, false);
+      const noTextMsg = "No recommendation text found to copy.";
+      announceCopyStatus(noTextMsg);
+      showCopyToast(noTextMsg, false);
+      triggerButtonFeedback(btn, false, noTextMsg);
       return;
     }
 
-    const success = await copyTextToClipboard(textToCopy);
+    const result = await copyTextToClipboard(textToCopy);
 
-    if (success) {
-      triggerButtonFeedback(btn, true);
-      const customMsg = btn.dataset.copySuccessMsg || "Recommendation copied to clipboard!";
+    if (result && result.ok) {
+      const customMsg = btn.dataset.copySuccessMsg || "Copied to clipboard!";
+      triggerButtonFeedback(btn, true, customMsg);
+      announceCopyStatus(customMsg);
       showCopyToast(customMsg, true);
     } else {
-      triggerButtonFeedback(btn, false);
-      showCopyToast("Could not access clipboard. Please copy manually.", false);
+      const errorMsg = result && result.permissionDenied
+        ? "Clipboard permission denied. Select the text and press Ctrl+C (or Cmd+C) to copy manually."
+        : "Could not access clipboard. Please select and copy manually.";
+      triggerButtonFeedback(btn, false, errorMsg);
+      announceCopyStatus(errorMsg);
+      showCopyToast(errorMsg, false);
     }
   });
 }

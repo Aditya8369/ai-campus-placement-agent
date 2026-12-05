@@ -1,0 +1,131 @@
+{
+    "schema_version": "1.0",
+    "categories": {
+        "race_condition": "Race Conditions & Atomicity",
+        "deadlock": "Lock-Ordering & Pool Deadlocks",
+        "starvation": "Thread Starvation & Fairness",
+        "coordination": "Condition Variables & Producer-Consumer"
+    },
+    "scenarios": [
+        {
+            "id": "conc-01",
+            "category": "race_condition",
+            "difficulty": "Easy",
+            "title": "Check-Then-Act Race Condition in Drive Seat Reservation",
+            "bug_classification": "Race Condition (Non-Atomic Check-Then-Act)",
+            "python_buggy": "class DriveQuota:\n    def __init__(self, seats: int):\n        self.seats = seats\n\n    def book_seat(self) -> bool:\n        if self.seats > 0:          # Thread A & B both read seats == 1\n            # Context switch here!\n            self.seats -= 1         # Both decrement -> seats becomes -1\n            return True\n        return False",
+            "java_buggy": "public class DriveQuota {\n    private int seats;\n    public DriveQuota(int seats) { this.seats = seats; }\n\n    public boolean bookSeat() {\n        if (seats > 0) {            // Thread A & B both observe seats == 1\n            seats--;                // Overbooking: seats becomes -1\n            return true;\n        }\n        return false;\n    }\n}",
+            "question": "Two threads concurrently call `book_seat()` when `self.seats == 1`. What concurrency defect occurs, and how do you fix it?",
+            "options": [
+                "Lock-Ordering Deadlock — acquire two separate locks in alphabetical order",
+                "Check-Then-Act Race Condition — both threads pass `seats > 0` before either decrements; wrap the check and decrement inside a single mutex (`threading.Lock` / `synchronized`)",
+                "Thread Starvation — mark `seats` as `volatile` in Java or `global` in Python",
+                "Livelock — add `time.sleep(0.01)` before decrementing `seats`"
+            ],
+            "correct_index": 1,
+            "step_by_step_fix": [
+                "1. Identify the critical section: reading `seats > 0` and mutating `seats -= 1` form a compound check-then-act sequence that is not atomic.",
+                "2. Introduce a per-instance mutual exclusion lock (`self._lock = threading.Lock()` in Python or `synchronized` method/block in Java).",
+                "3. Acquire the lock before checking `seats > 0` and hold it until `seats -= 1` completes so only one thread executes the transition at a time."
+            ],
+            "python_fixed": "import threading\n\nclass DriveQuota:\n    def __init__(self, seats: int):\n        self.seats = seats\n        self._lock = threading.Lock()\n\n    def book_seat(self) -> bool:\n        with self._lock:\n            if self.seats > 0:\n                self.seats -= 1\n                return True\n            return False",
+            "java_fixed": "public class DriveQuota {\n    private int seats;\n    public DriveQuota(int seats) { this.seats = seats; }\n\n    public synchronized boolean bookSeat() {\n        if (seats > 0) {\n            seats--;\n            return true;\n        }\n        return false;\n    }\n}"
+        },
+        {
+            "id": "conc-02",
+            "category": "deadlock",
+            "difficulty": "Medium",
+            "title": "Classic AB–BA Lock-Ordering Deadlock in Wallet Transfer",
+            "bug_classification": "Circular-Wait Deadlock (Inconsistent Lock Acquisition Order)",
+            "python_buggy": "def transfer(src_acct, dst_acct, amount: int) -> None:\n    with src_acct.lock:         # Thread 1 locks Account A, Thread 2 locks Account B\n        with dst_acct.lock:     # Thread 1 waits for B, Thread 2 waits for A -> Deadlock!\n            if src_acct.balance >= amount:\n                src_acct.balance -= amount\n                dst_acct.balance += amount",
+            "java_buggy": "public void transfer(Account src, Account dst, int amount) {\n    synchronized (src.lock) {       // Thread 1 holds A, wants B\n        synchronized (dst.lock) {   // Thread 2 holds B, wants A\n            if (src.balance >= amount) {\n                src.balance -= amount;\n                dst.balance += amount;\n            }\n        }\n    }\n}",
+            "question": "Thread 1 calls `transfer(acct_A, acct_B, 50)` while Thread 2 simultaneously calls `transfer(acct_B, acct_A, 30)`. Both threads hang forever. Which Coffman condition is violated by imposing a canonical lock ordering?",
+            "options": [
+                "Mutual Exclusion — replace mutexes with a thread-unsafe dictionary",
+                "Circular Wait — always acquire `first, second = sorted([src, dst], key=lambda a: a.id)` so every thread locks accounts in strict ascending ID order",
+                "No Preemption — spawn a third watchdog thread to call `os._exit(1)`",
+                "Thread Starvation — switch `with src_acct.lock` to a non-fair `RLock`"
+            ],
+            "correct_index": 1,
+            "step_by_step_fix": [
+                "1. Diagnose the cycle: Thread 1 holds `A` waiting for `B`, while Thread 2 holds `B` waiting for `A` (Circular Wait).",
+                "2. Handle self-transfer edge case (`src.id == dst.id`) early to avoid re-acquiring a non-reentrant lock.",
+                "3. Establish a global total ordering over all accounts by unique `account.id` (`first, second = (src, dst) if src.id < dst.id else (dst, src)`), guaranteeing a deadlock-free lock hierarchy."
+            ],
+            "python_fixed": "def transfer(src_acct, dst_acct, amount: int) -> None:\n    if src_acct.id == dst_acct.id:\n        return\n    first, second = (\n        (src_acct, dst_acct) if src_acct.id < dst_acct.id else (dst_acct, src_acct)\n    )\n    with first.lock:\n        with second.lock:\n            if src_acct.balance >= amount:\n                src_acct.balance -= amount\n                dst_acct.balance += amount",
+            "java_fixed": "public void transfer(Account src, Account dst, int amount) {\n    if (src.id == dst.id) return;\n    Account first = src.id < dst.id ? src : dst;\n    Account second = src.id < dst.id ? dst : src;\n    synchronized (first.lock) {\n        synchronized (second.lock) {\n            if (src.balance >= amount) {\n                src.balance -= amount;\n                dst.balance += amount;\n            }\n        }\n    }\n}"
+        },
+        {
+            "id": "conc-03",
+            "category": "starvation",
+            "difficulty": "Medium",
+            "title": "Writer Thread Starvation Under Continuous Read Traffic",
+            "bug_classification": "Thread Starvation (Unfair Reader-Preference Lock)",
+            "python_buggy": "# Reader-preference pattern:\n# Whenever active_readers > 0, incoming readers bypass waiting writers.\n# Under steady read load, writer threads wait indefinitely to update config.\nclass UnfairConfigStore:\n    def __init__(self, initial: str):\n        self.value = initial\n        self.readers = 0",
+            "java_buggy": "import java.util.concurrent.locks.ReentrantReadWriteLock;\n\npublic class ConfigCache {\n    // Default non-fair ReadWriteLock lets continuous readers starve writers\n    private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock(false);\n    private String config = \"v1\";\n\n    public String read() {\n        rwLock.readLock().lock();\n        try { return config; } finally { rwLock.readLock().unlock(); }\n    }\n    public void update(String next) {\n        rwLock.writeLock().lock();\n        try { config = next; } finally { rwLock.writeLock().unlock(); }\n    }\n}",
+            "question": "Under heavy continuous read traffic (`10,000 reads/sec`), configuration `update()` calls stall for tens of seconds. What is occurring and how is it resolved?",
+            "options": [
+                "Writer Thread Starvation — new readers keep entering while a writer is queued; use a fair ReadWriteLock (`new ReentrantReadWriteLock(true)`) or writer-preference turnstile queue so new readers wait behind pending writers",
+                "AB–BA Deadlock — `read()` and `update()` acquire locks in opposite orders",
+                "Race Condition — two readers corrupt `String config` while reading simultaneously",
+                "Spurious Wakeup — wrap `read()` in a `while (true)` loop"
+            ],
+            "correct_index": 0,
+            "step_by_step_fix": [
+                "1. Identify starvation: non-fair reader-preference locks allow newly arriving readers to barge ahead of a blocked writer as long as at least one reader already holds the read lock.",
+                "2. Enable fairness (`new ReentrantReadWriteLock(true)` in Java) or add a writer-gate / turnstile lock in Python so pending writers block new readers from barging in.",
+                "3. Alternatively, for small immutable configuration objects, publish an atomic reference swap (`AtomicReference` / immutable tuple reassignment) so readers never block writers."
+            ],
+            "python_fixed": "import threading\n\nclass FairConfigStore:\n    def __init__(self, initial: str):\n        self._value = initial\n        self._turnstile = threading.Lock()\n        self._readers_lock = threading.Lock()\n        self._resource_lock = threading.Lock()\n        self._readers = 0\n\n    def read(self) -> str:\n        with self._turnstile:\n            with self._readers_lock:\n                self._readers += 1\n                if self._readers == 1:\n                    self._resource_lock.acquire()\n        try:\n            return self._value\n        finally:\n            with self._readers_lock:\n                self._readers -= 1\n                if self._readers == 0:\n                    self._resource_lock.release()\n\n    def update(self, new_val: str) -> None:\n        with self._turnstile:\n            with self._resource_lock:\n                self._value = new_val",
+            "java_fixed": "import java.util.concurrent.locks.ReentrantReadWriteLock;\n\npublic class ConfigCache {\n    // Fair mode (true) prevents incoming readers from starving queued writers\n    private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock(true);\n    private String config = \"v1\";\n\n    public String read() {\n        rwLock.readLock().lock();\n        try { return config; } finally { rwLock.readLock().unlock(); }\n    }\n    public void update(String next) {\n        rwLock.writeLock().lock();\n        try { config = next; } finally { rwLock.writeLock().unlock(); }\n    }\n}"
+        },
+        {
+            "id": "conc-04",
+            "category": "coordination",
+            "difficulty": "Medium",
+            "title": "Single-`if` Check on Condition Variable Causing Spurious Wakeup Crash",
+            "bug_classification": "Spurious / Stolen Wakeup Bug (`if` instead of `while`)",
+            "python_buggy": "class BoundedBuffer:\n    def __init__(self):\n        self.items = []\n        self.cond = threading.Condition()\n\n    def take(self):\n        with self.cond:\n            if not self.items:          # BUG: uses `if` instead of `while`\n                self.cond.wait()\n            return self.items.pop(0)    # IndexError if woken spuriously or stolen!",
+            "java_buggy": "public synchronized Object take() throws InterruptedException {\n    if (queue.isEmpty()) {          // BUG: `if` does not re-verify predicate on wakeup\n        wait();\n    }\n    return queue.remove();          // NoSuchElementException on stolen/spurious wakeup\n}",
+            "question": "When multiple consumer threads wait on `BoundedBuffer.take()`, one consumer occasionally crashes with `IndexError: pop from empty list`. Why?",
+            "options": [
+                "Using `if not self.items:` instead of `while not self.items:` fails to re-check the predicate after spurious wakeups or when another consumer steals the item before the woken thread re-acquires the lock",
+                "`threading.Condition()` does not release the underlying lock during `wait()`",
+                "`pop(0)` is atomic in Python so no lock is required at all",
+                "Producers should call `os.kill()` instead of `cond.notify()`"
+            ],
+            "correct_index": 0,
+            "step_by_step_fix": [
+                "1. Understand `wait()` semantics: `cond.wait()` atomically releases the mutex, suspends the thread, and re-acquires the mutex before returning.",
+                "2. Between `notify()` and the woken thread re-acquiring the mutex, another consumer thread can enter and pop the item (stolen wakeup), or the OS can trigger a spurious wakeup.",
+                "3. Always guard `wait()` inside a `while` loop (`while not self.items: self.cond.wait()`) so the invariant is re-verified upon waking."
+            ],
+            "python_fixed": "import threading\nfrom collections import deque\n\nclass BoundedBuffer:\n    def __init__(self):\n        self.items = deque()\n        self.cond = threading.Condition()\n\n    def put(self, item) -> None:\n        with self.cond:\n            self.items.append(item)\n            self.cond.notify()\n\n    def take(self):\n        with self.cond:\n            while not self.items:\n                self.cond.wait()\n            return self.items.popleft()",
+            "java_fixed": "public synchronized Object take() throws InterruptedException {\n    while (queue.isEmpty()) {\n        wait();\n    }\n    return queue.remove();\n}"
+        },
+        {
+            "id": "conc-05",
+            "category": "deadlock",
+            "difficulty": "Hard",
+            "title": "Thread-Pool Starvation Deadlock from Nested Blocking `.result()`",
+            "bug_classification": "Thread-Pool Exhaustion Deadlock",
+            "python_buggy": "from concurrent.futures import ThreadPoolExecutor\n\npool = ThreadPoolExecutor(max_workers=2)\n\ndef parent_task():\n    child_future = pool.submit(lambda: 42)\n    return child_future.result()   # Blocks worker thread until child runs!\n\n# Submitting 2 parent_tasks saturates all 2 workers -> permanent deadlock!\nfutures = [pool.submit(parent_task), pool.submit(parent_task)]",
+            "java_buggy": "ExecutorService pool = Executors.newFixedThreadPool(2);\nCallable<Integer> parent = () -> {\n    Future<Integer> child = pool.submit(() -> 42);\n    return child.get(); // Deadlocks when both pool threads run parent tasks!\n};",
+            "question": "Submitting two `parent_task` jobs into a `max_workers=2` thread pool causes the application to hang permanently. Why?",
+            "options": [
+                "Both worker threads are occupied running `parent_task` and blocked on `child_future.result()`, leaving zero free threads in the pool to execute the queued `child` tasks",
+                "`ThreadPoolExecutor` only supports `max_workers=1`",
+                "`lambda: 42` causes a `SyntaxError` inside `pool.submit`",
+                "A race condition overwrites `child_future`"
+            ],
+            "correct_index": 0,
+            "step_by_step_fix": [
+                "1. Diagnose pool starvation deadlock: all `N` threads in a fixed-size pool block waiting on child tasks queued into that exact same pool.",
+                "2. Never block a pool worker synchronously on a sub-task submitted to the same bounded executor.",
+                "3. Use separate executors for parent vs. child stages, execute the child work inline on the current worker, or compose non-blocking callbacks (`CompletableFuture.thenApplyAsync` / `asyncio.gather`)."
+            ],
+            "python_fixed": "from concurrent.futures import ThreadPoolExecutor\n\nparent_pool = ThreadPoolExecutor(max_workers=2)\nchild_pool = ThreadPoolExecutor(max_workers=4)\n\ndef parent_task() -> int:\n    child_future = child_pool.submit(lambda: 42)\n    return child_future.result()",
+            "java_fixed": "ExecutorService parentPool = Executors.newFixedThreadPool(2);\nExecutorService childPool = Executors.newFixedThreadPool(4);\nCallable<Integer> parent = () -> childPool.submit(() -> 42).get();"
+        }
+    ]
+}

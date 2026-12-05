@@ -1,0 +1,380 @@
+{
+    "schema_version": "1.0",
+    "data_structures": {
+        "arrays": {
+            "id": "arrays",
+            "label": "Arrays & Subarrays",
+            "checklist_items": [
+                {
+                    "id": "arr_empty_single",
+                    "rule": "Empty (`[]`) and Single-Element (`[x]`) Inputs",
+                    "pitfall": "Indexing `arr[1]` or initializing `max_so_far = 0` instead of `arr[0]` fails on single-element or all-negative arrays."
+                },
+                {
+                    "id": "arr_all_negatives",
+                    "rule": "All-Negative & All-Zero Values",
+                    "pitfall": "Kadane's algorithm or sliding windows assuming positive sums fail when every element is `< 0`."
+                },
+                {
+                    "id": "arr_duplicates_sorted",
+                    "rule": "All-Identical Elements, Strictly Sorted & Reverse-Sorted Inputs",
+                    "pitfall": "Two-pointer / quicksort partitioning degrades to `O(N^2)` or skips duplicate pairs when elements are equal."
+                },
+                {
+                    "id": "arr_int_overflow",
+                    "rule": "32-Bit Integer Overflow on Prefix Sums (`N = 10^5, A[i] = 10^9`)",
+                    "pitfall": "Sum reaches `10^14`, overflowing signed 32-bit `int` (`2.14 * 10^9`) in C++/Java."
+                }
+            ],
+            "test_vectors": [
+                {
+                    "id": "tv_arr_1",
+                    "label": "Empty Array",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "n = 0\narr = []",
+                    "why_it_breaks": "Catches unguarded `arr[0]` access or division by `len(arr)`."
+                },
+                {
+                    "id": "tv_arr_2",
+                    "label": "Single Element",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "n = 1\narr = [-42]",
+                    "why_it_breaks": "Tests loop bounds when `left == right` and negative singletons."
+                },
+                {
+                    "id": "tv_arr_3",
+                    "label": "All Negative Numbers",
+                    "tags": [
+                        "negatives"
+                    ],
+                    "input_vector": "n = 5\narr = [-8, -3, -6, -2, -5]",
+                    "why_it_breaks": "Breaks max-subarray or two-pointer logic initialized to `0`."
+                },
+                {
+                    "id": "tv_arr_4",
+                    "label": "All Duplicate Elements",
+                    "tags": [
+                        "duplicates"
+                    ],
+                    "input_vector": "n = 6\narr = [7, 7, 7, 7, 7, 7]",
+                    "why_it_breaks": "Exposes infinite loops when `<` vs `<=` duplicate skipping is mishandled."
+                },
+                {
+                    "id": "tv_arr_5",
+                    "label": "Overflow & Reverse-Sorted Boundary",
+                    "tags": [
+                        "scale",
+                        "negatives"
+                    ],
+                    "input_vector": "n = 5\narr = [1000000000, 1000000000, 1000000000, -1000000000, 1000000000]",
+                    "why_it_breaks": "Triggers 32-bit signed integer overflow (`sum = 3 * 10^9`)."
+                }
+            ]
+        },
+        "strings": {
+            "id": "strings",
+            "label": "Strings & Substrings",
+            "checklist_items": [
+                {
+                    "id": "str_empty_single",
+                    "rule": "Empty String (`\"\"`) & Single Character (`\"a\"`)",
+                    "pitfall": "Palindrome expansion or sliding window initialization crashes on `len(s) == 0`."
+                },
+                {
+                    "id": "str_repeated_chars",
+                    "rule": "All-Identical Characters (`\"aaaaaa\"`) & All-Unique Characters (`\"abcdef\"`)",
+                    "pitfall": "Frequency map shrink loops or KMP/Z-algorithm prefix tables fail on periodic strings."
+                },
+                {
+                    "id": "str_case_whitespace",
+                    "rule": "Mixed Case, Digits, Punctuation & Leading/Trailing Spaces",
+                    "pitfall": "Assuming lowercase `'a'..'z'` (`ord(c) - ord('a')`) causes out-of-bounds array indexing on uppercase or symbols."
+                }
+            ],
+            "test_vectors": [
+                {
+                    "id": "tv_str_1",
+                    "label": "Empty & Single-Char Strings",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "s = \"\"\nt = \"z\"",
+                    "why_it_breaks": "Verifies zero-length guard before indexing `s[0]` or `s[-1]`."
+                },
+                {
+                    "id": "tv_str_2",
+                    "label": "All Identical Characters",
+                    "tags": [
+                        "duplicates"
+                    ],
+                    "input_vector": "s = \"aaaaaaaaaa\"",
+                    "why_it_breaks": "Tests worst-case quadratic backtracking and periodic prefix-function edge cases."
+                },
+                {
+                    "id": "tv_str_3",
+                    "label": "Mixed Case, Digits & Symbols",
+                    "tags": [
+                        "duplicates"
+                    ],
+                    "input_vector": "s = \"A1b!b1a \"\np = \"1b!\"",
+                    "why_it_breaks": "Breaks fixed 26-slot ASCII frequency arrays assuming lowercase letters only."
+                }
+            ]
+        },
+        "linked_lists": {
+            "id": "linked_lists",
+            "label": "Linked Lists",
+            "checklist_items": [
+                {
+                    "id": "ll_null_single_two",
+                    "rule": "Null Head (`None`), 1-Node, and 2-Node Lists",
+                    "pitfall": "Fast/slow pointer (`fast.next.next`) or head deletion without a dummy sentinel throws `NullPointerException` / `AttributeError`."
+                },
+                {
+                    "id": "ll_cycle_self_loop",
+                    "rule": "Cycle at Head (`tail -> head`) & Self-Loop (`node.next == node`)",
+                    "pitfall": "Floyd's cycle detection assumes cycle starts after head or fails on a 1-node self-loop."
+                },
+                {
+                    "id": "ll_all_matching_delete",
+                    "rule": "Removing All Nodes When Every Node Matches Target",
+                    "pitfall": "Returning original `head` instead of `dummy.next` leaves stale deleted nodes attached."
+                }
+            ],
+            "test_vectors": [
+                {
+                    "id": "tv_ll_1",
+                    "label": "Empty List & Single Node",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "head = []\nhead_single = [10]",
+                    "why_it_breaks": "Catches unguarded `head.next` dereference on empty or 1-node lists."
+                },
+                {
+                    "id": "tv_ll_2",
+                    "label": "Two-Node List (Even Length Split / Reverse)",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "head = [1 -> 2]\nk = 2",
+                    "why_it_breaks": "Tests off-by-one midpoint split and `k == length` rotation/removal."
+                },
+                {
+                    "id": "tv_ll_3",
+                    "label": "All Nodes Equal Target Value",
+                    "tags": [
+                        "duplicates"
+                    ],
+                    "input_vector": "head = [5 -> 5 -> 5 -> 5]\nremove_val = 5",
+                    "why_it_breaks": "Verifies dummy sentinel updates `head` properly to `None` (`[]`)."
+                }
+            ]
+        },
+        "trees": {
+            "id": "trees",
+            "label": "Binary Trees & BSTs",
+            "checklist_items": [
+                {
+                    "id": "tree_empty_single",
+                    "rule": "Empty Root (`null`) & Single Root Node",
+                    "pitfall": "Returning `0` vs `-inf` on null subtrees corrupts max-path-sum or min-depth calculations."
+                },
+                {
+                    "id": "tree_skewed_chain",
+                    "rule": "Degenerate Left-Skewed / Right-Skewed Chain (`N = 10^5`)",
+                    "pitfall": "Recursive DFS hits Python/JVM recursion stack overflow (`RecursionError`) on skewed trees."
+                },
+                {
+                    "id": "tree_negative_bst_bounds",
+                    "rule": "Negative Node Values & `INT_MIN` / `INT_MAX` BST Validation",
+                    "pitfall": "Initializing BST range bounds with `-10^9` instead of `-inf` / `+inf` fails when node values equal `±2^31`."
+                }
+            ],
+            "test_vectors": [
+                {
+                    "id": "tv_tree_1",
+                    "label": "Empty Tree & Single Root",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "root = []\nroot_single = [-5]",
+                    "why_it_breaks": "Tests leaf vs. half-node base cases (e.g., `minDepth` of `[1, 2]` is `2`, not `1`)."
+                },
+                {
+                    "id": "tv_tree_2",
+                    "label": "Skewed Degenerate Tree (Linked-List Shape)",
+                    "tags": [
+                        "scale"
+                    ],
+                    "input_vector": "root = [1, null, 2, null, 3, null, 4, null, 5]",
+                    "why_it_breaks": "Exposes `O(N)` recursion depth and unbalanced height edge cases."
+                },
+                {
+                    "id": "tv_tree_3",
+                    "label": "All-Negative Path Sum & 32-Bit Boundary BST",
+                    "tags": [
+                        "negatives"
+                    ],
+                    "input_vector": "root = [-10, -20, -30]\nbst_boundary = [2147483647]",
+                    "why_it_breaks": "Breaks max-path-sum initialized to `0` and hardcoded `1e9` BST sentinel bounds."
+                }
+            ]
+        },
+        "graphs": {
+            "id": "graphs",
+            "label": "Graphs & Shortest Paths",
+            "checklist_items": [
+                {
+                    "id": "gr_disconnected_isolated",
+                    "rule": "Disconnected Components & Isolated Vertices (`E = 0`)",
+                    "pitfall": "Running BFS/DFS only from node `0` misses unvisited components or crashes on empty adjacency lists."
+                },
+                {
+                    "id": "gr_self_loops_parallel",
+                    "rule": "Self-Loops (`u == v`), Parallel Multi-Edges & Cycles",
+                    "pitfall": "Topological sort or undirected cycle detection miscounts in-degrees or parent edges on parallel edges."
+                },
+                {
+                    "id": "gr_zero_negative_weights",
+                    "rule": "Zero-Weight Edges, Negative Weights & Unreachable Target (`INF`)",
+                    "pitfall": "Dijkstra fails on negative edges; returning `INF` instead of `-1` for unreachable nodes fails output checks."
+                }
+            ],
+            "test_vectors": [
+                {
+                    "id": "tv_gr_1",
+                    "label": "Zero Edges (All Isolated Nodes)",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "n = 4, m = 0\nedges = []\nsrc = 0, dst = 3",
+                    "why_it_breaks": "Tests unreachable target handling (`-1`) and multi-component outer loops."
+                },
+                {
+                    "id": "tv_gr_2",
+                    "label": "Self-Loop & Parallel Edges",
+                    "tags": [
+                        "duplicates"
+                    ],
+                    "input_vector": "n = 3, m = 4\nedges = [[0, 0, 5], [0, 1, 10], [0, 1, 2], [1, 2, 3]]",
+                    "why_it_breaks": "Ensures shortest path picks weight `2` over `10` and handles `0 -> 0` cycles."
+                },
+                {
+                    "id": "tv_gr_3",
+                    "label": "Disconnected Directed Cycle (Kahn's Topo Sort)",
+                    "tags": [
+                        "scale"
+                    ],
+                    "input_vector": "n = 4\nprerequisites = [[1, 0], [2, 3], [3, 2]]",
+                    "why_it_breaks": "Node `0` has indegree 0, but cycle `2 <-> 3` makes full topological ordering impossible (`[]`)."
+                }
+            ]
+        },
+        "dp": {
+            "id": "dp",
+            "label": "Dynamic Programming (DP)",
+            "checklist_items": [
+                {
+                    "id": "dp_base_zero_capacity",
+                    "rule": "Zero Target / Zero Capacity (`W = 0` or `amount = 0`) & Unreachable State",
+                    "pitfall": "Returning `INF` instead of `-1` when target sum cannot be formed, or `1` vs `0` on `amount = 0`."
+                },
+                {
+                    "id": "dp_1d_iteration_order",
+                    "rule": "0/1 Knapsack (Reverse Loop) vs. Unbounded Knapsack (Forward Loop)",
+                    "pitfall": "Iterating `w` forward in 0/1 Knapsack reuses the same item multiple times illegally."
+                },
+                {
+                    "id": "dp_modulo_negative",
+                    "rule": "Modulo Arithmetic (`10^9 + 7`) with Subtraction",
+                    "pitfall": "In C++/Java, `(a - b) % MOD` yields a negative remainder unless written `((a - b) % MOD + MOD) % MOD`."
+                }
+            ],
+            "test_vectors": [
+                {
+                    "id": "tv_dp_1",
+                    "label": "Zero Target & Impossible Target",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "coins = [2, 5]\namount_zero = 0\namount_impossible = 3",
+                    "why_it_breaks": "Verifies `0` coins for `amount = 0` and `-1` when no combination exists."
+                },
+                {
+                    "id": "tv_dp_2",
+                    "label": "Single Item Equal to / Exceeding Capacity",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "weights = [10], values = [50]\ncapacity = 5",
+                    "why_it_breaks": "Checks 1D DP array bounds when item weight exceeds knapsack capacity."
+                },
+                {
+                    "id": "tv_dp_3",
+                    "label": "Large Way-Count Modulo 10^9 + 7",
+                    "tags": [
+                        "scale",
+                        "duplicates"
+                    ],
+                    "input_vector": "n = 1000\ncoins = [1, 1, 1, 1, 1]",
+                    "why_it_breaks": "Tests integer overflow before applying `% 1000000007`."
+                }
+            ]
+        },
+        "binary_search": {
+            "id": "binary_search",
+            "label": "Binary Search & Search on Answer",
+            "checklist_items": [
+                {
+                    "id": "bs_infinite_loop_mid",
+                    "rule": "Infinite Loop when `lo + 1 == hi` (`mid = lo + (hi - lo) // 2`)",
+                    "pitfall": "Setting `lo = mid` with floor `mid` loops forever on 2-element intervals; use `hi = mid` or upper-mid."
+                },
+                {
+                    "id": "bs_all_true_all_false",
+                    "rule": "Target Smaller Than `arr[0]`, Larger Than `arr[N-1]`, or All-False Predicate",
+                    "pitfall": "Returning `lo` blindly without checking whether `predicate(lo)` is actually true."
+                },
+                {
+                    "id": "bs_rotated_duplicates",
+                    "rule": "Rotated Sorted Array with Duplicates (`[2, 2, 2, 0, 2, 2]`)",
+                    "pitfall": "When `arr[lo] == arr[mid] == arr[hi]`, binary search cannot tell which half is sorted without shrinking `lo += 1, hi -= 1`."
+                }
+            ],
+            "test_vectors": [
+                {
+                    "id": "tv_bs_1",
+                    "label": "Target Below Min & Above Max",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "arr = [10, 20, 30, 40]\ntarget_low = 5\ntarget_high = 99",
+                    "why_it_breaks": "Tests insertion index `0` vs `N` and `-1` not-found handling."
+                },
+                {
+                    "id": "tv_bs_2",
+                    "label": "Two-Element Search Interval (`lo + 1 == hi`)",
+                    "tags": [
+                        "empty"
+                    ],
+                    "input_vector": "arr = [3, 1]\ntarget = 1",
+                    "why_it_breaks": "Directly triggers infinite `lo = mid` loops on 2-element rotated arrays."
+                },
+                {
+                    "id": "tv_bs_3",
+                    "label": "Rotated Sorted Array with Heavy Duplicates",
+                    "tags": [
+                        "duplicates"
+                    ],
+                    "input_vector": "arr = [2, 2, 2, 0, 2, 2]\ntarget = 0",
+                    "why_it_breaks": "Breaks standard `arr[lo] <= arr[mid]` pivot checks."
+                }
+            ]
+        }
+    }
+}

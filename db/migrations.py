@@ -998,6 +998,33 @@ def _migration_021_grade_scale_profile_fields(cursor: sqlite3.Cursor) -> None:
         cursor.execute("ALTER TABLE student_profiles ADD COLUMN cgpa_multiplier REAL DEFAULT 9.5")
 
 
+def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
+    """Create private mock_assessment_attempts table for company-pattern OAs (#1217)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS mock_assessment_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            pattern_id TEXT NOT NULL,
+            company_name TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_progress',
+            allow_pause INTEGER NOT NULL DEFAULT 0,
+            allow_back_navigation INTEGER NOT NULL DEFAULT 0,
+            total_questions INTEGER NOT NULL DEFAULT 0,
+            total_correct INTEGER NOT NULL DEFAULT 0,
+            overall_score_pct REAL NOT NULL DEFAULT 0.0,
+            total_time_used_seconds INTEGER NOT NULL DEFAULT 0,
+            section_summary_json TEXT NOT NULL DEFAULT '[]',
+            results_json TEXT NOT NULL DEFAULT '{}',
+            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            submitted_at TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_mock_assess_student "
+        "ON mock_assessment_attempts(student_id, submitted_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1020,6 +1047,7 @@ MIGRATIONS: List[Migration] = [
     Migration("019_announcements", "Create announcements, dismissal tracking, and admin audit log tables", _migration_019_announcements),
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
+    Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
 ]
 
 

@@ -6,7 +6,7 @@
  * section feedback, and interactive walkthrough tours.
  */
 
-import { escapeHtml, showToast, getCsrfToken, copyToClipboard } from "./utils.js";
+import { escapeHtml, showToast, getCsrfToken, copyToClipboard, extractPlainText, writeToClipboard, announceCopyStatus, copyWithFeedback } from "./utils.js";
 import { OKABE_ITO, createAccessiblePattern, getChartThemeTokens } from "./chart_palette.js";
 import { isReducedMotion } from "./motion.js";
 import { readWalkthroughPreference, saveWalkthroughPreference } from "./walkthrough_preferences.js";
@@ -479,17 +479,20 @@ export function initRoadmapExport() {
         md += `#### Revision Tasks:\n${rev}\n\n`;
       }
 
-      try {
-        await navigator.clipboard.writeText(md);
-        const originalHtml = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i> Copied!';
-        btn.classList.add("btn-success-subtle");
-        setTimeout(() => {
-          btn.innerHTML = originalHtml;
-          btn.classList.remove("btn-success-subtle");
-        }, 2000);
-      } catch (err) {
-        console.warn("Clipboard copy failed, fallback prompted:", err);
+      const copyRes = await copyWithFeedback(btn, md, {
+        successMessage: "Week tasks copied to clipboard!",
+        durationMs: 2000,
+        onSuccess: (msg) => {
+          btn.classList.add("btn-success-subtle");
+          setTimeout(() => btn.classList.remove("btn-success-subtle"), 2000);
+          if (typeof showToast === "function") showToast(msg, "success");
+        },
+        onError: (msg) => {
+          if (typeof showToast === "function") showToast(msg, "error");
+        }
+      });
+      if (!copyRes.ok) {
+        console.warn("Clipboard copy failed:", copyRes.message);
       }
     });
   });
@@ -1553,80 +1556,35 @@ export function initCopySuggestions() {
   }
 
   async function copyTextToClipboard(text) {
-    if (!text || typeof text !== "string") return false;
-    const cleanText = text.trim();
-    if (!cleanText) return false;
-
-    // 1. Try modern navigator.clipboard API if available and permitted
-    if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === "function") {
-      try {
-        await navigator.clipboard.writeText(cleanText);
-        return true;
-      } catch (err) {
-        console.warn("navigator.clipboard.writeText failed, trying execCommand fallback:", err);
-      }
-    }
-
-    // 2. Fallback using document.execCommand('copy') for older browsers, iOS Safari, HTTP, and iframes
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = cleanText;
-      // Prevent mobile keyboard popping up and viewport scrolling
-      textarea.style.position = "fixed";
-      textarea.style.top = "0";
-      textarea.style.left = "-9999px";
-      textarea.style.width = "2em";
-      textarea.style.height = "2em";
-      textarea.style.padding = "0";
-      textarea.style.border = "none";
-      textarea.style.outline = "none";
-      textarea.style.boxShadow = "none";
-      textarea.style.background = "transparent";
-      textarea.style.fontSize = "16px";
-      textarea.setAttribute("readonly", "");
-      textarea.setAttribute("aria-hidden", "true");
-
-      document.body.appendChild(textarea);
-
-      // Handle iOS Safari selection range
-      textarea.focus();
-      textarea.select();
-      textarea.setSelectionRange(0, textarea.value.length);
-
-      const successful = document.execCommand("copy");
-      document.body.removeChild(textarea);
-
-      if (!successful) {
-        throw new Error("execCommand('copy') returned false");
-      }
-      return true;
-    } catch (fallbackErr) {
-      console.error("Clipboard copy failed across all methods:", fallbackErr);
-      return false;
-    }
+    return writeToClipboard(text);
   }
 
-  function triggerButtonFeedback(btn, isSuccess) {
+  function triggerButtonFeedback(btn, isSuccess, feedbackLabel = null) {
     if (!btn) return;
     if (btn.dataset.copyingInProgress === "true") return;
     btn.dataset.copyingInProgress = "true";
 
     const originalHtml = btn.innerHTML;
     const originalTitle = btn.getAttribute("title") || "";
+    const originalAriaLabel = btn.getAttribute("aria-label") || "";
     const hasText = btn.textContent.trim().length > 0;
 
     if (isSuccess) {
+      const okMsg = feedbackLabel || "Copied to clipboard!";
       btn.classList.add("copied");
       btn.innerHTML = hasText
-        ? '<i class="fa-solid fa-check text-success me-1"></i> Copied!'
-        : '<i class="fa-solid fa-check text-success"></i>';
-      btn.setAttribute("title", "Copied to clipboard!");
+        ? '<i class="fa-solid fa-check text-success me-1" aria-hidden="true"></i> Copied!'
+        : '<i class="fa-solid fa-check text-success" aria-hidden="true"></i>';
+      btn.setAttribute("title", okMsg);
+      btn.setAttribute("aria-label", okMsg);
     } else {
+      const errMsg = feedbackLabel || "Failed to copy";
       btn.classList.add("copy-error");
       btn.innerHTML = hasText
-        ? '<i class="fa-solid fa-triangle-exclamation text-danger me-1"></i> Failed'
-        : '<i class="fa-solid fa-triangle-exclamation text-danger"></i>';
-      btn.setAttribute("title", "Failed to copy");
+        ? '<i class="fa-solid fa-triangle-exclamation text-danger me-1" aria-hidden="true"></i> Failed'
+        : '<i class="fa-solid fa-triangle-exclamation text-danger" aria-hidden="true"></i>';
+      btn.setAttribute("title", errMsg);
+      btn.setAttribute("aria-label", errMsg);
     }
 
     setTimeout(() => {
@@ -1637,55 +1595,69 @@ export function initCopySuggestions() {
       } else {
         btn.removeAttribute("title");
       }
+      if (originalAriaLabel) {
+        btn.setAttribute("aria-label", originalAriaLabel);
+      } else {
+        btn.removeAttribute("aria-label");
+      }
       delete btn.dataset.copyingInProgress;
     }, 2000);
   }
 
-  // Event delegation to catch clicks on any .btn-copy-suggestion, .btn-copy-text, or .btn-copy-bullet-rewrite
+  // Event delegation to catch clicks on suggestion cards, rewritten bullets, feedback blocks, and roadmap items (#1245)
   document.addEventListener("click", async (e) => {
-    const btn = e.target.closest(".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite");
+    const btn = e.target.closest(
+      ".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, .btn-copy-bullet-template, .btn-copy-feedback, .btn-copy-roadmap-item"
+    );
     if (!btn) return;
 
     e.preventDefault();
     e.stopPropagation();
 
-    // 1. Check data-copy-text or data-copy-value
+    // 1. Check explicit data-copy-text or data-copy-value
     let textToCopy = btn.dataset.copyText || btn.dataset.copyValue;
 
-    // 2. Check data-copy-target (id of element containing text)
+    // 2. Check data-copy-target (id of element containing text, stripping badges and HTML)
     if (!textToCopy && btn.dataset.copyTarget) {
       const targetEl = document.getElementById(btn.dataset.copyTarget);
       if (targetEl) {
-        textToCopy = targetEl.value !== undefined ? targetEl.value : targetEl.innerText || targetEl.textContent;
+        textToCopy = extractPlainText(targetEl);
       }
     }
 
-    // 3. Fallback: Search parent or sibling container
+    // 3. Fallback: Extract plain text from semantic text element or parent container (excluding .badge and buttons)
     if (!textToCopy) {
-      const parentContainer = btn.closest("li, .list-group-item, .alert, .p-3, .chat-bubble");
+      const parentContainer = btn.closest("li, .list-group-item, .alert, .p-3, .chat-bubble, .accordion-body");
       if (parentContainer) {
-        const textEl = parentContainer.querySelector(".resume-bullet-text, .suggestion-text, span, p");
-        if (textEl) {
-          textToCopy = textEl.innerText || textEl.textContent;
-        }
+        const textEl = parentContainer.querySelector(".resume-bullet-text, .suggestion-text, .feedback-copy-text, p");
+        textToCopy = extractPlainText(textEl || parentContainer);
       }
+    } else {
+      textToCopy = extractPlainText(textToCopy);
     }
 
     if (!textToCopy || !textToCopy.trim()) {
-      showCopyToast("No recommendation text found to copy.", false);
-      triggerButtonFeedback(btn, false);
+      const noTextMsg = "No recommendation text found to copy.";
+      announceCopyStatus(noTextMsg);
+      showCopyToast(noTextMsg, false);
+      triggerButtonFeedback(btn, false, noTextMsg);
       return;
     }
 
-    const success = await copyTextToClipboard(textToCopy);
+    const result = await copyTextToClipboard(textToCopy);
 
-    if (success) {
-      triggerButtonFeedback(btn, true);
-      const customMsg = btn.dataset.copySuccessMsg || "Recommendation copied to clipboard!";
+    if (result && result.ok) {
+      const customMsg = btn.dataset.copySuccessMsg || "Copied to clipboard!";
+      triggerButtonFeedback(btn, true, customMsg);
+      announceCopyStatus(customMsg);
       showCopyToast(customMsg, true);
     } else {
-      triggerButtonFeedback(btn, false);
-      showCopyToast("Could not access clipboard. Please copy manually.", false);
+      const errorMsg = result && result.permissionDenied
+        ? "Clipboard permission denied. Select the text and press Ctrl+C (or Cmd+C) to copy manually."
+        : "Could not access clipboard. Please select and copy manually.";
+      triggerButtonFeedback(btn, false, errorMsg);
+      announceCopyStatus(errorMsg);
+      showCopyToast(errorMsg, false);
     }
   });
 }
