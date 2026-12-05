@@ -3544,22 +3544,46 @@ def api_generate_interview_plan():
     return jsonify(result), 200
 
 
-@interview_bp.route("/interview-journal", methods=["GET"])
-def interview_journal_view():
-    """Renders the local-first Post-Interview Question Journal page."""
-    return render_template("interview_journal.html")
+@interview_bp.route("/online-interview-checklist", methods=["GET"])
+def online_interview_checklist_view():
+    """Renders the data-driven online interview setup & etiquette checklist."""
+    from utils.online_interview_checklist_service import load_online_interview_content
+
+    content = load_online_interview_content()
+    ticked_ids = flask_session.get("online_interview_ticks", [])
+    return render_template(
+        "online_interview_checklist.html",
+        content=content,
+        ticked_ids=ticked_ids,
+    )
 
 
-@interview_bp.route("/api/interview-journal/patterns", methods=["POST"])
-def api_interview_journal_patterns():
-    """Computes topic and struggled-round patterns from provided journal entries."""
-    from utils.interview_question_journal import compute_journal_patterns
-
+@interview_bp.route("/api/online-interview-checklist/ticks", methods=["POST"])
+def api_save_online_interview_ticks():
+    """Persists checked item IDs in the user's current session."""
     payload = request.get_json(silent=True) or {}
-    entries = payload.get("entries") if isinstance(payload, dict) else []
-    if not isinstance(entries, list):
-        return jsonify({"success": False, "error": "entries must be a list."}), 400
-    return jsonify({"success": True, "patterns": compute_journal_patterns(entries)}), 200
+    raw_ticks = payload.get("ticked_ids", []) if isinstance(payload, dict) else []
+    ticked_ids = [str(item) for item in raw_ticks if str(item).strip()]
+    flask_session["online_interview_ticks"] = ticked_ids
+    return jsonify({"success": True, "ticked_ids": ticked_ids}), 200
+
+
+@interview_bp.route("/online-interview-checklist/printable", methods=["GET"])
+def online_interview_checklist_printable():
+    """Downloads a printable HTML checklist containing unticked items."""
+    from utils.online_interview_checklist_service import build_printable_checklist
+
+    raw_param = request.args.get("ticked", "")
+    if raw_param:
+        ticked_ids = [s.strip() for s in raw_param.split(",") if s.strip()]
+    else:
+        ticked_ids = flask_session.get("online_interview_ticks", [])
+
+    printable = build_printable_checklist(ticked_ids=ticked_ids, only_unticked=True)
+    resp = make_response(printable["printable_html"])
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
+    return resp
 
 
 
@@ -3580,22 +3604,46 @@ def api_restore_interview_plan():
     return jsonify(result), 200
 
 
-@interview_bp.route("/interview-journal", methods=["GET"])
-def interview_journal_view():
-    """Renders the local-first Post-Interview Question Journal page."""
-    return render_template("interview_journal.html")
+@interview_bp.route("/online-interview-checklist", methods=["GET"])
+def online_interview_checklist_view():
+    """Renders the data-driven online interview setup & etiquette checklist."""
+    from utils.online_interview_checklist_service import load_online_interview_content
+
+    content = load_online_interview_content()
+    ticked_ids = flask_session.get("online_interview_ticks", [])
+    return render_template(
+        "online_interview_checklist.html",
+        content=content,
+        ticked_ids=ticked_ids,
+    )
 
 
-@interview_bp.route("/api/interview-journal/patterns", methods=["POST"])
-def api_interview_journal_patterns():
-    """Computes topic and struggled-round patterns from provided journal entries."""
-    from utils.interview_question_journal import compute_journal_patterns
-
+@interview_bp.route("/api/online-interview-checklist/ticks", methods=["POST"])
+def api_save_online_interview_ticks():
+    """Persists checked item IDs in the user's current session."""
     payload = request.get_json(silent=True) or {}
-    entries = payload.get("entries") if isinstance(payload, dict) else []
-    if not isinstance(entries, list):
-        return jsonify({"success": False, "error": "entries must be a list."}), 400
-    return jsonify({"success": True, "patterns": compute_journal_patterns(entries)}), 200
+    raw_ticks = payload.get("ticked_ids", []) if isinstance(payload, dict) else []
+    ticked_ids = [str(item) for item in raw_ticks if str(item).strip()]
+    flask_session["online_interview_ticks"] = ticked_ids
+    return jsonify({"success": True, "ticked_ids": ticked_ids}), 200
+
+
+@interview_bp.route("/online-interview-checklist/printable", methods=["GET"])
+def online_interview_checklist_printable():
+    """Downloads a printable HTML checklist containing unticked items."""
+    from utils.online_interview_checklist_service import build_printable_checklist
+
+    raw_param = request.args.get("ticked", "")
+    if raw_param:
+        ticked_ids = [s.strip() for s in raw_param.split(",") if s.strip()]
+    else:
+        ticked_ids = flask_session.get("online_interview_ticks", [])
+
+    printable = build_printable_checklist(ticked_ids=ticked_ids, only_unticked=True)
+    resp = make_response(printable["printable_html"])
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
+    return resp
 
 
 
