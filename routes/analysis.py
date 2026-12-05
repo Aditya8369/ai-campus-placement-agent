@@ -6380,23 +6380,25 @@ def api_download_project_readme():
     return response
 
 
-@analysis_bp.route("/api/usage-consent", methods=["GET", "POST"])
-def api_usage_consent():
-    """Reads or updates explicit opt-in consent for anonymous usage counters."""
-    from utils.anonymous_usage_counters import set_usage_consent
-
-    if request.method == "GET":
-        return jsonify({
-            "success": True,
-            "consent_granted": bool(flask_session.get("usage_counters_consent", False)),
-        }), 200
+@analysis_bp.route("/api/resume/normalize-dates", methods=["POST"])
+def api_normalize_resume_dates():
+    """
+    Detects date styles in resume text, proposes before-and-after changes for a chosen
+    target style, leaves ambiguous dates unchanged with flags, and returns copyable text.
+    """
+    from utils.date_style_normalizer import normalize_resume_dates
 
     payload = request.get_json(silent=True) or request.form
-    raw_val = payload.get("consent_granted", False) if payload else False
-    granted = raw_val in (True, "true", "1", "on", "yes")
-    flask_session["usage_counters_consent"] = granted
-    set_usage_consent(granted)
-    return jsonify({"success": True, "consent_granted": granted}), 200
+    resume_text = (payload.get("resume_text", "") if payload else "")
+    target_style = (payload.get("target_style", "MMM YYYY") if payload else "MMM YYYY")
+
+    if not resume_text.strip():
+        return jsonify({"success": False, "error": "resume_text is required."}), 400
+
+    result = normalize_resume_dates(resume_text=resume_text, target_style=target_style)
+    if not result.get("success"):
+        return jsonify(result), 400
+    return jsonify(result), 200
 
 
 
