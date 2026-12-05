@@ -6380,25 +6380,23 @@ def api_download_project_readme():
     return response
 
 
-@analysis_bp.route("/api/resume/normalize-dates", methods=["POST"])
-def api_normalize_resume_dates():
+@analysis_bp.route("/api/resume/no-experience-guidance", methods=["POST"])
+def api_no_experience_guidance():
     """
-    Detects date styles in resume text, proposes before-and-after changes for a chosen
-    target style, leaves ambiguous dates unchanged with flags, and returns copyable text.
+    Evaluates a resume with No-Experience Guidance Mode either auto-detected
+    or explicitly toggled on/off via ``no_experience_mode``.
     """
-    from utils.date_style_normalizer import normalize_resume_dates
+    from utils.ats_score_service import evaluate_resume_ats_score
 
-    payload = request.get_json(silent=True) or request.form
-    resume_text = (payload.get("resume_text", "") if payload else "")
-    target_style = (payload.get("target_style", "MMM YYYY") if payload else "MMM YYYY")
-
-    if not resume_text.strip():
+    payload = request.get_json(silent=True) or {}
+    resume_text = (payload.get("resume_text", "") if isinstance(payload, dict) else "").strip()
+    if not resume_text:
         return jsonify({"success": False, "error": "resume_text is required."}), 400
 
-    result = normalize_resume_dates(resume_text=resume_text, target_style=target_style)
-    if not result.get("success"):
-        return jsonify(result), 400
-    return jsonify(result), 200
+    raw_mode = payload.get("no_experience_mode")
+    mode_flag = bool(raw_mode) if raw_mode is not None else None
+    result = evaluate_resume_ats_score(resume_text, no_experience_mode=mode_flag)
+    return jsonify({"success": True, "ats_breakdown": result}), 200
 
 
 

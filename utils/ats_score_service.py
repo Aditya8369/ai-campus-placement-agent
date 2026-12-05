@@ -34,7 +34,7 @@ from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from utils.scoring_profile_service import get_scoring_profile
+from utils.no_experience_guidance import build_no_experience_guidance
 
 logger = logging.getLogger(__name__)
 
@@ -826,8 +826,7 @@ def evaluate_basics_checks(resume_text: str) -> Dict[str, Any]:
 
 def evaluate_resume_ats_score(
     resume_text: str,
-    profile_name: Optional[str] = None,
-    config_path: Optional[Path] = None,
+    no_experience_mode: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """
     Computes a 100% deterministic ATS resume score and section-wise breakdown (#494).
@@ -895,22 +894,27 @@ def evaluate_resume_ats_score(
         "education": score_education(parsed.get("education", ""), resume_text),
     }
 
-    sections: Dict[str, Any] = {}
-    for sec_key, sec_res in raw_sections.items():
-        base_max = SECTION_WEIGHTS[sec_key]
-        target_max = int(round(target_weights.get(sec_key, base_max)))
-        if target_max != base_max:
-            scaled_score = int(round((sec_res["score"] / max(1, base_max)) * target_max))
-            scaled_score = max(0, min(target_max, scaled_score))
-            sec_res = dict(sec_res)
-            sec_res["score"] = scaled_score
-            sec_res["max_score"] = target_max
-            sec_res["lost_points"] = target_max - scaled_score
-            sec_res["earned_percentage"] = int(round((scaled_score / max(1, target_max)) * 100))
-        sections[sec_key] = sec_res
+    # 3. No-experience guidance mode (#1395): avoid penalizing missing work experience when active
+    guidance = build_no_experience_guidance(
+        resume_text,
+        enabled=no_experience_mode,
+        parsed_sections=parsed,
+    )
+    if guidance["active"] and not (parsed.get("experience") or "").strip():
+        exp_sec = dict(sections["experience"])
+        exp_sec["status"] = "Not Applicable (Guidance Mode)"
+        exp_sec["is_weak"] = False
+        exp_sec["lost_points"] = 0
+        exp_sec["earned_percentage"] = 100
+        exp_sec["suggestion"] = guidance["banner_message"]
+        sections["experience"] = exp_sec
 
-    # 3. Sum total score (0 to 100)
-    total_score = sum(s["score"] for s in sections.values())
+        non_exp_earned = sum(s["score"] for k, s in sections.items() if k != "experience")
+        non_exp_max = sum(s["max_score"] for k, s in sections.items() if k != "experience")
+        total_score = int(round((non_exp_earned / max(1, non_exp_max)) * 100))
+    else:
+        total_score = sum(s["score"] for s in sections.values())
+
     total_score = max(0, min(100, int(round(total_score))))
 
     # 4. Overall Rating using profile thresholds
@@ -998,5 +1002,6 @@ def evaluate_resume_ats_score(
         "keyword_balance": keyword_balance,
         "weak_sections_count": len(weak_sections),
         "recommendations": recommendations,
+        "no_experience_guidance": guidance,
         "is_deterministic": True,
     }
