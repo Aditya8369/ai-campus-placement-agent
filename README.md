@@ -3,6 +3,7 @@
 # This project is a part of Nexus Spring of Code (NSoC) 2026 - Winter Edition
 > 
 [![CI](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-60%25%2B%20enforced-brightgreen.svg)](#test-coverage--ci-threshold)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![CI Workflow](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
 [![Open Source](https://img.shields.io/badge/Open%20Source-Yes-success.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent)
@@ -1007,6 +1008,13 @@ We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for set
 5. Open a Pull Request using the [PR template](.github/PULL_REQUEST_TEMPLATE.md)
 
 ---
+
+### Test Coverage & CI Threshold
+
+Test coverage is measured in CI (`.github/workflows/ci.yml`) using `.coveragerc` and `utils/coverage_summary.py`:
+- **Excluded paths**: `tests/*`, `*/__pycache__/*`, `*/migrations/*`, `scripts/*`, `build/*`, `dist/*`.
+- **Threshold**: Configured via `fail_under = 60` in `.coveragerc` (or overridden with `COVERAGE_THRESHOLD`). CI fails if coverage drops below this threshold.
+- **PR Summary**: Each pull request receives a Markdown coverage summary in the job summary and PR comments.
 
 ## Community & Support
 
