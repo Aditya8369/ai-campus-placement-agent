@@ -2099,6 +2099,26 @@
       </div>
       {% endif %}
 
+      <!-- Contact & Profile Link Format Audit Card -->
+      {% set contact_audit = analysis.results.contact_audit if analysis and analysis.results and analysis.results.contact_audit is defined else none %}
+      {% if contact_audit and contact_audit.has_warnings %}
+      <div class="card glass-card p-4 border-0 mb-4" id="contactAuditCard">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold mb-0">
+            <i class="fa-solid fa-address-card text-warning me-2"></i>Contact &amp; Profile Link Audit
+          </h5>
+          <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-1">
+            {{ contact_audit.warnings|length }} Warning(s)
+          </span>
+        </div>
+        <ul class="mb-0 small ps-3">
+          {% for w in contact_audit.warnings %}
+          <li class="mb-1">{{ w }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
       <!-- ATS-Style Resume Score & Section-Wise Breakdown (#494) -->
       {% if ats_breakdown or r_sum.ats_breakdown %}
       {% set breakdown = ats_breakdown|default(r_sum.ats_breakdown) %}
