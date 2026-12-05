@@ -189,6 +189,65 @@ export function initFormUpload() {
   const btnChangeResumeFile = document.getElementById("btnChangeResumeFile");
   const btnDiscardResumePreview = document.getElementById("btnDiscardResumePreview");
   const fileSelectionAnnouncer = document.getElementById("fileSelectionAnnouncer");
+  const confirmNonEnglishInput = document.getElementById("confirmNonEnglishInput");
+  const languageConfirmationBox = document.getElementById("languageConfirmationBox");
+  const languageWarningMessage = document.getElementById("languageWarningMessage");
+  const languageWarningRecommendation = document.getElementById("languageWarningRecommendation");
+  const btnConfirmLanguageContinue = document.getElementById("btnConfirmLanguageContinue");
+  const btnCancelLanguageWarning = document.getElementById("btnCancelLanguageWarning");
+
+  function resetLanguageConfirmation() {
+    if (confirmNonEnglishInput) confirmNonEnglishInput.value = "false";
+    if (languageConfirmationBox) languageConfirmationBox.classList.add("d-none");
+  }
+
+  function showLanguageConfirmation(warning) {
+    if (!languageConfirmationBox) return;
+    if (languageWarningMessage) {
+      languageWarningMessage.textContent =
+        (warning && warning.message) ||
+        "Most of this resume appears to be written in a language other than English.";
+    }
+    if (languageWarningRecommendation) {
+      languageWarningRecommendation.textContent =
+        (warning && warning.recommendation) ||
+        "The ATS scorer and keyword matcher are English-centric, which may produce a lower score and misleading skill gaps.";
+    }
+    languageConfirmationBox.classList.remove("d-none");
+    languageConfirmationBox.scrollIntoView({ behavior: isReducedMotion() ? "auto" : "smooth", block: "center" });
+    if (btnConfirmLanguageContinue) {
+      setTimeout(() => btnConfirmLanguageContinue.focus(), 50);
+    }
+  }
+
+  if (btnConfirmLanguageContinue) {
+    btnConfirmLanguageContinue.addEventListener("click", () => {
+      if (confirmNonEnglishInput) confirmNonEnglishInput.value = "true";
+      if (languageConfirmationBox) languageConfirmationBox.classList.add("d-none");
+      uploadForm.requestSubmit();
+    });
+  }
+
+  if (btnCancelLanguageWarning) {
+    btnCancelLanguageWarning.addEventListener("click", () => {
+      resetLanguageConfirmation();
+      const resumeTextInput = document.getElementById("resumeTextInput");
+      if (resumeTextInput && resumeTextInput.value.trim()) {
+        resumeTextInput.focus();
+      } else if (fileInput) {
+        fileInput.focus();
+      }
+    });
+  }
+
+  const resumeTextElForLang = document.getElementById("resumeTextInput");
+  if (resumeTextElForLang) {
+    resumeTextElForLang.addEventListener("input", resetLanguageConfirmation);
+  }
+  if (fileInput) {
+    fileInput.addEventListener("change", resetLanguageConfirmation);
+  }
+  uploadForm.addEventListener("reset", resetLanguageConfirmation);
 
   const formatFileSize = (bytes) => {
     if (bytes === 0) return "0 Bytes";
@@ -1760,6 +1819,15 @@ export function initFormUpload() {
         if (currentTaskId) tabLock.setCancellable();
 
         syncRateLimitFromHeaders(response, "analyze");
+
+        if (response.status === 409 && data.requires_language_confirmation) {
+          run.finish();
+          stopAnalysisWatching();
+          if (progressOverlay) progressOverlay.classList.add("d-none");
+          setActionButtonsProcessing(false);
+          showLanguageConfirmation(data.language_warning);
+          return;
+        }
 
         if (response.status === 429 || (!response.ok && (data.retry_after || data.retry_after_seconds))) {
           handleRateLimitResponse(response, data, {
