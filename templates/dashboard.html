@@ -2099,80 +2099,25 @@
       </div>
       {% endif %}
 
-      <!-- Date Style Normalizer Card -->
-      <div class="card glass-card p-4 border-0 mb-4" id="dateStyleNormalizerCard">
-        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-          <div>
-            <span class="text-primary fw-semibold text-uppercase small">Resume Consistency</span>
-            <h4 class="fw-bold mb-1">
-              <i class="fa-solid fa-calendar-days text-primary me-2"></i>Date Style Normalizer
-            </h4>
-            <p class="text-secondary small mb-0">
-              Detect mixed date styles, preview before-and-after changes, and flag ambiguous dates without modifying them automatically.
-            </p>
-          </div>
-          <div class="d-flex gap-2 align-items-center">
-            <select id="dateTargetStyleSelect" class="form-select form-select-sm" aria-label="Target date style">
-              <option value="MMM YYYY">MMM YYYY (Jan 2024)</option>
-              <option value="MMMM YYYY">MMMM YYYY (January 2024)</option>
-              <option value="MM/YYYY">MM/YYYY (01/2024)</option>
-              <option value="YYYY-MM">YYYY-MM (2024-01)</option>
-              <option value="YYYY">YYYY (2024)</option>
-            </select>
-            <button type="button" id="btnNormalizeDates" class="btn btn-sm btn-primary rounded-pill px-3">Check Dates</button>
-          </div>
+      <!-- Education Section Audit Card -->
+      {% set edu_audit = analysis.results.education_audit if analysis and analysis.results and analysis.results.education_audit is defined else none %}
+      {% if edu_audit and edu_audit.has_warnings %}
+      <div class="card glass-card p-4 border-0 mb-4" id="educationAuditCard">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold mb-0">
+            <i class="fa-solid fa-graduation-cap text-warning me-2"></i>Education Section Audit
+          </h5>
+          <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-1">
+            {{ edu_audit.warnings|length }} Warning(s)
+          </span>
         </div>
-        <textarea id="dateNormalizerInput" class="form-control form-control-sm mb-2 d-none">{{ analysis.results.extracted_resume_text if analysis and analysis.results and analysis.results.extracted_resume_text is defined else '' }}</textarea>
-        <div id="dateNormalizerOutputWrap" class="d-none">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="small fw-semibold" id="dateDetectedStylesText"></span>
-            <button type="button" id="btnCopyDateChanges" class="btn btn-sm btn-outline-primary rounded-pill px-3">
-              <i class="fa-regular fa-copy me-1"></i> Copy Change List
-            </button>
-          </div>
-          <pre id="dateChangesCopyText" class="bg-light p-3 rounded-3 small mb-0"></pre>
-        </div>
+        <ul class="mb-0 small ps-3">
+          {% for w in edu_audit.warnings %}
+          <li class="mb-1">{{ w }}</li>
+          {% endfor %}
+        </ul>
       </div>
-      <script>
-        (function () {
-          const styleEl = document.getElementById("dateTargetStyleSelect");
-          const inputEl = document.getElementById("dateNormalizerInput");
-          const runBtn = document.getElementById("btnNormalizeDates");
-          const outWrap = document.getElementById("dateNormalizerOutputWrap");
-          const stylesText = document.getElementById("dateDetectedStylesText");
-          const copyPre = document.getElementById("dateChangesCopyText");
-          const copyBtn = document.getElementById("btnCopyDateChanges");
-          if (!runBtn || !inputEl) return;
-
-          function checkDates() {
-            fetch("/api/resume/normalize-dates", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                resume_text: inputEl.value,
-                target_style: styleEl ? styleEl.value : "MMM YYYY",
-              }),
-            })
-              .then(function (r) { return r.json(); })
-              .then(function (data) {
-                if (!data.success) return;
-                stylesText.textContent = "Detected styles: " + (data.detected_styles || []).join(", ");
-                copyPre.textContent = data.copy_text || "No date changes needed.";
-                outWrap.classList.remove("d-none");
-              })
-              .catch(function () {});
-          }
-
-          runBtn.addEventListener("click", checkDates);
-          if (styleEl) styleEl.addEventListener("change", checkDates);
-          if (copyBtn) {
-            copyBtn.addEventListener("click", function () {
-              if (!copyPre.textContent || !navigator.clipboard) return;
-              navigator.clipboard.writeText(copyPre.textContent);
-            });
-          }
-        })();
-      </script>
+      {% endif %}
 
       <!-- ATS-Style Resume Score & Section-Wise Breakdown (#494) -->
       {% if ats_breakdown or r_sum.ats_breakdown %}

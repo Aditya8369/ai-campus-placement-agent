@@ -709,11 +709,10 @@ def analyze():
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
             try:
-                if flask_session.get("usage_counters_consent"):
-                    from utils.anonymous_usage_counters import record_feature_usage
-                    record_feature_usage("resume_analysis", consent_granted=True)
-            except Exception:
-                pass
+                from utils.education_audit_service import audit_education_section
+                analysis_payload["education_audit"] = audit_education_section(extracted_resume_text)
+            except Exception as edu_err:
+                logger.warning(f"Non-blocking education audit error: {edu_err}")
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -6380,28 +6379,18 @@ def api_download_project_readme():
     return response
 
 
-@analysis_bp.route("/knowledge-base", methods=["GET"])
-def knowledge_base_view():
-    """Renders the placement knowledge base Q&A page."""
-    from utils.knowledge_base_service import list_knowledge_base_documents
-
-    docs = list_knowledge_base_documents()
-    return render_template("knowledge_base.html", documents=docs)
-
-
-@analysis_bp.route("/api/knowledge-base/ask", methods=["POST"])
-def api_knowledge_base_ask():
-    """Answers a placement question strictly from Markdown knowledge base documents."""
-    from utils.knowledge_base_service import answer_from_knowledge_base
+@analysis_bp.route("/api/resume/education-audit", methods=["POST"])
+def api_education_audit():
+    """Audits resume Education section completeness, grade scales, and ordering."""
+    from utils.education_audit_service import audit_education_section
 
     payload = request.get_json(silent=True) or request.form
-    question = (payload.get("question", "") if payload else "").strip()
-    if not question:
-        return jsonify({"success": False, "error": "question is required."}), 400
+    resume_text = (payload.get("resume_text", "") if payload else "").strip()
+    if not resume_text:
+        return jsonify({"success": False, "error": "resume_text is required."}), 400
 
-    result = answer_from_knowledge_base(question)
-    return jsonify({"success": True, **result}), 200
-
+    result = audit_education_section(resume_text)
+    return jsonify({"success": True, "education_audit": result}), 200
 
 
 
