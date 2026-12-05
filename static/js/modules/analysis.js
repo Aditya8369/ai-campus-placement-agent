@@ -6,6 +6,7 @@
  */
 
 import { escapeHtml, getCsrfToken } from "./utils.js";
+import { JD_MAX_CHARS, analyzeJdLength, trimJdHead, trimJdHeadAndTail } from "./jd_limit.js";
 import { createAnalysisRun } from "./analysis_lifecycle.js";
 import { createTabLock } from "./analysis_tab_lock.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
@@ -22,8 +23,20 @@ export function initCharacterCounters() {
 
   const jdInput = document.getElementById("jdInput");
   const jdCurrent = document.getElementById("jdCurrentChars");
+  const jdMaxEl = document.getElementById("jdMaxChars");
   const jdLimitWarning = document.getElementById("jdCharLimitWarning");
-  const jdMax = 5000;
+  const jdIgnoredCountEl = document.getElementById("jdIgnoredCharsCount");
+  const jdConfirmIgnoredEl = document.getElementById("jdConfirmIgnoredCount");
+  const jdConfirmCheck = document.getElementById("jdTruncationConfirmCheck");
+  const jdPreTrimNotice = document.getElementById("jdPreTrimNotice");
+  const jdWasTruncatedInput = document.getElementById("jdWasTruncatedInput");
+  const jdOriginalLengthInput = document.getElementById("jdOriginalLengthInput");
+  const jdStrategyInput = document.getElementById("jdTruncationStrategyInput");
+  const btnTrimJdHead = document.getElementById("btnTrimJdHead");
+  const btnTrimJdHeadTail = document.getElementById("btnTrimJdHeadTail");
+  const parsedMax = jdMaxEl ? Number(String(jdMaxEl.textContent || "").replace(/,/g, "")) : NaN;
+  const jdMax = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : JD_MAX_CHARS;
+  let isProgrammaticTrim = false;
 
   function updateResumeCounter() {
     if (!resumeInput || !resumeCurrent) return;
@@ -46,21 +59,54 @@ export function initCharacterCounters() {
 
   function updateJdCounter() {
     if (!jdInput || !jdCurrent) return;
-    const len = jdInput.value.length;
-    jdCurrent.textContent = len.toLocaleString();
+    const status = analyzeJdLength(jdInput.value, jdMax);
+    jdCurrent.textContent = status.length.toLocaleString();
 
-    if (len >= jdMax) {
+    if (!isProgrammaticTrim && !status.isOverLimit) {
+      if (jdWasTruncatedInput) jdWasTruncatedInput.value = "false";
+      if (jdOriginalLengthInput) jdOriginalLengthInput.value = "";
+      if (jdStrategyInput) jdStrategyInput.value = "head";
+      if (jdPreTrimNotice) jdPreTrimNotice.classList.add("d-none");
+    }
+
+    if (status.isOverLimit) {
       jdCurrent.classList.add("text-danger", "fw-bold");
       jdCurrent.classList.remove("text-warning");
+      if (jdIgnoredCountEl) jdIgnoredCountEl.textContent = status.ignoredChars.toLocaleString();
+      if (jdConfirmIgnoredEl) jdConfirmIgnoredEl.textContent = status.ignoredChars.toLocaleString();
       if (jdLimitWarning) jdLimitWarning.classList.remove("d-none");
-    } else if (len >= jdMax * 0.9) {
-      jdCurrent.classList.add("text-warning", "fw-bold");
-      jdCurrent.classList.remove("text-danger");
-      if (jdLimitWarning) jdLimitWarning.classList.remove("d-none");
+      if (jdPreTrimNotice) jdPreTrimNotice.classList.add("d-none");
+      if (jdWasTruncatedInput) jdWasTruncatedInput.value = "true";
+      if (jdOriginalLengthInput) jdOriginalLengthInput.value = String(status.length);
+      if (jdStrategyInput) jdStrategyInput.value = "head";
     } else {
       jdCurrent.classList.remove("text-danger", "text-warning", "fw-bold");
       if (jdLimitWarning) jdLimitWarning.classList.add("d-none");
+      if (jdConfirmCheck) jdConfirmCheck.checked = false;
     }
+  }
+
+  function applyJdTrim(mode) {
+    if (!jdInput) return;
+    const trimmed = mode === "head_tail" ? trimJdHeadAndTail(jdInput.value, jdMax) : trimJdHead(jdInput.value, jdMax);
+    if (!trimmed.wasTruncated) return;
+    isProgrammaticTrim = true;
+    jdInput.value = trimmed.text;
+    if (jdWasTruncatedInput) jdWasTruncatedInput.value = "true";
+    if (jdOriginalLengthInput) jdOriginalLengthInput.value = String(trimmed.originalLength);
+    if (jdStrategyInput) jdStrategyInput.value = trimmed.strategy;
+    if (jdConfirmCheck) jdConfirmCheck.checked = true;
+    updateJdCounter();
+    if (jdPreTrimNotice) jdPreTrimNotice.classList.remove("d-none");
+    isProgrammaticTrim = false;
+    jdInput.focus();
+  }
+
+  if (btnTrimJdHead) {
+    btnTrimJdHead.addEventListener("click", () => applyJdTrim("head"));
+  }
+  if (btnTrimJdHeadTail) {
+    btnTrimJdHeadTail.addEventListener("click", () => applyJdTrim("head_tail"));
   }
 
   if (resumeInput) {
@@ -1334,8 +1380,27 @@ export function initFormUpload() {
       batchModeSwitch.focus();
       return;
     }
+    const jdVal = document.getElementById("jdInput")?.value || "";
+    const jdStatus = analyzeJdLength(jdVal, JD_MAX_CHARS);
+    const jdConfirmCheckEl = document.getElementById("jdTruncationConfirmCheck");
+    const jdLimitWarnEl = document.getElementById("jdCharLimitWarning");
+    const jdWasTruncInputEl = document.getElementById("jdWasTruncatedInput");
+    if (jdStatus.isOverLimit && jdConfirmCheckEl && !jdConfirmCheckEl.checked) {
+      if (jdLimitWarnEl) {
+        jdLimitWarnEl.classList.remove("d-none");
+        jdLimitWarnEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      alert(`Your job description exceeds the ${jdStatus.limit.toLocaleString()}-character limit by ${jdStatus.ignoredChars.toLocaleString()} characters. Please trim it or confirm truncation to proceed.`);
+      jdConfirmCheckEl.focus();
+      return;
+    }
+
     reviewValues.companies.textContent = companies.join(", ");
-    reviewValues.job.textContent = document.getElementById("jdInput").value.trim() ? "Provided" : "Not provided (optional)";
+    reviewValues.job.textContent = jdVal.trim()
+      ? (jdStatus.isOverLimit || jdWasTruncInputEl?.value === "true"
+        ? `Provided (truncated to ${jdStatus.limit.toLocaleString()} chars)`
+        : "Provided")
+      : "Not provided (optional)";
     reviewValues.profile.textContent = document.getElementById("studentIdInput").value.trim() ? "Provided" : "Not provided (optional)";
     reviewValues.correction.textContent = document.getElementById("reviewStepSwitch").checked ? "On" : "Off";
     const uploaded = !stored && !text && file;

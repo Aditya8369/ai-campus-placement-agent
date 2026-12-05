@@ -29,6 +29,8 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, HRFlowable
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
 
+from utils.pdf_accessibility import AccessibleDocTemplate
+
 # Supported template IDs
 TEMPLATES = {
     "classic": {
@@ -489,8 +491,12 @@ def generate_resume_pdf(
     active_sections = _normalize_sections(sections)
 
     buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
+    doc = AccessibleDocTemplate(
         buffer,
+        title="ATS-Compliant Resume",
+        author="AI Campus Placement Agent",
+        subject="Structured Candidate Resume Document",
+        lang="en-US",
         pagesize=letter,
         leftMargin=margin_pts,
         rightMargin=margin_pts,

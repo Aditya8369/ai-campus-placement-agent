@@ -11,6 +11,7 @@ Features:
   non-English, so callers can warn the student and ask to continue or cancel.
 """
 
+import logging
 import re
 import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
@@ -168,6 +169,58 @@ class ResumeLanguageDetector:
             return script_info["dominant_script"]
         return None
 
+    def detect_garbled_text(self, text: str) -> Dict[str, Any]:
+        """
+        Detect garbled text typically caused by broken PDF font encoding or ToUnicode CMap issues.
+        Returns a dictionary with ``is_garbled``, ``garbled_ratio``, and ``reasons``.
+        """
+        if not text or not text.strip():
+            return {"is_garbled": False, "garbled_ratio": 0.0, "reasons": []}
+
+        reasons: List[str] = []
+        non_ws = re.sub(r"\s+", "", text)
+        total_chars = len(non_ws)
+        if total_chars == 0:
+            return {"is_garbled": False, "garbled_ratio": 0.0, "reasons": []}
+
+        # 1. PDF CID glyph artifacts: (cid:123)
+        cid_matches = re.findall(r"\(cid:\d+\)", text, flags=re.IGNORECASE)
+        if len(cid_matches) >= 3:
+            reasons.append("unresolved_cid_glyphs")
+
+        # 2. Replacement characters (\ufffd) or Private Use Area glyphs (\ue000-\uf8ff)
+        bad_unicode = len(re.findall(r"[\ufffd\ue000-\uf8ff\u25a0-\u25ff]", non_ws))
+        # 3. Control characters (excluding standard whitespace)
+        ctrl_chars = sum(
+            1 for ch in text if unicodedata.category(ch) == "Cc" and ch not in ("\n", "\r", "\t")
+        )
+        # 4. Classic UTF-8/Latin-1 mojibake sequences
+        mojibake_hits = len(re.findall(r"(?:Ã.|â€.|Â[^\s])", text))
+
+        corrupted_score = bad_unicode + ctrl_chars + (len(cid_matches) * 3) + (mojibake_hits * 2)
+        garbled_ratio = round(min(1.0, corrupted_score / max(1, total_chars)), 3)
+
+        if bad_unicode >= 3 or (total_chars >= 20 and bad_unicode / total_chars >= 0.05):
+            reasons.append("replacement_or_pua_characters")
+        if ctrl_chars >= 3:
+            reasons.append("control_characters")
+        if mojibake_hits >= 3:
+            reasons.append("mojibake_encoding")
+
+        # 5. Extremely low readable word ratio for non-empty Latin-like extracted text
+        if not self._check_script(text) and total_chars >= 30:
+            alpha_words = re.findall(r"\b[A-Za-z]{2,}\b", text)
+            alpha_word_chars = sum(len(w) for w in alpha_words)
+            if alpha_word_chars / total_chars < 0.25:
+                reasons.append("low_readable_word_ratio")
+
+        is_garbled = bool(reasons)
+        return {
+            "is_garbled": is_garbled,
+            "garbled_ratio": garbled_ratio,
+            "reasons": reasons,
+        }
+
     def analyze_language_distribution(self, resume_text: str) -> Dict[str, Any]:
         """Calculate match counts and percentages across monitored languages."""
         tokens = self._tokenize(resume_text)
@@ -198,10 +251,12 @@ class ResumeLanguageDetector:
         the resume text is non-English).
         """
         if not resume_text or not resume_text.strip():
-            return {
+            result = {
                 "detected_code": "unknown",
                 "detected_language": "Unknown / Empty",
                 "is_supported": False,
+                "is_mixed": False,
+                "is_garbled": False,
                 "confidence": 0.0,
                 "requires_warning": True,
                 "requires_confirmation": False,
@@ -211,6 +266,8 @@ class ResumeLanguageDetector:
                 "message": "The resume appears empty or could not be parsed into text.",
                 "recommendation": "Please upload a readable resume containing text in English.",
             }
+            logger.info("Resume language check: detected_code=%s", result["detected_code"])
+            return result
 
         script_info = self._analyze_scripts(resume_text)
         tokens = self._tokenize(resume_text)
@@ -241,6 +298,8 @@ class ResumeLanguageDetector:
                     "Running analysis anyway may result in a low score and misleading skill gaps."
                 ),
             }
+            logger.info("Resume language check: detected_code=%s", result["detected_code"])
+            return result
 
         # 2. Very short text (e.g. a short name, single header, or brief non-English phrase)
         # Keep legacy `requires_warning=True` for empty/tiny inputs without triggering
@@ -250,6 +309,8 @@ class ResumeLanguageDetector:
                 "detected_code": "en",
                 "detected_language": "English (Low Content)",
                 "is_supported": True,
+                "is_mixed": False,
+                "is_garbled": False,
                 "confidence": 0.40,
                 "requires_warning": True,
                 "requires_confirmation": False,
@@ -259,6 +320,8 @@ class ResumeLanguageDetector:
                 "message": "The resume has very few words to reliably verify language.",
                 "recommendation": "Ensure your resume has adequate detail including sections for Education, Skills, and Projects.",
             }
+            logger.info("Resume language check: detected_code=%s", result["detected_code"])
+            return result
 
         token_set = set(tokens)
         unique_scores: Dict[str, int] = {}
@@ -281,10 +344,12 @@ class ResumeLanguageDetector:
 
         # Fallback to English when no non-English markers clearly win
         if best_match_count == 0:
-            return {
+            result = {
                 "detected_code": "en",
                 "detected_language": "English (Default)",
                 "is_supported": True,
+                "is_mixed": False,
+                "is_garbled": False,
                 "confidence": 0.50,
                 "requires_warning": False,
                 "requires_confirmation": False,
@@ -294,16 +359,20 @@ class ResumeLanguageDetector:
                 "message": "Language verified as standard English format.",
                 "recommendation": "No action needed. You can proceed to placement analysis.",
             }
+            logger.info("Resume language check: detected_code=%s", result["detected_code"])
+            return result
 
         best_profile = self.profiles[best_code]
         is_supported = best_profile["supported"]
         lang_name = best_profile["name"]
 
         if is_supported:
-            return {
+            result = {
                 "detected_code": best_code,
                 "detected_language": lang_name,
                 "is_supported": True,
+                "is_mixed": False,
+                "is_garbled": False,
                 "confidence": max(confidence, 0.65),
                 "requires_warning": False,
                 "requires_confirmation": False,
@@ -313,6 +382,8 @@ class ResumeLanguageDetector:
                 "message": "Resume language verified as English. Ready for full evaluation.",
                 "recommendation": "All placement assessment agents fully support this language.",
             }
+        logger.info("Resume language check: detected_code=%s", result["detected_code"])
+        return result
 
         # Non-English Latin language detected; compute share vs English keywords
         en_occ = occurrence_scores.get("en", 0)

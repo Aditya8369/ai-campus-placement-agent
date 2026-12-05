@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Project README Generator - AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-10">
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h2 class="fw-bold mb-1">
+              <i class="fa-brands fa-markdown text-primary me-2"></i>Project README Generator
+            </h2>
+            <p class="text-muted mb-0 small">
+              Pick a project from your resume or paste a description to generate a structured README.md outline with clear <code>[TODO: ...]</code> placeholders for missing details.
+            </p>
+          </div>
+          <a href="/" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Back to Home</a>
+        </div>
+
+        {% if resume_projects %}
+        <div class="mb-3">
+          <label for="resumeProjectSelect" class="form-label fw-semibold">Pick a project from your resume</label>
+          <select id="resumeProjectSelect" class="form-select">
+            <option value="">-- Select a resume project (optional) --</option>
+            {% for proj in resume_projects %}
+            <option value="{{ loop.index0 }}" data-title="{{ proj.title }}" data-description="{{ proj.description }}">
+              {{ proj.title }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label for="projectTitleInput" class="form-label fw-semibold">Project Title (optional)</label>
+          <input type="text" id="projectTitleInput" class="form-control" placeholder="e.g., Campus Placement Tracker">
+        </div>
+
+        <div class="mb-3">
+          <label for="projectDescriptionInput" class="form-label fw-semibold">Project Description</label>
+          <textarea id="projectDescriptionInput" class="form-control" rows="5"
+            placeholder="Describe what your project does, its key features, and the technologies used..."></textarea>
+        </div>
+
+        <div id="readmeErrorAlert" class="alert alert-warning d-none mb-3" role="alert"></div>
+
+        <div class="d-flex gap-2 flex-wrap">
+          <button type="button" id="btnGenerateReadme" class="btn btn-primary rounded-pill px-4">
+            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Generate README
+          </button>
+        </div>
+      </div>
+
+      <div id="readmeOutputCard" class="card border-0 shadow-sm rounded-4 p-4 d-none">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">Generated README.md</h5>
+            <small class="text-muted" id="placeholderCountNote"></small>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" id="btnCopyReadme" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+              <i class="fa-regular fa-copy me-1"></i> Copy Markdown
+            </button>
+            <button type="button" id="btnDownloadReadme" class="btn btn-sm btn-success rounded-pill px-3">
+              <i class="fa-solid fa-download me-1"></i> Download README.md
+            </button>
+          </div>
+        </div>
+
+        <textarea id="readmeMarkdownOutput" class="form-control font-monospace small" rows="18"></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const selectEl = document.getElementById("resumeProjectSelect");
+    const titleEl = document.getElementById("projectTitleInput");
+    const descEl = document.getElementById("projectDescriptionInput");
+    const errorEl = document.getElementById("readmeErrorAlert");
+    const generateBtn = document.getElementById("btnGenerateReadme");
+    const outputCard = document.getElementById("readmeOutputCard");
+    const outputTextarea = document.getElementById("readmeMarkdownOutput");
+    const placeholderNote = document.getElementById("placeholderCountNote");
+    const copyBtn = document.getElementById("btnCopyReadme");
+    const downloadBtn = document.getElementById("btnDownloadReadme");
+
+    if (selectEl) {
+      selectEl.addEventListener("change", function () {
+        const opt = selectEl.options[selectEl.selectedIndex];
+        if (!opt || !opt.value) return;
+        titleEl.value = opt.dataset.title || "";
+        descEl.value = opt.dataset.description || "";
+      });
+    }
+
+    generateBtn.addEventListener("click", function () {
+      errorEl.classList.add("d-none");
+      errorEl.textContent = "";
+
+      fetch("/api/project-readme/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project_title: titleEl.value,
+          description: descEl.value,
+        }),
+      })
+        .then(function (resp) { return resp.json(); })
+        .then(function (data) {
+          if (!data.success) {
+            errorEl.textContent = data.error || "Please provide a longer project description.";
+            errorEl.classList.remove("d-none");
+            outputCard.classList.add("d-none");
+            return;
+          }
+          outputTextarea.value = data.markdown || "";
+          const count = (data.placeholders || []).length;
+          placeholderNote.textContent = count + " [TODO: ...] placeholder(s) to customize";
+          outputCard.classList.remove("d-none");
+        })
+        .catch(function () {
+          errorEl.textContent = "Unable to generate README right now. Please try again.";
+          errorEl.classList.remove("d-none");
+        });
+    });
+
+    copyBtn.addEventListener("click", function () {
+      const text = outputTextarea.value || "";
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          copyBtn.textContent = "Copied!";
+          setTimeout(function () {
+            copyBtn.innerHTML = '<i class="fa-regular fa-copy me-1"></i> Copy Markdown';
+          }, 1500);
+        });
+      }
+    });
+
+    downloadBtn.addEventListener("click", function () {
+      const text = outputTextarea.value || "";
+      if (!text) return;
+      const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "README.md";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+  })();
+</script>
+{% endblock %}

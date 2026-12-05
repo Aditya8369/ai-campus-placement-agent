@@ -106,6 +106,34 @@ class ResumeDate:
         }
 
 
+def detect_date_format_style(raw_date: Optional[str], is_present: bool = False) -> Optional[str]:
+    """
+    Classify the formatting style of a raw resume date token so mixed date styles
+    can be surfaced clearly. Returns None for ongoing `Present`/`Current` tokens.
+    """
+    if is_present or not raw_date:
+        return None
+    cleaned = str(raw_date).strip().strip("(),[]{}")
+    lower = cleaned.lower()
+    if lower in PRESENT_TERMS:
+        return None
+    if re.search(
+        r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[.,]?\s+\d{4}\b",
+        cleaned,
+        re.IGNORECASE,
+    ):
+        return "month_name"
+    if re.search(r"\b(spring|summer|fall|autumn|winter)\s+\d{4}\b", cleaned, re.IGNORECASE):
+        return "season"
+    if re.search(r"\b\d{4}\s*[/.-]\s*(0?[1-9]|1[0-2])\b", cleaned):
+        return "iso_year_month"
+    if re.search(r"\b(0?[1-9]|1[0-2])\s*[/.-]\s*\d{4}\b", cleaned):
+        return "numeric_month_year"
+    if re.search(r"\b(19\d{2}|20\d{2})\b", cleaned):
+        return "year_only"
+    return None
+
+
 def parse_single_date(text: str, is_end_date: bool = False) -> Optional[ResumeDate]:
     """
     Parses a single date token into a ResumeDate object.
@@ -264,7 +292,7 @@ def extract_timeline_items_from_text(resume_text: str) -> List[TimelineItem]:
     current_section = "experience"
 
     range_regex = re.compile(
-        r"(?P<start>(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Spring|Summer|Fall|Winter)[.,]?\s+)?(?:[01]?\d[/.-])?(?:19|20)\d{2})\s*(?:[-–—]|to|until|thru|through)\s*(?P<end>(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Spring|Summer|Fall|Winter)[.,]?\s+)?(?:[01]?\d[/.-])?(?:19|20)\d{2}|Present|Current|Ongoing|Now|Till Date)",
+        r"(?P<start>(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Spring|Summer|Fall|Winter)[.,]?\s+)?(?:[01]?\d[/.-])?(?:19|20)\d{2})\s*(?:[-–—]|to|until|thru|through)\s*(?:(?:expected|anticipated|est\.?)\s+)?(?P<end>(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Spring|Summer|Fall|Winter)[.,]?\s+)?(?:[01]?\d[/.-])?(?:19|20)\d{2}|Present|Current|Ongoing|Now|Till Date)",
         re.IGNORECASE,
     )
 
@@ -359,6 +387,29 @@ def extract_timeline_items_from_text(resume_text: str) -> List[TimelineItem]:
                         line_number=idx,
                     )
                 )
+        elif current_section == "education":
+            # Detect single expected/graduation year lines such as "Expected Graduation: May 2028" or "Class of 2035"
+            grad_m = re.search(
+                r"\b(?:expected(?:\s+grad(?:uation)?)?|anticipated|class\s+of|graduat(?:ing|ion))\b[^0-9\n]*?(?P<grad>(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[.,]?\s+)?(?:19|20)\d{2})\b",
+                line,
+                re.IGNORECASE,
+            )
+            if grad_m:
+                grad_str = grad_m.group("grad")
+                grad_d = parse_single_date(grad_str, is_end_date=True)
+                if grad_d:
+                    title_clean = re.sub(r"[*_#`]", "", line[: grad_m.start()]).strip(" -•*|,\t:") or "Education Milestone"
+                    items.append(
+                        TimelineItem(
+                            title=title_clean[:80],
+                            organization="",
+                            start_date=ResumeDate(year=grad_d.year, month=grad_d.month, precision=grad_d.precision, raw=grad_str),
+                            end_date=grad_d,
+                            section="education",
+                            raw_line=line,
+                            line_number=idx,
+                        )
+                    )
 
     return items
 
@@ -418,9 +469,9 @@ def analyze_resume_timeline(
                 "is_dismissed": flag_id in dismissed_set,
             })
 
-        # Check future dates (start date well in the future, or unframed/far-future end date)
+        # Check future dates (start date well in the future, or far-future graduation > current year + 5)
         future_end_cutoff = CURRENT_YEAR + 5 if item.section == "education" else CURRENT_YEAR + 1
-        has_future_start = item.start_date.year > CURRENT_YEAR + 1
+        has_future_start = item.start_date.year > (CURRENT_YEAR + 5 if item.section == "education" else CURRENT_YEAR + 1)
         has_future_end = (not item.end_date.is_present) and (item.end_date.year > future_end_cutoff)
         if has_future_start or has_future_end:
             future_detail = (
@@ -441,11 +492,75 @@ def analyze_resume_timeline(
                     f"This entry lists {future_detail} well in the future."
                 ),
                 "suggestion": (
-                    "If this represents an upcoming graduation or committed offer, consider prefixing "
-                    "with 'Expected' or 'Anticipated' to clarify timing for recruiters."
+                    "Verify the graduation or employment year (typo or far-future date beyond 5 years), or prefix expected dates with 'Expected' where appropriate."
                 ),
                 "is_dismissed": flag_id in dismissed_set,
             })
+
+    # 1b. Check mixed / inconsistent date formats within individual lines or within each section (#1241)
+    format_labels = {
+        "month_name": "Mon YYYY (e.g. Jan 2024)",
+        "numeric_month_year": "MM/YYYY (e.g. 01/2024)",
+        "iso_year_month": "YYYY-MM (e.g. 2024-01)",
+        "year_only": "YYYY (e.g. 2024)",
+        "season": "Season YYYY (e.g. Fall 2023)",
+    }
+    section_styles: Dict[str, List[Tuple[str, TimelineItem]]] = {}
+    inline_flagged_lines: set = set()
+    for item in items:
+        s_style = detect_date_format_style(item.start_date.raw, is_present=item.start_date.is_present)
+        e_style = detect_date_format_style(item.end_date.raw, is_present=item.end_date.is_present)
+        item_styles = [st for st in (s_style, e_style) if st]
+        if len(set(item_styles)) > 1:
+            inline_flagged_lines.add(item.raw_line)
+            flag_id = make_flag_id("mixed_format", f"inline:{item.raw_line}")
+            styles_desc = " and ".join(format_labels.get(st, st) for st in sorted(set(item_styles)))
+            flags.append({
+                "flag_id": flag_id,
+                "type": "mixed_format",
+                "severity": "info",
+                "title": f"Inconsistent Date Format: {item.title}",
+                "dates": f"{item.start_date.format_display()} – {item.end_date.format_display()}",
+                "line": item.raw_line,
+                "line_number": item.line_number,
+                "explanation": f"This line mixes multiple date formats ({styles_desc}).",
+                "suggestion": "Use one consistent date format such as 'Mon YYYY' (e.g. Jan 2024 - Dec 2024) on this line.",
+                "is_dismissed": flag_id in dismissed_set,
+            })
+        if s_style and item.section in ("experience", "education"):
+            section_styles.setdefault(item.section, []).append((s_style, item))
+        elif e_style and item.section in ("experience", "education"):
+            section_styles.setdefault(item.section, []).append((e_style, item))
+
+    for sec_name, style_entries in section_styles.items():
+        distinct = {st for st, _it in style_entries}
+        if len(distinct) > 1:
+            # Choose majority style as baseline; flag entries deviating from it
+            counts: Dict[str, int] = {}
+            for st, _it in style_entries:
+                counts[st] = counts.get(st, 0) + 1
+            primary_style = max(counts.items(), key=lambda kv: kv[1])[0]
+            for st, dev_item in style_entries:
+                if st == primary_style or dev_item.raw_line in inline_flagged_lines:
+                    continue
+                flag_id = make_flag_id("mixed_format", f"{sec_name}:{dev_item.raw_line}")
+                flags.append({
+                    "flag_id": flag_id,
+                    "type": "mixed_format",
+                    "severity": "info",
+                    "title": f"Mixed Date Format in {sec_name.title()}: {dev_item.title}",
+                    "dates": f"{dev_item.start_date.format_display()} – {dev_item.end_date.format_display()}",
+                    "line": dev_item.raw_line,
+                    "line_number": dev_item.line_number,
+                    "explanation": (
+                        f"Uses {format_labels.get(st, st)}, while other {sec_name} entries use {format_labels.get(primary_style, primary_style)}."
+                    ),
+                    "suggestion": (
+                        f"Standardize this line to match {format_labels.get(primary_style, primary_style)} across your {sec_name} section."
+                    ),
+                    "is_dismissed": flag_id in dismissed_set,
+                })
+                inline_flagged_lines.add(dev_item.raw_line)
 
     # Filter valid items for chronological comparison (exclude inverted items)
     valid_items = [it for it in items if it.start_date <= it.end_date]
@@ -458,15 +573,25 @@ def analyze_resume_timeline(
     # Sort chronologically by start date
     career_items.sort(key=lambda it: it.start_date.total_months)
 
-    # 2. Check Overlaps (especially between distinct professional roles)
-    for i in range(len(career_items)):
-        for j in range(i + 1, len(career_items)):
-            a = career_items[i]
-            b = career_items[j]
+    # 2. Check Overlaps between concurrent work experience roles (do not penalize working while enrolled in education)
+    concurrent_markers = ("part-time", "part time", "freelance", "volunteer", "concurrent")
+    experience_items = sorted(
+        [it for it in valid_items if it.section == "experience"],
+        key=lambda it: it.start_date.total_months,
+    )
+    for i in range(len(experience_items)):
+        for j in range(i + 1, len(experience_items)):
+            a = experience_items[i]
+            b = experience_items[j]
 
             # If b starts strictly after a ends, no overlap with a or later items for a
             if b.start_date > a.end_date:
                 break
+
+            a_text = f"{a.title} {a.organization} {a.raw_line}".lower()
+            b_text = f"{b.title} {b.organization} {b.raw_line}".lower()
+            if any(m in a_text or m in b_text for m in concurrent_markers):
+                continue
 
             overlap_m = calculate_overlap_months(a.start_date, a.end_date, b.start_date, b.end_date)
             # Only flag significant overlaps of 2 or more months between distinct organizations
@@ -541,6 +666,7 @@ def analyze_resume_timeline(
             "overlaps_count": sum(1 for f in flags if f["type"] == "overlap"),
             "inverted_count": sum(1 for f in flags if f["type"] == "inverted_dates"),
             "future_count": sum(1 for f in flags if f["type"] == "future_date"),
+            "mixed_format_count": sum(1 for f in flags if f["type"] == "mixed_format"),
         },
         "flags": flags,
         "timeline_items": [it.to_dict() for it in items],
