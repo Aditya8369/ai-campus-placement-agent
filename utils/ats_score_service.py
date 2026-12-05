@@ -30,6 +30,7 @@ Provides a transparent, deterministic ATS resume scoring model out of a fixed
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -830,17 +831,22 @@ def evaluate_resume_ats_score(
     """
     Computes a 100% deterministic ATS resume score and section-wise breakdown (#494).
 
-    Guarantees:
-    - Same input text ALWAYS produces the exact same score.
-    - Zero random seeds or nondeterministic LLM variance.
-    - Explicit section breakdown out of 100 points total.
-    - Automatic detection of the section hurting the score most.
-    - Actionable short suggestions for each weak section.
+    Uses configurable weights, thresholds, and section requirements from
+    ``data/scoring_profiles.json`` (defaulting to the ``default`` profile).
     """
+    active_profile_name, profile_cfg = get_scoring_profile(
+        profile_name=profile_name,
+        config_path=config_path,
+    )
+    target_weights: Dict[str, int] = profile_cfg["weights"]
+    rating_thresholds: Dict[str, Any] = profile_cfg["rating_thresholds"]
+    required_sections = set(profile_cfg.get("required_sections") or SECTION_WEIGHTS.keys())
+
     if not resume_text or not isinstance(resume_text, str) or not resume_text.strip():
         # Default zero-state for empty resume text
         empty_sections: Dict[str, Any] = {}
-        for key, weight in SECTION_WEIGHTS.items():
+        for key, base_weight in SECTION_WEIGHTS.items():
+            weight = int(round(target_weights.get(key, base_weight)))
             empty_sections[key] = {
                 "title": SECTION_TITLES[key],
                 "score": 0,
@@ -848,7 +854,7 @@ def evaluate_resume_ats_score(
                 "lost_points": weight,
                 "earned_percentage": 0,
                 "status": "Weak",
-                "is_weak": True,
+                "is_weak": key in required_sections,
                 "suggestion": f"Add the {SECTION_TITLES[key]} section.",
             }
         from utils.keyword_balance_service import check_keyword_balance
@@ -856,13 +862,14 @@ def evaluate_resume_ats_score(
             "total_score": 0,
             "base_score": 0,
             "rating": "Needs Rework",
+            "profile_name": active_profile_name,
             "sections": empty_sections,
             "hurts_most": {
                 "section_key": "experience",
                 "title": SECTION_TITLES["experience"],
                 "score": 0,
-                "max_score": 20,
-                "lost_points": 20,
+                "max_score": exp_weight,
+                "lost_points": exp_weight,
                 "percentage_earned": 0,
                 "suggestion": "Add complete resume sections with projects, skills, and education.",
                 "impact_message": "Empty resume provides zero candidate evidence.",
@@ -878,20 +885,13 @@ def evaluate_resume_ats_score(
     parsed = extract_resume_sections(resume_text)
 
     # 2. Evaluate each section deterministically
-    contact_res = score_contact_info(parsed.get("contact_info", ""), resume_text)
-    summary_res = score_summary(parsed.get("summary", ""), resume_text)
-    skills_res = score_skills(parsed.get("skills", ""), resume_text)
-    experience_res = score_experience(parsed.get("experience", ""), resume_text)
-    projects_res = score_projects(parsed.get("projects", ""), resume_text)
-    education_res = score_education(parsed.get("education", ""), resume_text)
-
-    sections = {
-        "contact_info": contact_res,
-        "summary": summary_res,
-        "skills": skills_res,
-        "experience": experience_res,
-        "projects": projects_res,
-        "education": education_res,
+    raw_sections = {
+        "contact_info": score_contact_info(parsed.get("contact_info", ""), resume_text),
+        "summary": score_summary(parsed.get("summary", ""), resume_text),
+        "skills": score_skills(parsed.get("skills", ""), resume_text),
+        "experience": score_experience(parsed.get("experience", ""), resume_text),
+        "projects": score_projects(parsed.get("projects", ""), resume_text),
+        "education": score_education(parsed.get("education", ""), resume_text),
     }
 
     # 3. No-experience guidance mode (#1395): avoid penalizing missing work experience when active
@@ -917,12 +917,12 @@ def evaluate_resume_ats_score(
 
     total_score = max(0, min(100, int(round(total_score))))
 
-    # 4. Overall Rating
-    if total_score >= 85:
+    # 4. Overall Rating using profile thresholds
+    if total_score >= rating_thresholds["excellent"]:
         rating = "Excellent"
-    elif total_score >= 70:
+    elif total_score >= rating_thresholds["good"]:
         rating = "Good"
-    elif total_score >= 50:
+    elif total_score >= rating_thresholds["fair"]:
         rating = "Fair"
     else:
         rating = "Needs Rework"
@@ -995,6 +995,7 @@ def evaluate_resume_ats_score(
         "total_score": total_score,
         "base_score": unadjusted_total_score,
         "rating": rating,
+        "profile_name": active_profile_name,
         "sections": sections,
         "hurts_most": hurts_most,
         "basics": basics,
