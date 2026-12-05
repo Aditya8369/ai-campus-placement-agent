@@ -696,6 +696,12 @@ def analyze():
             analysis_payload["extracted_resume_text"] = extracted_resume_text
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
+            try:
+                if flask_session.get("usage_counters_consent"):
+                    from utils.anonymous_usage_counters import record_feature_usage
+                    record_feature_usage("resume_analysis", consent_granted=True)
+            except Exception:
+                pass
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -6261,6 +6267,26 @@ def api_download_project_readme():
     response.headers["Content-Type"] = "text/markdown; charset=utf-8"
     response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
     return response
+
+
+@analysis_bp.route("/api/usage-consent", methods=["GET", "POST"])
+def api_usage_consent():
+    """Reads or updates explicit opt-in consent for anonymous usage counters."""
+    from utils.anonymous_usage_counters import set_usage_consent
+
+    if request.method == "GET":
+        return jsonify({
+            "success": True,
+            "consent_granted": bool(flask_session.get("usage_counters_consent", False)),
+        }), 200
+
+    payload = request.get_json(silent=True) or request.form
+    raw_val = payload.get("consent_granted", False) if payload else False
+    granted = raw_val in (True, "true", "1", "on", "yes")
+    flask_session["usage_counters_consent"] = granted
+    set_usage_consent(granted)
+    return jsonify({"success": True, "consent_granted": granted}), 200
+
 
 
 

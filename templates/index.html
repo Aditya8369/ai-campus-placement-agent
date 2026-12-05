@@ -1189,13 +1189,35 @@
 
               <!-- Privacy Notice & Third-Party AI Consent (#304) -->
               <div class="mb-4 p-3 bg-light rounded-3 border" id="privacyConsentBox">
-                <div class="form-check d-flex align-items-start gap-2 mb-0">
+                <div class="form-check d-flex align-items-start gap-2 mb-2">
                   <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="privacyConsentCheck" name="privacy_consent" value="true" required>
                   <label class="form-check-label small text-secondary" for="privacyConsentCheck">
                     I consent to having my resume text processed by the Gemini AI service and stored in accordance with the <a href="{{ url_for('privacy_policy') }}" target="_blank" class="text-primary fw-semibold text-decoration-underline">Privacy Notice</a>.
                   </label>
                 </div>
+                <div class="form-check d-flex align-items-start gap-2 mb-0 pt-2 border-top">
+                  <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="usageCountersConsentToggle">
+                  <label class="form-check-label small text-secondary" for="usageCountersConsentToggle">
+                    Optional: Allow anonymous feature usage counters (off by default; counts feature names only — never resume text, names, or IP addresses).
+                  </label>
+                </div>
               </div>
+              <script>
+                (function () {
+                  const toggle = document.getElementById("usageCountersConsentToggle");
+                  if (!toggle) return;
+                  fetch("/api/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
+                    if (d && d.success) toggle.checked = Boolean(d.consent_granted);
+                  }).catch(function () {});
+                  toggle.addEventListener("change", function () {
+                    fetch("/api/usage-consent", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ consent_granted: toggle.checked })
+                    }).catch(function () {});
+                  });
+                })();
+              </script>
 
               <!-- Action Buttons: Analyze Readiness & Clear All -->
               <div class="d-flex flex-column flex-sm-row gap-2 mt-3">

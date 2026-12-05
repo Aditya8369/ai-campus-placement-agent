@@ -1011,6 +1011,7 @@ We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for set
 ## Community & Support
 
 - 🆘 [Support Guide](SUPPORT.md) - Get help and common solutions
+- 📊 [Anonymous Usage Counters](docs/ANONYMOUS_USAGE_COUNTERS.md) - Opt-in aggregate-only feature usage counts (`python scripts/view_usage_counters.py`)
 - 📘 [Production Incident Runbook](docs/RUNBOOK.md) - On-call diagnostics, user communication, and recovery procedures
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
