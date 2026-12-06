@@ -1970,6 +1970,23 @@ def dashboard(analysis_id: str) -> str:
             "total_keywords": 0,
         }
 
+    try:
+        from utils.project_rubric_scorer import evaluate_projects_from_analysis
+        project_rubric_report = evaluate_projects_from_analysis(
+            analysis_record,
+            resume_text=(keyword_highlighter or {}).get("raw_resume_text", ""),
+        )
+    except Exception as pr_err:
+        logger.warning(f"Error scoring resume projects with rubric: {pr_err}")
+        project_rubric_report = {
+            "has_projects": False,
+            "project_count": 0,
+            "average_score": 0,
+            "max_score": 100,
+            "projects": [],
+            "empty_message": "No projects were detected in your resume. Add 1-2 projects with the problem solved, tech stack, your contribution, a measurable result, and a code/demo link.",
+        }
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
@@ -2218,7 +2235,8 @@ def dashboard(analysis_id: str) -> str:
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
         tailoring_checklist=tailoring_checklist,
-        tailoring_checklist_json=json.dumps(tailoring_checklist)
+        tailoring_checklist_json=json.dumps(tailoring_checklist),
+        project_rubric_report=project_rubric_report,
     )
 
     return jsonify({

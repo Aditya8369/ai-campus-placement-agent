@@ -4749,6 +4749,63 @@
                     </div>
                     <p class="mb-0 small text-dark">{{ analysis.results.resume_analysis.experience_feedback }}</p>
                   </div>
+
+                  <!-- Per-Project Rubric Breakdown -->
+                  <div class="mt-3 p-3 bg-white rounded-3 border" id="projectRubricBreakdown">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                      <h6 class="fw-bold text-secondary mb-0">
+                        <i class="fa-solid fa-diagram-project text-primary me-1"></i> Per-Project Rubric Evaluation
+                      </h6>
+                      {% if project_rubric_report is defined and project_rubric_report.has_projects %}
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small">
+                        Avg Score: {{ project_rubric_report.average_score }}/{{ project_rubric_report.max_score }}
+                      </span>
+                      {% endif %}
+                    </div>
+                    {% if project_rubric_report is defined and project_rubric_report.has_projects %}
+                      <div class="d-flex flex-column gap-3">
+                        {% for proj in project_rubric_report.projects %}
+                        <div class="p-3 rounded-3 bg-light border project-rubric-card">
+                          <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                            <strong class="small text-dark">{{ proj.title }}</strong>
+                            <span class="badge {{ 'bg-success-subtle text-success border-success-subtle' if proj.score >= 70 else 'bg-warning-subtle text-warning-emphasis border-warning-subtle' }} border rounded-pill px-2 py-1 small">
+                              {{ proj.score }}/{{ proj.max_score }}
+                            </span>
+                          </div>
+                          {% if proj.met_criteria %}
+                          <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for mc in proj.met_criteria %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small">
+                              <i class="fa-solid fa-check me-1"></i>{{ mc.label }} (+{{ mc.weight }})
+                            </span>
+                            {% endfor %}
+                          </div>
+                          {% endif %}
+                          {% if proj.missing_criteria %}
+                          <div class="mt-2 pt-2 border-top">
+                            <span class="small fw-semibold text-danger d-block mb-1">Missing Criteria &amp; Concrete Improvements:</span>
+                            <ul class="mb-0 ps-3 small text-dark">
+                              {% for miss in proj.missing_criteria %}
+                              <li class="mb-1">
+                                <strong>{{ miss.label }}:</strong> {{ miss.concrete_improvement }}
+                              </li>
+                              {% endfor %}
+                            </ul>
+                          </div>
+                          {% else %}
+                          <div class="small text-success fw-medium">
+                            <i class="fa-solid fa-circle-check me-1"></i> All rubric criteria covered!
+                          </div>
+                          {% endif %}
+                        </div>
+                        {% endfor %}
+                      </div>
+                    {% elif project_rubric_report is defined %}
+                      <div class="alert alert-info mb-0 small rounded-3" id="noProjectsHelpfulMessage">
+                        <i class="fa-solid fa-lightbulb me-1"></i> {{ project_rubric_report.empty_message }}
+                      </div>
+                    {% endif %}
+                  </div>
                 </div>
               </div>
             </div>
