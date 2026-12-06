@@ -6263,4 +6263,28 @@ def api_download_project_readme():
     return response
 
 
+@analysis_bp.route("/api/session/extend", methods=["POST"])
+def api_extend_session():
+    """Extends the active session inactivity timer (#1386)."""
+    from utils.session_privacy_cleaner import extend_session
+
+    ts = extend_session(flask_session)
+    return jsonify({
+        "success": True,
+        "last_activity": ts,
+        "timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
+        "warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
+    }), 200
+
+
+@analysis_bp.route("/api/session/clear-now", methods=["POST"])
+def api_clear_session_now():
+    """Immediately clears uploaded text, results, notes, and temp files (#1386)."""
+    from utils.session_privacy_cleaner import clear_session_data
+
+    res = clear_session_data(flask_session)
+    return jsonify({"success": True, **res}), 200
+
+
+
 
