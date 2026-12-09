@@ -3,6 +3,7 @@
 # This project is a part of Nexus Spring of Code (NSoC) 2026 - Winter Edition
 > 
 [![CI](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-60%25%2B%20enforced-brightgreen.svg)](#test-coverage--ci-threshold)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![CI Workflow](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
 [![Open Source](https://img.shields.io/badge/Open%20Source-Yes-success.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent)
@@ -303,11 +304,26 @@ Activate your newly created virtual environment before installing packages:
 Your terminal prompt will now display `(venv)`.
 
 #### 4. Upgrade pip and Install Dependencies
-Install all required libraries specified in `requirements.txt`:
+Use the pinned Python runtime in `.python-version` (`3.11.9`, also mirrored in `runtime.txt`) and install exact hash-verified versions from `requirements-lock.txt`:
 ```bash
 python -m pip install --upgrade pip
+pip install --require-hashes --no-deps -r requirements-lock.txt
 pip install -r requirements.txt
 ```
+
+##### Updating Dependencies
+When adding or upgrading packages in `requirements.txt`:
+1. Update the constraint in `requirements.txt`.
+2. Regenerate the hashed lock file:
+   ```bash
+   pip install pip-tools
+   pip-compile --generate-hashes --output-file=requirements-lock.txt requirements.txt
+   ```
+3. Verify the lock file matches `requirements.txt` and `.python-version`:
+   ```bash
+   python utils/lockfile_validator.py
+   ```
+   CI fails automatically if `requirements-lock.txt` is out of date with `requirements.txt`.
 
 #### 5. Configure Environment Variables
 Create your local `.env` configuration file from the provided safe template:
@@ -1008,9 +1024,17 @@ We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for set
 
 ---
 
+### Test Coverage & CI Threshold
+
+Test coverage is measured in CI (`.github/workflows/ci.yml`) using `.coveragerc` and `utils/coverage_summary.py`:
+- **Excluded paths**: `tests/*`, `*/__pycache__/*`, `*/migrations/*`, `scripts/*`, `build/*`, `dist/*`.
+- **Threshold**: Configured via `fail_under = 60` in `.coveragerc` (or overridden with `COVERAGE_THRESHOLD`). CI fails if coverage drops below this threshold.
+- **PR Summary**: Each pull request receives a Markdown coverage summary in the job summary and PR comments.
+
 ## Community & Support
 
 - 🆘 [Support Guide](SUPPORT.md) - Get help and common solutions
+- 📊 [Anonymous Usage Counters](docs/ANONYMOUS_USAGE_COUNTERS.md) - Opt-in aggregate-only feature usage counts (`python scripts/view_usage_counters.py`)
 - 📘 [Production Incident Runbook](docs/RUNBOOK.md) - On-call diagnostics, user communication, and recovery procedures
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
