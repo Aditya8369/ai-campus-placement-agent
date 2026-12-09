@@ -694,6 +694,10 @@ def analyze():
 
         if isinstance(analysis_payload, dict):
             analysis_payload["extracted_resume_text"] = extracted_resume_text
+            if (request.form.get("is_ocr_based") or "").strip().lower() in ("1", "true", "yes"):
+                from utils.pdf_reader import OCR_QUALITY_WARNING
+                analysis_payload["is_ocr_based"] = True
+                analysis_payload["ocr_quality_warning"] = OCR_QUALITY_WARNING
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
             if pdf_metadata_hygiene:
@@ -6261,6 +6265,36 @@ def api_download_project_readme():
     response.headers["Content-Type"] = "text/markdown; charset=utf-8"
     response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
     return response
+
+
+@analysis_bp.route("/api/ocr/extract", methods=["POST"])
+def api_ocr_extract_resume():
+    """Detect scanned PDFs and optionally run local OCR when ENABLE_OCR_FALLBACK is enabled."""
+    import tempfile
+    from utils.pdf_reader import extract_pdf_with_ocr_metadata
+
+    uploaded = request.files.get("resume")
+    if not uploaded or not uploaded.filename:
+        return jsonify({"success": False, "error": "Please select a PDF file."}), 400
+    if not uploaded.filename.lower().endswith(".pdf"):
+        return jsonify({"success": False, "error": "OCR is only supported for PDF files."}), 400
+
+    run_ocr = (request.form.get("run_ocr") or "").strip().lower() in ("1", "true", "yes")
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+            uploaded.save(tmp.name)
+            tmp_path = tmp.name
+        result = extract_pdf_with_ocr_metadata(tmp_path, run_ocr=run_ocr)
+        return jsonify({"success": True, **result}), 200
+    except (ValueError, TimeoutError) as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
 
 
 
