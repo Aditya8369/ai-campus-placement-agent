@@ -2503,6 +2503,61 @@ def cancel_email_change_request():
     return redirect(url_for("auth.request_email_change_view"))
 
 
+@auth_bp.route("/settings/profile-defaults", methods=["GET", "POST"])
+def profile_defaults_settings_view():
+    """View and edit optional session-only student profile defaults."""
+    from utils.session_profile_defaults import (
+        clear_session_defaults,
+        get_session_defaults,
+        save_session_defaults,
+        skip_session_questionnaire,
+    )
+
+    if request.method == "POST":
+        action = (request.form.get("action") or "save").strip().lower()
+        if action == "skip":
+            skip_session_questionnaire(flask_session)
+            flash("Onboarding questionnaire skipped. You can fill in defaults anytime here.", "info")
+        elif action == "clear":
+            clear_session_defaults(flask_session)
+            flash("Session defaults cleared.", "info")
+        else:
+            save_session_defaults(
+                flask_session,
+                {
+                    "branch": request.form.get("branch", ""),
+                    "graduation_year": request.form.get("graduation_year", ""),
+                    "target_roles": request.form.get("target_roles", ""),
+                    "preferred_locations": request.form.get("preferred_locations", ""),
+                    "goals": request.form.get("goals", ""),
+                },
+            )
+            flash("Session profile defaults updated for this session.", "success")
+        return redirect(url_for("auth.profile_defaults_settings_view"))
+
+    defaults = get_session_defaults(flask_session)
+    return render_template("profile_defaults_settings.html", defaults=defaults)
+
+
+@auth_bp.route("/api/session/profile-defaults", methods=["POST"])
+def api_save_session_profile_defaults():
+    """Save optional student profile defaults strictly in Flask session."""
+    from utils.session_profile_defaults import save_session_defaults
+
+    payload = request.get_json(silent=True) or {}
+    saved = save_session_defaults(flask_session, payload)
+    return jsonify({"success": True, "defaults": saved}), 200
+
+
+@auth_bp.route("/api/session/profile-defaults/skip", methods=["POST"])
+def api_skip_session_profile_defaults():
+    """Mark the optional onboarding questionnaire as skipped in Flask session."""
+    from utils.session_profile_defaults import skip_session_questionnaire
+
+    defaults = skip_session_questionnaire(flask_session)
+    return jsonify({"success": True, "defaults": defaults}), 200
+
+
 @auth_bp.route("/verify-email-change/<token>", methods=["GET"])
 def verify_email_change_token(token):
     """

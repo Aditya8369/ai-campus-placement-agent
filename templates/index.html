@@ -163,6 +163,9 @@
             <li><a class="dropdown-item" href="/drive-day-checklist">
               <i class="fa-solid fa-clipboard-check me-2 text-success"></i>Drive Day Checklist
             </a></li>
+            <li><a class="dropdown-item" href="/settings/profile-defaults">
+              <i class="fa-solid fa-sliders me-2 text-info"></i>Profile Defaults (Session)
+            </a></li>
             <li><a class="dropdown-item" href="/video-readiness">
               <i class="fa-solid fa-video me-2 text-info"></i>Video Readiness Check
             </a></li>
@@ -645,6 +648,55 @@
         <div class="col-12 col-xl-10 mx-auto">
           <div class="card glass-card home-workspace-card p-4 p-lg-5">
             <h3 class="fw-bold mb-4 text-center">{{ _t('workspace_title', 'Placement Analysis Workspace') }}</h3>
+
+            <!-- Optional Session-Only Onboarding Questionnaire -->
+            {% if show_onboarding_questionnaire is defined and show_onboarding_questionnaire %}
+            <div id="sessionOnboardingCard" class="card border border-primary-subtle bg-light-subtle rounded-4 p-3 p-md-4 mb-4">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                <div>
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small mb-1">
+                    Optional &bull; Session Only
+                  </span>
+                  <h4 class="h6 fw-bold mb-0">Quick Background Setup</h4>
+                  <small class="text-muted">Set your branch, graduation year, target roles, locations, and goals to prefill forms during this session.</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnSkipOnboarding">
+                  Skip for now
+                </button>
+              </div>
+              <form id="sessionOnboardingForm" class="row g-2 mt-1">
+                <div class="col-md-4">
+                  <input type="text" class="form-control form-control-sm rounded-pill" id="onboardBranch" placeholder="Branch (e.g. CSE, IT)">
+                </div>
+                <div class="col-md-2">
+                  <input type="number" class="form-control form-control-sm rounded-pill" id="onboardGradYear" min="2000" max="2040" placeholder="Grad Year">
+                </div>
+                <div class="col-md-3">
+                  <input type="text" class="form-control form-control-sm rounded-pill" id="onboardTargetRoles" placeholder="Target roles (comma-sep)">
+                </div>
+                <div class="col-md-3">
+                  <input type="text" class="form-control form-control-sm rounded-pill" id="onboardLocations" placeholder="Locations (comma-sep)">
+                </div>
+                <div class="col-md-9">
+                  <input type="text" class="form-control form-control-sm rounded-pill" id="onboardGoals" placeholder="Placement goals (optional)">
+                </div>
+                <div class="col-md-3 d-grid">
+                  <button type="submit" class="btn btn-sm btn-primary rounded-pill">Save Session Defaults</button>
+                </div>
+              </form>
+            </div>
+            {% elif session_profile_defaults is defined and (session_profile_defaults.branch or session_profile_defaults.target_roles) %}
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 px-3 py-2 bg-light rounded-3 border small">
+              <span>
+                <i class="fa-solid fa-sliders text-primary me-1"></i>
+                Session defaults active
+                {% if session_profile_defaults.branch %}&bull; <strong>{{ session_profile_defaults.branch }}</strong>{% endif %}
+                {% if session_profile_defaults.graduation_year %}({{ session_profile_defaults.graduation_year }}){% endif %}
+                {% if session_profile_defaults.target_roles %}&bull; {{ session_profile_defaults.target_roles|join(', ') }}{% endif %}
+              </span>
+              <a href="/settings/profile-defaults" class="text-decoration-none fw-semibold">Edit in Settings</a>
+            </div>
+            {% endif %}
 
             <!-- Form Reset Confirmation Alert -->
             <div id="formResetAlert" class="alert alert-success alert-dismissible fade show d-none p-2 px-3 small d-flex align-items-center justify-content-between rounded-3 mb-3" role="alert">
@@ -2029,6 +2081,44 @@
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
+<script>
+  (function () {
+    const card = document.getElementById("sessionOnboardingCard");
+    if (!card) return;
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    const skipBtn = document.getElementById("btnSkipOnboarding");
+    const form = document.getElementById("sessionOnboardingForm");
+
+    if (skipBtn) {
+      skipBtn.addEventListener("click", async () => {
+        await fetch("/api/session/profile-defaults/skip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+        });
+        card.classList.add("d-none");
+      });
+    }
+
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const payload = {
+          branch: document.getElementById("onboardBranch")?.value || "",
+          graduation_year: document.getElementById("onboardGradYear")?.value || "",
+          target_roles: document.getElementById("onboardTargetRoles")?.value || "",
+          preferred_locations: document.getElementById("onboardLocations")?.value || "",
+          goals: document.getElementById("onboardGoals")?.value || "",
+        };
+        const res = await fetch("/api/session/profile-defaults", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) window.location.reload();
+      });
+    }
+  })();
+</script>
 </body>
 
 </html>
