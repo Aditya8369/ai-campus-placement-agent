@@ -584,10 +584,13 @@ def create_app(config_override=None) -> Flask:
         """
         Injects session expiration and timeout settings into all Jinja templates.
         """
+        from utils.session_profile_defaults import get_session_defaults, is_questionnaire_pending
         return {
             "session_timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
             "session_warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
             "is_authenticated": bool(flask_session.get("user_id")),
+            "session_profile_defaults": get_session_defaults(flask_session),
+            "show_onboarding_questionnaire": is_questionnaire_pending(flask_session),
         }
 
 
