@@ -357,6 +357,17 @@ def career_preferences_view():
         return redirect(url_for("jobs.career_preferences_view"))
 
     prefs = get_career_preferences(student_id)
+    from utils.session_profile_defaults import get_session_defaults
+    session_defaults = get_session_defaults(flask_session)
+    if isinstance(prefs, dict):
+        if not prefs.get("target_roles") and session_defaults.get("target_roles"):
+            prefs["target_roles"] = list(session_defaults["target_roles"])
+        if not prefs.get("preferred_locations") and session_defaults.get("preferred_locations"):
+            prefs["preferred_locations"] = list(session_defaults["preferred_locations"])
+        if not prefs.get("branch") and session_defaults.get("branch"):
+            prefs["branch"] = session_defaults["branch"]
+        if not prefs.get("graduation_year") and session_defaults.get("graduation_year"):
+            prefs["graduation_year"] = session_defaults["graduation_year"]
     options = get_available_preference_options()
     recommendations = get_career_recommendations(student_id, preferences=prefs)
 

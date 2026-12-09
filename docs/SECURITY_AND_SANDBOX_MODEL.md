@@ -6,10 +6,11 @@
 
 ## 1. Threat Model & Mitigation Matrix
 
-Because the platform accepts raw user text (resumes, offer-letter clauses, Git/Linux commands, SQL `CREATE INDEX` DDL, and `SELECT` queries) and renders dynamic feedback in browser templates, every module enforces defense-in-depth controls across four primary threat vectors:
+Because the platform accepts raw user text (resumes, offer-letter clauses, Git/Linux commands, SQL `CREATE INDEX` DDL, and `SELECT` queries) and renders dynamic feedback in browser templates, every module enforces defense-in-depth controls across these primary threat vectors:
 
 | Threat Vector | Attack Surface | Primary Mitigation Layers |
 | :--- | :--- | :--- |
+| **Server-Side Request Forgery (SSRF)** | Job-description URL import (`/api/job-description/extract-url`) | HTTP(S) URLs on ports 80/443 only, rejection of private/non-global DNS answers, IP-pinned connections preserving Host/TLS identity, validation on every redirect, disabled proxies, timeouts, and response-size caps. |
 | **Arbitrary SQL / DDL Execution & DoS** | SQL Index Lab (`/sql-index-lab`) & SQL Query Sandboxes | Ephemeral `:memory:` SQLite instances per request, strict regex/keyword allowlisting, `PRAGMA query_only = ON`, `sqlite3.Connection.set_authorizer` callbacks, and `set_progress_handler` CPU step limits (`~500ms` budget). |
 | **Stored & Reflected Cross-Site Scripting (XSS)** | Interview Experience Archive, Eligibility Rules, Study Planner, Onboarding Milestones, Quiz & Audit Feedback | Mandatory DOM text encoding (`escapeHtml()` via `document.createElement("div").textContent`) prior to `innerHTML` interpolation; Jinja2 auto-escaping enabled on all `.html` templates. |
 | **Cross-Site Request Forgery (CSRF)** | State-mutating `POST`, `PATCH`, and `DELETE` endpoints | Synchronizer token embedded in `<meta name="csrf-token">` and transmitted via `X-CSRFToken` request headers on every `fetch()` mutation. |
@@ -17,7 +18,13 @@ Because the platform accepts raw user text (resumes, offer-letter clauses, Git/L
 
 ---
 
-## 2. Read-Only `:memory:` SQLite Defense-in-Depth Layers
+## 2. Job-URL Import SSRF Controls
+
+The job-description URL importer in `utils/job_url_extractor.py` accepts only HTTP(S) URLs on ports 80 and 443, resolves each hostname, and rejects every non-global result. Its HTTP transport connects only to those validated IP addresses while retaining the original hostname for the HTTP `Host` header and HTTPS certificate/SNI checks. Proxies and caller-provided session adapters are disabled for the request, and each redirect is resolved and checked before another request is made. Requests also retain bounded connect/read timeouts, redirect count, and response size.
+
+---
+
+## 3. Read-Only `:memory:` SQLite Defense-in-Depth Layers
 
 Interactive SQL labs execute user-supplied SQL against ephemeral, in-memory SQLite connections (`sqlite3.connect(":memory:")`) that are created fresh per API call and closed in a `finally:` block—never touching the application's persistent disk database (`Config.DATABASE_PATH`).
 
