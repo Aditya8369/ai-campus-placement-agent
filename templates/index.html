@@ -67,6 +67,9 @@
             <li><a class="dropdown-item" href="/compare-resumes">
               <i class="fa-solid fa-code-compare me-2 text-primary"></i>Compare Versions
             </a></li>
+            <li><a class="dropdown-item" href="/multi-jd-analyzer">
+              <i class="fa-solid fa-ranking-star me-2 text-primary"></i>Multi-JD Skill Ranker
+            </a></li>
             {% if feature_flags is not defined or feature_flags.get('github_analyzer', True) %}
             <li><a class="dropdown-item" href="/github-analyzer">
               <i class="fa-brands fa-github me-2"></i>GitHub Audit
@@ -78,6 +81,9 @@
             </a></li>
             <li><a class="dropdown-item" href="/project-readme">
               <i class="fa-brands fa-markdown me-2 text-dark"></i>Project README Generator
+            </a></li>
+            <li><a class="dropdown-item" href="/portfolio-generator">
+              <i class="fa-solid fa-globe me-2 text-primary"></i>Static Portfolio Generator
             </a></li>
             <li><hr class="dropdown-divider"></li>
             <li><h6 class="dropdown-header">Opportunities</h6></li>
@@ -133,6 +139,9 @@
             <li><a class="dropdown-item" href="/company-checklist">
               <i class="fa-solid fa-list-check me-2 text-success"></i>Company Checklist
             </a></li>
+            <li><a class="dropdown-item" href="/knowledge-base">
+              <i class="fa-solid fa-book-open me-2 text-primary"></i>Placement Knowledge Base
+            </a></li>
             <li><a class="dropdown-item" href="/outreach-messages">
               <i class="fa-solid fa-paper-plane me-2 text-primary"></i>Alumni &amp; Recruiter Outreach
             </a></li>
@@ -165,6 +174,9 @@
             </a></li>
             <li><a class="dropdown-item" href="/interview-history">
               <i class="fa-solid fa-chart-line me-2 text-success"></i>Interview History
+            </a></li>
+            <li><a class="dropdown-item" href="/online-interview-checklist">
+              <i class="fa-solid fa-video me-2 text-primary"></i>Online Interview Checklist
             </a></li>
             <li><a class="dropdown-item" href="/interview-experiences">
               <i class="fa-solid fa-building-user me-2"></i>Interview Experiences
@@ -1062,7 +1074,7 @@
                   </div>
                   {% endif %}
                   <textarea name="job_description" id="jdInput" rows="4" class="form-control rounded-3" aria-label="Job description or target role benchmark"
-                    placeholder="Paste the job post description here to check your matching compatibility..."></textarea>
+                    placeholder="Paste the job post description here to check your matching compatibility...">{{ prefill_job_description|default('') }}</textarea>
                   <input type="hidden" name="jd_was_truncated" id="jdWasTruncatedInput" value="false">
                   <input type="hidden" name="jd_original_length" id="jdOriginalLengthInput" value="">
                   <input type="hidden" name="jd_truncation_strategy" id="jdTruncationStrategyInput" value="head">
@@ -1241,11 +1253,64 @@
 
               <!-- Privacy Notice & Third-Party AI Consent (#304) -->
               <div class="mb-4 p-3 bg-light rounded-3 border" id="privacyConsentBox">
-                <div class="form-check d-flex align-items-start gap-2 mb-0">
+                <div class="form-check d-flex align-items-start gap-2 mb-2">
                   <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="privacyConsentCheck" name="privacy_consent" value="true" required>
                   <label class="form-check-label small text-secondary" for="privacyConsentCheck">
                     I consent to having my resume text processed by the Gemini AI service and stored in accordance with the <a href="{{ url_for('privacy_policy') }}" target="_blank" class="text-primary fw-semibold text-decoration-underline">Privacy Notice</a>.
                   </label>
+                </div>
+                <div class="form-check d-flex align-items-start gap-2 mb-0 pt-2 border-top">
+                  <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="usageCountersConsentToggle">
+                  <label class="form-check-label small text-secondary" for="usageCountersConsentToggle">
+                    Optional: Allow anonymous feature usage counters (off by default; counts feature names only — never resume text, names, or IP addresses).
+                  </label>
+                </div>
+              </div>
+              <script>
+                (function () {
+                  const toggle = document.getElementById("usageCountersConsentToggle");
+                  if (!toggle) return;
+                  fetch("/api/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
+                    if (d && d.success) toggle.checked = Boolean(d.consent_granted);
+                  }).catch(function () {});
+                  toggle.addEventListener("change", function () {
+                    fetch("/api/usage-consent", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ consent_granted: toggle.checked })
+                    }).catch(function () {});
+                  });
+                })();
+              </script>
+
+              <!-- Non-English Resume Confirmation Warning (#1238) -->
+              <input type="hidden" name="confirm_non_english" id="confirmNonEnglishInput" value="false">
+              <div id="languageConfirmationBox"
+                   class="alert alert-warning border-warning rounded-3 p-3 mb-3 d-none"
+                   role="alertdialog"
+                   aria-labelledby="languageWarningHeading"
+                   aria-describedby="languageWarningMessage">
+                <div class="d-flex align-items-start gap-2">
+                  <i class="fa-solid fa-language text-warning fs-4 mt-1 flex-shrink-0" aria-hidden="true"></i>
+                  <div class="flex-grow-1">
+                    <h6 class="fw-bold text-warning-emphasis mb-1" id="languageWarningHeading">
+                      Mostly Non-English Resume Detected
+                    </h6>
+                    <p class="small text-dark mb-1" id="languageWarningMessage">
+                      Most of this resume appears to be written in another language.
+                    </p>
+                    <p class="small text-secondary mb-3" id="languageWarningRecommendation">
+                      Because our ATS scorer and keyword matcher are English-centric, this may result in a low score and misleading skill gaps.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn btn-sm btn-warning fw-semibold rounded-pill px-3" id="btnConfirmLanguageContinue">
+                        <i class="fa-solid fa-check me-1" aria-hidden="true"></i> Continue Anyway
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnCancelLanguageWarning">
+                        <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i> Cancel
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 

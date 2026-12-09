@@ -102,6 +102,7 @@ from .email_preview import email_preview_bp
 from .portfolio import portfolio_bp
 from .pwa import PWA_ENDPOINTS, pwa_bp
 from blueprints.situational_judgement import situational_judgement_bp
+from blueprints.skill_confidence import skill_confidence_bp
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +131,8 @@ def create_app(config_override=None) -> Flask:
 
     app.config["SESSION_TIMEOUT_SECONDS"] = getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)
     app.config["SESSION_WARNING_SECONDS"] = getattr(config, "SESSION_WARNING_SECONDS", 120)
+    app.config["SESSION_KEEPALIVE_INTERVAL_SECONDS"] = getattr(config, "SESSION_KEEPALIVE_INTERVAL_SECONDS", 60)
+    app.config["SESSION_DRAFT_AUTOSAVE_MS"] = getattr(config, "SESSION_DRAFT_AUTOSAVE_MS", 400)
     app.config["DISPLAY_TIMEZONE"] = getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata")
     app.config["TIMEZONE"] = getattr(config, "TIMEZONE", "Asia/Kolkata")
 
@@ -584,13 +587,17 @@ def create_app(config_override=None) -> Flask:
         """
         Injects session expiration and timeout settings into all Jinja templates.
         """
-        from utils.session_profile_defaults import get_session_defaults, is_questionnaire_pending
+        from utils.session_timeout_service import get_session_timing_config
+
+        timing = get_session_timing_config(current_app.config)
         return {
-            "session_timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
-            "session_warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
+            "session_timeout_seconds": timing["timeout_seconds"],
+            "session_warning_seconds": timing["warning_seconds"],
+            "session_keepalive_interval_seconds": timing["keepalive_interval_seconds"],
+            "session_draft_autosave_ms": timing["draft_autosave_ms"],
             "is_authenticated": bool(flask_session.get("user_id")),
-            "session_profile_defaults": get_session_defaults(flask_session),
-            "show_onboarding_questionnaire": is_questionnaire_pending(flask_session),
+            "ai_features_enabled": current_app.config.get("AI_FEATURES_ENABLED", True),
+            "ai_disabled_banner": current_app.config.get("AI_DISABLED_BANNER"),
         }
 
 
@@ -1227,6 +1234,7 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(portfolio_bp)
     app.register_blueprint(pwa_bp)
     app.register_blueprint(situational_judgement_bp)
+    app.register_blueprint(skill_confidence_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):
