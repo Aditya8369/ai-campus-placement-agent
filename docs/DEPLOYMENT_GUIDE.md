@@ -160,6 +160,7 @@ docker compose up -d --build
 - **Fail-Closed Production Policy**: When `APP_ENV=production`, `FLASK_ENV=production`, or `VERCEL=1`, the application rejects any attempt to enable Flask debug mode (overriding any CLI `--debug` flags or `FLASK_DEBUG=1` variables).
 - **Concurrency & Resource Management**: Worker processes are dynamically calculated from CPU cores (`max(2, min(8, (cpu_count * 2) + 1))`), configurable via `WEB_CONCURRENCY` or `GUNICORN_WORKERS`.
 - **Safe Development Binding**: When debug mode is active during local development (`python app.py --debug`), host binding is restricted to `127.0.0.1` to prevent exposing the interactive debugger over external networks.
+- **HTTPS Reverse Proxy & Security Headers**: Never expose Gunicorn/Flask directly to the internet; place it behind Nginx or Caddy with automatic HTTPS certificates, proxy upload limits, and HSTS/CSP/frame/content-type headers as detailed in the [Reverse Proxy, HTTPS & Security Headers Guide](REVERSE_PROXY_AND_HOST_SECURITY.md).
 
 ---
 

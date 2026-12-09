@@ -189,6 +189,43 @@ def api_calculate_company_eligibility(company_name: str):
         return jsonify({"status": "error", "success": False, "error": str(exc)}), 500
 
 
+@jobs_bp.route("/eligibility-checker", methods=["GET", "POST"])
+def eligibility_checker_view():
+    """Render academic eligibility checker against data/company_eligibility_criteria.json."""
+    from utils.academic_eligibility_checker import evaluate_student_eligibility
+
+    student_academic = {
+        "tenth_pct": request.values.get("tenth_pct", "").strip(),
+        "twelfth_pct": request.values.get("twelfth_pct", "").strip(),
+        "degree_pct": request.values.get("degree_pct", "").strip(),
+        "active_backlogs": request.values.get("active_backlogs", "").strip(),
+        "branch": request.values.get("branch", "").strip(),
+    }
+    evaluation = evaluate_student_eligibility(student_academic)
+    return render_template(
+        "eligibility_checker.html",
+        student_academic=student_academic,
+        evaluation=evaluation,
+    )
+
+
+@jobs_bp.route("/api/eligibility-checker/evaluate", methods=["POST"])
+def api_eligibility_checker_evaluate():
+    """Evaluate student academic details against company eligibility criteria JSON."""
+    from utils.academic_eligibility_checker import evaluate_student_eligibility
+
+    payload = request.get_json(silent=True) or {}
+    student_academic = {
+        "tenth_pct": payload.get("tenth_pct"),
+        "twelfth_pct": payload.get("twelfth_pct"),
+        "degree_pct": payload.get("degree_pct"),
+        "active_backlogs": payload.get("active_backlogs"),
+        "branch": payload.get("branch"),
+    }
+    evaluation = evaluate_student_eligibility(student_academic)
+    return jsonify({"success": True, "evaluation": evaluation}), 200
+
+
 @jobs_bp.route("/api/company/<company_name>/process-timeline", methods=["GET"])
 def api_get_company_process_timeline(company_name: str):
     """Returns typical stages, average durations, and official/community split (#624)."""
@@ -320,6 +357,17 @@ def career_preferences_view():
         return redirect(url_for("jobs.career_preferences_view"))
 
     prefs = get_career_preferences(student_id)
+    from utils.session_profile_defaults import get_session_defaults
+    session_defaults = get_session_defaults(flask_session)
+    if isinstance(prefs, dict):
+        if not prefs.get("target_roles") and session_defaults.get("target_roles"):
+            prefs["target_roles"] = list(session_defaults["target_roles"])
+        if not prefs.get("preferred_locations") and session_defaults.get("preferred_locations"):
+            prefs["preferred_locations"] = list(session_defaults["preferred_locations"])
+        if not prefs.get("branch") and session_defaults.get("branch"):
+            prefs["branch"] = session_defaults["branch"]
+        if not prefs.get("graduation_year") and session_defaults.get("graduation_year"):
+            prefs["graduation_year"] = session_defaults["graduation_year"]
     options = get_available_preference_options()
     recommendations = get_career_recommendations(student_id, preferences=prefs)
 
