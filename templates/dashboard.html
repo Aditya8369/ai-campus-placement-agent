@@ -500,6 +500,7 @@
             {% if result.interview_questions and not (result.failed_sections and 'interview_questions' in
             result.failed_sections) %}
             <!-- Existing successful Interview Questions markup renders here unchanged -->
+            {% with speech_bar_id='dashboard_iq' %}{% include "_speech_controls_bar.html" %}{% endwith %}
             <ul class="list-group list-group-flush">
               {% for q in result.interview_questions %}
               <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
@@ -507,13 +508,23 @@
                   <span class="badge bg-secondary me-2">{{ q.category if q is mapping else 'Interview' }}</span>
                   <span class="suggestion-text">{{ q.question if q is mapping else q }}</span>
                 </div>
-                <button type="button"
-                  class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                  data-copy-text="{{ (q.question if q is mapping else q)|e }}"
-                  title="Copy interview question"
-                  aria-label="Copy interview question">
-                  <i class="fa-regular fa-copy" aria-hidden="true"></i>
-                </button>
+                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                  <button type="button"
+                    class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 btn-listen-question"
+                    data-question-text="{{ (q.question if q is mapping else q)|e }}"
+                    title="Listen to interview question"
+                    aria-label="Listen to interview question"
+                    aria-pressed="false">
+                    <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i> Listen
+                  </button>
+                  <button type="button"
+                    class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                    data-copy-text="{{ (q.question if q is mapping else q)|e }}"
+                    title="Copy interview question"
+                    aria-label="Copy interview question">
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                  </button>
+                </div>
               </li>
               {% endfor %}
             </ul>
@@ -2099,9 +2110,63 @@
       </div>
       {% endif %}
 
+      <!-- Contact & Profile Link Format Audit Card -->
+      {% set contact_audit = analysis.results.contact_audit if analysis and analysis.results and analysis.results.contact_audit is defined else none %}
+      {% if contact_audit and contact_audit.has_warnings %}
+      <div class="card glass-card p-4 border-0 mb-4" id="contactAuditCard">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h5 class="fw-bold mb-0">
+            <i class="fa-solid fa-address-card text-warning me-2"></i>Contact &amp; Profile Link Audit
+          </h5>
+          <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-1">
+            {{ contact_audit.warnings|length }} Warning(s)
+          </span>
+        </div>
+        <ul class="mb-0 small ps-3">
+          {% for w in contact_audit.warnings %}
+          <li class="mb-1">{{ w }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
       <!-- ATS-Style Resume Score & Section-Wise Breakdown (#494) -->
       {% if ats_breakdown or r_sum.ats_breakdown %}
       {% set breakdown = ats_breakdown|default(r_sum.ats_breakdown) %}
+      {% if breakdown.no_experience_guidance is defined and breakdown.no_experience_guidance.missing_experience_detected %}
+      {% set neg = breakdown.no_experience_guidance %}
+      <div class="card glass-card p-4 border-0 mb-4" id="noExperienceGuidanceCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-3 py-1 mb-1">
+              No-Experience Guidance Mode
+            </span>
+            <h5 class="fw-bold mb-1">Building a Strong Resume Without Formal Work Experience</h5>
+            <p class="text-secondary small mb-0" id="noExpBannerMessage">{{ neg.banner_message }}</p>
+          </div>
+          <button type="button" id="btnToggleNoExpMode"
+            class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+            data-active="{{ 'true' if neg.active else 'false' }}">
+            {{ 'Switch Off Guidance Mode' if neg.active else 'Enable Guidance Mode' }}
+          </button>
+        </div>
+        {% if neg.active and neg.categories %}
+        <div class="row g-3" id="noExpGuidanceCategories">
+          {% for cat in neg.categories %}
+          <div class="col-md-6">
+            <div class="p-3 rounded-3 bg-light h-100 small">
+              <div class="fw-bold text-dark mb-1">{{ cat.title }}</div>
+              <div class="text-secondary mb-2">{{ cat.advice }}</div>
+              <div class="p-2 rounded bg-white border">
+                <strong>Fictional Example:</strong> {{ cat.example }}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
       <div class="card glass-card p-4 border-0 mb-4" id="atsScoreBreakdownSection">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
           <div>
@@ -2121,6 +2186,9 @@
               <span class="fw-bold fs-4 text-dark" id="atsBreakdownTotalScore">{{ breakdown.total_score }}</span>
               <span class="text-muted small">/ 100</span>
             </div>
+            <span class="badge bg-light text-secondary border px-2 py-1 rounded-pill small" id="atsScoringProfileBadge">
+              Profile: {{ breakdown.profile_name|default('default') }}
+            </span>
             <span
               class="badge {{ 'bg-success-subtle text-success' if breakdown.total_score >= 80 else ('bg-primary-subtle text-primary' if breakdown.total_score >= 65 else 'bg-warning-subtle text-dark border-warning-subtle') }} border fs-6 px-3 py-2 rounded-pill"
               id="atsBreakdownRatingBadge">
@@ -3058,6 +3126,9 @@
           </h4>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('skill_confidence.skill_confidence_page', analysis_id=analysis.id) }}">
+              <i class="fa-solid fa-gauge-high me-1" aria-hidden="true"></i> Rate skill confidence
+            </a>
           <span
             class="badge bg-{{ delta_data.badge_class }}-subtle text-{{ delta_data.badge_class }} border border-{{ delta_data.badge_class }}-subtle px-3 py-2 rounded-pill fw-semibold"
             id="deltaBadge">
@@ -6594,6 +6665,12 @@
           <h4 class="fw-bold mb-0"><i class="fa-solid fa-route text-primary me-2"></i> 6-Week Learning Roadmap</h4>
         </div>
         <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="btnImBehindRoadmap"
+            class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-semibold"
+            data-analysis-id="{{ analysis_id }}"
+            title="Adjust roadmap if you missed weeks or have fewer study hours">
+            <i class="fa-solid fa-clock-rotate-left me-1"></i> I'm behind
+          </button>
           <button id="btnOpenCalendarModal" class="btn btn-outline-success btn-sm rounded-pill px-3"
             data-bs-toggle="modal" data-bs-target="#roadmapCalendarModal"
             title="Export study tasks to your calendar (.ics)" aria-label="Add study plan to calendar">
@@ -6603,6 +6680,83 @@
             <i class="fa-solid fa-download me-1"></i> Export Study Plan (.md)
           </button>
         </div>
+      </div>
+
+      <!-- Deterministic "I'm Behind" Roadmap Rescheduler Panel (#1237) -->
+      <div class="p-3 p-md-4 mb-4 rounded-4 bg-warning-subtle border border-warning shadow-sm d-none"
+        id="roadmapBehindFormContainer" role="region" aria-label="Reschedule roadmap behind schedule">
+        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+          <div>
+            <h6 class="fw-bold text-warning-emphasis mb-0">
+              <i class="fa-solid fa-calendar-minus me-1"></i> Adjust Roadmap for Lost Time or Reduced Hours
+            </h6>
+            <small class="text-secondary">
+              Redistributes remaining topics deterministically without calling AI — high-priority skill gaps are always kept.
+            </small>
+          </div>
+          <button type="button" class="btn-close btn-sm" id="btnCloseBehindPanel" aria-label="Close"></button>
+        </div>
+        <div class="row g-3 align-items-end mt-1">
+          <div class="col-md-4 col-sm-6">
+            <label for="behindWeeksLostInput" class="form-label small fw-bold mb-1">
+              Weeks Lost (e.g. exam/illness)
+            </label>
+            <input type="number" id="behindWeeksLostInput" class="form-control form-control-sm rounded-pill"
+              min="0" max="5" step="1" value="{{ roadmap_reschedule.summary.weeks_lost if roadmap_reschedule and roadmap_reschedule.summary else 1 }}">
+          </div>
+          <div class="col-md-4 col-sm-6">
+            <label for="behindAvailableHoursInput" class="form-label small fw-bold mb-1">
+              Available Hours / Week (0 to pause)
+            </label>
+            <input type="number" id="behindAvailableHoursInput" class="form-control form-control-sm rounded-pill"
+              min="0" max="40" step="1" value="{{ roadmap_reschedule.summary.available_hours_per_week if roadmap_reschedule and roadmap_reschedule.summary else 10 }}">
+          </div>
+          <div class="col-md-4 col-12 d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-warning fw-semibold rounded-pill px-3 flex-grow-1"
+              id="btnApplyRoadmapReschedule" data-analysis-id="{{ analysis_id }}">
+              <i class="fa-solid fa-arrows-rotate me-1"></i> Redistribute Plan
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+              id="btnCancelRoadmapReschedule">
+              Cancel
+            </button>
+          </div>
+        </div>
+        <div class="small text-danger mt-2 d-none" id="roadmapRescheduleError" role="alert"></div>
+      </div>
+
+      <!-- Reschedule Diff Summary & Original Roadmap Toggle (#1237) -->
+      <div class="p-3 mb-4 rounded-4 bg-info-subtle border border-info-subtle shadow-xs {% if not roadmap_reschedule %}d-none{% endif %}"
+        id="roadmapRescheduleSummaryBox" role="region" aria-label="Roadmap reschedule changes">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="badge bg-info text-dark rounded-pill px-3 py-1 fw-semibold">
+              <i class="fa-solid fa-bolt me-1"></i> Adjusted Plan Active
+            </span>
+            <span class="small fw-semibold text-dark" id="roadmapRescheduleHeadline">
+              {% if roadmap_reschedule and roadmap_reschedule.summary %}
+              {{ roadmap_reschedule.summary.remaining_weeks }} weeks &bull; {{ roadmap_reschedule.summary.available_hours_per_week }} hrs/wk &bull; {{ roadmap_reschedule.summary.high_priority_preserved_count }} high-priority skill(s) kept
+              {% endif %}
+            </span>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3"
+              id="btnToggleOriginalRoadmap">
+              <i class="fa-solid fa-clock-rotate-left me-1"></i> View Original Roadmap
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+              id="btnResetToOriginalRoadmap" data-analysis-id="{{ analysis_id }}">
+              <i class="fa-solid fa-rotate-left me-1"></i> Restore Original
+            </button>
+          </div>
+        </div>
+        <ul class="small text-secondary mb-0 ps-3" id="roadmapChangesList">
+          {% if roadmap_reschedule and roadmap_reschedule.changes %}
+          {% for ch in roadmap_reschedule.changes %}
+          <li>{{ ch.message }}</li>
+          {% endfor %}
+          {% endif %}
+        </ul>
       </div>
 
       <!-- Interactive Missing Skills Timeline Customizer (#536) -->
@@ -6809,12 +6963,39 @@
           </div>
         </div>
       </div>
-      <!-- Week-by-Week Learning Roadmap Timeline (#536) -->
+      <!-- Preserved Original Roadmap View (#1237) -->
+      <div class="d-none mb-4 p-3 rounded-4 bg-white border border-secondary-subtle" id="originalRoadmapTimelineContainer">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+          <h6 class="fw-bold text-secondary mb-0">
+            <i class="fa-solid fa-archive me-1"></i> Original Unmodified Roadmap
+          </h6>
+          <span class="badge bg-secondary-subtle text-secondary border rounded-pill">Original Plan Preserved</span>
+        </div>
+        <div class="row g-2" id="originalRoadmapCards">
+          {% set orig_plan = (roadmap_reschedule.original_plan if (roadmap_reschedule and roadmap_reschedule.original_plan) else (initial_timeline_roadmap.plan if (initial_timeline_roadmap and initial_timeline_roadmap.plan) else (analysis.results.learning_roadmap|default([])))) %}
+          {% for ow in orig_plan %}
+          <div class="col-md-6">
+            <div class="p-3 bg-light rounded-3 border h-100 small">
+              <div class="fw-bold text-dark mb-1">{{ ow.week }} ({{ ow.estimated_hours|default(10) }} hrs/wk)</div>
+              {% if ow.skills %}
+              <div class="text-primary mb-1">{{ ow.skills|join(', ') }}</div>
+              {% endif %}
+              <ul class="mb-0 ps-3 text-secondary">
+                {% for ot in (ow.topics|default(ow.tasks|default([])))[:3] %}
+                <li>{{ ot }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Week-by-Week Learning Roadmap Timeline (#536, #1237) -->
       <div
-        class="timeline-wrapper {% if initial_timeline_roadmap and initial_timeline_roadmap.is_zero_missing %}d-none{% endif %}"
+        class="timeline-wrapper {% if initial_timeline_roadmap and initial_timeline_roadmap.is_zero_missing and not roadmap_reschedule %}d-none{% endif %}"
         id="customRoadmapTimeline">
-        {% set active_plan = (initial_timeline_roadmap.plan if (initial_timeline_roadmap and
-        initial_timeline_roadmap.plan) else (analysis.results.learning_roadmap|default([]))) %}
+        {% set active_plan = (roadmap_reschedule.plan if (roadmap_reschedule and roadmap_reschedule.plan) else (initial_timeline_roadmap.plan if (initial_timeline_roadmap and initial_timeline_roadmap.plan) else (analysis.results.learning_roadmap|default([])))) %}
         {% for w in active_plan %}
         <div class="timeline-node" data-week-index="{{ loop.index }}">
           <div class="card border-0 bg-light p-4 rounded-4 shadow-sm week-card"
@@ -6936,11 +7117,20 @@
                   Interview Prep Questions</h6>
                 <ul class="mb-0 small list-unstyled">
                   {% for question in w.interview_questions %}
-                  <li class="mb-1"><label class="form-check-label d-flex align-items-start"><input type="checkbox"
+                  <li class="mb-1 d-flex justify-content-between align-items-start gap-2"><label class="form-check-label d-flex align-items-start"><input type="checkbox"
                         class="form-check-input roadmap-task-check me-2 flex-shrink-0 mt-1"
                         data-analysis-id="{{ analysis_id }}"
                         data-task-id="{{ w.week|replace(' ', '_') }}_q_{{ loop.index }}"
-                        aria-label="Mark task completed: {{ question|escape }}"><span>{{ question }}</span></label></li>
+                        aria-label="Mark task completed: {{ question|escape }}"><span>{{ question }}</span></label>
+                    <button type="button"
+                      class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 flex-shrink-0 btn-listen-question"
+                      data-question-text="{{ question|e }}"
+                      title="Listen to interview question"
+                      aria-label="Listen to interview question"
+                      aria-pressed="false">
+                      <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i> Listen
+                    </button>
+                  </li>
                   {% endfor %}
                 </ul>
                 {% endif %}
@@ -8936,6 +9126,7 @@
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
+<script src="{{ url_for('static', filename='js/question_speech.js') }}"></script>
 </body>
 
 </html>
