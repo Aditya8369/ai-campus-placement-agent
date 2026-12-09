@@ -2474,6 +2474,64 @@ def cancel_email_change_request():
     return redirect(url_for("auth.request_email_change_view"))
 
 
+@auth_bp.route("/settings/session-backup", methods=["GET"])
+def session_backup_view():
+    """Render the Session Backup & Restore page."""
+    from utils.session_bundle_service import (
+        CURRENT_SCHEMA_VERSION,
+        RESUME_PRIVACY_NOTE,
+        export_session_bundle,
+    )
+
+    preview = export_session_bundle(flask_session, include_resume_text=False)
+    return render_template(
+        "session_backup.html",
+        bundle_preview=preview,
+        schema_version=CURRENT_SCHEMA_VERSION,
+        privacy_note=RESUME_PRIVACY_NOTE,
+    )
+
+
+@auth_bp.route("/api/session/bundle/export", methods=["GET"])
+def api_export_session_bundle():
+    """Download a versioned JSON export of session trackers, journals, checklists, progress, and settings."""
+    from flask import Response
+    from utils.session_bundle_service import export_session_bundle
+
+    include_resume = request.args.get("include_resume_text", "0").strip().lower() in ("1", "true", "yes")
+    bundle = export_session_bundle(flask_session, include_resume_text=include_resume)
+    return Response(
+        json.dumps(bundle, indent=2),
+        mimetype="application/json",
+        headers={
+            "Content-Disposition": "attachment; filename=placement-session-backup.json"
+        },
+    )
+
+
+@auth_bp.route("/api/session/bundle/import", methods=["POST"])
+def api_import_session_bundle():
+    """Validate, migrate, and import a session backup JSON file using merge or replace mode."""
+    from utils.session_bundle_service import import_session_bundle
+
+    mode = (request.form.get("mode") or (request.get_json(silent=True) or {}).get("mode") or "merge").strip().lower()
+    raw_json = ""
+    if "bundle_file" in request.files and request.files["bundle_file"].filename:
+        raw_json = request.files["bundle_file"].read().decode("utf-8", errors="replace")
+    elif request.is_json:
+        raw_json = request.get_data(as_text=True)
+    else:
+        raw_json = request.form.get("bundle_json") or ""
+
+    ok, message, meta = import_session_bundle(raw_json, flask_session, mode=mode)
+    if request.is_json or request.headers.get("Accept", "").startswith("application/json"):
+        status_code = 200 if ok else 400
+        return jsonify({"success": ok, "message": message, "meta": meta}), status_code
+
+    flash(message, "success" if ok else "danger")
+    return redirect(url_for("auth.session_backup_view"))
+
+
 @auth_bp.route("/verify-email-change/<token>", methods=["GET"])
 def verify_email_change_token(token):
     """
