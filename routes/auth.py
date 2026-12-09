@@ -2503,59 +2503,62 @@ def cancel_email_change_request():
     return redirect(url_for("auth.request_email_change_view"))
 
 
-@auth_bp.route("/settings/profile-defaults", methods=["GET", "POST"])
-def profile_defaults_settings_view():
-    """View and edit optional session-only student profile defaults."""
-    from utils.session_profile_defaults import (
-        clear_session_defaults,
-        get_session_defaults,
-        save_session_defaults,
-        skip_session_questionnaire,
+@auth_bp.route("/settings/session-backup", methods=["GET"])
+def session_backup_view():
+    """Render the Session Backup & Restore page."""
+    from utils.session_bundle_service import (
+        CURRENT_SCHEMA_VERSION,
+        RESUME_PRIVACY_NOTE,
+        export_session_bundle,
     )
 
-    if request.method == "POST":
-        action = (request.form.get("action") or "save").strip().lower()
-        if action == "skip":
-            skip_session_questionnaire(flask_session)
-            flash("Onboarding questionnaire skipped. You can fill in defaults anytime here.", "info")
-        elif action == "clear":
-            clear_session_defaults(flask_session)
-            flash("Session defaults cleared.", "info")
-        else:
-            save_session_defaults(
-                flask_session,
-                {
-                    "branch": request.form.get("branch", ""),
-                    "graduation_year": request.form.get("graduation_year", ""),
-                    "target_roles": request.form.get("target_roles", ""),
-                    "preferred_locations": request.form.get("preferred_locations", ""),
-                    "goals": request.form.get("goals", ""),
-                },
-            )
-            flash("Session profile defaults updated for this session.", "success")
-        return redirect(url_for("auth.profile_defaults_settings_view"))
-
-    defaults = get_session_defaults(flask_session)
-    return render_template("profile_defaults_settings.html", defaults=defaults)
+    preview = export_session_bundle(flask_session, include_resume_text=False)
+    return render_template(
+        "session_backup.html",
+        bundle_preview=preview,
+        schema_version=CURRENT_SCHEMA_VERSION,
+        privacy_note=RESUME_PRIVACY_NOTE,
+    )
 
 
-@auth_bp.route("/api/session/profile-defaults", methods=["POST"])
-def api_save_session_profile_defaults():
-    """Save optional student profile defaults strictly in Flask session."""
-    from utils.session_profile_defaults import save_session_defaults
+@auth_bp.route("/api/session/bundle/export", methods=["GET"])
+def api_export_session_bundle():
+    """Download a versioned JSON export of session trackers, journals, checklists, progress, and settings."""
+    from flask import Response
+    from utils.session_bundle_service import export_session_bundle
 
-    payload = request.get_json(silent=True) or {}
-    saved = save_session_defaults(flask_session, payload)
-    return jsonify({"success": True, "defaults": saved}), 200
+    include_resume = request.args.get("include_resume_text", "0").strip().lower() in ("1", "true", "yes")
+    bundle = export_session_bundle(flask_session, include_resume_text=include_resume)
+    return Response(
+        json.dumps(bundle, indent=2),
+        mimetype="application/json",
+        headers={
+            "Content-Disposition": "attachment; filename=placement-session-backup.json"
+        },
+    )
 
 
-@auth_bp.route("/api/session/profile-defaults/skip", methods=["POST"])
-def api_skip_session_profile_defaults():
-    """Mark the optional onboarding questionnaire as skipped in Flask session."""
-    from utils.session_profile_defaults import skip_session_questionnaire
+@auth_bp.route("/api/session/bundle/import", methods=["POST"])
+def api_import_session_bundle():
+    """Validate, migrate, and import a session backup JSON file using merge or replace mode."""
+    from utils.session_bundle_service import import_session_bundle
 
-    defaults = skip_session_questionnaire(flask_session)
-    return jsonify({"success": True, "defaults": defaults}), 200
+    mode = (request.form.get("mode") or (request.get_json(silent=True) or {}).get("mode") or "merge").strip().lower()
+    raw_json = ""
+    if "bundle_file" in request.files and request.files["bundle_file"].filename:
+        raw_json = request.files["bundle_file"].read().decode("utf-8", errors="replace")
+    elif request.is_json:
+        raw_json = request.get_data(as_text=True)
+    else:
+        raw_json = request.form.get("bundle_json") or ""
+
+    ok, message, meta = import_session_bundle(raw_json, flask_session, mode=mode)
+    if request.is_json or request.headers.get("Accept", "").startswith("application/json"):
+        status_code = 200 if ok else 400
+        return jsonify({"success": ok, "message": message, "meta": meta}), status_code
+
+    flash(message, "success" if ok else "danger")
+    return redirect(url_for("auth.session_backup_view"))
 
 
 @auth_bp.route("/verify-email-change/<token>", methods=["GET"])
