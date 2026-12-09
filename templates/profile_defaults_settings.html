@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Session Profile Defaults - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-bs-theme", savedTheme);
+    })();
+  </script>
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-body-tertiary min-vh-100 d-flex flex-column text-body">
+  <nav class="navbar navbar-expand-lg bg-body border-bottom py-2 py-md-3 sticky-top">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/jobs" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-briefcase me-1"></i> Jobs
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5 flex-grow-1" id="main-content" tabindex="-1">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="mb-4">
+          <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+            <i class="fa-solid fa-clock me-1"></i> Session-Only Settings (Not Saved Outside Session)
+          </span>
+          <h1 class="h2 fw-bold mb-1">Profile Defaults &amp; Goals</h1>
+          <p class="text-secondary mb-0">
+            Optionally set your branch, graduation year, target roles, preferred locations, and goals to prefill forms across the app during this session.
+          </p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'success' if category == 'success' else 'info' }} rounded-4 mb-3" role="alert">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-3 p-md-4">
+          <form method="POST" action="/settings/profile-defaults" id="profileDefaultsSettingsForm" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-6">
+              <label for="branch" class="form-label small fw-semibold">Branch / Department</label>
+              <input type="text" class="form-control rounded-pill" id="branch" name="branch"
+                value="{{ defaults.branch }}" placeholder="e.g. CSE, IT, ECE, MECH">
+            </div>
+            <div class="col-md-6">
+              <label for="graduation_year" class="form-label small fw-semibold">Graduation Year</label>
+              <input type="number" class="form-control rounded-pill" id="graduation_year" name="graduation_year"
+                min="2000" max="2040" value="{{ defaults.graduation_year if defaults.graduation_year is not none else '' }}" placeholder="e.g. 2027">
+            </div>
+            <div class="col-md-6">
+              <label for="target_roles" class="form-label small fw-semibold">Target Roles (comma-separated)</label>
+              <input type="text" class="form-control rounded-pill" id="target_roles" name="target_roles"
+                value="{{ defaults.target_roles|join(', ') }}" placeholder="e.g. Software Engineer, Backend Developer">
+            </div>
+            <div class="col-md-6">
+              <label for="preferred_locations" class="form-label small fw-semibold">Preferred Locations (comma-separated)</label>
+              <input type="text" class="form-control rounded-pill" id="preferred_locations" name="preferred_locations"
+                value="{{ defaults.preferred_locations|join(', ') }}" placeholder="e.g. Bengaluru, Hyderabad, Remote">
+            </div>
+            <div class="col-12">
+              <label for="goals" class="form-label small fw-semibold">Placement Goals</label>
+              <textarea class="form-control rounded-4" id="goals" name="goals" rows="3"
+                placeholder="e.g. Target product-based SDE roles and improve DSA + system design">{{ defaults.goals }}</textarea>
+            </div>
+            <div class="col-12 d-flex flex-wrap gap-2 pt-2">
+              <button type="submit" name="action" value="save" class="btn btn-primary rounded-pill px-4">
+                <i class="fa-solid fa-check me-1"></i> Save for Session
+              </button>
+              <button type="submit" name="action" value="skip" class="btn btn-outline-secondary rounded-pill px-3">
+                Skip for Now
+              </button>
+              <button type="submit" name="action" value="clear" class="btn btn-outline-danger rounded-pill px-3 ms-auto">
+                Clear Session Defaults
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+
+</html>

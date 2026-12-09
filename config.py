@@ -210,6 +210,9 @@ CSP_REPORT_MAX_BYTES = int(os.getenv("CSP_REPORT_MAX_BYTES", "16384"))
 MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
 MIN_PDF_EXTRACTED_CHARS = MIN_PDF_TEXT_CHARS
 ENABLE_OCR_FALLBACK = os.getenv("ENABLE_OCR_FALLBACK", "false").lower() in ("true", "1", "yes")
+OCR_MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "5"))
+OCR_TIMEOUT_SECONDS = float(os.getenv("OCR_TIMEOUT_SECONDS", "20.0"))
+OCR_MAX_FILE_BYTES = int(os.getenv("OCR_MAX_FILE_BYTES", str(5 * 1024 * 1024)))
 
 # Gemini API Transient Error Retry & Exponential Backoff Configurations (Issue #155, #497)
 # Transient errors (429 rate limit, 500/503 server errors, network timeouts) are retried automatically.
@@ -230,6 +233,8 @@ AI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
 SESSION_TIMEOUT_MINUTES = int(os.getenv("SESSION_TIMEOUT_MINUTES", "30"))
 SESSION_TIMEOUT_SECONDS = int(os.getenv("SESSION_TIMEOUT_SECONDS", str(SESSION_TIMEOUT_MINUTES * 60)))
 SESSION_WARNING_SECONDS = int(os.getenv("SESSION_WARNING_SECONDS", "120"))
+SESSION_KEEPALIVE_INTERVAL_SECONDS = int(os.getenv("SESSION_KEEPALIVE_INTERVAL_SECONDS", "60"))
+SESSION_DRAFT_AUTOSAVE_MS = int(os.getenv("SESSION_DRAFT_AUTOSAVE_MS", "400"))
 
 # Optional CAPTCHA Bot Protection (Cloudflare Turnstile or hCaptcha) (#653)
 # Supported providers: 'turnstile', 'hcaptcha'
