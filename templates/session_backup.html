@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Session Backup &amp; Restore - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-bs-theme", savedTheme);
+    })();
+  </script>
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-body-tertiary min-vh-100 d-flex flex-column text-body">
+  <nav class="navbar navbar-expand-lg bg-body border-bottom py-2 py-md-3 sticky-top">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5 flex-grow-1" id="main-content" tabindex="-1">
+    <div class="row justify-content-center">
+      <div class="col-lg-9">
+        <div class="mb-4">
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+            <i class="fa-solid fa-box-archive me-1"></i> Schema v{{ schema_version }} &bull; Tamper-Checked
+          </span>
+          <h1 class="h2 fw-bold mb-1">Session Backup &amp; Restore</h1>
+          <p class="text-secondary mb-0">
+            Export your session trackers, journals, checklists, progress, and settings into one portable file, and restore them later with merge or replace.
+          </p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'danger' else 'info' }} rounded-4 mb-3" role="alert">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <!-- Privacy Notice -->
+        <div class="alert alert-info border border-info-subtle rounded-4 d-flex align-items-start gap-2 mb-4" role="note" id="resumeExclusionNote">
+          <i class="fa-solid fa-shield-halved mt-1"></i>
+          <div>
+            <strong>Privacy Default:</strong> {{ privacy_note }}
+          </div>
+        </div>
+
+        <div class="row g-4">
+          <!-- Export Card -->
+          <div class="col-md-6">
+            <div class="card bg-body border-0 shadow-sm rounded-4 p-4 h-100 d-flex flex-column justify-content-between">
+              <div>
+                <h2 class="h5 fw-bold mb-2"><i class="fa-solid fa-download text-primary me-2"></i>Export Session Bundle</h2>
+                <p class="small text-secondary mb-3">
+                  Includes trackers ({{ bundle_preview.data.trackers|length }}), journals ({{ bundle_preview.data.journals|length }}), checklists ({{ bundle_preview.data.checklists.checked_ids|length }} ticks), progress, and settings.
+                </p>
+              </div>
+              <form method="GET" action="/api/session/bundle/export" class="d-flex flex-column gap-3">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="includeResumeText" name="include_resume_text" value="1">
+                  <label class="form-check-label small" for="includeResumeText">
+                    Include resume text (excluded by default)
+                  </label>
+                </div>
+                <button type="submit" class="btn btn-primary rounded-pill" id="btnExportSessionBundle">
+                  <i class="fa-solid fa-file-export me-1"></i> Download Backup JSON
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Import Card -->
+          <div class="col-md-6">
+            <div class="card bg-body border-0 shadow-sm rounded-4 p-4 h-100">
+              <h2 class="h5 fw-bold mb-2"><i class="fa-solid fa-upload text-success me-2"></i>Import Session Bundle</h2>
+              <p class="small text-secondary mb-3">
+                Supports schema v{{ schema_version }} and automatically migrates older v1 exports. Invalid or tampered files are rejected without changing current data.
+              </p>
+              <form method="POST" action="/api/session/bundle/import" enctype="multipart/form-data" id="importSessionBundleForm" class="d-flex flex-column gap-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div>
+                  <label for="bundleFileInput" class="form-label small fw-semibold">Backup JSON File</label>
+                  <input type="file" class="form-control rounded-pill" id="bundleFileInput" name="bundle_file" accept="application/json,.json" required>
+                </div>
+                <div>
+                  <label class="form-label small fw-semibold d-block">Import Mode</label>
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="mode" id="importModeMerge" value="merge" checked>
+                    <label class="form-check-label small" for="importModeMerge">Merge with current session</label>
+                  </div>
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="mode" id="importModeReplace" value="replace">
+                    <label class="form-check-label small" for="importModeReplace">Replace current session</label>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-success rounded-pill" id="btnImportSessionBundle">
+                  <i class="fa-solid fa-file-import me-1"></i> Validate &amp; Restore
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+
+</html>

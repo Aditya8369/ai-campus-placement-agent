@@ -500,6 +500,7 @@
             {% if result.interview_questions and not (result.failed_sections and 'interview_questions' in
             result.failed_sections) %}
             <!-- Existing successful Interview Questions markup renders here unchanged -->
+            {% with speech_bar_id='dashboard_iq' %}{% include "_speech_controls_bar.html" %}{% endwith %}
             <ul class="list-group list-group-flush">
               {% for q in result.interview_questions %}
               <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
@@ -507,13 +508,23 @@
                   <span class="badge bg-secondary me-2">{{ q.category if q is mapping else 'Interview' }}</span>
                   <span class="suggestion-text">{{ q.question if q is mapping else q }}</span>
                 </div>
-                <button type="button"
-                  class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                  data-copy-text="{{ (q.question if q is mapping else q)|e }}"
-                  title="Copy interview question"
-                  aria-label="Copy interview question">
-                  <i class="fa-regular fa-copy" aria-hidden="true"></i>
-                </button>
+                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                  <button type="button"
+                    class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 btn-listen-question"
+                    data-question-text="{{ (q.question if q is mapping else q)|e }}"
+                    title="Listen to interview question"
+                    aria-label="Listen to interview question"
+                    aria-pressed="false">
+                    <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i> Listen
+                  </button>
+                  <button type="button"
+                    class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                    data-copy-text="{{ (q.question if q is mapping else q)|e }}"
+                    title="Copy interview question"
+                    aria-label="Copy interview question">
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                  </button>
+                </div>
               </li>
               {% endfor %}
             </ul>
@@ -4697,6 +4708,12 @@
                           class="fa-solid fa-check text-success me-1"></i>{{ strength }}</span>
                       <div class="d-flex align-items-center gap-1 flex-shrink-0">
                         <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ strength|e }}" title="Locate matching text in resume"
+                          aria-label="Locate matching text in resume">
+                          <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button type="button"
                           class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-copy-suggestion"
                           data-copy-text="{{ strength|e }}" title="Copy recommendation"
                           aria-label="Copy recommendation">
@@ -4732,11 +4749,19 @@
                       class="mb-2 p-2 rounded-3 bg-white border d-flex justify-content-between align-items-center gap-2">
                       <span class="small text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ weakness
                         }}</span>
-                      <button type="button"
-                        class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                        data-copy-text="{{ weakness|e }}" title="Copy recommendation" aria-label="Copy recommendation">
-                        <i class="fa-regular fa-copy"></i>
-                      </button>
+                      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ weakness|e }}" title="Locate matching text in resume"
+                          aria-label="Locate matching text in resume">
+                          <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                          data-copy-text="{{ weakness|e }}" title="Copy recommendation" aria-label="Copy recommendation">
+                          <i class="fa-regular fa-copy"></i>
+                        </button>
+                      </div>
                     </li>
                     {% endfor %}
                   </ul>
@@ -4760,11 +4785,19 @@
                     <li
                       class="mb-2 p-2 rounded-3 bg-white border d-flex justify-content-between align-items-center gap-2">
                       <span class="small text-dark">{{ suggestion }}</span>
-                      <button type="button"
-                        class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                        data-copy-text="{{ suggestion|e }}" title="Copy suggestion" aria-label="Copy suggestion">
-                        <i class="fa-regular fa-copy"></i>
-                      </button>
+                      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ suggestion|e }}" title="Locate matching text in resume"
+                          aria-label="Locate matching text in resume">
+                          <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                          data-copy-text="{{ suggestion|e }}" title="Copy suggestion" aria-label="Copy suggestion">
+                          <i class="fa-regular fa-copy"></i>
+                        </button>
+                      </div>
                     </li>
                     {% endfor %}
                   </ul>
@@ -4774,11 +4807,19 @@
                     <li
                       class="mb-2 p-2 rounded-3 bg-white border d-flex justify-content-between align-items-center gap-2">
                       <span class="small text-dark">{{ suggestion }}</span>
-                      <button type="button"
-                        class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                        data-copy-text="{{ suggestion|e }}" title="Copy suggestion" aria-label="Copy suggestion">
-                        <i class="fa-regular fa-copy"></i>
-                      </button>
+                      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ suggestion|e }}" title="Locate matching text in resume"
+                          aria-label="Locate matching text in resume">
+                          <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                          data-copy-text="{{ suggestion|e }}" title="Copy suggestion" aria-label="Copy suggestion">
+                          <i class="fa-regular fa-copy"></i>
+                        </button>
+                      </div>
                     </li>
                     {% endfor %}
                   </ul>
@@ -4819,6 +4860,63 @@
                       </button>
                     </div>
                     <p class="mb-0 small text-dark">{{ analysis.results.resume_analysis.experience_feedback }}</p>
+                  </div>
+
+                  <!-- Per-Project Rubric Breakdown -->
+                  <div class="mt-3 p-3 bg-white rounded-3 border" id="projectRubricBreakdown">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                      <h6 class="fw-bold text-secondary mb-0">
+                        <i class="fa-solid fa-diagram-project text-primary me-1"></i> Per-Project Rubric Evaluation
+                      </h6>
+                      {% if project_rubric_report is defined and project_rubric_report.has_projects %}
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small">
+                        Avg Score: {{ project_rubric_report.average_score }}/{{ project_rubric_report.max_score }}
+                      </span>
+                      {% endif %}
+                    </div>
+                    {% if project_rubric_report is defined and project_rubric_report.has_projects %}
+                      <div class="d-flex flex-column gap-3">
+                        {% for proj in project_rubric_report.projects %}
+                        <div class="p-3 rounded-3 bg-light border project-rubric-card">
+                          <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                            <strong class="small text-dark">{{ proj.title }}</strong>
+                            <span class="badge {{ 'bg-success-subtle text-success border-success-subtle' if proj.score >= 70 else 'bg-warning-subtle text-warning-emphasis border-warning-subtle' }} border rounded-pill px-2 py-1 small">
+                              {{ proj.score }}/{{ proj.max_score }}
+                            </span>
+                          </div>
+                          {% if proj.met_criteria %}
+                          <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for mc in proj.met_criteria %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small">
+                              <i class="fa-solid fa-check me-1"></i>{{ mc.label }} (+{{ mc.weight }})
+                            </span>
+                            {% endfor %}
+                          </div>
+                          {% endif %}
+                          {% if proj.missing_criteria %}
+                          <div class="mt-2 pt-2 border-top">
+                            <span class="small fw-semibold text-danger d-block mb-1">Missing Criteria &amp; Concrete Improvements:</span>
+                            <ul class="mb-0 ps-3 small text-dark">
+                              {% for miss in proj.missing_criteria %}
+                              <li class="mb-1">
+                                <strong>{{ miss.label }}:</strong> {{ miss.concrete_improvement }}
+                              </li>
+                              {% endfor %}
+                            </ul>
+                          </div>
+                          {% else %}
+                          <div class="small text-success fw-medium">
+                            <i class="fa-solid fa-circle-check me-1"></i> All rubric criteria covered!
+                          </div>
+                          {% endif %}
+                        </div>
+                        {% endfor %}
+                      </div>
+                    {% elif project_rubric_report is defined %}
+                      <div class="alert alert-info mb-0 small rounded-3" id="noProjectsHelpfulMessage">
+                        <i class="fa-solid fa-lightbulb me-1"></i> {{ project_rubric_report.empty_message }}
+                      </div>
+                    {% endif %}
                   </div>
                 </div>
               </div>
@@ -4999,6 +5097,12 @@
                           class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill small fw-semibold">
                           <i class="fa-solid fa-circle-xmark me-1"></i> Original Weak Bullet
                         </span>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ b.original_bullet|e }}" title="Locate bullet in resume"
+                          aria-label="Locate original bullet in resume">
+                          <i class="fa-solid fa-crosshairs me-1"></i> Locate
+                        </button>
                       </div>
                       <p class="mb-0 text-dark small fst-italic original-bullet-text">
                         &ldquo;{{ b.original_bullet }}&rdquo;
@@ -5555,8 +5659,7 @@
                 <span class="badge bg-white text-secondary border rounded-pill ms-1">{{ analysis.resume_filename
                   }}</span>
               </div>
-              <div class="d-flex align-items-center gap-2">
-                <span class="small text-muted"><span class="legend-matched-indicator"></span> Matched in Resume</span>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
                 <button type="button"
                   class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-copy-suggestion"
                   id="btnCopyResumeText" data-copy-text="{{ kh.raw_resume_text|e if kh else '' }}"
@@ -5564,6 +5667,36 @@
                   <i class="fa-regular fa-copy me-1"></i> Copy
                 </button>
               </div>
+            </div>
+
+            <!-- Interactive Highlight Legend & Category Toggles -->
+            {% set hc = kh.highlight_counts if (kh and kh.highlight_counts is defined) else {'skill': 0, 'number': 0, 'verb': 0} %}
+            <div class="resume-highlight-legend d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-2 py-2 bg-white rounded-3 border"
+              id="resumeHighlightLegend" role="group" aria-label="Resume highlight legend and category toggles">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <label class="resume-legend-toggle" for="toggleHighlightSkill">
+                  <input type="checkbox" class="form-check-input resume-category-toggle" id="toggleHighlightSkill"
+                    data-highlight-category="skill" checked>
+                  <span class="resume-legend-swatch resume-legend-swatch-skill" aria-hidden="true"></span>
+                  <i class="fa-solid fa-code me-1" aria-hidden="true"></i>
+                  <span>Skills ({{ hc.skill|default(0) }})</span>
+                </label>
+                <label class="resume-legend-toggle" for="toggleHighlightNumber">
+                  <input type="checkbox" class="form-check-input resume-category-toggle" id="toggleHighlightNumber"
+                    data-highlight-category="number" checked>
+                  <span class="resume-legend-swatch resume-legend-swatch-number" aria-hidden="true"></span>
+                  <i class="fa-solid fa-hashtag me-1" aria-hidden="true"></i>
+                  <span>Numbers ({{ hc.number|default(0) }})</span>
+                </label>
+                <label class="resume-legend-toggle" for="toggleHighlightVerb">
+                  <input type="checkbox" class="form-check-input resume-category-toggle" id="toggleHighlightVerb"
+                    data-highlight-category="verb" checked>
+                  <span class="resume-legend-swatch resume-legend-swatch-verb" aria-hidden="true"></span>
+                  <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i>
+                  <span>Action Verbs ({{ hc.verb|default(0) }})</span>
+                </label>
+              </div>
+              <span class="small text-muted" id="resumeFindingMatchStatus" role="status" aria-live="polite"></span>
             </div>
 
             <!-- Scrollable Resume Preview Box -->
@@ -5585,10 +5718,12 @@
               </span>
               <div class="d-flex flex-wrap gap-1" id="matchedKeywordsChipList">
                 {% for kw in kh.matched_keywords %}
-                <span
-                  class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 small">
-                  <i class="fa-solid fa-check me-1"></i>{{ kw }}
-                </span>
+                <button type="button"
+                  class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 small btn-find-in-resume"
+                  data-finding-text="{{ kw|e }}" title="Jump to {{ kw|e }} in resume"
+                  aria-label="Jump to {{ kw|e }} in resume">
+                  <i class="fa-solid fa-check me-1" aria-hidden="true"></i>{{ kw }}
+                </button>
                 {% endfor %}
               </div>
             </div>
@@ -7060,11 +7195,20 @@
                   Interview Prep Questions</h6>
                 <ul class="mb-0 small list-unstyled">
                   {% for question in w.interview_questions %}
-                  <li class="mb-1"><label class="form-check-label d-flex align-items-start"><input type="checkbox"
+                  <li class="mb-1 d-flex justify-content-between align-items-start gap-2"><label class="form-check-label d-flex align-items-start"><input type="checkbox"
                         class="form-check-input roadmap-task-check me-2 flex-shrink-0 mt-1"
                         data-analysis-id="{{ analysis_id }}"
                         data-task-id="{{ w.week|replace(' ', '_') }}_q_{{ loop.index }}"
-                        aria-label="Mark task completed: {{ question|escape }}"><span>{{ question }}</span></label></li>
+                        aria-label="Mark task completed: {{ question|escape }}"><span>{{ question }}</span></label>
+                    <button type="button"
+                      class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 flex-shrink-0 btn-listen-question"
+                      data-question-text="{{ question|e }}"
+                      title="Listen to interview question"
+                      aria-label="Listen to interview question"
+                      aria-pressed="false">
+                      <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i> Listen
+                    </button>
+                  </li>
                   {% endfor %}
                 </ul>
                 {% endif %}
@@ -9060,6 +9204,7 @@
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
+<script src="{{ url_for('static', filename='js/question_speech.js') }}"></script>
 </body>
 
 </html>
