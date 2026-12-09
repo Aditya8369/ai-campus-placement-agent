@@ -575,21 +575,45 @@ def extract_text_with_ocr_fallback(pdf_path: str) -> str:
     """
     Optional optical character recognition (OCR) fallback using pytesseract.
     Only triggered when ENABLE_OCR_FALLBACK is enabled in config.
+    Enforces file size, page count, and time limits.
     Does not trigger any LLM/AI API calls.
     """
     if not getattr(config, "ENABLE_OCR_FALLBACK", False):
         logger.info("OCR fallback is disabled (ENABLE_OCR_FALLBACK=False).")
         return ""
 
+    import time
+
+    max_file_bytes = int(getattr(config, "OCR_MAX_FILE_BYTES", 5 * 1024 * 1024))
+    max_pages = int(getattr(config, "OCR_MAX_PAGES", 5))
+    timeout_seconds = float(getattr(config, "OCR_TIMEOUT_SECONDS", 20.0))
+
+    if os.path.exists(pdf_path):
+        file_size = os.path.getsize(pdf_path)
+        if file_size > max_file_bytes:
+            raise ValueError(
+                f"File size ({file_size} bytes) exceeds OCR limit ({max_file_bytes} bytes)."
+            )
+
     logger.info(f"Triggering local OCR fallback for PDF: {pdf_path}")
+    start_time = time.monotonic()
     try:
         import pytesseract
         from pdf2image import convert_from_path
 
         logger.info(f"Attempting pytesseract OCR extraction for {pdf_path}")
-        images = convert_from_path(pdf_path, first_page=1, last_page=MAX_PDF_PAGES)
+        images = convert_from_path(pdf_path, first_page=1, last_page=max_pages + 1)
+        if len(images) > max_pages:
+            raise ValueError(
+                f"PDF has more than {max_pages} pages, exceeding the OCR page limit."
+            )
+
         tesseract_lines = []
         for img in images:
+            if (time.monotonic() - start_time) > timeout_seconds:
+                raise TimeoutError(
+                    f"OCR processing exceeded the {timeout_seconds:g}s time limit."
+                )
             page_str = pytesseract.image_to_string(img)
             if page_str.strip():
                 tesseract_lines.append(page_str.strip())
@@ -600,10 +624,73 @@ def extract_text_with_ocr_fallback(pdf_path: str) -> str:
             return combined_tess
     except ImportError:
         logger.warning("pytesseract or pdf2image is not installed. Skipping local OCR fallback.")
+    except (ValueError, TimeoutError):
+        raise
     except Exception as tess_err:
         logger.warning(f"pytesseract OCR attempt failed: {tess_err}")
 
     return ""
+
+
+OCR_QUALITY_WARNING = (
+    "This text was extracted using local OCR from a scanned document and may contain "
+    "recognition errors. Please review and correct the text before relying on the results."
+)
+
+
+def extract_pdf_with_ocr_metadata(
+    pdf_path: str,
+    run_ocr: bool = False,
+) -> Dict[str, Any]:
+    """
+    Extract text from a PDF, detecting low-text/scanned PDFs and optionally
+    running local OCR when ENABLE_OCR_FALLBACK is enabled.
+
+    Returns a dict with:
+    - text: extracted text
+    - is_scanned: bool (True if native PDF text < MIN_PDF_TEXT_CHARS)
+    - ocr_enabled: bool (reflects config.ENABLE_OCR_FALLBACK)
+    - is_ocr_based: bool
+    - ocr_quality_warning: str (non-empty when is_ocr_based is True)
+    """
+    ocr_enabled = bool(getattr(config, "ENABLE_OCR_FALLBACK", False))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
+
+    reader = PdfReader(pdf_path)
+    native_parts = []
+    for page in reader.pages:
+        txt = page.extract_text() or ""
+        if txt.strip():
+            native_parts.append(txt.strip())
+    native_text = "\n".join(native_parts).strip()
+
+    if len(native_text) >= min_chars:
+        return {
+            "text": native_text,
+            "is_scanned": False,
+            "ocr_enabled": ocr_enabled,
+            "is_ocr_based": False,
+            "ocr_quality_warning": "",
+        }
+
+    # Low extractable text -> scanned / image-only PDF
+    if not run_ocr or not ocr_enabled:
+        return {
+            "text": native_text,
+            "is_scanned": True,
+            "ocr_enabled": ocr_enabled,
+            "is_ocr_based": False,
+            "ocr_quality_warning": "",
+        }
+
+    ocr_text = extract_text_with_ocr_fallback(pdf_path)
+    return {
+        "text": ocr_text,
+        "is_scanned": True,
+        "ocr_enabled": ocr_enabled,
+        "is_ocr_based": bool(ocr_text.strip()),
+        "ocr_quality_warning": OCR_QUALITY_WARNING if ocr_text.strip() else "",
+    }
 
 
 def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]) -> str:

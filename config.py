@@ -210,6 +210,9 @@ CSP_REPORT_MAX_BYTES = int(os.getenv("CSP_REPORT_MAX_BYTES", "16384"))
 MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
 MIN_PDF_EXTRACTED_CHARS = MIN_PDF_TEXT_CHARS
 ENABLE_OCR_FALLBACK = os.getenv("ENABLE_OCR_FALLBACK", "false").lower() in ("true", "1", "yes")
+OCR_MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "5"))
+OCR_TIMEOUT_SECONDS = float(os.getenv("OCR_TIMEOUT_SECONDS", "20.0"))
+OCR_MAX_FILE_BYTES = int(os.getenv("OCR_MAX_FILE_BYTES", str(5 * 1024 * 1024)))
 
 # Gemini API Transient Error Retry & Exponential Backoff Configurations (Issue #155, #497)
 # Transient errors (429 rate limit, 500/503 server errors, network timeouts) are retried automatically.

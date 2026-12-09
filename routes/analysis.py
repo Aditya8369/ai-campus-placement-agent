@@ -707,6 +707,10 @@ def analyze():
 
         if isinstance(analysis_payload, dict):
             analysis_payload["extracted_resume_text"] = extracted_resume_text
+            if (request.form.get("is_ocr_based") or "").strip().lower() in ("1", "true", "yes"):
+                from utils.pdf_reader import OCR_QUALITY_WARNING
+                analysis_payload["is_ocr_based"] = True
+                analysis_payload["ocr_quality_warning"] = OCR_QUALITY_WARNING
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
             try:

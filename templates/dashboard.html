@@ -589,6 +589,17 @@
     </div>
     {% endif %}
 
+    <!-- OCR-Based Quality Warning Banner -->
+    {% if analysis and analysis.results and analysis.results.is_ocr_based %}
+    <div class="alert alert-warning border border-warning-subtle rounded-4 shadow-sm mb-4 d-flex align-items-start gap-2" role="alert" id="ocrQualityWarningBanner">
+      <i class="fa-solid fa-file-image text-warning mt-1"></i>
+      <div>
+        <strong>OCR-Based Analysis Notice:</strong>
+        {{ analysis.results.ocr_quality_warning or 'This analysis was generated from OCR-recognized text of a scanned resume. Please verify details for recognition accuracy.' }}
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Drive Day Checklist Reminder Banner (#651) -->
     {% if drive_reminder %}
     <div
