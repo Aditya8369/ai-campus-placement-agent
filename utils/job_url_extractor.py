@@ -10,8 +10,9 @@ Security & Reliability Controls:
    - Resolves DNS and blocks private (RFC 1918), loopback (127.0.0.0/8, ::1),
      link-local (169.254.0.0/16, fe80::/10), carrier-grade NAT (100.64.0.0/10),
      multicast, reserved, and unspecified addresses.
-   - Validates IP addresses across all redirects before each request is initiated.
-   - Blocks dangerous non-web destination ports.
+   - Pins each connection to a validated public IP while preserving HTTP Host and TLS identity.
+   - Validates every redirect destination and disables environment-configured proxies.
+   - Allows only standard HTTP(S) ports (80 and 443).
 2. Resource Limits:
    - Enforces a short connect/read timeout (default 8 seconds total).
    - Enforces a strict maximum download size (default 2 MB) via Content-Length and stream chunks.
@@ -29,11 +30,17 @@ import ipaddress
 import logging
 import re
 import socket
+import threading
 import urllib.parse
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import requests
 from bs4 import BeautifulSoup
+from requests.adapters import HTTPAdapter
+from requests.packages.urllib3.connection import HTTPConnection, HTTPSConnection
+from requests.packages.urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
+from requests.packages.urllib3.exceptions import NewConnectionError
+from requests.packages.urllib3.util.connection import create_connection
 
 logger = logging.getLogger(__name__)
 
@@ -48,38 +55,6 @@ MIN_EXTRACTED_CHARS: int = 50
 
 ALLOWED_SCHEMES: frozenset[str] = frozenset({"http", "https"})
 
-# Block well-known internal and non-HTTP service ports from SSRF probing
-DANGEROUS_PORTS: frozenset[int] = frozenset({
-    21,    # FTP
-    22,    # SSH
-    23,    # Telnet
-    25,    # SMTP
-    53,    # DNS
-    69,    # TFTP
-    110,   # POP3
-    111,   # RPC
-    135,   # RPC
-    137,   # NetBIOS
-    138,   # NetBIOS
-    139,   # NetBIOS
-    143,   # IMAP
-    445,   # SMB
-    1433,  # MSSQL
-    1521,  # Oracle DB
-    2049,  # NFS
-    2375,  # Docker
-    2376,  # Docker TLS
-    3306,  # MySQL
-    3389,  # RDP
-    5000,  # Development / Internal services
-    5432,  # PostgreSQL
-    5900,  # VNC
-    6379,  # Redis
-    8500,  # Consul
-    11211, # Memcached
-    27017, # MongoDB
-})
-
 
 class JobURLExtractionError(Exception):
     """Base error raised when fetching or extracting a job posting fails."""
@@ -89,6 +64,167 @@ class JobURLExtractionError(Exception):
 class SSRFSecurityError(JobURLExtractionError):
     """Raised when a request is blocked due to SSRF safety policies."""
     pass
+
+
+def _connect_to_pinned_address(
+    connection: Union[HTTPConnection, HTTPSConnection],
+    addresses: Tuple[str, ...],
+) -> socket.socket:
+    """Try validated addresses without resolving the hostname again."""
+    last_error: Optional[OSError] = None
+    for address in addresses:
+        try:
+            sock: socket.socket = create_connection(
+                (address, connection.port),
+                timeout=connection.timeout,
+                source_address=connection.source_address,
+                socket_options=connection.socket_options,
+            )
+            return sock
+        except OSError as exc:
+            last_error = exc
+
+    raise NewConnectionError(
+        connection, "Could not connect to any validated public address."
+    ) from last_error
+
+
+class _PinnedHTTPConnection(HTTPConnection):
+    """HTTP connection that uses pinned DNS results."""
+
+    def __init__(self, *args: Any, pinned_addresses: Tuple[str, ...], **kwargs: Any) -> None:
+        self._pinned_addresses = pinned_addresses
+        super().__init__(*args, **kwargs)
+
+    def _new_conn(self) -> socket.socket:
+        """Create a socket to a validated IP address."""
+        return _connect_to_pinned_address(self, self._pinned_addresses)
+
+
+class _PinnedHTTPSConnection(HTTPSConnection):
+    """HTTPS connection that uses pinned DNS results and the origin TLS name."""
+
+    def __init__(self, *args: Any, pinned_addresses: Tuple[str, ...], **kwargs: Any) -> None:
+        self._pinned_addresses = pinned_addresses
+        super().__init__(*args, **kwargs)
+
+    def _new_conn(self) -> socket.socket:
+        """Create a socket to a validated IP address."""
+        return _connect_to_pinned_address(self, self._pinned_addresses)
+
+
+class _PinnedHTTPConnectionPool(HTTPConnectionPool):
+    """HTTP pool using the pinned connection implementation."""
+
+    ConnectionCls = _PinnedHTTPConnection
+
+
+class _PinnedHTTPSConnectionPool(HTTPSConnectionPool):
+    """HTTPS pool using the pinned connection implementation."""
+
+    ConnectionCls = _PinnedHTTPSConnection
+
+
+class _PinnedAddressAdapter(HTTPAdapter):
+    """Connect only to IP addresses already checked by the URL safety validator."""
+
+    def __init__(self) -> None:
+        super().__init__(max_retries=0)
+        self._addresses: Dict[Tuple[str, str, int], Tuple[str, ...]] = {}
+        self._addresses_lock = threading.Lock()
+        self._pools: List[Any] = []
+
+    def pin(self, url: str, addresses: Tuple[str, ...]) -> None:
+        """Associate a validated address set with one URL origin."""
+        parsed = urllib.parse.urlsplit(url)
+        origin = _origin_key(parsed)
+        with self._addresses_lock:
+            self._addresses[origin] = addresses
+
+    def get_connection(self, url: str, proxies: Optional[Dict[str, str]] = None) -> Any:
+        """Build a direct connection pool for the validated origin."""
+        if proxies and any(proxies.values()):
+            raise SSRFSecurityError("Proxy connections are not supported for URL extraction.")
+
+        parsed = urllib.parse.urlsplit(url)
+        origin = _origin_key(parsed)
+        with self._addresses_lock:
+            addresses = self._addresses.get(origin)
+
+        if not addresses:
+            raise SSRFSecurityError("The destination was not validated for this request.")
+
+        scheme, hostname, port = origin
+        pool_class = _PinnedHTTPSConnectionPool if scheme == "https" else _PinnedHTTPConnectionPool
+        pool_options: Dict[str, Any] = {
+            "host": hostname,
+            "port": port,
+            "pinned_addresses": addresses,
+        }
+        if scheme == "https":
+            pool_options["server_hostname"] = hostname
+            pool_options["assert_hostname"] = hostname
+        pool = pool_class(**pool_options)
+        with self._addresses_lock:
+            self._pools.append(pool)
+        return pool
+
+    def get_connection_with_tls_context(
+        self,
+        request: requests.PreparedRequest,
+        verify: Union[bool, str],
+        proxies: Optional[Dict[str, str]] = None,
+        cert: Optional[Union[str, Tuple[str, str]]] = None,
+    ) -> Any:
+        """Return the pinned pool through the current Requests adapter API."""
+        if not request.url:
+            raise SSRFSecurityError("The request URL is missing.")
+        return self.get_connection(request.url, proxies)
+
+    def close(self) -> None:
+        """Close the per-request connection pools owned by this adapter."""
+        with self._addresses_lock:
+            pools, self._pools = self._pools, []
+        for pool in pools:
+            pool.close()
+        super().close()
+
+
+def _normalize_hostname(hostname: str) -> str:
+    """Return a canonical IP literal or IDNA hostname for validation and transport."""
+    try:
+        return ipaddress.ip_address(hostname).compressed.lower()
+    except ValueError:
+        try:
+            normalized = hostname.rstrip(".").encode("idna").decode("ascii").lower()
+        except UnicodeError as exc:
+            raise JobURLExtractionError("The URL contains an invalid hostname.") from exc
+        if not normalized:
+            raise JobURLExtractionError("Invalid URL: missing host address.")
+        return normalized
+
+
+def _origin_key(parsed: urllib.parse.SplitResult) -> Tuple[str, str, int]:
+    """Normalize a parsed URL into its scheme, host, and effective port."""
+    scheme = parsed.scheme.lower()
+    hostname = parsed.hostname
+    if not hostname:
+        raise JobURLExtractionError("Invalid URL: missing host address.")
+    normalized_hostname = _normalize_hostname(hostname)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise JobURLExtractionError("The URL contains an invalid port.") from exc
+    return scheme, normalized_hostname, port or (443 if scheme == "https" else 80)
+
+
+def _host_header(url: str) -> str:
+    """Build the Host header from the normalized origin, including non-default ports."""
+    parsed = urllib.parse.urlsplit(url)
+    scheme, hostname, port = _origin_key(parsed)
+    host_value = f"[{hostname}]" if ":" in hostname else hostname
+    default_port = 443 if scheme == "https" else 80
+    return host_value if port == default_port else f"{host_value}:{port}"
 
 
 def is_ip_blocked(ip: Union[ipaddress.IPv4Address, ipaddress.IPv6Address]) -> Tuple[bool, str]:
@@ -123,27 +259,21 @@ def is_ip_blocked(ip: Union[ipaddress.IPv4Address, ipaddress.IPv6Address]) -> Tu
     return False, ""
 
 
-def validate_url_safety(url: str) -> None:
-    """
-    Validates that a URL uses a safe scheme (http/https), does not point to a
-    blocked port, and that its target hostname and resolved IP addresses do not
-    point to private, loopback, or link-local destinations.
-
-    Raises:
-        SSRFSecurityError: If the URL or its resolved target is blocked.
-        JobURLExtractionError: If URL format or DNS resolution is invalid.
-    """
+def _parse_and_validate_url(url: str) -> Tuple[str, str, int]:
+    """Validate URL syntax and return the hostname and effective port."""
     if not url or not isinstance(url, str):
         raise JobURLExtractionError("Please provide a valid URL string.")
 
     cleaned_url = url.strip()
     if not cleaned_url:
         raise JobURLExtractionError("URL cannot be empty.")
+    if any(ord(char) < 32 or ord(char) == 127 for char in cleaned_url) or "\\" in cleaned_url:
+        raise JobURLExtractionError("The URL contains invalid characters.")
 
     try:
         parsed = urllib.parse.urlsplit(cleaned_url)
-    except Exception as e:
-        raise JobURLExtractionError(f"Malformed URL: {e}")
+    except ValueError as exc:
+        raise JobURLExtractionError("Malformed URL.") from exc
 
     scheme = (parsed.scheme or "").lower()
     if scheme not in ALLOWED_SCHEMES:
@@ -152,69 +282,265 @@ def validate_url_safety(url: str) -> None:
             "Please provide a public web URL."
         )
 
+    if parsed.username is not None or parsed.password is not None:
+        raise SSRFSecurityError("URLs containing user information are not allowed.")
+
     hostname = (parsed.hostname or "").strip().lower()
     if not hostname:
         raise JobURLExtractionError("Invalid URL: missing host address.")
 
-    # Remove IPv6 bracket wrapper if present
-    clean_host = hostname.strip("[]")
+    clean_host = _normalize_hostname(hostname)
 
     # Explicit hostname blocklist
-    if clean_host in ("localhost", "127.0.0.1", "::1", "0.0.0.0", "metadata.google.internal", "instance-data"):
+    if clean_host in ("localhost", "metadata.google.internal", "instance-data") or clean_host.endswith(
+        (".localhost", ".local", ".internal")
+    ):
         raise SSRFSecurityError(f"Access to '{hostname}' is blocked for security reasons.")
 
     # Check for port restrictions
-    if parsed.port and parsed.port in DANGEROUS_PORTS:
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise JobURLExtractionError("The URL contains an invalid port.") from exc
+    if port == 0:
+        raise JobURLExtractionError("The URL contains an invalid port.")
+    if port is not None and port not in (80, 443):
         raise SSRFSecurityError(
-            f"Access to port {parsed.port} is blocked for security reasons. "
+            f"Access to port {port} is blocked for security reasons. "
             "Only standard web ports are permitted."
         )
 
-    # Check if host is an integer or hex notation of an IPv4 address (e.g. 2130706433 or 0x7f000001)
+    return hostname, clean_host, port or (443 if scheme == "https" else 80)
+
+
+def _check_integer_ip_notation(hostname: str, clean_host: str) -> None:
+    """Reject legacy integer and hexadecimal representations of blocked IPv4s."""
     try:
         int_ip = int(clean_host, 0)
         parsed_from_int = ipaddress.IPv4Address(int_ip)
-        blocked, reason = is_ip_blocked(parsed_from_int)
-        if blocked:
-            raise SSRFSecurityError(f"Access to '{hostname}' ({parsed_from_int}) is blocked: {reason}")
     except (ValueError, OverflowError):
-        pass
+        return
 
-    # Check if host is already a direct IP address literal
+    blocked, reason = is_ip_blocked(parsed_from_int)
+    if blocked:
+        raise SSRFSecurityError(f"Access to '{hostname}' ({parsed_from_int}) is blocked: {reason}")
+
+
+def _validate_resolved_addresses(hostname: str, addr_info: List[Tuple[Any, ...]]) -> Tuple[str, ...]:
+    """Reject unsafe DNS answers and return deduplicated public IP literals."""
+    validated_addresses: List[str] = []
+    for entry in addr_info:
+        ip_str = entry[4][0]
+        try:
+            ip = ipaddress.ip_address(ip_str)
+        except ValueError as exc:
+            raise SSRFSecurityError(f"Invalid resolved IP address: {ip_str}") from exc
+        blocked, reason = is_ip_blocked(ip)
+        if blocked:
+            raise SSRFSecurityError(
+                f"Host '{hostname}' resolves to a restricted address ({ip_str}): {reason}"
+            )
+        normalized_ip = ip.compressed
+        if normalized_ip not in validated_addresses:
+            validated_addresses.append(normalized_ip)
+
+    if not validated_addresses:
+        raise JobURLExtractionError(f"No IP address found for host '{hostname}'.")
+    return tuple(validated_addresses)
+
+
+def _resolve_public_addresses(hostname: str, clean_host: str, port: int) -> Tuple[str, ...]:
+    """Resolve a host once and validate every resulting address."""
+    _check_integer_ip_notation(hostname, clean_host)
     try:
         direct_ip = ipaddress.ip_address(clean_host)
+    except ValueError:
+        direct_ip = None
+    if direct_ip is not None:
         blocked, reason = is_ip_blocked(direct_ip)
         if blocked:
             raise SSRFSecurityError(f"Access to IP address '{hostname}' is blocked: {reason}")
-        return
-    except ValueError:
-        pass
+        return (direct_ip.compressed,)
 
-    # Hostname is a domain name: resolve DNS records to verify all candidate IPs
     try:
-        addr_info = socket.getaddrinfo(clean_host, None, proto=socket.IPPROTO_TCP)
-    except socket.gaierror:
+        addr_info = socket.getaddrinfo(
+            clean_host,
+            port,
+            type=socket.SOCK_STREAM,
+            proto=socket.IPPROTO_TCP,
+        )
+    except socket.gaierror as exc:
         raise JobURLExtractionError(
             f"Could not resolve host '{hostname}'. Please verify the URL or copy and paste the job description text manually."
-        )
-    except Exception as e:
-        raise JobURLExtractionError(f"DNS lookup error for '{hostname}': {e}")
+        ) from exc
+    except OSError as exc:
+        raise JobURLExtractionError(
+            f"DNS lookup failed for '{hostname}'. Please verify the URL or copy and paste the job description text manually."
+        ) from exc
 
     if not addr_info:
         raise JobURLExtractionError(f"No IP address found for host '{hostname}'.")
+    return _validate_resolved_addresses(hostname, addr_info)
 
-    for entry in addr_info:
-        sockaddr = entry[4]
-        ip_str = sockaddr[0]
+
+def validate_url_safety(url: str) -> Tuple[str, ...]:
+    """
+    Validate the URL and return only public IPs, which the transport pins to.
+
+    Raises:
+        SSRFSecurityError: If the URL or its resolved target is blocked.
+        JobURLExtractionError: If URL format or DNS resolution is invalid.
+    """
+    hostname, clean_host, port = _parse_and_validate_url(url)
+    return _resolve_public_addresses(hostname, clean_host, port)
+
+
+def _send_validated_request(
+    session: requests.Session,
+    adapter: Optional[_PinnedAddressAdapter],
+    url: str,
+    headers: Dict[str, str],
+    timeout: Union[float, Tuple[float, float]],
+) -> requests.Response:
+    """Validate and perform one request using the pinned transport."""
+    addresses = validate_url_safety(url)
+    if adapter is not None:
+        adapter.pin(url, addresses)
+
+    request_headers = dict(headers)
+    request_headers["Host"] = _host_header(url)
+    try:
+        return session.get(
+            url,
+            headers=request_headers,
+            timeout=timeout,
+            stream=True,
+            allow_redirects=False,
+            verify=True,
+        )
+    except requests.exceptions.Timeout as exc:
+        raise JobURLExtractionError(
+            "Connection timed out while fetching the job page. The website might be slow or blocking automated access. "
+            "Please copy and paste the job description text manually."
+        ) from exc
+    except requests.exceptions.SSLError as exc:
+        raise JobURLExtractionError(
+            f"Secure connection (SSL/TLS) failed: {exc}. Please copy and paste the job description text manually."
+        ) from exc
+    except requests.exceptions.RequestException as exc:
+        raise JobURLExtractionError(
+            f"Failed to connect to the job site: {exc}. Please copy and paste the job description text manually."
+        ) from exc
+
+
+def _redirect_target(
+    response: requests.Response,
+    current_url: str,
+    redirect_count: int,
+    max_redirects: int,
+) -> Tuple[Optional[str], int]:
+    """Close a redirect response and return its next URL, if present."""
+    if not (response.is_redirect or response.status_code in (301, 302, 303, 307, 308)):
+        return None, redirect_count
+
+    redirect_count += 1
+    if redirect_count > max_redirects:
+        response.close()
+        raise JobURLExtractionError(
+            f"Too many redirects encountered (maximum allowed is {max_redirects}). "
+            "Please copy and paste the job description text manually."
+        )
+
+    location = response.headers.get("Location")
+    if not location:
+        response.close()
+        raise JobURLExtractionError(
+            "Redirect encountered without a Location header. "
+            "Please copy and paste the job description text manually."
+        )
+
+    try:
+        target_url = urllib.parse.urljoin(current_url, location)
+    except ValueError as exc:
+        response.close()
+        raise JobURLExtractionError("The redirect contains an invalid URL.") from exc
+    response.close()
+    return target_url, redirect_count
+
+
+def _request_final_response(
+    session: requests.Session,
+    adapter: Optional[_PinnedAddressAdapter],
+    url: str,
+    headers: Dict[str, str],
+    timeout: Union[float, Tuple[float, float]],
+    max_redirects: int,
+) -> requests.Response:
+    """Follow redirects manually, validating and pinning every destination."""
+    current_url = url.strip()
+    redirect_count = 0
+    while True:
+        response = _send_validated_request(session, adapter, current_url, headers, timeout)
+        target_url, redirect_count = _redirect_target(
+            response, current_url, redirect_count, max_redirects
+        )
+        if target_url is None:
+            return response
+        current_url = target_url
+
+
+def _read_html_response(response: requests.Response, max_download_size: int) -> str:
+    """Validate response metadata and read HTML within the configured byte limit."""
+    if response.status_code in (401, 403, 429):
+        raise JobURLExtractionError(
+            f"The job posting site restricted automated access (HTTP {response.status_code}). "
+            "Please copy and paste the job description text manually."
+        )
+    if response.status_code != 200:
+        raise JobURLExtractionError(
+            f"Failed to fetch job page (HTTP {response.status_code}). "
+            "Please check the URL or copy and paste the job description text manually."
+        )
+
+    content_type = (response.headers.get("Content-Type") or "").lower()
+    if not ("text/html" in content_type or "application/xhtml+xml" in content_type):
+        raise JobURLExtractionError(
+            f"The URL did not return an HTML web page (received '{content_type or 'unknown format'}'). "
+            "Please copy and paste the job description text manually."
+        )
+
+    content_length = response.headers.get("Content-Length")
+    if content_length:
         try:
-            ip = ipaddress.ip_address(ip_str)
-            blocked, reason = is_ip_blocked(ip)
-            if blocked:
-                raise SSRFSecurityError(
-                    f"Host '{hostname}' resolves to a restricted address ({ip_str}): {reason}"
+            length_int = int(content_length)
+            if length_int > max_download_size:
+                raise JobURLExtractionError(
+                    f"The webpage is too large ({length_int // 1024} KB exceeds limit of "
+                    f"{max_download_size // 1024} KB). Please copy and paste the job description "
+                    "text manually."
                 )
         except ValueError:
-            raise SSRFSecurityError(f"Invalid resolved IP address: {ip_str}")
+            pass
+
+    chunks: List[bytes] = []
+    total_downloaded = 0
+    for chunk in response.iter_content(chunk_size=8192):
+        if not chunk:
+            continue
+        total_downloaded += len(chunk)
+        if total_downloaded > max_download_size:
+            raise JobURLExtractionError(
+                f"The webpage exceeded the maximum download size ({max_download_size // 1024} KB). "
+                "Please copy and paste the job description text manually."
+            )
+        chunks.append(chunk)
+
+    raw_bytes = b"".join(chunks)
+    encoding = response.encoding or "utf-8"
+    try:
+        return raw_bytes.decode(encoding, errors="replace")
+    except (LookupError, UnicodeError):
+        return raw_bytes.decode("utf-8", errors="replace")
 
 
 def fetch_job_page_html(
@@ -231,8 +557,25 @@ def fetch_job_page_html(
     Returns:
         Decoded HTML string of the webpage.
     """
-    if session is None:
-        session = requests.Session()
+    if session is not None and not isinstance(session, requests.Session):
+        raise JobURLExtractionError(
+            "A requests.Session is required to fetch URLs with SSRF protection."
+        )
+
+    owns_session = session is None
+    active_session = session if session is not None else requests.Session()
+    pinned_adapter: Optional[_PinnedAddressAdapter] = None
+    old_adapters: Optional[Dict[str, Any]] = None
+    old_trust_env: Optional[bool] = None
+
+    if isinstance(active_session, requests.Session):
+        pinned_adapter = _PinnedAddressAdapter()
+        old_adapters = active_session.adapters.copy()
+        old_trust_env = active_session.trust_env
+        active_session.trust_env = False
+        active_session.adapters.clear()
+        active_session.mount("http://", pinned_adapter)
+        active_session.mount("https://", pinned_adapter)
 
     headers = {
         "User-Agent": (
@@ -245,118 +588,28 @@ def fetch_job_page_html(
         "Accept-Encoding": "gzip, deflate",
     }
 
-    current_url = url.strip()
-    redirect_count = 0
-    resp = None
-
-    while True:
-        # Strictly validate target URL before initiating network request
-        validate_url_safety(current_url)
-
-        try:
-            resp = session.get(
-                current_url,
-                headers=headers,
-                timeout=timeout,
-                stream=True,
-                allow_redirects=False,
-            )
-        except requests.exceptions.Timeout:
-            raise JobURLExtractionError(
-                "Connection timed out while fetching the job page. The website might be slow or blocking automated access. "
-                "Please copy and paste the job description text manually."
-            )
-        except requests.exceptions.SSLError as e:
-            raise JobURLExtractionError(
-                f"Secure connection (SSL/TLS) failed: {e}. Please copy and paste the job description text manually."
-            )
-        except requests.exceptions.RequestException as e:
-            raise JobURLExtractionError(
-                f"Failed to connect to the job site: {e}. Please copy and paste the job description text manually."
-            )
-
-        # Handle manual redirect resolution to inspect target safety
-        if resp.is_redirect or resp.status_code in (301, 302, 303, 307, 308):
-            redirect_count += 1
-            if redirect_count > max_redirects:
-                resp.close()
-                raise JobURLExtractionError(
-                    f"Too many redirects encountered (maximum allowed is {max_redirects}). "
-                    "Please copy and paste the job description text manually."
-                )
-
-            location = resp.headers.get("Location")
-            if not location:
-                resp.close()
-                raise JobURLExtractionError(
-                    "Redirect encountered without a Location header. "
-                    "Please copy and paste the job description text manually."
-                )
-
-            # Join relative redirects against current URL
-            next_url = urllib.parse.urljoin(current_url, location)
-            resp.close()
-            current_url = next_url
-            continue
-
-        # Terminal non-redirect response reached
-        break
-
+    response: Optional[requests.Response] = None
     try:
-        # Check HTTP status codes
-        if resp.status_code in (401, 403, 429):
-            raise JobURLExtractionError(
-                f"The job posting site restricted automated access (HTTP {resp.status_code}). "
-                "Please copy and paste the job description text manually."
-            )
-        elif resp.status_code != 200:
-            raise JobURLExtractionError(
-                f"Failed to fetch job page (HTTP {resp.status_code}). "
-                "Please check the URL or copy and paste the job description text manually."
-            )
-
-        # Validate Content-Type
-        content_type = (resp.headers.get("Content-Type") or "").lower()
-        if not ("text/html" in content_type or "application/xhtml+xml" in content_type):
-            raise JobURLExtractionError(
-                f"The URL did not return an HTML web page (received '{content_type or 'unknown format'}'). "
-                "Please copy and paste the job description text manually."
-            )
-
-        # Check declared Content-Length
-        content_length = resp.headers.get("Content-Length")
-        if content_length:
-            try:
-                length_int = int(content_length)
-                if length_int > max_download_size:
-                    raise JobURLExtractionError(
-                        f"The webpage is too large ({length_int // 1024} KB exceeds limit of {max_download_size // 1024} KB). "
-                        "Please copy and paste the job description text manually."
-                    )
-            except ValueError:
-                pass
-
-        # Read response body stream with strict size limit
-        chunks: List[bytes] = []
-        total_downloaded = 0
-        for chunk in resp.iter_content(chunk_size=8192):
-            if chunk:
-                total_downloaded += len(chunk)
-                if total_downloaded > max_download_size:
-                    raise JobURLExtractionError(
-                        f"The webpage exceeded the maximum download size ({max_download_size // 1024} KB). "
-                        "Please copy and paste the job description text manually."
-                    )
-                chunks.append(chunk)
-
-        raw_bytes = b"".join(chunks)
-        encoding = resp.encoding or "utf-8"
-        try:
-            return raw_bytes.decode(encoding, errors="replace")
-        except Exception:
-            return raw_bytes.decode("utf-8", errors="replace")
+        response = _request_final_response(
+            active_session,
+            pinned_adapter,
+            url,
+            headers,
+            timeout,
+            max_redirects,
+        )
+        return _read_html_response(response, max_download_size)
     finally:
-        resp.close()
+        if response is not None:
+            response.close()
+        if pinned_adapter is not None:
+            if owns_session:
+                active_session.close()
+            else:
+                active_session.adapters.clear()
+                active_session.adapters.update(old_adapters or {})
+                active_session.trust_env = bool(old_trust_env)
+                pinned_adapter.close()
 
 
 def extract_job_text_from_html(html_content: str, max_length: int = MAX_EXTRACTED_CHARS) -> Dict[str, Any]:
