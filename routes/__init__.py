@@ -623,6 +623,20 @@ def create_app(config_override=None) -> Flask:
             ),
         }
 
+    @app.before_request
+    def enforce_inactivity_privacy_cleanup():
+        """Clear session resume data automatically after inactivity timeout (#1386)."""
+        if request.path.startswith("/static") or request.path in ("/api/session/extend", "/api/session/clear-now"):
+            return None
+        from utils.session_privacy_cleaner import check_and_enforce_inactivity
+        timeout_sec = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
+        warning_sec = current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120))
+        check_and_enforce_inactivity(
+            flask_session,
+            timeout_seconds=timeout_sec,
+            warning_seconds=warning_sec,
+        )
+
     @app.context_processor
     def inject_feature_flags():
         """
@@ -730,6 +744,20 @@ def create_app(config_override=None) -> Flask:
                 if version:
                     values["v"] = version
 
+
+    @app.before_request
+    def enforce_inactivity_privacy_cleanup():
+        """Clear session resume data automatically after inactivity timeout (#1386)."""
+        if request.path.startswith("/static") or request.path in ("/api/session/extend", "/api/session/clear-now"):
+            return None
+        from utils.session_privacy_cleaner import check_and_enforce_inactivity
+        timeout_sec = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
+        warning_sec = current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120))
+        check_and_enforce_inactivity(
+            flask_session,
+            timeout_seconds=timeout_sec,
+            warning_seconds=warning_sec,
+        )
 
     @app.context_processor
     def inject_feature_flags():

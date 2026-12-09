@@ -6403,75 +6403,27 @@ def api_download_project_readme():
     return response
 
 
-@analysis_bp.route("/portfolio-generator", methods=["GET"])
-def static_portfolio_view():
-    """Renders the static single-page HTML portfolio generator."""
-    from utils.static_portfolio_generator import PORTFOLIO_THEMES, extract_portfolio_from_resume
+@analysis_bp.route("/api/session/extend", methods=["POST"])
+def api_extend_session():
+    """Extends the active session inactivity timer (#1386)."""
+    from utils.session_privacy_cleaner import extend_session
 
-    initial_portfolio = {}
-    analysis_id = request.args.get("analysis_id", "").strip()
-    if analysis_id:
-        record = get_analysis(analysis_id)
-        if record and _is_student_authorized(record):
-            resume_text = (record.get("results") or {}).get("extracted_resume_text", "")
-            if resume_text:
-                initial_portfolio = extract_portfolio_from_resume(resume_text)
-
-    return render_template(
-        "static_portfolio.html",
-        themes=PORTFOLIO_THEMES,
-        initial_portfolio=initial_portfolio,
-    )
+    ts = extend_session(flask_session)
+    return jsonify({
+        "success": True,
+        "last_activity": ts,
+        "timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
+        "warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
+    }), 200
 
 
-@analysis_bp.route("/api/portfolio-generator/parse", methods=["POST"])
-def api_portfolio_parse():
-    """Parses resume text into editable portfolio sections."""
-    from utils.static_portfolio_generator import extract_portfolio_from_resume
+@analysis_bp.route("/api/session/clear-now", methods=["POST"])
+def api_clear_session_now():
+    """Immediately clears uploaded text, results, notes, and temp files (#1386)."""
+    from utils.session_privacy_cleaner import clear_session_data
 
-    payload = request.get_json(silent=True) or request.form
-    resume_text = (payload.get("resume_text", "") if payload else "").strip()
-    if not resume_text:
-        return jsonify({"success": False, "error": "resume_text is required."}), 400
-    return jsonify({"success": True, "portfolio": extract_portfolio_from_resume(resume_text)}), 200
-
-
-@analysis_bp.route("/api/portfolio-generator/preview", methods=["POST"])
-def api_portfolio_preview():
-    """Renders live HTML preview of the single-page portfolio."""
-    from utils.static_portfolio_generator import render_portfolio_html
-
-    payload = request.get_json(silent=True) or {}
-    portfolio = payload.get("portfolio") or {}
-    html_out = render_portfolio_html(
-        portfolio,
-        theme=payload.get("theme", "minimal"),
-        include_email=bool(payload.get("include_email", False)),
-        include_phone=bool(payload.get("include_phone", False)),
-        include_address=bool(payload.get("include_address", False)),
-        inline_css=True,
-    )
-    return jsonify({"success": True, "html": html_out}), 200
-
-
-@analysis_bp.route("/api/portfolio-generator/export-zip", methods=["POST"])
-def api_portfolio_export_zip():
-    """Exports the static portfolio site (index.html, styles.css, README.md) as a ZIP."""
-    from utils.static_portfolio_generator import export_portfolio_zip
-
-    payload = request.get_json(silent=True) or {}
-    portfolio = payload.get("portfolio") or {}
-    zip_bytes = export_portfolio_zip(
-        portfolio,
-        theme=payload.get("theme", "minimal"),
-        include_email=bool(payload.get("include_email", False)),
-        include_phone=bool(payload.get("include_phone", False)),
-        include_address=bool(payload.get("include_address", False)),
-    )
-    resp = make_response(zip_bytes)
-    resp.headers["Content-Type"] = "application/zip"
-    resp.headers["Content-Disposition"] = 'attachment; filename="portfolio-site.zip"'
-    return resp
+    res = clear_session_data(flask_session)
+    return jsonify({"success": True, **res}), 200
 
 
 
