@@ -15,7 +15,10 @@ from utils.gemini import (
     AIResponseFormatError,
     scrub_api_key,
 )
-from agents.coordinator_schema import validate_coordinator_payload
+from agents.coordinator_schema import (
+    validate_coordinator_payload,
+    validate_coordinator_payload_with_errors,
+)
 from utils.prompt_security import (
     sanitize_untrusted_text,
     encapsulate_untrusted_input,
@@ -251,20 +254,11 @@ Candidate Resume Text:
             logger.warning(f"CoordinatorAgent: AI response flagged by safety validator: {security_flags}")
         raw_json_response = sanitized_response
 
-        # 7. Validate response structure, bounds, and Pydantic schema before delegation
-        schema_ok, raw_json_response, schema_errors = validate_output_against_schema(
-            raw_json_response,
-            required_dict_keys=("resume_analysis", "job_match", "interview_questions"),
-            list_keys=("skill_gap", "learning_roadmap"),
-            score_ranges={
-                "resume_analysis.ats_score": (0, 100),
-                "job_match.match_percentage": (0, 100),
-            },
+        # 7. Validate response blocks with Pydantic schema before delegation
+        logger.info("CoordinatorAgent: Validating JSON blocks against Pydantic/JSON schema.")
+        validated_blocks, section_status, section_errors = validate_coordinator_payload_with_errors(
+            raw_json_response
         )
-        if not schema_ok:
-            logger.warning(f"CoordinatorAgent: Schema validation adjusted response issues: {schema_errors}")
-        logger.info("CoordinatorAgent: Validating JSON blocks against Pydantic schema.")
-        validated_blocks, section_status = validate_coordinator_payload(raw_json_response)
 
         # 6. Execute selected analyzers through the fault-isolated pipeline
         logger.info("CoordinatorAgent: Running analyzer pipeline.")
@@ -428,7 +422,8 @@ Candidate Resume Text:
             "overall_recommendation_summary": overall_summary_block,
             "grounding_audit": grounding_audit,
             "conflicts": conflicts,
-            "section_status": merged_section_status,
+            "section_status": section_status,
+            "section_errors": section_errors,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
             "prompt_version": prompt_version,
@@ -623,6 +618,7 @@ Candidate Resume Text:
             "grounding_audit": grounding_audit,
             "conflicts": conflicts,
             "section_status": section_status,
+            "section_errors": section_errors,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
             "prompt_version": prompt_version,
