@@ -508,6 +508,8 @@ Use the Blueprint decorator for your area (e.g. `@interview_bp.route("/path")` r
 
 We welcome contributions of new company interview guides, hiring process breakdowns, commonly asked questions, and verified campus recruitment criteria.
 
+> **No Code Changes Required:** For a step-by-step walkthrough with copy-pasteable example entries, source expectations, and validation commands, see [docs/CONTRIBUTING_COMPANY_GUIDE.md](docs/CONTRIBUTING_COMPANY_GUIDE.md).
+
 ### Company Data Locations
 
 Company data is stored as JSON in the `data/` directory:
