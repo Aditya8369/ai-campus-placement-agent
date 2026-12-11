@@ -18,6 +18,10 @@ document.addEventListener("DOMContentLoaded", () => {
     let currentSortBy = "deadline";
     let currentSortDir = "asc";
     let currentStatusFilter = "all";
+    const searchInput = document.getElementById("searchApplicationsInput");
+    const btnClearSearch = document.getElementById("btnClearSearch");
+    let currentSearchQuery = searchInput ? searchInput.value.trim() : "";
+    let searchDebounceTimer = null;
 
     function getCsrfToken() {
         const meta = document.querySelector('meta[name="csrf-token"]');
@@ -45,12 +49,28 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (!applications.length) {
+            const emptyMsg = currentSearchQuery
+                ? `No applications matched "<strong>${escapeHtml(currentSearchQuery)}</strong>". Try a different keyword or clear the search.`
+                : "No matching applications found.";
+            const clearBtnHtml = currentSearchQuery
+                ? `<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" id="btnEmptyClearSearch">Clear Search</button></div>`
+                : "";
             tableBody.innerHTML = `
         <tr id="emptyApplicationsRow">
           <td colspan="7" class="text-center text-muted py-4">
-            No matching applications found.
+            <div>${emptyMsg}</div>
+            ${clearBtnHtml}
           </td>
         </tr>`;
+            const emptyClearBtn = document.getElementById("btnEmptyClearSearch");
+            if (emptyClearBtn) {
+                emptyClearBtn.addEventListener("click", async () => {
+                    currentSearchQuery = "";
+                    if (searchInput) searchInput.value = "";
+                    if (btnClearSearch) btnClearSearch.classList.add("d-none");
+                    await refreshApplications();
+                });
+            }
             return;
         }
 
@@ -117,6 +137,12 @@ document.addEventListener("DOMContentLoaded", () => {
             sort_by: currentSortBy,
             sort_dir: currentSortDir,
         });
+        if (currentSearchQuery) {
+            params.set("search", currentSearchQuery);
+        }
+        if (btnClearSearch) {
+            btnClearSearch.classList.toggle("d-none", !currentSearchQuery);
+        }
         const resp = await fetch(`/api/applications?${params.toString()}`);
         const data = await resp.json();
         if (resp.ok && data.success) {
@@ -153,6 +179,31 @@ document.addEventListener("DOMContentLoaded", () => {
     if (filterSelect) {
         filterSelect.addEventListener("change", async () => {
             currentStatusFilter = filterSelect.value;
+            await refreshApplications();
+        });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener("input", () => {
+            currentSearchQuery = searchInput.value.trim();
+            if (btnClearSearch) {
+                btnClearSearch.classList.toggle("d-none", !currentSearchQuery);
+            }
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => {
+                refreshApplications();
+            }, 250);
+        });
+    }
+
+    if (btnClearSearch) {
+        btnClearSearch.addEventListener("click", async () => {
+            currentSearchQuery = "";
+            if (searchInput) {
+                searchInput.value = "";
+                searchInput.focus();
+            }
+            btnClearSearch.classList.add("d-none");
             await refreshApplications();
         });
     }
