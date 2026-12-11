@@ -272,6 +272,35 @@ class InterviewAgent:
         action = self._normalize_star_part(raw_star.get("action"))
         result = self._normalize_star_part(raw_star.get("result"))
 
+        default_suggestions = {
+            "Situation": "Briefly set the scene (when, where, and what project or team context).",
+            "Task": "State your specific responsibility or the problem you needed to solve.",
+            "Action": "Describe the concrete steps and decisions you personally took.",
+            "Result": "Share the measurable outcome or what you learned.",
+        }
+        custom_sug_map = raw_star.get("missing_suggestions") if isinstance(raw_star.get("missing_suggestions"), dict) else {}
+
+        statuses = [
+            ("Situation", "situation", situation),
+            ("Task", "task", task),
+            ("Action", "action", action),
+            ("Result", "result", result),
+        ]
+        present_components = [name for name, _, st in statuses if st == "present"]
+        missing_components = [name for name, _, st in statuses if st == "missing"]
+        weak_components = [name for name, _, st in statuses if st == "weak"]
+
+        missing_suggestions: Dict[str, str] = {}
+        for name, key, st in statuses:
+            if st in ("missing", "weak"):
+                explicit = (
+                    raw_star.get(f"{key}_suggestion")
+                    or custom_sug_map.get(name)
+                    or custom_sug_map.get(key)
+                    or ""
+                )
+                missing_suggestions[name] = str(explicit).strip() or default_suggestions[name]
+
         tip = str(
             raw_star.get("tip")
             or raw_star.get("improvement_tip")
@@ -280,14 +309,7 @@ class InterviewAgent:
         ).strip()
 
         if not tip:
-            missing_parts = [
-                name for name, status in [
-                    ("Situation", situation),
-                    ("Task", task),
-                    ("Action", action),
-                    ("Result", result),
-                ] if status in ("missing", "weak")
-            ]
+            missing_parts = [name for name, _, st in statuses if st in ("missing", "weak")]
             if missing_parts:
                 tip = f"Strengthen your answer by detailing the {', '.join(missing_parts)} component{'s' if len(missing_parts) > 1 else ''}."
             else:
@@ -298,7 +320,11 @@ class InterviewAgent:
             "task": task,
             "action": action,
             "result": result,
-            "tip": tip
+            "present_components": present_components,
+            "missing_components": missing_components,
+            "weak_components": weak_components,
+            "missing_suggestions": missing_suggestions,
+            "tip": tip,
         }
 
     def evaluate_answer(
@@ -423,7 +449,13 @@ class InterviewAgent:
             star_analysis = self._parse_star_block(res, is_behavioral)
 
             star_data = res.get("star_method_analysis")
-            if not isinstance(star_data, dict):
+            if not is_behavioral:
+                star_data = {
+                    "used_star": False,
+                    "applicable": False,
+                    "feedback": "STAR check omitted for technical question.",
+                }
+            elif not isinstance(star_data, dict):
                 used_star_flag = bool(
                     star_analysis
                     and star_analysis["situation"] == "present"
@@ -431,6 +463,7 @@ class InterviewAgent:
                 )
                 star_data = {
                     "used_star": used_star_flag,
+                    "applicable": True,
                     "feedback": (
                         star_analysis["tip"]
                         if star_analysis
@@ -440,6 +473,7 @@ class InterviewAgent:
             else:
                 star_data = {
                     "used_star": bool(star_data.get("used_star", False)),
+                    "applicable": True,
                     "feedback": str(star_data.get("feedback", "Structured response reviewed."))
                 }
 
@@ -459,8 +493,10 @@ class InterviewAgent:
                     structure = "Well-structured response following a clear sequence (Situation, Task, Action, Result)."
                 elif comm >= 70:
                     structure = "Logical progression with discernible beginning, main details, and conclusion."
-                else:
+                elif is_behavioral:
                     structure = "Structure would benefit from signposting (e.g. 'First, Second, Finally') or the STAR framework."
+                else:
+                    structure = "Structure technical answers clearly from core concept to trade-offs and an example."
 
             relevance = str(res.get("relevance") or res.get("relevance_feedback") or "").strip()
             if not relevance:
@@ -490,6 +526,19 @@ class InterviewAgent:
                 if not probing_follow_up:
                     probing_follow_up = "Follow-up Challenge: What are the primary trade-offs, edge cases, and worst-case Big-O complexities of this approach?"
 
+            cleaned_suggestions = self._sanitize_list(res.get("suggestions"))
+            if is_behavioral and star_analysis and star_analysis.get("missing_suggestions"):
+                for comp_name, comp_sug in star_analysis["missing_suggestions"].items():
+                    formatted_sug = f"{comp_name}: {comp_sug}"
+                    if not any(comp_name.lower() in s.lower() for s in cleaned_suggestions):
+                        cleaned_suggestions.append(formatted_sug)
+            if not cleaned_suggestions:
+                cleaned_suggestions = (
+                    ["Incorporate clear structured responses (STAR method)."]
+                    if is_behavioral
+                    else ["Include concrete technical examples and edge cases."]
+                )
+
             return {
                 "confidence_score": conf,
                 "communication_score": comm,
@@ -503,7 +552,7 @@ class InterviewAgent:
                 "tip": tip,
                 "star_method_analysis": star_data,
                 "star_analysis": star_analysis,
-                "suggestions": self._sanitize_list(res.get("suggestions")) or ["Incorporate clear structured responses (STAR method)."],
+                "suggestions": cleaned_suggestions,
                 "feedback": str(res.get("feedback", "Feedback generation completed.")),
                 "interviewer_style": style_cfg["id"],
                 "interviewer_style_name": style_cfg["name"],

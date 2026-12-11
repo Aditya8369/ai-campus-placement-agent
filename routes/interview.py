@@ -447,17 +447,21 @@ def submit_interview_answer(analysis_id: str):
             interviewer_style=target_style,
         )
 
-        # Enhance with deep STAR evaluation and non-verbal speech telemetry
+        # Enhance behavioral answers with deep STAR evaluation and speech telemetry;
+        # technical/coding questions are not penalized for missing STAR elements (#1508).
         speech_telemetry = post_data.get("speech_metrics") or {}
-        star_eval = star_evaluation_agent.evaluate_star(
-            question=target_question["question"],
-            answer=candidate_response,
-            question_type=target_question["type"],
-            speech_metrics=speech_telemetry
-        )
-        evaluation_results["star_evaluation"] = star_eval
-        if "star_score" in star_eval:
-            evaluation_results["star_score"] = star_eval["star_score"]
+        if is_behav:
+            star_eval = star_evaluation_agent.evaluate_star(
+                question=target_question["question"],
+                answer=candidate_response,
+                question_type=target_question["type"],
+                speech_metrics=speech_telemetry
+            )
+            evaluation_results["star_evaluation"] = star_eval
+            if star_eval.get("star_score") is not None:
+                evaluation_results["star_score"] = star_eval["star_score"]
+        else:
+            evaluation_results["star_evaluation"] = None
 
         # Timed Answer Mode metadata & telemetry (#431)
         is_timed = bool(post_data.get("is_timed", False))
