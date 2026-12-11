@@ -7,6 +7,7 @@ from utils.prompt_security import (
     encapsulate_untrusted_input,
     build_secure_system_instruction,
     redact_sensitive_information,
+    validate_output_against_schema,
 )
 
 logger = logging.getLogger(__name__)
@@ -395,6 +396,17 @@ class InterviewAgent:
                 feature="interview"
             )
             res = redact_sensitive_information(res)
+            schema_ok, res, schema_errors = validate_output_against_schema(
+                res,
+                score_ranges={
+                    "confidence_score": (0, 100),
+                    "communication_score": (0, 100),
+                    "technical_accuracy": (0, 100),
+                    "verbal_clarity_score": (0, 100),
+                },
+            )
+            if not schema_ok:
+                logger.warning(f"InterviewAgent: Evaluation payload failed schema check: {schema_errors}")
 
             # Robust score sanitization
             conf = self.parse_score(res.get("confidence_score"), 50)
