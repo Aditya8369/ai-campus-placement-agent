@@ -363,13 +363,20 @@
                         {% endif %}
                       {% endfor %}
                     </div>
+                    {% if ans.evaluation.star_analysis.missing_suggestions %}
+                      <ul class="small text-muted mb-1 ps-3 star-missing-suggestions">
+                        {% for comp_name, comp_sug in ans.evaluation.star_analysis.missing_suggestions.items() %}
+                          <li><strong>{{ comp_name }}:</strong> {{ comp_sug }}</li>
+                        {% endfor %}
+                      </ul>
+                    {% endif %}
                     {% if ans.evaluation.star_analysis.tip %}
                       <div class="small text-muted mt-1 star-improvement-tip">
                         <i class="fa-solid fa-lightbulb text-warning me-1"></i> <b>Improvement Tip:</b> {{ ans.evaluation.star_analysis.tip }}
                       </div>
                     {% endif %}
                   </div>
-                {% elif ans.evaluation.star_method_analysis and ans.evaluation.star_method_analysis.feedback %}
+                {% elif ans.evaluation.star_method_analysis and ans.evaluation.star_method_analysis.applicable is not sameas false and ans.evaluation.star_method_analysis.feedback %}
                   <div class="small mb-2 text-secondary d-flex justify-content-between align-items-center gap-2">
                     <div>
                       <i class="fa-solid fa-sitemap text-primary me-1"></i> <b>STAR Framework:</b> {{ ans.evaluation.star_method_analysis.feedback }}
