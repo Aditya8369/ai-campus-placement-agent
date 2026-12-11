@@ -5,148 +5,374 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Job Application Tracker - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <title>Job Application Tracker - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+  </title>
   <!-- Bootstrap 5 CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"
+    integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   {% include "_brand_head.html" %}
 </head>
 
-  <!-- Navigation -->
-  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
-    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
+  <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+      {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent'
+      }}
+    </a>
+    <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+      <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn" title="Toggle theme"
+        aria-label="Toggle theme mode">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+      <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-house me-1"></i> Home
       </a>
-      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
-        <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn" title="Toggle theme" aria-label="Toggle theme mode">
-          <i class="fa-solid fa-moon"></i>
+      <a href="/timeline" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-timeline me-1"></i> Timeline
+      </a>
+      <a href="/reflections" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-lightbulb me-1"></i> Reflections
+      </a>
+      <div class="dropdown">
+        <button class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm dropdown-toggle" type="button"
+          data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-file-export me-1"></i> Export Data
         </button>
-        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-          <i class="fa-solid fa-house me-1"></i> Home
-        </a>
-        <a href="/timeline" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-          <i class="fa-solid fa-timeline me-1"></i> Timeline
-        </a>
-        <a href="/reflections" class="btn btn-outline-warning btn-sm rounded-pill px-3">
-          <i class="fa-solid fa-lightbulb me-1"></i> Reflections
-        </a>
-        <div class="dropdown">
-          <button class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            <i class="fa-solid fa-file-export me-1"></i> Export Data
-          </button>
-          <ul class="dropdown-menu dropdown-menu-end shadow">
-            <li>
-              <a class="dropdown-item" href="/applications/export?student_id={{ student_id }}&status={{ current_status }}&format=csv">
-                <i class="fa-solid fa-file-csv me-2 text-success"></i> Download as CSV (Spreadsheet)
-              </a>
-            </li>
-            <li>
-              <a class="dropdown-item" href="/applications/export?student_id={{ student_id }}&status={{ current_status }}&format=json">
-                <i class="fa-solid fa-file-code me-2 text-primary"></i> Download as JSON (Data Backup)
-              </a>
-            </li>
-            <li>
-              <a class="dropdown-item" href="/applications/export?student_id={{ student_id }}&status={{ current_status }}&format=md">
-                <i class="fa-brands fa-markdown me-2 text-info"></i> Download as Markdown (.md)
-              </a>
-            </li>
-          </ul>
+        <ul class="dropdown-menu dropdown-menu-end shadow">
+          <li>
+            <a class="dropdown-item"
+              href="/applications/export?student_id={{ student_id }}&status={{ current_status }}&format=csv">
+              <i class="fa-solid fa-file-csv me-2 text-success"></i> Download as CSV (Spreadsheet)
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item"
+              href="/applications/export?student_id={{ student_id }}&status={{ current_status }}&format=json">
+              <i class="fa-solid fa-file-code me-2 text-primary"></i> Download as JSON (Data Backup)
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item"
+              href="/applications/export?student_id={{ student_id }}&status={{ current_status }}&format=md">
+              <i class="fa-brands fa-markdown me-2 text-info"></i> Download as Markdown (.md)
+            </a>
+          </li>
+        </ul>
+      </div>
+      <a href="/drive-day-checklist" class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm">
+        <i class="fa-solid fa-clipboard-check me-1"></i> Drive Checklist
+      </a>
+      <button class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal"
+        data-bs-target="#importApplicationsModal">
+        <i class="fa-solid fa-file-import me-1"></i> Import CSV
+      </button>
+      <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal"
+        data-bs-target="#newApplicationModal" id="btnOpenNewAppModal">
+        <i class="fa-solid fa-plus me-1"></i> Add Application
+      </button>
+    </div>
+  </div>
+</nav>
+
+<main class="container pb-5">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 mb-1">Campus Placement Application Tracker</h1>
+      <p class="text-muted mb-0">
+        Track off-campus and on-campus drives, deadlines within the next 3 days, and interview stages.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/api/applications/export?download=true" id="btnExportApplicationsJson"
+        class="btn btn-outline-primary btn-sm">
+        Export JSON
+      </a>
+      <label for="inputImportApplicationsJson" class="btn btn-outline-secondary btn-sm mb-0">
+        Import JSON
+      </label>
+      <input type="file" id="inputImportApplicationsJson" accept=".json,application/json" class="d-none">
+    </div>
+  </div>
+
+  <div id="trackerAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+  {% include "_schedule_conflicts_banner.html" %}
+
+  <!-- Add Application Form -->
+  <section class="card mb-4 shadow-sm">
+    <div class="card-header">
+      <h2 class="h5 mb-0">Record New Application</h2>
+    </div>
+    <div class="card-body">
+      <form id="applicationTrackerForm" class="row g-3">
+        <div class="col-md-4">
+          <label for="appCompany" class="form-label">Company <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="appCompany" name="company" placeholder="e.g., Google" required>
         </div>
-        <a href="/drive-day-checklist" class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm">
-          <i class="fa-solid fa-clipboard-check me-1"></i> Drive Checklist
-        </a>
-        <button class="btn btn-outline-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#importApplicationsModal">
-          <i class="fa-solid fa-file-import me-1"></i> Import CSV
-        </button>
-        <button class="btn btn-primary btn-sm rounded-pill px-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#newApplicationModal" id="btnOpenNewAppModal">
-          <i class="fa-solid fa-plus me-1"></i> Add Application
-        </button>
+        <div class="col-md-4">
+          <label for="appRole" class="form-label">Role <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="appRole" name="role" placeholder="e.g., SDE-1" required>
+        </div>
+        <div class="col-md-4">
+          <label for="appStatus" class="form-label">Status</label>
+          <select class="form-select" id="appStatus" name="status">
+            {% for key, label in statuses.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label for="appLink" class="form-label">Job / Portal Link</label>
+          <input type="url" class="form-control" id="appLink" name="link"
+            placeholder="https://careers.example.com/jobs/123">
+        </div>
+        <div class="col-md-6">
+          <label for="appDeadline" class="form-label">Application / OA Deadline</label>
+          <input type="date" class="form-control" id="appDeadline" name="deadline">
+        </div>
+        <div class="col-12">
+          <label for="appNotes" class="form-label">Notes</label>
+          <textarea class="form-control" id="appNotes" name="notes" rows="2"
+            placeholder="Referral contact, OA pattern, or preparation notes..."></textarea>
+        </div>
+        <div class="col-12 d-flex justify-content-end">
+          <button type="submit" class="btn btn-primary">Add Application</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Filter Controls & Sortable Table -->
+  <section class="card shadow-sm">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="d-flex align-items-center gap-2">
+        <h2 class="h5 mb-0">Tracked Applications</h2>
+        <span id="urgentDeadlineCounter" class="badge bg-warning text-dark">
+          {{ urgent_count }} Due Within 3 Days
+        </span>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <label for="filterApplicationStatus" class="form-label mb-0 text-nowrap">Filter Status:</label>
+        <select id="filterApplicationStatus" class="form-select form-select-sm">
+          <option value="all" selected>All Statuses</option>
+          {% for key, label in statuses.items() %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
       </div>
     </div>
-  </nav>
 
-  <main class="container pb-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0" id="applicationsTable">
+        <thead>
+          <tr>
+            <th>
+              <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
+                data-sort="company">
+                Company <span class="sort-indicator" aria-hidden="true">↕</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
+                data-sort="role">
+                Role <span class="sort-indicator" aria-hidden="true">↕</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
+                data-sort="status">
+                Status <span class="sort-indicator" aria-hidden="true">↕</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
+                data-sort="deadline">
+                Deadline <span class="sort-indicator" aria-hidden="true">↑</span>
+              </button>
+            </th>
+            <th>Link</th>
+            <th>Notes</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app in applications %}
+          <tr id="row-{{ app.id }}" data-app-id="{{ app.id }}">
+            <td class="text-center">
+              <input type="checkbox" class="form-check-input app-row-checkbox" value="{{ app.id }}"
+                data-app-id="{{ app.id }}" aria-label="Select {{ app.company_name }}">
+            </td>
+            <td>
+              <div class="fw-bold text-dark app-company">{{ app.company_name }}</div>
+              <span class="badge bg-light text-muted border rounded-pill small app-location">
+                <i class="fa-solid fa-location-dot me-1"></i>{{ app.location or 'Remote' }}
+              </span>
+              {% if app.tags %}
+              <div class="mt-1 d-flex flex-wrap gap-1 app-tags-wrapper">
+                {% for tag in app.tags.split(',') %}
+                {% if tag.strip() %}
+                <span class="badge bg-secondary-subtle text-secondary border rounded-pill small py-0 px-2">
+                  <i class="fa-solid fa-tag me-1 text-muted" style="font-size: 0.75rem;"></i>{{ tag.strip() }}
+                </span>
+                {% endif %}
+                {% endfor %}
+              </div>
+              {% endif %}
+            </td>
+            <td>
+              <div class="fw-semibold text-secondary app-role">{{ app.role_title }}</div>
+              <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill small app-job-type">
+                {{ app.job_type or 'Full-Time' }}
+              </span>
+              <span class="badge bg-secondary-subtle text-secondary rounded-pill small app-exp-level">
+                {{ app.experience_level or 'Entry-Level' }}
+              </span>
+            </td>
+            <td class="text-secondary small app-date">
+              <div>{{ app.application_date | format_date_ist if app.application_date else '—' }}</div>
+              {% if app.deadline_date %}
+              <span
+                class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill small mt-1"
+                title="Upcoming Deadline">
+                <i class="fa-regular fa-clock me-1"></i>Due: {{ app.deadline_date | format_date_ist }}
+              </span>
+              {% endif %}
+            </td>
+            <td>
+              <select class="form-select form-select-sm rounded-pill status-dropdown" data-app-id="{{ app.id }}"
+                aria-label="Update application status for {{ app.company_name }} - {{ app.role_title }}">
+                <option value="Applied" {% if app.status=='Applied' %}selected{% endif %}>Applied</option>
+                <option value="Assessment" {% if app.status=='Assessment' %}selected{% endif %}>Assessment</option>
+                <option value="Interview" {% if app.status=='Interview' %}selected{% endif %}>Interview</option>
+                <option value="Selected" {% if app.status=='Selected' or app.status=='Offered' %}selected{% endif %}>
+                  Selected</option>
+                <option value="Rejected" {% if app.status=='Rejected' %}selected{% endif %}>Rejected</option>
+              </select>
+            </td>
+            <td class="small">
+              {% if app.resume_filename %}
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+                Resume v{{ app.resume_version or '?' }}
+              </span>
+              <div class="text-muted text-truncate" style="max-width: 150px;" title="{{ app.resume_filename }}">{{
+                app.resume_filename }}</div>
+              {% else %}
+              <span class="text-muted">Not linked</span>
+              {% endif %}
+              {% if app.job_description_snapshot or app.job_description %}
+              <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill mt-1">Job description
+                saved</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if app.job_url and (app.job_url|is_safe_url) %}
+              <a href="{{ app.job_url|safe_url }}" target="_blank" rel="noopener noreferrer"
+                class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 me-1"
+                aria-label="Open job posting for {{ app.company_name }}">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </a>
+              {% endif %}
+              {% if app.notes %}
+              <span class="small text-muted text-truncate d-inline-block app-notes-preview safe-text-break"
+                style="max-width: 140px;" title="{{ app.notes|e }}">
+                <i class="fa-solid fa-note-sticky text-warning me-1"></i>{{ app.notes }}
+              </span>
+              {% else %}
+              <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <!-- View Details -->
+              <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 btn-view-app me-1"
+                data-app-id="{{ app.id }}" title="View application details"
+                aria-label="View application details for {{ app.company_name }}">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+              <!-- Drive Day Checklist -->
+              <a href="/drive-day-checklist?application_id={{ app.id }}"
+                class="btn btn-sm btn-outline-success rounded-pill px-2 py-1 me-1" title="Drive Day Checklist"
+                aria-label="Drive Day Checklist for {{ app.company_name }}">
+                <i class="fa-solid fa-clipboard-check"></i>
+              </a>
+              <!-- Follow-up Note Helper (#847) -->
+              <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-1 btn-followup-note me-1"
+                data-app-id="{{ app.id }}" data-company="{{ app.company_name }}" data-role="{{ app.role_title }}"
+                title="Draft Follow-up Note" aria-label="Draft Follow-up Note for {{ app.company_name }}">
+                <i class="fa-solid fa-envelope-open-text"></i>
+              </button>
+              <!-- Rounds & Reflections (#986) -->
+              <button class="btn btn-sm btn-outline-warning rounded-pill px-2 py-1 btn-round-reflections me-1"
+                data-app-id="{{ app.id }}" data-company="{{ app.company_name }}" data-role="{{ app.role_title }}"
+                title="Rounds & Reflections" aria-label="Rounds & Reflections for {{ app.company_name }}">
+                <i class="fa-solid fa-lightbulb"></i>
+              </button>
+              <!-- Edit Details -->
+              <button class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 btn-edit-app me-1"
+                data-app-id="{{ app.id }}" title="Edit application"
+                aria-label="Edit application for {{ app.company_name }}">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <!-- Delete -->
+              <button class="btn btn-sm btn-outline-danger rounded-circle p-1 px-2 btn-delete-app"
+                data-app-id="{{ app.id }}" title="Delete application"
+                aria-label="Delete application for {{ app.company_name }}">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+          {% else %}
+          <tr id="emptyApplicationsRow">
+            <td colspan="7" class="text-center text-muted py-4">
+              No placement applications recorded yet. Add your first target company above or import a JSON backup.
+            </td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Private Referral & Alumni Contacts Section (#1219) -->
+  <section class="card mt-4 shadow-sm" id="contactsSection" aria-labelledby="contactsSectionHeading">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <div>
-        <h1 class="h3 mb-1">Campus Placement Application Tracker</h1>
-        <p class="text-muted mb-0">
-          Track off-campus and on-campus drives, deadlines within the next 3 days, and interview stages.
-        </p>
+        <h2 class="h5 mb-0" id="contactsSectionHeading">
+          <i class="fa-solid fa-address-book text-primary me-2" aria-hidden="true"></i>Contacts &amp; Referral
+          Follow-Ups
+        </h2>
+        <p class="small text-muted mb-0">Private alumni and recruiter contacts linked to your applications. Only visible
+          to you.</p>
       </div>
-      <div class="d-flex flex-wrap gap-2">
-        <a href="/api/applications/export?download=true" id="btnExportApplicationsJson"
-          class="btn btn-outline-primary btn-sm">
-          Export JSON
-        </a>
-        <label for="inputImportApplicationsJson" class="btn btn-outline-secondary btn-sm mb-0">
-          Import JSON
-        </label>
-        <input type="file" id="inputImportApplicationsJson" accept=".json,application/json" class="d-none">
-      </div>
+      {% if due_contact_followups is defined and due_contact_followups %}
+      <span class="badge bg-warning text-dark rounded-pill px-3 py-1" id="contactsFollowUpDueBadge">
+        {{ due_contact_followups | length }} Follow-Up(s) Due
+      </span>
+      {% endif %}
     </div>
-
-    <div id="trackerAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
-    {% include "_schedule_conflicts_banner.html" %}
-
-    <!-- Add Application Form -->
-    <section class="card mb-4 shadow-sm">
-      <div class="card-header">
-        <h2 class="h5 mb-0">Record New Application</h2>
-      </div>
-      <div class="card-body">
-        <form id="applicationTrackerForm" class="row g-3">
-          <div class="col-md-4">
-            <label for="appCompany" class="form-label">Company <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="appCompany" name="company" placeholder="e.g., Google" required>
-          </div>
-          <div class="col-md-4">
-            <label for="appRole" class="form-label">Role <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="appRole" name="role" placeholder="e.g., SDE-1" required>
-          </div>
-          <div class="col-md-4">
-            <label for="appStatus" class="form-label">Status</label>
-            <select class="form-select" id="appStatus" name="status">
-              {% for key, label in statuses.items() %}
-              <option value="{{ key }}">{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="col-md-6">
-            <label for="appLink" class="form-label">Job / Portal Link</label>
-            <input type="url" class="form-control" id="appLink" name="link"
-              placeholder="https://careers.example.com/jobs/123">
-          </div>
-          <div class="col-md-6">
-            <label for="appDeadline" class="form-label">Application / OA Deadline</label>
-            <input type="date" class="form-control" id="appDeadline" name="deadline">
-          </div>
-          <div class="col-12">
-            <label for="appNotes" class="form-label">Notes</label>
-            <textarea class="form-control" id="appNotes" name="notes" rows="2"
-              placeholder="Referral contact, OA pattern, or preparation notes..."></textarea>
-          </div>
-          <div class="col-12 d-flex justify-content-end">
-            <button type="submit" class="btn btn-primary">Add Application</button>
-          </div>
-        </form>
-      </div>
-    </section>
-
-    <!-- Filter Controls & Sortable Table -->
-    <section class="card shadow-sm">
-      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div class="d-flex align-items-center gap-2">
-          <h2 class="h5 mb-0">Tracked Applications</h2>
-          <span id="urgentDeadlineCounter" class="badge bg-warning text-dark">
-            {{ urgent_count }} Due Within 3 Days
-          </span>
+    <div class="card-body">
+      <form id="referralContactForm" class="row g-2 mb-4 pb-3 border-bottom">
+        <input type="hidden" id="contactEditId" value="">
+        <div class="col-md-3">
+          <label for="contactName" class="form-label small fw-semibold">Contact Name *</label>
+          <input type="text" id="contactName" name="name" class="form-control form-control-sm" maxlength="100" required
+            placeholder="e.g., Meera Nair">
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="input-group input-group-sm" style="width: 240px;">
+            <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+            <input type="search" id="searchApplicationsInput" class="form-control border-start-0" placeholder="Search company, role, notes..." aria-label="Search applications" value="{{ search_query or '' }}">
+            <button type="button" id="btnClearSearch" class="btn btn-outline-secondary d-none" title="Clear search" aria-label="Clear search">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
           <label for="filterApplicationStatus" class="form-label mb-0 text-nowrap">Filter Status:</label>
           <select id="filterApplicationStatus" class="form-select form-select-sm">
             <option value="all" selected>All Statuses</option>
@@ -155,899 +381,794 @@
             {% endfor %}
           </select>
         </div>
+        <div class="col-md-3">
+          <label for="contactFollowUpDate" class="form-label small fw-semibold">Next Follow-Up Date</label>
+          <input type="date" id="contactFollowUpDate" name="next_follow_up_date" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-3">
+          <label for="contactApplicationId" class="form-label small fw-semibold">Linked Application</label>
+          <select id="contactApplicationId" name="application_id" class="form-select form-select-sm">
+            <option value="">None linked</option>
+            {% for app in applications %}
+            <option value="{{ app.id }}">{{ app.company_name }} — {{ app.role_title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+          <button type="button" id="btnCancelContactEdit" class="btn btn-outline-secondary btn-sm d-none">Cancel
+            Edit</button>
+          <button type="submit" id="btnSaveContact" class="btn btn-primary btn-sm">Save Contact</button>
+        </div>
+      </form>
+
+      <!-- Sticky Active Filters & Results Summary Bar -->
+      <div id="activeFiltersSummaryBar"
+        class="bg-light border-bottom px-3 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 sticky-top"
+        style="z-index: 10;">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span id="resultsCountSummary" class="small fw-semibold text-secondary">
+            Showing {{ applications|length if applications is defined else 0 }} applications
+          </span>
+          <div id="activeFilterChips" class="d-flex flex-wrap align-items-center gap-1"></div>
+        </div>
+        <button type="button" id="btnResetAllFilters" class="btn btn-sm btn-outline-secondary rounded-pill d-none">
+          <i class="fa-solid fa-rotate-left me-1"></i>Reset All Filters
+        </button>
+      </div>
+
+      <!-- Sticky Active Filters & Results Summary Bar -->
+      <div id="activeFiltersSummaryBar" class="bg-light border-bottom px-3 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 sticky-top" style="z-index: 10;">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span id="resultsCountSummary" class="small fw-semibold text-secondary">
+            Showing {{ applications|length if applications is defined else 0 }} applications
+          </span>
+          <div id="activeFilterChips" class="d-flex flex-wrap align-items-center gap-1"></div>
+        </div>
+        <button type="button" id="btnResetAllFilters" class="btn btn-sm btn-outline-secondary rounded-pill d-none">
+          <i class="fa-solid fa-rotate-left me-1"></i>Reset All Filters
+        </button>
       </div>
 
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" id="applicationsTable">
+        <table class="table table-sm table-hover align-middle mb-0" id="referralContactsTable">
           <thead>
             <tr>
-              <th>
-                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
-                  data-sort="company">
-                  Company <span class="sort-indicator" aria-hidden="true">↕</span>
-                </button>
-              </th>
-              <th>
-                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
-                  data-sort="role">
-                  Role <span class="sort-indicator" aria-hidden="true">↕</span>
-                </button>
-              </th>
-              <th>
-                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
-                  data-sort="status">
-                  Status <span class="sort-indicator" aria-hidden="true">↕</span>
-                </button>
-              </th>
-              <th>
-                <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold sort-header"
-                  data-sort="deadline">
-                  Deadline <span class="sort-indicator" aria-hidden="true">↑</span>
-                </button>
-              </th>
-              <th>Link</th>
-              <th>Notes</th>
-              <th class="text-end">Actions</th>
+              <th>Contact</th>
+              <th>Company &amp; Source</th>
+              <th>Status</th>
+              <th>Next Follow-Up</th>
+              <th>Linked Application</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {% for app in applications %}
-              <tr id="row-{{ app.id }}" data-app-id="{{ app.id }}">
-                <td class="text-center">
-                  <input type="checkbox" class="form-check-input app-row-checkbox" value="{{ app.id }}" data-app-id="{{ app.id }}" aria-label="Select {{ app.company_name }}">
-                </td>
-                <td>
-                  <div class="fw-bold text-dark app-company">{{ app.company_name }}</div>
-                  <span class="badge bg-light text-muted border rounded-pill small app-location">
-                    <i class="fa-solid fa-location-dot me-1"></i>{{ app.location or 'Remote' }}
-                  </span>
-                  {% if app.tags %}
-                  <div class="mt-1 d-flex flex-wrap gap-1 app-tags-wrapper">
-                    {% for tag in app.tags.split(',') %}
-                      {% if tag.strip() %}
-                      <span class="badge bg-secondary-subtle text-secondary border rounded-pill small py-0 px-2">
-                        <i class="fa-solid fa-tag me-1 text-muted" style="font-size: 0.75rem;"></i>{{ tag.strip() }}
-                      </span>
-                      {% endif %}
-                    {% endfor %}
-                  </div>
-                  {% endif %}
-                </td>
-                <td>
-                  <div class="fw-semibold text-secondary app-role">{{ app.role_title }}</div>
-                  <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill small app-job-type">
-                    {{ app.job_type or 'Full-Time' }}
-                  </span>
-                  <span class="badge bg-secondary-subtle text-secondary rounded-pill small app-exp-level">
-                    {{ app.experience_level or 'Entry-Level' }}
-                  </span>
-                </td>
-                <td class="text-secondary small app-date">
-                  <div>{{ app.application_date | format_date_ist if app.application_date else '—' }}</div>
-                  {% if app.deadline_date %}
-                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill small mt-1" title="Upcoming Deadline">
-                      <i class="fa-regular fa-clock me-1"></i>Due: {{ app.deadline_date | format_date_ist }}
-                    </span>
-                  {% endif %}
-                </td>
-                <td>
-                  <select class="form-select form-select-sm rounded-pill status-dropdown" data-app-id="{{ app.id }}" aria-label="Update application status for {{ app.company_name }} - {{ app.role_title }}">
-                    <option value="Applied" {% if app.status == 'Applied' %}selected{% endif %}>Applied</option>
-                    <option value="Assessment" {% if app.status == 'Assessment' %}selected{% endif %}>Assessment</option>
-                    <option value="Interview" {% if app.status == 'Interview' %}selected{% endif %}>Interview</option>
-                    <option value="Selected" {% if app.status == 'Selected' or app.status == 'Offered' %}selected{% endif %}>Selected</option>
-                    <option value="Rejected" {% if app.status == 'Rejected' %}selected{% endif %}>Rejected</option>
-                  </select>
-                </td>
-                <td class="small">
-                  {% if app.resume_filename %}
-                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
-                    Resume v{{ app.resume_version or '?' }}
-                  </span>
-                  <div class="text-muted text-truncate" style="max-width: 150px;" title="{{ app.resume_filename }}">{{ app.resume_filename }}</div>
-                  {% else %}
-                  <span class="text-muted">Not linked</span>
-                  {% endif %}
-                  {% if app.job_description_snapshot or app.job_description %}
-                  <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill mt-1">Job description saved</span>
-                  {% endif %}
-                </td>
-                <td>
-                  {% if app.job_url and (app.job_url|is_safe_url) %}
-                    <a href="{{ app.job_url|safe_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 me-1" aria-label="Open job posting for {{ app.company_name }}">
-                      <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                    </a>
-                  {% endif %}
-                  {% if app.notes %}
-                    <span class="small text-muted text-truncate d-inline-block app-notes-preview safe-text-break" style="max-width: 140px;" title="{{ app.notes|e }}">
-                      <i class="fa-solid fa-note-sticky text-warning me-1"></i>{{ app.notes }}
-                    </span>
-                  {% else %}
-                    <span class="text-muted small">—</span>
-                  {% endif %}
-                </td>
-                <td class="text-end text-nowrap">
-                  <!-- View Details -->
-                  <button class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 btn-view-app me-1" data-app-id="{{ app.id }}" title="View application details" aria-label="View application details for {{ app.company_name }}">
-                    <i class="fa-solid fa-eye"></i>
-                  </button>
-                  <!-- Drive Day Checklist -->
-                  <a href="/drive-day-checklist?application_id={{ app.id }}" class="btn btn-sm btn-outline-success rounded-pill px-2 py-1 me-1" title="Drive Day Checklist" aria-label="Drive Day Checklist for {{ app.company_name }}">
-                    <i class="fa-solid fa-clipboard-check"></i>
-                  </a>
-                  <!-- Follow-up Note Helper (#847) -->
-                  <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-1 btn-followup-note me-1" data-app-id="{{ app.id }}" data-company="{{ app.company_name }}" data-role="{{ app.role_title }}" title="Draft Follow-up Note" aria-label="Draft Follow-up Note for {{ app.company_name }}">
-                    <i class="fa-solid fa-envelope-open-text"></i>
-                  </button>
-                  <!-- Rounds & Reflections (#986) -->
-                  <button class="btn btn-sm btn-outline-warning rounded-pill px-2 py-1 btn-round-reflections me-1" data-app-id="{{ app.id }}" data-company="{{ app.company_name }}" data-role="{{ app.role_title }}" title="Rounds & Reflections" aria-label="Rounds & Reflections for {{ app.company_name }}">
-                    <i class="fa-solid fa-lightbulb"></i>
-                  </button>
-                  <!-- Edit Details -->
-                  <button class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 btn-edit-app me-1" data-app-id="{{ app.id }}" title="Edit application" aria-label="Edit application for {{ app.company_name }}">
-                    <i class="fa-solid fa-pen-to-square"></i>
-                  </button>
-                  <!-- Delete -->
-                  <button class="btn btn-sm btn-outline-danger rounded-circle p-1 px-2 btn-delete-app" data-app-id="{{ app.id }}" title="Delete application" aria-label="Delete application for {{ app.company_name }}">
-                    <i class="fa-solid fa-trash-can"></i>
-                  </button>
-                </td>
-              </tr>
+            {% if referral_contacts is defined and referral_contacts %}
+            {% for c in referral_contacts %}
+            <tr class="referral-contact-row" data-contact-id="{{ c.id }}">
+              <td>
+                <div class="fw-semibold">{{ c.name }}</div>
+                <div class="small text-muted">{{ c.role }}</div>
+              </td>
+              <td>
+                <div>{{ c.company }}</div>
+                <div class="small text-muted">{{ c.source }}{% if c.contact_link %} · <a href="{{ c.contact_link }}"
+                    target="_blank" rel="noopener noreferrer">Link</a>{% endif %}</div>
+              </td>
+              <td><span class="badge bg-secondary-subtle text-dark border">{{ c.status_label }}</span></td>
+              <td>
+                {% if c.next_follow_up_date %}
+                <span
+                  class="badge {{ 'bg-warning text-dark' if c.is_follow_up_due else 'bg-light text-dark border' }}">{{
+                  c.next_follow_up_date }}</span>
+                {% else %}
+                <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+              <td class="small">
+                {% if c.application_label %}
+                <a href="#row-{{ c.application_id }}">{{ c.application_label }}</a>
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="text-nowrap">
+                <button type="button" class="btn btn-outline-danger btn-sm btn-delete-contact"
+                  data-contact-id="{{ c.id }}">Delete</button>
+              </td>
+            </tr>
             {% endfor %}
             {% else %}
-            <tr id="emptyApplicationsRow">
-              <td colspan="7" class="text-center text-muted py-4">
-                No placement applications recorded yet. Add your first target company above or import a JSON backup.
-              </td>
+            <tr>
+              <td colspan="6" class="text-center text-muted small py-3">No networking contacts saved yet.</td>
             </tr>
             {% endif %}
           </tbody>
         </table>
       </div>
-    </section>
+    </div>
+    <script>
+      (function () {
+        const form = document.getElementById("referralContactForm");
+        if (!form) return;
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
 
-    <!-- Private Referral & Alumni Contacts Section (#1219) -->
-    <section class="card mt-4 shadow-sm" id="contactsSection" aria-labelledby="contactsSectionHeading">
-      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div>
-          <h2 class="h5 mb-0" id="contactsSectionHeading">
-            <i class="fa-solid fa-address-book text-primary me-2" aria-hidden="true"></i>Contacts &amp; Referral Follow-Ups
-          </h2>
-          <p class="small text-muted mb-0">Private alumni and recruiter contacts linked to your applications. Only visible to you.</p>
-        </div>
-        {% if due_contact_followups is defined and due_contact_followups %}
-        <span class="badge bg-warning text-dark rounded-pill px-3 py-1" id="contactsFollowUpDueBadge">
-          {{ due_contact_followups | length }} Follow-Up(s) Due
-        </span>
-        {% endif %}
-      </div>
-      <div class="card-body">
-        <form id="referralContactForm" class="row g-2 mb-4 pb-3 border-bottom">
-          <input type="hidden" id="contactEditId" value="">
-          <div class="col-md-3">
-            <label for="contactName" class="form-label small fw-semibold">Contact Name *</label>
-            <input type="text" id="contactName" name="name" class="form-control form-control-sm" maxlength="100" required placeholder="e.g., Meera Nair">
-          </div>
-          <div class="col-md-3">
-            <label for="contactRole" class="form-label small fw-semibold">Role / Title</label>
-            <input type="text" id="contactRole" name="role" class="form-control form-control-sm" maxlength="100" placeholder="e.g., Senior SDE">
-          </div>
-          <div class="col-md-3">
-            <label for="contactCompany" class="form-label small fw-semibold">Company *</label>
-            <input type="text" id="contactCompany" name="company" class="form-control form-control-sm" maxlength="100" required placeholder="e.g., Amazon">
-          </div>
-          <div class="col-md-3">
-            <label for="contactSource" class="form-label small fw-semibold">Source</label>
-            <input type="text" id="contactSource" name="source" class="form-control form-control-sm" maxlength="60" placeholder="e.g., College Alumni / LinkedIn">
-          </div>
-          <div class="col-md-4">
-            <label for="contactLink" class="form-label small fw-semibold">Profile / Contact Link</label>
-            <input type="url" id="contactLink" name="contact_link" class="form-control form-control-sm" maxlength="300" placeholder="https://www.linkedin.com/in/...">
-          </div>
-          <div class="col-md-2">
-            <label for="contactStatus" class="form-label small fw-semibold">Outreach Status</label>
-            <select id="contactStatus" name="outreach_status" class="form-select form-select-sm">
-              {% for sk, slabel in (contact_statuses or {'planned':'Planned','messaged':'Messaged','replied':'Replied','referred':'Referred'}).items() %}
-              <option value="{{ sk }}">{{ slabel }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label for="contactFollowUpDate" class="form-label small fw-semibold">Next Follow-Up Date</label>
-            <input type="date" id="contactFollowUpDate" name="next_follow_up_date" class="form-control form-control-sm">
-          </div>
-          <div class="col-md-3">
-            <label for="contactApplicationId" class="form-label small fw-semibold">Linked Application</label>
-            <select id="contactApplicationId" name="application_id" class="form-select form-select-sm">
-              <option value="">None linked</option>
-              {% for app in applications %}
-              <option value="{{ app.id }}">{{ app.company_name }} — {{ app.role_title }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="col-12 d-flex justify-content-end gap-2 mt-2">
-            <button type="button" id="btnCancelContactEdit" class="btn btn-outline-secondary btn-sm d-none">Cancel Edit</button>
-            <button type="submit" id="btnSaveContact" class="btn btn-primary btn-sm">Save Contact</button>
-          </div>
-        </form>
+        form.addEventListener("submit", async function (e) {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const payload = Object.fromEntries(fd.entries());
+          const editId = document.getElementById("contactEditId").value;
+          const url = editId ? `/api/contacts/${editId}` : "/api/contacts";
+          const method = editId ? "PATCH" : "POST";
+          const headers = { "Content-Type": "application/json" };
+          if (csrfToken) headers["X-CSRFToken"] = csrfToken;
 
-        <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle mb-0" id="referralContactsTable">
-            <thead>
-              <tr>
-                <th>Contact</th>
-                <th>Company &amp; Source</th>
-                <th>Status</th>
-                <th>Next Follow-Up</th>
-                <th>Linked Application</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% if referral_contacts is defined and referral_contacts %}
-                {% for c in referral_contacts %}
-                <tr class="referral-contact-row" data-contact-id="{{ c.id }}">
-                  <td>
-                    <div class="fw-semibold">{{ c.name }}</div>
-                    <div class="small text-muted">{{ c.role }}</div>
-                  </td>
-                  <td>
-                    <div>{{ c.company }}</div>
-                    <div class="small text-muted">{{ c.source }}{% if c.contact_link %} · <a href="{{ c.contact_link }}" target="_blank" rel="noopener noreferrer">Link</a>{% endif %}</div>
-                  </td>
-                  <td><span class="badge bg-secondary-subtle text-dark border">{{ c.status_label }}</span></td>
-                  <td>
-                    {% if c.next_follow_up_date %}
-                      <span class="badge {{ 'bg-warning text-dark' if c.is_follow_up_due else 'bg-light text-dark border' }}">{{ c.next_follow_up_date }}</span>
-                    {% else %}
-                      <span class="text-muted small">—</span>
-                    {% endif %}
-                  </td>
-                  <td class="small">
-                    {% if c.application_label %}
-                      <a href="#row-{{ c.application_id }}">{{ c.application_label }}</a>
-                    {% else %}
-                      <span class="text-muted">—</span>
-                    {% endif %}
-                  </td>
-                  <td class="text-nowrap">
-                    <button type="button" class="btn btn-outline-danger btn-sm btn-delete-contact" data-contact-id="{{ c.id }}">Delete</button>
-                  </td>
-                </tr>
-                {% endfor %}
-              {% else %}
-                <tr><td colspan="6" class="text-center text-muted small py-3">No networking contacts saved yet.</td></tr>
-              {% endif %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <script>
-        (function () {
-          const form = document.getElementById("referralContactForm");
-          if (!form) return;
-          const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-          const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+          const res = await fetch(url, { method, headers, body: JSON.stringify(payload) });
+          const data = await res.json();
+          if (data && data.success) {
+            window.location.reload();
+          } else {
+            alert((data && data.error) || "Could not save contact.");
+          }
+        });
 
-          form.addEventListener("submit", async function (e) {
-            e.preventDefault();
-            const fd = new FormData(form);
-            const payload = Object.fromEntries(fd.entries());
-            const editId = document.getElementById("contactEditId").value;
-            const url = editId ? `/api/contacts/${editId}` : "/api/contacts";
-            const method = editId ? "PATCH" : "POST";
-            const headers = { "Content-Type": "application/json" };
+        document.querySelectorAll(".btn-delete-contact").forEach(function (btn) {
+          btn.addEventListener("click", async function () {
+            const id = this.getAttribute("data-contact-id");
+            const headers = {};
             if (csrfToken) headers["X-CSRFToken"] = csrfToken;
-
-            const res = await fetch(url, { method, headers, body: JSON.stringify(payload) });
+            const res = await fetch(`/api/contacts/${id}`, { method: "DELETE", headers });
             const data = await res.json();
             if (data && data.success) {
-              window.location.reload();
-            } else {
-              alert((data && data.error) || "Could not save contact.");
+              this.closest("tr").remove();
             }
           });
+        });
+      })();
+    </script>
+  </section>
+</main>
 
-          document.querySelectorAll(".btn-delete-contact").forEach(function (btn) {
-            btn.addEventListener("click", async function () {
-              const id = this.getAttribute("data-contact-id");
-              const headers = {};
-              if (csrfToken) headers["X-CSRFToken"] = csrfToken;
-              const res = await fetch(`/api/contacts/${id}`, { method: "DELETE", headers });
-              const data = await res.json();
-              if (data && data.success) {
-                this.closest("tr").remove();
-              }
-            });
-          });
-        })();
-      </script>
-    </section>
-  </main>
-
-  <!-- Import Applications Modal -->
-  <div class="modal fade" id="importApplicationsModal" tabindex="-1" aria-labelledby="importApplicationsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content rounded-4 border-0 shadow">
-        <form method="POST" action="{{ url_for('preview_application_import') }}" enctype="multipart/form-data">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-          <div class="modal-header border-bottom">
-            <h5 class="modal-title fw-bold" id="importApplicationsModalLabel">
-              <i class="fa-solid fa-file-import text-primary me-2"></i> Import Applications from CSV
-            </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-4">
-            <p class="small text-muted">Upload a CSV, match its columns to application fields, and review rows before anything is saved. Required fields are company and role title.</p>
-            <label for="csvFile" class="form-label fw-semibold">CSV file</label>
-            <input type="file" class="form-control" id="csvFile" name="csv_file" accept=".csv,text/csv" required>
-            <div class="form-text">Maximum 2,000 rows and 5 MB.</div>
-          </div>
-          <div class="modal-footer border-top">
-            <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary rounded-pill">Preview Import</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Add Application Modal -->
-  <div class="modal fade" id="newApplicationModal" tabindex="-1" aria-labelledby="newApplicationModalLabel" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content rounded-4 border-0 shadow">
-        <form method="POST" action="/applications" id="newAppForm">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-          <input type="hidden" name="student_id" value="{{ student_id }}">
-          <div class="modal-header border-bottom">
-            <h5 class="modal-title fw-bold" id="newApplicationModalLabel">
-              <i class="fa-solid fa-briefcase text-primary me-2"></i> Track New Job Opportunity
-            </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-4">
-            <div class="mb-3">
-              <label for="companyName" class="form-label small fw-semibold">Company Name *</label>
-              <input type="text" class="form-control rounded-3" id="companyName" name="company_name" required placeholder="e.g. Google, Amazon, Microsoft">
-            </div>
-            <div class="mb-3">
-              <label for="roleTitle" class="form-label small fw-semibold">Role Title *</label>
-              <input type="text" class="form-control rounded-3" id="roleTitle" name="role_title" required placeholder="e.g. Software Engineer, SDE Intern">
-            </div>
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label for="locationInput" class="form-label small fw-semibold">Location</label>
-                <input type="text" class="form-control rounded-3" id="locationInput" name="location" placeholder="e.g. Bangalore, Remote" value="Remote">
-              </div>
-              <div class="col-md-6">
-                <label for="jobTypeSelect" class="form-label small fw-semibold">Job Type</label>
-                <select class="form-select rounded-3" id="jobTypeSelect" name="job_type">
-                  <option value="Full-Time" selected>Full-Time</option>
-                  <option value="Internship">Internship</option>
-                  <option value="Contract">Contract</option>
-                </select>
-              </div>
-            </div>
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label for="expLevelSelect" class="form-label small fw-semibold">Experience Level</label>
-                <select class="form-select rounded-3" id="expLevelSelect" name="experience_level">
-                  <option value="Entry-Level" selected>Entry-Level (Fresher)</option>
-                  <option value="Mid-Level">Mid-Level</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label for="statusSelect" class="form-label small fw-semibold">Current Stage</label>
-                <select class="form-select rounded-3" id="statusSelect" name="status">
-                  <option value="Applied" selected>Applied</option>
-                  <option value="Assessment">Assessment</option>
-                  <option value="Interview">Interview</option>
-                  <option value="Selected">Selected</option>
-                  <option value="Rejected">Rejected</option>
-                </select>
-              </div>
-            </div>
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label for="applicationDate" class="form-label small fw-semibold">Date Applied</label>
-                <input type="date" class="form-control rounded-3" id="applicationDate" name="application_date">
-              </div>
-              <div class="col-md-6">
-                <label for="deadlineDate" class="form-label small fw-semibold">Deadline / Interview Date</label>
-                <input type="date" class="form-control rounded-3" id="deadlineDate" name="deadline_date">
-              </div>
-            </div>
-            <div class="mb-3">
-              <label for="jobUrl" class="form-label small fw-semibold">Job URL (Optional)</label>
-              <input type="url" class="form-control rounded-3" id="jobUrl" name="job_url" placeholder="https://careers.company.com/job/123">
-            </div>
-            <div class="mb-3">
-              <label for="resumeVersionSelect" class="form-label small fw-semibold">Resume Version Used</label>
-              <select class="form-select rounded-3" id="resumeVersionSelect" name="resume_analysis_id">
-                <option value="">No resume version linked</option>
-                {% for version in resume_versions %}
-                <option value="{{ version.id }}" data-job-description="{{ version.job_description|default('')|e }}">v{{ version.version_number or '?' }} — {{ version.resume_filename }}{% if version.company_name %} ({{ version.company_name }}){% endif %}</option>
-                {% endfor %}
-              </select>
-              <div class="form-text">The selected resume filename, version, and job description are saved as an immutable snapshot.</div>
-            </div>
-            <div class="mb-3">
-              <label for="jobDescription" class="form-label small fw-semibold">Job Description Used <span class="text-muted fw-normal">(optional)</span></label>
-              <textarea class="form-control rounded-3" id="jobDescription" name="job_description" rows="2" placeholder="Paste or confirm the role description used for this application..."></textarea>
-            </div>
-            <div class="mb-2">
-              <label for="notes" class="form-label small fw-semibold">Notes / Referral</label>
-              <textarea class="form-control rounded-3" id="notes" name="notes" rows="2" placeholder="Referral contact, recruiter info, preparation notes..."></textarea>
-            </div>
-          </div>
-          <div class="modal-footer border-top">
-            <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary rounded-pill px-4">Save Application</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- View Application Details Modal -->
-  <div class="modal fade" id="viewAppModal" tabindex="-1" aria-labelledby="viewAppModalLabel" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content rounded-4 border-0 shadow">
+<!-- Import Applications Modal -->
+<div class="modal fade" id="importApplicationsModal" tabindex="-1" aria-labelledby="importApplicationsModalLabel"
+  aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <form method="POST" action="{{ url_for('preview_application_import') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold" id="viewAppModalLabel">
-            <i class="fa-solid fa-circle-info text-primary me-2"></i> Application Details
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body p-4" id="viewAppModalBody">
-          <div class="d-flex justify-content-between align-items-start mb-3">
-            <div>
-              <h4 class="fw-bold mb-1" id="viewAppCompany">—</h4>
-              <h6 class="text-secondary mb-0" id="viewAppRole">—</h6>
-            </div>
-            <span class="badge px-3 py-2 rounded-pill fs-6" id="viewAppStatusBadge">Applied</span>
-          </div>
-
-          <div class="bg-light rounded-3 p-3 mb-3">
-            <div class="row g-2 small">
-              <div class="col-6">
-                <span class="text-muted d-block">Location:</span>
-                <span class="fw-semibold text-dark" id="viewAppLocation">—</span>
-              </div>
-              <div class="col-6">
-                <span class="text-muted d-block">Job Type:</span>
-                <span class="fw-semibold text-dark" id="viewAppJobType">—</span>
-              </div>
-              <div class="col-6">
-                <span class="text-muted d-block">Experience:</span>
-                <span class="fw-semibold text-dark" id="viewAppExp">—</span>
-              </div>
-              <div class="col-6">
-                <span class="text-muted d-block">Applied Date:</span>
-                <span class="fw-semibold text-dark" id="viewAppDate">—</span>
-              </div>
-              <div class="col-6">
-                <span class="text-muted d-block">Deadline / Interview:</span>
-                <span class="fw-semibold text-danger" id="viewAppDeadline">—</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="mb-3" id="viewAppUrlWrapper">
-            <span class="small fw-semibold text-muted d-block mb-1">Job Posting URL:</span>
-            <a href="#" target="_blank" rel="noopener noreferrer" id="viewAppLink" class="small safe-link safe-text-break d-inline-block"></a>
-          </div>
-
-          <div>
-            <span class="small fw-semibold text-muted d-block mb-1">Notes &amp; Referral Details:</span>
-            <p class="small text-secondary bg-white border rounded-3 p-3 mb-0 safe-text-break user-notes-content" id="viewAppNotes" style="white-space: pre-wrap;">No notes recorded.</p>
-          </div>
-          <div class="mt-3">
-            <span class="small fw-semibold text-muted d-block mb-1">Submitted Materials:</span>
-            <p class="small text-secondary bg-light border rounded-3 p-3 mb-0" id="viewAppMaterials">No resume version linked.</p>
-          </div>
-        </div>
-        <div class="modal-footer border-top">
-          <button type="button" class="btn btn-outline-info rounded-pill px-3 me-auto" id="btnFollowupFromView">
-            <i class="fa-solid fa-envelope-open-text me-1"></i> Draft Follow-up Note
-          </button>
-          <button type="button" class="btn btn-outline-primary rounded-pill px-3" id="btnEditFromView">
-            <i class="fa-solid fa-pen-to-square me-1"></i> Edit Application
-          </button>
-          <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Edit Application Modal -->
-  <div class="modal fade" id="editAppModal" tabindex="-1" aria-labelledby="editAppModalLabel" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content rounded-4 border-0 shadow">
-        <form id="editAppForm">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-          <input type="hidden" id="editAppId" name="app_id">
-          <input type="hidden" id="editStudentId" name="student_id" value="{{ student_id }}">
-          <div class="modal-header border-bottom">
-            <h5 class="modal-title fw-bold" id="editAppModalLabel">
-              <i class="fa-solid fa-pen-to-square text-primary me-2"></i> Edit Job Application
-            </h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body p-4">
-            <div class="mb-3">
-              <label for="editCompanyName" class="form-label small fw-semibold">Company Name *</label>
-              <input type="text" class="form-control rounded-3" id="editCompanyName" name="company_name" required>
-            </div>
-            <div class="mb-3">
-              <label for="editRoleTitle" class="form-label small fw-semibold">Role Title *</label>
-              <input type="text" class="form-control rounded-3" id="editRoleTitle" name="role_title" required>
-            </div>
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label for="editLocation" class="form-label small fw-semibold">Location</label>
-                <input type="text" class="form-control rounded-3" id="editLocation" name="location">
-              </div>
-              <div class="col-md-6">
-                <label for="editJobType" class="form-label small fw-semibold">Job Type</label>
-                <select class="form-select rounded-3" id="editJobType" name="job_type">
-                  <option value="Full-Time">Full-Time</option>
-                  <option value="Internship">Internship</option>
-                  <option value="Contract">Contract</option>
-                </select>
-              </div>
-            </div>
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label for="editExpLevel" class="form-label small fw-semibold">Experience Level</label>
-                <select class="form-select rounded-3" id="editExpLevel" name="experience_level">
-                  <option value="Entry-Level">Entry-Level (Fresher)</option>
-                  <option value="Mid-Level">Mid-Level</option>
-                </select>
-              </div>
-              <div class="col-md-6">
-                <label for="editStatus" class="form-label small fw-semibold">Current Stage</label>
-                <select class="form-select rounded-3" id="editStatus" name="status">
-                  <option value="Applied">Applied</option>
-                  <option value="Assessment">Assessment</option>
-                  <option value="Interview">Interview</option>
-                  <option value="Selected">Selected</option>
-                  <option value="Rejected">Rejected</option>
-                </select>
-              </div>
-            </div>
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label for="editApplicationDate" class="form-label small fw-semibold">Date Applied</label>
-                <input type="date" class="form-control rounded-3" id="editApplicationDate" name="application_date">
-              </div>
-              <div class="col-md-6">
-                <label for="editDeadlineDate" class="form-label small fw-semibold">Deadline / Interview Date</label>
-                <input type="date" class="form-control rounded-3" id="editDeadlineDate" name="deadline_date">
-              </div>
-            </div>
-            <div class="mb-3">
-              <label for="editJobUrl" class="form-label small fw-semibold">Job URL</label>
-              <input type="url" class="form-control rounded-3" id="editJobUrl" name="job_url">
-            </div>
-            <div class="mb-3">
-              <label for="editResumeVersionSelect" class="form-label small fw-semibold">Resume Version Used</label>
-              <select class="form-select rounded-3" id="editResumeVersionSelect" name="resume_analysis_id">
-                <option value="">No resume version linked</option>
-                {% for version in resume_versions %}
-                <option value="{{ version.id }}" data-job-description="{{ version.job_description|default('')|e }}">v{{ version.version_number or '?' }} — {{ version.resume_filename }}{% if version.company_name %} ({{ version.company_name }}){% endif %}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="mb-3">
-              <label for="editJobDescription" class="form-label small fw-semibold">Job Description Used</label>
-              <textarea class="form-control rounded-3" id="editJobDescription" name="job_description" rows="2"></textarea>
-            </div>
-            <div class="mb-2">
-              <label for="editNotes" class="form-label small fw-semibold">Notes / Details</label>
-              <textarea class="form-control rounded-3" id="editNotes" name="notes" rows="3"></textarea>
-            </div>
-          </div>
-          <div class="modal-footer border-top">
-            <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary rounded-pill px-4" id="btnSaveAppEdit">Save Changes</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Follow-Up Note Modal (#847) -->
-  <div class="modal fade" id="followUpNoteModal" tabindex="-1" aria-labelledby="followUpNoteModalLabel" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content rounded-4 border-0 shadow">
-        <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold text-dark" id="followUpNoteModalLabel">
-            <i class="fa-solid fa-envelope-open-text text-info me-2"></i>Post-Interview Note Generator
+          <h5 class="modal-title fw-bold" id="importApplicationsModalLabel">
+            <i class="fa-solid fa-file-import text-primary me-2"></i> Import Applications from CSV
           </h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body p-4">
-          <div class="alert alert-info border-0 rounded-3 small mb-3">
-            <i class="fa-solid fa-circle-info me-1"></i>
-            Drafts are created for you to review and customize. <strong>Notes are never sent automatically.</strong> You can edit the text directly and copy it to send from your own email or LinkedIn.
-          </div>
-
-          <form id="followUpNoteForm">
-            <input type="hidden" id="followUpAppId" value="">
-            <div class="row g-3 mb-3">
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-secondary">Target Company (from tracker)</label>
-                <input type="text" class="form-control rounded-pill bg-light" id="followUpCompany" readonly>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small fw-semibold text-secondary">Role Title</label>
-                <input type="text" class="form-control rounded-pill bg-light" id="followUpRole" readonly>
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="followUpTypeSelect" class="form-label small fw-semibold text-dark">Choose Note Type</label>
-              <select class="form-select rounded-pill" id="followUpTypeSelect" required>
-                <option value="thank_you">Thank-you (within 24 hours)</option>
-                <option value="follow_up">Follow-up (after one week)</option>
-                <option value="offer_acknowledgement">Offer acknowledgement</option>
-              </select>
-            </div>
-
-            <div class="mb-3">
-              <label for="followUpDetailInput" class="form-label small fw-semibold text-dark">
-                One Detail from the Interview <span class="text-muted fw-normal">(Optional)</span>
-              </label>
-              <input type="text" class="form-control rounded-pill" id="followUpDetailInput"
-                     placeholder="e.g., discussed our distributed caching project or team hackathons" maxlength="200">
-              <div class="form-text small text-muted">
-                Leave blank to generate a generic, polite draft. Only your detail and company name from the tracker are used.
-              </div>
-            </div>
-
-            <div class="d-flex justify-content-end mb-2">
-              <button type="button" class="btn btn-primary rounded-pill px-4 shadow-sm" id="btnGenerateFollowUp">
-                <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Generate Draft
-              </button>
-            </div>
-          </form>
-
-          <!-- Draft Preview Section -->
-          <div id="followUpDraftSection" class="mt-4 pt-3 border-top d-none">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="fw-bold mb-0 text-dark">
-                <i class="fa-solid fa-file-pen text-primary me-1"></i> Editable Draft
-              </h6>
-              <span class="badge bg-secondary-subtle text-secondary rounded-pill" id="followUpWordCountBadge">
-                0 / 150 words
-              </span>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label small fw-semibold text-muted">Subject Line</label>
-              <input type="text" class="form-control rounded-pill" id="followUpSubjectInput">
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label small fw-semibold text-muted">Message Body (editable)</label>
-              <textarea class="form-control rounded-3" id="followUpDraftTextarea" rows="7" style="font-family: inherit; font-size: 0.95rem;"></textarea>
-              <div class="form-text small text-muted">
-                <i class="fa-solid fa-pen text-muted me-1"></i> You can edit this text directly before copying.
-              </div>
-            </div>
-
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <span class="text-success small fw-semibold" id="copyStatusText" style="display: none;">
-                <i class="fa-solid fa-check me-1"></i> Copied to clipboard!
-              </span>
-              <div class="ms-auto d-flex gap-2">
-                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" id="btnCopySubject">
-                  <i class="fa-regular fa-copy me-1"></i> Copy Subject
-                </button>
-                <button type="button" class="btn btn-success rounded-pill px-4 shadow-sm" id="btnCopyFollowUpDraft">
-                  <i class="fa-solid fa-copy me-1"></i> Copy Draft
-                </button>
-              </div>
-            </div>
-          </div>
+          <p class="small text-muted">Upload a CSV, match its columns to application fields, and review rows before
+            anything is saved. Required fields are company and role title.</p>
+          <label for="csvFile" class="form-label fw-semibold">CSV file</label>
+          <input type="file" class="form-control" id="csvFile" name="csv_file" accept=".csv,text/csv" required>
+          <div class="form-text">Maximum 2,000 rows and 5 MB.</div>
         </div>
         <div class="modal-footer border-top">
-          <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary rounded-pill">Preview Import</button>
         </div>
-      </div>
+      </form>
     </div>
   </div>
+</div>
 
-  <!-- Rounds & Post-Interview Reflection Modal (#986) -->
-  <div class="modal fade" id="roundReflectionsModal" tabindex="-1" aria-labelledby="roundReflectionsModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-      <div class="modal-content border-0 shadow-lg rounded-4">
+<!-- Add Application Modal -->
+<div class="modal fade" id="newApplicationModal" tabindex="-1" aria-labelledby="newApplicationModalLabel"
+  aria-hidden="true" role="dialog" aria-modal="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <form method="POST" action="/applications" id="newAppForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="student_id" value="{{ student_id }}">
         <div class="modal-header border-bottom">
-          <div>
-            <h5 class="modal-title fw-bold mb-0" id="roundReflectionsModalTitle">
-              <i class="fa-solid fa-lightbulb text-warning me-2"></i>Rounds &amp; Reflections
-            </h5>
-            <small class="text-muted" id="roundModalSubtitle"></small>
-          </div>
+          <h5 class="modal-title fw-bold" id="newApplicationModalLabel">
+            <i class="fa-solid fa-briefcase text-primary me-2"></i> Track New Job Opportunity
+          </h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
-        <div class="modal-body">
-          <div class="alert alert-secondary border-0 py-2 px-3 small mb-3">
-            <i class="fa-solid fa-shield-halved me-1"></i>
-            Private to your account. Mark a round complete to log what went well, what was hard, topics to revise, and confidence rating.
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label for="companyName" class="form-label small fw-semibold">Company Name *</label>
+            <input type="text" class="form-control rounded-3" id="companyName" name="company_name" required
+              placeholder="e.g. Google, Amazon, Microsoft">
           </div>
-
-          <input type="hidden" id="reflectionAppId" value="">
-          <form id="addRoundForm" class="row g-2 align-items-center mb-3">
-            <div class="col-md-7">
-              <input type="text" class="form-control form-control-sm" id="newRoundNameInput" placeholder="Round name (e.g., Technical Round 1, HR Round)" maxlength="120" required>
+          <div class="mb-3">
+            <label for="roleTitle" class="form-label small fw-semibold">Role Title *</label>
+            <input type="text" class="form-control rounded-3" id="roleTitle" name="role_title" required
+              placeholder="e.g. Software Engineer, SDE Intern">
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label for="locationInput" class="form-label small fw-semibold">Location</label>
+              <input type="text" class="form-control rounded-3" id="locationInput" name="location"
+                placeholder="e.g. Bangalore, Remote" value="Remote">
             </div>
-            <div class="col-md-3">
-              <div class="form-check form-check-sm">
-                <input class="form-check-input" type="checkbox" id="newRoundCompletedCheck" checked>
-                <label class="form-check-label small" for="newRoundCompletedCheck">Mark complete</label>
-              </div>
+            <div class="col-md-6">
+              <label for="jobTypeSelect" class="form-label small fw-semibold">Job Type</label>
+              <select class="form-select rounded-3" id="jobTypeSelect" name="job_type">
+                <option value="Full-Time" selected>Full-Time</option>
+                <option value="Internship">Internship</option>
+                <option value="Contract">Contract</option>
+              </select>
             </div>
-            <div class="col-md-2 d-grid">
-              <button type="submit" class="btn btn-sm btn-primary rounded-pill">Add Round</button>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label for="expLevelSelect" class="form-label small fw-semibold">Experience Level</label>
+              <select class="form-select rounded-3" id="expLevelSelect" name="experience_level">
+                <option value="Entry-Level" selected>Entry-Level (Fresher)</option>
+                <option value="Mid-Level">Mid-Level</option>
+              </select>
             </div>
-          </form>
-
-          <div id="roundsListContainer" class="mb-3"></div>
-
-          <form id="roundReflectionForm" class="border-top pt-3 d-none">
-            <h6 class="fw-bold mb-2" id="reflectionFormHeading">Round Reflection</h6>
-            <input type="hidden" id="reflectionRoundId" value="">
-            <div class="mb-2">
-              <label for="reflectionWentWell" class="form-label small fw-semibold">What Went Well</label>
-              <textarea class="form-control form-control-sm" id="reflectionWentWell" rows="2" maxlength="2000"></textarea>
+            <div class="col-md-6">
+              <label for="statusSelect" class="form-label small fw-semibold">Current Stage</label>
+              <select class="form-select rounded-3" id="statusSelect" name="status">
+                <option value="Applied" selected>Applied</option>
+                <option value="Assessment">Assessment</option>
+                <option value="Interview">Interview</option>
+                <option value="Selected">Selected</option>
+                <option value="Rejected">Rejected</option>
+              </select>
             </div>
-            <div class="mb-2">
-              <label for="reflectionWhatWasHard" class="form-label small fw-semibold">What Was Hard</label>
-              <textarea class="form-control form-control-sm" id="reflectionWhatWasHard" rows="2" maxlength="2000"></textarea>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label for="applicationDate" class="form-label small fw-semibold">Date Applied</label>
+              <input type="date" class="form-control rounded-3" id="applicationDate" name="application_date">
             </div>
-            <div class="row g-2 mb-3">
-              <div class="col-md-8">
-                <label for="reflectionTopics" class="form-label small fw-semibold">Topics to Revise (comma-separated)</label>
-                <input type="text" class="form-control form-control-sm" id="reflectionTopics" placeholder="e.g., Dynamic Programming, SQL Indexing">
-              </div>
-              <div class="col-md-4">
-                <label for="reflectionConfidence" class="form-label small fw-semibold">Confidence (1–5)</label>
-                <select class="form-select form-select-sm" id="reflectionConfidence">
-                  <option value="1">1 - Very Low</option>
-                  <option value="2">2 - Low</option>
-                  <option value="3" selected>3 - Moderate</option>
-                  <option value="4">4 - Good</option>
-                  <option value="5">5 - Very Confident</option>
-                </select>
-              </div>
+            <div class="col-md-6">
+              <label for="deadlineDate" class="form-label small fw-semibold">Deadline / Interview Date</label>
+              <input type="date" class="form-control rounded-3" id="deadlineDate" name="deadline_date">
             </div>
-            <div class="d-flex justify-content-end gap-2">
-              <button type="submit" class="btn btn-sm btn-success rounded-pill px-3">Save Reflection</button>
-            </div>
-          </form>
+          </div>
+          <div class="mb-3">
+            <label for="jobUrl" class="form-label small fw-semibold">Job URL (Optional)</label>
+            <input type="url" class="form-control rounded-3" id="jobUrl" name="job_url"
+              placeholder="https://careers.company.com/job/123">
+          </div>
+          <div class="mb-3">
+            <label for="resumeVersionSelect" class="form-label small fw-semibold">Resume Version Used</label>
+            <select class="form-select rounded-3" id="resumeVersionSelect" name="resume_analysis_id">
+              <option value="">No resume version linked</option>
+              {% for version in resume_versions %}
+              <option value="{{ version.id }}" data-job-description="{{ version.job_description|default('')|e }}">v{{
+                version.version_number or '?' }} — {{ version.resume_filename }}{% if version.company_name %} ({{
+                version.company_name }}){% endif %}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">The selected resume filename, version, and job description are saved as an immutable
+              snapshot.</div>
+          </div>
+          <div class="mb-3">
+            <label for="jobDescription" class="form-label small fw-semibold">Job Description Used <span
+                class="text-muted fw-normal">(optional)</span></label>
+            <textarea class="form-control rounded-3" id="jobDescription" name="job_description" rows="2"
+              placeholder="Paste or confirm the role description used for this application..."></textarea>
+          </div>
+          <div class="mb-2">
+            <label for="notes" class="form-label small fw-semibold">Notes / Referral</label>
+            <textarea class="form-control rounded-3" id="notes" name="notes" rows="2"
+              placeholder="Referral contact, recruiter info, preparation notes..."></textarea>
+          </div>
         </div>
         <div class="modal-footer border-top">
-          <a href="/reflections" class="btn btn-outline-primary btn-sm rounded-pill px-3 me-auto">View All Reflections</a>
-          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-4"
+            data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary rounded-pill px-4">Save Application</button>
         </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- View Application Details Modal -->
+<div class="modal fade" id="viewAppModal" tabindex="-1" aria-labelledby="viewAppModalLabel" aria-hidden="true"
+  role="dialog" aria-modal="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" id="viewAppModalLabel">
+          <i class="fa-solid fa-circle-info text-primary me-2"></i> Application Details
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" id="viewAppModalBody">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div>
+            <h4 class="fw-bold mb-1" id="viewAppCompany">—</h4>
+            <h6 class="text-secondary mb-0" id="viewAppRole">—</h6>
+          </div>
+          <span class="badge px-3 py-2 rounded-pill fs-6" id="viewAppStatusBadge">Applied</span>
+        </div>
+
+        <div class="bg-light rounded-3 p-3 mb-3">
+          <div class="row g-2 small">
+            <div class="col-6">
+              <span class="text-muted d-block">Location:</span>
+              <span class="fw-semibold text-dark" id="viewAppLocation">—</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted d-block">Job Type:</span>
+              <span class="fw-semibold text-dark" id="viewAppJobType">—</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted d-block">Experience:</span>
+              <span class="fw-semibold text-dark" id="viewAppExp">—</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted d-block">Applied Date:</span>
+              <span class="fw-semibold text-dark" id="viewAppDate">—</span>
+            </div>
+            <div class="col-6">
+              <span class="text-muted d-block">Deadline / Interview:</span>
+              <span class="fw-semibold text-danger" id="viewAppDeadline">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3" id="viewAppUrlWrapper">
+          <span class="small fw-semibold text-muted d-block mb-1">Job Posting URL:</span>
+          <a href="#" target="_blank" rel="noopener noreferrer" id="viewAppLink"
+            class="small safe-link safe-text-break d-inline-block"></a>
+        </div>
+
+        <div>
+          <span class="small fw-semibold text-muted d-block mb-1">Notes &amp; Referral Details:</span>
+          <p class="small text-secondary bg-white border rounded-3 p-3 mb-0 safe-text-break user-notes-content"
+            id="viewAppNotes" style="white-space: pre-wrap;">No notes recorded.</p>
+        </div>
+        <div class="mt-3">
+          <span class="small fw-semibold text-muted d-block mb-1">Submitted Materials:</span>
+          <p class="small text-secondary bg-light border rounded-3 p-3 mb-0" id="viewAppMaterials">No resume version
+            linked.</p>
+        </div>
+      </div>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-outline-info rounded-pill px-3 me-auto" id="btnFollowupFromView">
+          <i class="fa-solid fa-envelope-open-text me-1"></i> Draft Follow-up Note
+        </button>
+        <button type="button" class="btn btn-outline-primary rounded-pill px-3" id="btnEditFromView">
+          <i class="fa-solid fa-pen-to-square me-1"></i> Edit Application
+        </button>
+        <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
   </div>
+</div>
 
-  <!-- Raw applications data payload for JavaScript client state -->
-  <script id="applicationsDataJson" type="application/json">
+<!-- Edit Application Modal -->
+<div class="modal fade" id="editAppModal" tabindex="-1" aria-labelledby="editAppModalLabel" aria-hidden="true"
+  role="dialog" aria-modal="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <form id="editAppForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" id="editAppId" name="app_id">
+        <input type="hidden" id="editStudentId" name="student_id" value="{{ student_id }}">
+        <div class="modal-header border-bottom">
+          <h5 class="modal-title fw-bold" id="editAppModalLabel">
+            <i class="fa-solid fa-pen-to-square text-primary me-2"></i> Edit Job Application
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label for="editCompanyName" class="form-label small fw-semibold">Company Name *</label>
+            <input type="text" class="form-control rounded-3" id="editCompanyName" name="company_name" required>
+          </div>
+          <div class="mb-3">
+            <label for="editRoleTitle" class="form-label small fw-semibold">Role Title *</label>
+            <input type="text" class="form-control rounded-3" id="editRoleTitle" name="role_title" required>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label for="editLocation" class="form-label small fw-semibold">Location</label>
+              <input type="text" class="form-control rounded-3" id="editLocation" name="location">
+            </div>
+            <div class="col-md-6">
+              <label for="editJobType" class="form-label small fw-semibold">Job Type</label>
+              <select class="form-select rounded-3" id="editJobType" name="job_type">
+                <option value="Full-Time">Full-Time</option>
+                <option value="Internship">Internship</option>
+                <option value="Contract">Contract</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label for="editExpLevel" class="form-label small fw-semibold">Experience Level</label>
+              <select class="form-select rounded-3" id="editExpLevel" name="experience_level">
+                <option value="Entry-Level">Entry-Level (Fresher)</option>
+                <option value="Mid-Level">Mid-Level</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="editStatus" class="form-label small fw-semibold">Current Stage</label>
+              <select class="form-select rounded-3" id="editStatus" name="status">
+                <option value="Applied">Applied</option>
+                <option value="Assessment">Assessment</option>
+                <option value="Interview">Interview</option>
+                <option value="Selected">Selected</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label for="editApplicationDate" class="form-label small fw-semibold">Date Applied</label>
+              <input type="date" class="form-control rounded-3" id="editApplicationDate" name="application_date">
+            </div>
+            <div class="col-md-6">
+              <label for="editDeadlineDate" class="form-label small fw-semibold">Deadline / Interview Date</label>
+              <input type="date" class="form-control rounded-3" id="editDeadlineDate" name="deadline_date">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label for="editJobUrl" class="form-label small fw-semibold">Job URL</label>
+            <input type="url" class="form-control rounded-3" id="editJobUrl" name="job_url">
+          </div>
+          <div class="mb-3">
+            <label for="editResumeVersionSelect" class="form-label small fw-semibold">Resume Version Used</label>
+            <select class="form-select rounded-3" id="editResumeVersionSelect" name="resume_analysis_id">
+              <option value="">No resume version linked</option>
+              {% for version in resume_versions %}
+              <option value="{{ version.id }}" data-job-description="{{ version.job_description|default('')|e }}">v{{
+                version.version_number or '?' }} — {{ version.resume_filename }}{% if version.company_name %} ({{
+                version.company_name }}){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="editJobDescription" class="form-label small fw-semibold">Job Description Used</label>
+            <textarea class="form-control rounded-3" id="editJobDescription" name="job_description" rows="2"></textarea>
+          </div>
+          <div class="mb-2">
+            <label for="editNotes" class="form-label small fw-semibold">Notes / Details</label>
+            <textarea class="form-control rounded-3" id="editNotes" name="notes" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-top">
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-4"
+            data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary rounded-pill px-4" id="btnSaveAppEdit">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Follow-Up Note Modal (#847) -->
+<div class="modal fade" id="followUpNoteModal" tabindex="-1" aria-labelledby="followUpNoteModalLabel" aria-hidden="true"
+  role="dialog" aria-modal="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold text-dark" id="followUpNoteModalLabel">
+          <i class="fa-solid fa-envelope-open-text text-info me-2"></i>Post-Interview Note Generator
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="alert alert-info border-0 rounded-3 small mb-3">
+          <i class="fa-solid fa-circle-info me-1"></i>
+          Drafts are created for you to review and customize. <strong>Notes are never sent automatically.</strong> You
+          can edit the text directly and copy it to send from your own email or LinkedIn.
+        </div>
+
+        <form id="followUpNoteForm">
+          <input type="hidden" id="followUpAppId" value="">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold text-secondary">Target Company (from tracker)</label>
+              <input type="text" class="form-control rounded-pill bg-light" id="followUpCompany" readonly>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold text-secondary">Role Title</label>
+              <input type="text" class="form-control rounded-pill bg-light" id="followUpRole" readonly>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="followUpTypeSelect" class="form-label small fw-semibold text-dark">Choose Note Type</label>
+            <select class="form-select rounded-pill" id="followUpTypeSelect" required>
+              <option value="thank_you">Thank-you (within 24 hours)</option>
+              <option value="follow_up">Follow-up (after one week)</option>
+              <option value="offer_acknowledgement">Offer acknowledgement</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label for="followUpDetailInput" class="form-label small fw-semibold text-dark">
+              One Detail from the Interview <span class="text-muted fw-normal">(Optional)</span>
+            </label>
+            <input type="text" class="form-control rounded-pill" id="followUpDetailInput"
+              placeholder="e.g., discussed our distributed caching project or team hackathons" maxlength="200">
+            <div class="form-text small text-muted">
+              Leave blank to generate a generic, polite draft. Only your detail and company name from the tracker are
+              used.
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end mb-2">
+            <button type="button" class="btn btn-primary rounded-pill px-4 shadow-sm" id="btnGenerateFollowUp">
+              <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Generate Draft
+            </button>
+          </div>
+        </form>
+
+        <!-- Draft Preview Section -->
+        <div id="followUpDraftSection" class="mt-4 pt-3 border-top d-none">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold mb-0 text-dark">
+              <i class="fa-solid fa-file-pen text-primary me-1"></i> Editable Draft
+            </h6>
+            <span class="badge bg-secondary-subtle text-secondary rounded-pill" id="followUpWordCountBadge">
+              0 / 150 words
+            </span>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold text-muted">Subject Line</label>
+            <input type="text" class="form-control rounded-pill" id="followUpSubjectInput">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold text-muted">Message Body (editable)</label>
+            <textarea class="form-control rounded-3" id="followUpDraftTextarea" rows="7"
+              style="font-family: inherit; font-size: 0.95rem;"></textarea>
+            <div class="form-text small text-muted">
+              <i class="fa-solid fa-pen text-muted me-1"></i> You can edit this text directly before copying.
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="text-success small fw-semibold" id="copyStatusText" style="display: none;">
+              <i class="fa-solid fa-check me-1"></i> Copied to clipboard!
+            </span>
+            <div class="ms-auto d-flex gap-2">
+              <button type="button" class="btn btn-outline-secondary rounded-pill px-3" id="btnCopySubject">
+                <i class="fa-regular fa-copy me-1"></i> Copy Subject
+              </button>
+              <button type="button" class="btn btn-success rounded-pill px-4 shadow-sm" id="btnCopyFollowUpDraft">
+                <i class="fa-solid fa-copy me-1"></i> Copy Draft
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Rounds & Post-Interview Reflection Modal (#986) -->
+<div class="modal fade" id="roundReflectionsModal" tabindex="-1" aria-labelledby="roundReflectionsModalTitle"
+  aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header border-bottom">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="roundReflectionsModalTitle">
+            <i class="fa-solid fa-lightbulb text-warning me-2"></i>Rounds &amp; Reflections
+          </h5>
+          <small class="text-muted" id="roundModalSubtitle"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-secondary border-0 py-2 px-3 small mb-3">
+          <i class="fa-solid fa-shield-halved me-1"></i>
+          Private to your account. Mark a round complete to log what went well, what was hard, topics to revise, and
+          confidence rating.
+        </div>
+
+        <input type="hidden" id="reflectionAppId" value="">
+        <form id="addRoundForm" class="row g-2 align-items-center mb-3">
+          <div class="col-md-7">
+            <input type="text" class="form-control form-control-sm" id="newRoundNameInput"
+              placeholder="Round name (e.g., Technical Round 1, HR Round)" maxlength="120" required>
+          </div>
+          <div class="col-md-3">
+            <div class="form-check form-check-sm">
+              <input class="form-check-input" type="checkbox" id="newRoundCompletedCheck" checked>
+              <label class="form-check-label small" for="newRoundCompletedCheck">Mark complete</label>
+            </div>
+          </div>
+          <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-sm btn-primary rounded-pill">Add Round</button>
+          </div>
+        </form>
+
+        <div id="roundsListContainer" class="mb-3"></div>
+
+        <form id="roundReflectionForm" class="border-top pt-3 d-none">
+          <h6 class="fw-bold mb-2" id="reflectionFormHeading">Round Reflection</h6>
+          <input type="hidden" id="reflectionRoundId" value="">
+          <div class="mb-2">
+            <label for="reflectionWentWell" class="form-label small fw-semibold">What Went Well</label>
+            <textarea class="form-control form-control-sm" id="reflectionWentWell" rows="2" maxlength="2000"></textarea>
+          </div>
+          <div class="mb-2">
+            <label for="reflectionWhatWasHard" class="form-label small fw-semibold">What Was Hard</label>
+            <textarea class="form-control form-control-sm" id="reflectionWhatWasHard" rows="2"
+              maxlength="2000"></textarea>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-8">
+              <label for="reflectionTopics" class="form-label small fw-semibold">Topics to Revise
+                (comma-separated)</label>
+              <input type="text" class="form-control form-control-sm" id="reflectionTopics"
+                placeholder="e.g., Dynamic Programming, SQL Indexing">
+            </div>
+            <div class="col-md-4">
+              <label for="reflectionConfidence" class="form-label small fw-semibold">Confidence (1–5)</label>
+              <select class="form-select form-select-sm" id="reflectionConfidence">
+                <option value="1">1 - Very Low</option>
+                <option value="2">2 - Low</option>
+                <option value="3" selected>3 - Moderate</option>
+                <option value="4">4 - Good</option>
+                <option value="5">5 - Very Confident</option>
+              </select>
+            </div>
+          </div>
+          <div class="d-flex justify-content-end gap-2">
+            <button type="submit" class="btn btn-sm btn-success rounded-pill px-3">Save Reflection</button>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-top">
+        <a href="/reflections" class="btn btn-outline-primary btn-sm rounded-pill px-3 me-auto">View All Reflections</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-4"
+          data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Raw applications data payload for JavaScript client state -->
+<script id="applicationsDataJson" type="application/json">
     {{ applications|tojson|safe }}
   </script>
 
-  <!-- Bootstrap 5 JS Bundle -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-  <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
-  <script type="module" src="{{ url_for('static', filename='js/modules/tracker_offline.js') }}"></script>
-  
-  <!-- Job Application Tracker Client Logic -->
-  <script>
-    (function() {
-      const studentId = "{{ student_id }}";
-      const selectedAppIds = new Set();
-      const resumeVersionSelect = document.getElementById("resumeVersionSelect");
-      if (resumeVersionSelect) {
-        resumeVersionSelect.addEventListener("change", () => {
-          const option = resumeVersionSelect.options[resumeVersionSelect.selectedIndex];
-          const description = option?.dataset?.jobDescription || "";
-          const descriptionField = document.getElementById("jobDescription");
-          if (descriptionField && description) descriptionField.value = description;
+<!-- Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"
+  integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+<script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/modules/tracker_offline.js') }}"></script>
+
+<!-- Job Application Tracker Client Logic -->
+<script>
+  (function () {
+    const studentId = "{{ student_id }}";
+    const selectedAppIds = new Set();
+    const resumeVersionSelect = document.getElementById("resumeVersionSelect");
+    if (resumeVersionSelect) {
+      resumeVersionSelect.addEventListener("change", () => {
+        const option = resumeVersionSelect.options[resumeVersionSelect.selectedIndex];
+        const description = option?.dataset?.jobDescription || "";
+        const descriptionField = document.getElementById("jobDescription");
+        if (descriptionField && description) descriptionField.value = description;
+      });
+    }
+    let applications = [];
+    try {
+      const rawJson = document.getElementById("applicationsDataJson")?.textContent;
+      if (rawJson) {
+        applications = JSON.parse(rawJson);
+      }
+    } catch (e) {
+      console.error("Failed to parse applications JSON", e);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function isSafeClientUrl(url) {
+      if (!url || typeof url !== "string") return false;
+      const trimmed = url.trim().toLowerCase();
+      return trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("mailto:");
+    }
+
+    // Initialize Bootstrap Modals and Toast
+    const viewModalEl = document.getElementById("viewAppModal");
+    const editModalEl = document.getElementById("editAppModal");
+    const viewModal = viewModalEl ? new bootstrap.Modal(viewModalEl) : null;
+    const editModal = editModalEl ? new bootstrap.Modal(editModalEl) : null;
+    const followUpModalEl = document.getElementById("followUpNoteModal");
+    const followUpModal = followUpModalEl ? new bootstrap.Modal(followUpModalEl) : null;
+    const roundModalEl = document.getElementById("roundReflectionsModal");
+    const roundModal = roundModalEl ? new bootstrap.Modal(roundModalEl) : null;
+    const toastEl = document.getElementById("liveFeedbackToast");
+    const toast = toastEl ? new bootstrap.Toast(toastEl, { delay: 3500 }) : null;
+
+    function showFeedback(msg, isSuccess = true) {
+      if (!toast || !toastEl) return;
+      const msgEl = document.getElementById("toastMessage");
+      if (msgEl) {
+        msgEl.innerHTML = `<i class="fa-solid ${isSuccess ? 'fa-circle-check text-white' : 'fa-triangle-exclamation text-warning'}"></i> ${msg}`;
+      }
+      toastEl.className = `toast align-items-center text-bg-${isSuccess ? 'primary' : 'danger'} border-0 shadow`;
+      toast.show();
+    }
+
+    function getBadgeClassForStage(stage) {
+      switch (stage) {
+        case "Applied": return "stage-badge-applied";
+        case "Assessment": return "stage-badge-assessment";
+        case "Interview": return "stage-badge-interview";
+        case "Selected": case "Offered": return "stage-badge-selected";
+        case "Rejected": return "stage-badge-rejected";
+        default: return "bg-secondary text-white";
+      }
+    }
+
+    function formatDisplayDate(dateStr) {
+      if (!dateStr) return "";
+      const parts = String(dateStr).trim().split("-");
+      if (parts.length === 3 && parts[0].length === 4) {
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const d = parseInt(parts[2], 10);
+        const m = months[parseInt(parts[1], 10) - 1] || parts[1];
+        const y = parts[0];
+        return `${d < 10 ? '0' + d : d} ${m} ${y}`;
+      }
+      return dateStr;
+    }
+
+    // Render Pipeline Board (Kanban Columns)
+    function renderKanbanBoard() {
+      const stages = ["Applied", "Assessment", "Interview", "Selected", "Rejected"];
+      stages.forEach(st => {
+        const col = document.querySelector(`.kanban-cards-wrapper[data-stage="${st}"]`);
+        if (!col) return;
+        col.innerHTML = "";
+
+        const matching = applications.filter(a => {
+          const current = (a.status === "Offered") ? "Selected" : a.status;
+          return current === st;
         });
-      }
-      let applications = [];
-      try {
-        const rawJson = document.getElementById("applicationsDataJson")?.textContent;
-        if (rawJson) {
-          applications = JSON.parse(rawJson);
-        }
-      } catch (e) {
-        console.error("Failed to parse applications JSON", e);
-      }
 
-      function escapeHtml(str) {
-        if (!str) return "";
-        return String(str)
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;")
-          .replace(/'/g, "&#039;");
-      }
+        // Update count pill
+        const pill = document.querySelector(`#kanban-column-${st} .count-pill`);
+        if (pill) pill.textContent = matching.length;
 
-      function isSafeClientUrl(url) {
-        if (!url || typeof url !== "string") return false;
-        const trimmed = url.trim().toLowerCase();
-        return trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("mailto:");
-      }
+        if (matching.length === 0) {
+          const filterEl = document.getElementById("filterApplicationStatus");
+          const activeFilter = filterEl ? filterEl.value : "All";
+          const isFiltered = activeFilter && activeFilter !== "All";
 
-      // Initialize Bootstrap Modals and Toast
-      const viewModalEl = document.getElementById("viewAppModal");
-      const editModalEl = document.getElementById("editAppModal");
-      const viewModal = viewModalEl ? new bootstrap.Modal(viewModalEl) : null;
-      const editModal = editModalEl ? new bootstrap.Modal(editModalEl) : null;
-      const followUpModalEl = document.getElementById("followUpNoteModal");
-      const followUpModal = followUpModalEl ? new bootstrap.Modal(followUpModalEl) : null;
-      const roundModalEl = document.getElementById("roundReflectionsModal");
-      const roundModal = roundModalEl ? new bootstrap.Modal(roundModalEl) : null;
-      const toastEl = document.getElementById("liveFeedbackToast");
-      const toast = toastEl ? new bootstrap.Toast(toastEl, { delay: 3500 }) : null;
+          const stageMessages = {
+            Applied: "No applications in Applied yet. Add a role you recently applied to.",
+            Assessment: "No applications in Assessment. Move an application here when you receive an OA.",
+            Interview: "No applications in Interview. Applications advance here once interviews are scheduled.",
+            Selected: "No offers or selections here yet. Keep tracking your progress!",
+            Rejected: "No rejected applications recorded in this stage."
+          };
+          const emptyMsg = stageMessages[st] || `No applications currently in ${st}.`;
 
-      function showFeedback(msg, isSuccess = true) {
-        if (!toast || !toastEl) return;
-        const msgEl = document.getElementById("toastMessage");
-        if (msgEl) {
-          msgEl.innerHTML = `<i class="fa-solid ${isSuccess ? 'fa-circle-check text-white' : 'fa-triangle-exclamation text-warning'}"></i> ${msg}`;
-        }
-        toastEl.className = `toast align-items-center text-bg-${isSuccess ? 'primary' : 'danger'} border-0 shadow`;
-        toast.show();
-      }
-
-      function getBadgeClassForStage(stage) {
-        switch (stage) {
-          case "Applied": return "stage-badge-applied";
-          case "Assessment": return "stage-badge-assessment";
-          case "Interview": return "stage-badge-interview";
-          case "Selected": case "Offered": return "stage-badge-selected";
-          case "Rejected": return "stage-badge-rejected";
-          default: return "bg-secondary text-white";
-        }
-      }
-
-      function formatDisplayDate(dateStr) {
-        if (!dateStr) return "";
-        const parts = String(dateStr).trim().split("-");
-        if (parts.length === 3 && parts[0].length === 4) {
-          const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-          const d = parseInt(parts[2], 10);
-          const m = months[parseInt(parts[1], 10) - 1] || parts[1];
-          const y = parts[0];
-          return `${d < 10 ? '0' + d : d} ${m} ${y}`;
-        }
-        return dateStr;
-      }
-
-      // Render Pipeline Board (Kanban Columns)
-      function renderKanbanBoard() {
-        const stages = ["Applied", "Assessment", "Interview", "Selected", "Rejected"];
-        stages.forEach(st => {
-          const col = document.querySelector(`.kanban-cards-wrapper[data-stage="${st}"]`);
-          if (!col) return;
-          col.innerHTML = "";
-
-          const matching = applications.filter(a => {
-            const current = (a.status === "Offered") ? "Selected" : a.status;
-            return current === st;
-          });
-
-          // Update count pill
-          const pill = document.querySelector(`#kanban-column-${st} .count-pill`);
-          if (pill) pill.textContent = matching.length;
+          let actionHtml = "";
+          if (isFiltered) {
+            actionHtml = `<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill mt-2 btn-clear-stage-filter"><i class="fa-solid fa-filter-circle-xmark me-1"></i>Clear Filter</button>`;
+          } else if (st === "Applied" || st === "Assessment") {
+            actionHtml = `<button type="button" class="btn btn-sm btn-outline-primary rounded-pill mt-2" data-bs-toggle="modal" data-bs-target="#addApplicationModal"><i class="fa-solid fa-plus me-1"></i>Add Application</button>`;
+          } else if (st === "Interview") {
+            actionHtml = `<a href="/interview-history" class="btn btn-sm btn-outline-primary rounded-pill mt-2"><i class="fa-solid fa-comments me-1"></i>Practice Interviews</a>`;
+          }
 
           if (matching.length === 0) {
             const filterEl = document.getElementById("filterApplicationStatus");
@@ -1089,12 +1210,14 @@
             }
             return;
           }
+          return;
+        }
 
-          matching.forEach(app => {
-            const card = document.createElement("div");
-            card.className = "kanban-card";
-            card.id = `kanban-card-${app.id}`;
-            card.innerHTML = `
+        matching.forEach(app => {
+          const card = document.createElement("div");
+          card.className = "kanban-card";
+          card.id = `kanban-card-${app.id}`;
+          card.innerHTML = `
               <div class="d-flex justify-content-between align-items-start mb-2">
                 <div class="fw-bold text-dark text-truncate" title="${app.company_name}">${app.company_name}</div>
                 <div class="dropdown">
@@ -1138,640 +1261,640 @@
                 </button>
               </div>
             `;
-            col.appendChild(card);
-          });
+          col.appendChild(card);
         });
+      });
 
-        attachEventHandlers();
-      }
+      attachEventHandlers();
+    }
 
-      // Update stage status via API
-      async function handleStatusUpdate(appId, newStatus) {
-        try {
-          const res = await fetch(`/api/applications/${appId}/status`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: newStatus, student_id: studentId })
-          });
-          const data = await res.json();
-          if (res.ok && data.success) {
-            // Update local memory
-            const item = applications.find(a => String(a.id) === String(appId));
-            if (item) {
-              item.status = newStatus;
-            }
-            // Update table dropdown
-            const dd = document.querySelector(`.status-dropdown[data-app-id="${appId}"]`);
-            if (dd) dd.value = newStatus;
-            
-            // Re-render kanban
-            renderKanbanBoard();
-            refreshStageStats();
-            showFeedback(`Application moved to stage: <strong>${newStatus}</strong>`);
-          } else {
-            showFeedback(data.error || "Failed to update status", false);
+    // Update stage status via API
+    async function handleStatusUpdate(appId, newStatus) {
+      try {
+        const res = await fetch(`/api/applications/${appId}/status`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newStatus, student_id: studentId })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          // Update local memory
+          const item = applications.find(a => String(a.id) === String(appId));
+          if (item) {
+            item.status = newStatus;
           }
-        } catch (err) {
-          console.error("Status update error:", err);
-          if (window.trackerOffline && (!navigator.onLine || err instanceof TypeError)) {
-            window.trackerOffline.queue("status", { status: newStatus }, appId);
-            showFeedback("You are offline. The change will be sent when the connection returns.");
-            return;
-          }
-          showFeedback("Network error while updating status", false);
-        }
-      }
+          // Update table dropdown
+          const dd = document.querySelector(`.status-dropdown[data-app-id="${appId}"]`);
+          if (dd) dd.value = newStatus;
 
-      // Refresh Stage Stats Counters from server
-      async function refreshStageStats() {
-        try {
-          const res = await fetch(`/api/applications/stats?student_id=${encodeURIComponent(studentId)}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success && data.counts) {
-              const c = data.counts;
-              const setVal = (id, val) => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = val ?? 0;
-              };
-              setVal("stat-total", c.Total);
-              setVal("stat-applied", c.Applied);
-              setVal("stat-assessment", c.Assessment);
-              setVal("stat-interview", c.Interview);
-              setVal("stat-selected", c.Selected);
-              setVal("stat-rejected", c.Rejected);
-            }
-          }
-        } catch (e) {
-          console.error("Failed to refresh stats:", e);
-        }
-      }
-
-      // Attach dynamic event handlers for view, edit, delete, stage moves
-      function attachEventHandlers() {
-        // Status dropdown change in table
-        document.querySelectorAll(".status-dropdown").forEach(sel => {
-          sel.onchange = (e) => {
-            const appId = e.target.getAttribute("data-app-id");
-            handleStatusUpdate(appId, e.target.value);
-          };
-        });
-
-        // Move stage buttons in Kanban dropdown
-        document.querySelectorAll(".btn-move-stage").forEach(btn => {
-          btn.onclick = (e) => {
-            e.preventDefault();
-            const appId = btn.getAttribute("data-app-id");
-            const targetStage = btn.getAttribute("data-target-stage");
-            handleStatusUpdate(appId, targetStage);
-          };
-        });
-
-        // View application details modal
-        document.querySelectorAll(".btn-view-app").forEach(btn => {
-          btn.onclick = async () => {
-            const appId = btn.getAttribute("data-app-id");
-            let app = applications.find(a => String(a.id) === String(appId));
-            if (!app) {
-              try {
-                const res = await fetch(`/api/applications/${appId}?student_id=${encodeURIComponent(studentId)}`);
-                const data = await res.json();
-                if (data.success && data.application) app = data.application;
-              } catch (err) {
-                console.error(err);
-              }
-            }
-            if (app && viewModal) {
-              document.getElementById("viewAppCompany").textContent = app.company_name;
-              document.getElementById("viewAppRole").textContent = app.role_title;
-              document.getElementById("viewAppLocation").textContent = app.location || "Remote";
-              document.getElementById("viewAppJobType").textContent = app.job_type || "Full-Time";
-              document.getElementById("viewAppExp").textContent = app.experience_level || "Entry-Level";
-              document.getElementById("viewAppDate").textContent = formatDisplayDate(app.application_date) || "Not specified";
-              const deadlineEl = document.getElementById("viewAppDeadline");
-              if (deadlineEl) {
-                deadlineEl.textContent = formatDisplayDate(app.deadline_date) || "None";
-              }
-              
-              const notesEl = document.getElementById("viewAppNotes");
-              notesEl.textContent = app.notes || "No notes recorded.";
-              const materialsEl = document.getElementById("viewAppMaterials");
-              const resumeLabel = app.resume_filename
-                ? `Resume v${app.resume_version || "?"}: ${app.resume_filename}`
-                : "No resume version linked.";
-              const jobDescriptionLabel = app.job_description_snapshot || app.job_description
-                ? "Job description snapshot saved."
-                : "No job description snapshot saved.";
-              materialsEl.textContent = `${resumeLabel} ${jobDescriptionLabel}`;
-
-              const badgeEl = document.getElementById("viewAppStatusBadge");
-              badgeEl.className = `badge px-3 py-2 rounded-pill fs-6 ${getBadgeClassForStage(app.status)}`;
-              badgeEl.textContent = app.status;
-
-              const urlWrapper = document.getElementById("viewAppUrlWrapper");
-              const linkEl = document.getElementById("viewAppLink");
-              if (app.job_url && isSafeClientUrl(app.job_url)) {
-                urlWrapper.classList.remove("d-none");
-                linkEl.href = app.job_url.trim();
-                linkEl.textContent = app.job_url.trim();
-              } else if (app.job_url) {
-                urlWrapper.classList.remove("d-none");
-                linkEl.removeAttribute("href");
-                linkEl.textContent = app.job_url.trim();
-              } else {
-                urlWrapper.classList.add("d-none");
-              }
-
-              const editBtn = document.getElementById("btnEditFromView");
-              if (editBtn) {
-                editBtn.onclick = () => {
-                  viewModal.hide();
-                  openEditModal(appId);
-                };
-              }
-              viewModal.show();
-            }
-          };
-        });
-
-        // Edit application modal opener
-        document.querySelectorAll(".btn-edit-app").forEach(btn => {
-          btn.onclick = () => {
-            const appId = btn.getAttribute("data-app-id");
-            openEditModal(appId);
-          };
-        });
-
-        // Delete application
-        document.querySelectorAll(".btn-delete-app").forEach(btn => {
-          btn.onclick = async () => {
-            const appId = btn.getAttribute("data-app-id");
-            if (!confirm("Are you sure you want to delete this application record?")) return;
-            try {
-              const res = await fetch(`/api/applications/${appId}?student_id=${encodeURIComponent(studentId)}`, {
-                method: "DELETE"
-              });
-              if (res.ok) {
-                document.getElementById(`row-${appId}`)?.remove();
-                document.getElementById(`kanban-card-${appId}`)?.remove();
-                applications = applications.filter(a => String(a.id) !== String(appId));
-                refreshStageStats();
-                renderKanbanBoard();
-                showFeedback("Application deleted successfully.");
-              } else {
-                showFeedback("Failed to delete application.", false);
-              }
-            } catch (err) {
-              console.error("Deletion failed:", err);
-              showFeedback("Error deleting application.", false);
-            }
-          };
-        });
-
-        // Follow-up Note Helper opener (#847)
-        document.querySelectorAll(".btn-followup-note").forEach(btn => {
-          btn.onclick = () => {
-            const appId = btn.getAttribute("data-app-id");
-            const company = btn.getAttribute("data-company") || "";
-            const role = btn.getAttribute("data-role") || "";
-            openFollowUpModal(appId, company, role);
-          };
-        });
-
-        // Rounds & Reflections opener (#986)
-        document.querySelectorAll(".btn-round-reflections").forEach(btn => {
-          btn.onclick = () => {
-            const appId = btn.getAttribute("data-app-id");
-            const company = btn.getAttribute("data-company") || "";
-            const role = btn.getAttribute("data-role") || "";
-            openRoundReflectionsModal(appId, company, role);
-          };
-        });
-      }
-
-      // Open Edit Modal and prefill
-      async function openEditModal(appId) {
-        let app = applications.find(a => String(a.id) === String(appId));
-        if (!app) {
-          try {
-            const res = await fetch(`/api/applications/${appId}?student_id=${encodeURIComponent(studentId)}`);
-            const data = await res.json();
-            if (data.success && data.application) app = data.application;
-          } catch (err) {
-            console.error(err);
-          }
-        }
-        if (app && editModal) {
-          document.getElementById("editAppId").value = app.id;
-          document.getElementById("editCompanyName").value = app.company_name || "";
-          document.getElementById("editRoleTitle").value = app.role_title || "";
-          document.getElementById("editLocation").value = app.location || "Remote";
-          document.getElementById("editJobType").value = app.job_type || "Full-Time";
-          document.getElementById("editExpLevel").value = app.experience_level || "Entry-Level";
-          document.getElementById("editStatus").value = (app.status === "Offered") ? "Selected" : app.status;
-          document.getElementById("editApplicationDate").value = app.application_date || "";
-          document.getElementById("editDeadlineDate").value = app.deadline_date || "";
-          document.getElementById("editJobUrl").value = app.job_url || "";
-          document.getElementById("editResumeVersionSelect").value = app.resume_analysis_id || "";
-          document.getElementById("editJobDescription").value = app.job_description_snapshot || app.job_description || "";
-          document.getElementById("editNotes").value = app.notes || "";
-          editModal.show();
-        }
-      }
-
-      // Handle Edit Form Submission
-      const editForm = document.getElementById("editAppForm");
-      if (editForm) {
-        editForm.onsubmit = async (e) => {
-          e.preventDefault();
-          const appId = document.getElementById("editAppId").value;
-          const payload = {
-            student_id: studentId,
-            company_name: document.getElementById("editCompanyName").value.trim(),
-            role_title: document.getElementById("editRoleTitle").value.trim(),
-            location: document.getElementById("editLocation").value.trim(),
-            job_type: document.getElementById("editJobType").value,
-            experience_level: document.getElementById("editExpLevel").value,
-            status: document.getElementById("editStatus").value,
-            application_date: document.getElementById("editApplicationDate").value,
-            deadline_date: document.getElementById("editDeadlineDate").value,
-            job_url: document.getElementById("editJobUrl").value.trim(),
-            resume_analysis_id: document.getElementById("editResumeVersionSelect").value,
-            job_description: document.getElementById("editJobDescription").value.trim(),
-            notes: document.getElementById("editNotes").value.trim()
-          };
-
-          try {
-            const res = await fetch(`/api/applications/${appId}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-              if (editModal) editModal.hide();
-              showFeedback("Application updated successfully.");
-              setTimeout(() => {
-                window.location.reload();
-              }, 600);
-            } else {
-              showFeedback(data.error || "Failed to update application.", false);
-            }
-          } catch (err) {
-            console.error("Save error:", err);
-            if (window.trackerOffline && (!navigator.onLine || err instanceof TypeError)) {
-              const { student_id, ...changes } = payload;
-              window.trackerOffline.queue("update", changes, appId);
-              showFeedback("You are offline. The change will be sent when the connection returns.");
-              return;
-            }
-            showFeedback("Network error saving changes.", false);
-          }
-        };
-      }
-
-      // Open Follow-up Note Modal (#847)
-      function openFollowUpModal(appId, companyName, roleTitle) {
-        let app = applications.find(a => String(a.id) === String(appId));
-        const finalCompany = (app ? app.company_name : companyName) || "Target Company";
-        const finalRole = (app ? app.role_title : roleTitle) || "";
-
-        const appIdInput = document.getElementById("followUpAppId");
-        if (appIdInput) appIdInput.value = appId || "";
-        const companyInput = document.getElementById("followUpCompany");
-        if (companyInput) companyInput.value = finalCompany;
-        const roleInput = document.getElementById("followUpRole");
-        if (roleInput) roleInput.value = finalRole;
-        const typeSelect = document.getElementById("followUpTypeSelect");
-        if (typeSelect) typeSelect.value = "thank_you";
-        const detailInput = document.getElementById("followUpDetailInput");
-        if (detailInput) detailInput.value = "";
-
-        const draftSection = document.getElementById("followUpDraftSection");
-        if (draftSection) draftSection.classList.add("d-none");
-        const copyStatus = document.getElementById("copyStatusText");
-        if (copyStatus) copyStatus.style.display = "none";
-
-        if (followUpModal) followUpModal.show();
-      }
-
-      // Hook view modal's "Draft Follow-up Note" button
-      const btnFollowupFromView = document.getElementById("btnFollowupFromView");
-      if (btnFollowupFromView) {
-        btnFollowupFromView.onclick = () => {
-          const company = document.getElementById("viewAppCompany")?.textContent || "";
-          const role = document.getElementById("viewAppRole")?.textContent || "";
-          const viewAppId = document.getElementById("editAppId")?.value || "";
-          if (viewModal) viewModal.hide();
-          openFollowUpModal(viewAppId, company, role);
-        };
-      }
-
-      // Live word count for editable draft textarea
-      const draftTextarea = document.getElementById("followUpDraftTextarea");
-      const wordCountBadge = document.getElementById("followUpWordCountBadge");
-      function updateDraftWordCount() {
-        if (!draftTextarea || !wordCountBadge) return;
-        const text = draftTextarea.value.trim();
-        const words = text ? text.split(/\s+/).length : 0;
-        wordCountBadge.textContent = `${words} / 150 words`;
-        if (words > 150) {
-          wordCountBadge.className = "badge bg-danger text-white rounded-pill";
+          // Re-render kanban
+          renderKanbanBoard();
+          refreshStageStats();
+          showFeedback(`Application moved to stage: <strong>${newStatus}</strong>`);
         } else {
-          wordCountBadge.className = "badge bg-secondary-subtle text-secondary rounded-pill";
+          showFeedback(data.error || "Failed to update status", false);
         }
+      } catch (err) {
+        console.error("Status update error:", err);
+        if (window.trackerOffline && (!navigator.onLine || err instanceof TypeError)) {
+          window.trackerOffline.queue("status", { status: newStatus }, appId);
+          showFeedback("You are offline. The change will be sent when the connection returns.");
+          return;
+        }
+        showFeedback("Network error while updating status", false);
       }
-      if (draftTextarea) {
-        draftTextarea.addEventListener("input", updateDraftWordCount);
-      }
+    }
 
-      // Generate Draft button handler
-      const btnGenerateFollowUp = document.getElementById("btnGenerateFollowUp");
-      if (btnGenerateFollowUp) {
-        btnGenerateFollowUp.onclick = async () => {
-          const appId = document.getElementById("followUpAppId")?.value || "";
-          const companyName = document.getElementById("followUpCompany")?.value || "";
-          const roleTitle = document.getElementById("followUpRole")?.value || "";
-          const noteType = document.getElementById("followUpTypeSelect")?.value || "thank_you";
-          const detail = document.getElementById("followUpDetailInput")?.value || "";
-
-          btnGenerateFollowUp.disabled = true;
-          const originalBtnHtml = btnGenerateFollowUp.innerHTML;
-          btnGenerateFollowUp.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Generating...`;
-
-          try {
-            const url = appId
-              ? `/api/applications/${encodeURIComponent(appId)}/follow-up-note`
-              : `/api/applications/follow-up-note`;
-
-            const payload = {
-              type: noteType,
-              detail: detail,
-              company_name: companyName,
-              role_title: roleTitle,
-              student_id: studentId
+    // Refresh Stage Stats Counters from server
+    async function refreshStageStats() {
+      try {
+        const res = await fetch(`/api/applications/stats?student_id=${encodeURIComponent(studentId)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.counts) {
+            const c = data.counts;
+            const setVal = (id, val) => {
+              const el = document.getElementById(id);
+              if (el) el.textContent = val ?? 0;
             };
+            setVal("stat-total", c.Total);
+            setVal("stat-applied", c.Applied);
+            setVal("stat-assessment", c.Assessment);
+            setVal("stat-interview", c.Interview);
+            setVal("stat-selected", c.Selected);
+            setVal("stat-rejected", c.Rejected);
+          }
+        }
+      } catch (e) {
+        console.error("Failed to refresh stats:", e);
+      }
+    }
 
-            const res = await fetch(url, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            });
+    // Attach dynamic event handlers for view, edit, delete, stage moves
+    function attachEventHandlers() {
+      // Status dropdown change in table
+      document.querySelectorAll(".status-dropdown").forEach(sel => {
+        sel.onchange = (e) => {
+          const appId = e.target.getAttribute("data-app-id");
+          handleStatusUpdate(appId, e.target.value);
+        };
+      });
 
-            const data = await res.json();
-            if (res.ok && data.success) {
-              const subjectInput = document.getElementById("followUpSubjectInput");
-              if (subjectInput) subjectInput.value = data.subject || "";
-              if (draftTextarea) draftTextarea.value = data.body || "";
-              updateDraftWordCount();
+      // Move stage buttons in Kanban dropdown
+      document.querySelectorAll(".btn-move-stage").forEach(btn => {
+        btn.onclick = (e) => {
+          e.preventDefault();
+          const appId = btn.getAttribute("data-app-id");
+          const targetStage = btn.getAttribute("data-target-stage");
+          handleStatusUpdate(appId, targetStage);
+        };
+      });
 
-              const draftSection = document.getElementById("followUpDraftSection");
-              if (draftSection) draftSection.classList.remove("d-none");
+      // View application details modal
+      document.querySelectorAll(".btn-view-app").forEach(btn => {
+        btn.onclick = async () => {
+          const appId = btn.getAttribute("data-app-id");
+          let app = applications.find(a => String(a.id) === String(appId));
+          if (!app) {
+            try {
+              const res = await fetch(`/api/applications/${appId}?student_id=${encodeURIComponent(studentId)}`);
+              const data = await res.json();
+              if (data.success && data.application) app = data.application;
+            } catch (err) {
+              console.error(err);
+            }
+          }
+          if (app && viewModal) {
+            document.getElementById("viewAppCompany").textContent = app.company_name;
+            document.getElementById("viewAppRole").textContent = app.role_title;
+            document.getElementById("viewAppLocation").textContent = app.location || "Remote";
+            document.getElementById("viewAppJobType").textContent = app.job_type || "Full-Time";
+            document.getElementById("viewAppExp").textContent = app.experience_level || "Entry-Level";
+            document.getElementById("viewAppDate").textContent = formatDisplayDate(app.application_date) || "Not specified";
+            const deadlineEl = document.getElementById("viewAppDeadline");
+            if (deadlineEl) {
+              deadlineEl.textContent = formatDisplayDate(app.deadline_date) || "None";
+            }
+
+            const notesEl = document.getElementById("viewAppNotes");
+            notesEl.textContent = app.notes || "No notes recorded.";
+            const materialsEl = document.getElementById("viewAppMaterials");
+            const resumeLabel = app.resume_filename
+              ? `Resume v${app.resume_version || "?"}: ${app.resume_filename}`
+              : "No resume version linked.";
+            const jobDescriptionLabel = app.job_description_snapshot || app.job_description
+              ? "Job description snapshot saved."
+              : "No job description snapshot saved.";
+            materialsEl.textContent = `${resumeLabel} ${jobDescriptionLabel}`;
+
+            const badgeEl = document.getElementById("viewAppStatusBadge");
+            badgeEl.className = `badge px-3 py-2 rounded-pill fs-6 ${getBadgeClassForStage(app.status)}`;
+            badgeEl.textContent = app.status;
+
+            const urlWrapper = document.getElementById("viewAppUrlWrapper");
+            const linkEl = document.getElementById("viewAppLink");
+            if (app.job_url && isSafeClientUrl(app.job_url)) {
+              urlWrapper.classList.remove("d-none");
+              linkEl.href = app.job_url.trim();
+              linkEl.textContent = app.job_url.trim();
+            } else if (app.job_url) {
+              urlWrapper.classList.remove("d-none");
+              linkEl.removeAttribute("href");
+              linkEl.textContent = app.job_url.trim();
             } else {
-              showFeedback(data.error || "Failed to generate note draft.", false);
+              urlWrapper.classList.add("d-none");
+            }
+
+            const editBtn = document.getElementById("btnEditFromView");
+            if (editBtn) {
+              editBtn.onclick = () => {
+                viewModal.hide();
+                openEditModal(appId);
+              };
+            }
+            viewModal.show();
+          }
+        };
+      });
+
+      // Edit application modal opener
+      document.querySelectorAll(".btn-edit-app").forEach(btn => {
+        btn.onclick = () => {
+          const appId = btn.getAttribute("data-app-id");
+          openEditModal(appId);
+        };
+      });
+
+      // Delete application
+      document.querySelectorAll(".btn-delete-app").forEach(btn => {
+        btn.onclick = async () => {
+          const appId = btn.getAttribute("data-app-id");
+          if (!confirm("Are you sure you want to delete this application record?")) return;
+          try {
+            const res = await fetch(`/api/applications/${appId}?student_id=${encodeURIComponent(studentId)}`, {
+              method: "DELETE"
+            });
+            if (res.ok) {
+              document.getElementById(`row-${appId}`)?.remove();
+              document.getElementById(`kanban-card-${appId}`)?.remove();
+              applications = applications.filter(a => String(a.id) !== String(appId));
+              refreshStageStats();
+              renderKanbanBoard();
+              showFeedback("Application deleted successfully.");
+            } else {
+              showFeedback("Failed to delete application.", false);
             }
           } catch (err) {
-            console.error("Follow-up note generation error:", err);
-            showFeedback("Network error generating follow-up note.", false);
-          } finally {
-            btnGenerateFollowUp.disabled = false;
-            btnGenerateFollowUp.innerHTML = originalBtnHtml;
+            console.error("Deletion failed:", err);
+            showFeedback("Error deleting application.", false);
           }
         };
-      }
+      });
 
-      // Copy draft to clipboard button
-      const btnCopyFollowUpDraft = document.getElementById("btnCopyFollowUpDraft");
-      if (btnCopyFollowUpDraft) {
-        btnCopyFollowUpDraft.onclick = async () => {
-          const subject = document.getElementById("followUpSubjectInput")?.value || "";
-          const body = document.getElementById("followUpDraftTextarea")?.value || "";
-          const fullDraft = `Subject: ${subject}\n\n${body}`;
-
-          try {
-            await navigator.clipboard.writeText(fullDraft);
-            const statusEl = document.getElementById("copyStatusText");
-            if (statusEl) {
-              statusEl.style.display = "inline";
-              setTimeout(() => { statusEl.style.display = "none"; }, 3000);
-            }
-            showFeedback("Follow-up note copied to clipboard!");
-          } catch (e) {
-            console.warn("Clipboard write failed:", e);
-            if (draftTextarea) {
-              draftTextarea.select();
-              document.execCommand("copy");
-              showFeedback("Draft copied to clipboard!");
-            }
-          }
+      // Follow-up Note Helper opener (#847)
+      document.querySelectorAll(".btn-followup-note").forEach(btn => {
+        btn.onclick = () => {
+          const appId = btn.getAttribute("data-app-id");
+          const company = btn.getAttribute("data-company") || "";
+          const role = btn.getAttribute("data-role") || "";
+          openFollowUpModal(appId, company, role);
         };
-      }
+      });
 
-      // Copy subject button
-      const btnCopySubject = document.getElementById("btnCopySubject");
-      if (btnCopySubject) {
-        btnCopySubject.onclick = async () => {
-          const subject = document.getElementById("followUpSubjectInput")?.value || "";
-          if (subject) {
-            try {
-              await navigator.clipboard.writeText(subject);
-              showFeedback("Subject line copied to clipboard!");
-            } catch (e) {
-              console.warn(e);
-            }
-          }
+      // Rounds & Reflections opener (#986)
+      document.querySelectorAll(".btn-round-reflections").forEach(btn => {
+        btn.onclick = () => {
+          const appId = btn.getAttribute("data-app-id");
+          const company = btn.getAttribute("data-company") || "";
+          const role = btn.getAttribute("data-role") || "";
+          openRoundReflectionsModal(appId, company, role);
         };
-      }
+      });
+    }
 
-      // View Mode Toggle (Table vs Kanban)
-      const btnTable = document.getElementById("btnViewTable");
-      const btnKanban = document.getElementById("btnViewKanban");
-      const tableView = document.getElementById("tableViewContainer");
-      const kanbanView = document.getElementById("kanbanViewContainer");
-
-      function setViewMode(mode) {
-        if (mode === "kanban") {
-          tableView?.classList.add("d-none");
-          kanbanView?.classList.remove("d-none");
-          btnTable?.classList.remove("active");
-          btnTable?.setAttribute("aria-pressed", "false");
-          btnKanban?.classList.add("active");
-          btnKanban?.setAttribute("aria-pressed", "true");
-          localStorage.setItem("appTrackerView", "kanban");
-        } else {
-          kanbanView?.classList.add("d-none");
-          tableView?.classList.remove("d-none");
-          btnKanban?.classList.remove("active");
-          btnKanban?.setAttribute("aria-pressed", "false");
-          btnTable?.classList.add("active");
-          btnTable?.setAttribute("aria-pressed", "true");
-          localStorage.setItem("appTrackerView", "table");
-        }
-      }
-
-      if (btnTable && btnKanban) {
-        btnTable.onclick = () => setViewMode("table");
-        btnKanban.onclick = () => setViewMode("kanban");
-
-        const savedMode = localStorage.getItem("appTrackerView");
-        if (savedMode === "kanban") {
-          setViewMode("kanban");
-        }
-      }
-
-      // Open Rounds & Reflections Modal (#986)
-      async function openRoundReflectionsModal(appId, companyName, roleTitle) {
-        document.getElementById("reflectionAppId").value = appId || "";
-        const subEl = document.getElementById("roundModalSubtitle");
-        if (subEl) subEl.textContent = `${companyName} — ${roleTitle}`;
-        document.getElementById("roundReflectionForm")?.classList.add("d-none");
-        await loadRoundsForApp(appId);
-        if (roundModal) roundModal.show();
-      }
-
-      async function loadRoundsForApp(appId) {
-        const container = document.getElementById("roundsListContainer");
-        if (!container) return;
-        container.textContent = "Loading rounds...";
+    // Open Edit Modal and prefill
+    async function openEditModal(appId) {
+      let app = applications.find(a => String(a.id) === String(appId));
+      if (!app) {
         try {
-          const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds`);
+          const res = await fetch(`/api/applications/${appId}?student_id=${encodeURIComponent(studentId)}`);
           const data = await res.json();
-          if (!res.ok || !data.success) {
-            container.textContent = data.error || "Unable to load rounds.";
-            return;
-          }
-          const rounds = data.rounds || [];
-          if (!rounds.length) {
-            container.innerHTML = `<div class="p-3 rounded bg-light small text-muted text-center">No rounds added yet. Add a round above and mark it complete to write a reflection.</div>`;
-            return;
-          }
-          container.innerHTML = "";
-          rounds.forEach(rnd => {
-            const card = document.createElement("div");
-            card.className = "border rounded-3 p-2 mb-2 bg-white d-flex flex-wrap justify-content-between align-items-center gap-2";
-
-            const left = document.createElement("div");
-            const title = document.createElement("span");
-            title.className = "fw-semibold small text-dark me-2";
-            title.textContent = `${rnd.round_number}. ${rnd.round_name}`;
-            const badge = document.createElement("span");
-            badge.className = rnd.is_completed
-              ? "badge bg-success-subtle text-success rounded-pill"
-              : "badge bg-secondary-subtle text-secondary rounded-pill";
-            badge.textContent = rnd.is_completed ? "Completed" : "Scheduled";
-            left.appendChild(title);
-            left.appendChild(badge);
-            if (rnd.reflection) {
-              const conf = document.createElement("span");
-              conf.className = "badge bg-primary-subtle text-primary rounded-pill ms-1";
-              conf.textContent = `Confidence ${rnd.reflection.confidence_rating}/5`;
-              left.appendChild(conf);
-            }
-
-            const right = document.createElement("div");
-            right.className = "d-flex gap-1";
-            if (!rnd.is_completed) {
-              const completeBtn = document.createElement("button");
-              completeBtn.type = "button";
-              completeBtn.className = "btn btn-sm btn-outline-success rounded-pill";
-              completeBtn.textContent = "Mark Complete";
-              completeBtn.onclick = async () => {
-                const r = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds/${encodeURIComponent(rnd.id)}/complete`, { method: "POST" });
-                if (r.ok) {
-                  await loadRoundsForApp(appId);
-                  openReflectionEditor(rnd);
-                }
-              };
-              right.appendChild(completeBtn);
-            } else {
-              const refBtn = document.createElement("button");
-              refBtn.type = "button";
-              refBtn.className = "btn btn-sm btn-outline-primary rounded-pill";
-              refBtn.textContent = rnd.reflection ? "Edit Reflection" : "Add Reflection";
-              refBtn.onclick = () => openReflectionEditor(rnd);
-              right.appendChild(refBtn);
-            }
-
-            card.appendChild(left);
-            card.appendChild(right);
-            container.appendChild(card);
-          });
+          if (data.success && data.application) app = data.application;
         } catch (err) {
-          container.textContent = "Network error loading rounds.";
+          console.error(err);
         }
       }
-
-      function openReflectionEditor(rnd) {
-        const form = document.getElementById("roundReflectionForm");
-        if (!form) return;
-        form.classList.remove("d-none");
-        document.getElementById("reflectionRoundId").value = rnd.id;
-        document.getElementById("reflectionFormHeading").textContent = `Reflection for ${rnd.round_name}`;
-        const ref = rnd.reflection || {};
-        document.getElementById("reflectionWentWell").value = ref.went_well || "";
-        document.getElementById("reflectionWhatWasHard").value = ref.what_was_hard || "";
-        document.getElementById("reflectionTopics").value = Array.isArray(ref.topics_to_revise) ? ref.topics_to_revise.join(", ") : "";
-        document.getElementById("reflectionConfidence").value = String(ref.confidence_rating || 3);
+      if (app && editModal) {
+        document.getElementById("editAppId").value = app.id;
+        document.getElementById("editCompanyName").value = app.company_name || "";
+        document.getElementById("editRoleTitle").value = app.role_title || "";
+        document.getElementById("editLocation").value = app.location || "Remote";
+        document.getElementById("editJobType").value = app.job_type || "Full-Time";
+        document.getElementById("editExpLevel").value = app.experience_level || "Entry-Level";
+        document.getElementById("editStatus").value = (app.status === "Offered") ? "Selected" : app.status;
+        document.getElementById("editApplicationDate").value = app.application_date || "";
+        document.getElementById("editDeadlineDate").value = app.deadline_date || "";
+        document.getElementById("editJobUrl").value = app.job_url || "";
+        document.getElementById("editResumeVersionSelect").value = app.resume_analysis_id || "";
+        document.getElementById("editJobDescription").value = app.job_description_snapshot || app.job_description || "";
+        document.getElementById("editNotes").value = app.notes || "";
+        editModal.show();
       }
+    }
 
-      const addRoundForm = document.getElementById("addRoundForm");
-      if (addRoundForm) {
-        addRoundForm.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const appId = document.getElementById("reflectionAppId").value;
-          const roundName = document.getElementById("newRoundNameInput").value.trim();
-          const completed = document.getElementById("newRoundCompletedCheck").checked;
-          if (!appId || !roundName) return;
-          const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ round_name: roundName, completed })
-          });
-          const data = await res.json();
-          if (res.ok && data.success) {
-            document.getElementById("newRoundNameInput").value = "";
-            await loadRoundsForApp(appId);
-            if (data.round && data.round.is_completed) {
-              openReflectionEditor(data.round);
-            }
-          } else {
-            showFeedback(data.error || "Could not add round.", false);
-          }
-        });
-      }
+    // Handle Edit Form Submission
+    const editForm = document.getElementById("editAppForm");
+    if (editForm) {
+      editForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const appId = document.getElementById("editAppId").value;
+        const payload = {
+          student_id: studentId,
+          company_name: document.getElementById("editCompanyName").value.trim(),
+          role_title: document.getElementById("editRoleTitle").value.trim(),
+          location: document.getElementById("editLocation").value.trim(),
+          job_type: document.getElementById("editJobType").value,
+          experience_level: document.getElementById("editExpLevel").value,
+          status: document.getElementById("editStatus").value,
+          application_date: document.getElementById("editApplicationDate").value,
+          deadline_date: document.getElementById("editDeadlineDate").value,
+          job_url: document.getElementById("editJobUrl").value.trim(),
+          resume_analysis_id: document.getElementById("editResumeVersionSelect").value,
+          job_description: document.getElementById("editJobDescription").value.trim(),
+          notes: document.getElementById("editNotes").value.trim()
+        };
 
-      const roundReflectionForm = document.getElementById("roundReflectionForm");
-      if (roundReflectionForm) {
-        roundReflectionForm.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const appId = document.getElementById("reflectionAppId").value;
-          const roundId = document.getElementById("reflectionRoundId").value;
-          const payload = {
-            went_well: document.getElementById("reflectionWentWell").value.trim(),
-            what_was_hard: document.getElementById("reflectionWhatWasHard").value.trim(),
-            topics_to_revise: document.getElementById("reflectionTopics").value.trim(),
-            confidence_rating: parseInt(document.getElementById("reflectionConfidence").value, 10) || 3
-          };
-          const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds/${encodeURIComponent(roundId)}/reflection`, {
+        try {
+          const res = await fetch(`/api/applications/${appId}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
           });
           const data = await res.json();
           if (res.ok && data.success) {
-            showFeedback("Round reflection saved privately.");
-            await loadRoundsForApp(appId);
+            if (editModal) editModal.hide();
+            showFeedback("Application updated successfully.");
+            setTimeout(() => {
+              window.location.reload();
+            }, 600);
           } else {
-            showFeedback(data.error || "Could not save reflection.", false);
+            showFeedback(data.error || "Failed to update application.", false);
           }
-        });
-      }
+        } catch (err) {
+          console.error("Save error:", err);
+          if (window.trackerOffline && (!navigator.onLine || err instanceof TypeError)) {
+            const { student_id, ...changes } = payload;
+            window.trackerOffline.queue("update", changes, appId);
+            showFeedback("You are offline. The change will be sent when the connection returns.");
+            return;
+          }
+          showFeedback("Network error saving changes.", false);
+        }
+      };
+    }
 
-      // Initialize
-      renderKanbanBoard();
-      attachEventHandlers();
-    })();
-  </script>
+    // Open Follow-up Note Modal (#847)
+    function openFollowUpModal(appId, companyName, roleTitle) {
+      let app = applications.find(a => String(a.id) === String(appId));
+      const finalCompany = (app ? app.company_name : companyName) || "Target Company";
+      const finalRole = (app ? app.role_title : roleTitle) || "";
+
+      const appIdInput = document.getElementById("followUpAppId");
+      if (appIdInput) appIdInput.value = appId || "";
+      const companyInput = document.getElementById("followUpCompany");
+      if (companyInput) companyInput.value = finalCompany;
+      const roleInput = document.getElementById("followUpRole");
+      if (roleInput) roleInput.value = finalRole;
+      const typeSelect = document.getElementById("followUpTypeSelect");
+      if (typeSelect) typeSelect.value = "thank_you";
+      const detailInput = document.getElementById("followUpDetailInput");
+      if (detailInput) detailInput.value = "";
+
+      const draftSection = document.getElementById("followUpDraftSection");
+      if (draftSection) draftSection.classList.add("d-none");
+      const copyStatus = document.getElementById("copyStatusText");
+      if (copyStatus) copyStatus.style.display = "none";
+
+      if (followUpModal) followUpModal.show();
+    }
+
+    // Hook view modal's "Draft Follow-up Note" button
+    const btnFollowupFromView = document.getElementById("btnFollowupFromView");
+    if (btnFollowupFromView) {
+      btnFollowupFromView.onclick = () => {
+        const company = document.getElementById("viewAppCompany")?.textContent || "";
+        const role = document.getElementById("viewAppRole")?.textContent || "";
+        const viewAppId = document.getElementById("editAppId")?.value || "";
+        if (viewModal) viewModal.hide();
+        openFollowUpModal(viewAppId, company, role);
+      };
+    }
+
+    // Live word count for editable draft textarea
+    const draftTextarea = document.getElementById("followUpDraftTextarea");
+    const wordCountBadge = document.getElementById("followUpWordCountBadge");
+    function updateDraftWordCount() {
+      if (!draftTextarea || !wordCountBadge) return;
+      const text = draftTextarea.value.trim();
+      const words = text ? text.split(/\s+/).length : 0;
+      wordCountBadge.textContent = `${words} / 150 words`;
+      if (words > 150) {
+        wordCountBadge.className = "badge bg-danger text-white rounded-pill";
+      } else {
+        wordCountBadge.className = "badge bg-secondary-subtle text-secondary rounded-pill";
+      }
+    }
+    if (draftTextarea) {
+      draftTextarea.addEventListener("input", updateDraftWordCount);
+    }
+
+    // Generate Draft button handler
+    const btnGenerateFollowUp = document.getElementById("btnGenerateFollowUp");
+    if (btnGenerateFollowUp) {
+      btnGenerateFollowUp.onclick = async () => {
+        const appId = document.getElementById("followUpAppId")?.value || "";
+        const companyName = document.getElementById("followUpCompany")?.value || "";
+        const roleTitle = document.getElementById("followUpRole")?.value || "";
+        const noteType = document.getElementById("followUpTypeSelect")?.value || "thank_you";
+        const detail = document.getElementById("followUpDetailInput")?.value || "";
+
+        btnGenerateFollowUp.disabled = true;
+        const originalBtnHtml = btnGenerateFollowUp.innerHTML;
+        btnGenerateFollowUp.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Generating...`;
+
+        try {
+          const url = appId
+            ? `/api/applications/${encodeURIComponent(appId)}/follow-up-note`
+            : `/api/applications/follow-up-note`;
+
+          const payload = {
+            type: noteType,
+            detail: detail,
+            company_name: companyName,
+            role_title: roleTitle,
+            student_id: studentId
+          };
+
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          const data = await res.json();
+          if (res.ok && data.success) {
+            const subjectInput = document.getElementById("followUpSubjectInput");
+            if (subjectInput) subjectInput.value = data.subject || "";
+            if (draftTextarea) draftTextarea.value = data.body || "";
+            updateDraftWordCount();
+
+            const draftSection = document.getElementById("followUpDraftSection");
+            if (draftSection) draftSection.classList.remove("d-none");
+          } else {
+            showFeedback(data.error || "Failed to generate note draft.", false);
+          }
+        } catch (err) {
+          console.error("Follow-up note generation error:", err);
+          showFeedback("Network error generating follow-up note.", false);
+        } finally {
+          btnGenerateFollowUp.disabled = false;
+          btnGenerateFollowUp.innerHTML = originalBtnHtml;
+        }
+      };
+    }
+
+    // Copy draft to clipboard button
+    const btnCopyFollowUpDraft = document.getElementById("btnCopyFollowUpDraft");
+    if (btnCopyFollowUpDraft) {
+      btnCopyFollowUpDraft.onclick = async () => {
+        const subject = document.getElementById("followUpSubjectInput")?.value || "";
+        const body = document.getElementById("followUpDraftTextarea")?.value || "";
+        const fullDraft = `Subject: ${subject}\n\n${body}`;
+
+        try {
+          await navigator.clipboard.writeText(fullDraft);
+          const statusEl = document.getElementById("copyStatusText");
+          if (statusEl) {
+            statusEl.style.display = "inline";
+            setTimeout(() => { statusEl.style.display = "none"; }, 3000);
+          }
+          showFeedback("Follow-up note copied to clipboard!");
+        } catch (e) {
+          console.warn("Clipboard write failed:", e);
+          if (draftTextarea) {
+            draftTextarea.select();
+            document.execCommand("copy");
+            showFeedback("Draft copied to clipboard!");
+          }
+        }
+      };
+    }
+
+    // Copy subject button
+    const btnCopySubject = document.getElementById("btnCopySubject");
+    if (btnCopySubject) {
+      btnCopySubject.onclick = async () => {
+        const subject = document.getElementById("followUpSubjectInput")?.value || "";
+        if (subject) {
+          try {
+            await navigator.clipboard.writeText(subject);
+            showFeedback("Subject line copied to clipboard!");
+          } catch (e) {
+            console.warn(e);
+          }
+        }
+      };
+    }
+
+    // View Mode Toggle (Table vs Kanban)
+    const btnTable = document.getElementById("btnViewTable");
+    const btnKanban = document.getElementById("btnViewKanban");
+    const tableView = document.getElementById("tableViewContainer");
+    const kanbanView = document.getElementById("kanbanViewContainer");
+
+    function setViewMode(mode) {
+      if (mode === "kanban") {
+        tableView?.classList.add("d-none");
+        kanbanView?.classList.remove("d-none");
+        btnTable?.classList.remove("active");
+        btnTable?.setAttribute("aria-pressed", "false");
+        btnKanban?.classList.add("active");
+        btnKanban?.setAttribute("aria-pressed", "true");
+        localStorage.setItem("appTrackerView", "kanban");
+      } else {
+        kanbanView?.classList.add("d-none");
+        tableView?.classList.remove("d-none");
+        btnKanban?.classList.remove("active");
+        btnKanban?.setAttribute("aria-pressed", "false");
+        btnTable?.classList.add("active");
+        btnTable?.setAttribute("aria-pressed", "true");
+        localStorage.setItem("appTrackerView", "table");
+      }
+    }
+
+    if (btnTable && btnKanban) {
+      btnTable.onclick = () => setViewMode("table");
+      btnKanban.onclick = () => setViewMode("kanban");
+
+      const savedMode = localStorage.getItem("appTrackerView");
+      if (savedMode === "kanban") {
+        setViewMode("kanban");
+      }
+    }
+
+    // Open Rounds & Reflections Modal (#986)
+    async function openRoundReflectionsModal(appId, companyName, roleTitle) {
+      document.getElementById("reflectionAppId").value = appId || "";
+      const subEl = document.getElementById("roundModalSubtitle");
+      if (subEl) subEl.textContent = `${companyName} — ${roleTitle}`;
+      document.getElementById("roundReflectionForm")?.classList.add("d-none");
+      await loadRoundsForApp(appId);
+      if (roundModal) roundModal.show();
+    }
+
+    async function loadRoundsForApp(appId) {
+      const container = document.getElementById("roundsListContainer");
+      if (!container) return;
+      container.textContent = "Loading rounds...";
+      try {
+        const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds`);
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          container.textContent = data.error || "Unable to load rounds.";
+          return;
+        }
+        const rounds = data.rounds || [];
+        if (!rounds.length) {
+          container.innerHTML = `<div class="p-3 rounded bg-light small text-muted text-center">No rounds added yet. Add a round above and mark it complete to write a reflection.</div>`;
+          return;
+        }
+        container.innerHTML = "";
+        rounds.forEach(rnd => {
+          const card = document.createElement("div");
+          card.className = "border rounded-3 p-2 mb-2 bg-white d-flex flex-wrap justify-content-between align-items-center gap-2";
+
+          const left = document.createElement("div");
+          const title = document.createElement("span");
+          title.className = "fw-semibold small text-dark me-2";
+          title.textContent = `${rnd.round_number}. ${rnd.round_name}`;
+          const badge = document.createElement("span");
+          badge.className = rnd.is_completed
+            ? "badge bg-success-subtle text-success rounded-pill"
+            : "badge bg-secondary-subtle text-secondary rounded-pill";
+          badge.textContent = rnd.is_completed ? "Completed" : "Scheduled";
+          left.appendChild(title);
+          left.appendChild(badge);
+          if (rnd.reflection) {
+            const conf = document.createElement("span");
+            conf.className = "badge bg-primary-subtle text-primary rounded-pill ms-1";
+            conf.textContent = `Confidence ${rnd.reflection.confidence_rating}/5`;
+            left.appendChild(conf);
+          }
+
+          const right = document.createElement("div");
+          right.className = "d-flex gap-1";
+          if (!rnd.is_completed) {
+            const completeBtn = document.createElement("button");
+            completeBtn.type = "button";
+            completeBtn.className = "btn btn-sm btn-outline-success rounded-pill";
+            completeBtn.textContent = "Mark Complete";
+            completeBtn.onclick = async () => {
+              const r = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds/${encodeURIComponent(rnd.id)}/complete`, { method: "POST" });
+              if (r.ok) {
+                await loadRoundsForApp(appId);
+                openReflectionEditor(rnd);
+              }
+            };
+            right.appendChild(completeBtn);
+          } else {
+            const refBtn = document.createElement("button");
+            refBtn.type = "button";
+            refBtn.className = "btn btn-sm btn-outline-primary rounded-pill";
+            refBtn.textContent = rnd.reflection ? "Edit Reflection" : "Add Reflection";
+            refBtn.onclick = () => openReflectionEditor(rnd);
+            right.appendChild(refBtn);
+          }
+
+          card.appendChild(left);
+          card.appendChild(right);
+          container.appendChild(card);
+        });
+      } catch (err) {
+        container.textContent = "Network error loading rounds.";
+      }
+    }
+
+    function openReflectionEditor(rnd) {
+      const form = document.getElementById("roundReflectionForm");
+      if (!form) return;
+      form.classList.remove("d-none");
+      document.getElementById("reflectionRoundId").value = rnd.id;
+      document.getElementById("reflectionFormHeading").textContent = `Reflection for ${rnd.round_name}`;
+      const ref = rnd.reflection || {};
+      document.getElementById("reflectionWentWell").value = ref.went_well || "";
+      document.getElementById("reflectionWhatWasHard").value = ref.what_was_hard || "";
+      document.getElementById("reflectionTopics").value = Array.isArray(ref.topics_to_revise) ? ref.topics_to_revise.join(", ") : "";
+      document.getElementById("reflectionConfidence").value = String(ref.confidence_rating || 3);
+    }
+
+    const addRoundForm = document.getElementById("addRoundForm");
+    if (addRoundForm) {
+      addRoundForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const appId = document.getElementById("reflectionAppId").value;
+        const roundName = document.getElementById("newRoundNameInput").value.trim();
+        const completed = document.getElementById("newRoundCompletedCheck").checked;
+        if (!appId || !roundName) return;
+        const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ round_name: roundName, completed })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          document.getElementById("newRoundNameInput").value = "";
+          await loadRoundsForApp(appId);
+          if (data.round && data.round.is_completed) {
+            openReflectionEditor(data.round);
+          }
+        } else {
+          showFeedback(data.error || "Could not add round.", false);
+        }
+      });
+    }
+
+    const roundReflectionForm = document.getElementById("roundReflectionForm");
+    if (roundReflectionForm) {
+      roundReflectionForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const appId = document.getElementById("reflectionAppId").value;
+        const roundId = document.getElementById("reflectionRoundId").value;
+        const payload = {
+          went_well: document.getElementById("reflectionWentWell").value.trim(),
+          what_was_hard: document.getElementById("reflectionWhatWasHard").value.trim(),
+          topics_to_revise: document.getElementById("reflectionTopics").value.trim(),
+          confidence_rating: parseInt(document.getElementById("reflectionConfidence").value, 10) || 3
+        };
+        const res = await fetch(`/api/applications/${encodeURIComponent(appId)}/rounds/${encodeURIComponent(roundId)}/reflection`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showFeedback("Round reflection saved privately.");
+          await loadRoundsForApp(appId);
+        } else {
+          showFeedback(data.error || "Could not save reflection.", false);
+        }
+      });
+    }
+
+    // Initialize
+    renderKanbanBoard();
+    attachEventHandlers();
+  })();
+</script>
 </body>
 
 </html>
