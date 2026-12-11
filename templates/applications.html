@@ -1050,7 +1050,43 @@
           if (pill) pill.textContent = matching.length;
 
           if (matching.length === 0) {
-            col.innerHTML = `<div class="text-center py-4 text-muted small"><i class="fa-regular fa-folder-open mb-1 d-block opacity-50"></i>No applications</div>`;
+            const filterEl = document.getElementById("filterApplicationStatus");
+            const activeFilter = filterEl ? filterEl.value : "All";
+            const isFiltered = activeFilter && activeFilter !== "All";
+
+            const stageMessages = {
+              Applied: "No applications in Applied yet. Add a role you recently applied to.",
+              Assessment: "No applications in Assessment. Move an application here when you receive an OA.",
+              Interview: "No applications in Interview. Applications advance here once interviews are scheduled.",
+              Selected: "No offers or selections here yet. Keep tracking your progress!",
+              Rejected: "No rejected applications recorded in this stage."
+            };
+            const emptyMsg = stageMessages[st] || `No applications currently in ${st}.`;
+
+            let actionHtml = "";
+            if (isFiltered) {
+              actionHtml = `<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill mt-2 btn-clear-stage-filter"><i class="fa-solid fa-filter-circle-xmark me-1"></i>Clear Filter</button>`;
+            } else if (st === "Applied" || st === "Assessment") {
+              actionHtml = `<button type="button" class="btn btn-sm btn-outline-primary rounded-pill mt-2" data-bs-toggle="modal" data-bs-target="#addApplicationModal"><i class="fa-solid fa-plus me-1"></i>Add Application</button>`;
+            } else if (st === "Interview") {
+              actionHtml = `<a href="/interview-history" class="btn btn-sm btn-outline-primary rounded-pill mt-2"><i class="fa-solid fa-comments me-1"></i>Practice Interviews</a>`;
+            }
+
+            col.innerHTML = `
+              <div class="text-center py-4 px-2 text-muted small stage-empty-state" data-empty-stage="${st}">
+                <i class="fa-regular fa-folder-open mb-2 d-block opacity-50 fs-5"></i>
+                <div>${emptyMsg}</div>
+                ${actionHtml}
+              </div>
+            `;
+            const clearBtn = col.querySelector(".btn-clear-stage-filter");
+            if (clearBtn && filterEl) {
+              clearBtn.addEventListener("click", () => {
+                filterEl.value = "All";
+                filterEl.dispatchEvent(new Event("change"));
+                renderKanbanBoard();
+              });
+            }
             return;
           }
 
