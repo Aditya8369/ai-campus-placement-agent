@@ -673,7 +673,8 @@ def job_applications_tracker():
     location_filter = request.args.get("location", "All").strip()
     job_type_filter = request.args.get("job_type", "All").strip()
     exp_filter = request.args.get("experience_level", "All").strip()
-    sort_by = request.args.get("sort", "recent").strip()
+    sort_by = (request.args.get("sort_by") or request.args.get("sort") or "recent").strip()
+    sort_dir = (request.args.get("sort_dir") or "asc").strip().lower()
 
     is_api_request = (
         request.path == "/api/applications"
@@ -827,7 +828,8 @@ def job_applications_tracker():
         location_filter=location_filter,
         job_type_filter=job_type_filter,
         experience_level_filter=exp_filter,
-        sort_by=sort_by
+        sort_by=sort_by,
+        sort_dir=sort_dir
     )
 
     all_user_apps = get_job_applications(student_id=student_id)
