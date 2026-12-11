@@ -15,7 +15,10 @@ from utils.gemini import (
     AIResponseFormatError,
     scrub_api_key,
 )
-from agents.coordinator_schema import validate_coordinator_payload
+from agents.coordinator_schema import (
+    validate_coordinator_payload,
+    validate_coordinator_payload_with_errors,
+)
 from utils.prompt_security import (
     sanitize_untrusted_text,
     encapsulate_untrusted_input,
@@ -246,8 +249,10 @@ Candidate Resume Text:
         raw_json_response = sanitized_response
 
         # 7. Validate response blocks with Pydantic schema before delegation
-        logger.info("CoordinatorAgent: Validating JSON blocks against Pydantic schema.")
-        validated_blocks, section_status = validate_coordinator_payload(raw_json_response)
+        logger.info("CoordinatorAgent: Validating JSON blocks against Pydantic/JSON schema.")
+        validated_blocks, section_status, section_errors = validate_coordinator_payload_with_errors(
+            raw_json_response
+        )
 
         # 6. Extract sanitized blocks and delegate to specialized sub-agents
         logger.info("CoordinatorAgent: Delegating validated payload blocks to sub-agents.")
@@ -386,6 +391,7 @@ Candidate Resume Text:
             "grounding_audit": grounding_audit,
             "conflicts": conflicts,
             "section_status": section_status,
+            "section_errors": section_errors,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
             "prompt_version": prompt_version,
@@ -578,6 +584,7 @@ Candidate Resume Text:
             "grounding_audit": grounding_audit,
             "conflicts": conflicts,
             "section_status": section_status,
+            "section_errors": section_errors,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
             "prompt_version": prompt_version,

@@ -313,16 +313,22 @@
         <i class="fa-solid fa-chevron-down dashboard-detail-chevron" aria-hidden="true"></i>
       </button>
       <div class="collapse" id="dashboardSectionDetails">
+        {% set _eff_analysis_id = analysis_id if analysis_id is defined and analysis_id else (analysis.id if analysis is defined and analysis.id is defined else '') %}
+        {% set _sec_status = result.section_status if result.section_status is mapping else {} %}
+        {% set _failed_sections = result.failed_sections if result.failed_sections is mapping else {} %}
+        {% set _sec_errors = result.section_errors if result.section_errors is mapping else {} %}
+        {% set _eff_skill_gaps = result.skill_gaps if (result.skill_gaps is defined and result.skill_gaps) else result.skill_gap %}
+        {% set _skill_gap_invalid = (_sec_status.get('skill_gap') == 'unavailable') or ('skill_gaps' in _failed_sections) or (not _eff_skill_gaps) %}
         <!-- Example 1: Skill Gap Remediation Section -->
-        <div class="card mb-4" id="section-card-skill_gaps" data-analysis-id="{{ analysis.id }}">
+        <div class="card mb-4" id="section-card-skill_gaps" data-analysis-id="{{ _eff_analysis_id }}">
           <div class="card-header d-flex justify-content-between align-items-center">
             <h2 class="h5 mb-0">Skill Gap Remediation Matrix</h2>
-            {% if not result.skill_gaps or (result.failed_sections and 'skill_gaps' in result.failed_sections) %}
+            {% if _skill_gap_invalid %}
             <span class="badge bg-warning text-dark">Section Incomplete</span>
             {% endif %}
           </div>
           <div class="card-body" id="section-content-skill_gaps">
-            {% if result.skill_gaps and not (result.failed_sections and 'skill_gaps' in result.failed_sections) %}
+            {% if not _skill_gap_invalid %}
             <!-- Existing successful Skill Gap table markup renders here unchanged -->
             <div class="table-responsive">
               <table class="table table-hover align-middle">
@@ -335,7 +341,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  {% for gap in result.skill_gaps %}
+                  {% for gap in _eff_skill_gaps %}
                   <tr>
                     <td><strong>{{ gap.skill }}</strong></td>
                     <td><span class="badge bg-danger">{{ gap.priority or gap.importance }}</span></td>
@@ -350,15 +356,12 @@
               </table>
             </div>
             {% else %}
-            <div class="alert alert-warning mb-0" role="alert">
+            <div class="alert alert-warning mb-0 section-retry-notice" role="alert" data-retry-section="skill_gaps">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                 <div>
                   <h6 class="alert-heading mb-1">Skill Gap Recommendations Failed to Generate</h6>
                   <p class="mb-1 small">
-                    {{ result.failed_sections.get('skill_gaps', 'This section could not be completed during the initial
-                    run.') if result.failed_sections is mapping else 'This section could not be completed during the
-                    initial
-                    run.' }}
+                    {{ _failed_sections.get('skill_gaps') or _sec_errors.get('skill_gap') or 'This section could not be completed during the initial run. Retry this section without re-running valid sections.' }}
                   </p>
                   <p class="mb-0 text-muted small">
                     <strong>AI Request Info:</strong> Clicking retry sends a single targeted Gemini AI request for this
@@ -366,7 +369,7 @@
                   </p>
                 </div>
                 <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
-                  data-analysis-id="{{ analysis.id }}" data-section="skill_gaps"
+                  data-analysis-id="{{ _eff_analysis_id }}" data-section="skill_gaps"
                   data-section-label="Skill Gap Remediation Matrix">
                   Retry Section
                 </button>
@@ -377,15 +380,16 @@
         </div>
 
         <!-- Example 2: 6-Week Study Roadmap Section -->
-        <div class="card mb-4" id="section-card-roadmap" data-analysis-id="{{ analysis.id }}">
+        {% set _roadmap_invalid = (_sec_status.get('learning_roadmap') == 'unavailable') or ('roadmap' in _failed_sections) or (not result.learning_roadmap) %}
+        <div class="card mb-4" id="section-card-roadmap" data-analysis-id="{{ _eff_analysis_id }}">
           <div class="card-header d-flex justify-content-between align-items-center">
             <h2 class="h5 mb-0">Personalized 6-Week Study Roadmap</h2>
-            {% if not result.learning_roadmap or (result.failed_sections and 'roadmap' in result.failed_sections) %}
+            {% if _roadmap_invalid %}
             <span class="badge bg-warning text-dark">Section Incomplete</span>
             {% endif %}
           </div>
           <div class="card-body" id="section-content-roadmap">
-            {% if result.learning_roadmap and not (result.failed_sections and 'roadmap' in result.failed_sections) %}
+            {% if not _roadmap_invalid %}
             <!-- Existing successful 6-Week Roadmap markup renders here unchanged -->
             <div class="accordion" id="roadmapAccordion">
               {% for week in result.learning_roadmap %}
@@ -408,16 +412,12 @@
               {% endfor %}
             </div>
             {% else %}
-            <div class="alert alert-warning mb-0" role="alert">
+            <div class="alert alert-warning mb-0 section-retry-notice" role="alert" data-retry-section="roadmap">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                 <div>
                   <h6 class="alert-heading mb-1">6-Week Study Roadmap Failed to Generate</h6>
                   <p class="mb-1 small">
-                    {{ result.failed_sections.get('roadmap', 'This section could not be completed during the initial
-                    run.')
-                    if result.failed_sections is mapping else 'This section could not be completed during the initial
-                    run.'
-                    }}
+                    {{ _failed_sections.get('roadmap') or _sec_errors.get('learning_roadmap') or 'This section could not be completed during the initial run. Retry this section without re-running valid sections.' }}
                   </p>
                   <p class="mb-0 text-muted small">
                     <strong>AI Request Info:</strong> Clicking retry sends a single targeted Gemini AI request for the
@@ -425,7 +425,7 @@
                   </p>
                 </div>
                 <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
-                  data-analysis-id="{{ analysis.id }}" data-section="roadmap" data-section-label="6-Week Study Roadmap">
+                  data-analysis-id="{{ _eff_analysis_id }}" data-section="roadmap" data-section-label="6-Week Study Roadmap">
                   Retry Section
                 </button>
               </div>
@@ -435,45 +435,55 @@
         </div>
 
         <!-- Example 3: Tailored Interview Questions Section -->
-        <div class="card mb-4" id="section-card-interview_questions" data-analysis-id="{{ analysis.id }}">
+        {% set _iq = result.interview_questions %}
+        {% set _iq_has_items = (_iq is mapping and ((_iq.get('hr') or [])|length + (_iq.get('technical') or [])|length + (_iq.get('behavioral') or [])|length) > 0) or (_iq is iterable and _iq is not string and _iq is not mapping and (_iq|length) > 0) %}
+        {% set _interview_invalid = (_sec_status.get('interview_questions') == 'unavailable') or ('interview_questions' in _failed_sections) or (_iq is mapping and _iq.get('status') == 'unavailable') or (not _iq_has_items) %}
+        <div class="card mb-4" id="section-card-interview_questions" data-analysis-id="{{ _eff_analysis_id }}">
           <div class="card-header d-flex justify-content-between align-items-center">
             <h2 class="h5 mb-0">Tailored Interview Questions</h2>
-            {% if not result.interview_questions or (result.failed_sections and 'interview_questions' in
-            result.failed_sections) %}
+            {% if _interview_invalid %}
             <span class="badge bg-warning text-dark">Section Incomplete</span>
             {% endif %}
           </div>
           <div class="card-body" id="section-content-interview_questions">
-            {% if result.interview_questions and not (result.failed_sections and 'interview_questions' in
-            result.failed_sections) %}
+            {% if not _interview_invalid %}
             <!-- Existing successful Interview Questions markup renders here unchanged -->
             <ul class="list-group list-group-flush">
-              {% for q in result.interview_questions %}
-              <li class="list-group-item">
-                <span class="badge bg-secondary me-2">{{ q.category if q is mapping else 'Interview' }}</span>
-                {{ q.question if q is mapping else q }}
-              </li>
-              {% endfor %}
+              {% if _iq is mapping %}
+                {% for cat, qs in _iq.items() %}
+                  {% if qs is iterable and qs is not string %}
+                    {% for q in qs %}
+                    <li class="list-group-item">
+                      <span class="badge bg-secondary me-2">{{ cat|capitalize }}</span>
+                      {{ q }}
+                    </li>
+                    {% endfor %}
+                  {% endif %}
+                {% endfor %}
+              {% else %}
+                {% for q in _iq %}
+                <li class="list-group-item">
+                  <span class="badge bg-secondary me-2">{{ q.category if q is mapping else 'Interview' }}</span>
+                  {{ q.question if q is mapping else q }}
+                </li>
+                {% endfor %}
+              {% endif %}
             </ul>
             {% else %}
-            <div class="alert alert-warning mb-0" role="alert">
+            <div class="alert alert-warning mb-0 section-retry-notice" role="alert" data-retry-section="interview_questions">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                 <div>
                   <h6 class="alert-heading mb-1">Interview Questions Failed to Generate</h6>
                   <p class="mb-1 small">
-                    {{ result.failed_sections.get('interview_questions', 'This section could not be completed during the
-                    initial run.') if result.failed_sections is mapping else 'This section could not be completed during
-                    the
-                    initial run.' }}
+                    {{ _failed_sections.get('interview_questions') or _sec_errors.get('interview_questions') or 'This section could not be completed during the initial run. Retry this section without affecting valid sections.' }}
                   </p>
                   <p class="mb-0 text-muted small">
                     <strong>AI Request Info:</strong> Clicking retry sends a single targeted Gemini AI request for
-                    interview
-                    questions only. Existing sections remain intact.
+                    interview questions only. Existing sections remain intact.
                   </p>
                 </div>
                 <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
-                  data-analysis-id="{{ analysis.id }}" data-section="interview_questions"
+                  data-analysis-id="{{ _eff_analysis_id }}" data-section="interview_questions"
                   data-section-label="Tailored Interview Questions">
                   Retry Section
                 </button>
@@ -2408,6 +2418,26 @@
           <h5 class="fw-bold mb-2">Practice Live Mock Interviews</h5>
           <p class="text-secondary small mb-3">Simulate a conversational technical, behavioral, and HR interview session
             customized for {{ analysis.company_name }} hiring standards.</p>
+          {% if (analysis.results.section_status is mapping and analysis.results.section_status.interview_questions ==
+          'unavailable') or (analysis.results.interview_questions is mapping and analysis.results.interview_questions.status ==
+          'unavailable') %}
+          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 text-start section-unavailable-alert section-retry-notice"
+            role="alert" data-retry-section="interview_questions">
+            <div class="d-flex flex-column gap-2">
+              <div class="small">
+                <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>
+                <strong>Section Unavailable:</strong> Tailored interview questions could not be validated from the AI response. Fallback questions are active; retry this section only.
+              </div>
+              <div>
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill retry-section-btn"
+                  data-analysis-id="{{ analysis_id }}" data-section="interview_questions"
+                  data-section-label="Tailored Interview Questions">
+                  <i class="fa-solid fa-rotate-right me-1"></i> Retry Interview Questions
+                </button>
+              </div>
+            </div>
+          </div>
+          {% endif %}
           <div class="d-flex justify-content-center gap-2 flex-wrap">
             <a href="/interview/{{ analysis_id }}" class="btn btn-custom-primary py-2 px-3 rounded-pill">
               <i class="fa-solid fa-comments me-1"></i> Start Mock Interview
@@ -3925,13 +3955,21 @@
           {% if (analysis.results.section_status is mapping and analysis.results.section_status.resume_analysis ==
           'unavailable') or (analysis.results.resume_analysis is mapping and analysis.results.resume_analysis.status ==
           'unavailable') %}
-          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert" role="alert">
-            <div class="d-flex align-items-center">
-              <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
-              <div class="small">
-                <strong>Section Unavailable:</strong> Resume analysis details could not be validated from the AI
-                response. Fallback data is displayed.
+          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert section-retry-notice"
+            role="alert" data-retry-section="resume_analysis">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+              <div class="d-flex align-items-center">
+                <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
+                <div class="small">
+                  <strong>Section Unavailable:</strong> Resume analysis details could not be validated from the AI
+                  response. Fallback data is displayed. Retry this section only without discarding valid sections.
+                </div>
               </div>
+              <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
+                data-analysis-id="{{ analysis_id }}" data-section="resume_analysis"
+                data-section-label="Resume Analysis &amp; Suggestions">
+                <i class="fa-solid fa-rotate-right me-1"></i> Retry Section
+              </button>
             </div>
           </div>
           {% endif %}
@@ -4412,13 +4450,21 @@
           {% if (analysis.results.section_status is mapping and analysis.results.section_status.job_match ==
           'unavailable') or (analysis.results.job_match is mapping and analysis.results.job_match.status ==
           'unavailable') %}
-          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert" role="alert">
-            <div class="d-flex align-items-center">
-              <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
-              <div class="small">
-                <strong>Section Unavailable:</strong> Job matching details could not be validated from the AI response.
-                Fallback data is displayed.
+          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert section-retry-notice"
+            role="alert" data-retry-section="job_match">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+              <div class="d-flex align-items-center">
+                <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
+                <div class="small">
+                  <strong>Section Unavailable:</strong> Job matching details could not be validated from the AI response.
+                  Fallback data is displayed. Retry this section only without discarding valid sections.
+                </div>
               </div>
+              <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
+                data-analysis-id="{{ analysis_id }}" data-section="job_match"
+                data-section-label="Job Description Match">
+                <i class="fa-solid fa-rotate-right me-1"></i> Retry Section
+              </button>
             </div>
           </div>
           {% endif %}
@@ -5331,12 +5377,20 @@
         </div>
       </div>
       {% if analysis.results.section_status is mapping and analysis.results.section_status.skill_gap == 'unavailable' %}
-      <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert" role="alert">
-        <div class="d-flex align-items-center">
-          <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
-          <div class="small">
-            <strong>Section Unavailable:</strong> Skill gap details could not be validated from the AI response.
+      <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert section-retry-notice"
+        role="alert" data-retry-section="skill_gaps">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+          <div class="d-flex align-items-center">
+            <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
+            <div class="small">
+              <strong>Section Unavailable:</strong> Skill gap details could not be validated from the AI response. Retry this section only without affecting valid sections.
+            </div>
           </div>
+          <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
+            data-analysis-id="{{ analysis_id }}" data-section="skill_gaps"
+            data-section-label="Skill Gap Remediation Matrix">
+            <i class="fa-solid fa-rotate-right me-1"></i> Retry Section
+          </button>
         </div>
       </div>
       {% endif %}
@@ -6051,13 +6105,21 @@
       </div>
       {% if analysis.results.section_status is mapping and analysis.results.section_status.learning_roadmap ==
       'unavailable' %}
-      <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert" role="alert">
-        <div class="d-flex align-items-center">
-          <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
-          <div class="small">
-            <strong>Section Unavailable:</strong> Personalized learning roadmap could not be validated from the AI
-            response. A standard baseline curriculum is displayed below.
+      <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert section-retry-notice"
+        role="alert" data-retry-section="roadmap">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+          <div class="d-flex align-items-center">
+            <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
+            <div class="small">
+              <strong>Section Unavailable:</strong> Personalized learning roadmap could not be validated from the AI
+              response. A standard baseline curriculum is displayed below. Retry this section only to regenerate it.
+            </div>
           </div>
+          <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
+            data-analysis-id="{{ analysis_id }}" data-section="roadmap"
+            data-section-label="6-Week Study Roadmap">
+            <i class="fa-solid fa-rotate-right me-1"></i> Retry Section
+          </button>
         </div>
       </div>
       {% endif %}
