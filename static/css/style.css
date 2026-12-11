@@ -5642,3 +5642,74 @@ samp {
   letter-spacing: var(--reading-letter-spacing, 0em);
   font-family: var(--reading-font-family, 'Outfit', 'Inter', -apple-system, sans-serif);
 }
+
+/* ==========================================================================
+   Responsive Tables & Mobile Card-Stack Layout (#MakeLongTablesUsable)
+   ========================================================================== */
+@media (max-width: 767.98px) {
+  .table-responsive {
+    position: relative;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    background:
+      linear-gradient(to right, rgba(255, 255, 255, 1) 30%, rgba(255, 255, 255, 0)),
+      linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, 1) 70%) 0 100%,
+      radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0)),
+      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0)) 0 100%;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+
+  .table-mobile-cards thead {
+    display: none;
+  }
+
+  .table-mobile-cards tbody,
+  .table-mobile-cards tr,
+  .table-mobile-cards td {
+    display: block;
+    width: 100%;
+  }
+
+  .table-mobile-cards tr {
+    margin-bottom: 0.85rem;
+    border: 1px solid var(--border-color, #dee2e6);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    background-color: var(--bs-body-bg, #ffffff);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  }
+
+  .table-mobile-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    text-align: right;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    padding: 0.45rem 0.25rem;
+  }
+
+  .table-mobile-cards td:last-child {
+    border-bottom: none;
+  }
+
+  .table-mobile-cards td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+    font-size: 0.82rem;
+    color: var(--bs-secondary-color, #6c757d);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .table-mobile-cards td[colspan] {
+    display: block;
+    text-align: center;
+  }
+
+  .table-mobile-cards td[colspan]::before {
+    content: none;
+  }
+}
