@@ -8,6 +8,7 @@ while preserving full backward compatibility for existing `utils.gemini` callers
 """
 
 import logging
+import re
 import time
 from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
 

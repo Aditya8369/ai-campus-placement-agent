@@ -23,6 +23,7 @@ from utils.prompt_security import (
     strip_prompt_injection,
     build_secure_system_instruction,
     validate_ai_response_safety,
+    validate_output_against_schema,
 )
 
 # Import specialized agents
@@ -192,7 +193,10 @@ Candidate Resume Text:
             job_description=encapsulated_jd,
             resume_text=encapsulated_resume,
         )
-        secure_system_instruction = build_secure_system_instruction(prompts.ANALYSIS_SYSTEM_INSTRUCTION)
+        user_prompt = rendered_prompt.user_prompt
+        prompt_version = rendered_prompt.version
+        prompt_template_name = rendered_prompt.name
+        secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
         try:
             from utils.i18n import get_ai_language_instruction
             lang_directive = get_ai_language_instruction(response_language)
@@ -247,7 +251,18 @@ Candidate Resume Text:
             logger.warning(f"CoordinatorAgent: AI response flagged by safety validator: {security_flags}")
         raw_json_response = sanitized_response
 
-        # 7. Validate response blocks with Pydantic schema before delegation
+        # 7. Validate response structure, bounds, and Pydantic schema before delegation
+        schema_ok, raw_json_response, schema_errors = validate_output_against_schema(
+            raw_json_response,
+            required_dict_keys=("resume_analysis", "job_match", "interview_questions"),
+            list_keys=("skill_gap", "learning_roadmap"),
+            score_ranges={
+                "resume_analysis.ats_score": (0, 100),
+                "job_match.match_percentage": (0, 100),
+            },
+        )
+        if not schema_ok:
+            logger.warning(f"CoordinatorAgent: Schema validation adjusted response issues: {schema_errors}")
         logger.info("CoordinatorAgent: Validating JSON blocks against Pydantic schema.")
         validated_blocks, section_status = validate_coordinator_payload(raw_json_response)
 
