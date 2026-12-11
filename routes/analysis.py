@@ -2728,6 +2728,68 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
     return jsonify(roadmap_data), 200
 
 
+@analysis_bp.route("/api/roadmap/task-progress", methods=["POST"])
+def api_save_roadmap_task_progress():
+    """Saves roadmap task progress with role-level or company-specific context."""
+    from utils.roadmap_progress_service import save_roadmap_task_progress
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or {}
+    task_key = (payload.get("task_key") or "").strip()
+    status = (payload.get("status") or "not_started").strip()
+    scope = (payload.get("scope") or "role").strip()
+    target_role = (payload.get("target_role") or "").strip()
+    company_name = (payload.get("company_name") or "").strip()
+
+    if not task_key:
+        return jsonify({"success": False, "error": "task_key is required."}), 400
+
+    try:
+        record = save_roadmap_task_progress(
+            student_id=student_id,
+            task_key=task_key,
+            status=status,
+            scope=scope,
+            target_role=target_role,
+            company_name=company_name,
+        )
+        return jsonify({"success": True, "progress": record}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+
+
+@analysis_bp.route("/api/roadmap/switch-company", methods=["POST"])
+def api_switch_roadmap_company():
+    """
+    Resolves roadmap progress when switching target companies:
+    preserves shared role-level tasks while keeping company-specific tasks distinct.
+    """
+    from utils.roadmap_progress_service import resolve_roadmap_progress_for_company
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or {}
+    target_role = (payload.get("target_role") or "").strip()
+    new_company = (payload.get("company_name") or payload.get("new_company") or "").strip()
+    tasks = payload.get("tasks") or []
+
+    if not isinstance(tasks, list):
+        return jsonify({"success": False, "error": "tasks must be a list."}), 400
+
+    result = resolve_roadmap_progress_for_company(
+        student_id=student_id,
+        target_role=target_role,
+        new_company=new_company,
+        tasks=tasks,
+    )
+    return jsonify({"success": True, **result}), 200
+
+
 def _collect_missing_skills_for_roadmap(results: Dict[str, Any]) -> List[Any]:
     job_match = results.get("job_match") or results.get("job_compatibility") or {}
     missing_skills: List[Any] = []
