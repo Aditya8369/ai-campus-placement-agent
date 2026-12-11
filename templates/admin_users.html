@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% set seo_noindex = True %}
+  {% include "_seo_meta.html" %}
   <title>User Management &amp; Directory | Admin Portal</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -39,6 +41,9 @@
         </a>
         <a href="/admin/readiness-analytics" class="btn btn-outline-success btn-sm rounded-pill px-3 text-success">
           <i class="fa-solid fa-chart-column me-1"></i> Readiness Analytics
+        </a>
+        <a href="/admin/season-rollover" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-box-archive me-1"></i> Season Rollover
         </a>
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 text-white">
           <i class="fa-solid fa-house me-1"></i> Home

@@ -210,6 +210,9 @@ CSP_REPORT_MAX_BYTES = int(os.getenv("CSP_REPORT_MAX_BYTES", "16384"))
 MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
 MIN_PDF_EXTRACTED_CHARS = MIN_PDF_TEXT_CHARS
 ENABLE_OCR_FALLBACK = os.getenv("ENABLE_OCR_FALLBACK", "false").lower() in ("true", "1", "yes")
+OCR_MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "5"))
+OCR_TIMEOUT_SECONDS = float(os.getenv("OCR_TIMEOUT_SECONDS", "20.0"))
+OCR_MAX_FILE_BYTES = int(os.getenv("OCR_MAX_FILE_BYTES", str(5 * 1024 * 1024)))
 
 # Gemini API Transient Error Retry & Exponential Backoff Configurations (Issue #155, #497)
 # Transient errors (429 rate limit, 500/503 server errors, network timeouts) are retried automatically.
@@ -230,6 +233,8 @@ AI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
 SESSION_TIMEOUT_MINUTES = int(os.getenv("SESSION_TIMEOUT_MINUTES", "30"))
 SESSION_TIMEOUT_SECONDS = int(os.getenv("SESSION_TIMEOUT_SECONDS", str(SESSION_TIMEOUT_MINUTES * 60)))
 SESSION_WARNING_SECONDS = int(os.getenv("SESSION_WARNING_SECONDS", "120"))
+SESSION_KEEPALIVE_INTERVAL_SECONDS = int(os.getenv("SESSION_KEEPALIVE_INTERVAL_SECONDS", "60"))
+SESSION_DRAFT_AUTOSAVE_MS = int(os.getenv("SESSION_DRAFT_AUTOSAVE_MS", "400"))
 
 # Optional CAPTCHA Bot Protection (Cloudflare Turnstile or hCaptcha) (#653)
 # Supported providers: 'turnstile', 'hcaptcha'
@@ -318,19 +323,15 @@ STATIC_CACHE_MAX_AGE_DEFAULT = int(os.getenv("STATIC_CACHE_MAX_AGE_DEFAULT", "86
 EXTRA_COLLEGES_PATH = os.getenv("EXTRA_COLLEGES_PATH", os.getenv("COLLEGES_EXTRA_PATH", "")).strip()
 EXTRA_BRANCHES_PATH = os.getenv("EXTRA_BRANCHES_PATH", os.getenv("BRANCHES_EXTRA_PATH", "")).strip()
 
-# Reverse Proxy Trust, Host Validation, and External Base URL Settings (#1142)
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "").strip()
-APP_BASE_URL = (
-    os.getenv("APP_BASE_URL")
-    or os.getenv("BASE_URL")
-    or "http://localhost:5000"
-).strip().rstrip("/") or "http://localhost:5000"
-BASE_URL = APP_BASE_URL
-TRUSTED_PROXY_COUNT = max(0, int(os.getenv("TRUSTED_PROXY_COUNT", os.getenv("PROXY_FIX_COUNT", "0")) or "0"))
-TRUSTED_PROXY_FOR = max(0, int(os.getenv("TRUSTED_PROXY_FOR", str(TRUSTED_PROXY_COUNT)) or str(TRUSTED_PROXY_COUNT)))
-TRUSTED_PROXY_PROTO = max(0, int(os.getenv("TRUSTED_PROXY_PROTO", str(TRUSTED_PROXY_COUNT)) or str(TRUSTED_PROXY_COUNT)))
-TRUSTED_PROXY_HOST = max(0, int(os.getenv("TRUSTED_PROXY_HOST", "0") or "0"))
-TRUSTED_PROXY_PREFIX = max(0, int(os.getenv("TRUSTED_PROXY_PREFIX", "0") or "0"))
+# RFC 9116 security.txt & Vulnerability Disclosure Policy Settings (#1141)
+BASE_URL = os.getenv("BASE_URL", os.getenv("APP_BASE_URL", "http://localhost:5000")).strip().rstrip("/") or "http://localhost:5000"
+SECURITY_TXT_CONTACT = os.getenv("SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu").strip()
+SECURITY_TXT_EXPIRES = os.getenv("SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z").strip()
+SECURITY_TXT_LANGUAGES = os.getenv("SECURITY_TXT_LANGUAGES", "en").strip() or "en"
+SECURITY_TXT_POLICY_URL = os.getenv("SECURITY_TXT_POLICY_URL", "").strip()
+SECURITY_TXT_CANONICAL_URL = os.getenv("SECURITY_TXT_CANONICAL_URL", "").strip()
+SECURITY_TXT_ACKNOWLEDGMENTS_URL = os.getenv("SECURITY_TXT_ACKNOWLEDGMENTS_URL", "").strip()
+SECURITY_TXT_ENCRYPTION_KEY_URL = os.getenv("SECURITY_TXT_ENCRYPTION_KEY_URL", "").strip()
 
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
@@ -362,14 +363,14 @@ class Config:
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH
-    ALLOWED_HOSTS = ALLOWED_HOSTS
-    APP_BASE_URL = APP_BASE_URL
     BASE_URL = BASE_URL
-    TRUSTED_PROXY_COUNT = TRUSTED_PROXY_COUNT
-    TRUSTED_PROXY_FOR = TRUSTED_PROXY_FOR
-    TRUSTED_PROXY_PROTO = TRUSTED_PROXY_PROTO
-    TRUSTED_PROXY_HOST = TRUSTED_PROXY_HOST
-    TRUSTED_PROXY_PREFIX = TRUSTED_PROXY_PREFIX
+    SECURITY_TXT_CONTACT = SECURITY_TXT_CONTACT
+    SECURITY_TXT_EXPIRES = SECURITY_TXT_EXPIRES
+    SECURITY_TXT_LANGUAGES = SECURITY_TXT_LANGUAGES
+    SECURITY_TXT_POLICY_URL = SECURITY_TXT_POLICY_URL
+    SECURITY_TXT_CANONICAL_URL = SECURITY_TXT_CANONICAL_URL
+    SECURITY_TXT_ACKNOWLEDGMENTS_URL = SECURITY_TXT_ACKNOWLEDGMENTS_URL
+    SECURITY_TXT_ENCRYPTION_KEY_URL = SECURITY_TXT_ENCRYPTION_KEY_URL
 
 
 

@@ -1359,6 +1359,17 @@ export function initMockInterview() {
       }
     }
 
+    // Preserve answer draft in sessionStorage until the server confirms submission (#1239)
+    if (window.SessionDraftManager && answerInput && answer) {
+      window.SessionDraftManager.saveFieldDraft({
+        id: answerInput.id,
+        name: answerInput.name,
+        tagName: answerInput.tagName,
+        value: answer,
+        getAttribute: (attr) => answerInput.getAttribute(attr),
+      });
+    }
+
     // Clear draft for this question upon submission (#475)
     const questionIndex = parseInt(chatForm.getAttribute("data-question-index") || "0", 10);
     clearDraftForQuestion(questionIndex);
@@ -1459,10 +1470,31 @@ export function initMockInterview() {
         return;
       }
 
+      if (response.status === 401 || result.error === "session_expired" || result.error === "unauthorized") {
+        if (window.SessionDraftManager && answerInput && answer) {
+          window.SessionDraftManager.saveFieldDraft({
+            id: answerInput.id,
+            name: answerInput.name,
+            tagName: answerInput.tagName,
+            value: answer,
+            getAttribute: (attr) => answerInput.getAttribute(attr),
+          });
+        }
+        appendChatBubble("Your session expired. Redirecting to login cleanly — your typed answer is preserved.", "agent");
+        const nextUrl = `${window.location.pathname || "/"}${window.location.search || ""}`;
+        window.location.href = `/login?next=${encodeURIComponent(nextUrl)}`;
+        return;
+      }
+
       if (result.error) {
         appendChatBubble(`Error: ${result.error}`, "agent");
         resetInputs();
         return;
+      }
+
+      // Clear sessionStorage draft once server accepts the submission (#1239)
+      if (window.SessionDraftManager && answerInput) {
+        window.SessionDraftManager.clearFieldDraft(answerInput);
       }
 
       // Display dynamic feedback scores on dashboard panels
@@ -1495,6 +1527,10 @@ export function initMockInterview() {
           }
         };
 
+        const missingSuggestionsHtml = (sa.missing_suggestions && Object.keys(sa.missing_suggestions).length > 0)
+          ? `<ul class="small text-muted mb-1 ps-3 star-missing-suggestions">${Object.entries(sa.missing_suggestions).map(([comp, sug]) => `<li><strong>${escapeHtml(comp)}:</strong> ${escapeHtml(sug)}</li>`).join("")}</ul>`
+          : "";
+
         starHtml = `
           <div class="p-2 bg-light rounded-3 border mb-2 star-checklist-container">
             <div class="d-flex justify-content-between align-items-center mb-1">
@@ -1506,12 +1542,13 @@ export function initMockInterview() {
               ${getBadge(sa.action, "Action")}
               ${getBadge(sa.result, "Result")}
             </div>
+            ${missingSuggestionsHtml}
             ${sa.tip ? `<div class="small text-muted mt-1 star-improvement-tip"><i class="fa-solid fa-lightbulb text-warning me-1"></i> <b>Improvement Tip:</b> ${escapeHtml(sa.tip)}</div>` : ""}
           </div>
         `;
       } else {
         const se = evalData.star_evaluation;
-        if (se) {
+        if (se && se.applicable !== false && se.star_score !== null && se.star_score !== undefined) {
           starHtml = `
             <div class="p-2 bg-white rounded-3 border mb-2">
               <div class="d-flex justify-content-between align-items-center mb-1">
@@ -1524,10 +1561,10 @@ export function initMockInterview() {
                 <span class="badge ${se.action.present ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'} rounded-pill">A: ${se.action.score}%</span>
                 <span class="badge ${se.result.present ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'} rounded-pill">R: ${se.result.score}%</span>
               </div>
-              ${se.coaching && se.coaching.suggested_star_rewrite ? `<div class="small text-muted fst-italic"><b>Coach's Model Rewrite:</b> "${se.coaching.suggested_star_rewrite}"</div>` : ''}
+              ${se.coaching && se.coaching.suggested_star_rewrite ? `<div class="small text-muted fst-italic d-flex justify-content-between align-items-start gap-2 mt-1"><span><b>Coach's Model Rewrite:</b> <span class="suggestion-text">"${escapeHtml(se.coaching.suggested_star_rewrite)}"</span></span><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(se.coaching.suggested_star_rewrite)}" title="Copy model STAR rewrite" aria-label="Copy model STAR rewrite"><i class="fa-regular fa-copy" aria-hidden="true"></i></button></div>` : ''}
             </div>
           `;
-        } else if (evalData.star_method_analysis && evalData.star_method_analysis.feedback) {
+        } else if (evalData.star_method_analysis && evalData.star_method_analysis.applicable !== false && evalData.star_method_analysis.feedback) {
           starHtml = `
             <div class="small mb-2 text-secondary">
               <i class="fa-solid fa-sitemap text-primary me-1"></i> <b>STAR Framework:</b> ${evalData.star_method_analysis.feedback}
@@ -1703,9 +1740,14 @@ export function initMockInterview() {
           <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">
             <i class="fa-solid fa-clipboard-check me-1"></i> AI Feedback &amp; Analysis
           </span>
-          ${timingBadgeHtml}
+          <div class="d-flex align-items-center gap-2">
+            ${timingBadgeHtml}
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-feedback" data-copy-text="${escapeHtml(evalData.feedback || "")}" title="Copy feedback" aria-label="Copy feedback">
+              <i class="fa-regular fa-copy" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
-        <div class="mb-2 lh-base"><b>Feedback:</b> ${evalData.feedback}</div>
+        <div class="mb-2 lh-base feedback-copy-text"><b>Feedback:</b> ${evalData.feedback}</div>
         <div class="row g-2 mt-2 mb-2">
           <div class="col-sm-4"><span class="badge bg-primary-subtle text-primary border border-primary-subtle w-100 py-1">Tech: ${evalData.technical_accuracy}/100</span></div>
           <div class="col-sm-4"><span class="badge bg-success-subtle text-success border border-success-subtle w-100 py-1">Comm: ${evalData.communication_score}/100</span></div>
@@ -1721,8 +1763,8 @@ export function initMockInterview() {
           ${(evalData.suggestions || []).map(s => `
             <li class="mb-1 p-2 bg-white rounded-3 border d-flex justify-content-between align-items-center gap-2">
               <span class="small text-dark">${escapeHtml(s)}</span>
-              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(s)}" title="Copy suggestion">
-                <i class="fa-regular fa-copy"></i>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(s)}" title="Copy suggestion" aria-label="Copy suggestion">
+                <i class="fa-regular fa-copy" aria-hidden="true"></i>
               </button>
             </li>
           `).join("")}

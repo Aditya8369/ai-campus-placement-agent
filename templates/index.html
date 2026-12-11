@@ -11,6 +11,10 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% set seo_path = '/' %}
+  {% set seo_title = (branding.product_name if branding is defined else 'AI Campus Placement Agent') ~ ' — Virtual Placement Mentor' %}
+  {% set seo_description = 'Upload your resume for AI-powered ATS scoring, job description skill-gap matching, mock interviews, and personalized placement roadmaps.' %}
+  {% include "_seo_meta.html" %}
   <title>{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} - virtual placement mentor</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -19,6 +23,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
 </head>
 
 <body class="home-page">
@@ -62,17 +67,31 @@
             <li><a class="dropdown-item" href="/compare-resumes">
               <i class="fa-solid fa-code-compare me-2 text-primary"></i>Compare Versions
             </a></li>
+            <li><a class="dropdown-item" href="/multi-jd-analyzer">
+              <i class="fa-solid fa-ranking-star me-2 text-primary"></i>Multi-JD Skill Ranker
+            </a></li>
+            {% if feature_flags is not defined or feature_flags.get('github_analyzer', True) %}
             <li><a class="dropdown-item" href="/github-analyzer">
               <i class="fa-brands fa-github me-2"></i>GitHub Audit
             </a></li>
+            {% endif %}
+            {% if feature_flags is not defined or feature_flags.get('linkedin_analyzer', True) %}
             <li><a class="dropdown-item" href="/linkedin-analyzer">
               <i class="fa-brands fa-linkedin me-2 text-primary"></i>LinkedIn Analyzer
             </a></li>
+            <li><a class="dropdown-item" href="/project-readme">
+              <i class="fa-brands fa-markdown me-2 text-dark"></i>Project README Generator
+            </a></li>
+            <li><a class="dropdown-item" href="/portfolio-generator">
+              <i class="fa-solid fa-globe me-2 text-primary"></i>Static Portfolio Generator
+            </a></li>
             <li><hr class="dropdown-divider"></li>
             <li><h6 class="dropdown-header">Opportunities</h6></li>
+            {% if feature_flags is not defined or feature_flags.get('job_tracker', True) %}
             <li><a class="dropdown-item" href="/internships">
               <i class="fa-solid fa-briefcase me-2 text-success"></i>Find Internships
             </a></li>
+            {% endif %}
             <li><a class="dropdown-item" href="/companies">
               <i class="fa-solid fa-building me-2"></i>Companies
             </a></li>
@@ -86,11 +105,18 @@
             <i class="fa-solid fa-book-open me-1"></i> Preparation
           </a>
           <ul class="dropdown-menu shadow-sm border-0">
+            {% if feature_flags is not defined or feature_flags.get('aptitude', True) %}
             <li><a class="dropdown-item" href="/aptitude">
               <i class="fa-solid fa-stopwatch me-2 text-primary"></i>Aptitude Practice
             </a></li>
+            <li><a class="dropdown-item" href="/mock-assessment">
+              <i class="fa-solid fa-laptop-code me-2 text-success"></i>Full-Length Mock OA
+            </a></li>
             <li><a class="dropdown-item" href="/coding-practice">
               <i class="fa-solid fa-code me-2 text-primary"></i>Practice DSA
+            </a></li>
+            <li><a class="dropdown-item" href="/coding-practice/output-prediction">
+              <i class="fa-solid fa-terminal me-2 text-info"></i>Code Reading &amp; Output Prediction
             </a></li>
             <li><a class="dropdown-item" href="/notes">
               <i class="fa-solid fa-note-sticky me-2 text-warning"></i>Prep Notes
@@ -101,6 +127,9 @@
             <li><a class="dropdown-item" href="/role-preparation">
               <i class="fa-solid fa-user-gear me-2"></i>Role Preparation
             </a></li>
+            <li><a class="dropdown-item" href="/interview-plan">
+              <i class="fa-solid fa-calendar-check me-2 text-primary"></i>Short-Notice Interview Plan
+            </a></li>
             <li><a class="dropdown-item" href="/skills-assessment">
               <i class="fa-solid fa-award me-2 text-info"></i>Skills Assessment
             </a></li>
@@ -109,6 +138,12 @@
             </a></li>
             <li><a class="dropdown-item" href="/company-checklist">
               <i class="fa-solid fa-list-check me-2 text-success"></i>Company Checklist
+            </a></li>
+            <li><a class="dropdown-item" href="/knowledge-base">
+              <i class="fa-solid fa-book-open me-2 text-primary"></i>Placement Knowledge Base
+            </a></li>
+            <li><a class="dropdown-item" href="/outreach-messages">
+              <i class="fa-solid fa-paper-plane me-2 text-primary"></i>Alumni &amp; Recruiter Outreach
             </a></li>
           </ul>
         </li>
@@ -120,17 +155,28 @@
             <i class="fa-solid fa-briefcase me-1"></i> Applications
           </a>
           <ul class="dropdown-menu shadow-sm border-0">
+            {% if feature_flags is not defined or feature_flags.get('job_tracker', True) %}
             <li><a class="dropdown-item" href="/applications">
               <i class="fa-solid fa-clipboard-list me-2 text-primary"></i>Application Tracker
             </a></li>
+            {% endif %}
             <li><a class="dropdown-item" href="/drive-day-checklist">
               <i class="fa-solid fa-clipboard-check me-2 text-success"></i>Drive Day Checklist
+            </a></li>
+            <li><a class="dropdown-item" href="/document-checklist">
+              <i class="fa-solid fa-folder-open me-2 text-primary"></i>Document Checklist
+            </a></li>
+            <li><a class="dropdown-item" href="/video-readiness">
+              <i class="fa-solid fa-video me-2 text-info"></i>Video Readiness Check
             </a></li>
             <li><a class="dropdown-item" href="/saved-job-descriptions">
               <i class="fa-solid fa-bookmark me-2 text-primary"></i>Saved Job Descriptions
             </a></li>
             <li><a class="dropdown-item" href="/interview-history">
               <i class="fa-solid fa-chart-line me-2 text-success"></i>Interview History
+            </a></li>
+            <li><a class="dropdown-item" href="/online-interview-checklist">
+              <i class="fa-solid fa-video me-2 text-primary"></i>Online Interview Checklist
             </a></li>
             <li><a class="dropdown-item" href="/interview-experiences">
               <i class="fa-solid fa-building-user me-2"></i>Interview Experiences
@@ -252,6 +298,13 @@
           <i class="fa-solid fa-desktop"></i>
         </button>
 
+        <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 rc-open-panel-btn"
+          type="button" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel"
+          aria-controls="readingComfortPanel" title="Reading Comfort: Font size, spacing & OpenDyslexic"
+          aria-label="Open reading comfort settings">
+          <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i><span class="small">Aa</span>
+        </button>
+
         <!-- Motion Preference Selector (#task-reduced-motion) -->
         <div class="dropdown d-inline-block">
           <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 motion-toggle-btn dropdown-toggle"
@@ -312,18 +365,23 @@
             class="btn btn-primary btn-sm rounded-pill px-3">
             {{ _t('nav_register', 'Register') }}
           </a>
+          {% if feature_flags is not defined or feature_flags.get('demo_mode', True) %}
           <a href="{{ url_for('demo_mode_view') }}"
             class="btn btn-outline-success btn-sm rounded-pill px-3"
             id="btnNavTrySampleResume"
             title="Try with a sample resume without logging in">
             <i class="fa-solid fa-flask-vial me-1"></i> Sample Demo
           </a>
+          {% endif %}
         </div>
         {% endif %}
 
         <span class="badge bg-light text-primary border border-primary-subtle py-2 px-3 rounded-pill d-none d-xl-inline-block">
           Open Source
         </span>
+        <button type="button" id="btnClearMyDataNow" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+          Clear my data now
+        </button>
 
       </div>
     </div>
@@ -334,6 +392,64 @@
 
   <!-- Main Content -->
   <main id="main-content" tabindex="-1">
+
+  <!-- Inactivity Warning Countdown Banner (#1386) -->
+  <div class="container pt-2">
+    <div id="inactivityWarningBanner" class="alert alert-warning d-none justify-content-between align-items-center flex-wrap gap-2 mb-0 small" role="alert">
+      <div>
+        <strong>Session expiring soon:</strong> Your uploaded resume data and notes will be cleared automatically in
+        <span id="inactivityCountdownSeconds" class="fw-bold">120</span>s due to inactivity.
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" id="btnExtendSession" class="btn btn-sm btn-primary rounded-pill px-3">Extend Session</button>
+        <button type="button" id="btnBannerClearNow" class="btn btn-sm btn-outline-danger rounded-pill px-3">Clear my data now</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const timeoutSec = Number({{ session_timeout_seconds|default(1800) }});
+      const warningSec = Number({{ session_warning_seconds|default(120) }});
+      const banner = document.getElementById("inactivityWarningBanner");
+      const countdownEl = document.getElementById("inactivityCountdownSeconds");
+      const extendBtn = document.getElementById("btnExtendSession");
+      const clearBtns = [document.getElementById("btnClearMyDataNow"), document.getElementById("btnBannerClearNow")];
+      let remaining = timeoutSec;
+
+      function clearNow() {
+        try { sessionStorage.clear(); } catch (e) {}
+        document.querySelectorAll("textarea, input[type='file']").forEach(function (el) { el.value = ""; });
+        fetch("/api/session/clear-now", { method: "POST" }).catch(function () {});
+        if (banner) banner.classList.add("d-none");
+      }
+
+      function extendSession() {
+        remaining = timeoutSec;
+        if (banner) {
+          banner.classList.add("d-none");
+          banner.classList.remove("d-flex");
+        }
+        fetch("/api/session/extend", { method: "POST" }).catch(function () {});
+      }
+
+      if (extendBtn) extendBtn.addEventListener("click", extendSession);
+      clearBtns.forEach(function (b) { if (b) b.addEventListener("click", clearNow); });
+
+      setInterval(function () {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearNow();
+          remaining = timeoutSec;
+          return;
+        }
+        if (remaining <= warningSec && banner) {
+          banner.classList.remove("d-none");
+          banner.classList.add("d-flex");
+          if (countdownEl) countdownEl.textContent = String(remaining);
+        }
+      }, 1000);
+    })();
+  </script>
 
   <!-- Hero Section -->
   <section class="hero-section home-hero">
@@ -594,6 +710,55 @@
           <div class="card glass-card home-workspace-card p-4 p-lg-5">
             <h3 class="fw-bold mb-4 text-center">{{ _t('workspace_title', 'Placement Analysis Workspace') }}</h3>
 
+            <!-- Optional Session-Only Onboarding Questionnaire -->
+            {% if show_onboarding_questionnaire is defined and show_onboarding_questionnaire %}
+            <div id="sessionOnboardingCard" class="card border border-primary-subtle bg-light-subtle rounded-4 p-3 p-md-4 mb-4">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                <div>
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small mb-1">
+                    Optional &bull; Session Only
+                  </span>
+                  <h4 class="h6 fw-bold mb-0">Quick Background Setup</h4>
+                  <small class="text-muted">Set your branch, graduation year, target roles, locations, and goals to prefill forms during this session.</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnSkipOnboarding">
+                  Skip for now
+                </button>
+              </div>
+              <form id="sessionOnboardingForm" class="row g-2 mt-1">
+                <div class="col-md-4">
+                  <input type="text" class="form-control form-control-sm rounded-pill" id="onboardBranch" placeholder="Branch (e.g. CSE, IT)">
+                </div>
+                <div class="col-md-2">
+                  <input type="number" class="form-control form-control-sm rounded-pill" id="onboardGradYear" min="2000" max="2040" placeholder="Grad Year">
+                </div>
+                <div class="col-md-3">
+                  <input type="text" class="form-control form-control-sm rounded-pill" id="onboardTargetRoles" placeholder="Target roles (comma-sep)">
+                </div>
+                <div class="col-md-3">
+                  <input type="text" class="form-control form-control-sm rounded-pill" id="onboardLocations" placeholder="Locations (comma-sep)">
+                </div>
+                <div class="col-md-9">
+                  <input type="text" class="form-control form-control-sm rounded-pill" id="onboardGoals" placeholder="Placement goals (optional)">
+                </div>
+                <div class="col-md-3 d-grid">
+                  <button type="submit" class="btn btn-sm btn-primary rounded-pill">Save Session Defaults</button>
+                </div>
+              </form>
+            </div>
+            {% elif session_profile_defaults is defined and (session_profile_defaults.branch or session_profile_defaults.target_roles) %}
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 px-3 py-2 bg-light rounded-3 border small">
+              <span>
+                <i class="fa-solid fa-sliders text-primary me-1"></i>
+                Session defaults active
+                {% if session_profile_defaults.branch %}&bull; <strong>{{ session_profile_defaults.branch }}</strong>{% endif %}
+                {% if session_profile_defaults.graduation_year %}({{ session_profile_defaults.graduation_year }}){% endif %}
+                {% if session_profile_defaults.target_roles %}&bull; {{ session_profile_defaults.target_roles|join(', ') }}{% endif %}
+              </span>
+              <a href="/settings/profile-defaults" class="text-decoration-none fw-semibold">Edit in Settings</a>
+            </div>
+            {% endif %}
+
             <!-- Form Reset Confirmation Alert -->
             <div id="formResetAlert" class="alert alert-success alert-dismissible fade show d-none p-2 px-3 small d-flex align-items-center justify-content-between rounded-3 mb-3" role="alert">
               <div class="d-flex align-items-center gap-2">
@@ -660,6 +825,7 @@
             </div>
 
             <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data" data-lock-scope="{{ session.get('user_id') or 'guest' }}">
+              <input type="hidden" name="is_ocr_based" id="isOcrBasedInput" value="0">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
 
               <!-- Resume Input Selector (Tabs) -->
@@ -758,6 +924,49 @@
                     <div id="resumeEmptyNotice" class="text-muted small mt-2 d-flex align-items-center gap-2 px-1">
                       <i class="fa-regular fa-circle-question text-secondary"></i>
                       <span>No resume file chosen yet. Upload your PDF or DOCX to verify before initiating AI analysis.</span>
+                    </div>
+
+                    <!-- Optional Scanned PDF OCR Offer & Editable Text Review -->
+                    <div id="scannedPdfOcrBanner" class="alert alert-info border-info-subtle rounded-3 mt-3 d-none" role="region" aria-label="Scanned PDF OCR">
+                      <div class="small">
+                        <div class="fw-bold mb-1">
+                          <i class="fa-solid fa-file-image text-primary me-1"></i> Scanned / Low-Text PDF Detected
+                        </div>
+                        <p class="mb-2" id="scannedPdfOcrMessage">
+                          This PDF appears to have almost no extractable text. You can run optional local OCR and review the recognized text before analysis.
+                        </p>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                          <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="btnRunLocalOcr">
+                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Run Local OCR
+                          </button>
+                        </div>
+                        <div id="ocrRecognizedWrapper" class="d-none mt-2">
+                          <div class="alert alert-warning py-1 px-2 small mb-2" id="ocrPreviewQualityWarning">
+                            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                            OCR text may contain recognition errors. Please review and edit below before analyzing.
+                          </div>
+                          <label for="ocrRecognizedTextEditor" class="form-label small fw-semibold">Recognized Text (Editable)</label>
+                          <textarea id="ocrRecognizedTextEditor" class="form-control form-control-sm rounded-3 mb-2" rows="5"></textarea>
+                          <button type="button" class="btn btn-sm btn-success rounded-pill px-3" id="btnApplyOcrText">
+                            <i class="fa-solid fa-check me-1"></i> Use Corrected Text for Analysis
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Pre-Analysis Language / Garbled Text Warning -->
+                    <div id="languagePreflightWarning" class="alert alert-warning border-warning-subtle rounded-3 mt-3 d-none" role="alert">
+                      <div class="d-flex align-items-start gap-2">
+                        <i class="fa-solid fa-triangle-exclamation text-warning mt-1"></i>
+                        <div class="flex-grow-1 small">
+                          <div class="fw-bold mb-1" id="languagePreflightTitle">Resume Language / Encoding Notice</div>
+                          <div id="languagePreflightMessage" class="mb-1"></div>
+                          <div id="languagePreflightRecommendation" class="text-muted mb-2"></div>
+                          <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3" id="acknowledgeLanguageWarningBtn">
+                            Continue anyway
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
                     <!-- Unsupported File Type Error Alert -->
@@ -955,17 +1164,39 @@
                   </div>
                   {% endif %}
                   <textarea name="job_description" id="jdInput" rows="4" class="form-control rounded-3" aria-label="Job description or target role benchmark"
-                    placeholder="Paste the job post description here to check your matching compatibility..."></textarea>
+                    placeholder="Paste the job post description here to check your matching compatibility...">{{ prefill_job_description|default('') }}</textarea>
+                  <input type="hidden" name="jd_was_truncated" id="jdWasTruncatedInput" value="false">
+                  <input type="hidden" name="jd_original_length" id="jdOriginalLengthInput" value="">
+                  <input type="hidden" name="jd_truncation_strategy" id="jdTruncationStrategyInput" value="head">
                   <div class="d-flex justify-content-between align-items-center mt-1 px-1">
                     <span id="jdFeedback" class="small text-muted">
                       <i class="fa-solid fa-briefcase me-1"></i> Paste role requirements to evaluate skill match
                     </span>
-                    <div id="jdCharCounter" class="small text-muted font-monospace">
-                      <span id="jdCurrentChars">0</span> / <span id="jdMaxChars">5000</span> chars
+                    <div id="jdCharCounter" class="small text-muted font-monospace" aria-live="polite">
+                      <span id="jdCurrentChars">0</span> / <span id="jdMaxChars">{{ jd_max_chars|default(15000) }}</span> chars
                     </div>
                   </div>
-                  <div id="jdCharLimitWarning" class="alert alert-warning py-1 px-2 mt-1 small d-none rounded-2">
-                    <i class="fa-solid fa-circle-exclamation me-1"></i> You have reached the recommended character limit for job descriptions.
+                  <div id="jdCharLimitWarning" class="alert alert-warning py-2 px-3 mt-2 small d-none rounded-3" role="alert">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                      <span>
+                        <i class="fa-solid fa-circle-exclamation me-1"></i>
+                        <strong>Over limit:</strong> <span id="jdIgnoredCharsCount">0</span> characters beyond the {{ jd_max_chars|default(15000) }} character limit will be ignored.
+                      </span>
+                      <div class="d-flex flex-wrap gap-1">
+                        <button type="button" id="btnTrimJdHead" class="btn btn-outline-dark btn-sm py-0 px-2">Trim to limit</button>
+                        <button type="button" id="btnTrimJdHeadTail" class="btn btn-outline-primary btn-sm py-0 px-2">Keep first &amp; last parts</button>
+                      </div>
+                    </div>
+                    <div class="form-check mb-0">
+                      <input class="form-check-input" type="checkbox" id="jdTruncationConfirmCheck">
+                      <label class="form-check-label" for="jdTruncationConfirmCheck">
+                        I understand <span id="jdConfirmIgnoredCount">0</span> extra characters will be ignored unless trimmed.
+                      </label>
+                    </div>
+                  </div>
+                  <div id="jdPreTrimNotice" class="alert alert-info py-1 px-2 mt-1 small d-none rounded-2" role="status">
+                    <i class="fa-solid fa-scissors me-1"></i>
+                    Job description trimmed to fit the {{ jd_max_chars|default(15000) }} character limit. This will be noted on your results page.
                   </div>
 
                   <!-- Job Description Quality Checker Feedback (#602) -->
@@ -1112,11 +1343,64 @@
 
               <!-- Privacy Notice & Third-Party AI Consent (#304) -->
               <div class="mb-4 p-3 bg-light rounded-3 border" id="privacyConsentBox">
-                <div class="form-check d-flex align-items-start gap-2 mb-0">
+                <div class="form-check d-flex align-items-start gap-2 mb-2">
                   <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="privacyConsentCheck" name="privacy_consent" value="true" required>
                   <label class="form-check-label small text-secondary" for="privacyConsentCheck">
                     I consent to having my resume text processed by the Gemini AI service and stored in accordance with the <a href="{{ url_for('privacy_policy') }}" target="_blank" class="text-primary fw-semibold text-decoration-underline">Privacy Notice</a>.
                   </label>
+                </div>
+                <div class="form-check d-flex align-items-start gap-2 mb-0 pt-2 border-top">
+                  <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="usageCountersConsentToggle">
+                  <label class="form-check-label small text-secondary" for="usageCountersConsentToggle">
+                    Optional: Allow anonymous feature usage counters (off by default; counts feature names only — never resume text, names, or IP addresses).
+                  </label>
+                </div>
+              </div>
+              <script>
+                (function () {
+                  const toggle = document.getElementById("usageCountersConsentToggle");
+                  if (!toggle) return;
+                  fetch("/api/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
+                    if (d && d.success) toggle.checked = Boolean(d.consent_granted);
+                  }).catch(function () {});
+                  toggle.addEventListener("change", function () {
+                    fetch("/api/usage-consent", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ consent_granted: toggle.checked })
+                    }).catch(function () {});
+                  });
+                })();
+              </script>
+
+              <!-- Non-English Resume Confirmation Warning (#1238) -->
+              <input type="hidden" name="confirm_non_english" id="confirmNonEnglishInput" value="false">
+              <div id="languageConfirmationBox"
+                   class="alert alert-warning border-warning rounded-3 p-3 mb-3 d-none"
+                   role="alertdialog"
+                   aria-labelledby="languageWarningHeading"
+                   aria-describedby="languageWarningMessage">
+                <div class="d-flex align-items-start gap-2">
+                  <i class="fa-solid fa-language text-warning fs-4 mt-1 flex-shrink-0" aria-hidden="true"></i>
+                  <div class="flex-grow-1">
+                    <h6 class="fw-bold text-warning-emphasis mb-1" id="languageWarningHeading">
+                      Mostly Non-English Resume Detected
+                    </h6>
+                    <p class="small text-dark mb-1" id="languageWarningMessage">
+                      Most of this resume appears to be written in another language.
+                    </p>
+                    <p class="small text-secondary mb-3" id="languageWarningRecommendation">
+                      Because our ATS scorer and keyword matcher are English-centric, this may result in a low score and misleading skill gaps.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn btn-sm btn-warning fw-semibold rounded-pill px-3" id="btnConfirmLanguageContinue">
+                        <i class="fa-solid fa-check me-1" aria-hidden="true"></i> Continue Anyway
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnCancelLanguageWarning">
+                        <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i> Cancel
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1176,6 +1460,7 @@
                 </div>
               </div>
 
+              {% if feature_flags is not defined or feature_flags.get('demo_mode', True) %}
               <!-- Quick Demo Mode Callout (#435) -->
               <div class="text-center mt-3 pt-3 border-top" id="demoModeCallout">
                 <p class="text-muted small mb-2">Want to see what the platform looks like first?</p>
@@ -1185,6 +1470,7 @@
                   <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-0 small ms-1">Instant Demo</span>
                 </a>
               </div>
+              {% endif %}
             </form>
           </div>
         </div>
@@ -1486,12 +1772,14 @@
   <!-- Footer -->
   <footer class="bg-white border-top py-4 mt-auto">
     <div class="container text-center text-secondary small">
-      <div class="mb-2">
-        {{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}
+      <div class="mb-2 d-flex align-items-center justify-content-center">
+        {% include "_footer_app_icon.html" %}
+        <span>{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</span>
       </div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
+        <a href="{{ url_for('security_policy') }}" class="text-secondary text-decoration-underline me-3">Vulnerability Disclosure</a>
         {% include "_whats_new_footer_link.html" %}
         <a href="{{ url_for('system_status_page') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-heart-pulse me-1"></i>System Status</a>
         <a href="{{ url_for('api_docs_ui') }}" class="text-secondary text-decoration-underline me-3"><i class="fa-solid fa-book-open me-1"></i>API Documentation</a>
@@ -1882,6 +2170,85 @@
     }
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
+  {% include "_reading_comfort_panel.html" %}
+<script>
+  (function () {
+    const fileInput = document.getElementById("resumeFileInput") || document.querySelector('#analysisForm input[type="file"]');
+    const banner = document.getElementById("scannedPdfOcrBanner");
+    const msgEl = document.getElementById("scannedPdfOcrMessage");
+    const runBtn = document.getElementById("btnRunLocalOcr");
+    const wrapper = document.getElementById("ocrRecognizedWrapper");
+    const editor = document.getElementById("ocrRecognizedTextEditor");
+    const applyBtn = document.getElementById("btnApplyOcrText");
+    const isOcrInput = document.getElementById("isOcrBasedInput");
+    const resumeTextInput = document.getElementById("resumeTextInput");
+    const textTab = document.getElementById("text-tab");
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+
+    if (!fileInput || !banner) return;
+
+    async function callOcrEndpoint(runOcr) {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file || !file.name.toLowerCase().endsWith(".pdf")) {
+        banner.classList.add("d-none");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("resume", file);
+      if (runOcr) fd.append("run_ocr", "1");
+      const res = await fetch("/api/ocr/extract", {
+        method: "POST",
+        headers: { "X-CSRFToken": csrf },
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        banner.classList.remove("d-none");
+        msgEl.textContent = data.error || "Unable to run OCR on this file.";
+        return;
+      }
+      if (!data.is_scanned) {
+        banner.classList.add("d-none");
+        return;
+      }
+      banner.classList.remove("d-none");
+      if (!data.ocr_enabled) {
+        runBtn.classList.add("d-none");
+        msgEl.textContent = "This PDF appears scanned. Optional local OCR is disabled by default (ENABLE_OCR_FALLBACK=false). Please upload a text PDF or paste your resume text.";
+        return;
+      }
+      runBtn.classList.remove("d-none");
+      if (runOcr && data.text) {
+        wrapper.classList.remove("d-none");
+        editor.value = data.text;
+        if (data.ocr_quality_warning) {
+          document.getElementById("ocrPreviewQualityWarning").textContent = data.ocr_quality_warning;
+        }
+      }
+    }
+
+    fileInput.addEventListener("change", () => {
+      wrapper.classList.add("d-none");
+      if (isOcrInput) isOcrInput.value = "0";
+      callOcrEndpoint(false).catch(() => {});
+    });
+
+    if (runBtn) {
+      runBtn.addEventListener("click", () => {
+        callOcrEndpoint(true).catch(() => {});
+      });
+    }
+
+    if (applyBtn && editor && resumeTextInput) {
+      applyBtn.addEventListener("click", () => {
+        resumeTextInput.value = editor.value;
+        if (isOcrInput) isOcrInput.value = "1";
+        if (textTab) textTab.click();
+        resumeTextInput.focus();
+      });
+    }
+  })();
+</script>
 </body>
 
 </html>

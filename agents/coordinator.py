@@ -26,6 +26,7 @@ from utils.prompt_security import (
     strip_prompt_injection,
     build_secure_system_instruction,
     validate_ai_response_safety,
+    validate_output_against_schema,
 )
 
 # Import specialized agents
@@ -34,6 +35,8 @@ from agents.job_match_agent import JobMatchAgent
 from agents.skill_gap_agent import SkillGapAgent
 from agents.roadmap_agent import RoadmapAgent
 from agents.interview_agent import InterviewAgent
+from analyzers.pipeline import AnalyzerPipeline
+from analyzers.registry import AnalyzerRegistry
 from utils.pdf_reader import standardize_resume_sections, format_standardized_resume
 from utils.skill_evidence_mapper import map_skill_evidence
 
@@ -193,7 +196,10 @@ Candidate Resume Text:
             job_description=encapsulated_jd,
             resume_text=encapsulated_resume,
         )
-        secure_system_instruction = build_secure_system_instruction(prompts.ANALYSIS_SYSTEM_INSTRUCTION)
+        user_prompt = rendered_prompt.user_prompt
+        prompt_version = rendered_prompt.version
+        prompt_template_name = rendered_prompt.name
+        secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
         try:
             from utils.i18n import get_ai_language_instruction
             lang_directive = get_ai_language_instruction(response_language)
@@ -254,14 +260,40 @@ Candidate Resume Text:
             raw_json_response
         )
 
-        # 6. Extract sanitized blocks and delegate to specialized sub-agents
-        logger.info("CoordinatorAgent: Delegating validated payload blocks to sub-agents.")
-        resume_block = validated_blocks["resume_analysis"]
-        job_match_block = validated_blocks["job_match"]
-        skill_gap_block = validated_blocks["skill_gap"]
-        roadmap_block = validated_blocks["learning_roadmap"]
-        interview_block = validated_blocks["interview_questions"]
+        # 6. Execute selected analyzers through the fault-isolated pipeline
+        logger.info("CoordinatorAgent: Running analyzer pipeline.")
         overall_summary_block = validated_blocks["overall_recommendation_summary"]
+        analyzers_to_run = selected_analyzers if selected_analyzers is not None else self.DEFAULT_ANALYZERS
+        pipeline_context = {
+            "validated_blocks": validated_blocks,
+            "section_status": section_status,
+            "company_name": company_name,
+            "resume_text": resume_text,
+            "sanitized_resume": sanitized_resume,
+            "on_progress": on_progress,
+            "resume_agent": self.resume_agent,
+            "job_match_agent": self.job_match_agent,
+            "skill_gap_agent": self.skill_gap_agent,
+            "roadmap_agent": self.roadmap_agent,
+            "interview_agent": self.interview_agent,
+        }
+        pipeline_result = self.analyzer_pipeline.run(pipeline_context, selected=analyzers_to_run)
+
+        processed_resume = pipeline_result.sections.get("resume_analysis") or {}
+        processed_job_match = pipeline_result.sections.get("job_match") or {}
+        processed_skill_gap = pipeline_result.sections.get("skill_gap") or []
+        processed_roadmap = pipeline_result.sections.get("learning_roadmap") or []
+        processed_interview = pipeline_result.sections.get("interview_questions") or {}
+        evidence_mapping = pipeline_result.sections.get("skill_evidence_mapping") or {
+            "total_skills": 0,
+            "supported_skills_count": 0,
+            "unsupported_skills_count": 0,
+            "partial_skills_count": 0,
+            "evidence_score": 100,
+            "summary": "Skill evidence mapping could not be evaluated.",
+            "skills": []
+        }
+        ats_breakdown = pipeline_result.sections.get("ats_breakdown")
 
         processed_resume = self.resume_agent.process(resume_block)
         processed_resume["status"] = section_status["resume_analysis"]
@@ -410,6 +442,8 @@ Candidate Resume Text:
                 "safety_flags": security_flags
             }
         }
+        if pipeline_result.section_errors:
+            combined_payload["section_errors"] = dict(pipeline_result.section_errors)
 
         logger.info("CoordinatorAgent: Multi-agent processing complete.")
         return combined_payload

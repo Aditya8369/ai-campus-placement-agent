@@ -130,6 +130,10 @@ Before submitting code changes or exploring new features, contributors are stron
    # Run pre-flight diagnostic validators
    python utils/ci_pipeline_validator.py
    python utils/deployment_check.py
+
+   # Optimize newly added static images (WebP + responsive srcset) and check 100 KB budget
+   python scripts/optimize_images.py
+   python scripts/optimize_images.py --check --max-bytes 102400 --verify-webp
    ```
 
    For details on secret scanning (Gitleaks), static AST analysis (Bandit), and managing false positives or baselines, refer to the [Secret Scanning & Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md). For Vulture/Deptry baseline management and false positives, see the [Dead Code & Dependency Hygiene Guide](docs/DEAD_CODE_AND_DEPENDENCIES.md).
@@ -503,6 +507,8 @@ Use the Blueprint decorator for your area (e.g. `@interview_bp.route("/path")` r
 ## Contributing Company Interview Preparation Guides
 
 We welcome contributions of new company interview guides, hiring process breakdowns, commonly asked questions, and verified campus recruitment criteria.
+
+> **No Code Changes Required:** For a step-by-step walkthrough with copy-pasteable example entries, source expectations, and validation commands, see [docs/CONTRIBUTING_COMPANY_GUIDE.md](docs/CONTRIBUTING_COMPANY_GUIDE.md).
 
 ### Company Data Locations
 

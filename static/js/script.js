@@ -18,7 +18,7 @@
  * - cover_letter.js: Tailored cover letter studio
  */
 
-import { getCsrfToken, escapeHtml, showToast, copyToClipboard } from "./modules/utils.js";
+import { getCsrfToken, escapeHtml, showToast, copyToClipboard, extractPlainText, writeToClipboard, announceCopyStatus, copyWithFeedback } from "./modules/utils.js";
 import { getPreferredTheme, setTheme, updateThemeIcon, initThemeToggle } from "./modules/theme.js";
 import { initCommon, initBackToTop, initAccessibility, initRecentAnalysesDrawer, initSessionTimeout, clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./modules/common.js";
 import { initChartAccessibility, toggleChartTableView } from "./modules/chart_accessibility.js";
@@ -40,6 +40,10 @@ export {
   escapeHtml,
   showToast,
   copyToClipboard,
+  extractPlainText,
+  writeToClipboard,
+  announceCopyStatus,
+  copyWithFeedback,
   initThemeToggle,
   getPreferredTheme,
   setTheme,
@@ -1336,6 +1340,51 @@ function initCompanyExplorer() {
              </div>`
           : "";
 
+        const assessmentSuggestUrl = `/companies/suggest?type=update&company_name=${encodeURIComponent(data.company)}`;
+        const fmtCount = (v) => (v !== null && v !== undefined) ? escapeHtml(String(v)) : `<span class="text-muted fst-italic">Unknown</span>`;
+        const fmtDur = (v) => (v !== null && v !== undefined) ? `${escapeHtml(String(v))} min` : `<span class="text-muted fst-italic">Unknown</span>`;
+        const fmtBoolFlag = (v, trueCls) => {
+          if (v === true) return `<span class="badge ${trueCls}">Yes</span>`;
+          if (v === false) return `<span class="badge bg-success-subtle text-success border border-success-subtle">No</span>`;
+          return `<span class="text-muted fst-italic">Unknown</span>`;
+        };
+        const assessmentPatternHtml = (d.assessment && Array.isArray(d.assessment.sections) && d.assessment.sections.length)
+          ? `<div class="mb-3" data-assessment-pattern-box>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                 <h6 class="fw-bold small text-dark mb-0"><i class="fa-solid fa-table-list text-primary me-2"></i>Online Assessment Pattern:</h6>
+                 <span class="badge bg-info-subtle text-info border border-info-subtle small">Last verified: ${escapeHtml(d.assessment.last_verified || "Date unconfirmed")}</span>
+               </div>
+               <div class="table-responsive bg-white rounded border mb-1">
+                 <table class="table table-sm align-middle mb-0" style="font-size: 0.78rem;">
+                   <thead class="table-light">
+                     <tr><th>Section</th><th>Questions</th><th>Duration</th><th>Neg. Marking</th><th>Sec. Cutoff</th><th>Notes</th></tr>
+                   </thead>
+                   <tbody>
+                     ${d.assessment.sections.map((sec) => `
+                       <tr>
+                         <td class="fw-semibold text-dark">${escapeHtml(sec.name)}</td>
+                         <td>${fmtCount(sec.question_count)}</td>
+                         <td>${fmtDur(sec.duration_minutes)}</td>
+                         <td>${fmtBoolFlag(sec.negative_marking, "bg-danger-subtle text-danger border border-danger-subtle")}</td>
+                         <td>${fmtBoolFlag(sec.sectional_cutoff, "bg-warning-subtle text-dark border border-warning-subtle")}</td>
+                         <td class="text-muted">${sec.notes ? escapeHtml(sec.notes) : "—"}</td>
+                       </tr>
+                     `).join("")}
+                   </tbody>
+                 </table>
+               </div>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted" style="font-size: 0.75rem;">
+                 <span>${d.assessment.source_url ? `Source: <a href="${escapeHtml(d.assessment.source_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.assessment.source_name || "Official Source")}</a>` : `Source: ${escapeHtml(d.assessment.source_name || "Official Source")}`}</span>
+                 <a href="${assessmentSuggestUrl}" class="fw-semibold text-decoration-none"><i class="fa-solid fa-pen-to-square me-1"></i>Submit corrections</a>
+               </div>
+             </div>`
+          : `<div class="mb-3" data-assessment-pattern-box>
+               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 rounded border bg-white small">
+                 <span class="text-muted">Online assessment pattern details not available yet.</span>
+                 <a href="${assessmentSuggestUrl}" class="fw-semibold text-decoration-none"><i class="fa-solid fa-pen-to-square me-1"></i>Submit corrections</a>
+               </div>
+             </div>`;
+
         // Section 2: General Preparation Suggestions
         const frequentTopicsHtml = Array.isArray(d.frequent_topics) && d.frequent_topics.length
           ? `<div class="mb-3">
@@ -1381,6 +1430,7 @@ function initCompanyExplorer() {
             ${hiringProcessHtml}
             ${technicalRoundsHtml}
             ${hrRoundsHtml}
+            ${assessmentPatternHtml}
           </div>
 
           <!-- General Preparation Suggestions Card -->
@@ -4106,6 +4156,10 @@ function initMockInterview() {
           }
         };
 
+        const missingSuggestionsHtml = (sa.missing_suggestions && Object.keys(sa.missing_suggestions).length > 0)
+          ? `<ul class="small text-muted mb-1 ps-3 star-missing-suggestions">${Object.entries(sa.missing_suggestions).map(([comp, sug]) => `<li><strong>${escapeHtml(comp)}:</strong> ${escapeHtml(sug)}</li>`).join("")}</ul>`
+          : "";
+
         starHtml = `
           <div class="p-2 bg-light rounded-3 border mb-2 star-checklist-container">
             <div class="d-flex justify-content-between align-items-center mb-1">
@@ -4117,12 +4171,13 @@ function initMockInterview() {
               ${getBadge(sa.action, "Action")}
               ${getBadge(sa.result, "Result")}
             </div>
+            ${missingSuggestionsHtml}
             ${sa.tip ? `<div class="small text-muted mt-1 star-improvement-tip"><i class="fa-solid fa-lightbulb text-warning me-1"></i> <b>Improvement Tip:</b> ${escapeHtml(sa.tip)}</div>` : ""}
           </div>
         `;
       } else {
         const se = evalData.star_evaluation;
-        if (se) {
+        if (se && se.applicable !== false && se.star_score !== null && se.star_score !== undefined) {
           starHtml = `
             <div class="p-2 bg-white rounded-3 border mb-2">
               <div class="d-flex justify-content-between align-items-center mb-1">
@@ -4135,10 +4190,10 @@ function initMockInterview() {
                 <span class="badge ${se.action.present ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'} rounded-pill">A: ${se.action.score}%</span>
                 <span class="badge ${se.result.present ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'} rounded-pill">R: ${se.result.score}%</span>
               </div>
-              ${se.coaching && se.coaching.suggested_star_rewrite ? `<div class="small text-muted fst-italic"><b>Coach's Model Rewrite:</b> "${se.coaching.suggested_star_rewrite}"</div>` : ''}
+              ${se.coaching && se.coaching.suggested_star_rewrite ? `<div class="small text-muted fst-italic d-flex justify-content-between align-items-start gap-2 mt-1"><span><b>Coach's Model Rewrite:</b> <span class="suggestion-text">"${escapeHtml(se.coaching.suggested_star_rewrite)}"</span></span><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(se.coaching.suggested_star_rewrite)}" title="Copy model STAR rewrite" aria-label="Copy model STAR rewrite"><i class="fa-regular fa-copy" aria-hidden="true"></i></button></div>` : ''}
             </div>
           `;
-        } else if (evalData.star_method_analysis && evalData.star_method_analysis.feedback) {
+        } else if (evalData.star_method_analysis && evalData.star_method_analysis.applicable !== false && evalData.star_method_analysis.feedback) {
           starHtml = `
             <div class="small mb-2 text-secondary">
               <i class="fa-solid fa-sitemap text-primary me-1"></i> <b>STAR Framework:</b> ${evalData.star_method_analysis.feedback}
@@ -4304,9 +4359,14 @@ function initMockInterview() {
           <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">
             <i class="fa-solid fa-clipboard-check me-1"></i> AI Feedback &amp; Analysis
           </span>
-          ${timingBadgeHtml}
+          <div class="d-flex align-items-center gap-2">
+            ${timingBadgeHtml}
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-feedback" data-copy-text="${escapeHtml(evalData.feedback || "")}" title="Copy feedback" aria-label="Copy feedback">
+              <i class="fa-regular fa-copy" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
-        <div class="mb-2 lh-base"><b>Feedback:</b> ${evalData.feedback}</div>
+        <div class="mb-2 lh-base feedback-copy-text"><b>Feedback:</b> ${evalData.feedback}</div>
         <div class="row g-2 mt-2 mb-2">
           <div class="col-sm-4"><span class="badge bg-primary-subtle text-primary border border-primary-subtle w-100 py-1">Tech: ${evalData.technical_accuracy}/100</span></div>
           <div class="col-sm-4"><span class="badge bg-success-subtle text-success border border-success-subtle w-100 py-1">Comm: ${evalData.communication_score}/100</span></div>
@@ -4321,8 +4381,8 @@ function initMockInterview() {
           ${(evalData.suggestions || []).map(s => `
             <li class="mb-1 p-2 bg-white rounded-3 border d-flex justify-content-between align-items-center gap-2">
               <span class="small text-dark">${escapeHtml(s)}</span>
-              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(s)}" title="Copy suggestion">
-                <i class="fa-regular fa-copy"></i>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(s)}" title="Copy suggestion" aria-label="Copy suggestion">
+                <i class="fa-regular fa-copy" aria-hidden="true"></i>
               </button>
             </li>
           `).join("")}
@@ -5747,80 +5807,35 @@ function initCopySuggestions() {
   }
 
   async function copyTextToClipboard(text) {
-    if (!text || typeof text !== "string") return false;
-    const cleanText = text.trim();
-    if (!cleanText) return false;
-
-    // 1. Try modern navigator.clipboard API if available and permitted
-    if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === "function") {
-      try {
-        await navigator.clipboard.writeText(cleanText);
-        return true;
-      } catch (err) {
-        console.warn("navigator.clipboard.writeText failed, trying execCommand fallback:", err);
-      }
-    }
-
-    // 2. Fallback using document.execCommand('copy') for older browsers, iOS Safari, HTTP, and iframes
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = cleanText;
-      // Prevent mobile keyboard popping up and viewport scrolling
-      textarea.style.position = "fixed";
-      textarea.style.top = "0";
-      textarea.style.left = "-9999px";
-      textarea.style.width = "2em";
-      textarea.style.height = "2em";
-      textarea.style.padding = "0";
-      textarea.style.border = "none";
-      textarea.style.outline = "none";
-      textarea.style.boxShadow = "none";
-      textarea.style.background = "transparent";
-      textarea.style.fontSize = "16px";
-      textarea.setAttribute("readonly", "");
-      textarea.setAttribute("aria-hidden", "true");
-
-      document.body.appendChild(textarea);
-
-      // Handle iOS Safari selection range
-      textarea.focus();
-      textarea.select();
-      textarea.setSelectionRange(0, textarea.value.length);
-
-      const successful = document.execCommand("copy");
-      document.body.removeChild(textarea);
-
-      if (!successful) {
-        throw new Error("execCommand('copy') returned false");
-      }
-      return true;
-    } catch (fallbackErr) {
-      console.error("Clipboard copy failed across all methods:", fallbackErr);
-      return false;
-    }
+    return writeToClipboard(text);
   }
 
-  function triggerButtonFeedback(btn, isSuccess) {
+  function triggerButtonFeedback(btn, isSuccess, feedbackLabel = null) {
     if (!btn) return;
     if (btn.dataset.copyingInProgress === "true") return;
     btn.dataset.copyingInProgress = "true";
 
     const originalHtml = btn.innerHTML;
     const originalTitle = btn.getAttribute("title") || "";
+    const originalAriaLabel = btn.getAttribute("aria-label") || "";
     const hasText = btn.textContent.trim().length > 0;
 
     if (isSuccess) {
+      const okMsg = feedbackLabel || "Copied to clipboard!";
       btn.classList.add("copied");
       btn.innerHTML = hasText
-        ? '<i class="fa-solid fa-check text-success me-1"></i> Copied!'
-        : '<i class="fa-solid fa-check text-success"></i>';
-      btn.setAttribute("title", "Copied to clipboard!");
+        ? '<i class="fa-solid fa-check text-success me-1" aria-hidden="true"></i> Copied!'
+        : '<i class="fa-solid fa-check text-success" aria-hidden="true"></i>';
+      btn.setAttribute("title", okMsg);
+      btn.setAttribute("aria-label", okMsg);
     } else {
+      const errMsg = feedbackLabel || "Failed to copy";
       btn.classList.add("copy-error");
       btn.innerHTML = hasText
-        ? '<i class="fa-solid fa-triangle-exclamation text-danger me-1"></i> Failed'
-        : '<i class="fa-solid fa-triangle-exclamation text-danger"></i>';
-      btn.setAttribute("title", "Failed to copy");
+        ? '<i class="fa-solid fa-triangle-exclamation text-danger me-1" aria-hidden="true"></i> Failed'
+        : '<i class="fa-solid fa-triangle-exclamation text-danger" aria-hidden="true"></i>';
+      btn.setAttribute("title", errMsg);
+      btn.setAttribute("aria-label", errMsg);
     }
 
     setTimeout(() => {
@@ -5831,13 +5846,20 @@ function initCopySuggestions() {
       } else {
         btn.removeAttribute("title");
       }
+      if (originalAriaLabel) {
+        btn.setAttribute("aria-label", originalAriaLabel);
+      } else {
+        btn.removeAttribute("aria-label");
+      }
       delete btn.dataset.copyingInProgress;
     }, 2000);
   }
 
-  // Event delegation to catch clicks on any .btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, or .btn-copy-bullet-template
+  // Event delegation to catch clicks on suggestion cards, rewritten bullets, feedback blocks, and roadmap items (#1245)
   document.addEventListener("click", async (e) => {
-    const btn = e.target.closest(".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, .btn-copy-bullet-template");
+    const btn = e.target.closest(
+      ".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, .btn-copy-bullet-template, .btn-copy-feedback, .btn-copy-roadmap-item"
+    );
     if (!btn) return;
 
     e.preventDefault();
@@ -5846,40 +5868,47 @@ function initCopySuggestions() {
     // 1. Check data-copy-text or data-copy-value
     let textToCopy = btn.dataset.copyText || btn.dataset.copyValue;
 
-    // 2. Check data-copy-target (id of element containing text)
+    // 2. Check data-copy-target (id of element containing text, stripping badges and HTML)
     if (!textToCopy && btn.dataset.copyTarget) {
       const targetEl = document.getElementById(btn.dataset.copyTarget);
       if (targetEl) {
-        textToCopy = targetEl.value !== undefined ? targetEl.value : targetEl.innerText || targetEl.textContent;
+        textToCopy = extractPlainText(targetEl);
       }
     }
 
-    // 3. Fallback: Search parent or sibling container
+    // 3. Fallback: Extract plain text from semantic text element or parent container (excluding .badge and buttons)
     if (!textToCopy) {
-      const parentContainer = btn.closest("li, .list-group-item, .alert, .p-3, .chat-bubble");
+      const parentContainer = btn.closest("li, .list-group-item, .alert, .p-3, .chat-bubble, .accordion-body");
       if (parentContainer) {
-        const textEl = parentContainer.querySelector(".resume-bullet-text, .suggestion-text, span, p");
-        if (textEl) {
-          textToCopy = textEl.innerText || textEl.textContent;
-        }
+        const textEl = parentContainer.querySelector(".resume-bullet-text, .suggestion-text, .feedback-copy-text, p");
+        textToCopy = extractPlainText(textEl || parentContainer);
       }
+    } else {
+      textToCopy = extractPlainText(textToCopy);
     }
 
     if (!textToCopy || !textToCopy.trim()) {
-      showCopyToast("No recommendation text found to copy.", false);
-      triggerButtonFeedback(btn, false);
+      const noTextMsg = "No recommendation text found to copy.";
+      announceCopyStatus(noTextMsg);
+      showCopyToast(noTextMsg, false);
+      triggerButtonFeedback(btn, false, noTextMsg);
       return;
     }
 
-    const success = await copyTextToClipboard(textToCopy);
+    const result = await copyTextToClipboard(textToCopy);
 
-    if (success) {
-      triggerButtonFeedback(btn, true);
-      const customMsg = btn.dataset.copySuccessMsg || "Recommendation copied to clipboard!";
+    if (result && result.ok) {
+      const customMsg = btn.dataset.copySuccessMsg || "Copied to clipboard!";
+      triggerButtonFeedback(btn, true, customMsg);
+      announceCopyStatus(customMsg);
       showCopyToast(customMsg, true);
     } else {
-      triggerButtonFeedback(btn, false);
-      showCopyToast("Could not access clipboard. Please copy manually.", false);
+      const errorMsg = result && result.permissionDenied
+        ? "Clipboard permission denied. Select the text and press Ctrl+C (or Cmd+C) to copy manually."
+        : "Could not access clipboard. Please select and copy manually.";
+      triggerButtonFeedback(btn, false, errorMsg);
+      announceCopyStatus(errorMsg);
+      showCopyToast(errorMsg, false);
     }
   });
 }
@@ -6462,12 +6491,150 @@ function initResumeKeywordHighlighter() {
   const resumeContainer = document.getElementById("resumeHighlightedContent");
   if (!toggleBtn || !resumeContainer) return;
 
+  const categoryToggles = document.querySelectorAll(".resume-category-toggle");
+  const statusEl = document.getElementById("resumeFindingMatchStatus");
+
+  const syncCategoryToggleClasses = () => {
+    categoryToggles.forEach((cb) => {
+      const cat = cb.getAttribute("data-highlight-category");
+      if (!cat) return;
+      resumeContainer.classList.toggle(`hide-${cat}-highlights`, !cb.checked);
+    });
+  };
+
   toggleBtn.addEventListener("change", () => {
     if (toggleBtn.checked) {
       resumeContainer.classList.remove("highlights-hidden");
     } else {
       resumeContainer.classList.add("highlights-hidden");
     }
+    categoryToggles.forEach((cb) => {
+      cb.disabled = !toggleBtn.checked;
+    });
+  });
+
+  categoryToggles.forEach((cb) => {
+    cb.addEventListener("change", syncCategoryToggleClasses);
+  });
+  syncCategoryToggleClasses();
+
+  // Make highlighted marks keyboard-focusable with descriptive aria-labels (not color-only)
+  resumeContainer.querySelectorAll("mark").forEach((markEl) => {
+    if (!markEl.hasAttribute("tabindex")) {
+      markEl.setAttribute("tabindex", "0");
+    }
+    if (!markEl.hasAttribute("aria-label")) {
+      const type = markEl.getAttribute("data-highlight-type") || "skill";
+      const labelPrefix = type === "number" ? "Number" : type === "verb" ? "Action verb" : "Skill";
+      markEl.setAttribute("aria-label", `${labelPrefix}: ${markEl.textContent.trim()}`);
+    }
+  });
+
+  const clearTemporaryMatchTargets = () => {
+    resumeContainer.querySelectorAll(".resume-finding-active-match").forEach((el) => {
+      el.classList.remove("resume-finding-active-match");
+    });
+    resumeContainer.querySelectorAll("span.resume-finding-target").forEach((span) => {
+      const parent = span.parentNode;
+      if (!parent) return;
+      parent.replaceChild(document.createTextNode(span.textContent || ""), span);
+      parent.normalize();
+    });
+  };
+
+  const findBestQueryTokens = (rawQuery) => {
+    const cleaned = (rawQuery || "").trim();
+    if (!cleaned) return [];
+    const candidates = [cleaned];
+    const stopWords = new Set([
+      "the", "and", "for", "with", "that", "this", "from", "your", "have", "has",
+      "are", "was", "were", "into", "more", "some", "such", "use", "using", "add",
+      "include", "missing", "strong", "weak", "resume", "bullet", "section", "skills",
+    ]);
+    const words = cleaned
+      .split(/[\s,;:()\[\]"'“”]+/)
+      .map((w) => w.trim())
+      .filter((w) => w.length >= 3 && !stopWords.has(w.toLowerCase()));
+    words.sort((a, b) => b.length - a.length);
+    return candidates.concat(words);
+  };
+
+  const scrollToTextInResume = (queryText) => {
+    clearTemporaryMatchTargets();
+    const tokens = findBestQueryTokens(queryText);
+    if (!tokens.length) return false;
+
+    const fullText = resumeContainer.textContent || "";
+    const lowerFull = fullText.toLowerCase();
+
+    let matchStart = -1;
+    let matchLen = 0;
+    for (const token of tokens) {
+      const idx = lowerFull.indexOf(token.toLowerCase());
+      if (idx !== -1) {
+        matchStart = idx;
+        matchLen = token.length;
+        break;
+      }
+    }
+
+    if (matchStart === -1) {
+      if (statusEl) {
+        statusEl.textContent = "No exact phrase match found in extracted text.";
+      }
+      resumeContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+      resumeContainer.focus({ preventScroll: true });
+      return false;
+    }
+
+    // Walk text nodes to locate [matchStart, matchStart + matchLen)
+    const walker = document.createTreeWalker(resumeContainer, NodeFilter.SHOW_TEXT, null);
+    let offset = 0;
+    let node;
+    let targetEl = null;
+
+    while ((node = walker.nextNode())) {
+      const nodeLen = node.nodeValue ? node.nodeValue.length : 0;
+      if (offset + nodeLen > matchStart) {
+        const localStart = matchStart - offset;
+        const localEnd = Math.min(nodeLen, localStart + matchLen);
+        const parentEl = node.parentElement;
+
+        if (parentEl && parentEl.tagName === "MARK" && localStart === 0 && localEnd === nodeLen) {
+          targetEl = parentEl;
+        } else {
+          const range = document.createRange();
+          range.setStart(node, localStart);
+          range.setEnd(node, localEnd);
+          const wrapper = document.createElement("span");
+          wrapper.className = "resume-finding-target";
+          wrapper.setAttribute("tabindex", "-1");
+          range.surroundContents(wrapper);
+          targetEl = wrapper;
+        }
+        break;
+      }
+      offset += nodeLen;
+    }
+
+    if (targetEl) {
+      targetEl.classList.add("resume-finding-active-match");
+      resumeContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+      targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      targetEl.focus({ preventScroll: true });
+      if (statusEl) {
+        statusEl.textContent = `Located "${(targetEl.textContent || "").trim()}" in resume.`;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest(".btn-find-in-resume");
+    if (!trigger) return;
+    const queryText = trigger.getAttribute("data-finding-text") || trigger.textContent || "";
+    scrollToTextInResume(queryText);
   });
 }
 
@@ -7478,9 +7645,10 @@ function initSessionTimeout() {
 
   let timeoutSeconds = 1800;
   let warningSeconds = 120;
+  let keepAliveIntervalMs = 60000;
   let remainingSeconds = 1800;
   let countdownTimer = null;
-  let isModalVisible = false;
+  let isWarningVisible = false;
   let lastKeepAlivePing = Date.now();
 
   function formatTime(secs) {
@@ -7489,104 +7657,74 @@ function initSessionTimeout() {
     return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
   }
 
-  function ensureModal() {
-    let modalEl = document.getElementById("sessionExpiryModal");
-    if (!modalEl) {
-      modalEl = document.createElement("div");
-      modalEl.id = "sessionExpiryModal";
-      modalEl.className = "modal fade";
-      modalEl.setAttribute("tabindex", "-1");
-      modalEl.setAttribute("role", "dialog");
-      modalEl.setAttribute("aria-modal", "true");
-      modalEl.setAttribute("aria-labelledby", "sessionExpiryModalLabel");
-      modalEl.setAttribute("aria-describedby", "sessionExpiryModalDesc");
-      modalEl.setAttribute("data-bs-backdrop", "static");
-      modalEl.setAttribute("data-bs-keyboard", "false");
+  function ensureWarningBanner() {
+    let bannerEl = document.getElementById("sessionExpiryBanner");
+    if (!bannerEl) {
+      bannerEl = document.createElement("aside");
+      bannerEl.id = "sessionExpiryBanner";
+      bannerEl.className = "session-warning-toast card border-warning shadow-lg d-none";
+      bannerEl.setAttribute("role", "status");
+      bannerEl.setAttribute("aria-live", "polite");
+      bannerEl.setAttribute("aria-labelledby", "sessionExpiryBannerLabel");
 
-      modalEl.innerHTML = `
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content shadow-lg border-warning">
-            <div class="modal-header bg-warning bg-opacity-10 border-warning">
-              <h5 class="modal-title text-warning-emphasis d-flex align-items-center" id="sessionExpiryModalLabel">
-                <i class="fa-solid fa-triangle-exclamation me-2 text-warning fs-4" aria-hidden="true"></i>
-                Session Expiration Warning
-              </h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" id="btnSessionDismiss"></button>
+      bannerEl.innerHTML = `
+        <div class="card-body p-3">
+          <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-clock text-warning fs-5" aria-hidden="true"></i>
+              <h6 class="mb-0 fw-bold text-warning-emphasis" id="sessionExpiryBannerLabel">
+                Session Expiring Soon
+              </h6>
             </div>
-            <div class="modal-body py-4">
-              <p id="sessionExpiryModalDesc" class="mb-3 text-body">
-                You have been inactive for a while. For your security, your session will automatically expire in:
-              </p>
-              <div class="text-center my-3">
-                <div class="display-6 fw-bold text-danger session-countdown-timer" id="sessionCountdownDisplay" aria-live="polite">
-                  02:00
-                </div>
-                <p class="text-muted small mt-2">Would you like to stay logged in or log out now?</p>
-              </div>
-            </div>
-            <div class="modal-footer bg-light bg-opacity-50 justify-content-between">
-              <a href="/logout?expired=0" class="btn btn-outline-secondary" id="btnSessionLogout">
-                <i class="fa-solid fa-right-from-bracket me-1" aria-hidden="true"></i> Log Out Now
-              </a>
-              <button type="button" class="btn btn-primary fw-semibold" id="btnExtendSession">
-                <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i> Stay Logged In
-              </button>
-            </div>
+            <button type="button" class="btn-close btn-sm" aria-label="Dismiss warning" id="btnSessionDismiss"></button>
+          </div>
+          <p class="small text-body mb-2" id="sessionExpiryModalDesc">
+            Your session will expire in
+            <strong class="text-danger session-countdown-timer-inline" id="sessionCountdownDisplay">${formatTime(warningSeconds)}</strong>
+            due to inactivity. Unsaved text in this tab is saved automatically.
+          </p>
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <a href="/logout?expired=0" class="btn btn-sm btn-outline-secondary" id="btnSessionLogout">
+              Log Out
+            </a>
+            <button type="button" class="btn btn-sm btn-primary fw-semibold" id="btnExtendSession">
+              <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i> Stay signed in
+            </button>
           </div>
         </div>
       `;
-      document.body.appendChild(modalEl);
+      document.body.appendChild(bannerEl);
 
-      const btnExtend = modalEl.querySelector("#btnExtendSession");
+      const btnExtend = bannerEl.querySelector("#btnExtendSession");
       if (btnExtend) {
         btnExtend.addEventListener("click", () => {
           extendSession();
         });
       }
 
-      const btnDismiss = modalEl.querySelector("#btnSessionDismiss");
+      const btnDismiss = bannerEl.querySelector("#btnSessionDismiss");
       if (btnDismiss) {
         btnDismiss.addEventListener("click", () => {
-          extendSession();
+          hideWarningBanner();
         });
       }
     }
-    return modalEl;
+    return bannerEl;
   }
 
-  function showWarningModal() {
-    if (isModalVisible) return;
-    isModalVisible = true;
-    const modalEl = ensureModal();
-
-    if (window.bootstrap && bootstrap.Modal) {
-      const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-      bsModal.show();
-    } else {
-      modalEl.classList.add("show");
-      modalEl.style.display = "block";
-      document.body.classList.add("modal-open");
-    }
-
-    const btnExtend = modalEl.querySelector("#btnExtendSession");
-    if (btnExtend) {
-      setTimeout(() => btnExtend.focus(), 150);
-    }
+  function showWarningBanner() {
+    if (isWarningVisible) return;
+    isWarningVisible = true;
+    const bannerEl = ensureWarningBanner();
+    bannerEl.classList.remove("d-none");
   }
 
-  function hideWarningModal() {
-    if (!isModalVisible) return;
-    isModalVisible = false;
-    const modalEl = document.getElementById("sessionExpiryModal");
-    if (!modalEl) return;
-
-    if (window.bootstrap && bootstrap.Modal) {
-      const bsModal = bootstrap.Modal.getInstance(modalEl);
-      if (bsModal) bsModal.hide();
-    } else {
-      modalEl.classList.remove("show");
-      modalEl.style.display = "none";
-      document.body.classList.remove("modal-open");
+  function hideWarningBanner() {
+    if (!isWarningVisible) return;
+    isWarningVisible = false;
+    const bannerEl = document.getElementById("sessionExpiryBanner");
+    if (bannerEl) {
+      bannerEl.classList.add("d-none");
     }
   }
 
@@ -7602,7 +7740,11 @@ function initSessionTimeout() {
 
   function handleExpired() {
     if (countdownTimer) clearInterval(countdownTimer);
-    window.location.href = "/logout?expired=1";
+    if (window.SessionDraftManager && typeof window.SessionDraftManager.flushAllDrafts === "function") {
+      window.SessionDraftManager.flushAllDrafts(window.location.pathname);
+    }
+    const nextPath = `${window.location.pathname || "/"}${window.location.search || ""}`;
+    window.location.href = `/logout?expired=1&next=${encodeURIComponent(nextPath)}`;
   }
 
   function extendSession() {
@@ -7623,7 +7765,7 @@ function initSessionTimeout() {
         if (data.status === "ok") {
           remainingSeconds = data.remaining_seconds || timeoutSeconds;
           lastKeepAlivePing = Date.now();
-          hideWarningModal();
+          hideWarningBanner();
         } else {
           handleExpired();
         }
@@ -7643,16 +7785,17 @@ function initSessionTimeout() {
       }
 
       timeoutSeconds = data.timeout_seconds || 1800;
-      warningSeconds = data.warning_seconds || 120;
+      warningSeconds = data.warning_seconds ?? 120;
+      keepAliveIntervalMs = Math.max(5000, Number(data.keepalive_interval_seconds || 60) * 1000);
       remainingSeconds = data.remaining_seconds || timeoutSeconds;
 
-      ensureModal();
+      ensureWarningBanner();
 
       countdownTimer = setInterval(() => {
         remainingSeconds -= 1;
 
         if (remainingSeconds <= warningSeconds && remainingSeconds > 0) {
-          showWarningModal();
+          showWarningBanner();
           updateCountdownDisplay();
         } else if (remainingSeconds <= 0) {
           updateCountdownDisplay();
@@ -7662,9 +7805,9 @@ function initSessionTimeout() {
 
       const activityEvents = ["click", "keydown", "submit"];
       const onUserActivity = () => {
-        if (isModalVisible) return;
+        if (isWarningVisible) return;
         const now = Date.now();
-        if (now - lastKeepAlivePing >= 60000) {
+        if (now - lastKeepAlivePing >= keepAliveIntervalMs) {
           lastKeepAlivePing = now;
           fetch("/api/session/keep-alive", {
             method: "POST",

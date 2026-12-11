@@ -1,0 +1,92 @@
+{
+  "default_profile": "default",
+  "profiles": {
+    "default": {
+      "description": "Balanced campus placement profile reproducing baseline 100-point ATS weights.",
+      "weights": {
+        "contact_info": 15,
+        "summary": 10,
+        "skills": 20,
+        "experience": 20,
+        "projects": 20,
+        "education": 15
+      },
+      "rating_thresholds": {
+        "excellent": 85,
+        "good": 70,
+        "fair": 50
+      },
+      "length_thresholds": {
+        "brief_min": 150,
+        "optimal_min": 250,
+        "optimal_max": 850,
+        "extended_max": 1200
+      },
+      "required_sections": [
+        "contact_info",
+        "summary",
+        "skills",
+        "experience",
+        "projects",
+        "education"
+      ]
+    },
+    "fresher": {
+      "description": "Student & fresher profile emphasizing projects, technical skills, and education.",
+      "weights": {
+        "contact_info": 15,
+        "summary": 10,
+        "skills": 20,
+        "experience": 10,
+        "projects": 25,
+        "education": 20
+      },
+      "rating_thresholds": {
+        "excellent": 82,
+        "good": 68,
+        "fair": 48
+      },
+      "length_thresholds": {
+        "brief_min": 150,
+        "optimal_min": 200,
+        "optimal_max": 700,
+        "extended_max": 950
+      },
+      "required_sections": [
+        "contact_info",
+        "skills",
+        "projects",
+        "education"
+      ]
+    },
+    "experienced": {
+      "description": "Experienced candidate profile emphasizing work experience and technical skills.",
+      "weights": {
+        "contact_info": 15,
+        "summary": 10,
+        "skills": 20,
+        "experience": 35,
+        "projects": 10,
+        "education": 10
+      },
+      "rating_thresholds": {
+        "excellent": 85,
+        "good": 72,
+        "fair": 52
+      },
+      "length_thresholds": {
+        "brief_min": 200,
+        "optimal_min": 350,
+        "optimal_max": 1100,
+        "extended_max": 1400
+      },
+      "required_sections": [
+        "contact_info",
+        "summary",
+        "skills",
+        "experience",
+        "education"
+      ]
+    }
+  }
+}

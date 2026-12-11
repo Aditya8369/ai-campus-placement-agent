@@ -407,7 +407,8 @@ def evaluate_aptitude_submission(
     time_taken_seconds: int,
     time_limit_seconds: int,
     timed_out: bool = False,
-    test_category: str = "all"
+    test_category: str = "all",
+    question_timings: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Evaluates a candidate's aptitude test submission against the master question bank.
@@ -419,6 +420,8 @@ def evaluate_aptitude_submission(
     4. Comprehensive question review with user choice, single correct answer, correctness flag, and explanation.
     """
     all_questions_map = {q["id"]: q for q in load_aptitude_questions()}
+    timings_map = question_timings if isinstance(question_timings, dict) else {}
+    from utils.question_timing_service import analyze_question_timing, coerce_question_seconds
 
     total_questions = len(question_ids)
     correct_count = 0
@@ -476,10 +479,13 @@ def evaluate_aptitude_submission(
         if is_correct:
             category_aggregates[category]["correct"] += 1
 
+        q_time_spent = coerce_question_seconds(timings_map.get(q_id))
+
         question_reviews.append({
             "index": idx + 1,
             "id": q_id,
             "category": category,
+            "category_label": master_q.get("category_label", VALID_CATEGORIES.get(category, category.replace("_", " ").title())),
             "topic": topic,
             "question": master_q.get("question", ""),
             "options": master_q.get("options", []),
@@ -487,6 +493,7 @@ def evaluate_aptitude_submission(
             "correct_answer": correct_answer,
             "is_correct": is_correct,
             "is_unattempted": (user_choice is None),
+            "time_spent_seconds": q_time_spent,
             "explanation": explanation
         })
 
@@ -565,6 +572,25 @@ def evaluate_aptitude_submission(
         verdict = "Needs improvement. Prioritize focused topic drills and practice time management."
         verdict_badge = "warning"
 
+    target_per_q = round(time_limit_seconds / total_questions, 1) if (total_questions > 0 and time_limit_seconds > 0) else 60.0
+    timing_analysis = analyze_question_timing(
+        [
+            {
+                "question_number": r["index"],
+                "question_id": r["id"],
+                "section": r["category"],
+                "section_label": r["category_label"],
+                "topic": r["topic"],
+                "prompt": r["question"],
+                "is_correct": r["is_correct"],
+                "attempted": not r["is_unattempted"],
+                "time_spent_seconds": r["time_spent_seconds"],
+            }
+            for r in question_reviews
+        ],
+        target_seconds_per_question=target_per_q,
+    )
+
     return {
         "test_category": test_category,
         "total_questions": total_questions,
@@ -581,6 +607,7 @@ def evaluate_aptitude_submission(
         "weak_topics": weak_topics,
         "weakest_topics": weakest_topics,
         "category_accuracy": category_accuracy,
+        "timing_analysis": timing_analysis,
         "reviews": question_reviews
     }
 
@@ -593,7 +620,8 @@ def record_and_evaluate_aptitude_test(
     time_limit_seconds: int,
     timed_out: bool = False,
     test_category: str = "all",
-    attempt_id: Optional[str] = None
+    attempt_id: Optional[str] = None,
+    question_timings: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Evaluates a student's aptitude test submission and persists the record into SQLite.
@@ -607,7 +635,8 @@ def record_and_evaluate_aptitude_test(
         time_taken_seconds=time_taken_seconds,
         time_limit_seconds=time_limit_seconds,
         timed_out=timed_out,
-        test_category=test_category
+        test_category=test_category,
+        question_timings=question_timings,
     )
 
     saved_attempt = save_aptitude_attempt(

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  {% block meta %}{% endblock %}
+  {% block meta %}{% include "_seo_meta.html" %}{% endblock %}
   <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#2563eb' }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -19,6 +19,7 @@
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
 </head>
 <body class="app-body">
   <nav class="navbar navbar-expand-lg app-navbar sticky-top" aria-label="Main navigation">
@@ -33,15 +34,81 @@
       </a>
       <div class="ms-auto d-flex gap-2">
         <a href="/" class="btn btn-sm btn-outline-secondary">Home</a>
+        {% if feature_flags is not defined or feature_flags.get('aptitude', True) %}
         <a href="/aptitude" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-stopwatch me-1"></i>Aptitude</a>
+        {% endif %}
+        {% if feature_flags is not defined or feature_flags.get('gd_practice', True) %}
         <a href="/group-discussion" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-users-rectangle me-1"></i>GD Practice</a>
+        {% endif %}
         <a href="/companies" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-building me-1"></i>Companies</a>
         <a href="/history" class="btn btn-sm btn-outline-secondary">History</a>
         <a href="/search" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1"></i>Search</a>
+        <button type="button" class="btn btn-sm btn-outline-secondary rc-open-panel-btn" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel" title="Reading Comfort Settings" aria-label="Open reading comfort settings">
+          <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i>Aa
+        </button>
         <button type="button" id="btnReportProblem" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-bug me-1"></i>Report a problem</button>
+        <button type="button" id="btnClearMyDataNow" class="btn btn-sm btn-outline-danger">Clear my data now</button>
       </div>
     </div>
   </nav>
+
+  <!-- Inactivity Warning Countdown Banner (#1386) -->
+  <div class="container pt-2">
+    <div id="inactivityWarningBanner" class="alert alert-warning d-none justify-content-between align-items-center flex-wrap gap-2 mb-0 small" role="alert">
+      <div>
+        <strong>Session expiring soon:</strong> Your uploaded resume data and notes will be cleared automatically in
+        <span id="inactivityCountdownSeconds" class="fw-bold">120</span>s due to inactivity.
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" id="btnExtendSession" class="btn btn-sm btn-primary rounded-pill px-3">Extend Session</button>
+        <button type="button" id="btnBannerClearNow" class="btn btn-sm btn-outline-danger rounded-pill px-3">Clear my data now</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const timeoutSec = Number({{ session_timeout_seconds|default(1800) }});
+      const warningSec = Number({{ session_warning_seconds|default(120) }});
+      const banner = document.getElementById("inactivityWarningBanner");
+      const countdownEl = document.getElementById("inactivityCountdownSeconds");
+      const extendBtn = document.getElementById("btnExtendSession");
+      const clearBtns = [document.getElementById("btnClearMyDataNow"), document.getElementById("btnBannerClearNow")];
+      let remaining = timeoutSec;
+
+      function clearNow() {
+        try { sessionStorage.clear(); } catch (e) {}
+        document.querySelectorAll("textarea, input[type='file']").forEach(function (el) { el.value = ""; });
+        fetch("/api/session/clear-now", { method: "POST" }).catch(function () {});
+        if (banner) banner.classList.add("d-none");
+      }
+
+      function extendSession() {
+        remaining = timeoutSec;
+        if (banner) {
+          banner.classList.add("d-none");
+          banner.classList.remove("d-flex");
+        }
+        fetch("/api/session/extend", { method: "POST" }).catch(function () {});
+      }
+
+      if (extendBtn) extendBtn.addEventListener("click", extendSession);
+      clearBtns.forEach(function (b) { if (b) b.addEventListener("click", clearNow); });
+
+      setInterval(function () {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearNow();
+          remaining = timeoutSec;
+          return;
+        }
+        if (remaining <= warningSec && banner) {
+          banner.classList.remove("d-none");
+          banner.classList.add("d-flex");
+          if (countdownEl) countdownEl.textContent = String(remaining);
+        }
+      }, 1000);
+    })();
+  </script>
 
   {% include "announcement_banner.html" %}
 
@@ -52,10 +119,11 @@
 
   <footer class="bg-white border-top py-3 mt-4 text-center text-secondary small d-print-none">
     <div class="container">
-      <div class="mb-1">{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</div>
+      <div class="mb-1 d-flex align-items-center justify-content-center">{% include "_footer_app_icon.html" %}<span>{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</span></div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
+        <a href="{{ url_for('security_policy') }}" class="text-secondary text-decoration-underline me-3">Vulnerability Disclosure</a>
         {% include "_whats_new_footer_link.html" %}
       </div>
     </div>
@@ -90,10 +158,12 @@
   <!-- Keyboard Shortcuts Help Modal (#691) -->
   {% include "shortcuts_help_modal.html" %}
   {% include "_whats_new_modal.html" %}
+  {% include "_reading_comfort_panel.html" %}
 
   <!-- Bootstrap 5 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
   <script src="{{ url_for('static', filename='js/report_problem.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <!-- PWA Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
@@ -106,5 +176,36 @@
     }
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
+  <script>
+    (function () {
+      function applyTableLabels(table) {
+        const headers = Array.from(table.querySelectorAll('thead th')).map(function (th) {
+          return th.textContent.replace(/[↕↑↓]/g, '').trim();
+        });
+        if (!headers.length) return;
+        table.querySelectorAll('tbody tr').forEach(function (tr) {
+          Array.from(tr.children).forEach(function (td, idx) {
+            if (td.tagName === 'TD' && !td.hasAttribute('colspan') && headers[idx] && !td.hasAttribute('data-label')) {
+              td.setAttribute('data-label', headers[idx]);
+            }
+          });
+        });
+      }
+      function initResponsiveTableLabels() {
+        document.querySelectorAll('table').forEach(function (table) {
+          applyTableLabels(table);
+          const tbody = table.querySelector('tbody');
+          if (tbody && !tbody.dataset.responsiveObserved) {
+            tbody.dataset.responsiveObserved = '1';
+            new MutationObserver(function () {
+              applyTableLabels(table);
+            }).observe(tbody, { childList: true });
+          }
+        });
+      }
+      document.addEventListener('DOMContentLoaded', initResponsiveTableLabels);
+      window.initResponsiveTableLabels = initResponsiveTableLabels;
+    })();
+  </script>
 </body>
 </html>

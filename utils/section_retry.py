@@ -57,13 +57,17 @@ def _render_section_prompt(
     company_name: str,
     target_role: str,
 ) -> prompts.RenderedPrompt:
+    from utils.pii_redactor import redact_pii
+
+    masked_resume = redact_pii(resume_text or "")
+    masked_jd = redact_pii(job_description or "")
     template_name = _SECTION_PROMPT_TEMPLATES[section_key]
     return prompts.render_prompt(
         template_name,
         company_name=company_name or "General Tech Company",
         target_role=target_role or "Software Development Engineer",
-        job_description=(job_description or "Not provided")[:4000],
-        resume_text=(resume_text or "")[:8000],
+        job_description=(masked_jd or "Not provided")[:4000],
+        resume_text=masked_resume[:8000],
     )
 
 

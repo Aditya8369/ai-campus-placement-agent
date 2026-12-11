@@ -43,6 +43,7 @@ from utils.proxy_security import (
     get_client_ip,
     get_configured_base_url,
 )
+from utils.text_sanitizer import is_safe_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -156,39 +157,43 @@ def api_session_status():
     Returns current session authentication status, inactivity duration, and remaining seconds.
     Does NOT bump last_activity so periodic client polling does not prevent inactivity logout.
     """
+    from utils.session_timeout_service import compute_session_countdown, get_session_timing_config
+
+    timing = get_session_timing_config(current_app.config)
+    timeout_seconds = timing["timeout_seconds"]
+    warning_seconds = timing["warning_seconds"]
     user_id = flask_session.get("user_id")
-    timeout_seconds = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
-    warning_seconds = current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120))
 
     if not user_id:
         return jsonify({
             "authenticated": False,
             "timeout_seconds": timeout_seconds,
             "warning_seconds": warning_seconds,
+            "keepalive_interval_seconds": timing["keepalive_interval_seconds"],
+            "draft_autosave_ms": timing["draft_autosave_ms"],
             "remaining_seconds": 0,
             "warning": False,
             "expired": False,
         })
 
     now = time.time()
-    last_activity = flask_session.get("last_activity", now)
-    try:
-        last_act_float = float(last_activity)
-    except (ValueError, TypeError):
-        last_act_float = now
+    if "last_activity" not in flask_session:
         flask_session["last_activity"] = now
+    countdown = compute_session_countdown(
+        flask_session.get("last_activity"),
+        now=now,
+        timeout_seconds=timeout_seconds,
+        warning_seconds=warning_seconds,
+    )
 
-    inactivity_seconds = max(0, int(now - last_act_float))
-    remaining_seconds = max(0, int(timeout_seconds - inactivity_seconds))
-    is_expired = remaining_seconds <= 0
-    is_warning = not is_expired and remaining_seconds <= warning_seconds
-
-    if is_expired:
+    if countdown["expired"]:
         flask_session.clear()
         return jsonify({
             "authenticated": False,
             "timeout_seconds": timeout_seconds,
             "warning_seconds": warning_seconds,
+            "keepalive_interval_seconds": timing["keepalive_interval_seconds"],
+            "draft_autosave_ms": timing["draft_autosave_ms"],
             "remaining_seconds": 0,
             "warning": False,
             "expired": True,
@@ -200,9 +205,11 @@ def api_session_status():
         "user_name": flask_session.get("user_name", ""),
         "timeout_seconds": timeout_seconds,
         "warning_seconds": warning_seconds,
-        "inactivity_seconds": inactivity_seconds,
-        "remaining_seconds": remaining_seconds,
-        "warning": is_warning,
+        "keepalive_interval_seconds": timing["keepalive_interval_seconds"],
+        "draft_autosave_ms": timing["draft_autosave_ms"],
+        "inactivity_seconds": countdown["inactivity_seconds"],
+        "remaining_seconds": countdown["remaining_seconds"],
+        "warning": countdown["warning"],
         "expired": False,
     })
 
@@ -213,9 +220,12 @@ def api_session_keep_alive():
     Extends the current session by refreshing last_activity to the current timestamp.
     Returns 401 if already expired or unauthenticated.
     """
+    from utils.session_timeout_service import compute_session_countdown, get_session_timing_config
+
+    timing = get_session_timing_config(current_app.config)
+    timeout_seconds = timing["timeout_seconds"]
+    warning_seconds = timing["warning_seconds"]
     user_id = flask_session.get("user_id")
-    timeout_seconds = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
-    warning_seconds = current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120))
 
     if not user_id:
         return jsonify({
@@ -225,13 +235,14 @@ def api_session_keep_alive():
         }), 401
 
     now = time.time()
-    last_activity = flask_session.get("last_activity", now)
-    try:
-        last_act_float = float(last_activity)
-    except (ValueError, TypeError):
-        last_act_float = now
+    countdown = compute_session_countdown(
+        flask_session.get("last_activity", now),
+        now=now,
+        timeout_seconds=timeout_seconds,
+        warning_seconds=warning_seconds,
+    )
 
-    if (now - last_act_float) > timeout_seconds:
+    if (now - float(flask_session.get("last_activity", now) or now)) > timeout_seconds and countdown["expired"]:
         flask_session.clear()
         resp = jsonify({
             "status": "error",
@@ -243,12 +254,20 @@ def api_session_keep_alive():
         return resp
 
     flask_session["last_activity"] = now
+    auth_session_id = flask_session.get("auth_session_id")
+    if auth_session_id:
+        try:
+            touch_auth_session(auth_session_id, user_id)
+        except Exception:
+            pass
     return jsonify({
         "status": "ok",
         "message": "Session extended successfully.",
         "remaining_seconds": timeout_seconds,
         "timeout_seconds": timeout_seconds,
         "warning_seconds": warning_seconds,
+        "keepalive_interval_seconds": timing["keepalive_interval_seconds"],
+        "draft_autosave_ms": timing["draft_autosave_ms"],
     })
 
 
@@ -268,6 +287,7 @@ def api_session_logout():
     })
     resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
     resp.set_cookie("interview_drafts_cleared", "1", max_age=60, path="/")
+    resp.set_cookie("session_drafts_cleared", "1", max_age=60, path="/")
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     resp.headers["Pragma"] = "no-cache"
     return resp
@@ -276,6 +296,7 @@ def api_session_logout():
 @auth_bp.route("/logout", methods=["GET", "POST"])
 def logout():
     was_expired = request.args.get("expired") == "1"
+    next_url = request.args.get("next", "")
     current_user_id = flask_session.get("user_id")
     current_session_id = flask_session.get("auth_session_id")
     if current_user_id and current_session_id:
@@ -283,10 +304,18 @@ def logout():
     flask_session.clear()
     if was_expired:
         flash("Your session has expired due to inactivity. Please log in again.", "warning")
-        resp = make_response(redirect(url_for("login")))
+        safe_next = (
+            next_url
+            if (next_url and next_url.startswith("/") and not next_url.startswith("//") and is_safe_url(next_url))
+            else None
+        )
+        target = url_for("login", next=safe_next, expired="1") if safe_next else url_for("login", expired="1")
+        resp = make_response(redirect(target))
+        resp.set_cookie("session_expired_preserve_drafts", "1", max_age=120, path="/")
     else:
         flash("You have been logged out.", "success")
         resp = make_response(redirect(url_for("index")))
+        resp.set_cookie("session_drafts_cleared", "1", max_age=60, path="/")
     resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
     resp.set_cookie("interview_drafts_cleared", "1", max_age=60, path="/")
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -1128,6 +1157,12 @@ def profile_view():
 
     grade_conversion = format_profile_grade_summary(completion_info["profile"])
 
+    try:
+        from utils.achievement_badge_service import get_student_badges_summary
+        badge_summary = get_student_badges_summary(student_id, evaluate=True)
+    except Exception:
+        badge_summary = {"earned_count": 0, "total_badges": 0, "public_count": 0, "badges": []}
+
     return render_template(
         "profile.html",
         completion=completion_info,
@@ -1142,6 +1177,7 @@ def profile_view():
         grade_conversion=grade_conversion,
         grade_scales=SUPPORTED_SCALES,
         default_cgpa_multiplier=DEFAULT_CGPA_MULTIPLIER,
+        badge_summary=badge_summary,
     )
 
 
@@ -1165,6 +1201,52 @@ def api_profile_completion():
         "data": data,
         "helped_students_count": helped_students_count,
     }), 200
+
+
+@auth_bp.route("/api/badges", methods=["GET"])
+def api_get_student_badges():
+    """Return all milestone achievement badges and earned status for the current student (#1222)."""
+    from utils.achievement_badge_service import get_student_badges_summary
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+    summary = get_student_badges_summary(str(student_id), evaluate=True)
+    return jsonify({"success": True, **summary}), 200
+
+
+@auth_bp.route("/api/badges/visibility", methods=["POST"])
+def api_toggle_badge_visibility():
+    """Toggle whether an earned milestone badge is showcased on the public portfolio (#1222)."""
+    from utils.achievement_badge_service import set_badge_public_visibility
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+    data = request.get_json(silent=True) or request.form or {}
+    badge_id = str(data.get("badge_id") or "").strip()
+    if not badge_id:
+        return jsonify({"success": False, "error": "badge_id is required."}), 400
+
+    raw_public = data.get("is_public", True)
+    if isinstance(raw_public, str):
+        is_public = raw_public.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        is_public = bool(raw_public)
+
+    try:
+        res = set_badge_public_visibility(str(student_id), badge_id, is_public)
+        return jsonify(res), 200
+    except LookupError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @auth_bp.route("/account/sessions", methods=["GET"])
@@ -1992,15 +2074,150 @@ def api_toggle_master_notifications():
 
 @auth_bp.route("/notification-preferences", methods=["GET"])
 def notification_preferences_view():
-    """Render notification preferences management page (#260)."""
+    """Render notification preferences management page (#260, #1135)."""
     user_id = flask_session.get("user_id")
     if not user_id:
         flash("Please log in to manage your notification preferences.", "warning")
         return redirect(url_for("login"))
 
     from utils.notification_preferences_manager import get_student_preferences
+    from utils.web_push_service import (
+        get_push_preferences,
+        get_vapid_config,
+        list_user_push_subscriptions,
+    )
+
     prefs = get_student_preferences(user_id)
-    return render_template("notification_preferences.html", preferences_data=prefs)
+    push_prefs = get_push_preferences(str(user_id))
+    vapid = get_vapid_config()
+    subs = list_user_push_subscriptions(str(user_id))
+    return render_template(
+        "notification_preferences.html",
+        preferences_data=prefs,
+        push_prefs=push_prefs,
+        vapid_public_key=vapid["public_key"],
+        vapid_configured=vapid["configured"],
+        push_device_count=len(subs),
+    )
+
+
+@auth_bp.route("/api/push/vapid-public-key", methods=["GET"])
+def api_get_vapid_public_key():
+    """Returns VAPID public key from environment for service worker subscription (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import get_vapid_config
+
+    vapid = get_vapid_config()
+    if not vapid["configured"]:
+        return jsonify({"success": False, "error": "Web push VAPID keys are not configured."}), 503
+    return jsonify({"success": True, "public_key": vapid["public_key"]}), 200
+
+
+@auth_bp.route("/api/push/status", methods=["GET"])
+def api_get_push_status():
+    """Returns push opt-in status, quiet hours, and registered device count (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import (
+        get_push_preferences,
+        get_vapid_config,
+        list_user_push_subscriptions,
+    )
+
+    uid = str(user_id)
+    prefs = get_push_preferences(uid)
+    vapid = get_vapid_config()
+    subs = list_user_push_subscriptions(uid)
+    return jsonify({
+        "success": True,
+        "vapid_configured": vapid["configured"],
+        "vapid_public_key": vapid["public_key"] if vapid["configured"] else "",
+        "device_count": len(subs),
+        "preferences": prefs,
+    }), 200
+
+
+@auth_bp.route("/api/push/subscribe", methods=["POST"])
+def api_push_subscribe():
+    """Registers a browser service-worker push subscription endpoint for the current user (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import register_push_subscription
+
+    payload = request.get_json(silent=True) or {}
+    sub_obj = payload.get("subscription") if isinstance(payload.get("subscription"), dict) else payload
+    try:
+        result = register_push_subscription(str(user_id), sub_obj)
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to register push subscription: {exc}")
+        return jsonify({"success": False, "error": "Failed to save push subscription."}), 500
+
+
+@auth_bp.route("/api/push/unsubscribe", methods=["POST"])
+def api_push_unsubscribe():
+    """Unsubscribes the current device endpoint or disables all push devices for user (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import unsubscribe_push_device
+
+    payload = request.get_json(silent=True) or {}
+    endpoint = payload.get("endpoint")
+    disable_all = bool(payload.get("disable_all", False))
+    try:
+        result = unsubscribe_push_device(
+            str(user_id),
+            endpoint=endpoint,
+            disable_all=disable_all,
+        )
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to unsubscribe push device: {exc}")
+        return jsonify({"success": False, "error": "Failed to unsubscribe push device."}), 500
+
+
+@auth_bp.route("/api/push/preferences", methods=["PUT", "POST"])
+def api_update_push_preferences():
+    """Updates browser push opt-in and quiet hours preferences (#1135)."""
+    user_id = flask_session.get("user_id")
+    if not user_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.web_push_service import update_push_preferences
+
+    payload = request.get_json(silent=True) or {}
+    try:
+        prefs = update_push_preferences(
+            str(user_id),
+            push_enabled=payload.get("push_enabled") if "push_enabled" in payload else None,
+            quiet_hours_enabled=payload.get("quiet_hours_enabled") if "quiet_hours_enabled" in payload else None,
+            quiet_start=payload.get("quiet_start") if "quiet_start" in payload else None,
+            quiet_end=payload.get("quiet_end") if "quiet_end" in payload else None,
+            timezone_offset_minutes=(
+                payload.get("timezone_offset_minutes")
+                if "timezone_offset_minutes" in payload
+                else None
+            ),
+        )
+        return jsonify({"success": True, "preferences": prefs}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to update push preferences: {exc}")
+        return jsonify({"success": False, "error": "Failed to update push preferences."}), 500
 
 
 @auth_bp.route("/api/notifications/unread-count", methods=["GET"])
@@ -2284,6 +2501,64 @@ def cancel_email_change_request():
     _record_email_change_security_event(user_id, "Pending email change request cancelled by user.", status="Warning")
     flash("Pending email change request cancelled.", "info")
     return redirect(url_for("auth.request_email_change_view"))
+
+
+@auth_bp.route("/settings/session-backup", methods=["GET"])
+def session_backup_view():
+    """Render the Session Backup & Restore page."""
+    from utils.session_bundle_service import (
+        CURRENT_SCHEMA_VERSION,
+        RESUME_PRIVACY_NOTE,
+        export_session_bundle,
+    )
+
+    preview = export_session_bundle(flask_session, include_resume_text=False)
+    return render_template(
+        "session_backup.html",
+        bundle_preview=preview,
+        schema_version=CURRENT_SCHEMA_VERSION,
+        privacy_note=RESUME_PRIVACY_NOTE,
+    )
+
+
+@auth_bp.route("/api/session/bundle/export", methods=["GET"])
+def api_export_session_bundle():
+    """Download a versioned JSON export of session trackers, journals, checklists, progress, and settings."""
+    from flask import Response
+    from utils.session_bundle_service import export_session_bundle
+
+    include_resume = request.args.get("include_resume_text", "0").strip().lower() in ("1", "true", "yes")
+    bundle = export_session_bundle(flask_session, include_resume_text=include_resume)
+    return Response(
+        json.dumps(bundle, indent=2),
+        mimetype="application/json",
+        headers={
+            "Content-Disposition": "attachment; filename=placement-session-backup.json"
+        },
+    )
+
+
+@auth_bp.route("/api/session/bundle/import", methods=["POST"])
+def api_import_session_bundle():
+    """Validate, migrate, and import a session backup JSON file using merge or replace mode."""
+    from utils.session_bundle_service import import_session_bundle
+
+    mode = (request.form.get("mode") or (request.get_json(silent=True) or {}).get("mode") or "merge").strip().lower()
+    raw_json = ""
+    if "bundle_file" in request.files and request.files["bundle_file"].filename:
+        raw_json = request.files["bundle_file"].read().decode("utf-8", errors="replace")
+    elif request.is_json:
+        raw_json = request.get_data(as_text=True)
+    else:
+        raw_json = request.form.get("bundle_json") or ""
+
+    ok, message, meta = import_session_bundle(raw_json, flask_session, mode=mode)
+    if request.is_json or request.headers.get("Accept", "").startswith("application/json"):
+        status_code = 200 if ok else 400
+        return jsonify({"success": ok, "message": message, "meta": meta}), status_code
+
+    flash(message, "success" if ok else "danger")
+    return redirect(url_for("auth.session_backup_view"))
 
 
 @auth_bp.route("/verify-email-change/<token>", methods=["GET"])
