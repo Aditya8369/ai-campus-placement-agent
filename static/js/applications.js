@@ -18,6 +18,63 @@ document.addEventListener("DOMContentLoaded", () => {
     let currentSortBy = "deadline";
     let currentSortDir = "asc";
     let currentStatusFilter = "all";
+    let unfilteredTotalCount = tableBody
+        ? tableBody.querySelectorAll("tr[data-id]").length
+        : 0;
+
+    const resultsCountSummary = document.getElementById("resultsCountSummary");
+    const activeFilterChips = document.getElementById("activeFilterChips");
+    const btnResetAllFilters = document.getElementById("btnResetAllFilters");
+
+    function updateFilterSummary(filteredCount) {
+        const isFiltered = currentStatusFilter && currentStatusFilter !== "all" && currentStatusFilter !== "All";
+        if (!isFiltered) {
+            unfilteredTotalCount = filteredCount;
+        }
+        const total = Math.max(unfilteredTotalCount, filteredCount);
+
+        if (resultsCountSummary) {
+            if (isFiltered) {
+                resultsCountSummary.innerHTML = `Showing <strong>${filteredCount}</strong> of <strong>${total}</strong> applications <span class="badge bg-info-subtle text-info-emphasis ms-1">Filtered</span>`;
+            } else {
+                resultsCountSummary.innerHTML = `Showing <strong>${total}</strong> applications (unfiltered)`;
+            }
+        }
+
+        if (activeFilterChips) {
+            activeFilterChips.innerHTML = "";
+            if (isFiltered) {
+                const selectedOption = filterSelect
+                    ? filterSelect.options[filterSelect.selectedIndex]
+                    : null;
+                const label = selectedOption ? selectedOption.textContent : currentStatusFilter;
+                const chip = document.createElement("span");
+                chip.className = "badge rounded-pill text-bg-primary d-inline-flex align-items-center gap-1 px-2 py-1";
+                chip.innerHTML = `Status: ${escapeHtml(label)} <button type="button" class="btn-close btn-close-white ms-1" style="font-size: 0.6rem;" aria-label="Remove status filter"></button>`;
+                const removeBtn = chip.querySelector("button");
+                if (removeBtn) {
+                    removeBtn.addEventListener("click", async () => {
+                        currentStatusFilter = "all";
+                        if (filterSelect) filterSelect.value = "all";
+                        await refreshApplications();
+                    });
+                }
+                activeFilterChips.appendChild(chip);
+            }
+        }
+
+        if (btnResetAllFilters) {
+            btnResetAllFilters.classList.toggle("d-none", !isFiltered);
+        }
+    }
+
+    if (btnResetAllFilters) {
+        btnResetAllFilters.addEventListener("click", async () => {
+            currentStatusFilter = "all";
+            if (filterSelect) filterSelect.value = "all";
+            await refreshApplications();
+        });
+    }
 
     function getCsrfToken() {
         const meta = document.querySelector('meta[name="csrf-token"]');
@@ -38,6 +95,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function renderRows(applications) {
         if (!tableBody) return;
+
+        updateFilterSummary(applications.length);
 
         const urgentTotal = applications.filter((a) => a.is_due_within_3_days).length;
         if (urgentCounter) {
