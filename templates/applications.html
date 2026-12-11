@@ -1268,20 +1268,51 @@
       attachEventHandlers();
     }
 
-    // Update stage status via API
-    async function handleStatusUpdate(appId, newStatus) {
-      try {
-        const res = await fetch(`/api/applications/${appId}/status`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: newStatus, student_id: studentId })
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          // Update local memory
-          const item = applications.find(a => String(a.id) === String(appId));
-          if (item) {
-            item.status = newStatus;
+      // Update stage status via API
+      async function handleStatusUpdate(appId, newStatus) {
+        try {
+          const res = await fetch(`/api/applications/${appId}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: newStatus, student_id: studentId })
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            // Update local memory
+            const item = applications.find(a => String(a.id) === String(appId));
+            if (item) {
+              item.status = newStatus;
+            }
+            // Update table dropdown
+            const dd = document.querySelector(`.status-dropdown[data-app-id="${appId}"]`);
+            if (dd) dd.value = newStatus;
+            
+            // Re-render kanban
+            renderKanbanBoard();
+            refreshStageStats();
+            if (data.undo_token && data.previous_status) {
+              showFeedback(
+                `Application moved to stage: <strong>${escapeHtml(newStatus)}</strong> <button type="button" class="btn btn-sm btn-light ms-2 py-0 px-2 fw-semibold" id="btnUndoStageChange">Undo</button>`
+              );
+              const undoBtn = document.getElementById("btnUndoStageChange");
+              if (undoBtn) {
+                undoBtn.addEventListener("click", async () => {
+                  undoBtn.disabled = true;
+                  await handleStageUndo(appId, data.undo_token);
+                }, { once: true });
+              }
+            } else {
+              showFeedback(`Application moved to stage: <strong>${escapeHtml(newStatus)}</strong>`);
+            }
+          } else {
+            showFeedback(data.error || "Failed to update status", false);
+          }
+        } catch (err) {
+          console.error("Status update error:", err);
+          if (window.trackerOffline && (!navigator.onLine || err instanceof TypeError)) {
+            window.trackerOffline.queue("status", { status: newStatus }, appId);
+            showFeedback("You are offline. The change will be sent when the connection returns.");
+            return;
           }
           // Update table dropdown
           const dd = document.querySelector(`.status-dropdown[data-app-id="${appId}"]`);
@@ -1305,24 +1336,53 @@
       }
     }
 
-    // Refresh Stage Stats Counters from server
-    async function refreshStageStats() {
-      try {
-        const res = await fetch(`/api/applications/stats?student_id=${encodeURIComponent(studentId)}`);
-        if (res.ok) {
+      // Undo accidental stage change via short-lived undo token
+      async function handleStageUndo(appId, undoToken) {
+        try {
+          const res = await fetch(`/api/applications/${appId}/status/undo`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ undo_token: undoToken, student_id: studentId })
+          });
           const data = await res.json();
-          if (data.success && data.counts) {
-            const c = data.counts;
-            const setVal = (id, val) => {
-              const el = document.getElementById(id);
-              if (el) el.textContent = val ?? 0;
-            };
-            setVal("stat-total", c.Total);
-            setVal("stat-applied", c.Applied);
-            setVal("stat-assessment", c.Assessment);
-            setVal("stat-interview", c.Interview);
-            setVal("stat-selected", c.Selected);
-            setVal("stat-rejected", c.Rejected);
+          if (res.ok && data.success) {
+            const item = applications.find(a => String(a.id) === String(appId));
+            if (item) {
+              item.status = data.status;
+            }
+            const dd = document.querySelector(`.status-dropdown[data-app-id="${appId}"]`);
+            if (dd) dd.value = data.status;
+            renderKanbanBoard();
+            refreshStageStats();
+            showFeedback(`Stage restored to: <strong>${escapeHtml(data.status)}</strong>`);
+          } else {
+            showFeedback(data.error || "Undo window expired", false);
+          }
+        } catch (err) {
+          console.error("Stage undo error:", err);
+          showFeedback("Network error while undoing stage change", false);
+        }
+      }
+
+      // Refresh Stage Stats Counters from server
+      async function refreshStageStats() {
+        try {
+          const res = await fetch(`/api/applications/stats?student_id=${encodeURIComponent(studentId)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.success && data.counts) {
+              const c = data.counts;
+              const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val ?? 0;
+              };
+              setVal("stat-total", c.Total);
+              setVal("stat-applied", c.Applied);
+              setVal("stat-assessment", c.Assessment);
+              setVal("stat-interview", c.Interview);
+              setVal("stat-selected", c.Selected);
+              setVal("stat-rejected", c.Rejected);
+            }
           }
         }
       } catch (e) {
