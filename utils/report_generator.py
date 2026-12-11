@@ -353,6 +353,21 @@ def generate_pdf_report(
             story.append(Paragraph(f"<b>Candidate:</b> {escape_xml(custom_cfg['student_name'])}", subtitle_style))
         if custom_cfg.get("target_role"):
             story.append(Paragraph(f"<b>Target Role:</b> {escape_xml(custom_cfg['target_role'])}", subtitle_style))
+
+        # Preserve original contact details from local storage in the local PDF report body (#1507)
+        if not custom_cfg.get("redact_pii"):
+            try:
+                from utils.pii_redactor import extract_original_contact_details
+
+                orig_contacts = extract_original_contact_details(analysis_data)
+                if orig_contacts.get("emails"):
+                    story.append(Paragraph(f"<b>Email:</b> {escape_xml(', '.join(orig_contacts['emails'][:2]))}", subtitle_style))
+                if orig_contacts.get("phones"):
+                    story.append(Paragraph(f"<b>Phone:</b> {escape_xml(', '.join(orig_contacts['phones'][:2]))}", subtitle_style))
+                if orig_contacts.get("addresses"):
+                    story.append(Paragraph(f"<b>Address:</b> {escape_xml(orig_contacts['addresses'][0])}", subtitle_style))
+            except Exception:
+                pass
         story.append(Paragraph(
             t("language_fallback") if used_fallback else t("language_notice"),
             subtitle_style,
