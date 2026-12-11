@@ -83,6 +83,10 @@ from utils.database import (
     update_job_application,
     update_job_application_status,
 )
+from utils.application_stage_undo import (
+    create_stage_undo_token,
+    consume_stage_undo_token,
+)
 from utils.deadline_reminders import (
     acknowledge_deadline_reminder,
     get_email_notification_preferences,
@@ -897,6 +901,9 @@ def api_update_application_status(app_id: str):
             "error": f"Invalid stage '{new_status}'. Allowed stages: {', '.join(APPLICATION_STAGES)}."
         }), 400
 
+    existing_app = get_job_application_by_id(app_id=app_id, student_id=student_id)
+    previous_status = existing_app.get("status") if existing_app else None
+
     updated = update_job_application_status(app_id=app_id, student_id=student_id, new_status=new_status)
     
     # Notify candidate of application status update via email (#186)
@@ -904,17 +911,15 @@ def api_update_application_status(app_id: str):
         try:
             prefs = get_email_notification_preferences(student_id)
             if prefs.get("email_enabled") and prefs.get("notify_status_change"):
-                apps = get_job_applications(student_id=student_id)
-                target_app = next((a for a in apps if a.get("id") == app_id), None)
-                comp = target_app.get("company_name", "Target Company") if target_app else "Target Company"
-                role = target_app.get("role_title", "Candidate Role") if target_app else "Role"
+                comp = existing_app.get("company_name", "Target Company") if existing_app else "Target Company"
+                role = existing_app.get("role_title", "Candidate Role") if existing_app else "Role"
                 user_email = prefs.get("email") or f"{student_id}@student.campus.edu"
                 email_service.send_status_change_email(
                     recipient_email=user_email,
                     student_name=student_id,
                     company_name=comp,
                     role_title=role,
-                    previous_status="Previous Stage",
+                    previous_status=previous_status or "Previous Stage",
                     new_status=new_status,
                     notes=payload.get("notes") or request.form.get("notes"),
                     locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE)
@@ -922,11 +927,65 @@ def api_update_application_status(app_id: str):
         except Exception as mail_err:
             logger.warning(f"Failed to dispatch application status change email: {mail_err}")
 
-    return jsonify({
+    response_payload = {
         "success": updated,
         "status": new_status,
         "message": f"Application status updated to '{new_status}'."
-    }), (200 if updated else 404)
+    }
+    if updated and previous_status and previous_status != new_status:
+        undo_info = create_stage_undo_token(
+            app_id=app_id,
+            student_id=student_id,
+            previous_status=previous_status,
+            new_status=new_status,
+        )
+        response_payload["undo_token"] = undo_info["undo_token"]
+        response_payload["previous_status"] = undo_info["previous_status"]
+        response_payload["undo_expires_in_seconds"] = undo_info["expires_in_seconds"]
+
+    return jsonify(response_payload), (200 if updated else 404)
+
+
+@tracker_bp.route("/api/applications/<app_id>/status/undo", methods=["POST"])
+def api_undo_application_status(app_id: str):
+    """
+    Restores the previous application stage using a short-lived, one-time undo token
+    without modifying any other application details.
+    """
+    payload = request.get_json(silent=True) or {}
+    undo_token = (payload.get("undo_token") or request.form.get("undo_token") or "").strip()
+    student_id = (
+        request.args.get("student_id")
+        or payload.get("student_id")
+        or request.form.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    entry, err = consume_stage_undo_token(
+        undo_token=undo_token,
+        app_id=app_id,
+        student_id=student_id,
+    )
+    if err or not entry:
+        return jsonify({"success": False, "error": err or "Invalid or expired undo token."}), 400
+
+    restored_status = entry["previous_status"]
+    updated = update_job_application_status(
+        app_id=app_id,
+        student_id=student_id,
+        new_status=restored_status,
+    )
+    if not updated:
+        return jsonify({"success": False, "error": "Application not found."}), 404
+
+    return jsonify({
+        "success": True,
+        "status": restored_status,
+        "restored_from": entry["new_status"],
+        "message": f"Application stage restored to '{restored_status}'."
+    }), 200
 
 
 @tracker_bp.route("/api/shortcuts", methods=["GET"])
