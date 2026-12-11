@@ -4574,6 +4574,70 @@ def api_student_progress(student_id: str):
         return jsonify({"status": "error", "message": str(e)}), 500
 
 
+@analysis_bp.route("/compare-analyses", methods=["GET", "POST"])
+def compare_saved_analyses_view():
+    """
+    Allows students to select any two saved analyses and compare their scores
+    and relevant sections side by side, warning if target roles or companies differ.
+    """
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    saved_analyses = get_analyses_history(student_id=student_id) or []
+    id_a = (request.values.get("analysis_a") or "").strip()
+    id_b = (request.values.get("analysis_b") or "").strip()
+
+    rec_a = None
+    rec_b = None
+    diff = None
+    mismatch_warnings = []
+    error_message = None
+
+    if id_a and id_b:
+        if id_a == id_b:
+            error_message = "Please select two different saved analyses to compare."
+        else:
+            rec_a = get_analysis(id_a)
+            rec_b = get_analysis(id_b)
+            if (
+                not rec_a
+                or not rec_b
+                or not _is_student_authorized(rec_a)
+                or not _is_student_authorized(rec_b)
+            ):
+                error_message = "One or both selected analyses could not be found."
+                rec_a = None
+                rec_b = None
+            else:
+                diff = generate_side_by_side_diff(rec_a, rec_b)
+                role_a = (rec_a.get("target_role") or rec_a.get("role") or "").strip()
+                role_b = (rec_b.get("target_role") or rec_b.get("role") or "").strip()
+                comp_a = (rec_a.get("company_name") or rec_a.get("target_company") or "").strip()
+                comp_b = (rec_b.get("company_name") or rec_b.get("target_company") or "").strip()
+
+                if role_a.lower() != role_b.lower():
+                    mismatch_warnings.append(
+                        f"Different target roles: '{role_a or 'Unspecified'}' vs '{role_b or 'Unspecified'}'."
+                    )
+                if comp_a.lower() != comp_b.lower():
+                    mismatch_warnings.append(
+                        f"Different target companies: '{comp_a or 'Unspecified'}' vs '{comp_b or 'Unspecified'}'."
+                    )
+
+    return render_template(
+        "compare_analyses.html",
+        saved_analyses=saved_analyses,
+        selected_a=id_a,
+        selected_b=id_b,
+        rec_a=rec_a,
+        rec_b=rec_b,
+        diff=diff,
+        mismatch_warnings=mismatch_warnings,
+        error_message=error_message,
+    )
+
+
 @analysis_bp.route("/api/progress/diff/<id_a>/<id_b>", methods=["GET"])
 def api_progress_diff(id_a: str, id_b: str):
     """
