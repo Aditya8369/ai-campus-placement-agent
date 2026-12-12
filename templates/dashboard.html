@@ -344,6 +344,17 @@
       </div>
     </section>
 
+    {% if comparison_state and comparison_state.state != 'matched' %}
+    <div class="alert alert-warning border-warning-subtle shadow-sm mt-3 mb-0 small" id="comparisonDataStatusBanner" role="status">
+      <div class="fw-bold mb-1">
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        Comparison Status: <span class="badge bg-warning text-dark ms-1">{{ comparison_state.label }}</span>
+      </div>
+      <p class="mb-1">{{ comparison_state.explanation }}</p>
+      <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
+    </div>
+    {% endif %}
+
     <section class="dashboard-detail-group mb-4" aria-label="Detailed analysis sections">
       <button class="btn dashboard-detail-toggle collapsed" type="button" data-bs-toggle="collapse"
         data-bs-target="#dashboardSectionDetails" aria-expanded="false" aria-controls="dashboardSectionDetails">
@@ -548,6 +559,17 @@
         </div>
       </div>
     </section>
+
+    {% if comparison_state and comparison_state.state != 'matched' %}
+    <div class="alert alert-warning border-warning-subtle shadow-sm mt-3 mb-0 small" id="comparisonDataStatusBanner" role="status">
+      <div class="fw-bold mb-1">
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        Comparison Status: <span class="badge bg-warning text-dark ms-1">{{ comparison_state.label }}</span>
+      </div>
+      <p class="mb-1">{{ comparison_state.explanation }}</p>
+      <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
+    </div>
+    {% endif %}
     <!-- Cached Analysis Banner (#296) -->
     {% if is_cached %}
     <div
@@ -3019,6 +3041,17 @@
         </div>
       </div>
     </section>
+
+    {% if comparison_state and comparison_state.state != 'matched' %}
+    <div class="alert alert-warning border-warning-subtle shadow-sm mt-3 mb-0 small" id="comparisonDataStatusBanner" role="status">
+      <div class="fw-bold mb-1">
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        Comparison Status: <span class="badge bg-warning text-dark ms-1">{{ comparison_state.label }}</span>
+      </div>
+      <p class="mb-1">{{ comparison_state.explanation }}</p>
+      <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
+    </div>
+    {% endif %}
 
     <!-- Company Hiring Readiness Benchmark Card -->
     {% set benchmark = analysis.results.job_match.get('company_benchmark') if analysis.results.job_match is mapping else

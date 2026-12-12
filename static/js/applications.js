@@ -205,29 +205,68 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    let isFormDirty = false;
+
     if (form) {
+        const markDirty = () => {
+            isFormDirty = true;
+        };
+        form.addEventListener("input", markDirty);
+        form.addEventListener("change", markDirty);
+        form.addEventListener("reset", () => {
+            isFormDirty = false;
+        });
+
+        window.addEventListener("beforeunload", (e) => {
+            if (isFormDirty) {
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!isFormDirty) return;
+            const link = e.target.closest("a[href]");
+            if (!link) return;
+            const href = link.getAttribute("href") || "";
+            if (!href || href.startsWith("#") || link.target === "_blank") return;
+            if (!window.confirm("You have unsaved edits in your application form. Stay on this page or discard changes?")) {
+                e.preventDefault();
+            } else {
+                isFormDirty = false;
+            }
+        });
+
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
             const formData = new FormData(form);
             const payload = Object.fromEntries(formData.entries());
 
-            const resp = await fetch("/api/applications", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
-                },
-                body: JSON.stringify(payload),
-            });
-            const data = await resp.json();
-            if (!resp.ok || !data.success) {
-                showAlert("danger", data.message || "Could not record application.");
-                return;
-            }
+            try {
+                const resp = await fetch("/api/applications", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    // Preserve dirty state and form edits on failed save
+                    showAlert("danger", data.message || "Could not record application.");
+                    return;
+                }
 
-            form.reset();
-            showAlert("success", `Recorded application for ${data.application.company} (${data.application.role}).`);
-            await refreshApplications();
+                // Clear dirty state only after confirmed successful save
+                isFormDirty = false;
+                form.reset();
+                showAlert("success", `Recorded application for ${data.application.company} (${data.application.role}).`);
+                await refreshApplications();
+            } catch (err) {
+                // Preserve dirty state and form edits on network/server failure
+                showAlert("danger", "Network error while saving application. Your edits have been preserved.");
+            }
         });
     }
 

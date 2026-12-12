@@ -197,6 +197,20 @@
           </div>
 
           <!-- Interview Round and Difficulty Selection Pills (#266) -->
+          {% if filters_restored %}
+          <div class="alert alert-info py-2 px-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="status" id="restoredFiltersNotice">
+            <span>
+              <i class="fa-solid fa-filter me-1"></i>
+              Restored your previous session filters: <strong>Round: {{ active_round }}</strong>, <strong>Difficulty: {{ selected_difficulty }}</strong>.
+            </span>
+            <a href="/interview/{{ analysis_id }}?reset_filters=1" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">Reset Filters</a>
+          </div>
+          {% elif filters_reset %}
+          <div class="alert alert-secondary py-2 px-3 small mb-3" role="status" id="resetFiltersNotice">
+            <i class="fa-solid fa-rotate-left me-1"></i>
+            Interview filters were reset to default (<strong>All</strong> rounds, <strong>Intermediate</strong> difficulty).
+          </div>
+          {% endif %}
           <div class="d-flex flex-column gap-2 mb-4">
             <!-- Speech & Delivery Metrics Widget (#609) -->
             <div id="speechDeliveryMetricsCard" class="card shadow-sm border-0 mb-3 bg-light d-none">
@@ -237,6 +251,15 @@
                 <i class="fa-solid fa-people-arrows me-1"></i> Behavioral Round (5 Qs)
               </a>
             </nav>
+            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
+              {% if selected_difficulty == 'Beginner' %}
+                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
+              {% elif selected_difficulty == 'Advanced' %}
+                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
+              {% else %}
+                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+              {% endif %}
+            </div>
 
             <p class="small mb-0">
               <a href="{{ url_for('interview.academic_questions_guide') }}">How to answer questions about a gap year, backlogs, or CGPA</a>
@@ -260,6 +283,24 @@
                 </span>
               </span>
             </nav>
+            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
+              {% if selected_difficulty == 'Beginner' %}
+                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
+              {% elif selected_difficulty == 'Advanced' %}
+                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
+              {% else %}
+                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+              {% endif %}
+            </div>
+            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
+              {% if selected_difficulty == 'Beginner' %}
+                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
+              {% elif selected_difficulty == 'Advanced' %}
+                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
+              {% else %}
+                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+              {% endif %}
+            </div>
 
             <!-- Interviewer Persona / Style Selector (#686) -->
             {% if available_styles %}
@@ -278,6 +319,15 @@
               </span>
               {% endif %}
             </nav>
+            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
+              {% if selected_difficulty == 'Beginner' %}
+                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
+              {% elif selected_difficulty == 'Advanced' %}
+                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
+              {% else %}
+                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+              {% endif %}
+            </div>
             {% endif %}
           </div>
           
@@ -523,12 +573,29 @@
                   </div>
                 {% endif %}
 
+                {% if ans.feedback_explanation %}
+                <div class="card border-primary-subtle bg-light p-3 my-2 small" id="feedbackExplanation-{{ ans.question_index }}">
+                  <div class="fw-semibold text-dark mb-1">
+                    <i class="fa-solid fa-magnifying-glass-chart text-primary me-1" aria-hidden="true"></i>
+                    Why you received this feedback
+                  </div>
+                  <div class="text-muted fst-italic mb-2 border-start border-3 border-primary ps-2">
+                    &ldquo;{{ ans.feedback_explanation.excerpt }}&rdquo;
+                  </div>
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>Clarity:</strong> {{ ans.feedback_explanation.clarity_note }}</li>
+                    <li><strong>Completeness:</strong> {{ ans.feedback_explanation.completeness_note }}</li>
+                    <li><strong>Example Support:</strong> {{ ans.feedback_explanation.example_note }}</li>
+                  </ul>
+                </div>
+                {% endif %}
+
                 {% set retries_used = ans.retry_count|default(0) %}
                 {% set retries_left = 2 - retries_used %}
                 {% if not interview.completed and retries_left > 0 %}
                   <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 retry-action-bar">
                     <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-try-again" data-question-index="{{ ans.question_index }}" data-retries-left="{{ retries_left }}">
-                      <i class="fa-solid fa-rotate-left me-1"></i> Try Again ({{ retries_left }} {{ 'retry' if retries_left == 1 else 'retries' }} left)
+                      <i class="fa-solid fa-rotate-left me-1"></i> Try this question again ({{ retries_left }} {{ 'retry' if retries_left == 1 else 'retries' }} left)
                     </button>
                     <span class="small text-muted">Incorporate the feedback above and refine your response.</span>
                   </div>
@@ -539,6 +606,36 @@
                     </span>
                   </div>
                 {% endif %}
+
+                <!-- Optional Example Answer (only available after student has answered or skipped) -->
+                <div class="mt-3 pt-2 border-top">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary rounded-pill px-3 btn-show-example-answer"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#exampleAnswerCard-{{ ans.question_index }}"
+                    aria-expanded="false"
+                    aria-controls="exampleAnswerCard-{{ ans.question_index }}">
+                    <i class="fa-regular fa-lightbulb me-1"></i> Show example answer
+                  </button>
+                  <div class="collapse mt-2" id="exampleAnswerCard-{{ ans.question_index }}">
+                    <div class="card border-info-subtle bg-light p-3 small">
+                      <div class="fw-semibold text-dark mb-1">
+                        <i class="fa-solid fa-compass text-info me-1" aria-hidden="true"></i>
+                        Example Answer <span class="badge bg-info-subtle text-info-emphasis ms-1">Guidance Only — Not the Only Correct Answer</span>
+                      </div>
+                      <p class="mb-0 text-secondary">
+                        {% if ans.model_answer or ans.sample_answer or ans.ideal_answer %}
+                          {{ ans.model_answer or ans.sample_answer or ans.ideal_answer }}
+                        {% elif (ans.type or '')|lower == 'behavioral' %}
+                          <strong>Guidance (STAR):</strong> Briefly set the <em>Situation</em> and your specific <em>Task</em>, explain the concrete <em>Actions</em> you took, and close with a measurable <em>Result</em>. Multiple valid stories can answer this well.
+                        {% else %}
+                          <strong>Guidance:</strong> Clarify constraints and edge cases first, outline a clear baseline approach, optimize time/space complexity, and walk through a concrete example to verify correctness.
+                        {% endif %}
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
             {% endfor %}
 
@@ -913,8 +1010,41 @@
                 <button class="btn btn-custom-primary px-4 rounded-end-3" type="submit" id="btnSubmitAnswer" aria-label="Submit interview answer">Submit Answer</button>
               </div>
               {% set interview_quota = rate_limit_status('interview_eval') %}
+              <div class="collapse mt-2" id="approachGuidancePanel">
+                <div class="card border-info-subtle bg-light p-3 small">
+                  <div class="fw-semibold text-dark mb-1">
+                    <i class="fa-solid fa-compass text-info me-1" aria-hidden="true"></i>
+                    How to Approach This Question <span class="badge bg-info-subtle text-info-emphasis ms-1">Learning Guidance — Not Graded</span>
+                  </div>
+                  {% if (active_q_type or '')|lower == 'behavioral' %}
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>Situation:</strong> Briefly set the context (project, team, or deadline).</li>
+                    <li><strong>Task:</strong> State your specific responsibility or challenge.</li>
+                    <li><strong>Action:</strong> Explain the concrete steps <em>you</em> took and why.</li>
+                    <li><strong>Result:</strong> Share the outcome or what you learned.</li>
+                  </ul>
+                  {% else %}
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>1. Clarify:</strong> Restate the problem and ask about constraints or edge cases.</li>
+                    <li><strong>2. Baseline:</strong> Outline a simple brute-force or first-principles approach.</li>
+                    <li><strong>3. Optimize:</strong> Identify bottlenecks and improve time/space complexity.</li>
+                    <li><strong>4. Verify:</strong> Trace through a small example and boundary inputs.</li>
+                  </ul>
+                  {% endif %}
+                </div>
+              </div>
               <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                    id="btnDontKnowApproach"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#approachGuidancePanel"
+                    aria-expanded="false"
+                    aria-controls="approachGuidancePanel">
+                    <i class="fa-regular fa-circle-question me-1"></i> I don't know — Show me how to approach this
+                  </button>
                   <small class="text-muted" id="submitShortcutHint">Press <kbd>Ctrl+Enter</kbd> or <kbd>Cmd+Enter</kbd> to submit. Recommended: 30+ words for complete evaluation.</small>
                   <small id="draftStatusBadge" class="badge bg-light text-secondary border small d-none" aria-live="polite"></small>
                 </div>
