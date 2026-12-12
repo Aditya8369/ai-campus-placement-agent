@@ -35,7 +35,7 @@ All AI prompt templates live in `prompts/*.txt`. Before editing an existing prom
 
 ### Prerequisites
 
-- Python 3.9 or higher
+- Python 3.11 or higher
 - pip (Python package manager)
 - Git
 
