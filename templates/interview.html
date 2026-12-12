@@ -197,6 +197,20 @@
           </div>
 
           <!-- Interview Round and Difficulty Selection Pills (#266) -->
+          {% if filters_restored %}
+          <div class="alert alert-info py-2 px-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="status" id="restoredFiltersNotice">
+            <span>
+              <i class="fa-solid fa-filter me-1"></i>
+              Restored your previous session filters: <strong>Round: {{ active_round }}</strong>, <strong>Difficulty: {{ selected_difficulty }}</strong>.
+            </span>
+            <a href="/interview/{{ analysis_id }}?reset_filters=1" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">Reset Filters</a>
+          </div>
+          {% elif filters_reset %}
+          <div class="alert alert-secondary py-2 px-3 small mb-3" role="status" id="resetFiltersNotice">
+            <i class="fa-solid fa-rotate-left me-1"></i>
+            Interview filters were reset to default (<strong>All</strong> rounds, <strong>Intermediate</strong> difficulty).
+          </div>
+          {% endif %}
           <div class="d-flex flex-column gap-2 mb-4">
             <!-- Speech & Delivery Metrics Widget (#609) -->
             <div id="speechDeliveryMetricsCard" class="card shadow-sm border-0 mb-3 bg-light d-none">

@@ -238,7 +238,21 @@ def interview(analysis_id: str) -> str:
         flash("Cannot initialize mock interview. Parent analysis not found.", "error")
         return redirect(url_for("index"))
 
-    raw_round = request.args.get("round", "").strip().lower()
+    saved_filters_map = flask_session.get("interview_filters") or {}
+    saved_filters = saved_filters_map.get(analysis_id, {}) if isinstance(saved_filters_map, dict) else {}
+    reset_requested = request.args.get("reset_filters", "").strip().lower() in ("1", "true", "yes")
+    if reset_requested:
+        saved_filters = {}
+        if isinstance(saved_filters_map, dict) and analysis_id in saved_filters_map:
+            saved_filters_map.pop(analysis_id, None)
+            flask_session["interview_filters"] = saved_filters_map
+
+    has_explicit_round = "round" in request.args
+    raw_round = (
+        request.args.get("round", "")
+        if has_explicit_round
+        else ("" if reset_requested else saved_filters.get("round", ""))
+    ).strip().lower()
     round_map = {"hr": "HR", "technical": "Technical", "behavioral": "Behavioral"}
     active_round = round_map.get(raw_round, "All")
 
@@ -248,8 +262,31 @@ def interview(analysis_id: str) -> str:
         get_difficulty_metadata,
         generate_difficulty_interview_questions,
     )
-    selected_difficulty = normalize_difficulty(request.args.get("difficulty"))
+    has_explicit_difficulty = "difficulty" in request.args
+    raw_difficulty = (
+        request.args.get("difficulty")
+        if has_explicit_difficulty
+        else (None if reset_requested else saved_filters.get("difficulty"))
+    )
+    selected_difficulty = normalize_difficulty(raw_difficulty)
     difficulty_meta = get_difficulty_metadata(selected_difficulty)
+
+    filters_restored = (
+        not reset_requested
+        and not has_explicit_round
+        and not has_explicit_difficulty
+        and bool(saved_filters)
+        and (active_round != "All" or selected_difficulty != "Intermediate")
+    )
+
+    if not reset_requested:
+        if not isinstance(saved_filters_map, dict):
+            saved_filters_map = {}
+        saved_filters_map[analysis_id] = {
+            "round": active_round,
+            "difficulty": selected_difficulty,
+        }
+        flask_session["interview_filters"] = saved_filters_map
 
     # Interviewer style / persona selection (#686)
     from utils.interviewer_style_service import (
@@ -381,6 +418,8 @@ def interview(analysis_id: str) -> str:
         current_style=selected_style,
         style_meta=style_meta,
         company_name=analysis_record.get("company_name", "General"),
+        filters_restored=filters_restored,
+        filters_reset=reset_requested,
     )
 
 
