@@ -257,7 +257,7 @@ Ensure the following tools and accounts are set up before beginning:
 
 | Prerequisite | Minimum Version | Verification Command | Purpose |
 |--------------|:---------------:|:--------------------:|---------|
-| **Python** | `3.9+` (`3.9`–`3.12` recommended) | `python --version` or `python3 --version` | Core application runtime |
+| **Python** | `3.11+` (`3.11`–`3.12` recommended) | `python --version` or `python3 --version` | Core application runtime |
 | **pip** | `21.0+` | `pip --version` or `python -m pip --version` | Python package installer |
 | **Git** | `2.20+` | `git --version` | Source code version control |
 | **Google Gemini API Key** | Free or Paid Tier | *N/A* | Powers LLM agents ([Get a free key from Google AI Studio](https://aistudio.google.com/)) *(Optional for Demo mode)* |
