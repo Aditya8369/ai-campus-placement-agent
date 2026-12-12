@@ -447,6 +447,14 @@ def submit_interview_answer(analysis_id: str):
             interviewer_style=target_style,
         )
 
+        # Attach response-grounded feedback explanation
+        from utils.answer_feedback_explainer import build_feedback_explanation
+        evaluation_results["feedback_explanation"] = build_feedback_explanation(
+            answer=candidate_response,
+            question_type=q_type,
+            evaluation_results=evaluation_results,
+        )
+
         # Enhance behavioral answers with deep STAR evaluation and speech telemetry;
         # technical/coding questions are not penalized for missing STAR elements (#1508).
         speech_telemetry = post_data.get("speech_metrics") or {}

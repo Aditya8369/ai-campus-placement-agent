@@ -523,6 +523,23 @@
                   </div>
                 {% endif %}
 
+                {% if ans.feedback_explanation %}
+                <div class="card border-primary-subtle bg-light p-3 my-2 small" id="feedbackExplanation-{{ ans.question_index }}">
+                  <div class="fw-semibold text-dark mb-1">
+                    <i class="fa-solid fa-magnifying-glass-chart text-primary me-1" aria-hidden="true"></i>
+                    Why you received this feedback
+                  </div>
+                  <div class="text-muted fst-italic mb-2 border-start border-3 border-primary ps-2">
+                    &ldquo;{{ ans.feedback_explanation.excerpt }}&rdquo;
+                  </div>
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>Clarity:</strong> {{ ans.feedback_explanation.clarity_note }}</li>
+                    <li><strong>Completeness:</strong> {{ ans.feedback_explanation.completeness_note }}</li>
+                    <li><strong>Example Support:</strong> {{ ans.feedback_explanation.example_note }}</li>
+                  </ul>
+                </div>
+                {% endif %}
+
                 {% set retries_used = ans.retry_count|default(0) %}
                 {% set retries_left = 2 - retries_used %}
                 {% if not interview.completed and retries_left > 0 %}
