@@ -587,17 +587,18 @@ def create_app(config_override=None) -> Flask:
         """
         Injects session expiration and timeout settings into all Jinja templates.
         """
-        from utils.session_timeout_service import get_session_timing_config
-
-        timing = get_session_timing_config(current_app.config)
+        try:
+            from utils.glossary_quiz_engine import get_glossary_tooltip_entries
+            glossary_tooltip_terms = get_glossary_tooltip_entries()
+        except Exception:
+            glossary_tooltip_terms = []
         return {
             "session_timeout_seconds": timing["timeout_seconds"],
             "session_warning_seconds": timing["warning_seconds"],
             "session_keepalive_interval_seconds": timing["keepalive_interval_seconds"],
             "session_draft_autosave_ms": timing["draft_autosave_ms"],
             "is_authenticated": bool(flask_session.get("user_id")),
-            "ai_features_enabled": current_app.config.get("AI_FEATURES_ENABLED", True),
-            "ai_disabled_banner": current_app.config.get("AI_DISABLED_BANNER"),
+            "glossary_tooltip_terms": glossary_tooltip_terms,
         }
 
 

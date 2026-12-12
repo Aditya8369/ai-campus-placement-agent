@@ -5828,3 +5828,36 @@ html.reduced-motion .progress-bar-animated {
   animation: none !important;
   opacity: 1 !important;
 }
+
+
+/* Accessible Glossary Term Tooltips */
+.glossary-term-tip {
+  text-decoration: underline dotted currentColor 1.5px;
+  text-underline-offset: 3px;
+  cursor: help;
+  border-radius: 3px;
+}
+
+.glossary-term-tip:focus-visible {
+  outline: 2px solid var(--bs-primary, #0d6efd);
+  outline-offset: 2px;
+}
+
+.glossary-tooltip-popup {
+  position: absolute;
+  z-index: 1080;
+  max-width: 320px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.65rem;
+  background-color: #1f2937;
+  color: #f9fafb;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+[data-bs-theme="dark"] .glossary-tooltip-popup {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
