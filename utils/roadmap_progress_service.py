@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional
 from utils.database import get_db_connection
 
 VALID_SCOPES = ("role", "company")
-VALID_STATUSES = ("not_started", "in_progress", "completed")
+VALID_STATUSES = ("not_started", "in_progress", "completed", "skipped")
 
 
 def _ensure_roadmap_progress_table(conn) -> None:
@@ -25,11 +25,16 @@ def _ensure_roadmap_progress_table(conn) -> None:
             target_role TEXT NOT NULL DEFAULT '',
             company_name TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL DEFAULT 'not_started',
+            skip_reason TEXT NOT NULL DEFAULT '',
             updated_at TEXT NOT NULL,
             UNIQUE(student_id, task_key, scope, target_role, company_name)
         )
         """
     )
+    try:
+        conn.execute("ALTER TABLE roadmap_task_progress ADD COLUMN skip_reason TEXT NOT NULL DEFAULT ''")
+    except Exception:
+        pass
     conn.commit()
 
 
@@ -40,6 +45,7 @@ def save_roadmap_task_progress(
     scope: str = "role",
     target_role: str = "",
     company_name: str = "",
+    skip_reason: str = "",
     db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Persists roadmap task progress with role-level or company-specific context."""
@@ -53,6 +59,7 @@ def save_roadmap_task_progress(
 
     clean_role = (target_role or "").strip().lower()
     clean_company = "" if clean_scope == "role" else (company_name or "").strip().lower()
+    clean_reason = (skip_reason or "").strip() if clean_status == "skipped" else ""
     now_iso = datetime.now(timezone.utc).isoformat()
 
     with get_db_connection(db_path) as conn:
@@ -60,12 +67,12 @@ def save_roadmap_task_progress(
         conn.execute(
             """
             INSERT INTO roadmap_task_progress (
-                student_id, task_key, scope, target_role, company_name, status, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                student_id, task_key, scope, target_role, company_name, status, skip_reason, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(student_id, task_key, scope, target_role, company_name)
-            DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at
+            DO UPDATE SET status = excluded.status, skip_reason = excluded.skip_reason, updated_at = excluded.updated_at
             """,
-            (student_id.strip(), task_key.strip(), clean_scope, clean_role, clean_company, clean_status, now_iso),
+            (student_id.strip(), task_key.strip(), clean_scope, clean_role, clean_company, clean_status, clean_reason, now_iso),
         )
         conn.commit()
 
@@ -76,6 +83,7 @@ def save_roadmap_task_progress(
         "target_role": clean_role,
         "company_name": clean_company,
         "status": clean_status,
+        "skip_reason": clean_reason,
         "updated_at": now_iso,
     }
 
@@ -100,25 +108,30 @@ def resolve_roadmap_progress_for_company(
         _ensure_roadmap_progress_table(conn)
         rows = conn.execute(
             """
-            SELECT task_key, scope, target_role, company_name, status
+            SELECT task_key, scope, target_role, company_name, status, skip_reason
             FROM roadmap_task_progress
             WHERE student_id = ? AND target_role = ?
             """,
             (student_id.strip(), clean_role),
         ).fetchall()
 
-    role_progress: Dict[str, str] = {}
-    company_progress: Dict[str, str] = {}
+    role_progress: Dict[str, Dict[str, str]] = {}
+    company_progress: Dict[str, Dict[str, str]] = {}
     for row in rows:
         r = dict(row)
+        entry = {"status": r["status"], "skip_reason": r.get("skip_reason") or ""}
         if r["scope"] == "role":
-            role_progress[r["task_key"]] = r["status"]
+            role_progress[r["task_key"]] = entry
         elif r["scope"] == "company" and r["company_name"] == clean_company:
-            company_progress[r["task_key"]] = r["status"]
+            company_progress[r["task_key"]] = entry
 
     resolved_tasks: List[Dict[str, Any]] = []
     preserved_shared_count = 0
     company_specific_pending_count = 0
+    completed_count = 0
+    skipped_count = 0
+    in_progress_count = 0
+    not_started_count = 0
 
     for task in tasks:
         t = dict(task)
@@ -128,22 +141,35 @@ def resolve_roadmap_progress_for_company(
             scope = "role"
 
         if scope == "role":
-            status = role_progress.get(key, "not_started")
-            preserved = status in ("in_progress", "completed")
+            entry = role_progress.get(key, {"status": "not_started", "skip_reason": ""})
+            status = entry["status"]
+            preserved = status in ("in_progress", "completed", "skipped")
             if preserved:
                 preserved_shared_count += 1
             t["scope"] = "role"
             t["status"] = status
+            t["skip_reason"] = entry["skip_reason"]
             t["preserved_from_role"] = preserved
             t["requires_company_attention"] = False
         else:
-            status = company_progress.get(key, "not_started")
-            if status != "completed":
+            entry = company_progress.get(key, {"status": "not_started", "skip_reason": ""})
+            status = entry["status"]
+            if status not in ("completed", "skipped"):
                 company_specific_pending_count += 1
             t["scope"] = "company"
             t["status"] = status
+            t["skip_reason"] = entry["skip_reason"]
             t["preserved_from_role"] = False
-            t["requires_company_attention"] = status != "completed"
+            t["requires_company_attention"] = status not in ("completed", "skipped")
+
+        if status == "completed":
+            completed_count += 1
+        elif status == "skipped":
+            skipped_count += 1
+        elif status == "in_progress":
+            in_progress_count += 1
+        else:
+            not_started_count += 1
 
         resolved_tasks.append(t)
 
@@ -152,6 +178,11 @@ def resolve_roadmap_progress_for_company(
         "summary": {
             "target_role": target_role,
             "company_name": new_company,
+            "total_count": len(resolved_tasks),
+            "completed_count": completed_count,
+            "skipped_count": skipped_count,
+            "in_progress_count": in_progress_count,
+            "not_started_count": not_started_count,
             "preserved_shared_count": preserved_shared_count,
             "company_specific_pending_count": company_specific_pending_count,
         },

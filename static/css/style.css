@@ -5713,3 +5713,22 @@ samp {
     content: none;
   }
 }
+
+/* Visually distinct Skipped state for roadmap tasks */
+.roadmap-task-skipped {
+  opacity: 0.78;
+  border-style: dashed !important;
+  border-color: #94a3b8 !important;
+  background-color: #f8fafc !important;
+}
+
+.roadmap-task-skipped .roadmap-task-title {
+  text-decoration: line-through;
+  color: #64748b;
+}
+
+.badge-roadmap-skipped {
+  background-color: #e2e8f0;
+  color: #475569;
+  border: 1px dashed #94a3b8;
+}

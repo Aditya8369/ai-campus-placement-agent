@@ -2743,6 +2743,7 @@ def api_save_roadmap_task_progress():
     scope = (payload.get("scope") or "role").strip()
     target_role = (payload.get("target_role") or "").strip()
     company_name = (payload.get("company_name") or "").strip()
+    skip_reason = (payload.get("skip_reason") or "").strip()
 
     if not task_key:
         return jsonify({"success": False, "error": "task_key is required."}), 400
@@ -2755,6 +2756,7 @@ def api_save_roadmap_task_progress():
             scope=scope,
             target_role=target_role,
             company_name=company_name,
+            skip_reason=skip_reason,
         )
         return jsonify({"success": True, "progress": record}), 200
     except ValueError as ve:
