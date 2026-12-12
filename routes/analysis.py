@@ -2194,8 +2194,18 @@ def dashboard(analysis_id: str) -> str:
     if isinstance(analysis_record.get("results"), dict):
         roadmap_reschedule = analysis_record["results"].get("roadmap_reschedule")
 
+    from utils.comparison_state_helper import classify_comparison_state
+    _jm = (analysis_record.get("results") or {}).get("job_match") or {}
+    _matched_skills = _jm.get("matching_skills") or _jm.get("matched_skills") or []
+    comparison_state = classify_comparison_state(
+        resume_text=analysis_record.get("resume_text"),
+        job_description=analysis_record.get("job_description"),
+        matched_count=len(_matched_skills) if isinstance(_matched_skills, list) else None,
+    )
+
     return render_template(
         "dashboard.html",
+        comparison_state=comparison_state,
         verified_skill_lookup=verified_skill_lookup,
         get_verified_badge=get_verified_badge,
         portfolio_recommendations=portfolio_recommendations,
