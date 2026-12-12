@@ -402,6 +402,8 @@ def build_analysis_export_payload(
 
     # Construct the final schema
     payload = {
+        "schema_version": CURRENT_EXPORT_VERSION,
+        "schema_id": "ai-campus-placement-agent/analysis-report/v1",
         "version": CURRENT_EXPORT_VERSION,
         "metadata": {
             "analysis_id": analysis_id,
