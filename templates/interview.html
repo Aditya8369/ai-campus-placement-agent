@@ -913,8 +913,41 @@
                 <button class="btn btn-custom-primary px-4 rounded-end-3" type="submit" id="btnSubmitAnswer" aria-label="Submit interview answer">Submit Answer</button>
               </div>
               {% set interview_quota = rate_limit_status('interview_eval') %}
+              <div class="collapse mt-2" id="approachGuidancePanel">
+                <div class="card border-info-subtle bg-light p-3 small">
+                  <div class="fw-semibold text-dark mb-1">
+                    <i class="fa-solid fa-compass text-info me-1" aria-hidden="true"></i>
+                    How to Approach This Question <span class="badge bg-info-subtle text-info-emphasis ms-1">Learning Guidance — Not Graded</span>
+                  </div>
+                  {% if (active_q_type or '')|lower == 'behavioral' %}
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>Situation:</strong> Briefly set the context (project, team, or deadline).</li>
+                    <li><strong>Task:</strong> State your specific responsibility or challenge.</li>
+                    <li><strong>Action:</strong> Explain the concrete steps <em>you</em> took and why.</li>
+                    <li><strong>Result:</strong> Share the outcome or what you learned.</li>
+                  </ul>
+                  {% else %}
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>1. Clarify:</strong> Restate the problem and ask about constraints or edge cases.</li>
+                    <li><strong>2. Baseline:</strong> Outline a simple brute-force or first-principles approach.</li>
+                    <li><strong>3. Optimize:</strong> Identify bottlenecks and improve time/space complexity.</li>
+                    <li><strong>4. Verify:</strong> Trace through a small example and boundary inputs.</li>
+                  </ul>
+                  {% endif %}
+                </div>
+              </div>
               <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                    id="btnDontKnowApproach"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#approachGuidancePanel"
+                    aria-expanded="false"
+                    aria-controls="approachGuidancePanel">
+                    <i class="fa-regular fa-circle-question me-1"></i> I don't know — Show me how to approach this
+                  </button>
                   <small class="text-muted" id="submitShortcutHint">Press <kbd>Ctrl+Enter</kbd> or <kbd>Cmd+Enter</kbd> to submit. Recommended: 30+ words for complete evaluation.</small>
                   <small id="draftStatusBadge" class="badge bg-light text-secondary border small d-none" aria-live="polite"></small>
                 </div>
