@@ -130,6 +130,7 @@ Before submitting code changes or exploring new features, contributors are stron
    # Run pre-flight diagnostic validators
    python utils/ci_pipeline_validator.py
    python utils/deployment_check.py
+   python scripts/validate_api_doc_examples.py
 
    # Optimize newly added static images (WebP + responsive srcset) and check 100 KB budget
    python scripts/optimize_images.py
