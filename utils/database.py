@@ -2067,11 +2067,12 @@ def get_job_applications(
         where_clause = f"WHERE {' AND '.join(conditions)}"
 
         if sort_by == "oldest":
-            order_clause = "ORDER BY application_date ASC, created_at ASC"
-        elif sort_by == "company":
-            order_clause = "ORDER BY company_name ASC"
+            order_clause = "ORDER BY application_date ASC, created_at ASC, id ASC"
+        elif sort_by in ("company", "company_asc", "company_desc"):
+            comp_dir = "DESC" if sort_by == "company_desc" else "ASC"
+            order_clause = f"ORDER BY LOWER(company_name) {comp_dir}, created_at DESC, id ASC"
         else:
-            order_clause = "ORDER BY application_date DESC, created_at DESC"
+            order_clause = "ORDER BY application_date DESC, created_at DESC, id ASC"
 
         query = f"SELECT * FROM job_applications {where_clause} {order_clause}"
         cursor.execute(query, params)
