@@ -46,6 +46,12 @@
             aria-live="polite">
             02:00
           </span>
+          <button type="button" id="btnPauseGdTimer" class="btn btn-outline-warning btn-sm d-none">
+            Pause
+          </button>
+          <button type="button" id="btnStopGdTimer" class="btn btn-outline-danger btn-sm d-none">
+            Stop
+          </button>
           <button type="button" id="btnResetGdTimer" class="btn btn-outline-secondary btn-sm d-none">
             Reset
           </button>
@@ -206,5 +212,103 @@
   </main>
 
   <script src="{{ url_for('static', filename='js/group_discussion.js') }}"></script>
+  <script>
+    (function () {
+      const toggle = document.getElementById("toggleTwoMinuteTimer");
+      const display = document.getElementById("gdTimerDisplay");
+      const pauseBtn = document.getElementById("btnPauseGdTimer");
+      const stopBtn = document.getElementById("btnStopGdTimer");
+      const resetBtn = document.getElementById("btnResetGdTimer");
+      if (!toggle || !display) return;
+
+      const TOTAL_SECONDS = 120;
+      let remaining = TOTAL_SECONDS;
+      let intervalId = null;
+      let isPaused = false;
+
+      function renderTime() {
+        const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const secs = String(remaining % 60).padStart(2, "0");
+        display.textContent = `${mins}:${secs}`;
+        if (remaining <= 0) {
+          display.className = "badge bg-warning text-dark fs-6 font-monospace";
+          display.textContent = "00:00 (Time's up — finish when ready)";
+        } else if (remaining <= 30) {
+          display.className = "badge bg-danger fs-6 font-monospace";
+        } else {
+          display.className = "badge bg-primary fs-6 font-monospace";
+        }
+      }
+
+      function stopInterval() {
+        if (intervalId) {
+          clearInterval(intervalId);
+          intervalId = null;
+        }
+      }
+
+      function startInterval() {
+        stopInterval();
+        isPaused = false;
+        if (pauseBtn) pauseBtn.textContent = "Pause";
+        intervalId = setInterval(() => {
+          if (isPaused) return;
+          if (remaining > 0) {
+            remaining -= 1;
+            renderTime();
+          } else {
+            // Never auto-submit or delete student's text
+            stopInterval();
+          }
+        }, 1000);
+      }
+
+      toggle.addEventListener("change", () => {
+        const active = toggle.checked;
+        [pauseBtn, stopBtn, resetBtn].forEach((btn) => {
+          if (btn) btn.classList.toggle("d-none", !active);
+        });
+        if (active) {
+          remaining = TOTAL_SECONDS;
+          renderTime();
+          startInterval();
+        } else {
+          stopInterval();
+          remaining = TOTAL_SECONDS;
+          display.className = "badge bg-secondary fs-6 font-monospace";
+          display.textContent = "02:00";
+        }
+      });
+
+      if (pauseBtn) {
+        pauseBtn.addEventListener("click", () => {
+          isPaused = !isPaused;
+          pauseBtn.textContent = isPaused ? "Resume" : "Pause";
+        });
+      }
+
+      if (stopBtn) {
+        stopBtn.addEventListener("click", () => {
+          stopInterval();
+          isPaused = false;
+          toggle.checked = false;
+          remaining = TOTAL_SECONDS;
+          display.className = "badge bg-secondary fs-6 font-monospace";
+          display.textContent = "02:00";
+          [pauseBtn, stopBtn, resetBtn].forEach((btn) => {
+            if (btn) btn.classList.add("d-none");
+          });
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          remaining = TOTAL_SECONDS;
+          renderTime();
+          if (toggle.checked) startInterval();
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
