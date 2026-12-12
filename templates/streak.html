@@ -100,6 +100,60 @@
     </div>
     {% endif %}
 
+    <!-- Accessible Streak Qualification & Reset Timing Guide -->
+    <section class="card border-0 shadow-sm rounded-4 mb-4" aria-labelledby="streakRulesHeading" id="streakRulesPanel">
+      <div class="card-body p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h2 class="h6 fw-bold mb-0 text-dark" id="streakRulesHeading">
+            <i class="fa-solid fa-circle-info text-primary me-2" aria-hidden="true"></i>How Your Preparation Streak Works
+          </h2>
+          <button
+            class="btn btn-sm btn-outline-secondary rounded-pill"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#streakRulesDetails"
+            aria-expanded="true"
+            aria-controls="streakRulesDetails">
+            Toggle Details
+          </button>
+        </div>
+        <div class="collapse show" id="streakRulesDetails">
+          <div class="row g-3 mt-1 small text-secondary">
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light h-100 border">
+                <div class="fw-semibold text-dark mb-1">
+                  <i class="fa-solid fa-check-circle text-success me-1" aria-hidden="true"></i>Qualifying Actions
+                </div>
+                <p class="mb-0">
+                  Complete at least one activity per day: analyze a resume, solve a DSA/coding problem, finish a mock interview or aptitude session, update a checklist task, or save a study note. Multiple activities on the same day count as 1 streak day.
+                </p>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light h-100 border">
+                <div class="fw-semibold text-dark mb-1">
+                  <i class="fa-regular fa-clock text-primary me-1" aria-hidden="true"></i>Reset Time &amp; Timezone Basis
+                </div>
+                <p class="mb-0">
+                  Streak days are measured by calendar day (<strong>00:00–23:59</strong>) in <strong>{{ streak.timezone|default('Asia/Kolkata') }}</strong>. The daily window resets at midnight in that timezone.
+                </p>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light h-100 border">
+                <div class="fw-semibold text-dark mb-1">
+                  <i class="fa-solid fa-rotate-left text-warning me-1" aria-hidden="true"></i>After a Missed Day
+                </div>
+                <p class="mb-0">
+                  If a full calendar day passes with no qualifying activity, your <strong>Current Streak</strong> resets to <strong>0</strong> (unless a streak grace/freeze applies). Your <strong>Longest Streak</strong> and <strong>Total Active Days</strong> are never lost.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Top KPI Stat Cards -->
     <div class="row g-3 mb-4">
       <!-- Current Streak Card -->
