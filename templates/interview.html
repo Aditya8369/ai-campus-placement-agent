@@ -697,9 +697,29 @@
                     <button type="button" class="btn btn-sm btn-outline-primary btn-tts py-0 px-2 rounded-pill" title="Read question aloud" data-tts="{{ current_q.question|escape }}" aria-label="Read question aloud">
                       <i class="fa-solid fa-volume-high me-1"></i> Listen
                     </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" id="btnReportActiveQuestion" data-bs-toggle="collapse" data-bs-target="#reportQuestionPanel" aria-expanded="false" aria-controls="reportQuestionPanel" title="Report confusing or unsuitable question">
+                      <i class="fa-regular fa-flag me-1"></i><span class="d-none d-sm-inline">Report</span>
+                    </button>
                   </div>
                 </div>
                 <div id="currentQuestionText" class="fw-semibold text-dark fs-6 lh-base">{{ current_q.question }}</div>
+                <div class="collapse mt-2" id="reportQuestionPanel">
+                  <div class="card border-secondary-subtle bg-light p-2 small">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <label for="reportQuestionReason" class="fw-semibold text-dark mb-0">Reason:</label>
+                      <select id="reportQuestionReason" class="form-select form-select-sm" style="max-width: 260px;">
+                        <option value="confusing">Confusing or ambiguous wording</option>
+                        <option value="unsuitable">Unsuitable or inappropriate</option>
+                        <option value="off_level">Too difficult / off-level</option>
+                        <option value="irrelevant">Irrelevant to target role</option>
+                      </select>
+                      <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" id="btnSubmitQuestionReport">
+                        Submit Report
+                      </button>
+                      <span id="reportQuestionFeedback" class="small text-success d-none" role="status"></span>
+                    </div>
+                  </div>
+                </div>
               </div>
             {% else %}
               <div class="alert alert-secondary border rounded-3 mb-3 small" id="completedSessionBanner" role="status">
@@ -1965,6 +1985,44 @@
     });
   </script>
   <!-- Vercel Web Analytics -->
+  <script>
+    (function () {
+      const submitBtn = document.getElementById("btnSubmitQuestionReport");
+      const reasonEl = document.getElementById("reportQuestionReason");
+      const questionEl = document.getElementById("currentQuestionText");
+      const feedbackEl = document.getElementById("reportQuestionFeedback");
+      if (!submitBtn || !reasonEl || !questionEl) return;
+
+      submitBtn.addEventListener("click", async () => {
+        submitBtn.disabled = true;
+        try {
+          const resp = await fetch("/api/interview/question/flag", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              question_text: questionEl.textContent.trim(),
+              reason: reasonEl.value,
+            }),
+          });
+          if (feedbackEl) {
+            feedbackEl.classList.remove("d-none", "text-danger");
+            feedbackEl.classList.add(resp.ok ? "text-success" : "text-danger");
+            feedbackEl.textContent = resp.ok
+              ? "Thank you — this question has been flagged for review."
+              : "Could not submit report right now.";
+          }
+        } catch (err) {
+          if (feedbackEl) {
+            feedbackEl.classList.remove("d-none", "text-success");
+            feedbackEl.classList.add("text-danger");
+            feedbackEl.textContent = "Network error while reporting question.";
+          }
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
 </body>
 </html>
