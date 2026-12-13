@@ -178,6 +178,8 @@ def grade_aptitude_quiz(
             else "Unanswered"
         )
         correct_text = options[correct_idx] if 0 <= correct_idx < len(options) else ""
+        from utils.question_timing_service import coerce_question_seconds
+        q_time_spent = coerce_question_seconds(item.get("time_spent_seconds"))
 
         graded_questions.append(
             {
@@ -193,6 +195,7 @@ def grade_aptitude_quiz(
                 "correct_index": correct_idx,
                 "correct_text": correct_text,
                 "is_correct": is_correct,
+                "time_spent_seconds": q_time_spent,
                 "explanation": q_obj.get("explanation", ""),
             }
         )
@@ -214,6 +217,25 @@ def grade_aptitude_quiz(
     else:
         pacing_verdict = f"Slow Pace — Risk of Timeout ({avg_seconds_per_q}s/q vs. {budget_per_q}s budget)"
 
+    from utils.question_timing_service import analyze_question_timing
+    timing_analysis = analyze_question_timing(
+        [
+            {
+                "question_number": gq["question_number"],
+                "question_id": gq["id"],
+                "section": gq["section"],
+                "section_label": gq["section_label"],
+                "topic": gq["topic"],
+                "prompt": gq["prompt"],
+                "is_correct": gq["is_correct"],
+                "attempted": gq["selected_index"] is not None,
+                "time_spent_seconds": gq["time_spent_seconds"],
+            }
+            for gq in graded_questions
+        ],
+        target_seconds_per_question=float(budget_per_q),
+    )
+
     return {
         "score": total_correct,
         "total_questions": total_questions,
@@ -225,5 +247,6 @@ def grade_aptitude_quiz(
             "pacing_verdict": pacing_verdict,
         },
         "section_breakdown": list(section_stats.values()),
+        "timing_analysis": timing_analysis,
         "results": graded_questions,
     }

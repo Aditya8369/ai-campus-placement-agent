@@ -1,0 +1,38 @@
+{# Shared SEO, canonical, Open Graph, and Twitter Card metadata partial (#1240). #}
+{%- set _site_name = (branding.product_name if branding is defined and branding and branding.product_name else (seo.site_name if seo is defined and seo.site_name else 'AI Campus Placement Agent')) -%}
+{%- set _base_url = (seo_base_url if seo_base_url is defined and seo_base_url else 'http://localhost:5000').rstrip('/') -%}
+{%- set _seo_path = seo_path if seo_path is defined and seo_path else '/' -%}
+{%- set _seo_noindex = seo_noindex if seo_noindex is defined else (seo.noindex if seo is defined and seo.noindex is defined else false) -%}
+{%- set _seo_title = seo_title if seo_title is defined and seo_title else (seo.title if seo is defined and seo.title else (_site_name ~ ' — Virtual Placement Mentor')) -%}
+{%- set _seo_description = seo_description if seo_description is defined and seo_description else (seo.description if seo is defined and seo.description else 'AI-powered resume analysis, ATS keyword matching, mock interviews, aptitude practice, and campus placement readiness preparation.') -%}
+{%- if seo_canonical_url is defined and seo_canonical_url -%}
+  {%- set _canonical_url = seo_canonical_url -%}
+{%- elif seo is defined and seo.canonical_url and not (seo_path is defined and seo_path) -%}
+  {%- set _canonical_url = seo.canonical_url -%}
+{%- else -%}
+  {%- set _canonical_url = _base_url ~ ('/' if _seo_path == '/' else _seo_path) -%}
+{%- endif -%}
+{%- set _og_type = seo_og_type if seo_og_type is defined and seo_og_type else (seo.og_type if seo is defined and seo.og_type else 'website') -%}
+{%- if seo_og_image is defined and seo_og_image -%}
+  {%- set _og_image = seo_og_image -%}
+{%- elif seo is defined and seo.og_image -%}
+  {%- set _og_image = seo.og_image -%}
+{%- else -%}
+  {%- set _og_image = _base_url ~ '/static/images/og-preview.png' -%}
+{%- endif -%}
+  <meta name="robots" content="{{ 'noindex, nofollow, noarchive' if _seo_noindex else 'index, follow' }}">
+  <meta name="description" content="{{ _seo_description }}">
+{% if not _seo_noindex %}
+  <link rel="canonical" href="{{ _canonical_url }}">
+  <meta property="og:type" content="{{ _og_type }}">
+  <meta property="og:site_name" content="{{ _site_name }}">
+  <meta property="og:title" content="{{ _seo_title }}">
+  <meta property="og:description" content="{{ _seo_description }}">
+  <meta property="og:url" content="{{ _canonical_url }}">
+  <meta property="og:image" content="{{ _og_image }}">
+  <meta property="og:image:alt" content="{{ _site_name }} — Virtual Placement Mentor">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ _seo_title }}">
+  <meta name="twitter:description" content="{{ _seo_description }}">
+  <meta name="twitter:image" content="{{ _og_image }}">
+{% endif %}

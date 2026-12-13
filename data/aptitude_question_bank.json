@@ -1,0 +1,155 @@
+{
+    "schema_version": "1.0",
+    "categories": {
+        "percentages_profit_loss": "Percentages & Profit/Loss",
+        "probability_pnc": "Probability & PnC",
+        "time_speed_distance": "Time-Speed-Distance",
+        "data_interpretation": "Data Interpretation"
+    },
+    "questions": [
+        {
+            "id": "apt-01",
+            "category": "percentages_profit_loss",
+            "difficulty": "Easy",
+            "prompt": "A laptop is marked 40% above its cost price and sold after two successive discounts of 20% and 10%. What is the overall net profit or loss percentage?",
+            "options": [
+                "0.8% Profit",
+                "10.0% Profit",
+                "0.8% Loss",
+                "4.0% Profit"
+            ],
+            "correct_index": 0,
+            "shortcut_steps": [
+                "1. Let Cost Price (CP) = 100. Marked Price (MP) = 100 × 1.40 = 140.",
+                "2. Apply successive multipliers directly: SP = 140 × 0.80 × 0.90 = 140 × 0.72 = 100.8.",
+                "3. Since SP (100.8) > CP (100), Net Profit % = (100.8 - 100) / 100 × 100 = 0.8% Profit."
+            ]
+        },
+        {
+            "id": "apt-02",
+            "category": "percentages_profit_loss",
+            "difficulty": "Medium",
+            "prompt": "A dishonest vendor claims to sell pulses at cost price but uses a false weight of 850 grams instead of 1,000 grams. What is the vendor's actual profit percentage?",
+            "options": [
+                "15.00%",
+                "17.65%",
+                "18.50%",
+                "12.50%"
+            ],
+            "correct_index": 1,
+            "shortcut_steps": [
+                "1. False-weight shortcut: Profit % = [(True Weight - False Weight) / False Weight] × 100.",
+                "2. Substitute values: [(1000 - 850) / 850] × 100 = (150 / 850) × 100 = (3 / 17) × 100.",
+                "3. Since 1/17 ≈ 5.882%, 3/17 ≈ 17.65% profit."
+            ]
+        },
+        {
+            "id": "apt-03",
+            "category": "probability_pnc",
+            "difficulty": "Easy",
+            "prompt": "How many distinct 5-letter words (with or without meaning) can be formed using all the letters of the word 'APPLE'?",
+            "options": [
+                "120",
+                "60",
+                "24",
+                "48"
+            ],
+            "correct_index": 1,
+            "shortcut_steps": [
+                "1. Count total letters in 'APPLE': 5 letters (A, P, P, L, E).",
+                "2. Divide 5! by the factorial of repeated letters ('P' appears 2 times): 5! / 2! = 120 / 2.",
+                "3. Result = 60 distinct arrangements."
+            ]
+        },
+        {
+            "id": "apt-04",
+            "category": "probability_pnc",
+            "difficulty": "Medium",
+            "prompt": "A placement panel of 4 interviewers must be selected from 5 Backend Engineers and 4 Product Managers such that at least 1 Product Manager is included. How many valid panels can be formed?",
+            "options": [
+                "126",
+                "121",
+                "96",
+                "105"
+            ],
+            "correct_index": 1,
+            "shortcut_steps": [
+                "1. Use complementary counting: Total ways without restriction - Ways with 0 Product Managers.",
+                "2. Total ways to choose 4 from 9 people = 9C4 = (9 × 8 × 7 × 6) / 24 = 126.",
+                "3. Ways with 0 Product Managers (all 4 Backend Engineers) = 5C4 = 5. Valid panels = 126 - 5 = 121."
+            ]
+        },
+        {
+            "id": "apt-05",
+            "category": "time_speed_distance",
+            "difficulty": "Easy",
+            "prompt": "A candidate travels from Pune to Mumbai at 60 km/h and returns along the exact same route at 40 km/h. What is the average speed for the entire round trip?",
+            "options": [
+                "50 km/h",
+                "48 km/h",
+                "45 km/h",
+                "52 km/h"
+            ],
+            "correct_index": 1,
+            "shortcut_steps": [
+                "1. For equal distances at speeds x and y, use the harmonic mean shortcut: Avg Speed = 2xy / (x + y).",
+                "2. Substitute x = 60, y = 40: (2 × 60 × 40) / (60 + 40) = 4800 / 100.",
+                "3. Average Speed = 48 km/h (never take the arithmetic mean 50 km/h when distances are equal)."
+            ]
+        },
+        {
+            "id": "apt-06",
+            "category": "time_speed_distance",
+            "difficulty": "Medium",
+            "prompt": "A 180-meter express train moving at 72 km/h crosses a railway platform in 24 seconds. What is the length of the platform in meters?",
+            "options": [
+                "300 m",
+                "480 m",
+                "240 m",
+                "360 m"
+            ],
+            "correct_index": 0,
+            "shortcut_steps": [
+                "1. Convert speed from km/h to m/s by multiplying by 5/18: 72 × (5 / 18) = 20 m/s.",
+                "2. Total distance covered in 24s = Speed × Time = 20 × 24 = 480 meters.",
+                "3. Platform length = Total distance - Train length = 480 - 180 = 300 m."
+            ]
+        },
+        {
+            "id": "apt-07",
+            "category": "data_interpretation",
+            "difficulty": "Easy",
+            "prompt": "Campus Placement Table: CSE (240 students, 85% placed), IT (180 students, 80% placed), ECE (150 students, 60% placed). What is the combined placement percentage across all three branches?",
+            "options": [
+                "75.0%",
+                "76.8%",
+                "78.2%",
+                "72.5%"
+            ],
+            "correct_index": 1,
+            "shortcut_steps": [
+                "1. Compute placed students per branch: CSE = 0.85 × 240 = 204; IT = 0.80 × 180 = 144; ECE = 0.60 × 150 = 90.",
+                "2. Total placed = 204 + 144 + 90 = 438. Total students = 240 + 180 + 150 = 570.",
+                "3. Combined % = (438 / 570) × 100 = (73 / 95) × 100 ≈ 76.84% (76.8%)."
+            ]
+        },
+        {
+            "id": "apt-08",
+            "category": "data_interpretation",
+            "difficulty": "Medium",
+            "prompt": "Company Hiring Funnel: 4,000 applicants -> 35% clear Online Assessment -> 40% of OA qualifiers clear Technical Round -> 50% of Technical qualifiers receive final offers. How many final offers are rolled out?",
+            "options": [
+                "280",
+                "320",
+                "240",
+                "350"
+            ],
+            "correct_index": 0,
+            "shortcut_steps": [
+                "1. Multiply stage conversion fractions sequentially: 4000 × 0.35 × 0.40 × 0.50.",
+                "2. Simplify product of rates first: 0.40 × 0.50 = 0.20 (1/5); 0.35 × 0.20 = 0.07 (7%).",
+                "3. Final offers = 7% of 4000 = 280 offers."
+            ]
+        }
+    ]
+}

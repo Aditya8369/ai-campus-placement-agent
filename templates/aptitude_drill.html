@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Aptitude & Quantitative Speed-Drill Trainer (Placement OA Prep)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/aptitude-drill" class="btn btn-primary btn-sm">Aptitude Speed Drill</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Aptitude & Quantitative Speed-Drill Trainer</h1>
+                <p class="text-muted mb-0">
+                    Sharpen OA speed across <strong>Percentages & Profit/Loss</strong>, <strong>Probability &
+                        PnC</strong>, <strong>Time-Speed-Distance</strong>, and <strong>Data Interpretation</strong>
+                    with step-by-step shortcut solutions.
+                </p>
+            </div>
+
+            <!-- Countdown Timer Card -->
+            <div class="card border-primary shadow-sm">
+                <div class="card-body py-2 px-3 d-flex align-items-center gap-3">
+                    <div>
+                        <div class="small text-muted fw-semibold">OA Drill Timer</div>
+                        <span id="aptTimerDisplay" data-initial-seconds="{{ drill.recommended_seconds }}"
+                            class="badge bg-primary fs-5 font-monospace" role="timer" aria-live="polite">
+                            08:00
+                        </span>
+                    </div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Aptitude timer controls">
+                        <button type="button" id="btnStartAptTimer" class="btn btn-success">Start</button>
+                        <button type="button" id="btnPauseAptTimer" class="btn btn-outline-secondary">Pause</button>
+                        <button type="button" id="btnResetAptTimer" class="btn btn-outline-danger">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="aptAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Topic Filter Bar -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Aptitude topic filter">
+                <button type="button" class="btn btn-primary apt-cat-btn active" data-category="all">
+                    All Topics ({{ drill.question_count }})
+                </button>
+                {% for code, lbl in drill.categories.items() %}
+                <button type="button" class="btn btn-outline-primary apt-cat-btn" data-category="{{ code }}">
+                    {{ lbl }}
+                </button>
+                {% endfor %}
+            </div>
+            <button type="button" id="btnShuffleAptQuestions" class="btn btn-outline-secondary btn-sm">
+                Shuffle Questions
+            </button>
+        </div>
+
+        <!-- Score & Speed Telemetry Banner -->
+        <section id="aptScoreResultsBanner" class="card border-primary shadow-sm mb-4 d-none" aria-live="polite">
+            <div
+                class="card-header bg-primary text-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">OA Quantitative & Logical Assessment Summary</h2>
+                <span id="aptScoreBadge" class="badge bg-light text-dark fs-6">0 / 0 (0%)</span>
+            </div>
+            <div class="card-body">
+                <p id="aptPaceVerdictText" class="fw-semibold mb-3"></p>
+                <div id="aptTopicBreakdownRow" class="row g-2"></div>
+            </div>
+        </section>
+
+        <!-- Questions Form -->
+        <form id="aptitudeDrillForm" class="vstack gap-4">
+            <div id="aptQuestionsContainer" class="vstack gap-4">
+                {% for q in drill.questions %}
+                <fieldset class="card shadow-sm apt-question-card" data-question-id="{{ q.id }}">
+                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <strong class="small">Question {{ q.question_number }}</strong>
+                        <div class="d-flex gap-1">
+                            <span class="badge bg-light text-dark border">{{ q.category_label }}</span>
+                            <span class="badge bg-secondary">{{ q.difficulty }}</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <legend class="float-none w-auto h6 fw-bold mb-3">{{ q.prompt }}</legend>
+
+                        <div class="row g-2">
+                            {% for opt in q.options %}
+                            <div class="col-md-6">
+                                <div class="form-check border rounded p-2 ps-4">
+                                    <input class="form-check-input apt-option-radio" type="radio"
+                                        name="apt_q_{{ q.id }}" id="aopt-{{ q.id }}-{{ opt.index }}"
+                                        value="{{ opt.index }}">
+                                    <label class="form-check-label small" for="aopt-{{ q.id }}-{{ opt.index }}">
+                                        {{ opt.text }}
+                                    </label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="mt-3 d-none apt-shortcut-box" id="sol-{{ q.id }}"></div>
+                    </div>
+                </fieldset>
+                {% endfor %}
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" id="btnSubmitAptitudeDrill" class="btn btn-primary">
+                    Submit & View Step-by-Step Shortcuts
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/aptitude_drill.js') }}"></script>
+</body>
+
+</html>

@@ -205,3 +205,100 @@ def test_validation_fails_on_invalid_url_and_date():
     assert len(url_errors) == 1
     assert url_errors[0].field == "source_url"
     assert "Invalid URL" in url_errors[0].message
+
+
+def test_schema_accepts_assessment_with_unknown_nulls():
+    """Verify valid optional assessment blocks (including null unknowns) pass schema validation."""
+    with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
+        schema = json.load(f)
+    assert "AssessmentPattern" in schema["definitions"]
+    assert "AssessmentSection" in schema["definitions"]
+
+    valid_data = {
+        "PatternCorp": {
+            "overview": "Enterprise software and cloud platform engineering company.",
+            "hiring_process": "Online assessment followed by technical and HR interviews.",
+            "technical_rounds": "Algorithms, systems, and SQL interviews.",
+            "hr_rounds": "Culture and leadership fit.",
+            "frequent_topics": ["DSA", "SQL"],
+            "required_skills": ["Python", "SQL"],
+            "prep_tips": "Solve timed coding problems.",
+            "eligibility": "6.5 CGPA",
+            "last_updated": "2026-10-20",
+            "source_name": "PatternCorp Careers",
+            "source_url": "https://patterncorp.example.com/careers",
+            "assessment": {
+                "sections": [
+                    {
+                        "name": "Coding & Problem Solving",
+                        "question_count": 2,
+                        "duration_minutes": 75,
+                        "negative_marking": False,
+                        "sectional_cutoff": None,
+                        "notes": "Cutoff varies by role.",
+                    }
+                ],
+                "last_verified": "2026-10-20",
+                "source_name": "PatternCorp Careers",
+                "source_url": "https://patterncorp.example.com/oa",
+            },
+        }
+    }
+    errors = validate_companies_data(valid_data)
+    assert errors == [], f"Unexpected errors: {[str(e) for e in errors]}"
+
+
+def test_validation_rejects_malformed_assessment_entries():
+    """Verify malformed assessment blocks fail CI schema validation with clear field errors."""
+    base_profile = {
+        "overview": "Enterprise software and cloud platform engineering company.",
+        "hiring_process": "Online assessment followed by technical and HR interviews.",
+        "technical_rounds": "Algorithms, systems, and SQL interviews.",
+        "hr_rounds": "Culture and leadership fit.",
+        "frequent_topics": ["DSA"],
+        "required_skills": ["Python"],
+        "prep_tips": "Practice algorithms.",
+        "eligibility": "6.5 CGPA",
+        "last_updated": "2026-10-20",
+        "source_name": "BadAssessCorp Careers",
+        "source_url": "https://badassess.example.com/careers",
+    }
+
+    malformed_profile = dict(base_profile)
+    malformed_profile["assessment"] = {
+        "sections": [
+            {
+                "name": "",  # invalid empty section name
+                "question_count": True,  # bool masquerading as int must be rejected
+                "duration_minutes": 0,  # must be >= 1
+                "negative_marking": "maybe",  # must be bool or null
+                "sectional_cutoff": 1,  # must be bool or null
+                "notes": "   ",  # empty whitespace note must be rejected
+            }
+        ],
+        "last_verified": "2026-02-30",  # invalid calendar date
+        "source_url": "ftp://invalid.example.com",  # must be http/https
+        "extra_bad_field": "nope",
+    }
+
+    errors = validate_companies_data({"BadAssessCorp": malformed_profile})
+    fields = {e.field for e in errors}
+    assert "assessment.extra_bad_field" in fields
+    assert "assessment.last_verified" in fields
+    assert "assessment.source_url" in fields
+    assert "assessment.sections[0].name" in fields
+    assert "assessment.sections[0].question_count" in fields
+    assert "assessment.sections[0].duration_minutes" in fields
+    assert "assessment.sections[0].negative_marking" in fields
+    assert "assessment.sections[0].sectional_cutoff" in fields
+    assert "assessment.sections[0].notes" in fields
+
+    # Empty sections array must also be rejected
+    empty_sections = dict(base_profile)
+    empty_sections["assessment"] = {
+        "sections": [],
+        "last_verified": "2026-10-20",
+        "source_url": "https://badassess.example.com/oa",
+    }
+    empty_errors = validate_companies_data({"EmptyAssessCorp": empty_sections})
+    assert any(e.field == "assessment.sections" for e in empty_errors)

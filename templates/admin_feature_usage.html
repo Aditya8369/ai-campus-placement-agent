@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  {% set seo_noindex = True %}
+  {% include "_seo_meta.html" %}
   <title>Feature Usage Counters | Admin Portal</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -192,8 +194,11 @@
       </div>
 
       {% if summary.total_events > 0 %}
+      <p class="small text-muted mb-2" id="featureUsageSummary">
+        Tracked {{ summary.total_events }} total feature events across {{ summary.features|length }} features over the last {{ summary.days }} days.
+      </p>
       <div id="featureUsageChartWrapper" style="position: relative; height: 320px; width: 100%;">
-        <canvas id="featureUsageChart" role="img" aria-label="Daily counts per feature chart"></canvas>
+        <canvas id="featureUsageChart" role="img" tabindex="0" aria-label="Daily counts per feature chart" aria-describedby="featureUsageSummary"></canvas>
       </div>
       {% else %}
       <div class="p-5 text-center text-muted bg-light rounded-4" id="featureUsageEmptyChart" role="status">
@@ -335,7 +340,7 @@
         borderWidth: 1
       }));
 
-      new Chart(canvas.getContext("2d"), {
+      const chartInstance = new Chart(canvas.getContext("2d"), {
         type: "bar",
         data: { labels: dates, datasets: datasets },
         options: {
@@ -348,7 +353,10 @@
           }
         }
       });
+      canvas._chartInstance = chartInstance;
+      window.enableKeyboardChartNavigation?.(canvas);
     });
   </script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
 </body>
 </html>

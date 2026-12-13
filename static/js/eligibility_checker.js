@@ -1,13 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
-    const form = document.getElementById("eligibilityCheckerForm");
-    const alertBanner = document.getElementById("eligibilityAlertBanner");
-    const resultsSection = document.getElementById("eligibilityResultsSection");
-    const tableBody = document.getElementById("eligibilityTableBody");
-    const filterSelect = document.getElementById("eligStatusFilter");
-    const exportCsvBtn = document.getElementById("btnExportShortlistCsv");
-    const exportJsonBtn = document.getElementById("btnExportShortlistJson");
-
-    let latestEvaluation = null;
+    const profileForm = document.getElementById("studentProfileEligForm");
+    const addRuleForm = document.getElementById("addCompanyRuleForm");
+    const tbody = document.getElementById("eligibilityResultsBody");
+    const alertBanner = document.getElementById("eligAlertBanner");
+    const exportJsonBtn = document.getElementById("btnExportEligibilityJson");
 
     function getCsrfToken() {
         const meta = document.querySelector('meta[name="csrf-token"]');
@@ -28,143 +24,143 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function collectProfilePayload() {
         return {
-            cgpa: parseFloat(document.getElementById("eligCgpa")?.value || "0"),
-            tenth_pct: parseFloat(document.getElementById("eligTenth")?.value || "0"),
-            twelfth_pct: parseFloat(document.getElementById("eligTwelfth")?.value || "0"),
-            branch: document.getElementById("eligBranch")?.value || "CSE",
-            backlogs: parseInt(document.getElementById("eligBacklogs")?.value || "0", 10),
+            branch: document.getElementById("profBranch")?.value || "CSE",
+            cgpa: parseFloat(document.getElementById("profCgpa")?.value || "7.85"),
+            tenth_pct: parseFloat(document.getElementById("profTenth")?.value || "84.0"),
+            twelfth_pct: parseFloat(document.getElementById("profTwelfth")?.value || "79.0"),
+            active_backlogs: parseInt(document.getElementById("profBacklogs")?.value || "0", 10),
         };
     }
 
-    function filterRows(results, filterKey) {
-        if (!Array.isArray(results)) return [];
-        if (filterKey === "all") return results;
-        if (filterKey === "eligible_and_borderline") {
-            return results.filter((r) => r.status === "eligible" || r.status === "borderline");
-        }
-        return results.filter((r) => r.status === filterKey);
-    }
+    function renderReport(report) {
+        if (!report || !tbody) return;
+        const s = report.summary || {};
+        document.getElementById("statEligibleDrives").textContent = String(s.eligible_drives ?? 0);
+        document.getElementById("statIneligibleDrives").textContent = String(s.ineligible_drives ?? 0);
+        document.getElementById("statEligibilityPct").textContent = `${s.eligibility_rate_pct ?? 0}%`;
 
-    function renderTable() {
-        if (!latestEvaluation || !tableBody) return;
-        const activeFilter = filterSelect ? filterSelect.value : "all";
-        const rows = filterRows(latestEvaluation.results, activeFilter);
-
-        if (!rows.length) {
-            tableBody.innerHTML = `
-        <tr>
-          <td colspan="5" class="text-center text-muted py-4">
-            No companies match the selected filter.
-          </td>
-        </tr>`;
-            return;
-        }
-
-        tableBody.innerHTML = rows
-            .map((item) => {
-                const badgeClass =
-                    item.status === "eligible"
-                        ? "bg-success"
-                        : item.status === "borderline"
-                            ? "bg-warning text-dark"
-                            : "bg-danger";
-                const rowClass =
-                    item.status === "borderline"
-                        ? "table-warning"
-                        : item.status === "ineligible"
-                            ? "table-light"
-                            : "";
-                const c = item.criteria || {};
-                const cutoffSummary = `${Number(c.min_cgpa).toFixed(2)} CGPA | ${c.min_tenth_pct}% | ${c.min_twelfth_pct}% | ≤${c.max_active_backlogs} backlog`;
+        const rows = report.evaluations || [];
+        tbody.innerHTML = rows
+            .map((ev) => {
+                const statusHtml = ev.is_eligible
+                    ? `<span class="badge bg-success">Eligible (+${ev.cgpa_headroom} CGPA margin)</span>`
+                    : `<div class="vstack gap-1">${(ev.shortfall_gaps || [])
+                        .map((g) => `<span class="badge bg-danger text-start">${escapeHtml(g.shortfall_label)}</span>`)
+                        .join("")}</div>`;
 
                 return `
-          <tr class="${rowClass}">
-            <td class="fw-semibold">${escapeHtml(item.company)}</td>
-            <td>${escapeHtml(item.role_track)}</td>
-            <td><span class="badge ${badgeClass}">${escapeHtml(item.status_label)}</span></td>
-            <td class="small text-muted">${escapeHtml(cutoffSummary)}</td>
-            <td class="small">${escapeHtml(item.reason_summary)}</td>
+          <tr class="${ev.is_eligible ? "table-success" : ""}">
+            <td>
+              <div class="fw-bold">${escapeHtml(ev.company_name)}</div>
+              <small class="text-muted">${escapeHtml(ev.role_title)} • Branches: ${escapeHtml(
+                    (ev.allowed_branches || []).join(", ")
+                )}</small>
+            </td>
+            <td class="fw-semibold">${ev.ctc_lpa} LPA</td>
+            <td class="small font-monospace">
+              ${ev.min_cgpa} CGPA / ${ev.min_tenth_pct}% / ${ev.min_twelfth_pct}% (Max Backlogs: ${ev.max_active_backlogs
+                    })
+            </td>
+            <td>${statusHtml}</td>
+            <td class="text-end">
+              <button type="button" class="btn btn-outline-danger btn-sm btn-delete-elig-rule" data-id="${escapeHtml(
+                        ev.rule_id
+                    )}">Remove</button>
+            </td>
           </tr>`;
             })
             .join("");
     }
 
     async function runEvaluation() {
-        const payload = collectProfilePayload();
         const resp = await fetch("/api/eligibility/evaluate", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
             },
-            body: JSON.stringify(payload),
+            body: JSON.stringify(collectProfilePayload()),
         });
         const data = await resp.json();
         if (!resp.ok || !data.success) {
             showBanner("danger", data.message || "Could not evaluate eligibility.");
             return;
         }
-
         if (alertBanner) alertBanner.classList.add("d-none");
-        latestEvaluation = data;
-
-        document.getElementById("countEligible").textContent = String(data.counts.eligible);
-        document.getElementById("countBorderline").textContent = String(data.counts.borderline);
-        document.getElementById("countIneligible").textContent = String(data.counts.ineligible);
-
-        if (resultsSection) resultsSection.classList.remove("d-none");
-        renderTable();
+        renderReport(data.report);
     }
 
-    async function downloadShortlist(format) {
-        const payload = {
-            ...collectProfilePayload(),
-            filter: filterSelect ? filterSelect.value : "all",
-            format,
-        };
-
-        const resp = await fetch("/api/eligibility/export", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
-            },
-            body: JSON.stringify(payload),
-        });
-
-        if (!resp.ok) {
-            const err = await resp.json().catch(() => ({}));
-            showBanner("danger", err.message || "Export failed.");
-            return;
-        }
-
-        const blob = await resp.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `eligibility_shortlist_${payload.filter}.${format}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-    }
-
-    if (form) {
-        form.addEventListener("submit", async (e) => {
+    if (profileForm) {
+        profileForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             await runEvaluation();
         });
     }
 
-    if (filterSelect) {
-        filterSelect.addEventListener("change", renderTable);
+    if (addRuleForm) {
+        addRuleForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const formData = new FormData(addRuleForm);
+            const payload = Object.fromEntries(formData.entries());
+
+            const resp = await fetch("/api/eligibility/rules", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                },
+                body: JSON.stringify(payload),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                showBanner("danger", data.message || "Could not add company rule.");
+                return;
+            }
+
+            addRuleForm.reset();
+            showBanner("success", `Added cutoff rule for ${data.rule.company_name}.`);
+            await runEvaluation();
+        });
     }
 
-    if (exportCsvBtn) {
-        exportCsvBtn.addEventListener("click", () => downloadShortlist("csv"));
+    if (tbody) {
+        tbody.addEventListener("click", async (e) => {
+            const delBtn = e.target.closest(".btn-delete-elig-rule");
+            if (!delBtn) return;
+            const rid = delBtn.dataset.id;
+            const resp = await fetch(`/api/eligibility/rules/${encodeURIComponent(rid)}`, {
+                method: "DELETE",
+                headers: {
+                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                },
+            });
+            if (resp.ok) {
+                await runEvaluation();
+            }
+        });
     }
 
     if (exportJsonBtn) {
-        exportJsonBtn.addEventListener("click", () => downloadShortlist("json"));
+        exportJsonBtn.addEventListener("click", async () => {
+            const resp = await fetch("/api/eligibility/export.json", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                },
+                body: JSON.stringify(collectProfilePayload()),
+            });
+            if (!resp.ok) return;
+
+            const blob = await resp.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "campus_eligibility_report.json";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+        });
     }
 });

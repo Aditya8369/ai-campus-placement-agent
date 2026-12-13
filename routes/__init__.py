@@ -75,10 +75,8 @@ from utils.text_sanitizer import (
     is_safe_url,
     break_long_words,
 )
-from utils.proxy_security import (
-    configure_proxy_fix,
-    validate_request_host,
-)
+from utils.image_optimizer import get_responsive_image_info
+from utils.proxy_security import configure_proxy_fix, validate_request_host
 import config
 
 from .common import (
@@ -103,7 +101,10 @@ from .admin import admin_bp
 from .api import api_bp
 from .email_preview import email_preview_bp
 from .portfolio import portfolio_bp
+from .contributors import contributors_bp
 from .pwa import PWA_ENDPOINTS, pwa_bp
+from blueprints.situational_judgement import situational_judgement_bp
+from blueprints.skill_confidence import skill_confidence_bp
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +133,8 @@ def create_app(config_override=None) -> Flask:
 
     app.config["SESSION_TIMEOUT_SECONDS"] = getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)
     app.config["SESSION_WARNING_SECONDS"] = getattr(config, "SESSION_WARNING_SECONDS", 120)
+    app.config["SESSION_KEEPALIVE_INTERVAL_SECONDS"] = getattr(config, "SESSION_KEEPALIVE_INTERVAL_SECONDS", 60)
+    app.config["SESSION_DRAFT_AUTOSAVE_MS"] = getattr(config, "SESSION_DRAFT_AUTOSAVE_MS", 400)
     app.config["DISPLAY_TIMEZONE"] = getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata")
     app.config["TIMEZONE"] = getattr(config, "TIMEZONE", "Asia/Kolkata")
 
@@ -150,6 +153,7 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["safe_url"] = sanitize_url
     app.jinja_env.filters["is_safe_url"] = is_safe_url
     app.jinja_env.filters["safe_break"] = break_long_words
+    app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
 
@@ -162,15 +166,14 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_ALWAYS_ENFORCE"] = getattr(config, "CAPTCHA_ALWAYS_ENFORCE", True)
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
     app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
-    app.config["APP_ENV"] = getattr(config, "APP_ENV", "production")
-    app.config["ALLOWED_HOSTS"] = getattr(config, "ALLOWED_HOSTS", "")
-    app.config["APP_BASE_URL"] = getattr(config, "APP_BASE_URL", "http://localhost:5000")
-    app.config["BASE_URL"] = getattr(config, "BASE_URL", app.config["APP_BASE_URL"])
-    app.config["TRUSTED_PROXY_COUNT"] = getattr(config, "TRUSTED_PROXY_COUNT", 0)
-    app.config["TRUSTED_PROXY_FOR"] = getattr(config, "TRUSTED_PROXY_FOR", 0)
-    app.config["TRUSTED_PROXY_PROTO"] = getattr(config, "TRUSTED_PROXY_PROTO", 0)
-    app.config["TRUSTED_PROXY_HOST"] = getattr(config, "TRUSTED_PROXY_HOST", 0)
-    app.config["TRUSTED_PROXY_PREFIX"] = getattr(config, "TRUSTED_PROXY_PREFIX", 0)
+    app.config["BASE_URL"] = getattr(config, "BASE_URL", "http://localhost:5000")
+    app.config["SECURITY_TXT_CONTACT"] = getattr(config, "SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu")
+    app.config["SECURITY_TXT_EXPIRES"] = getattr(config, "SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z")
+    app.config["SECURITY_TXT_LANGUAGES"] = getattr(config, "SECURITY_TXT_LANGUAGES", "en")
+    app.config["SECURITY_TXT_POLICY_URL"] = getattr(config, "SECURITY_TXT_POLICY_URL", "")
+    app.config["SECURITY_TXT_CANONICAL_URL"] = getattr(config, "SECURITY_TXT_CANONICAL_URL", "")
+    app.config["SECURITY_TXT_ACKNOWLEDGMENTS_URL"] = getattr(config, "SECURITY_TXT_ACKNOWLEDGMENTS_URL", "")
+    app.config["SECURITY_TXT_ENCRYPTION_KEY_URL"] = getattr(config, "SECURITY_TXT_ENCRYPTION_KEY_URL", "")
 
     if config_override:
         app.config.update(config_override)
@@ -282,8 +285,12 @@ def create_app(config_override=None) -> Flask:
             "dev_email_preview_view",
             "privacy_policy",
             "terms_of_service",
+            "security_txt",
+            "security_policy",
             "accept_updated_terms",
             "contributors_page",
+            "robots_txt",
+            "sitemap_xml",
             "healthz",
             "health",
             "api_health",
@@ -492,6 +499,72 @@ def create_app(config_override=None) -> Flask:
             login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
             return redirect(login_url)
 
+    @app.before_request
+    def enforce_alumni_read_only():
+        """Block mutating requests from graduated alumni accounts marked read-only (#1139)."""
+        if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+            return None
+        endpoint_name = (request.endpoint or "").split(".")[-1]
+        if endpoint_name in ("logout", "api_session_logout", "api_session_keep_alive", "login"):
+            return None
+        if endpoint_name.startswith(("admin_", "api_admin_")):
+            return None
+
+        active_user_id = flask_session.get("user_id")
+        if not active_user_id:
+            return None
+
+        from utils.season_rollover_service import is_user_read_only
+
+        if is_user_read_only(active_user_id, db_path=current_app.config.get("DATABASE_PATH")):
+            msg = "This alumni account is read-only following batch rollover. Historical records remain viewable and exportable."
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({"status": "error", "error": "alumni_read_only", "message": msg}), 403
+            flash(msg, "warning")
+            return make_response(msg, 403)
+        return None
+
+    @app.before_request
+    def enforce_alumni_read_only():
+        """Blocks mutating actions for graduated alumni accounts marked read-only (#1139)."""
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return None
+        endpoint_name = (request.endpoint or "").split(".")[-1]
+        if endpoint_name in ("logout", "api_session_logout", "api_session_keep_alive", "login"):
+            return None
+        if endpoint_name.startswith(("admin_", "api_admin_")):
+            return None
+        uid = flask_session.get("user_id")
+        if not uid or uid in ("default_student", "demo_visitor"):
+            return None
+        from utils.season_rollover_service import is_user_read_only
+
+        db_path = current_app.config.get("DATABASE_PATH")
+        if not is_user_read_only(uid, db_path=db_path):
+            return None
+
+        msg = "Graduated alumni accounts are read-only. You can still view and export historical records."
+        is_json_request = (
+            request.path.startswith("/api/")
+            or request.is_json
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        )
+        if is_json_request:
+            return jsonify({
+                "status": "error",
+                "error": "alumni_read_only",
+                "message": msg,
+            }), 403
+        flash(msg, "warning")
+        return redirect(request.referrer or "/")
+
 
     @app.context_processor
     def inject_i18n():
@@ -523,10 +596,21 @@ def create_app(config_override=None) -> Flask:
         """
         Injects session expiration and timeout settings into all Jinja templates.
         """
+        from utils.session_timeout_service import get_session_timing_config
+
+        timing = get_session_timing_config(current_app.config)
+        try:
+            from utils.glossary_quiz_engine import get_glossary_tooltip_entries
+            glossary_tooltip_terms = get_glossary_tooltip_entries()
+        except Exception:
+            glossary_tooltip_terms = []
         return {
-            "session_timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
-            "session_warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
+            "session_timeout_seconds": timing["timeout_seconds"],
+            "session_warning_seconds": timing["warning_seconds"],
+            "session_keepalive_interval_seconds": timing["keepalive_interval_seconds"],
+            "session_draft_autosave_ms": timing["draft_autosave_ms"],
             "is_authenticated": bool(flask_session.get("user_id")),
+            "glossary_tooltip_terms": glossary_tooltip_terms,
         }
 
 
@@ -551,6 +635,20 @@ def create_app(config_override=None) -> Flask:
                 form_type=form_type,
             ),
         }
+
+    @app.before_request
+    def enforce_inactivity_privacy_cleanup():
+        """Clear session resume data automatically after inactivity timeout (#1386)."""
+        if request.path.startswith("/static") or request.path in ("/api/session/extend", "/api/session/clear-now"):
+            return None
+        from utils.session_privacy_cleaner import check_and_enforce_inactivity
+        timeout_sec = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
+        warning_sec = current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120))
+        check_and_enforce_inactivity(
+            flask_session,
+            timeout_seconds=timeout_sec,
+            warning_seconds=warning_sec,
+        )
 
     @app.context_processor
     def inject_feature_flags():
@@ -596,6 +694,39 @@ def create_app(config_override=None) -> Flask:
         }
 
     @app.context_processor
+    def inject_seo_context():
+        """
+        Injects request-aware SEO, Open Graph, Twitter Card, and robots metadata (#1240).
+        """
+        from utils.branding_service import get_branding_config
+        from utils.seo_service import build_seo_metadata, normalize_base_url
+
+        branding_cfg = get_branding_config()
+        product_name = (
+            branding_cfg.get("product_name")
+            if isinstance(branding_cfg, dict)
+            else None
+        )
+        req_path = request.path if request else "/"
+        base_url = (
+            normalize_base_url(request.host_url)
+            if request and request.host_url
+            else normalize_base_url(
+                current_app.config.get("APP_BASE_URL")
+                or current_app.config.get("BASE_URL")
+            )
+        )
+        seo_defaults = build_seo_metadata(
+            path=req_path,
+            base_url=base_url,
+            product_name=product_name,
+        )
+        return {
+            "seo": seo_defaults,
+            "seo_base_url": base_url,
+        }
+
+    @app.context_processor
     def inject_whats_new():
         """
         Injects newest-first 'What's new' changelog entries and unseen badge state (#1150).
@@ -628,14 +759,34 @@ def create_app(config_override=None) -> Flask:
 
 
     @app.before_request
+    def enforce_inactivity_privacy_cleanup():
+        """Clear session resume data automatically after inactivity timeout (#1386)."""
+        if request.path.startswith("/static") or request.path in ("/api/session/extend", "/api/session/clear-now"):
+            return None
+        from utils.session_privacy_cleaner import check_and_enforce_inactivity
+        timeout_sec = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
+        warning_sec = current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120))
+        check_and_enforce_inactivity(
+            flask_session,
+            timeout_seconds=timeout_sec,
+            warning_seconds=warning_sec,
+        )
+
+    @app.before_request
     def assign_request_id():
-        """Assign or extract an X-Request-ID for distributed tracing and structured correlation (#301)."""
+        """Assign or extract an X-Request-ID for distributed tracing and structured correlation (#301, #1501)."""
+        import re
         from flask import g
-        req_id = request.headers.get("X-Request-ID")
+        from utils.logger import bind_log_context
+
+        raw_req_id = request.headers.get("X-Request-ID") or ""
+        req_id = re.sub(r"[\r\n]+", "", raw_req_id).strip()[:128]
         if not req_id:
             req_id = str(uuid.uuid4())
         g.request_id = req_id
         set_current_request_id(req_id)
+        sess_id = flask_session.get("user_id") or flask_session.get("_id") or "-"
+        bind_log_context(request_id=req_id, session_id=str(sess_id))
 
 
     @app.before_request
@@ -657,9 +808,13 @@ def create_app(config_override=None) -> Flask:
     def inject_correlation_headers(response):
         """Echo the X-Request-ID correlation header in every response for client observability."""
         from flask import g
+        from utils.seo_service import NOINDEX_ROBOTS_CONTENT, is_private_path
+
         req_id = getattr(g, "request_id", None)
         if req_id:
             response.headers["X-Request-ID"] = req_id
+        if request and is_private_path(request.path) and "X-Robots-Tag" not in response.headers:
+            response.headers["X-Robots-Tag"] = NOINDEX_ROBOTS_CONTENT
         return response
 
 
@@ -892,60 +1047,20 @@ def create_app(config_override=None) -> Flask:
     @app.after_request
     def set_security_headers(response):
         """
-        Applies security headers to every HTTP response:
-        - Content-Security-Policy (CSP) restricting script, style, and connect sources
+        Applies standard defense-in-depth security headers to every HTTP response (#1502):
+        - Content-Security-Policy (CSP) permitting local scripts and Bootstrap/CDN assets
         - X-Content-Type-Options: nosniff
         - X-Frame-Options: SAMEORIGIN
         - Referrer-Policy: strict-origin-when-cross-origin
-        - Permissions-Policy: camera=(), microphone=(), geolocation=()
+        - Permissions-Policy: camera=(self), microphone=(self), geolocation=()
         """
-        from utils.captcha import is_captcha_enabled, get_captcha_provider
+        from utils.security_headers import apply_security_headers
 
-        script_sources = ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://va.vercel-scripts.com"]
-        style_sources = ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"]
-        connect_sources = ["'self'", "https://va.vercel-scripts.com", "https://vitals.vercel-insights.com"]
-        frame_sources = ["'self'"]
-
-        if is_captcha_enabled():
-            provider = get_captcha_provider()
-            if provider == "turnstile":
-                script_sources.append("https://challenges.cloudflare.com")
-                frame_sources.append("https://challenges.cloudflare.com")
-                connect_sources.append("https://challenges.cloudflare.com")
-            elif provider == "hcaptcha":
-                script_sources.extend(["https://js.hcaptcha.com", "https://newassets.hcaptcha.com"])
-                frame_sources.extend(["https://newassets.hcaptcha.com", "https://*.hcaptcha.com"])
-                connect_sources.extend(["https://api.hcaptcha.com", "https://newassets.hcaptcha.com"])
-                style_sources.append("https://newassets.hcaptcha.com")
-        else:
-            provider = ""
-
-        csp_directives = [
-            "default-src 'self'",
-            f"script-src {' '.join(script_sources)}",
-            f"style-src {' '.join(style_sources)}",
-            "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:",
-            "img-src 'self' data: https:",
-            f"connect-src {' '.join(connect_sources)}",
-            f"frame-src {' '.join(frame_sources)}",
-            "frame-ancestors 'self'",
-        ]
-        response.headers["Content-Security-Policy"] = "; ".join(csp_directives)
         report_only_enabled = current_app.config.get(
             "CSP_REPORT_ONLY_ENABLED",
             getattr(config, "CSP_REPORT_ONLY_ENABLED", True),
         )
-        if report_only_enabled:
-            from utils.csp_report_service import build_csp_report_only_header
-            response.headers["Content-Security-Policy-Report-Only"] = build_csp_report_only_header(
-                report_uri="/api/csp-report",
-                captcha_provider=provider,
-                captcha_enabled=is_captcha_enabled(),
-            )
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "SAMEORIGIN"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+        apply_security_headers(response, report_only_enabled=report_only_enabled)
 
         # Apply caching directives and personal data protection (#857)
         is_authenticated = bool(flask_session.get("user_id"))
@@ -1081,7 +1196,10 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
     app.register_blueprint(portfolio_bp)
+    app.register_blueprint(contributors_bp)
     app.register_blueprint(pwa_bp)
+    app.register_blueprint(situational_judgement_bp)
+    app.register_blueprint(skill_confidence_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):

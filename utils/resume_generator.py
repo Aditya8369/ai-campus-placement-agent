@@ -18,16 +18,34 @@ import html
 import xml.sax.saxutils as saxutils
 from typing import Dict, Any, List, Optional
 
-import docx
-from docx.shared import Inches, Pt, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
+from utils.lazy_loader import lazy_import
 
-from reportlab.lib.pagesizes import letter
-from reportlab.platypus import SimpleDocTemplate, Paragraph, HRFlowable
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib import colors
+_LAZY_GEN_ATTRS = {
+    "docx": ("docx", None),
+    "Inches": ("docx.shared", "Inches"),
+    "Pt": ("docx.shared", "Pt"),
+    "RGBColor": ("docx.shared", "RGBColor"),
+    "WD_ALIGN_PARAGRAPH": ("docx.enum.text", "WD_ALIGN_PARAGRAPH"),
+    "OxmlElement": ("docx.oxml", "OxmlElement"),
+    "qn": ("docx.oxml.ns", "qn"),
+    "letter": ("reportlab.lib.pagesizes", "letter"),
+    "SimpleDocTemplate": ("reportlab.platypus", "SimpleDocTemplate"),
+    "Paragraph": ("reportlab.platypus", "Paragraph"),
+    "HRFlowable": ("reportlab.platypus", "HRFlowable"),
+    "getSampleStyleSheet": ("reportlab.lib.styles", "getSampleStyleSheet"),
+    "ParagraphStyle": ("reportlab.lib.styles", "ParagraphStyle"),
+    "colors": ("reportlab.lib", "colors"),
+    "AccessibleDocTemplate": ("utils.pdf_accessibility", "AccessibleDocTemplate"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_GEN_ATTRS:
+        mod_path, attr = _LAZY_GEN_ATTRS[name]
+        obj = lazy_import(mod_path, attr)
+        globals()[name] = obj
+        return obj
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 # Supported template IDs
 TEMPLATES = {
@@ -489,8 +507,12 @@ def generate_resume_pdf(
     active_sections = _normalize_sections(sections)
 
     buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
+    doc = AccessibleDocTemplate(
         buffer,
+        title="ATS-Compliant Resume",
+        author="AI Campus Placement Agent",
+        subject="Structured Candidate Resume Document",
+        lang="en-US",
         pagesize=letter,
         leftMargin=margin_pts,
         rightMargin=margin_pts,

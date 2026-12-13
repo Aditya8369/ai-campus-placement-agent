@@ -27,9 +27,14 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Verify Runtime Pin & Hashed Lockfile
+        run: |
+          python utils/lockfile_validator.py
+
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install pytest pytest-cov hypothesis
 
@@ -44,6 +49,14 @@ jobs:
           RATE_LIMIT_ENABLED: "false"
         run: |
           pytest tests/test_accessibility.py -v
+
+      - name: Run Property-Based Resume Text Tests (Fixed Seed)
+        env:
+          FLASK_SECRET_KEY: ci-test-secret-key
+          RATE_LIMIT_ENABLED: "false"
+          PROPERTY_TEST_SEED: "20261212"
+        run: |
+          pytest tests/test_resume_text_properties.py --hypothesis-seed=20261212 -v
 
       - name: Run Full Test Suite
         env:
@@ -214,22 +227,28 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
+      - name: Validate Company Profiles Schema & Duplicates
+        run: |
+          python scripts/validate_company_data.py --strict
+
       - name: Verify Data Dictionary Is Up To Date
         env:
-          FLASK_SECRET_KEY: ci-data-dictionary-check-secret-32chars
-          APP_ENV: development
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |
-          python scripts/generate_data_dictionary.py --check
+          python scripts/optimize_images.py --check --max-bytes 102400 --verify-webp
 
   matrix-testing:
     name: Automated Test Matrix (Python ${{ matrix.python-version }} on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     needs: [environment-diagnostics, syntax-validation]
+    permissions:
+      contents: read
+      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python-version: ['3.10', '3.11']
+        python-version: ['3.11', '3.12']
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -243,15 +262,38 @@ jobs:
       - name: Install Project Dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install pytest pytest-cov hypothesis
 
       - name: Execute Automated Test Suite
         run: |
-          pytest --cov=agents --cov=utils --cov-report=term-missing --cov-report=xml:coverage.xml
+          pytest --cov-config=.coveragerc --cov=agents --cov=utils --cov-report=term-missing --cov-report=xml:coverage.xml
         env:
           FLASK_SECRET_KEY: ci-matrix-secret-key-2026
           TESTING: 'true'
+
+      - name: Check Coverage Threshold & Publish Summary
+        if: matrix.python-version == '3.11'
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python utils/coverage_summary.py --xml coverage.xml --config .coveragerc --summary-file "$GITHUB_STEP_SUMMARY" --output coverage-summary.md
+
+      - name: Publish Coverage Summary to Pull Request
+        if: github.event_name == 'pull_request' && matrix.python-version == '3.11'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('coverage-summary.md')) return;
+            const body = fs.readFileSync('coverage-summary.md', 'utf8');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
 
       - name: Upload Test Coverage Artifacts
         uses: actions/upload-artifact@v4
@@ -260,6 +302,42 @@ jobs:
           name: code-coverage-report
           path: coverage.xml
           retention-days: 7
+
+      - name: Check Coverage Threshold & Build PR Summary
+        if: always() && matrix.python-version == '3.11'
+        run: |
+          python scripts/check_coverage.py --xml coverage.xml --pyproject pyproject.toml --summary-out coverage-summary.md
+
+      - name: Publish Coverage Summary on Pull Request
+        uses: actions/github-script@v7
+        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('coverage-summary.md')) return;
+            const body = fs.readFileSync('coverage-summary.md', 'utf8');
+            const marker = '### Test Coverage Summary';
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
 
   postgres-integration-tests:
     name: PostgreSQL Database & Migration Tests

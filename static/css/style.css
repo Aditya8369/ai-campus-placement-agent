@@ -1,6 +1,22 @@
 /* Modern Design System - AI Campus Placement Agent */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('/static/fonts/opendyslexic/OpenDyslexic-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OpenDyslexic';
+  src: url('/static/fonts/opendyslexic/OpenDyslexic-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root,
 [data-bs-theme="light"] {
   /* Core brand & theme colours */
@@ -1307,343 +1323,7 @@ html, body {
   }
 }
 
-/* ==============================================================================
-   Print-Friendly Stylesheet for Dashboard and Report Pages (#138, #472)
-   Provides clean, high-contrast monochrome printing and PDF saving from browsers.
-   Hides navigation, buttons, floating widgets, and decorative backgrounds.
-   Prevents page breaks inside cards/tables, repeats table headers, expands accordions,
-   and preserves charts and score indicators.
-   ============================================================================== */
-@media print {
-  @page {
-    margin: 1.5cm 1cm;
-    size: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    background: transparent !important;
-    background-color: transparent !important;
-    background-image: none !important;
-    color: #000000 !important;
-    box-shadow: none !important;
-    text-shadow: none !important;
-    filter: none !important;
-    animation: none !important;
-    transition: none !important;
-  }
-
-  html,
-  body {
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    color: #000000 !important;
-    font-size: 10.5pt !important;
-    line-height: 1.45 !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  /* Reset Dark Theme Overrides for Printing */
-  [data-bs-theme="dark"],
-  [data-bs-theme="light"],
-  body[data-bs-theme="dark"] {
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    color: #000000 !important;
-  }
-
-  [data-bs-theme="dark"] .text-dark,
-  [data-bs-theme="dark"] .text-muted,
-  [data-bs-theme="dark"] .text-secondary,
-  [data-bs-theme="dark"] .card,
-  [data-bs-theme="dark"] .glass-card,
-  [data-bs-theme="dark"] h1,
-  [data-bs-theme="dark"] h2,
-  [data-bs-theme="dark"] h3,
-  [data-bs-theme="dark"] h4,
-  [data-bs-theme="dark"] h5,
-  [data-bs-theme="dark"] h6,
-  [data-bs-theme="dark"] p,
-  [data-bs-theme="dark"] span {
-    color: #000000 !important;
-    background: #ffffff !important;
-  }
-
-  /* Navigation & Headers/Footers */
-  nav,
-  nav.navbar,
-  .navbar,
-  .navbar-nav,
-  .nav,
-  .nav-tabs,
-  .nav-pills,
-  .breadcrumb,
-  .pagination,
-  header,
-  footer,
-  .skip-link,
-  .sidebar,
-  .drawer-mobile,
-  .drawer-mobile-backdrop,
-  .offcanvas,
-  .offcanvas-backdrop {
-    display: none !important;
-    visibility: hidden !important;
-  }
-
-  /* All Buttons & Interactive Controls */
-  button,
-  .btn,
-  input[type="button"],
-  input[type="submit"],
-  input[type="reset"],
-  [role="button"],
-  .btn-group,
-  .btn-print-report,
-  .btn-print-page,
-  .copy-btn,
-  .btn-rewrite-line,
-  .copy-week-btn,
-  .theme-toggle-btn,
-  .btn-close,
-  .dropdown-toggle,
-  .dropdown-menu,
-  #shareProfileModal,
-  #btnShareProfileModal,
-  #btnExportRoadmapMarkdown,
-  #btnCopyShareText,
-  #btnWebShare,
-  #btnOpenDiffModal,
-  #btnOpenOutreachModal,
-  #btnNavExitDemo,
-  #btnExitDemo,
-  #btnUploadOwnResume,
-  #btnJumpToOutreach {
-    display: none !important;
-    visibility: hidden !important;
-  }
-
-  /* Floating Widgets, Drawers, Modals, & Overlays */
-  .floating-widget,
-  .chat-widget,
-  #chatWidget,
-  #aiChatWidget,
-  .fab,
-  .fab-mobile,
-  .back-to-top-btn,
-  #backToTopBtn,
-  .copy-toast-container,
-  #copyToastContainer,
-  .toast,
-  .toast-container,
-  .modal,
-  .modal-backdrop,
-  .tooltip,
-  .popover,
-  .mobile-action-bar,
-  .progress-overlay,
-  #sessionExpiryModal,
-  .session-warning-toast,
-  .alert-dismissible .btn-close {
-    display: none !important;
-    visibility: hidden !important;
-  }
-
-  /* Decorative Elements & Backgrounds */
-  .mesh-gradient,
-  .blob,
-  .glow,
-  .decorative-blob,
-  .bg-gradient,
-  .hero-glow {
-    display: none !important;
-  }
-
-  .container,
-  .container-fluid,
-  main,
-  #dashboardContainer {
-    max-width: 100% !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #ffffff !important;
-  }
-
-  /* Cards, Panels, & Containers: Avoid Page-Break Inside */
-  .card,
-  .glass-card,
-  .accordion-item,
-  .list-group-item,
-  .alert,
-  .kpi-tile,
-  .metric-card,
-  .chart-container,
-  .walkthrough-card,
-  .sem-skill-card,
-  figure,
-  blockquote,
-  pre,
-  section {
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    color: #000000 !important;
-    box-shadow: none !important;
-    border: 1px solid #d1d5db !important;
-    border-radius: 4px !important;
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    margin-bottom: 1rem !important;
-    padding: 1rem !important;
-  }
-
-  /* Tables: Avoid Row Splitting & Repeat Header on Each Page */
-  .table-responsive {
-    overflow: visible !important;
-    display: block !important;
-    width: 100% !important;
-  }
-
-  table,
-  .table {
-    page-break-inside: auto !important;
-    break-inside: auto !important;
-    width: 100% !important;
-    border-collapse: collapse !important;
-    margin-bottom: 1rem !important;
-    background: #ffffff !important;
-  }
-
-  thead {
-    display: table-header-group !important;
-  }
-
-  tfoot {
-    display: table-footer-group !important;
-  }
-
-  tr,
-  tbody tr,
-  thead tr {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    page-break-after: auto !important;
-    break-after: auto !important;
-  }
-
-  th,
-  td,
-  .table > :not(caption) > * > * {
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    color: #000000 !important;
-    border: 1px solid #d1d5db !important;
-    padding: 6px 10px !important;
-    font-size: 9.5pt !important;
-  }
-
-  th,
-  thead th {
-    font-weight: 700 !important;
-    background-color: #f3f4f6 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  /* Accordions: Expand All Collapsed Sections Automatically */
-  .collapse,
-  .accordion-collapse,
-  .collapsing,
-  .collapse:not(.show),
-  .accordion-collapse:not(.show) {
-    display: block !important;
-    height: auto !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    transition: none !important;
-  }
-
-  .accordion-button {
-    background: #f9fafb !important;
-    color: #000000 !important;
-    pointer-events: none !important;
-    border-bottom: 1px solid #e5e7eb !important;
-    font-weight: 600 !important;
-  }
-
-  .accordion-button::after {
-    display: none !important;
-  }
-
-  .accordion-body {
-    background: #ffffff !important;
-    color: #000000 !important;
-    padding: 0.75rem 1rem !important;
-    display: block !important;
-  }
-
-  /* Charts & Visual Indicators: Retain and Prevent Break Inside */
-  canvas,
-  svg,
-  .circular-progress-svg,
-  .chartjs-render-monitor,
-  .chart-container,
-  img {
-    max-width: 100% !important;
-    height: auto !important;
-    display: block !important;
-    visibility: visible !important;
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .badge {
-    border: 1px solid #9ca3af !important;
-    color: #000000 !important;
-    background-color: #f3f4f6 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-    font-size: 8.5pt !important;
-  }
-
-  .progress {
-    border: 1px solid #d1d5db !important;
-    background-color: #f3f4f6 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-    height: 14px !important;
-  }
-
-  .progress-bar {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-    background-color: #2563eb !important;
-  }
-
-  /* Links: Show Full URLs Only Where Useful */
-  a[href]::after {
-    content: "";
-  }
-
-  a.print-url[href^="http"]::after,
-  .print-urls a[href^="http"]::after,
-  .show-print-url[href^="http"]::after,
-  article a[href^="http"]:not([href*="javascript"]):not(.btn):not(.nav-link):not([href*="ai-campus"])::after,
-  .external-reference a[href^="http"]::after {
-    content: " (" attr(href) ")";
-    font-size: 85%;
-    font-weight: 400;
-    color: #374151 !important;
-    word-break: break-all;
-  }
-}
+/* (Print stylesheet rules placed at end of file so they win cascade over dark-mode rules) */
 /* Preparation Progress Overview Panel */
 #preparationProgressOverview {
   transition: all 0.3s ease;
@@ -2878,7 +2558,21 @@ textarea:focus-visible {
 [data-bs-theme="dark"] .stage-badge-rejected {
   color: #ea868f;
 }
-/* Session Expiration & Automatic Logout Modal */
+/* Session Expiration & Non-Blocking Warning Banner (#1239) */
+.session-warning-toast {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 1065;
+  max-width: 22rem;
+  border-radius: 0.875rem;
+  border-width: 1.5px;
+}
+
+.session-countdown-timer-inline {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
 #sessionExpiryModal .modal-content {
   border-radius: 1rem;
   overflow: hidden;
@@ -3309,12 +3003,110 @@ textarea:focus-visible {
   border-color: rgba(25, 135, 84, 0.5) !important;
 }
 
-.highlights-hidden .resume-keyword-matched {
+.highlights-hidden .resume-keyword-matched,
+.highlights-hidden .resume-highlight-number,
+.highlights-hidden .resume-highlight-verb,
+.hide-skill-highlights .resume-keyword-matched,
+.hide-number-highlights .resume-highlight-number,
+.hide-verb-highlights .resume-highlight-verb {
   background-color: transparent !important;
   color: inherit !important;
   font-weight: inherit !important;
+  font-style: inherit !important;
+  text-decoration: none !important;
   border: none !important;
   padding: 0 !important;
+}
+
+.resume-highlight-number {
+  background-color: #fff3cd;
+  color: #664d03;
+  font-weight: 700;
+  padding: 0.08rem 0.25rem;
+  border-radius: 4px;
+  border-bottom: 2px dashed #b45309;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+[data-bs-theme="dark"] .resume-highlight-number {
+  background-color: rgba(255, 193, 7, 0.22) !important;
+  color: #ffda6a !important;
+  border-bottom-color: #ffc107 !important;
+}
+
+.resume-highlight-verb {
+  background-color: #e0cffc;
+  color: #3d0a91;
+  font-weight: 600;
+  font-style: italic;
+  padding: 0.08rem 0.25rem;
+  border-radius: 4px;
+  text-decoration: underline dotted #6f42c1 2px;
+  text-underline-offset: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+[data-bs-theme="dark"] .resume-highlight-verb {
+  background-color: rgba(111, 66, 193, 0.3) !important;
+  color: #c29ffa !important;
+  text-decoration-color: #a98eda !important;
+}
+
+.resume-legend-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  background-color: var(--bs-tertiary-bg, #f8f9fa);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.resume-legend-toggle:focus-within {
+  outline: 2px solid var(--bs-primary, #0d6efd);
+  outline-offset: 2px;
+}
+
+.resume-legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.resume-legend-swatch-skill {
+  background-color: #d1e7dd;
+  border: 1px solid #198754;
+}
+
+.resume-legend-swatch-number {
+  background-color: #fff3cd;
+  border-bottom: 2px dashed #b45309;
+}
+
+.resume-legend-swatch-verb {
+  background-color: #e0cffc;
+  border-bottom: 2px dotted #6f42c1;
+}
+
+.resume-preview-box mark:focus-visible,
+.resume-finding-active-match:focus-visible {
+  outline: 2px solid var(--bs-primary, #0d6efd);
+  outline-offset: 2px;
+}
+
+.resume-finding-active-match {
+  outline: 2px solid #0d6efd;
+  outline-offset: 2px;
+  background-color: rgba(13, 110, 253, 0.18) !important;
+  border-radius: 4px;
+  transition: outline-color 0.3s ease, background-color 0.3s ease;
 }
 
 .resume-preview-box {
@@ -3891,6 +3683,12 @@ footer a:hover {
   animation: fadeIn 0.2s ease-in-out;
 }
 
+canvas[role="img"]:focus-visible {
+  outline: 2px solid var(--primary-blue, #1a73e8);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
 [data-bs-theme="dark"] .chart-table-toggle-btn {
   border-color: #475569;
   color: #e2e8f0;
@@ -4250,16 +4048,7 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-body *,
-  .app-body *::before,
-  .app-body *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+/* (Reduced-motion overrides consolidated at end of stylesheet for full cascade coverage) */
 
 /* Public landing page */
 .home-page {
@@ -5431,4 +5220,644 @@ body {
   #skillsTableWrapper {
     display: block !important;
   }
+}
+
+/* ==============================================================================
+   Print-Friendly Stylesheet for Dashboard and Report Pages (#138, #472, #1498)
+   Placed at end of cascade so all dark-mode variables & utilities are overridden.
+   ============================================================================== */
+@media print {
+  @page {
+    margin: 1.5cm 1cm;
+    size: auto;
+  }
+
+  :root,
+  html,
+  body,
+  body.app-body,
+  body.dashboard-page,
+  [data-bs-theme="dark"],
+  [data-bs-theme="light"],
+  [data-theme="dark"],
+  body[data-bs-theme="dark"] {
+    --bg-color: #ffffff !important;
+    --surface-secondary: #f8fafc !important;
+    --card-solid-bg: #ffffff !important;
+    --navbar-bg: #ffffff !important;
+    --table-color: #000000 !important;
+    --table-header-bg: #f3f4f6 !important;
+    --table-border: #d1d5db !important;
+    --border-color: #d1d5db !important;
+    --text-dark: #000000 !important;
+    --text-primary: #000000 !important;
+    --text-secondary: #374151 !important;
+    --app-canvas: #ffffff !important;
+    --app-surface: #ffffff !important;
+    --app-surface-muted: #f8fafc !important;
+    --app-ink: #000000 !important;
+    --app-ink-muted: #374151 !important;
+    --app-border: #d1d5db !important;
+    --accordion-bg: #ffffff !important;
+    --accordion-color: #000000 !important;
+    --accordion-btn-bg: #f3f4f6 !important;
+    --accordion-btn-color: #000000 !important;
+    --accordion-active-bg: #f3f4f6 !important;
+    --accordion-active-color: #000000 !important;
+    --accordion-border: #d1d5db !important;
+    --home-surface: #ffffff !important;
+    --home-soft-bg: #f8fafc !important;
+    --home-heading: #000000 !important;
+    --home-muted: #374151 !important;
+    --home-border: #d1d5db !important;
+    --bs-body-bg: #ffffff !important;
+    --bs-body-color: #000000 !important;
+    --bs-card-bg: #ffffff !important;
+    --bs-table-bg: #ffffff !important;
+    --bs-table-color: #000000 !important;
+    --bs-table-striped-bg: #f8fafc !important;
+    --bs-accordion-bg: #ffffff !important;
+    --bs-accordion-btn-bg: #f3f4f6 !important;
+    --bs-accordion-active-bg: #f3f4f6 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.45 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-bs-theme="dark"] .text-dark,
+  [data-bs-theme="dark"] .text-muted,
+  [data-bs-theme="dark"] .text-secondary,
+  [data-bs-theme="dark"] .text-white,
+  [data-bs-theme="dark"] .text-light,
+  [data-bs-theme="dark"] .text-body,
+  [data-bs-theme="dark"] h1,
+  [data-bs-theme="dark"] h2,
+  [data-bs-theme="dark"] h3,
+  [data-bs-theme="dark"] h4,
+  [data-bs-theme="dark"] h5,
+  [data-bs-theme="dark"] h6,
+  [data-bs-theme="dark"] p,
+  [data-bs-theme="dark"] span,
+  [data-bs-theme="dark"] li,
+  [data-bs-theme="dark"] td,
+  [data-bs-theme="dark"] th,
+  .text-white,
+  .text-light,
+  .text-muted,
+  .text-secondary {
+    color: #000000 !important;
+  }
+
+  [data-bs-theme="dark"] .card,
+  [data-bs-theme="dark"] .glass-card,
+  [data-bs-theme="dark"] .bg-white,
+  [data-bs-theme="dark"] .bg-light,
+  [data-bs-theme="dark"] .bg-light-subtle,
+  [data-bs-theme="dark"] .dashboard-overview-header,
+  [data-bs-theme="dark"] .dashboard-overview-metric,
+  [data-bs-theme="dark"] .dashboard-detail-group,
+  [data-bs-theme="dark"] .dashboard-page #placementReadinessSummaryCard,
+  [data-bs-theme="dark"] .dashboard-page .kpi-tile,
+  [data-bs-theme="dark"] .dashboard-page .card-header,
+  [data-bs-theme="dark"] #preparationProgressOverview .bg-white,
+  [data-bs-theme="dark"] .chart-data-table-wrapper,
+  [data-bs-theme="dark"] .chart-empty-state,
+  [data-bs-theme="dark"] .accordion-item,
+  [data-bs-theme="dark"] .accordion-body,
+  [data-bs-theme="dark"] .list-group-item,
+  .bg-dark,
+  .bg-black,
+  .bg-secondary,
+  .bg-primary,
+  .text-bg-dark,
+  .table-dark,
+  .bg-light,
+  .bg-white,
+  .bg-light-subtle,
+  [style*="linear-gradient"],
+  [style*="background"] {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    border-color: #d1d5db !important;
+  }
+
+  /* Navigation & Headers/Footers */
+  nav,
+  nav.navbar,
+  .navbar,
+  .dashboard-navbar,
+  .app-navbar,
+  .navbar-nav,
+  .navbar-collapse,
+  .navbar-toggler,
+  .app-mobile-nav,
+  .theme-mode-select,
+  .theme-toggle-btn,
+  .nav,
+  .nav-tabs,
+  .nav-pills,
+  .breadcrumb,
+  .pagination,
+  header,
+  footer,
+  .skip-link,
+  .sidebar,
+  .drawer-mobile,
+  .drawer-mobile-backdrop,
+  .offcanvas,
+  .offcanvas-backdrop,
+  .dashboard-overview-actions,
+  .dashboard-detail-toggle,
+  .d-print-none {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* All Buttons & Interactive Controls (preserve .accordion-button headers) */
+  button:not(.accordion-button),
+  .btn:not(.accordion-button),
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  [role="button"]:not(.accordion-button),
+  .btn-group,
+  .btn-print-report,
+  .btn-print-page,
+  .copy-btn,
+  .btn-copy-suggestion,
+  .btn-rewrite-line,
+  .copy-week-btn,
+  .theme-toggle-btn,
+  .btn-close,
+  .dropdown-toggle,
+  .dropdown-menu,
+  .chart-table-toggle-btn,
+  .sem-filter-btn,
+  #shareProfileModal,
+  #btnShareProfileModal,
+  #btnShareMentorModal,
+  #btnExportRoadmapMarkdown,
+  #btnCopyShareText,
+  #btnWebShare,
+  #btnOpenDiffModal,
+  #btnOpenOutreachModal,
+  #btnNavExitDemo,
+  #btnExitDemo,
+  #btnUploadOwnResume,
+  #btnJumpToOutreach,
+  #formDismissAction,
+  form:has(button[type="submit"]) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Floating Widgets, Drawers, Modals, & Overlays */
+  .floating-widget,
+  .chat-widget,
+  #chatWidget,
+  #aiChatWidget,
+  .fab,
+  .fab-mobile,
+  .back-to-top-btn,
+  #backToTopBtn,
+  .copy-toast-container,
+  #copyToastContainer,
+  .toast,
+  .toast-container,
+  .modal,
+  .modal-backdrop,
+  .tooltip,
+  .popover,
+  .mobile-action-bar,
+  .progress-overlay,
+  #sessionExpiryModal,
+  .session-warning-toast,
+  .alert-dismissible .btn-close {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Decorative Elements & Backgrounds */
+  .mesh-gradient,
+  .blob,
+  .glow,
+  .decorative-blob,
+  .bg-gradient,
+  .hero-glow {
+    display: none !important;
+  }
+
+  .container,
+  .container-fluid,
+  main,
+  .dashboard-main,
+  #dashboardContainer {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .overflow-hidden,
+  .text-truncate {
+    overflow: visible !important;
+    white-space: normal !important;
+    text-overflow: clip !important;
+    max-width: none !important;
+  }
+
+  /* Compact Cards & Panels: Avoid Page-Break Inside */
+  .card,
+  .glass-card,
+  .list-group-item,
+  .alert,
+  .kpi-tile,
+  .metric-card,
+  .dashboard-overview-metric,
+  .chart-container,
+  .walkthrough-card,
+  .sem-skill-card,
+  figure,
+  blockquote,
+  pre {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    margin-bottom: 1rem !important;
+    padding: 1rem !important;
+  }
+
+  /* Sections & Containers Wrapping Tables or Accordions Flow Across Pages */
+  section,
+  .accordion,
+  .accordion-item,
+  .dashboard-overview-header,
+  .dashboard-detail-group,
+  .card:has(table),
+  .card:has(.accordion),
+  .card:has(.card),
+  .glass-card:has(table),
+  .glass-card:has(.accordion),
+  .glass-card:has(.card) {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    overflow: visible !important;
+    margin-bottom: 1rem !important;
+  }
+
+  h1, h2, h3, h4, h5, h6,
+  .card-header,
+  .accordion-header {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Tables: Avoid Row Splitting & Repeat Header on Each Page */
+  .table-responsive,
+  .chart-data-table-wrapper {
+    overflow: visible !important;
+    display: block !important;
+    width: 100% !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  table,
+  .table {
+    display: table !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-bottom: 1rem !important;
+    background: #ffffff !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  tbody {
+    display: table-row-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  tr,
+  tbody tr,
+  thead tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  th,
+  td,
+  .table > :not(caption) > * > * {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #d1d5db !important;
+    padding: 6px 10px !important;
+    font-size: 9.5pt !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    vertical-align: top !important;
+  }
+
+  th,
+  thead th,
+  [data-bs-theme="dark"] thead.table-light th,
+  [data-bs-theme="dark"] .chart-data-table-wrapper table thead th {
+    font-weight: 700 !important;
+    background-color: #f3f4f6 !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Accordions: Expand All Collapsed Sections Automatically & Show Headers */
+  .collapse,
+  .accordion-collapse,
+  .collapsing,
+  .collapse:not(.show),
+  .accordion-collapse:not(.show) {
+    display: block !important;
+    height: auto !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    overflow: visible !important;
+    transition: none !important;
+  }
+
+  .accordion-button,
+  button.accordion-button,
+  [data-bs-theme="dark"] .accordion-button,
+  [data-bs-theme="dark"] .accordion-button:not(.collapsed) {
+    display: flex !important;
+    visibility: visible !important;
+    align-items: center !important;
+    width: 100% !important;
+    text-align: left !important;
+    padding: 0.75rem 1rem !important;
+    background: #f3f4f6 !important;
+    background-color: #f3f4f6 !important;
+    color: #000000 !important;
+    pointer-events: none !important;
+    border-bottom: 1px solid #d1d5db !important;
+    font-weight: 600 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .accordion-button::after {
+    display: none !important;
+  }
+
+  .accordion-body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0.75rem 1rem !important;
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Charts & Visual Indicators: Retain and Prevent Break Inside */
+  canvas,
+  svg,
+  .circular-progress-svg,
+  .chartjs-render-monitor,
+  .chart-container,
+  img {
+    max-width: 100% !important;
+    height: auto !important;
+    display: block !important;
+    visibility: visible !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .badge {
+    border: 1px solid #9ca3af !important;
+    color: #000000 !important;
+    background-color: #f3f4f6 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    font-size: 8.5pt !important;
+  }
+
+  .progress {
+    border: 1px solid #d1d5db !important;
+    background-color: #f3f4f6 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    height: 14px !important;
+  }
+
+  .progress-bar {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    background-color: #2563eb !important;
+  }
+
+  /* Links: Show Full URLs Only Where Useful */
+  a[href]::after {
+    content: "";
+  }
+
+  a.print-url[href^="http"]::after,
+  .print-urls a[href^="http"]::after,
+  .show-print-url[href^="http"]::after,
+  article a[href^="http"]:not([href*="javascript"]):not(.btn):not(.nav-link):not([href*="ai-campus"])::after,
+  .external-reference a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 85%;
+    font-weight: 400;
+    color: #374151 !important;
+    word-break: break-all;
+  }
+}
+
+/* ==============================================================================
+   Reduced Motion Accessibility Support (#1495)
+   Applies globally across dashboard, interview, and standalone pages when the
+   OS/browser requests prefers-reduced-motion: reduce or when manual reduced
+   motion mode is active, without resetting positioning transforms.
+   ============================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  html,
+  body,
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+  }
+
+  .fade-in,
+  .walkthrough-card,
+  .chart-data-table-wrapper,
+  .chart-empty-state,
+  .progress-step.active .step-indicator,
+  .recording-dot,
+  .voice-waveform.active .wave-bar,
+  .avatar-circle.speaking,
+  #cameraEyeReticle,
+  .streak-flame-header,
+  .streak-flame-active,
+  .pulse-warning,
+  .progress-bar-animated {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  .circular-fill-ring,
+  .progress-bar,
+  .dashboard-detail-chevron {
+    transition: none !important;
+  }
+
+  .card:hover,
+  .glass-card:hover,
+  .kpi-tile:hover,
+  .feature-card:hover,
+  .upload-area:hover,
+  .upload-area.dragover-active,
+  .upload-area.dragover-active .upload-icon,
+  .btn:hover,
+  .btn-custom-primary:hover,
+  .btn-custom-outline:hover,
+  .dashboard-card:hover,
+  .home-step-card:hover,
+  .home-feature-card:hover {
+    transform: none !important;
+  }
+}
+
+:root[data-reduced-motion="true"],
+html.reduced-motion {
+  scroll-behavior: auto !important;
+}
+
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after,
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+}
+
+:root[data-reduced-motion="true"] .fade-in,
+:root[data-reduced-motion="true"] .progress-step.active .step-indicator,
+:root[data-reduced-motion="true"] .recording-dot,
+:root[data-reduced-motion="true"] .voice-waveform.active .wave-bar,
+:root[data-reduced-motion="true"] .avatar-circle.speaking,
+:root[data-reduced-motion="true"] #cameraEyeReticle,
+:root[data-reduced-motion="true"] .streak-flame-header,
+:root[data-reduced-motion="true"] .streak-flame-active,
+:root[data-reduced-motion="true"] .pulse-warning,
+:root[data-reduced-motion="true"] .progress-bar-animated,
+html.reduced-motion .fade-in,
+html.reduced-motion .progress-step.active .step-indicator,
+html.reduced-motion .recording-dot,
+html.reduced-motion .voice-waveform.active .wave-bar,
+html.reduced-motion .avatar-circle.speaking,
+html.reduced-motion #cameraEyeReticle,
+html.reduced-motion .streak-flame-header,
+html.reduced-motion .streak-flame-active,
+html.reduced-motion .pulse-warning,
+html.reduced-motion .progress-bar-animated {
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+
+/* Accessible Glossary Term Tooltips */
+.glossary-term-tip {
+  text-decoration: underline dotted currentColor 1.5px;
+  text-underline-offset: 3px;
+  cursor: help;
+  border-radius: 3px;
+}
+
+.glossary-term-tip:focus-visible {
+  outline: 2px solid var(--bs-primary, #0d6efd);
+  outline-offset: 2px;
+}
+
+.glossary-tooltip-popup {
+  position: absolute;
+  z-index: 1080;
+  max-width: 320px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.65rem;
+  background-color: #1f2937;
+  color: #f9fafb;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+[data-bs-theme="dark"] .glossary-tooltip-popup {
+  background-color: #f8fafc;
+  color: #0f172a;
 }

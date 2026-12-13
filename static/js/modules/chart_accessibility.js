@@ -37,8 +37,97 @@ export function initChartAccessibility() {
   // Verify and ensure empty chart states are properly identified
   detectAndAnnounceEmptyCharts();
 
+  // Make visual chart canvases keyboard-navigable across data points
+  document.querySelectorAll('canvas[role="img"]').forEach((canvasEl) => {
+    enableKeyboardChartNavigation(canvasEl);
+  });
+
   // Initialize radar chart on batch_compare page if canvas is present
   initBatchCompareRadar();
+}
+
+/**
+ * Generates a concise screen-reader summary string from a numeric series.
+ * @param {string} metricName
+ * @param {Array<number>} values
+ * @param {string} unit
+ * @param {string} countNoun
+ * @returns {string}
+ */
+export function buildSeriesSummaryText(metricName, values, unit = "", countNoun = "entries") {
+  if (!Array.isArray(values) || values.length === 0) {
+    return `No ${metricName.toLowerCase()} data available.`;
+  }
+  const suffix = unit ? ` ${unit}` : "";
+  if (values.length === 1) {
+    return `${metricName} is ${values[0]}${suffix} over 1 ${countNoun === "analyses" ? "analysis" : countNoun.replace(/s$/, "")}.`;
+  }
+  const first = Number(values[0]);
+  const last = Number(values[values.length - 1]);
+  const verb = last > first ? "rose from" : (last < first ? "changed from" : "remained steady from");
+  return `${metricName} ${verb} ${first}${suffix} to ${last}${suffix} over ${values.length} ${countNoun}.`;
+}
+
+/**
+ * Enables ArrowLeft/ArrowRight/Home/End keyboard point exploration on a Chart.js canvas.
+ * @param {HTMLCanvasElement} canvasEl
+ */
+export function enableKeyboardChartNavigation(canvasEl) {
+  if (!canvasEl || canvasEl._hasKeyboardNav) return;
+  canvasEl._hasKeyboardNav = true;
+
+  if (!canvasEl.hasAttribute("tabindex")) {
+    canvasEl.setAttribute("tabindex", "0");
+  }
+
+  let activeIndex = -1;
+
+  canvasEl.addEventListener("keydown", (e) => {
+    const key = e.key;
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(key)) return;
+
+    const chart = canvasEl._chartInstance || (window.Chart && typeof window.Chart.getChart === "function" ? window.Chart.getChart(canvasEl) : null);
+    if (!chart || !chart.data || !Array.isArray(chart.data.labels) || chart.data.labels.length === 0) {
+      return;
+    }
+
+    e.preventDefault();
+    const len = chart.data.labels.length;
+    if (key === "ArrowRight") {
+      activeIndex = (activeIndex + 1) % len;
+    } else if (key === "ArrowLeft") {
+      activeIndex = activeIndex <= 0 ? len - 1 : activeIndex - 1;
+    } else if (key === "Home") {
+      activeIndex = 0;
+    } else if (key === "End") {
+      activeIndex = len - 1;
+    }
+
+    const activeElements = [];
+    chart.data.datasets.forEach((_ds, dsIdx) => {
+      if (typeof chart.isDatasetVisible === "function" && !chart.isDatasetVisible(dsIdx)) return;
+      activeElements.push({ datasetIndex: dsIdx, index: activeIndex });
+    });
+
+    if (typeof chart.setActiveElements === "function") {
+      chart.setActiveElements(activeElements);
+      if (chart.tooltip && typeof chart.tooltip.setActiveElements === "function") {
+        chart.tooltip.setActiveElements(activeElements, { x: 0, y: 0 });
+      }
+      chart.update("none");
+    }
+
+    const label = String(chart.data.labels[activeIndex]);
+    const parts = [];
+    chart.data.datasets.forEach((ds, dsIdx) => {
+      if (typeof chart.isDatasetVisible === "function" && !chart.isDatasetVisible(dsIdx)) return;
+      const val = Array.isArray(ds.data) ? ds.data[activeIndex] : undefined;
+      if (val !== undefined && val !== null) {
+        parts.push(`${ds.label || "Series"}: ${val}`);
+      }
+    });
+    announceAriaLive(`${label} (${activeIndex + 1} of ${len}): ${parts.join(", ")}`);
+  });
 }
 
 /**
@@ -211,4 +300,6 @@ if (typeof document !== "undefined") {
 if (typeof window !== "undefined") {
   window.initChartAccessibility = initChartAccessibility;
   window.toggleChartTableView = toggleChartTableView;
+  window.enableKeyboardChartNavigation = enableKeyboardChartNavigation;
+  window.buildSeriesSummaryText = buildSeriesSummaryText;
 }

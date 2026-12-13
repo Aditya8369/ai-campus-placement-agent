@@ -1,0 +1,68 @@
+<!-- Global Reading Comfort & Dyslexia Typography Settings Panel (#1223) -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="readingComfortPanel" aria-labelledby="readingComfortPanelLabel">
+  <div class="offcanvas-header border-bottom">
+    <div>
+      <h5 class="offcanvas-title fw-bold mb-0" id="readingComfortPanelLabel">
+        <i class="fa-solid fa-text-height text-primary me-2" aria-hidden="true"></i>Reading Comfort
+      </h5>
+      <div class="small text-muted rc-status-label">16px · Line 1.6 · Letter +0em</div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close Reading Comfort Settings"></button>
+  </div>
+  <div class="offcanvas-body">
+    <p class="small text-muted mb-3">
+      Adjust text size, spacing, and font across explanations, interview feedback, and roadmaps. Changes apply immediately and stay saved.
+    </p>
+
+    <div class="mb-4">
+      <label class="form-label fw-semibold small d-block mb-2">Font Size (4 steps)</label>
+      <div class="btn-group w-100" role="group" aria-label="Font size steps">
+        <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="1" aria-pressed="false">Small</button>
+        <button type="button" class="btn btn-primary active btn-sm rc-font-step-btn" data-font-step="2" aria-pressed="true">Default</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="3" aria-pressed="false">Large</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rc-font-step-btn" data-font-step="4" aria-pressed="false">XL</button>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label for="rcPanelLineSpacing" class="form-label fw-semibold small">Line Spacing</label>
+      <select id="rcPanelLineSpacing" class="form-select form-select-sm rc-line-spacing-select">
+        <option value="1.4">Compact (1.4)</option>
+        <option value="1.6" selected>Default (1.6)</option>
+        <option value="1.8">Relaxed (1.8)</option>
+        <option value="2">Extra Open (2.0)</option>
+      </select>
+    </div>
+
+    <div class="mb-3">
+      <label for="rcPanelLetterSpacing" class="form-label fw-semibold small">Letter Spacing</label>
+      <select id="rcPanelLetterSpacing" class="form-select form-select-sm rc-letter-spacing-select">
+        <option value="0" selected>Default (0em)</option>
+        <option value="0.02">Slight (+0.02em)</option>
+        <option value="0.05">Wide (+0.05em)</option>
+        <option value="0.08">Extra Wide (+0.08em)</option>
+      </select>
+    </div>
+
+    <div class="form-check form-switch mb-4 p-3 rounded-3 border bg-body-tertiary">
+      <input class="form-check-input rc-dyslexic-toggle ms-0 me-2" type="checkbox" role="switch" id="rcPanelDyslexicToggle">
+      <label class="form-check-label fw-semibold small" for="rcPanelDyslexicToggle">
+        Use dyslexia-friendly font (OpenDyslexic)
+      </label>
+      <div class="small text-muted mt-1">Self-hosted OpenDyslexic typeface licensed under SIL OFL 1.1.</div>
+    </div>
+
+    <div class="p-3 rounded-3 border bg-light mb-3">
+      <div class="small fw-semibold text-secondary mb-1">Live Preview</div>
+      <div class="rc-preview-box mb-0">
+        Your resume matched 82% of backend skills. Focus next on quantified latency metrics and REST API error handling.
+      </div>
+    </div>
+
+    <div class="d-grid">
+      <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill rc-reset-btn">
+        <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i>Reset Reading Comfort to Defaults
+      </button>
+    </div>
+  </div>
+</div>

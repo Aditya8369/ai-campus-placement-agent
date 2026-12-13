@@ -213,9 +213,26 @@
           </div>
 
           {% if analytics.score_trend %}
+          <!-- Dynamic Chart Summary (#1132) -->
+          <p class="small text-muted mb-2" id="scoreTrendSummary">
+            {% if analytics.score_trend|length == 1 %}
+              Mock interview score is {{ analytics.score_trend[0].score }}% over 1 session ({{ analytics.score_trend[0].company }}).
+            {% else %}
+              {% set s_first = analytics.score_trend[0].score|float %}
+              {% set s_last = analytics.score_trend[-1].score|float %}
+              {% if s_last > s_first %}
+                Mock interview score rose from {{ analytics.score_trend[0].score }}% to {{ analytics.score_trend[-1].score }}% across {{ analytics.score_trend|length }} sessions.
+              {% elif s_last < s_first %}
+                Mock interview score changed from {{ analytics.score_trend[0].score }}% to {{ analytics.score_trend[-1].score }}% across {{ analytics.score_trend|length }} sessions.
+              {% else %}
+                Mock interview score remained steady at {{ analytics.score_trend[-1].score }}% across {{ analytics.score_trend|length }} sessions.
+              {% endif %}
+            {% endif %}
+          </p>
+
           <!-- Chart View Container -->
           <div id="scoreTrendChartWrapper" style="position: relative; height: 260px;">
-            <canvas id="scoreTrendChart" role="img" aria-label="Mock interview performance score progression trend chart">
+            <canvas id="scoreTrendChart" role="img" tabindex="0" aria-label="Mock interview performance score progression trend chart" aria-describedby="scoreTrendSummary">
               <p>Performance score progression chart visualization</p>
             </canvas>
           </div>

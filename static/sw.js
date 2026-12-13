@@ -12,6 +12,8 @@ const OFFLINE_URL = '/offline';
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/manifest.json',
+  '/companies',
+  '/privacy',
   '/static/css/style.css',
   '/static/css/print.css',
   '/static/js/script.js',
@@ -171,4 +173,51 @@ self.addEventListener('fetch', event => {
 
   // Fallback: standard network fetch
   event.respondWith(fetch(request));
+});
+
+// Web Push Notification Listener (#1135)
+self.addEventListener('push', event => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch (e) {
+      payload = { body: event.data.text() };
+    }
+  }
+
+  const title = payload.title || 'Placement Reminder';
+  const targetUrl = (payload.data && typeof payload.data.url === 'string' && payload.data.url.startsWith('/'))
+    ? payload.data.url
+    : '/calendar';
+
+  const options = {
+    body: payload.body || 'You have an upcoming placement deadline or reminder.',
+    icon: payload.icon || '/static/icons/icon-192x192.png',
+    badge: payload.badge || '/static/icons/icon-192x192.png',
+    data: { url: targetUrl }
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && typeof event.notification.data.url === 'string' && event.notification.data.url.startsWith('/'))
+    ? event.notification.data.url
+    : '/calendar';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
 });

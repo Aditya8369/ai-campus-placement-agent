@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Behavioral STAR Story Builder & Competency Mapper</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/star-builder" class="btn btn-primary btn-sm">STAR Story Builder</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">Behavioral STAR Story Builder & Competency Mapper</h1>
+                <p class="text-muted mb-0">
+                    Map engineering experiences to leadership & ownership competencies, verify word-count balance across
+                    <strong>S / T / A / R</strong> sections, and export a printable Markdown crib sheet.
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" id="btnPrintStarCribSheet" class="btn btn-outline-secondary btn-sm">
+                    Print Crib Sheet
+                </button>
+                <a href="/api/star-stories/export.md" id="btnExportStarCribSheetMd"
+                    class="btn btn-outline-primary btn-sm">
+                    Export Crib Sheet (.md)
+                </a>
+            </div>
+        </div>
+
+        <div id="starAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Step 1: Guided STAR Editor with Live Word-Count Balance -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0" id="starFormHeading">1. Draft Behavioral STAR Story</h2>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="liveStarTotalWordsBadge" class="badge bg-secondary font-monospace">0 words (~0s)</span>
+                    <button type="button" id="btnCancelEditStar" class="btn btn-outline-secondary btn-sm d-none">
+                        Cancel Edit
+                    </button>
+                </div>
+            </div>
+
+            <div class="card-body">
+                <form id="starStoryForm" class="vstack gap-3">
+                    <input type="hidden" id="editingStarStoryId" value="">
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="starTitleInput" class="form-label small fw-semibold">Story Headline <span
+                                    class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm" id="starTitleInput"
+                                placeholder="e.g., Eliminated Race Condition in High-Traffic Queue" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="starProjectContextInput" class="form-label small fw-semibold">Project /
+                                Internship / Hackathon Context</label>
+                            <input type="text" class="form-control form-control-sm" id="starProjectContextInput"
+                                placeholder="e.g., Backend Internship at BharatCares / Capstone">
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="form-label small fw-semibold d-block mb-1">Leadership & Ownership Competency
+                            Tags:</span>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for code, lbl in competencies.items() %}
+                            <div class="form-check form-check-inline border rounded px-2 py-1 bg-body-tertiary">
+                                <input class="form-check-input star-comp-checkbox" type="checkbox" id="comp-{{ code }}"
+                                    value="{{ code }}" {% if code=='ownership_bias' %}checked{% endif %}>
+                                <label class="form-check-label small" for="comp-{{ code }}">{{ lbl }}</label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Live Word-Count Balance Bar (Target: 20% S / 10% T / 45% A / 25% R) -->
+                    <div class="p-2 rounded border bg-body-tertiary">
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <span>Live S / T / A / R Word Balance (Ideal: ~20% S • 10% T • 45% A • 25% R)</span>
+                            <span id="liveStarRatioSummary" class="font-monospace">S: 0% | T: 0% | A: 0% | R: 0%</span>
+                        </div>
+                        <div class="progress" style="height: 10px;">
+                            <div id="barShareS" class="progress-bar bg-secondary" style="width: 0%;" title="Situation">
+                            </div>
+                            <div id="barShareT" class="progress-bar bg-info" style="width: 0%;" title="Task"></div>
+                            <div id="barShareA" class="progress-bar bg-primary" style="width: 0%;" title="Action"></div>
+                            <div id="barShareR" class="progress-bar bg-success" style="width: 0%;" title="Result"></div>
+                        </div>
+                        <div id="liveStarBalanceTip" class="small text-muted mt-1">
+                            Keep Situation + Task concise and dedicate ~45% of your story to the specific Actions you
+                            owned.
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between">
+                                <label for="starSituationText" class="form-label small fw-semibold text-secondary">S —
+                                    Situation (Context) <span class="text-danger">*</span></label>
+                                <small id="cntWordsS" class="text-muted font-monospace">0w</small>
+                            </div>
+                            <textarea class="form-control form-control-sm star-section-textarea" id="starSituationText"
+                                rows="3" placeholder="Set the context concisely in 2–3 sentences..."
+                                required></textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between">
+                                <label for="starTaskText" class="form-label small fw-semibold text-info-emphasis">T —
+                                    Task (Your Responsibility) <span class="text-danger">*</span></label>
+                                <small id="cntWordsT" class="text-muted font-monospace">0w</small>
+                            </div>
+                            <textarea class="form-control form-control-sm star-section-textarea" id="starTaskText"
+                                rows="3" placeholder="Define your concrete goal, constraint, or SLA target..."
+                                required></textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between">
+                                <label for="starActionText" class="form-label small fw-semibold text-primary">A — Action
+                                    (Your Technical Execution) <span class="text-danger">*</span></label>
+                                <small id="cntWordsA" class="text-muted font-monospace">0w</small>
+                            </div>
+                            <textarea class="form-control form-control-sm star-section-textarea" id="starActionText"
+                                rows="4"
+                                placeholder="Use 'I' statements: debugging steps, trade-offs evaluated, code/architecture shipped..."
+                                required></textarea>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="d-flex justify-content-between">
+                                <label for="starResultText" class="form-label small fw-semibold text-success">R — Result
+                                    (Quantified Impact & Learning) <span class="text-danger">*</span></label>
+                                <small id="cntWordsR" class="text-muted font-monospace">0w</small>
+                            </div>
+                            <textarea class="form-control form-control-sm star-section-textarea" id="starResultText"
+                                rows="4"
+                                placeholder="Share concrete metrics (latency, accuracy, users) and key engineering takeaways..."
+                                required></textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" id="btnSaveStarStory" class="btn btn-primary">
+                            Save STAR Story
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Step 2: Saved Behavioral Story Bank -->
+        <section class="card shadow-sm">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="h5 mb-0">2. Saved Behavioral Story Bank</h2>
+                    <span id="starStoriesCountBadge" class="badge bg-secondary">{{ stories | length }}</span>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <label for="filterStarCompetency" class="visually-hidden">Filter by competency</label>
+                    <select id="filterStarCompetency" class="form-select form-select-sm">
+                        <option value="all" selected>All Competencies</option>
+                        {% for code, lbl in competencies.items() %}
+                        <option value="{{ code }}">{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="card-body vstack gap-3" id="starStoriesListContainer">
+                {% if stories %}
+                {% for story in stories %}
+                <article class="border rounded p-3" data-story-id="{{ story.id }}">
+                    <div
+                        class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2 pb-2 border-bottom">
+                        <div>
+                            <h3 class="h6 fw-bold mb-1">{{ story.title }}</h3>
+                            <div class="small text-muted mb-1">
+                                {% if story.project_context %}{{ story.project_context }} • {% endif %}
+                                {{ story.balance.total_words }} words (~{{ story.balance.estimated_speaking_seconds }}s)
+                                •
+                                <span
+                                    class="badge {% if story.balance.is_well_balanced %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                    Balance: {{ story.balance.balance_score }}/100
+                                </span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for lbl in story.competency_labels %}
+                                <span class="badge bg-light text-dark border">{{ lbl }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm btn-edit-star"
+                                data-story='{{ story | tojson }}'>
+                                Edit
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm btn-delete-star"
+                                data-id="{{ story.id }}">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 small">
+                        <div class="col-md-6"><strong>S:</strong> {{ story.situation }}</div>
+                        <div class="col-md-6"><strong>T:</strong> {{ story.task }}</div>
+                        <div class="col-md-6"><strong>A:</strong> {{ story.action }}</div>
+                        <div class="col-md-6"><strong>R:</strong> {{ story.result }}</div>
+                    </div>
+                </article>
+                {% endfor %}
+                {% else %}
+                <p class="text-center text-muted py-4 mb-0">
+                    No STAR stories saved yet. Draft your first engineering behavioral story above!
+                </p>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/star_builder.js') }}"></script>
+</body>
+
+</html>

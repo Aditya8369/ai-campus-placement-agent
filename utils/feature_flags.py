@@ -1,6 +1,5 @@
 """
 Feature Flag Service (#854).
-============================
 Provides dynamic runtime feature flag management backed by environment variables
 and a persistent SQLite table with optional percentage-based gradual rollout.
 

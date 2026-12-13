@@ -12,11 +12,35 @@ import json
 import logging
 import sqlite3
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
+import config
 from db.connection import get_connection, transaction
 
 logger = logging.getLogger(__name__)
+
+
+def get_streak_reference_date(
+    now_utc: Optional[datetime.datetime] = None,
+    timezone_name: Optional[str] = None,
+) -> Tuple[str, str]:
+    """
+    Resolves the canonical calendar date (YYYY-MM-DD) for streak calculations
+    using a single explicit IANA timezone rule, safely handling DST transitions.
+    """
+    tz_name = (timezone_name or getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata") or "UTC").strip()
+    try:
+        tz = ZoneInfo(tz_name)
+    except Exception:
+        tz_name = "UTC"
+        tz = datetime.timezone.utc
+
+    utc_dt = now_utc if now_utc is not None else datetime.datetime.now(datetime.timezone.utc)
+    if utc_dt.tzinfo is None:
+        utc_dt = utc_dt.replace(tzinfo=datetime.timezone.utc)
+    local_dt = utc_dt.astimezone(tz)
+    return local_dt.date().isoformat(), tz_name
 
 
 def record_preparation_activity(
@@ -25,6 +49,7 @@ def record_preparation_activity(
     metadata: Optional[Dict[str, Any]] = None,
     activity_date: Optional[str] = None,
     db_path: Optional[str] = None,
+    timezone_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Logs a meaningful placement preparation activity for the student on a specific date (#236).
@@ -33,7 +58,8 @@ def record_preparation_activity(
     """
     effective_student_id = (student_id or "default_student").strip()
     act_type = (activity_type or "general_practice").strip().lower()
-    target_date = (activity_date or datetime.date.today().isoformat()).strip()
+    computed_date, tz_name = get_streak_reference_date(timezone_name=timezone_name)
+    target_date = (activity_date or computed_date).strip()
     meta_json = json.dumps(metadata or {})
     rec_id = f"act-{uuid.uuid4().hex[:12]}"
 
@@ -48,14 +74,18 @@ def record_preparation_activity(
                 """,
                 (rec_id, effective_student_id, target_date, act_type, meta_json),
             )
-            streak_data = _recalculate_student_streak(cursor, effective_student_id)
+            streak_data = _recalculate_student_streak(cursor, effective_student_id, timezone_name=tz_name)
             return streak_data
     except Exception as e:
         logger.error(f"Error recording preparation activity for {student_id}: {e}")
-        return get_student_streak(student_id, db_path=db_path)
+        return get_student_streak(student_id, db_path=db_path, timezone_name=timezone_name)
 
 
-def _recalculate_student_streak(cursor: sqlite3.Cursor, student_id: str) -> Dict[str, Any]:
+def _recalculate_student_streak(
+    cursor: sqlite3.Cursor,
+    student_id: str,
+    timezone_name: Optional[str] = None,
+) -> Dict[str, Any]:
     """
     Internal calculation helper that computes current and longest streak across unique active days.
     Guarantees that multiple activities on the same day only count as 1 active day.
@@ -117,7 +147,8 @@ def _recalculate_student_streak(cursor: sqlite3.Cursor, student_id: str) -> Dict
         longest = max(longest, cur_run)
         prev_d = d
 
-    today = datetime.date.today()
+    today_iso, tz_name = get_streak_reference_date(timezone_name=timezone_name)
+    today = datetime.date.fromisoformat(today_iso)
     yesterday = today - datetime.timedelta(days=1)
     active_today = today in dates_set
 
@@ -197,7 +228,8 @@ def get_streak_calendar(
 ) -> Dict[str, Any]:
     """Returns monthly calendar matrix indicating active preparation days for tracker (#236)."""
     effective_student_id = (student_id or "default_student").strip()
-    today = datetime.date.today()
+    today_iso, tz_name = get_streak_reference_date(timezone_name=timezone_name)
+    today = datetime.date.fromisoformat(today_iso)
     target_year = year if year and 2020 <= year <= 2035 else today.year
     target_month = month if month and 1 <= month <= 12 else today.month
 

@@ -7,22 +7,39 @@ import secrets
 import time
 from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any, Union
-from db.connection import create_connection, get_connection, transaction
+from db.connection import (
+    configure_sqlite_connection,
+    create_connection,
+    get_connection,
+    is_postgres_connection,
+    transaction,
+)
 import config
 from config import Config
 
 logger = logging.getLogger(__name__)
 
-def get_db_connection() -> Any:
+
+def get_db_connection(db_path: Optional[str] = None) -> Any:
     """
-    Establishes and returns a connection to the configured database (SQLite by default,
-    or PostgreSQL when DATABASE_URL / POSTGRES_URL is set).
+    Establishes and returns a connection to the configured database (SQLite with WAL mode
+    and busy_timeout by default, or PostgreSQL when DATABASE_URL / POSTGRES_URL is set).
     """
-    return create_connection()
+    return create_connection(db_path)
+
+
+def _begin_immediate_if_sqlite(conn: Any) -> None:
+    """
+    Starts an immediate SQLite write transaction so concurrent writers wait on busy_timeout
+    instead of hitting SQLITE_BUSY_SNAPSHOT during read-then-write upgrades (#1492).
+    """
+    if not is_postgres_connection(conn) and not getattr(conn, "in_transaction", False):
+        conn.execute("BEGIN IMMEDIATE")
 
 def get_analysis_by_id(analysis_id: str) -> Optional[Dict[str, Any]]:
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute(
             "SELECT * FROM analyses WHERE id = ?",
             (analysis_id,),
@@ -65,6 +82,7 @@ def update_analysis_section(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute(
             "SELECT results_json FROM analyses WHERE id = ?",
             (analysis_id,),
@@ -147,6 +165,28 @@ def init_db() -> None:
                 answers_json TEXT NOT NULL,
                 completed INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (analysis_id) REFERENCES analyses (id)
+            )
+        """)
+
+        # Table 2b: Per-answer & score SQLite persistence (#1504)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS interview_answers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                analysis_id TEXT NOT NULL DEFAULT '',
+                question_index INTEGER NOT NULL,
+                question_text TEXT NOT NULL DEFAULT '',
+                question_type TEXT NOT NULL DEFAULT 'Technical',
+                answer_text TEXT NOT NULL DEFAULT '',
+                score REAL NOT NULL DEFAULT 0.0,
+                technical_accuracy REAL,
+                communication_score REAL,
+                confidence_score REAL,
+                verbal_clarity_score REAL,
+                evaluation_json TEXT NOT NULL DEFAULT '{}',
+                attempt_number INTEGER NOT NULL DEFAULT 1,
+                submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(session_id, question_index)
             )
         """)
 
@@ -1068,6 +1108,16 @@ def init_db() -> None:
     finally:
         conn.close()
 
+
+def _try_award_achievement_badges(student_id: str, conn: Optional[sqlite3.Connection] = None) -> None:
+    """Non-blocking milestone badge evaluation hook invoked on core student events (#1222)."""
+    try:
+        from utils.achievement_badge_service import evaluate_and_award_badges
+        evaluate_and_award_badges(student_id, conn=conn)
+    except Exception as badge_err:
+        logger.debug(f"Milestone badge evaluation skipped for {student_id}: {badge_err}")
+
+
 def save_analysis(
     analysis_id: str,
     resume_filename: str,
@@ -1092,6 +1142,7 @@ def save_analysis(
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -1216,6 +1267,7 @@ def save_analysis(
             )
         except Exception as streak_err:
             logger.warning(f"Failed to record preparation activity on save_analysis: {streak_err}")
+        _try_award_achievement_badges(effective_student_id, conn=conn)
     except Exception as e:
         logger.error(f"Error saving analysis {analysis_id} to database: {str(e)}")
         raise e
@@ -1271,6 +1323,7 @@ def get_student_versions(student_id: str, company_name: Optional[str] = None) ->
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         
@@ -1324,6 +1377,7 @@ def get_previous_analysis(
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("PRAGMA table_info(analyses)")
@@ -1381,6 +1435,7 @@ def get_previous_analysis_for_target(
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("PRAGMA table_info(analyses)")
@@ -1444,6 +1499,7 @@ def get_student_versions_for_target(
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("PRAGMA table_info(analyses)")
@@ -1568,6 +1624,7 @@ def create_interview_session(interview_id: str, analysis_id: str, questions_list
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         cursor.execute("""
             INSERT INTO interviews (id, analysis_id, current_question_index, questions_json, answers_json, completed)
@@ -1603,11 +1660,10 @@ def get_interview_session(interview_id: str) -> dict:
         conn.close()
 
 def update_interview_session(interview_id: str, current_question_index: int, answers_list: list, completed: bool) -> None:
-    """
-    Updates the progress, answer list, and completion status of an active interview session.
-    """
+    """Updates the progress, answer list, and completion status of an active interview session."""
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         cursor.execute("""
             UPDATE interviews
@@ -1616,6 +1672,14 @@ def update_interview_session(interview_id: str, current_question_index: int, ans
         """, (current_question_index, json.dumps(answers_list), 1 if completed else 0, interview_id))
         conn.commit()
         logger.info(f"Interview session {interview_id} updated. Current index: {current_question_index}. Completed: {completed}")
+        if completed:
+            cursor.execute(
+                "SELECT a.student_id FROM interviews i JOIN analyses a ON i.analysis_id = a.id WHERE i.id = ?",
+                (interview_id,)
+            )
+            owner_row = cursor.fetchone()
+            if owner_row and owner_row[0]:
+                _try_award_achievement_badges(str(owner_row[0]), conn=conn)
     except Exception as e:
         logger.error(f"Error updating interview session {interview_id}: {str(e)}")
         raise e
@@ -1853,6 +1917,7 @@ def save_batch_comparison(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -1915,7 +1980,9 @@ def save_job_application(
     resume_filename: Optional[str] = None,
     resume_version: Optional[int] = None,
     job_description_snapshot: Optional[str] = None,
-    deadline_date: Optional[str] = None
+    deadline_date: Optional[str] = None,
+    scheduled_at_utc: Optional[str] = None,
+    duration_minutes: int = 60,
 ) -> None:
     """
     Saves or updates a candidate job application record (#143, #193, #298).
@@ -1927,34 +1994,74 @@ def save_job_application(
         cursor = conn.cursor()
         date_str = application_date or datetime.date.today().isoformat()
         clean_deadline = deadline_date.strip() if deadline_date and isinstance(deadline_date, str) else None
-        cursor.execute("""
-            INSERT OR REPLACE INTO job_applications (
-                id, student_id, company_name, role_title, status, application_date,
-                job_url, job_description, notes, location, job_type, experience_level,
-                resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
-                deadline_date
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            app_id,
-            student_id.strip() if student_id else "default_student",
-            company_name.strip(),
-            role_title.strip(),
-            status.strip(),
-            date_str,
-            (job_url or "").strip(),
-            (job_description or "").strip(),
-            (notes or "").strip(),
-            (location or "Remote").strip(),
-            (job_type or "Full-Time").strip(),
-            (experience_level or "Entry-Level").strip(),
-            (resume_analysis_id or "").strip() or None,
-            (resume_filename or "").strip() or None,
-            resume_version,
-            (job_description_snapshot or "").strip() or None,
-            clean_deadline
-        ))
+        calc_scheduled_utc = scheduled_at_utc
+        if not calc_scheduled_utc and clean_deadline:
+            from utils.schedule_conflict_service import parse_timestamp_to_utc
+            parsed_dl = parse_timestamp_to_utc(clean_deadline, default_tz="UTC")
+            if parsed_dl is not None:
+                calc_scheduled_utc = parsed_dl.isoformat().replace("+00:00", "Z")
+
+        cursor.execute("PRAGMA table_info(job_applications)")
+        app_cols = {row[1] for row in cursor.fetchall()}
+        if {"scheduled_at_utc", "duration_minutes"}.issubset(app_cols):
+            cursor.execute("""
+                INSERT OR REPLACE INTO job_applications (
+                    id, student_id, company_name, role_title, status, application_date,
+                    job_url, job_description, notes, location, job_type, experience_level,
+                    resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
+                    deadline_date, scheduled_at_utc, duration_minutes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                app_id,
+                student_id.strip() if student_id else "default_student",
+                company_name.strip(),
+                role_title.strip(),
+                status.strip(),
+                date_str,
+                (job_url or "").strip(),
+                (job_description or "").strip(),
+                (notes or "").strip(),
+                (location or "Remote").strip(),
+                (job_type or "Full-Time").strip(),
+                (experience_level or "Entry-Level").strip(),
+                (resume_analysis_id or "").strip() or None,
+                (resume_filename or "").strip() or None,
+                resume_version,
+                (job_description_snapshot or "").strip() or None,
+                clean_deadline,
+                calc_scheduled_utc,
+                int(duration_minutes or 60)
+            ))
+        else:
+            cursor.execute("""
+                INSERT OR REPLACE INTO job_applications (
+                    id, student_id, company_name, role_title, status, application_date,
+                    job_url, job_description, notes, location, job_type, experience_level,
+                    resume_analysis_id, resume_filename, resume_version, job_description_snapshot,
+                    deadline_date
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                app_id,
+                student_id.strip() if student_id else "default_student",
+                company_name.strip(),
+                role_title.strip(),
+                status.strip(),
+                date_str,
+                (job_url or "").strip(),
+                (job_description or "").strip(),
+                (notes or "").strip(),
+                (location or "Remote").strip(),
+                (job_type or "Full-Time").strip(),
+                (experience_level or "Entry-Level").strip(),
+                (resume_analysis_id or "").strip() or None,
+                (resume_filename or "").strip() or None,
+                resume_version,
+                (job_description_snapshot or "").strip() or None,
+                clean_deadline
+            ))
         conn.commit()
         logger.info(f"Saved job application {app_id} for student {student_id}")
+        _try_award_achievement_badges(student_id.strip() if student_id else "default_student", conn=conn)
     except Exception as e:
         logger.error(f"Error saving job application {app_id}: {e}")
         raise e
@@ -2006,11 +2113,12 @@ def get_job_applications(
         where_clause = f"WHERE {' AND '.join(conditions)}"
 
         if sort_by == "oldest":
-            order_clause = "ORDER BY application_date ASC, created_at ASC"
-        elif sort_by == "company":
-            order_clause = "ORDER BY company_name ASC"
+            order_clause = "ORDER BY application_date ASC, created_at ASC, id ASC"
+        elif sort_by in ("company", "company_asc", "company_desc"):
+            comp_dir = "DESC" if sort_by == "company_desc" else "ASC"
+            order_clause = f"ORDER BY LOWER(company_name) {comp_dir}, created_at DESC, id ASC"
         else:
-            order_clause = "ORDER BY application_date DESC, created_at DESC"
+            order_clause = "ORDER BY application_date DESC, created_at DESC, id ASC"
 
         query = f"SELECT * FROM job_applications {where_clause} {order_clause}"
         cursor.execute(query, params)
@@ -2052,7 +2160,10 @@ def update_job_application_status(app_id: str, student_id: str, new_status: str)
             (new_status.strip(), app_id, student_id)
         )
         conn.commit()
-        return cursor.rowcount > 0
+        updated = cursor.rowcount > 0
+        if updated:
+            _try_award_achievement_badges(student_id, conn=conn)
+        return updated
     except Exception as e:
         logger.error(f"Error updating job application status for {app_id}: {e}")
         return False
@@ -2144,7 +2255,10 @@ def update_job_application(
             student_id.strip() if student_id else "default_student"
         ))
         conn.commit()
-        return cursor.rowcount > 0
+        updated = cursor.rowcount > 0
+        if updated:
+            _try_award_achievement_badges(student_id.strip() if student_id else "default_student", conn=conn)
+        return updated
     except Exception as e:
         logger.error(f"Error updating job application {app_id}: {e}")
         return False
@@ -2678,6 +2792,7 @@ def get_user_placement_history(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -3034,6 +3149,7 @@ def get_active_auth_session(session_id: str, token: str, user_id: str) -> Option
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute(
             """
             SELECT id, user_id, client_label, created_at, last_seen_at
@@ -3543,33 +3659,75 @@ def save_calendar_event(
     company_name: Optional[str] = None,
     description: Optional[str] = None,
     priority: str = "Medium",
-    completed: bool = False
+    completed: bool = False,
+    start_at_utc: Optional[str] = None,
+    end_at_utc: Optional[str] = None,
+    duration_minutes: int = 60,
+    source_timezone: str = "UTC",
 ) -> str:
     """
     Creates or updates a candidate placement preparation calendar event (#190).
-    Enforces per-student data isolation.
+    Enforces per-student data isolation and stores normalized UTC window fields (#1221).
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
-        cursor.execute("""
-            INSERT OR REPLACE INTO preparation_calendar_events (
-                id, student_id, title, event_type, event_date, event_time,
-                company_name, description, priority, completed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            event_id,
-            effective_student_id,
-            title.strip(),
-            event_type.strip().lower(),
-            event_date.strip(),
-            (event_time or "").strip(),
-            (company_name or "").strip(),
-            (description or "").strip(),
-            priority.strip(),
-            1 if completed else 0
-        ))
+        calc_start_utc = start_at_utc
+        calc_end_utc = end_at_utc
+        if not calc_start_utc and event_time:
+            from utils.schedule_conflict_service import compute_utc_window
+            calc_start_utc, calc_end_utc = compute_utc_window(
+                event_date=event_date,
+                event_time=event_time,
+                duration_minutes=duration_minutes,
+                source_timezone=source_timezone,
+            )
+
+        cursor.execute("PRAGMA table_info(preparation_calendar_events)")
+        cal_cols = {row[1] for row in cursor.fetchall()}
+        if {"start_at_utc", "end_at_utc", "duration_minutes", "source_timezone"}.issubset(cal_cols):
+            cursor.execute("""
+                INSERT OR REPLACE INTO preparation_calendar_events (
+                    id, student_id, title, event_type, event_date, event_time,
+                    company_name, description, priority, completed,
+                    start_at_utc, end_at_utc, duration_minutes, source_timezone
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event_id,
+                effective_student_id,
+                title.strip(),
+                event_type.strip().lower(),
+                event_date.strip(),
+                (event_time or "").strip(),
+                (company_name or "").strip(),
+                (description or "").strip(),
+                priority.strip(),
+                1 if completed else 0,
+                calc_start_utc,
+                calc_end_utc,
+                int(duration_minutes or 60),
+                (source_timezone or "UTC").strip()
+            ))
+        else:
+            cursor.execute("""
+                INSERT OR REPLACE INTO preparation_calendar_events (
+                    id, student_id, title, event_type, event_date, event_time,
+                    company_name, description, priority, completed
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                event_id,
+                effective_student_id,
+                title.strip(),
+                event_type.strip().lower(),
+                event_date.strip(),
+                (event_time or "").strip(),
+                (company_name or "").strip(),
+                (description or "").strip(),
+                priority.strip(),
+                1 if completed else 0
+            ))
         conn.commit()
         logger.info(f"Saved calendar event {event_id} for student {effective_student_id}")
         return event_id
@@ -3591,6 +3749,7 @@ def get_calendar_events(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         conditions = ["student_id = ?"]
@@ -3634,6 +3793,7 @@ def update_calendar_event(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -3668,6 +3828,7 @@ def delete_calendar_event(event_id: str, student_id: str) -> bool:
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute(
@@ -3724,6 +3885,7 @@ def get_company_checklist(student_id: str, company_name: str) -> Dict[str, Any]:
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         comp = (company_name or "Google").strip()
@@ -3795,6 +3957,7 @@ def save_company_checklist(student_id: str, company_name: str, checklist_data: D
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         comp = (company_name or "Google").strip()
@@ -3856,6 +4019,7 @@ def save_coding_submission(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -3912,6 +4076,7 @@ def get_coding_submissions(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         conditions = ["student_id = ?"]
@@ -4412,6 +4577,7 @@ def save_coding_bookmark(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         p_id = str(problem_id).strip()
@@ -4446,6 +4612,7 @@ def remove_coding_bookmark(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         p_id = str(problem_id).strip()
@@ -4473,6 +4640,7 @@ def get_coding_bookmarks(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4513,6 +4681,7 @@ def is_coding_bookmarked(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         p_id = str(problem_id).strip()
@@ -4552,6 +4721,7 @@ def save_interview_bookmark(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4618,6 +4788,7 @@ def remove_interview_bookmark(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4648,6 +4819,7 @@ def get_interview_bookmarks(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4706,6 +4878,7 @@ def get_interview_bookmark_by_id(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4769,6 +4942,7 @@ def update_interview_bookmark_practice(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4802,6 +4976,7 @@ def reset_interview_bookmarks_practice(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4838,6 +5013,7 @@ def get_interview_bookmark_practice_stats(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4877,6 +5053,7 @@ def is_interview_bookmarked(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4906,6 +5083,7 @@ def create_preparation_note(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         note_id = f"note-{uuid.uuid4().hex[:12]}"
@@ -4956,6 +5134,7 @@ def get_preparation_notes(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4998,6 +5177,7 @@ def get_preparation_note_by_id(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -5027,6 +5207,7 @@ def update_preparation_note(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         valid_categories = ["Technical", "HR", "DSA", "Company Preparation"]
@@ -5059,6 +5240,7 @@ def delete_preparation_note(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -5084,6 +5266,7 @@ def get_note_category_counts(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -5181,6 +5364,7 @@ def get_analysis_annotation(
     """Fetch one annotation only when it belongs to the requesting user and analysis."""
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute(
             """
             SELECT id, analysis_id, student_id, annotation_type, section, content, created_at, updated_at
@@ -5548,6 +5732,7 @@ def get_saved_job_description_by_id(
     """Gets one saved job description only when it belongs to the student."""
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute("""
             SELECT * FROM saved_job_descriptions
             WHERE id = ? AND student_id = ?
@@ -6335,6 +6520,7 @@ def record_preparation_activity(
     import datetime
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         act_type = (activity_type or "general_practice").strip().lower()
@@ -6353,6 +6539,7 @@ def record_preparation_activity(
         # Recalculate streak metrics based on unique active calendar days
         streak_data = _recalculate_student_streak(cursor, effective_student_id)
         conn.commit()
+        _try_award_achievement_badges(effective_student_id, conn=conn)
         return streak_data
     except Exception as e:
         logger.error(f"Error recording preparation activity for {student_id}: {e}")
@@ -6474,6 +6661,7 @@ def get_student_streak(student_id: str) -> Dict[str, Any]:
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         return _recalculate_student_streak(cursor, effective_student_id)
@@ -6573,6 +6761,7 @@ def get_recent_preparation_activities(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -7091,7 +7280,9 @@ from db.interviews import (
     create_preparation_note,
     delete_preparation_note,
     delete_student_gd_attempts,
+    ensure_interview_answers_table,
     get_gd_attempt_by_id,
+    get_interview_answers,
     get_interview_bookmark_by_id,
     get_interview_bookmark_practice_stats,
     get_interview_bookmarks,

@@ -1,0 +1,191 @@
+{
+    "schema_version": "1.0",
+    "scenarios": [
+        {
+            "id": "port_8000_conflict",
+            "title": "Identify Process Holding TCP Port 8000 (`Address already in use`)",
+            "category": "Networking & Sockets",
+            "difficulty": "Easy",
+            "incident_context": "Your FastAPI deployment fails to start with `ERROR: [Errno 98] Address already in use` on port `8000`. Inspect listening TCP sockets along with the owning PID and process name.",
+            "simulated_terminal_output": "State   Recv-Q  Send-Q   Local Address:Port    Peer Address:Port  Process\nLISTEN  0       128            0.0.0.0:8000         0.0.0.0:*      users:((\"gunicorn\",pid=4182,fd=5))",
+            "accepted_patterns": [
+                "^ss\\s+(?:-[a-zA-Z]*t[a-zA-Z]*l[a-zA-Z]*p[a-zA-Z]*n[a-zA-Z]*|-[a-zA-Z]*l[a-zA-Z]*t[a-zA-Z]*n[a-zA-Z]*p[a-zA-Z]*)(?:\\s*\\|\\s*grep\\s+(?:-E\\s+)?[\"']?:?8000[\"']?)?$",
+                "^lsof\\s+-i\\s*:8000(?:\\s+-P\\s+-n)?$",
+                "^netstat\\s+-[a-zA-Z]*t[a-zA-Z]*l[a-zA-Z]*p[a-zA-Z]*n[a-zA-Z]*(?:\\s*\\|\\s*grep\\s+[\"']?:?8000[\"']?)?$"
+            ],
+            "canonical_command": "ss -tulpn | grep :8000",
+            "hint": "Use `ss -tulpn` (or `lsof -i :8000`) to list listening TCP/UDP sockets with numeric ports and owning PIDs.",
+            "flag_breakdown": [
+                {
+                    "flag": "-t",
+                    "meaning": "Show TCP sockets"
+                },
+                {
+                    "flag": "-u",
+                    "meaning": "Show UDP sockets"
+                },
+                {
+                    "flag": "-l",
+                    "meaning": "Display only LISTENing server sockets"
+                },
+                {
+                    "flag": "-p",
+                    "meaning": "Show the owning process name and PID (requires privileges for other users' processes)"
+                },
+                {
+                    "flag": "-n",
+                    "meaning": "Disable reverse DNS/service name resolution so port numbers like `:8000` print fast and literally"
+                }
+            ],
+            "safe_practice_explanation": "Always inspect the owning PID with `ss -tulpn` or `lsof -i :8000` before terminating anything. Send graceful `SIGTERM` (`kill 4182`) first so Gunicorn workers close active connections cleanly instead of jumping straight to `kill -9`."
+        },
+        {
+            "id": "tail_grep_500_errors",
+            "title": "Filter Live `500` / `ERROR` Entries from Nginx & App Logs",
+            "category": "Log Triage & Streams",
+            "difficulty": "Easy",
+            "incident_context": "Alerting reports intermittent HTTP 500 spikes on `/var/log/app/api.log`. Search case-insensitively for `ERROR` or `CRITICAL` lines with line numbers so you can pinpoint stack traces immediately.",
+            "simulated_terminal_output": "1482:2026-12-03T17:12:04Z ERROR [checkout] Upstream timeout after 3000ms\n1519:2026-12-03T17:12:09Z CRITICAL [db-pool] Connection pool exhausted (max=20)",
+            "accepted_patterns": [
+                "^grep\\s+(?:-[a-zA-Z]*i[a-zA-Z]*n[a-zA-Z]*E[a-zA-Z]*|-[a-zA-Z]*E[a-zA-Z]*i[a-zA-Z]*n[a-zA-Z]*|-[a-zA-Z]*n[a-zA-Z]*i[a-zA-Z]*E[a-zA-Z]*)\\s+[\"'](?:ERROR\\|CRITICAL|CRITICAL\\|ERROR)[\"']\\s+/var/log/app/api\\.log$",
+                "^grep\\s+-i\\s+-n\\s+-E\\s+[\"'](?:ERROR\\|CRITICAL|CRITICAL\\|ERROR)[\"']\\s+/var/log/app/api\\.log$"
+            ],
+            "canonical_command": "grep -inE \"ERROR|CRITICAL\" /var/log/app/api.log",
+            "hint": "Combine `grep` flags `-i` (case-insensitive), `-n` (line numbers), and `-E` (extended regex `\"ERROR|CRITICAL\"`) on `/var/log/app/api.log`.",
+            "flag_breakdown": [
+                {
+                    "flag": "-i",
+                    "meaning": "Case-insensitive matching (catches `error`, `Error`, and `ERROR`)"
+                },
+                {
+                    "flag": "-n",
+                    "meaning": "Prefix every matched line with its 1-based line number in the log file"
+                },
+                {
+                    "flag": "-E",
+                    "meaning": "Enable Extended Regular Expressions so `|` acts as logical OR without backslash escaping"
+                }
+            ],
+            "safe_practice_explanation": "Read logs non-destructively using `grep`, `less +F`, or `tail -n 200`. Never truncate active log files with `rm` while a daemon holds an open file descriptor—use `logrotate` or `: > /var/log/app/api.log` only when safe."
+        },
+        {
+            "id": "disk_full_hunt",
+            "title": "Diagnose 100% Full Root Partition & Locate Largest Directories",
+            "category": "Storage & Filesystem",
+            "difficulty": "Easy",
+            "incident_context": "Database writes are failing with `No space left on device`. Check mounted filesystem disk usage in human-readable units (`GB`/`MB`).",
+            "simulated_terminal_output": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/nvme0n1p1   50G   50G     0 100% /\ntmpfs           3.9G     0  3.9G   0% /dev/shm",
+            "accepted_patterns": [
+                "^df\\s+-h(?:\\s+/)?$",
+                "^df\\s+-hT(?:\\s+/)?$"
+            ],
+            "canonical_command": "df -h",
+            "hint": "Run the disk-free command with the human-readable size flag (`-h`).",
+            "flag_breakdown": [
+                {
+                    "flag": "df",
+                    "meaning": "Report filesystem disk space usage across mounted partitions"
+                },
+                {
+                    "flag": "-h",
+                    "meaning": "Human-readable output formatting (powers of 1024: Ki, Mi, Gi)"
+                }
+            ],
+            "safe_practice_explanation": "After confirming the full mount with `df -h`, drill down safely with `du -xhd 1 /var` (`-x` stays on one filesystem so `/proc` and network mounts are skipped) before removing rotated archives."
+        },
+        {
+            "id": "runaway_cpu_process",
+            "title": "Identify Top CPU-Consuming Processes on Production Host",
+            "category": "Processes & Performance",
+            "difficulty": "Medium",
+            "incident_context": "Server load average spiked to `14.2` and API p99 latency jumped to 4 seconds. List all running processes sorted by descending `%CPU` usage.",
+            "simulated_terminal_output": "USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\nappuser   8912 98.4  6.2 842100 254120 ?       R    16:40  18:22 python3 worker.py --sync",
+            "accepted_patterns": [
+                "^ps\\s+aux\\s+--sort=-%cpu(?:\\s*\\|\\s*head(?:\\s+-n\\s*\\d+)?)?$",
+                "^ps\\s+-eo\\s+pid,ppid,cmd,%mem,%cpu\\s+--sort=-%cpu(?:\\s*\\|\\s*head(?:\\s+-n\\s*\\d+)?)?$",
+                "^top\\s+-b\\s+-n\\s*1$"
+            ],
+            "canonical_command": "ps aux --sort=-%cpu | head -n 10",
+            "hint": "Use `ps aux --sort=-%cpu` (the `-` sorts descending) and optionally pipe to `head -n 10`.",
+            "flag_breakdown": [
+                {
+                    "flag": "a",
+                    "meaning": "Show processes for all users on the system"
+                },
+                {
+                    "flag": "u",
+                    "meaning": "Display user-oriented columns (`USER`, `%CPU`, `%MEM`, `START`, `TIME`)"
+                },
+                {
+                    "flag": "x",
+                    "meaning": "Include background daemons without a controlling terminal (`TTY = ?`)"
+                },
+                {
+                    "flag": "--sort=-%cpu",
+                    "meaning": "Sort output rows in descending (`-`) order of CPU utilization"
+                }
+            ],
+            "safe_practice_explanation": "Before killing a high-CPU Python/JVM worker (`PID 8912`), capture a stack trace or thread dump (`py-spy dump --pid 8912` or `jstack 8912`) so the root-cause infinite loop or hot regex is preserved for post-mortem debugging."
+        },
+        {
+            "id": "ssh_key_permissions_fix",
+            "title": "Fix `WARNING: UNPROTECTED PRIVATE KEY FILE!` (`chmod 600`)",
+            "category": "Permissions & Security",
+            "difficulty": "Easy",
+            "incident_context": "SSH refuses to connect to your staging server using `~/.ssh/deploy_ed25519` because permissions are currently `-rw-rw-r--` (`0664`). Restrict permissions so only the file owner can read and write the private key.",
+            "simulated_terminal_output": "Permissions 0664 for '/home/ubuntu/.ssh/deploy_ed25519' are too open.\nIt is required that your private key files are NOT accessible by others.",
+            "accepted_patterns": [
+                "^chmod\\s+(?:0?600|u=rw,go=|go-rwx)\\s+~/.ssh/deploy_ed25519$"
+            ],
+            "canonical_command": "chmod 600 ~/.ssh/deploy_ed25519",
+            "hint": "Set owner read+write (`6`) and group/others none (`00`) using `chmod 600`.",
+            "flag_breakdown": [
+                {
+                    "flag": "6 (Owner)",
+                    "meaning": "Read (4) + Write (2) = 6 for the file owner"
+                },
+                {
+                    "flag": "0 (Group)",
+                    "meaning": "No read, write, or execute permissions for group members"
+                },
+                {
+                    "flag": "0 (Others)",
+                    "meaning": "No read, write, or execute permissions for all other system users"
+                }
+            ],
+            "safe_practice_explanation": "OpenSSH strictly rejects private keys readable by group or world (`0644` or `0664`). Never run `chmod 777` to 'fix' permission errors—always apply least-privilege modes (`600` for private keys, `700` for `~/.ssh`)."
+        },
+        {
+            "id": "awk_top_error_endpoints",
+            "title": "Aggregate Top Failing HTTP Endpoints from Access Log",
+            "category": "Log Triage & Streams",
+            "difficulty": "Hard",
+            "incident_context": "In `/var/log/nginx/access.log` (space-delimited: `$1=IP $6=\"METHOD $7=PATH $9=STATUS`), extract paths (`$7`) returning `500` (`$9 == 500`) and count occurrences in descending order.",
+            "simulated_terminal_output": "     42 /api/v1/checkout\n     11 /api/v1/reports/pdf\n      2 /api/v1/profile",
+            "accepted_patterns": [
+                "^awk\\s+['\"]\\$9\\s*==\\s*500\\s*\\{\\s*print\\s+\\$7\\s*\\}['\"]\\s+/var/log/nginx/access\\.log\\s*\\|\\s*sort\\s*\\|\\s*uniq\\s+-c\\s*\\|\\s*sort\\s+-nr$"
+            ],
+            "canonical_command": "awk '$9 == 500 {print $7}' /var/log/nginx/access.log | sort | uniq -c | sort -nr",
+            "hint": "Filter `$9 == 500 {print $7}` with `awk`, then pipe through `sort | uniq -c | sort -nr`.",
+            "flag_breakdown": [
+                {
+                    "flag": "$9 == 500 {print $7}",
+                    "meaning": "Match rows where column 9 (HTTP status) equals 500 and print column 7 (request path)"
+                },
+                {
+                    "flag": "sort",
+                    "meaning": "Group identical paths contiguously (required before `uniq -c`)"
+                },
+                {
+                    "flag": "uniq -c",
+                    "meaning": "Collapse adjacent duplicate lines and prefix each with its frequency count"
+                },
+                {
+                    "flag": "sort -nr",
+                    "meaning": "Sort frequency counts numerically (`-n`) in descending (`-r`) order"
+                }
+            ],
+            "safe_practice_explanation": "`uniq -c` only counts adjacent identical lines, so `sort` must always precede `uniq -c`, followed by `sort -nr` to rank the highest-frequency failing endpoints first."
+        }
+    ]
+}

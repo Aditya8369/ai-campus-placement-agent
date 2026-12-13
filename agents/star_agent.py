@@ -48,6 +48,50 @@ RESULT_REGEX = re.compile(
     re.IGNORECASE,
 )
 
+DEFAULT_COMPONENT_SUGGESTIONS: Dict[str, str] = {
+    "Situation": "Add brief context explaining when and where this happened.",
+    "Task": "Clarify the specific goal, challenge, or responsibility assigned to you.",
+    "Action": "Detail the concrete steps you personally took to address the task.",
+    "Result": "Share the measurable outcome, impact, or lesson learned.",
+}
+
+TECHNICAL_QUESTION_TYPES = frozenset(
+    {"technical", "coding", "dsa", "system design", "system_design", "sql", "algorithm", "algorithms", "cs", "cs fundamentals"}
+)
+BEHAVIORAL_CUE_RE = re.compile(
+    r"\b(tell me about a time|describe a (time|situation|conflict|challenge|mistake|failure)|give an example|walk me through a (time|project|conflict)|how do you handle|team conflict|leadership)\b",
+    re.IGNORECASE,
+)
+
+
+def _summarize_star_presence(
+    *,
+    s_present: bool,
+    t_present: bool,
+    a_present: bool,
+    r_present: bool,
+    custom_feedback: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Compute present/missing component lists and short suggestions for missing parts."""
+    mapping = [
+        ("Situation", bool(s_present)),
+        ("Task", bool(t_present)),
+        ("Action", bool(a_present)),
+        ("Result", bool(r_present)),
+    ]
+    present_components = [name for name, ok in mapping if ok]
+    missing_components = [name for name, ok in mapping if not ok]
+    feedback_overrides = custom_feedback or {}
+    missing_suggestions = {
+        name: (feedback_overrides.get(name) or DEFAULT_COMPONENT_SUGGESTIONS[name])
+        for name in missing_components
+    }
+    return {
+        "present_components": present_components,
+        "missing_components": missing_components,
+        "missing_suggestions": missing_suggestions,
+    }
+
 
 class StarEvaluationAgent:
     """
@@ -96,6 +140,21 @@ class StarEvaluationAgent:
             "filler_word_count": total_count,
         }
 
+    @staticmethod
+    def is_applicable_question(question_type: str, question: str = "") -> bool:
+        """
+        STAR structure checks apply to behavioral / HR questions.
+        Pure technical, coding, or system-design questions must not be penalized.
+        """
+        qtype_norm = (question_type or "").strip().lower()
+        if qtype_norm in ("behavioral", "behavioural", "hr"):
+            return True
+        if BEHAVIORAL_CUE_RE.search(question or ""):
+            return True
+        if qtype_norm in TECHNICAL_QUESTION_TYPES:
+            return False
+        return True
+
     def evaluate_star(
         self,
         question: str,
@@ -104,10 +163,14 @@ class StarEvaluationAgent:
         speech_metrics: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
-        Performs a full STAR evaluation of candidate answer with verbal and non-verbal telemetry.
+        Performs a full STAR evaluation of candidate behavioral answers with verbal telemetry.
+        Technical questions are never penalized for missing STAR narrative components.
         """
         clean_answer = (answer or "").strip()
         speech_metrics = speech_metrics or {}
+
+        if not self.is_applicable_question(question_type, question):
+            return self._build_non_behavioral_response(clean_answer, speech_metrics)
 
         # If answer is empty or too brief to evaluate
         words = clean_answer.split()
@@ -205,35 +268,65 @@ class StarEvaluationAgent:
         improvements = [str(i).strip() for i in coaching.get("improvements", []) if str(i).strip()]
         rewrite = str(coaching.get("suggested_star_rewrite", "")).strip()
 
+        s_present = bool(s_block.get("present", True))
+        t_present = bool(t_block.get("present", True))
+        a_present = bool(a_block.get("present", True))
+        r_present = bool(r_block.get("present", True))
+
+        summary_fields = _summarize_star_presence(
+            s_present=s_present,
+            t_present=t_present,
+            a_present=a_present,
+            r_present=r_present,
+            custom_feedback={
+                "Situation": str(s_block.get("suggestion") or s_block.get("feedback") or "").strip() if not s_present else "",
+                "Task": str(t_block.get("suggestion") or t_block.get("feedback") or "").strip() if not t_present else "",
+                "Action": str(a_block.get("suggestion") or a_block.get("feedback") or "").strip() if not a_present else "",
+                "Result": str(r_block.get("suggestion") or r_block.get("feedback") or "").strip() if not r_present else "",
+            },
+        )
+        for comp_name, sug in summary_fields["missing_suggestions"].items():
+            prefixed = f"{comp_name}: {sug}"
+            if not any(comp_name.lower() in imp.lower() for imp in improvements):
+                improvements.append(prefixed)
+
         if not strengths:
             strengths = ["Structured explanation of candidate experience."]
         if not improvements:
             improvements = ["Quantify results with concrete business or performance metrics."]
 
         return {
+            "applicable": True,
             "star_score": star_score,
+            "present_components": summary_fields["present_components"],
+            "missing_components": summary_fields["missing_components"],
+            "missing_suggestions": summary_fields["missing_suggestions"],
             "situation": {
-                "present": bool(s_block.get("present", True)),
+                "present": s_present,
                 "score": s_score,
                 "feedback": str(s_block.get("feedback", "Context provided adequately.")),
+                "suggestion": "" if s_present else summary_fields["missing_suggestions"].get("Situation", ""),
                 "excerpt": str(s_block.get("excerpt", "")),
             },
             "task": {
-                "present": bool(t_block.get("present", True)),
+                "present": t_present,
                 "score": t_score,
                 "feedback": str(t_block.get("feedback", "Objective clearly framed.")),
+                "suggestion": "" if t_present else summary_fields["missing_suggestions"].get("Task", ""),
                 "excerpt": str(t_block.get("excerpt", "")),
             },
             "action": {
-                "present": bool(a_block.get("present", True)),
+                "present": a_present,
                 "score": a_score,
                 "feedback": str(a_block.get("feedback", "Key initiative and execution demonstrated.")),
+                "suggestion": "" if a_present else summary_fields["missing_suggestions"].get("Action", ""),
                 "excerpt": str(a_block.get("excerpt", "")),
             },
             "result": {
-                "present": bool(r_block.get("present", True)),
+                "present": r_present,
                 "score": r_score,
                 "feedback": str(r_block.get("feedback", "Outcome and learning articulated.")),
+                "suggestion": "" if r_present else summary_fields["missing_suggestions"].get("Result", ""),
                 "excerpt": str(r_block.get("excerpt", "")),
             },
             "verbal_metrics": {
@@ -270,11 +363,14 @@ class StarEvaluationAgent:
         """
         sentences = [s.strip() for s in re.split(r"[.!?]+", answer) if s.strip()]
         
-        # Check presence of each STAR dimension
-        has_s = bool(SITUATION_REGEX.search(answer)) or len(sentences) >= 1
-        has_t = bool(TASK_REGEX.search(answer)) or any("task" in s.lower() or "goal" in s.lower() or "need" in s.lower() for s in sentences)
-        has_a = bool(ACTION_REGEX.search(answer)) or any("i " in s.lower() for s in sentences)
-        has_r = bool(RESULT_REGEX.search(answer)) or any("result" in s.lower() or "%" in s or "outcome" in s.lower() for s in sentences)
+        # Check presence of each STAR dimension accurately
+        ans_lower = answer.lower()
+        has_s = bool(SITUATION_REGEX.search(answer)) or any(
+            kw in ans_lower for kw in ("internship", "company", "team", "semester", "outage", "incident", "context", "situation")
+        )
+        has_t = bool(TASK_REGEX.search(answer)) or any("task" in s.lower() or "goal" in s.lower() or "need" in s.lower() or "responsible" in s.lower() for s in sentences)
+        has_a = bool(ACTION_REGEX.search(answer)) or any(re.search(r"\bi\s+[a-z]+ed\b", s, re.IGNORECASE) for s in sentences)
+        has_r = bool(RESULT_REGEX.search(answer)) or any("result" in s.lower() or "%" in s or "outcome" in s.lower() or "impact" in s.lower() for s in sentences)
 
         # Calculate scores
         s_score = 85 if has_s else 40
@@ -323,10 +419,14 @@ class StarEvaluationAgent:
             strengths.append("Communicated thoughts in a coherent conversational flow.")
 
         improvements = []
-        if not has_r:
-            improvements.append("Strengthen your Result: quantify specific outcomes, percent improvements, or team feedback.")
-        if not has_t:
-            improvements.append("Clearly separate the overarching Situation from your specific assigned Task.")
+        summary_fields = _summarize_star_presence(
+            s_present=has_s,
+            t_present=has_t,
+            a_present=has_a,
+            r_present=has_r,
+        )
+        for comp_name, sug in summary_fields["missing_suggestions"].items():
+            improvements.append(f"{comp_name}: {sug}")
         if fillers["filler_word_count"] > 2:
             improvements.append(f"Minimize filler words ({', '.join(fillers['filler_words_detected'])}) with strategic pauses.")
         if not improvements:
@@ -340,29 +440,37 @@ class StarEvaluationAgent:
         )
 
         return {
+            "applicable": True,
             "star_score": weighted_score,
+            "present_components": summary_fields["present_components"],
+            "missing_components": summary_fields["missing_components"],
+            "missing_suggestions": summary_fields["missing_suggestions"],
             "situation": {
                 "present": has_s,
                 "score": s_score,
                 "feedback": "Context established effectively." if has_s else "Missing explicit initial context or team background.",
+                "suggestion": "" if has_s else DEFAULT_COMPONENT_SUGGESTIONS["Situation"],
                 "excerpt": s_excerpt,
             },
             "task": {
                 "present": has_t,
                 "score": t_score,
                 "feedback": "Clear personal assignment described." if has_t else "Task was vague; specify the exact problem or responsibility.",
+                "suggestion": "" if has_t else DEFAULT_COMPONENT_SUGGESTIONS["Task"],
                 "excerpt": t_excerpt,
             },
             "action": {
                 "present": has_a,
                 "score": a_score,
                 "feedback": "Decisive, detailed individual actions highlighted." if has_a else "Elaborate on specific technical or interpersonal actions you took.",
+                "suggestion": "" if has_a else DEFAULT_COMPONENT_SUGGESTIONS["Action"],
                 "excerpt": a_excerpt,
             },
             "result": {
                 "present": has_r,
                 "score": r_score,
                 "feedback": "Measurable outcome and positive takeaway stated." if has_r else "Include quantified metrics, lessons learned, or project impact.",
+                "suggestion": "" if has_r else DEFAULT_COMPONENT_SUGGESTIONS["Result"],
                 "excerpt": r_excerpt,
             },
             "verbal_metrics": {
@@ -396,30 +504,41 @@ class StarEvaluationAgent:
         """
         Builds a helpful guidance response when candidate's answer is too short for a full STAR story.
         """
+        summary_fields = _summarize_star_presence(
+            s_present=False, t_present=False, a_present=False, r_present=False
+        )
         return {
+            "applicable": True,
             "star_score": 30,
+            "present_components": summary_fields["present_components"],
+            "missing_components": summary_fields["missing_components"],
+            "missing_suggestions": summary_fields["missing_suggestions"],
             "situation": {
                 "present": False,
                 "score": 30,
                 "feedback": "Answer is too brief to extract the background Situation.",
+                "suggestion": DEFAULT_COMPONENT_SUGGESTIONS["Situation"],
                 "excerpt": answer,
             },
             "task": {
                 "present": False,
                 "score": 30,
                 "feedback": "No specific task or challenge was described.",
+                "suggestion": DEFAULT_COMPONENT_SUGGESTIONS["Task"],
                 "excerpt": "",
             },
             "action": {
                 "present": False,
                 "score": 30,
                 "feedback": "Explain the step-by-step actions you took to resolve the situation.",
+                "suggestion": DEFAULT_COMPONENT_SUGGESTIONS["Action"],
                 "excerpt": "",
             },
             "result": {
                 "present": False,
                 "score": 30,
                 "feedback": "Provide tangible results and achievements.",
+                "suggestion": DEFAULT_COMPONENT_SUGGESTIONS["Result"],
                 "excerpt": "",
             },
             "verbal_metrics": {
@@ -448,5 +567,48 @@ class StarEvaluationAgent:
                     "I implemented database connection pooling and optimized SQL queries (Action). "
                     "This improved latency by 60% and supported 500 concurrent users (Result)."
                 ),
+            },
+        }
+
+    def _build_non_behavioral_response(
+        self,
+        answer: str,
+        client_metrics: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """
+        Neutral response when evaluating a non-behavioral (technical/coding) question so
+        candidates are never penalized for omitting STAR storytelling elements.
+        """
+        fillers = self.detect_fillers(answer)
+        clarity = max(40, 100 - (fillers["filler_word_count"] * 5))
+        return {
+            "applicable": False,
+            "star_score": None,
+            "present_components": [],
+            "missing_components": [],
+            "missing_suggestions": {},
+            "situation": {"present": None, "score": None, "feedback": "Not required for technical questions.", "suggestion": "", "excerpt": ""},
+            "task": {"present": None, "score": None, "feedback": "Not required for technical questions.", "suggestion": "", "excerpt": ""},
+            "action": {"present": None, "score": None, "feedback": "Not required for technical questions.", "suggestion": "", "excerpt": ""},
+            "result": {"present": None, "score": None, "feedback": "Not required for technical questions.", "suggestion": "", "excerpt": ""},
+            "verbal_metrics": {
+                "filler_words_detected": fillers["filler_words_detected"],
+                "filler_word_count": fillers["filler_word_count"],
+                "clarity_score": clarity,
+                "conciseness_score": 85,
+                "speech_pace_wpm": float(client_metrics.get("words_per_minute", 130.0) or 130.0),
+                "pacing_evaluation": "Optimal",
+            },
+            "non_verbal_composure": {
+                "eye_contact_score": 85,
+                "eye_contact_status": "Good Center Focus",
+                "composure_score": 85,
+                "composure_rating": "Confident & Composed",
+                "feedback": "Technical question evaluated without STAR penalties.",
+            },
+            "coaching": {
+                "strengths": ["Technical explanation assessed directly without STAR narrative penalty."],
+                "improvements": [],
+                "suggested_star_rewrite": "",
             },
         }
