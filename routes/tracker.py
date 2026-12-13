@@ -134,7 +134,12 @@ from agents.internship_agent import InternshipRecommendationAgent
 from agents.linkedin_agent import LinkedInAgent
 from agents.coding_practice_agent import CodingPracticeAgent
 from agents.outreach_agent import OutreachGeneratorAgent
-from agents.follow_up_note_agent import FollowUpNoteAgent, NOTE_TYPES
+from agents.follow_up_note_agent import (
+    FOLLOW_UP_TONES,
+    FollowUpNoteAgent,
+    NOTE_TYPES,
+    validate_follow_up_inputs,
+)
 from agents.self_introduction_agent import SelfIntroductionAgent, calculate_speaking_time
 from agents.project_deep_dive_agent import ProjectDeepDiveAgent
 from agents.role_prep_agent import role_prep_agent, SUPPORTED_ROLES
@@ -2102,6 +2107,19 @@ def api_application_follow_up_note(app_id: str):
 
     company_name = app_record.get("company_name") or "Target Company"
     role_title = app_record.get("role_title") or ""
+    interviewer_name = (
+        request.args.get("interviewer_name")
+        or json_data.get("interviewer_name")
+        or json_data.get("interviewer")
+        or request.form.get("interviewer_name")
+        or ""
+    ).strip()
+    tone = (
+        request.args.get("tone")
+        or json_data.get("tone")
+        or request.form.get("tone")
+        or "formal"
+    ).strip()
 
     agent = FollowUpNoteAgent()
     note_payload = agent.generate_note(
@@ -2109,9 +2127,12 @@ def api_application_follow_up_note(app_id: str):
         note_type=note_type,
         interview_detail=detail,
         role_title=role_title,
+        interviewer_name=interviewer_name,
+        tone=tone,
     )
     note_payload["application_id"] = app_id
     note_payload["auto_send"] = False  # Strictly no auto-send
+    note_payload["stored_in_db"] = False
 
     return jsonify(note_payload), 200
 
@@ -2149,7 +2170,21 @@ def api_generic_follow_up_note():
         return jsonify({"success": False, "error": "Company name or valid application ID is required."}), 400
 
     note_type = json_data.get("type") or json_data.get("note_type") or request.form.get("type") or "thank_you"
-    detail = json_data.get("detail") or json_data.get("interview_detail") or request.form.get("detail") or ""
+    detail = (
+        json_data.get("topic_discussed")
+        or json_data.get("topic")
+        or json_data.get("detail")
+        or json_data.get("interview_detail")
+        or request.form.get("detail")
+        or ""
+    )
+    interviewer_name = (
+        json_data.get("interviewer_name")
+        or json_data.get("interviewer")
+        or request.form.get("interviewer_name")
+        or ""
+    ).strip()
+    tone = (json_data.get("tone") or request.form.get("tone") or "formal").strip()
 
     agent = FollowUpNoteAgent()
     note_payload = agent.generate_note(
@@ -2157,11 +2192,68 @@ def api_generic_follow_up_note():
         note_type=note_type,
         interview_detail=detail,
         role_title=role_title,
+        interviewer_name=interviewer_name,
+        tone=tone,
     )
     if app_id:
         note_payload["application_id"] = app_id
     note_payload["auto_send"] = False
+    note_payload["stored_in_db"] = False
 
+    return jsonify(note_payload), 200
+
+
+@tracker_bp.route("/api/interview/follow-up", methods=["POST"])
+def api_interview_follow_up_generator():
+    """
+    Stateless post-interview follow-up generator (#1806).
+    Requires company, role, interviewer name, and one topic discussed;
+    generates a short draft in the requested tone without persisting inputs
+    beyond the session.
+    """
+    payload = request.get_json(silent=True) if request.is_json else {}
+    if not isinstance(payload, dict):
+        payload = {}
+
+    raw_company = payload.get("company_name") or payload.get("company") or request.form.get("company_name") or request.form.get("company")
+    raw_role = payload.get("role_title") or payload.get("role") or request.form.get("role_title") or request.form.get("role")
+    raw_interviewer = (
+        payload.get("interviewer_name")
+        or payload.get("interviewer")
+        or request.form.get("interviewer_name")
+        or request.form.get("interviewer")
+    )
+    raw_topic = (
+        payload.get("topic_discussed")
+        or payload.get("topic")
+        or payload.get("detail")
+        or request.form.get("topic_discussed")
+        or request.form.get("topic")
+    )
+    tone = (payload.get("tone") or request.form.get("tone") or "formal").strip()
+    note_type = (payload.get("type") or payload.get("note_type") or request.form.get("note_type") or "thank_you").strip()
+
+    try:
+        cleaned = validate_follow_up_inputs(
+            company_name=raw_company,
+            role_title=raw_role,
+            interviewer_name=raw_interviewer,
+            topic_discussed=raw_topic,
+        )
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+    agent = FollowUpNoteAgent()
+    note_payload = agent.generate_note(
+        company_name=cleaned["company_name"],
+        role_title=cleaned["role_title"],
+        interviewer_name=cleaned["interviewer_name"],
+        interview_detail=cleaned["topic_discussed"],
+        note_type=note_type,
+        tone=tone,
+    )
+    note_payload["auto_send"] = False
+    note_payload["stored_in_db"] = False
     return jsonify(note_payload), 200
 
 

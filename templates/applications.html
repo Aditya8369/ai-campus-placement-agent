@@ -611,39 +611,53 @@
         <div class="modal-body p-4">
           <div class="alert alert-info border-0 rounded-3 small mb-3">
             <i class="fa-solid fa-circle-info me-1"></i>
-            Drafts are created for you to review and customize. <strong>Notes are never sent automatically.</strong> You can edit the text directly and copy it to send from your own email or LinkedIn.
+            Drafts are created for you to review and copy. <strong>Inputs are not stored beyond your session</strong> and notes are never sent automatically.
           </div>
 
           <form id="followUpNoteForm">
             <input type="hidden" id="followUpAppId" value="">
             <div class="row g-3 mb-3">
               <div class="col-md-6">
-                <label class="form-label small fw-semibold text-secondary">Target Company (from tracker)</label>
-                <input type="text" class="form-control rounded-pill bg-light" id="followUpCompany" readonly>
+                <label for="followUpCompany" class="form-label small fw-semibold text-dark">Company Name</label>
+                <input type="text" class="form-control rounded-pill" id="followUpCompany" placeholder="e.g., Google" required>
               </div>
               <div class="col-md-6">
-                <label class="form-label small fw-semibold text-secondary">Role Title</label>
-                <input type="text" class="form-control rounded-pill bg-light" id="followUpRole" readonly>
+                <label for="followUpRole" class="form-label small fw-semibold text-dark">Role Title</label>
+                <input type="text" class="form-control rounded-pill" id="followUpRole" placeholder="e.g., Software Engineer" required>
               </div>
             </div>
 
-            <div class="mb-3">
-              <label for="followUpTypeSelect" class="form-label small fw-semibold text-dark">Choose Note Type</label>
-              <select class="form-select rounded-pill" id="followUpTypeSelect" required>
-                <option value="thank_you">Thank-you (within 24 hours)</option>
-                <option value="follow_up">Follow-up (after one week)</option>
-                <option value="offer_acknowledgement">Offer acknowledgement</option>
-              </select>
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="followUpInterviewerInput" class="form-label small fw-semibold text-dark">Interviewer Name</label>
+                <input type="text" class="form-control rounded-pill" id="followUpInterviewerInput" placeholder="e.g., Priya Sharma" maxlength="120" required>
+              </div>
+              <div class="col-md-3">
+                <label for="followUpToneSelect" class="form-label small fw-semibold text-dark">Tone</label>
+                <select class="form-select rounded-pill" id="followUpToneSelect">
+                  <option value="formal" selected>Formal</option>
+                  <option value="warm">Warm</option>
+                  <option value="concise">Concise</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label for="followUpTypeSelect" class="form-label small fw-semibold text-dark">Note Type</label>
+                <select class="form-select rounded-pill" id="followUpTypeSelect" required>
+                  <option value="thank_you">Thank-you (24h)</option>
+                  <option value="follow_up">Follow-up (1 wk)</option>
+                  <option value="offer_acknowledgement">Offer ack</option>
+                </select>
+              </div>
             </div>
 
             <div class="mb-3">
               <label for="followUpDetailInput" class="form-label small fw-semibold text-dark">
-                One Detail from the Interview <span class="text-muted fw-normal">(Optional)</span>
+                One Topic Discussed
               </label>
               <input type="text" class="form-control rounded-pill" id="followUpDetailInput"
-                     placeholder="e.g., discussed our distributed caching project or team hackathons" maxlength="200">
+                     placeholder="e.g., scaling your distributed caching pipeline" maxlength="250" required>
               <div class="form-text small text-muted">
-                Leave blank to generate a generic, polite draft. Only your detail and company name from the tracker are used.
+                Used only for this draft in your current session; never saved to disk or database.
               </div>
             </div>
 
@@ -1249,6 +1263,10 @@
         if (roleInput) roleInput.value = finalRole;
         const typeSelect = document.getElementById("followUpTypeSelect");
         if (typeSelect) typeSelect.value = "thank_you";
+        const toneSelect = document.getElementById("followUpToneSelect");
+        if (toneSelect) toneSelect.value = "formal";
+        const interviewerInput = document.getElementById("followUpInterviewerInput");
+        if (interviewerInput) interviewerInput.value = "";
         const detailInput = document.getElementById("followUpDetailInput");
         if (detailInput) detailInput.value = "";
 
@@ -1294,27 +1312,32 @@
       const btnGenerateFollowUp = document.getElementById("btnGenerateFollowUp");
       if (btnGenerateFollowUp) {
         btnGenerateFollowUp.onclick = async () => {
-          const appId = document.getElementById("followUpAppId")?.value || "";
-          const companyName = document.getElementById("followUpCompany")?.value || "";
-          const roleTitle = document.getElementById("followUpRole")?.value || "";
+          const companyName = document.getElementById("followUpCompany")?.value.trim() || "";
+          const roleTitle = document.getElementById("followUpRole")?.value.trim() || "";
+          const interviewerName = document.getElementById("followUpInterviewerInput")?.value.trim() || "";
+          const tone = document.getElementById("followUpToneSelect")?.value || "formal";
           const noteType = document.getElementById("followUpTypeSelect")?.value || "thank_you";
-          const detail = document.getElementById("followUpDetailInput")?.value || "";
+          const detail = document.getElementById("followUpDetailInput")?.value.trim() || "";
+
+          if (!companyName || !roleTitle || !interviewerName || !detail) {
+            showFeedback("Please enter the company, role, interviewer name, and topic discussed.", false);
+            return;
+          }
 
           btnGenerateFollowUp.disabled = true;
           const originalBtnHtml = btnGenerateFollowUp.innerHTML;
           btnGenerateFollowUp.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Generating...`;
 
           try {
-            const url = appId
-              ? `/api/applications/${encodeURIComponent(appId)}/follow-up-note`
-              : `/api/applications/follow-up-note`;
+            const url = `/api/interview/follow-up`;
 
             const payload = {
               type: noteType,
-              detail: detail,
+              tone: tone,
+              topic_discussed: detail,
               company_name: companyName,
               role_title: roleTitle,
-              student_id: studentId
+              interviewer_name: interviewerName
             };
 
             const res = await fetch(url, {
