@@ -26,6 +26,11 @@ except ImportError:  # pragma: no cover
     _PyPDF2FileNotDecryptedError = ()
 
 import config
+from utils.malware_scanner import (
+    MalwareDetectedError,
+    MalwareScanError,
+    scan_upload_before_parsing,
+)
 from utils.format_checker import (
     check_pdf_format_compatibility,
     check_resume_format_compatibility,
@@ -105,6 +110,13 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
             "The uploaded file is not a valid PDF document (missing %PDF- header). Please upload a genuine PDF resume (.pdf)."
         )
     try:
+        scan_upload_before_parsing(file_bytes=file_bytes, filename="uploaded.pdf")
+    except MalwareDetectedError as exc:
+        raise ResumeExtractionError(str(exc), status_code=400) from exc
+    except MalwareScanError as exc:
+        raise ResumeExtractionError(str(exc), status_code=503) from exc
+
+    try:
         reader = PdfReader(io.BytesIO(file_bytes))
         if getattr(reader, "is_encrypted", False):
             raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400)
@@ -154,12 +166,14 @@ def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
     )
 
     try:
-        inspect_docx_security(file_bytes)
-    except UploadSecurityError as sec_err:
-        raise ResumeExtractionError(str(sec_err), status_code=400) from sec_err
+        scan_upload_before_parsing(file_bytes=file_bytes, filename="uploaded.docx")
+    except MalwareDetectedError as exc:
+        raise ResumeExtractionError(str(exc), status_code=400) from exc
+    except MalwareScanError as exc:
+        raise ResumeExtractionError(str(exc), status_code=503) from exc
 
-    def _parse_docx_in_sandbox(temp_path):
-        with zipfile.ZipFile(temp_path) as archive:
+    try:
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
             if "word/document.xml" not in archive.namelist():
                 raise ResumeExtractionError("Corrupted DOCX archive: missing document.xml.")
             xml_bytes = archive.read("word/document.xml")
@@ -477,6 +491,9 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         logger.warning(f"PDF content validation failed for {pdf_path}: {type_err}")
         raise ValueError(type_err)
 
+    # Scan uploaded PDF with ClamAV before handing bytes to PyPDF2 (#1812)
+    scan_upload_before_parsing(file_path=pdf_path, filename=pdf_path)
+
     text_content = ""
     min_chars = getattr(config, "MIN_PDF_TEXT_CHARS", getattr(config, "MIN_PDF_EXTRACTED_CHARS", MIN_PDF_EXTRACTED_CHARS))
     PdfReader = lazy_import("PyPDF2", "PdfReader")
@@ -750,6 +767,15 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
     if isinstance(docx_source, str) and not os.path.exists(docx_source):
         logger.error(f"DOCX file not found: {docx_source}")
         raise FileNotFoundError(f"Resume file was not found at path: {docx_source}")
+
+    # Scan uploaded DOCX with ClamAV before parsing (#1812)
+    if isinstance(docx_source, str):
+        scan_upload_before_parsing(file_path=docx_source, filename=docx_source)
+    elif hasattr(docx_source, "read") and hasattr(docx_source, "seek"):
+        pos = docx_source.tell()
+        raw_docx = docx_source.read()
+        docx_source.seek(pos)
+        scan_upload_before_parsing(file_bytes=raw_docx, filename="uploaded.docx")
 
     try:
         doc = docx.Document(docx_source)

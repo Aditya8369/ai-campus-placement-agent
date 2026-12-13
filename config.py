@@ -355,6 +355,23 @@ TRUSTED_PROXY_PROTO = os.getenv("TRUSTED_PROXY_PROTO")
 TRUSTED_PROXY_HOST = int(os.getenv("TRUSTED_PROXY_HOST", "0"))
 TRUSTED_PROXY_PREFIX = int(os.getenv("TRUSTED_PROXY_PREFIX", "0"))
 
+# Optional ClamAV Malware Scanning for Uploaded Files (#1812)
+# Configure CLAMAV_HOST (and optional CLAMAV_PORT, default 3310) or CLAMAV_SOCKET to enable scanning.
+# Set CLAMAV_STRICT_MODE=true to fail closed on scanner timeouts or connection errors.
+CLAMAV_HOST = os.getenv("CLAMAV_HOST", "").strip()
+CLAMAV_PORT = int(os.getenv("CLAMAV_PORT", "3310") or "3310")
+CLAMAV_SOCKET = os.getenv("CLAMAV_SOCKET", "").strip()
+CLAMAV_ENABLED = os.getenv("CLAMAV_ENABLED", "").strip().lower()
+CLAMAV_TIMEOUT_SECONDS = float(
+    os.getenv("CLAMAV_TIMEOUT_SECONDS", os.getenv("CLAMAV_TIMEOUT", "5.0")) or "5.0"
+)
+CLAMAV_STRICT_MODE = (
+    os.getenv("CLAMAV_STRICT_MODE", os.getenv("CLAMAV_FAIL_CLOSED", "false"))
+    .strip()
+    .lower()
+    in ("true", "1", "yes", "strict")
+)
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -394,11 +411,12 @@ class Config:
     TRUSTED_PROXY_PROTO = TRUSTED_PROXY_PROTO
     TRUSTED_PROXY_HOST = TRUSTED_PROXY_HOST
     TRUSTED_PROXY_PREFIX = TRUSTED_PROXY_PREFIX
-    PROMPT_VERSION = PROMPT_VERSION
-    ANALYSIS_CACHE_ENABLED = ANALYSIS_CACHE_ENABLED
-    ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
-    ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
-    ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
+    CLAMAV_HOST = CLAMAV_HOST
+    CLAMAV_PORT = CLAMAV_PORT
+    CLAMAV_SOCKET = CLAMAV_SOCKET
+    CLAMAV_ENABLED = CLAMAV_ENABLED
+    CLAMAV_TIMEOUT_SECONDS = CLAMAV_TIMEOUT_SECONDS
+    CLAMAV_STRICT_MODE = CLAMAV_STRICT_MODE
 
 
 
