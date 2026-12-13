@@ -5847,6 +5847,42 @@
               competencies.') }}
             </div>
           </div>
+
+          {% if role_top_skills is defined and role_top_skills.selected_role %}
+          <div class="col-12 mt-3">
+            <div class="p-3 rounded-4 bg-white border shadow-xs" id="roleTopSkillsGuidanceCard">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <div>
+                  <h6 class="fw-bold mb-0 text-dark">
+                    <i class="fa-solid fa-ranking-star text-primary me-1"></i>
+                    Most Requested Skills: <span id="topSkillsRoleTitle">{{ role_top_skills.selected_role.role_name }}</span>
+                  </h6>
+                  <small class="text-muted" id="topSkillsLastUpdated">
+                    Last updated: {{ role_top_skills.selected_role.last_updated }}
+                  </small>
+                </div>
+                <select id="topSkillsRoleSelect" class="form-select form-select-sm rounded-pill" style="width: auto;" aria-label="Select role for top requested skills">
+                  {% for r in role_top_skills.available_roles %}
+                  <option value="{{ r.role_id }}" {% if r.role_id == role_top_skills.selected_role.role_id %}selected{% endif %}>{{ r.role_name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="alert alert-warning py-2 px-3 small rounded-3 mb-2" id="topSkillsDisclaimer">
+                <i class="fa-solid fa-circle-info me-1"></i> {{ role_top_skills.guidance_disclaimer }}
+              </div>
+              <div class="d-flex flex-wrap gap-2" id="topSkillsChipsContainer">
+                {% for sk in role_top_skills.selected_role.skills %}
+                <span class="badge rounded-pill px-3 py-2 small {{ 'bg-success-subtle text-success border border-success-subtle' if sk.already_has else 'bg-light text-dark border' }}">
+                  #{{ sk.rank }} {{ sk.skill }}
+                  {% if sk.already_has %}
+                  <i class="fa-solid fa-check ms-1" aria-hidden="true"></i> (You have this)
+                  {% endif %}
+                </span>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+          {% endif %}
           <div class="col-lg-7 col-md-6">
             <div class="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
               <div class="text-center px-3 py-2 bg-white rounded-3 border shadow-xs">
@@ -8879,6 +8915,32 @@
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
+<script>
+  (function () {
+    const sel = document.getElementById("topSkillsRoleSelect");
+    const container = document.getElementById("topSkillsChipsContainer");
+    const titleEl = document.getElementById("topSkillsRoleTitle");
+    const updatedEl = document.getElementById("topSkillsLastUpdated");
+    if (!sel || !container) return;
+
+    sel.addEventListener("change", async () => {
+      const resp = await fetch(`/api/roles/top-skills?role=${encodeURIComponent(sel.value)}&analysis_id={{ analysis_id }}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const role = data.selected_role;
+      if (!role) return;
+      if (titleEl) titleEl.textContent = role.role_name;
+      if (updatedEl) updatedEl.textContent = `Last updated: ${role.last_updated}`;
+      container.innerHTML = "";
+      (role.skills || []).forEach((sk) => {
+        const span = document.createElement("span");
+        span.className = `badge rounded-pill px-3 py-2 small ${sk.already_has ? "bg-success-subtle text-success border border-success-subtle" : "bg-light text-dark border"}`;
+        span.textContent = `#${sk.rank} ${sk.skill}${sk.already_has ? " ✓ (You have this)" : ""}`;
+        container.appendChild(span);
+      });
+    });
+  })();
+</script>
 </body>
 
 </html>

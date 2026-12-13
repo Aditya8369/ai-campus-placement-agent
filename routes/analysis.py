@@ -1970,6 +1970,17 @@ def dashboard(analysis_id: str) -> str:
             "total_keywords": 0,
         }
 
+    try:
+        from utils.role_top_skills_service import get_top_skills_for_role
+        student_skill_list = extract_candidate_skills(analysis_record)
+        role_top_skills = get_top_skills_for_role(
+            role_query=selected_role_id or analysis_record.get("company_name"),
+            student_skills=student_skill_list,
+        )
+    except Exception as rts_err:
+        logger.warning(f"Error loading role top skills guidance: {rts_err}")
+        role_top_skills = {"guidance_disclaimer": "", "selected_role": None, "available_roles": []}
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
@@ -2218,7 +2229,8 @@ def dashboard(analysis_id: str) -> str:
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
         tailoring_checklist=tailoring_checklist,
-        tailoring_checklist_json=json.dumps(tailoring_checklist)
+        tailoring_checklist_json=json.dumps(tailoring_checklist),
+        role_top_skills=role_top_skills,
     )
 
     return jsonify({
@@ -6261,6 +6273,22 @@ def api_download_project_readme():
     response.headers["Content-Type"] = "text/markdown; charset=utf-8"
     response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
     return response
+
+
+@analysis_bp.route("/api/roles/top-skills", methods=["GET"])
+def api_get_role_top_skills():
+    """Return curated most-requested skills for a selected role with student match marks."""
+    from utils.role_top_skills_service import get_top_skills_for_role
+
+    role_q = (request.args.get("role") or "").strip()
+    analysis_id = (request.args.get("analysis_id") or "").strip()
+    student_skills = []
+    if analysis_id:
+        rec = get_analysis(analysis_id)
+        if rec:
+            student_skills = extract_candidate_skills(rec)
+    data = get_top_skills_for_role(role_query=role_q, student_skills=student_skills)
+    return jsonify({"success": True, **data}), 200
 
 
 
