@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Daily Study Focus &amp; Goals - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-bs-theme", savedTheme);
+    })();
+  </script>
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-body-tertiary min-vh-100 d-flex flex-column text-body">
+  <nav class="navbar navbar-expand-lg bg-body border-bottom py-2 py-md-3 sticky-top">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/api/study-focus/export" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1" id="btnExportStudyFocus">
+          <i class="fa-solid fa-download me-1"></i> Export JSON
+        </a>
+        <label class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 mb-0" for="importStudyFocusFile">
+          <i class="fa-solid fa-upload me-1"></i> Restore JSON
+          <input type="file" id="importStudyFocusFile" accept="application/json,.json" class="d-none">
+        </label>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5 flex-grow-1" id="main-content" tabindex="-1">
+    <div id="studyFocusAlert" class="alert d-none rounded-4 mb-4" role="status" aria-live="polite"></div>
+
+    <div class="row g-4">
+      <!-- Left: Configurable Wall-Clock Focus Timer -->
+      <div class="col-lg-6">
+        <div class="card bg-body border-2 border-primary-subtle shadow-sm rounded-4 p-4 h-100" id="focusTimerCard">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 fw-semibold" id="focusPhaseBadge">
+              <i class="fa-solid fa-brain me-1" aria-hidden="true"></i> Focus Session
+            </span>
+            <span class="small text-muted">Session-only &bull; Tab-accurate</span>
+          </div>
+
+          <div class="text-center my-3">
+            <div class="display-3 fw-bold font-monospace" id="focusTimerDisplay">25:00</div>
+            <div class="small text-secondary mt-1" id="focusVisualCueText">Ready to start a focused study block.</div>
+          </div>
+
+          <div class="progress rounded-pill mb-4" style="height: 10px;">
+            <div class="progress-bar bg-primary" id="focusTimerProgress" role="progressbar" style="width: 100%;"></div>
+          </div>
+
+          <div class="d-flex justify-content-center flex-wrap gap-2 mb-4">
+            <button type="button" class="btn btn-primary rounded-pill px-4" id="btnStartTimer">
+              <i class="fa-solid fa-play me-1"></i> Start
+            </button>
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" id="btnPauseTimer" disabled>
+              <i class="fa-solid fa-pause me-1"></i> Pause
+            </button>
+            <button type="button" class="btn btn-outline-secondary rounded-pill px-3" id="btnResetTimer">
+              <i class="fa-solid fa-rotate-left me-1"></i> Reset
+            </button>
+            <button type="button" class="btn btn-outline-info rounded-pill px-3" id="btnSwitchPhase">
+              Switch to Break
+            </button>
+          </div>
+
+          <form id="timerConfigForm" class="row g-2 align-items-end pt-3 border-top">
+            <div class="col-5">
+              <label for="workMinutesInput" class="form-label small fw-semibold">Work (min)</label>
+              <input type="number" class="form-control form-control-sm rounded-pill" id="workMinutesInput" min="1" max="120" value="{{ focus_state.work_minutes }}">
+            </div>
+            <div class="col-5">
+              <label for="breakMinutesInput" class="form-label small fw-semibold">Break (min)</label>
+              <input type="number" class="form-control form-control-sm rounded-pill" id="breakMinutesInput" min="1" max="60" value="{{ focus_state.break_minutes }}">
+            </div>
+            <div class="col-2 d-grid">
+              <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill">Set</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right: Up to 3 Daily Goals & Weekly Summary -->
+      <div class="col-lg-6 d-flex flex-column gap-4">
+        <!-- Daily Goals (Max 3) -->
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0"><i class="fa-solid fa-bullseye text-primary me-2"></i>Today's Study Goals (Max 3)</h2>
+            <span class="badge bg-light text-secondary border rounded-pill" id="goalCountBadge">{{ focus_state.today_goals|length }} / 3</span>
+          </div>
+          <form id="dailyGoalForm" class="d-flex gap-2 mb-3">
+            <label for="dailyGoalInput" class="visually-hidden">Add daily goal</label>
+            <input type="text" class="form-control rounded-pill" id="dailyGoalInput" maxlength="180" placeholder="e.g. Solve 3 medium tree problems" required>
+            <button type="submit" class="btn btn-primary rounded-pill px-3 flex-shrink-0" id="btnAddDailyGoal">Add</button>
+          </form>
+          <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="dailyGoalsList"></ul>
+        </div>
+
+        <!-- Weekly Summary -->
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-4">
+          <h2 class="h5 fw-bold mb-3"><i class="fa-solid fa-chart-simple text-success me-2"></i>Weekly Summary (Last 7 Days)</h2>
+          <div class="row g-3">
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-success-subtle text-success border border-success-subtle">
+                <div class="small fw-semibold">Completed Goals</div>
+                <div class="h3 fw-bold mb-0" id="weeklyCompletedGoals">{{ focus_state.weekly_summary.completed_goals }}</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-primary-subtle text-primary border border-primary-subtle">
+                <div class="small fw-semibold">Focus Minutes</div>
+                <div class="h3 fw-bold mb-0" id="weeklyFocusMinutes">{{ focus_state.weekly_summary.focus_minutes }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+      let state = {{ focus_state|tojson }};
+
+      let phase = "work"; // "work" | "break"
+      let totalSeconds = (state.work_minutes || 25) * 60;
+      let remainingSeconds = totalSeconds;
+      let running = false;
+      let endTimeMs = null;
+      let tickHandle = null;
+
+      const cardEl = document.getElementById("focusTimerCard");
+      const phaseBadge = document.getElementById("focusPhaseBadge");
+      const displayEl = document.getElementById("focusTimerDisplay");
+      const cueEl = document.getElementById("focusVisualCueText");
+      const progressEl = document.getElementById("focusTimerProgress");
+      const startBtn = document.getElementById("btnStartTimer");
+      const pauseBtn = document.getElementById("btnPauseTimer");
+      const switchBtn = document.getElementById("btnSwitchPhase");
+      const alertEl = document.getElementById("studyFocusAlert");
+
+      function headers() {
+        return { "Content-Type": "application/json", "X-CSRFToken": csrf };
+      }
+
+      function showAlert(msg, type) {
+        alertEl.textContent = msg;
+        alertEl.className = `alert alert-${type} rounded-4 mb-4`;
+        alertEl.classList.remove("d-none");
+      }
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function renderTimerUI() {
+        displayEl.textContent = formatMMSS(remainingSeconds);
+        const pct = totalSeconds > 0 ? Math.max(0, Math.min(100, (remainingSeconds / totalSeconds) * 100)) : 0;
+        progressEl.style.width = `${pct}%`;
+
+        if (phase === "work") {
+          cardEl.className = "card bg-body border-2 border-primary-subtle shadow-sm rounded-4 p-4 h-100";
+          phaseBadge.className = "badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 fw-semibold";
+          phaseBadge.innerHTML = '<i class="fa-solid fa-brain me-1" aria-hidden="true"></i> Focus Session';
+          progressEl.className = "progress-bar bg-primary";
+          switchBtn.textContent = "Switch to Break";
+        } else {
+          cardEl.className = "card bg-body border-2 border-success-subtle shadow-sm rounded-4 p-4 h-100";
+          phaseBadge.className = "badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2 fw-semibold";
+          phaseBadge.innerHTML = '<i class="fa-solid fa-mug-hot me-1" aria-hidden="true"></i> Break Time';
+          progressEl.className = "progress-bar bg-success";
+          switchBtn.textContent = "Switch to Focus";
+        }
+        document.title = running ? `${formatMMSS(remainingSeconds)} (${phase.toUpperCase()}) - Study Focus` : "Daily Study Focus & Goals";
+      }
+
+      async function onPhaseComplete() {
+        running = false;
+        clearInterval(tickHandle);
+        endTimeMs = null;
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+
+        if (phase === "work") {
+          const completedMins = state.work_minutes || 25;
+          const res = await fetch("/api/study-focus/session-complete", {
+            method: "POST",
+            headers: headers(),
+            body: JSON.stringify({ minutes: completedMins }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            state = data.state;
+            renderGoalsAndSummary();
+          }
+          cueEl.textContent = `Focus block complete (+${completedMins} min)! Time for a break.`;
+          showAlert(`Focus block complete! Logged ${completedMins} focus minutes. Starting Break phase.`, "success");
+          phase = "break";
+          totalSeconds = (state.break_minutes || 5) * 60;
+        } else {
+          cueEl.textContent = "Break complete! Ready for your next focus block.";
+          showAlert("Break finished! Ready for your next Focus block.", "info");
+          phase = "work";
+          totalSeconds = (state.work_minutes || 25) * 60;
+        }
+        remainingSeconds = totalSeconds;
+        renderTimerUI();
+      }
+
+      function syncFromWallClock() {
+        if (!running || endTimeMs === null) return;
+        const left = Math.ceil((endTimeMs - Date.now()) / 1000);
+        if (left <= 0) {
+          remainingSeconds = 0;
+          renderTimerUI();
+          onPhaseComplete();
+        } else {
+          remainingSeconds = left;
+          renderTimerUI();
+        }
+      }
+
+      // Keeps timer accurate even when browser throttles intervals in background tabs
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && running) {
+          syncFromWallClock();
+        }
+      });
+
+      startBtn.addEventListener("click", () => {
+        if (running) return;
+        running = true;
+        endTimeMs = Date.now() + remainingSeconds * 1000;
+        startBtn.disabled = true;
+        pauseBtn.disabled = false;
+        cueEl.textContent = phase === "work" ? "Focus in progress..." : "Break in progress...";
+        tickHandle = setInterval(syncFromWallClock, 500);
+        renderTimerUI();
+      });
+
+      pauseBtn.addEventListener("click", () => {
+        if (!running) return;
+        syncFromWallClock();
+        running = false;
+        clearInterval(tickHandle);
+        endTimeMs = null;
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+        cueEl.textContent = "Paused.";
+        renderTimerUI();
+      });
+
+      document.getElementById("btnResetTimer").addEventListener("click", () => {
+        running = false;
+        clearInterval(tickHandle);
+        endTimeMs = null;
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+        totalSeconds = (phase === "work" ? state.work_minutes : state.break_minutes) * 60;
+        remainingSeconds = totalSeconds;
+        cueEl.textContent = "Timer reset.";
+        renderTimerUI();
+      });
+
+      switchBtn.addEventListener("click", () => {
+        running = false;
+        clearInterval(tickHandle);
+        endTimeMs = null;
+        startBtn.disabled = false;
+        pauseBtn.disabled = true;
+        phase = phase === "work" ? "break" : "work";
+        totalSeconds = (phase === "work" ? state.work_minutes : state.break_minutes) * 60;
+        remainingSeconds = totalSeconds;
+        cueEl.textContent = phase === "work" ? "Switched to Focus block." : "Switched to Break block.";
+        renderTimerUI();
+      });
+
+      document.getElementById("timerConfigForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const work_minutes = parseInt(document.getElementById("workMinutesInput").value || "25", 10);
+        const break_minutes = parseInt(document.getElementById("breakMinutesInput").value || "5", 10);
+        const res = await fetch("/api/study-focus/config", {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({ work_minutes, break_minutes }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          state = data.state;
+          if (!running) {
+            totalSeconds = (phase === "work" ? state.work_minutes : state.break_minutes) * 60;
+            remainingSeconds = totalSeconds;
+            renderTimerUI();
+          }
+          showAlert("Timer lengths updated for this session.", "info");
+        }
+      });
+
+      function renderGoalsAndSummary() {
+        const listEl = document.getElementById("dailyGoalsList");
+        const countBadge = document.getElementById("goalCountBadge");
+        const goals = state.today_goals || [];
+        countBadge.textContent = `${goals.length} / 3`;
+        listEl.innerHTML = "";
+
+        if (!goals.length) {
+          const empty = document.createElement("li");
+          empty.className = "small text-muted";
+          empty.textContent = "No goals set for today yet.";
+          listEl.appendChild(empty);
+        } else {
+          goals.forEach((g) => {
+            const li = document.createElement("li");
+            li.className = "p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center gap-2";
+            const label = document.createElement("label");
+            label.className = "d-flex align-items-center gap-2 mb-0 flex-grow-1";
+            label.style.cursor = "pointer";
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.className = "form-check-input mt-0";
+            cb.checked = Boolean(g.completed);
+            cb.addEventListener("change", async () => {
+              const r = await fetch("/api/study-focus/goal/toggle", {
+                method: "POST",
+                headers: headers(),
+                body: JSON.stringify({ goal_id: g.id, completed: cb.checked }),
+              });
+              if (r.ok) {
+                state = (await r.json()).state;
+                renderGoalsAndSummary();
+              }
+            });
+            const span = document.createElement("span");
+            span.textContent = g.text;
+            if (g.completed) span.className = "text-decoration-line-through text-muted";
+            label.append(cb, span);
+
+            const del = document.createElement("button");
+            del.type = "button";
+            del.className = "btn btn-sm btn-outline-danger rounded-pill py-0 px-2";
+            del.setAttribute("aria-label", `Remove ${g.text}`);
+            del.innerHTML = '<i class="fa-solid fa-trash"></i>';
+            del.addEventListener("click", async () => {
+              const r = await fetch("/api/study-focus/goal", {
+                method: "DELETE",
+                headers: headers(),
+                body: JSON.stringify({ goal_id: g.id }),
+              });
+              if (r.ok) {
+                state = (await r.json()).state;
+                renderGoalsAndSummary();
+              }
+            });
+            li.append(label, del);
+            listEl.appendChild(li);
+          });
+        }
+
+        document.getElementById("weeklyCompletedGoals").textContent = String(state.weekly_summary?.completed_goals || 0);
+        document.getElementById("weeklyFocusMinutes").textContent = String(state.weekly_summary?.focus_minutes || 0);
+      }
+
+      document.getElementById("dailyGoalForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const input = document.getElementById("dailyGoalInput");
+        const text = (input.value || "").trim();
+        if (!text) return;
+        const res = await fetch("/api/study-focus/goal", {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({ text }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAlert(data.error || "Could not add goal.", "warning");
+          return;
+        }
+        input.value = "";
+        state = data.state;
+        renderGoalsAndSummary();
+      });
+
+      document.getElementById("importStudyFocusFile").addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        const fd = new FormData();
+        fd.append("bundle_file", file);
+        const res = await fetch("/api/study-focus/import", {
+          method: "POST",
+          headers: { "X-CSRFToken": csrf },
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAlert(data.message || "Restore failed.", "danger");
+          return;
+        }
+        state = data.state;
+        document.getElementById("workMinutesInput").value = state.work_minutes;
+        document.getElementById("breakMinutesInput").value = state.break_minutes;
+        if (!running) {
+          totalSeconds = (phase === "work" ? state.work_minutes : state.break_minutes) * 60;
+          remainingSeconds = totalSeconds;
+          renderTimerUI();
+        }
+        renderGoalsAndSummary();
+        showAlert(data.message || "Session goals and totals restored.", "success");
+      });
+
+      renderTimerUI();
+      renderGoalsAndSummary();
+    })();
+  </script>
+</body>
+
+</html>
