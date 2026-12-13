@@ -344,6 +344,17 @@
       </div>
     </section>
 
+    {% if comparison_state and comparison_state.state != 'matched' %}
+    <div class="alert alert-warning border-warning-subtle shadow-sm mt-3 mb-0 small" id="comparisonDataStatusBanner" role="status">
+      <div class="fw-bold mb-1">
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        Comparison Status: <span class="badge bg-warning text-dark ms-1">{{ comparison_state.label }}</span>
+      </div>
+      <p class="mb-1">{{ comparison_state.explanation }}</p>
+      <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
+    </div>
+    {% endif %}
+
     <section class="dashboard-detail-group mb-4" aria-label="Detailed analysis sections">
       <button class="btn dashboard-detail-toggle collapsed" type="button" data-bs-toggle="collapse"
         data-bs-target="#dashboardSectionDetails" aria-expanded="false" aria-controls="dashboardSectionDetails">
@@ -355,16 +366,22 @@
         <i class="fa-solid fa-chevron-down dashboard-detail-chevron" aria-hidden="true"></i>
       </button>
       <div class="collapse" id="dashboardSectionDetails">
+        {% set _eff_analysis_id = analysis_id if analysis_id is defined and analysis_id else (analysis.id if analysis is defined and analysis.id is defined else '') %}
+        {% set _sec_status = result.section_status if result.section_status is mapping else {} %}
+        {% set _failed_sections = result.failed_sections if result.failed_sections is mapping else {} %}
+        {% set _sec_errors = result.section_errors if result.section_errors is mapping else {} %}
+        {% set _eff_skill_gaps = result.skill_gaps if (result.skill_gaps is defined and result.skill_gaps) else result.skill_gap %}
+        {% set _skill_gap_invalid = (_sec_status.get('skill_gap') == 'unavailable') or ('skill_gaps' in _failed_sections) or (not _eff_skill_gaps) %}
         <!-- Example 1: Skill Gap Remediation Section -->
-        <div class="card mb-4" id="section-card-skill_gaps" data-analysis-id="{{ analysis.id }}">
+        <div class="card mb-4" id="section-card-skill_gaps" data-analysis-id="{{ _eff_analysis_id }}">
           <div class="card-header d-flex justify-content-between align-items-center">
             <h2 class="h5 mb-0">Skill Gap Remediation Matrix</h2>
-            {% if not result.skill_gaps or (result.failed_sections and 'skill_gaps' in result.failed_sections) %}
+            {% if _skill_gap_invalid %}
             <span class="badge bg-warning text-dark">Section Incomplete</span>
             {% endif %}
           </div>
           <div class="card-body" id="section-content-skill_gaps">
-            {% if result.skill_gaps and not (result.failed_sections and 'skill_gaps' in result.failed_sections) %}
+            {% if not _skill_gap_invalid %}
             <!-- Existing successful Skill Gap table markup renders here unchanged -->
             <div class="table-responsive">
               <table class="table table-hover align-middle">
@@ -377,7 +394,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  {% for gap in result.skill_gaps %}
+                  {% for gap in _eff_skill_gaps %}
                   <tr>
                     <td><strong>{{ gap.skill }}</strong></td>
                     <td><span class="badge bg-danger">{{ gap.priority or gap.importance }}</span></td>
@@ -392,15 +409,12 @@
               </table>
             </div>
             {% else %}
-            <div class="alert alert-warning mb-0" role="alert">
+            <div class="alert alert-warning mb-0 section-retry-notice" role="alert" data-retry-section="skill_gaps">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                 <div>
                   <h6 class="alert-heading mb-1">Skill Gap Recommendations Failed to Generate</h6>
                   <p class="mb-1 small">
-                    {{ result.failed_sections.get('skill_gaps', 'This section could not be completed during the initial
-                    run.') if result.failed_sections is mapping else 'This section could not be completed during the
-                    initial
-                    run.' }}
+                    {{ _failed_sections.get('skill_gaps') or _sec_errors.get('skill_gap') or 'This section could not be completed during the initial run. Retry this section without re-running valid sections.' }}
                   </p>
                   <p class="mb-0 text-muted small">
                     <strong>AI Request Info:</strong> Clicking retry sends a single targeted Gemini AI request for this
@@ -408,7 +422,7 @@
                   </p>
                 </div>
                 <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
-                  data-analysis-id="{{ analysis.id }}" data-section="skill_gaps"
+                  data-analysis-id="{{ _eff_analysis_id }}" data-section="skill_gaps"
                   data-section-label="Skill Gap Remediation Matrix">
                   Retry Section
                 </button>
@@ -419,15 +433,16 @@
         </div>
 
         <!-- Example 2: 6-Week Study Roadmap Section -->
-        <div class="card mb-4" id="section-card-roadmap" data-analysis-id="{{ analysis.id }}">
+        {% set _roadmap_invalid = (_sec_status.get('learning_roadmap') == 'unavailable') or ('roadmap' in _failed_sections) or (not result.learning_roadmap) %}
+        <div class="card mb-4" id="section-card-roadmap" data-analysis-id="{{ _eff_analysis_id }}">
           <div class="card-header d-flex justify-content-between align-items-center">
             <h2 class="h5 mb-0">Personalized 6-Week Study Roadmap</h2>
-            {% if not result.learning_roadmap or (result.failed_sections and 'roadmap' in result.failed_sections) %}
+            {% if _roadmap_invalid %}
             <span class="badge bg-warning text-dark">Section Incomplete</span>
             {% endif %}
           </div>
           <div class="card-body" id="section-content-roadmap">
-            {% if result.learning_roadmap and not (result.failed_sections and 'roadmap' in result.failed_sections) %}
+            {% if not _roadmap_invalid %}
             <!-- Existing successful 6-Week Roadmap markup renders here unchanged -->
             <div class="accordion" id="roadmapAccordion">
               {% for week in result.learning_roadmap %}
@@ -461,16 +476,12 @@
               {% endfor %}
             </div>
             {% else %}
-            <div class="alert alert-warning mb-0" role="alert">
+            <div class="alert alert-warning mb-0 section-retry-notice" role="alert" data-retry-section="roadmap">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                 <div>
                   <h6 class="alert-heading mb-1">6-Week Study Roadmap Failed to Generate</h6>
                   <p class="mb-1 small">
-                    {{ result.failed_sections.get('roadmap', 'This section could not be completed during the initial
-                    run.')
-                    if result.failed_sections is mapping else 'This section could not be completed during the initial
-                    run.'
-                    }}
+                    {{ _failed_sections.get('roadmap') or _sec_errors.get('learning_roadmap') or 'This section could not be completed during the initial run. Retry this section without re-running valid sections.' }}
                   </p>
                   <p class="mb-0 text-muted small">
                     <strong>AI Request Info:</strong> Clicking retry sends a single targeted Gemini AI request for the
@@ -478,7 +489,7 @@
                   </p>
                 </div>
                 <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
-                  data-analysis-id="{{ analysis.id }}" data-section="roadmap" data-section-label="6-Week Study Roadmap">
+                  data-analysis-id="{{ _eff_analysis_id }}" data-section="roadmap" data-section-label="6-Week Study Roadmap">
                   Retry Section
                 </button>
               </div>
@@ -488,54 +499,56 @@
         </div>
 
         <!-- Example 3: Tailored Interview Questions Section -->
-        <div class="card mb-4" id="section-card-interview_questions" data-analysis-id="{{ analysis.id }}">
+        {% set _iq = result.interview_questions %}
+        {% set _iq_has_items = (_iq is mapping and ((_iq.get('hr') or [])|length + (_iq.get('technical') or [])|length + (_iq.get('behavioral') or [])|length) > 0) or (_iq is iterable and _iq is not string and _iq is not mapping and (_iq|length) > 0) %}
+        {% set _interview_invalid = (_sec_status.get('interview_questions') == 'unavailable') or ('interview_questions' in _failed_sections) or (_iq is mapping and _iq.get('status') == 'unavailable') or (not _iq_has_items) %}
+        <div class="card mb-4" id="section-card-interview_questions" data-analysis-id="{{ _eff_analysis_id }}">
           <div class="card-header d-flex justify-content-between align-items-center">
             <h2 class="h5 mb-0">Tailored Interview Questions</h2>
-            {% if not result.interview_questions or (result.failed_sections and 'interview_questions' in
-            result.failed_sections) %}
+            {% if _interview_invalid %}
             <span class="badge bg-warning text-dark">Section Incomplete</span>
             {% endif %}
           </div>
           <div class="card-body" id="section-content-interview_questions">
-            {% if result.interview_questions and not (result.failed_sections and 'interview_questions' in
-            result.failed_sections) %}
+            {% if not _interview_invalid %}
             <!-- Existing successful Interview Questions markup renders here unchanged -->
+            {% with speech_bar_id='dashboard_iq' %}{% include "_speech_controls_bar.html" %}{% endwith %}
             <ul class="list-group list-group-flush">
-              {% for q in result.interview_questions %}
-              <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-                <div>
+              {% if _iq is mapping %}
+                {% for cat, qs in _iq.items() %}
+                  {% if qs is iterable and qs is not string %}
+                    {% for q in qs %}
+                    <li class="list-group-item">
+                      <span class="badge bg-secondary me-2">{{ cat|capitalize }}</span>
+                      {{ q }}
+                    </li>
+                    {% endfor %}
+                  {% endif %}
+                {% endfor %}
+              {% else %}
+                {% for q in _iq %}
+                <li class="list-group-item">
                   <span class="badge bg-secondary me-2">{{ q.category if q is mapping else 'Interview' }}</span>
-                  <span class="suggestion-text">{{ q.question if q is mapping else q }}</span>
-                </div>
-                <button type="button"
-                  class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                  data-copy-text="{{ (q.question if q is mapping else q)|e }}"
-                  title="Copy interview question"
-                  aria-label="Copy interview question">
-                  <i class="fa-regular fa-copy" aria-hidden="true"></i>
-                </button>
-              </li>
-              {% endfor %}
+                  {{ q.question if q is mapping else q }}
+                </li>
+                {% endfor %}
+              {% endif %}
             </ul>
             {% else %}
-            <div class="alert alert-warning mb-0" role="alert">
+            <div class="alert alert-warning mb-0 section-retry-notice" role="alert" data-retry-section="interview_questions">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                 <div>
                   <h6 class="alert-heading mb-1">Interview Questions Failed to Generate</h6>
                   <p class="mb-1 small">
-                    {{ result.failed_sections.get('interview_questions', 'This section could not be completed during the
-                    initial run.') if result.failed_sections is mapping else 'This section could not be completed during
-                    the
-                    initial run.' }}
+                    {{ _failed_sections.get('interview_questions') or _sec_errors.get('interview_questions') or 'This section could not be completed during the initial run. Retry this section without affecting valid sections.' }}
                   </p>
                   <p class="mb-0 text-muted small">
                     <strong>AI Request Info:</strong> Clicking retry sends a single targeted Gemini AI request for
-                    interview
-                    questions only. Existing sections remain intact.
+                    interview questions only. Existing sections remain intact.
                   </p>
                 </div>
                 <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
-                  data-analysis-id="{{ analysis.id }}" data-section="interview_questions"
+                  data-analysis-id="{{ _eff_analysis_id }}" data-section="interview_questions"
                   data-section-label="Tailored Interview Questions">
                   Retry Section
                 </button>
@@ -546,6 +559,17 @@
         </div>
       </div>
     </section>
+
+    {% if comparison_state and comparison_state.state != 'matched' %}
+    <div class="alert alert-warning border-warning-subtle shadow-sm mt-3 mb-0 small" id="comparisonDataStatusBanner" role="status">
+      <div class="fw-bold mb-1">
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        Comparison Status: <span class="badge bg-warning text-dark ms-1">{{ comparison_state.label }}</span>
+      </div>
+      <p class="mb-1">{{ comparison_state.explanation }}</p>
+      <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
+    </div>
+    {% endif %}
     <!-- Cached Analysis Banner (#296) -->
     {% if is_cached %}
     <div
@@ -575,6 +599,17 @@
           <i class="fa-solid fa-arrows-rotate me-1"></i> Re-run Analysis
         </button>
       </form>
+    </div>
+    {% endif %}
+
+    <!-- OCR-Based Quality Warning Banner -->
+    {% if analysis and analysis.results and analysis.results.is_ocr_based %}
+    <div class="alert alert-warning border border-warning-subtle rounded-4 shadow-sm mb-4 d-flex align-items-start gap-2" role="alert" id="ocrQualityWarningBanner">
+      <i class="fa-solid fa-file-image text-warning mt-1"></i>
+      <div>
+        <strong>OCR-Based Analysis Notice:</strong>
+        {{ analysis.results.ocr_quality_warning or 'This analysis was generated from OCR-recognized text of a scanned resume. Please verify details for recognition accuracy.' }}
+      </div>
     </div>
     {% endif %}
 
@@ -1136,6 +1171,10 @@
           <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal"
             data-bs-target="#customizeReportModal" id="btnOpenCustomizeReportSummary">
             <i class="fa-solid fa-sliders me-1"></i> Customize Report
+          </button>
+          <button type="button" class="btn btn-sm btn-success rounded-pill px-3" data-bs-toggle="modal"
+            data-bs-target="#chatSummaryModal" id="btnOpenChatSummaryModal">
+            <i class="fa-regular fa-copy me-1"></i> Copy for Chat
           </button>
         </div>
       </div>
@@ -2826,6 +2865,26 @@
           <h5 class="fw-bold mb-2">Practice Live Mock Interviews</h5>
           <p class="text-secondary small mb-3">Simulate a conversational technical, behavioral, and HR interview session
             customized for {{ analysis.company_name }} hiring standards.</p>
+          {% if (analysis.results.section_status is mapping and analysis.results.section_status.interview_questions ==
+          'unavailable') or (analysis.results.interview_questions is mapping and analysis.results.interview_questions.status ==
+          'unavailable') %}
+          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 text-start section-unavailable-alert section-retry-notice"
+            role="alert" data-retry-section="interview_questions">
+            <div class="d-flex flex-column gap-2">
+              <div class="small">
+                <i class="fa-solid fa-triangle-exclamation me-1 text-warning"></i>
+                <strong>Section Unavailable:</strong> Tailored interview questions could not be validated from the AI response. Fallback questions are active; retry this section only.
+              </div>
+              <div>
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill retry-section-btn"
+                  data-analysis-id="{{ analysis_id }}" data-section="interview_questions"
+                  data-section-label="Tailored Interview Questions">
+                  <i class="fa-solid fa-rotate-right me-1"></i> Retry Interview Questions
+                </button>
+              </div>
+            </div>
+          </div>
+          {% endif %}
           <div class="d-flex justify-content-center gap-2 flex-wrap">
             <a href="/interview/{{ analysis_id }}" class="btn btn-custom-primary py-2 px-3 rounded-pill">
               <i class="fa-solid fa-comments me-1"></i> Start Mock Interview
@@ -2986,6 +3045,17 @@
         </div>
       </div>
     </section>
+
+    {% if comparison_state and comparison_state.state != 'matched' %}
+    <div class="alert alert-warning border-warning-subtle shadow-sm mt-3 mb-0 small" id="comparisonDataStatusBanner" role="status">
+      <div class="fw-bold mb-1">
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        Comparison Status: <span class="badge bg-warning text-dark ms-1">{{ comparison_state.label }}</span>
+      </div>
+      <p class="mb-1">{{ comparison_state.explanation }}</p>
+      <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
+    </div>
+    {% endif %}
 
     <!-- Company Hiring Readiness Benchmark Card -->
     {% set benchmark = analysis.results.job_match.get('company_benchmark') if analysis.results.job_match is mapping else
@@ -4363,13 +4433,21 @@
           {% if (analysis.results.section_status is mapping and analysis.results.section_status.resume_analysis ==
           'unavailable') or (analysis.results.resume_analysis is mapping and analysis.results.resume_analysis.status ==
           'unavailable') %}
-          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert" role="alert">
-            <div class="d-flex align-items-center">
-              <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
-              <div class="small">
-                <strong>Section Unavailable:</strong> Resume analysis details could not be validated from the AI
-                response. Fallback data is displayed.
+          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert section-retry-notice"
+            role="alert" data-retry-section="resume_analysis">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+              <div class="d-flex align-items-center">
+                <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
+                <div class="small">
+                  <strong>Section Unavailable:</strong> Resume analysis details could not be validated from the AI
+                  response. Fallback data is displayed. Retry this section only without discarding valid sections.
+                </div>
               </div>
+              <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
+                data-analysis-id="{{ analysis_id }}" data-section="resume_analysis"
+                data-section-label="Resume Analysis &amp; Suggestions">
+                <i class="fa-solid fa-rotate-right me-1"></i> Retry Section
+              </button>
             </div>
           </div>
           {% endif %}
@@ -4686,6 +4764,12 @@
                           class="fa-solid fa-check text-success me-1"></i>{{ strength }}</span>
                       <div class="d-flex align-items-center gap-1 flex-shrink-0">
                         <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ strength|e }}" title="Locate matching text in resume"
+                          aria-label="Locate matching text in resume">
+                          <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button type="button"
                           class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-copy-suggestion"
                           data-copy-text="{{ strength|e }}" title="Copy recommendation"
                           aria-label="Copy recommendation">
@@ -4721,11 +4805,19 @@
                       class="mb-2 p-2 rounded-3 bg-white border d-flex justify-content-between align-items-center gap-2">
                       <span class="small text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ weakness
                         }}</span>
-                      <button type="button"
-                        class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                        data-copy-text="{{ weakness|e }}" title="Copy recommendation" aria-label="Copy recommendation">
-                        <i class="fa-regular fa-copy"></i>
-                      </button>
+                      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ weakness|e }}" title="Locate matching text in resume"
+                          aria-label="Locate matching text in resume">
+                          <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                          data-copy-text="{{ weakness|e }}" title="Copy recommendation" aria-label="Copy recommendation">
+                          <i class="fa-regular fa-copy"></i>
+                        </button>
+                      </div>
                     </li>
                     {% endfor %}
                   </ul>
@@ -4749,11 +4841,19 @@
                     <li
                       class="mb-2 p-2 rounded-3 bg-white border d-flex justify-content-between align-items-center gap-2">
                       <span class="small text-dark">{{ suggestion }}</span>
-                      <button type="button"
-                        class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                        data-copy-text="{{ suggestion|e }}" title="Copy suggestion" aria-label="Copy suggestion">
-                        <i class="fa-regular fa-copy"></i>
-                      </button>
+                      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ suggestion|e }}" title="Locate matching text in resume"
+                          aria-label="Locate matching text in resume">
+                          <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                          data-copy-text="{{ suggestion|e }}" title="Copy suggestion" aria-label="Copy suggestion">
+                          <i class="fa-regular fa-copy"></i>
+                        </button>
+                      </div>
                     </li>
                     {% endfor %}
                   </ul>
@@ -4763,11 +4863,19 @@
                     <li
                       class="mb-2 p-2 rounded-3 bg-white border d-flex justify-content-between align-items-center gap-2">
                       <span class="small text-dark">{{ suggestion }}</span>
-                      <button type="button"
-                        class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-                        data-copy-text="{{ suggestion|e }}" title="Copy suggestion" aria-label="Copy suggestion">
-                        <i class="fa-regular fa-copy"></i>
-                      </button>
+                      <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ suggestion|e }}" title="Locate matching text in resume"
+                          aria-label="Locate matching text in resume">
+                          <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                          data-copy-text="{{ suggestion|e }}" title="Copy suggestion" aria-label="Copy suggestion">
+                          <i class="fa-regular fa-copy"></i>
+                        </button>
+                      </div>
                     </li>
                     {% endfor %}
                   </ul>
@@ -4808,6 +4916,63 @@
                       </button>
                     </div>
                     <p class="mb-0 small text-dark">{{ analysis.results.resume_analysis.experience_feedback }}</p>
+                  </div>
+
+                  <!-- Per-Project Rubric Breakdown -->
+                  <div class="mt-3 p-3 bg-white rounded-3 border" id="projectRubricBreakdown">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                      <h6 class="fw-bold text-secondary mb-0">
+                        <i class="fa-solid fa-diagram-project text-primary me-1"></i> Per-Project Rubric Evaluation
+                      </h6>
+                      {% if project_rubric_report is defined and project_rubric_report.has_projects %}
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 small">
+                        Avg Score: {{ project_rubric_report.average_score }}/{{ project_rubric_report.max_score }}
+                      </span>
+                      {% endif %}
+                    </div>
+                    {% if project_rubric_report is defined and project_rubric_report.has_projects %}
+                      <div class="d-flex flex-column gap-3">
+                        {% for proj in project_rubric_report.projects %}
+                        <div class="p-3 rounded-3 bg-light border project-rubric-card">
+                          <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                            <strong class="small text-dark">{{ proj.title }}</strong>
+                            <span class="badge {{ 'bg-success-subtle text-success border-success-subtle' if proj.score >= 70 else 'bg-warning-subtle text-warning-emphasis border-warning-subtle' }} border rounded-pill px-2 py-1 small">
+                              {{ proj.score }}/{{ proj.max_score }}
+                            </span>
+                          </div>
+                          {% if proj.met_criteria %}
+                          <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for mc in proj.met_criteria %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small">
+                              <i class="fa-solid fa-check me-1"></i>{{ mc.label }} (+{{ mc.weight }})
+                            </span>
+                            {% endfor %}
+                          </div>
+                          {% endif %}
+                          {% if proj.missing_criteria %}
+                          <div class="mt-2 pt-2 border-top">
+                            <span class="small fw-semibold text-danger d-block mb-1">Missing Criteria &amp; Concrete Improvements:</span>
+                            <ul class="mb-0 ps-3 small text-dark">
+                              {% for miss in proj.missing_criteria %}
+                              <li class="mb-1">
+                                <strong>{{ miss.label }}:</strong> {{ miss.concrete_improvement }}
+                              </li>
+                              {% endfor %}
+                            </ul>
+                          </div>
+                          {% else %}
+                          <div class="small text-success fw-medium">
+                            <i class="fa-solid fa-circle-check me-1"></i> All rubric criteria covered!
+                          </div>
+                          {% endif %}
+                        </div>
+                        {% endfor %}
+                      </div>
+                    {% elif project_rubric_report is defined %}
+                      <div class="alert alert-info mb-0 small rounded-3" id="noProjectsHelpfulMessage">
+                        <i class="fa-solid fa-lightbulb me-1"></i> {{ project_rubric_report.empty_message }}
+                      </div>
+                    {% endif %}
                   </div>
                 </div>
               </div>
@@ -4855,13 +5020,21 @@
           {% if (analysis.results.section_status is mapping and analysis.results.section_status.job_match ==
           'unavailable') or (analysis.results.job_match is mapping and analysis.results.job_match.status ==
           'unavailable') %}
-          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert" role="alert">
-            <div class="d-flex align-items-center">
-              <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
-              <div class="small">
-                <strong>Section Unavailable:</strong> Job matching details could not be validated from the AI response.
-                Fallback data is displayed.
+          <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert section-retry-notice"
+            role="alert" data-retry-section="job_match">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+              <div class="d-flex align-items-center">
+                <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
+                <div class="small">
+                  <strong>Section Unavailable:</strong> Job matching details could not be validated from the AI response.
+                  Fallback data is displayed. Retry this section only without discarding valid sections.
+                </div>
               </div>
+              <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
+                data-analysis-id="{{ analysis_id }}" data-section="job_match"
+                data-section-label="Job Description Match">
+                <i class="fa-solid fa-rotate-right me-1"></i> Retry Section
+              </button>
             </div>
           </div>
           {% endif %}
@@ -4988,6 +5161,12 @@
                           class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill small fw-semibold">
                           <i class="fa-solid fa-circle-xmark me-1"></i> Original Weak Bullet
                         </span>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-find-in-resume"
+                          data-finding-text="{{ b.original_bullet|e }}" title="Locate bullet in resume"
+                          aria-label="Locate original bullet in resume">
+                          <i class="fa-solid fa-crosshairs me-1"></i> Locate
+                        </button>
                       </div>
                       <p class="mb-0 text-dark small fst-italic original-bullet-text">
                         &ldquo;{{ b.original_bullet }}&rdquo;
@@ -5544,8 +5723,7 @@
                 <span class="badge bg-white text-secondary border rounded-pill ms-1">{{ analysis.resume_filename
                   }}</span>
               </div>
-              <div class="d-flex align-items-center gap-2">
-                <span class="small text-muted"><span class="legend-matched-indicator"></span> Matched in Resume</span>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
                 <button type="button"
                   class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 btn-copy-suggestion"
                   id="btnCopyResumeText" data-copy-text="{{ kh.raw_resume_text|e if kh else '' }}"
@@ -5553,6 +5731,36 @@
                   <i class="fa-regular fa-copy me-1"></i> Copy
                 </button>
               </div>
+            </div>
+
+            <!-- Interactive Highlight Legend & Category Toggles -->
+            {% set hc = kh.highlight_counts if (kh and kh.highlight_counts is defined) else {'skill': 0, 'number': 0, 'verb': 0} %}
+            <div class="resume-highlight-legend d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-2 py-2 bg-white rounded-3 border"
+              id="resumeHighlightLegend" role="group" aria-label="Resume highlight legend and category toggles">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <label class="resume-legend-toggle" for="toggleHighlightSkill">
+                  <input type="checkbox" class="form-check-input resume-category-toggle" id="toggleHighlightSkill"
+                    data-highlight-category="skill" checked>
+                  <span class="resume-legend-swatch resume-legend-swatch-skill" aria-hidden="true"></span>
+                  <i class="fa-solid fa-code me-1" aria-hidden="true"></i>
+                  <span>Skills ({{ hc.skill|default(0) }})</span>
+                </label>
+                <label class="resume-legend-toggle" for="toggleHighlightNumber">
+                  <input type="checkbox" class="form-check-input resume-category-toggle" id="toggleHighlightNumber"
+                    data-highlight-category="number" checked>
+                  <span class="resume-legend-swatch resume-legend-swatch-number" aria-hidden="true"></span>
+                  <i class="fa-solid fa-hashtag me-1" aria-hidden="true"></i>
+                  <span>Numbers ({{ hc.number|default(0) }})</span>
+                </label>
+                <label class="resume-legend-toggle" for="toggleHighlightVerb">
+                  <input type="checkbox" class="form-check-input resume-category-toggle" id="toggleHighlightVerb"
+                    data-highlight-category="verb" checked>
+                  <span class="resume-legend-swatch resume-legend-swatch-verb" aria-hidden="true"></span>
+                  <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i>
+                  <span>Action Verbs ({{ hc.verb|default(0) }})</span>
+                </label>
+              </div>
+              <span class="small text-muted" id="resumeFindingMatchStatus" role="status" aria-live="polite"></span>
             </div>
 
             <!-- Scrollable Resume Preview Box -->
@@ -5574,10 +5782,12 @@
               </span>
               <div class="d-flex flex-wrap gap-1" id="matchedKeywordsChipList">
                 {% for kw in kh.matched_keywords %}
-                <span
-                  class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 small">
-                  <i class="fa-solid fa-check me-1"></i>{{ kw }}
-                </span>
+                <button type="button"
+                  class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 small btn-find-in-resume"
+                  data-finding-text="{{ kw|e }}" title="Jump to {{ kw|e }} in resume"
+                  aria-label="Jump to {{ kw|e }} in resume">
+                  <i class="fa-solid fa-check me-1" aria-hidden="true"></i>{{ kw }}
+                </button>
                 {% endfor %}
               </div>
             </div>
@@ -5990,12 +6200,20 @@
         </div>
       </div>
       {% if analysis.results.section_status is mapping and analysis.results.section_status.skill_gap == 'unavailable' %}
-      <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert" role="alert">
-        <div class="d-flex align-items-center">
-          <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
-          <div class="small">
-            <strong>Section Unavailable:</strong> Skill gap details could not be validated from the AI response.
+      <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert section-retry-notice"
+        role="alert" data-retry-section="skill_gaps">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+          <div class="d-flex align-items-center">
+            <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
+            <div class="small">
+              <strong>Section Unavailable:</strong> Skill gap details could not be validated from the AI response. Retry this section only without affecting valid sections.
+            </div>
           </div>
+          <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
+            data-analysis-id="{{ analysis_id }}" data-section="skill_gaps"
+            data-section-label="Skill Gap Remediation Matrix">
+            <i class="fa-solid fa-rotate-right me-1"></i> Retry Section
+          </button>
         </div>
       </div>
       {% endif %}
@@ -6793,13 +7011,21 @@
       </div>
       {% if analysis.results.section_status is mapping and analysis.results.section_status.learning_roadmap ==
       'unavailable' %}
-      <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert" role="alert">
-        <div class="d-flex align-items-center">
-          <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
-          <div class="small">
-            <strong>Section Unavailable:</strong> Personalized learning roadmap could not be validated from the AI
-            response. A standard baseline curriculum is displayed below.
+      <div class="alert alert-warning border-0 rounded-4 shadow-sm mb-3 section-unavailable-alert section-retry-notice"
+        role="alert" data-retry-section="roadmap">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+          <div class="d-flex align-items-center">
+            <i class="fa-solid fa-triangle-exclamation me-2 fs-5 text-warning"></i>
+            <div class="small">
+              <strong>Section Unavailable:</strong> Personalized learning roadmap could not be validated from the AI
+              response. A standard baseline curriculum is displayed below. Retry this section only to regenerate it.
+            </div>
           </div>
+          <button type="button" class="btn btn-outline-primary btn-sm text-nowrap retry-section-btn"
+            data-analysis-id="{{ analysis_id }}" data-section="roadmap"
+            data-section-label="6-Week Study Roadmap">
+            <i class="fa-solid fa-rotate-right me-1"></i> Retry Section
+          </button>
         </div>
       </div>
       {% endif %}
@@ -7049,11 +7275,20 @@
                   Interview Prep Questions</h6>
                 <ul class="mb-0 small list-unstyled">
                   {% for question in w.interview_questions %}
-                  <li class="mb-1"><label class="form-check-label d-flex align-items-start"><input type="checkbox"
+                  <li class="mb-1 d-flex justify-content-between align-items-start gap-2"><label class="form-check-label d-flex align-items-start"><input type="checkbox"
                         class="form-check-input roadmap-task-check me-2 flex-shrink-0 mt-1"
                         data-analysis-id="{{ analysis_id }}"
                         data-task-id="{{ w.week|replace(' ', '_') }}_q_{{ loop.index }}"
-                        aria-label="Mark task completed: {{ question|escape }}"><span>{{ question }}</span></label></li>
+                        aria-label="Mark task completed: {{ question|escape }}"><span>{{ question }}</span></label>
+                    <button type="button"
+                      class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 flex-shrink-0 btn-listen-question"
+                      data-question-text="{{ question|e }}"
+                      title="Listen to interview question"
+                      aria-label="Listen to interview question"
+                      aria-pressed="false">
+                      <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i> Listen
+                    </button>
+                  </li>
                   {% endfor %}
                 </ul>
                 {% endif %}
@@ -9036,6 +9271,62 @@
     }
     });
   </script>
+  <!-- Print Lifecycle Handler: Expand Details & Force Light Theme Before Print (#1498) -->
+  <script>
+    (function () {
+      var prevThemeAttr = null;
+      var openedDetails = [];
+
+      function prepareDashboardForPrint() {
+        try {
+          var root = document.documentElement;
+          if (root && root.getAttribute("data-bs-theme") === "dark") {
+            prevThemeAttr = "dark";
+            root.setAttribute("data-bs-theme", "light");
+            if (typeof window.CustomEvent === "function") {
+              window.dispatchEvent(
+                new window.CustomEvent("themechange", {
+                  detail: { theme: "light", preference: "light", printing: true }
+                })
+              );
+            }
+          }
+
+          openedDetails = [];
+          document.querySelectorAll("details:not([open])").forEach(function (el) {
+            if (!el.querySelector("form")) {
+              el.setAttribute("open", "");
+              openedDetails.push(el);
+            }
+          });
+        } catch (e) { }
+      }
+
+      function restoreDashboardAfterPrint() {
+        try {
+          if (prevThemeAttr === "dark" && document.documentElement) {
+            document.documentElement.setAttribute("data-bs-theme", "dark");
+            if (typeof window.CustomEvent === "function") {
+              window.dispatchEvent(
+                new window.CustomEvent("themechange", {
+                  detail: { theme: "dark", preference: "dark" }
+                })
+              );
+            }
+          }
+          prevThemeAttr = null;
+
+          openedDetails.forEach(function (el) {
+            el.removeAttribute("open");
+          });
+          openedDetails = [];
+        } catch (e) { }
+      }
+
+      window.addEventListener("beforeprint", prepareDashboardForPrint);
+      window.addEventListener("afterprint", restoreDashboardAfterPrint);
+    })();
+  </script>
   <!-- PWA Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
@@ -9049,6 +9340,8 @@
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
+<script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
+<script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
 </body>
 
 </html>

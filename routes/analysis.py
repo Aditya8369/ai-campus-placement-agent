@@ -111,6 +111,7 @@ from utils.pdf_reader import (
     check_pdf_format_compatibility,
     check_resume_format_compatibility,
     get_or_compute_format_compatibility,
+    validate_pdf_content,
 )
 from utils.gemini import (
     AIAnalysisError,
@@ -132,6 +133,7 @@ from .common import (
     _require_authenticated_student,
     _saved_job_description_fields,
     coordinator_agent,
+    extract_validated_temp_resume_text,
     get_analysis,
     get_available_companies,
     get_resume_review_cache,
@@ -623,12 +625,15 @@ def analyze():
                 }), 200
             return redirect(redirect_url)
 
-        # Check input hash caching (#296)
+        # Check input hash caching (#296, #1500)
         force_rerun = (
             request.form.get("rerun") in ("true", "1", "yes", "on") or
             request.args.get("rerun") in ("true", "1", "yes", "on") or
             request.form.get("force_rerun") in ("true", "1", "yes", "on") or
             request.args.get("force_rerun") in ("true", "1", "yes", "on") or
+            request.form.get("force_refresh") in ("true", "1", "yes", "on") or
+            request.args.get("force_refresh") in ("true", "1", "yes", "on") or
+            request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
         input_hash = compute_analysis_hash(extracted_resume_text, job_description, selected_company)
@@ -707,6 +712,10 @@ def analyze():
 
         if isinstance(analysis_payload, dict):
             analysis_payload["extracted_resume_text"] = extracted_resume_text
+            if (request.form.get("is_ocr_based") or "").strip().lower() in ("1", "true", "yes"):
+                from utils.pdf_reader import OCR_QUALITY_WARNING
+                analysis_payload["is_ocr_based"] = True
+                analysis_payload["ocr_quality_warning"] = OCR_QUALITY_WARNING
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
             try:
@@ -956,12 +965,15 @@ def start_analysis_async():
                 }), 200
             return redirect(url_for("resume_review_by_uuid", file_uuid=file_uuid))
 
-        # Check input hash caching (#296)
+        # Check input hash caching (#296, #1500)
         force_rerun = (
             request.form.get("rerun") in ("true", "1", "yes", "on") or
             request.args.get("rerun") in ("true", "1", "yes", "on") or
             request.form.get("force_rerun") in ("true", "1", "yes", "on") or
             request.args.get("force_rerun") in ("true", "1", "yes", "on") or
+            request.form.get("force_refresh") in ("true", "1", "yes", "on") or
+            request.args.get("force_refresh") in ("true", "1", "yes", "on") or
+            request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
         input_hash = compute_analysis_hash(extracted_resume_text, job_description, selected_company)
@@ -1995,6 +2007,59 @@ def dashboard(analysis_id: str) -> str:
             "matched_count": 0,
             "missing_count": 0,
             "total_keywords": 0,
+            "highlight_counts": {"skill": 0, "number": 0, "verb": 0},
+        }
+
+    try:
+        from utils.project_rubric_scorer import evaluate_projects_from_analysis
+        project_rubric_report = evaluate_projects_from_analysis(
+            analysis_record,
+            resume_text=(keyword_highlighter or {}).get("raw_resume_text", ""),
+        )
+    except Exception as pr_err:
+        logger.warning(f"Error scoring resume projects with rubric: {pr_err}")
+        project_rubric_report = {
+            "has_projects": False,
+            "project_count": 0,
+            "average_score": 0,
+            "max_score": 100,
+            "projects": [],
+            "empty_message": "No projects were detected in your resume. Add 1-2 projects with the problem solved, tech stack, your contribution, a measurable result, and a code/demo link.",
+        }
+
+    try:
+        from utils.chat_summary_service import build_chat_summary
+        chat_summary = build_chat_summary(analysis_record)
+    except Exception as cs_err:
+        logger.warning(f"Error building chat summary: {cs_err}")
+        chat_summary = {
+            "summary_text": "",
+            "ats_score": 0,
+            "company_name": analysis_record.get("company_name", "Target Role"),
+            "strengths": [],
+            "top_fixes": [],
+            "includes_name": False,
+            "excludes_contact_and_resume": True,
+        }
+
+    try:
+        from utils.personal_details_advisor import detect_unnecessary_personal_details
+        has_img = False
+        if isinstance(format_compatibility, dict):
+            has_img = bool((format_compatibility.get("embedded_images") or {}).get("detected"))
+        personal_details_advice = detect_unnecessary_personal_details(
+            (keyword_highlighter or {}).get("raw_resume_text", ""),
+            has_embedded_photo=has_img,
+        )
+    except Exception as pda_err:
+        logger.warning(f"Error running personal details advisor: {pda_err}")
+        personal_details_advice = {
+            "has_flags": False,
+            "flag_count": 0,
+            "flags": [],
+            "advisory_only": True,
+            "blocks_analysis": False,
+            "conventions_note": "",
         }
 
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
@@ -2172,8 +2237,18 @@ def dashboard(analysis_id: str) -> str:
     if isinstance(analysis_record.get("results"), dict):
         roadmap_reschedule = analysis_record["results"].get("roadmap_reschedule")
 
+    from utils.comparison_state_helper import classify_comparison_state
+    _jm = (analysis_record.get("results") or {}).get("job_match") or {}
+    _matched_skills = _jm.get("matching_skills") or _jm.get("matched_skills") or []
+    comparison_state = classify_comparison_state(
+        resume_text=analysis_record.get("resume_text"),
+        job_description=analysis_record.get("job_description"),
+        matched_count=len(_matched_skills) if isinstance(_matched_skills, list) else None,
+    )
+
     return render_template(
         "dashboard.html",
+        comparison_state=comparison_state,
         verified_skill_lookup=verified_skill_lookup,
         get_verified_badge=get_verified_badge,
         portfolio_recommendations=portfolio_recommendations,
@@ -2231,8 +2306,9 @@ def dashboard(analysis_id: str) -> str:
         jd_truncation=results.get("jd_truncation"),
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
-        roadmap_reschedule=roadmap_reschedule,
-        roadmap_reschedule_json=json.dumps(roadmap_reschedule),
+        tailoring_checklist=tailoring_checklist,
+        tailoring_checklist_json=json.dumps(tailoring_checklist),
+        project_rubric_report=project_rubric_report,
     )
 
     return jsonify({
@@ -2703,6 +2779,70 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
                 cr["status"] = u_prog.get(cr["id"], "not_started")
 
     return jsonify(roadmap_data), 200
+
+
+@analysis_bp.route("/api/roadmap/task-progress", methods=["POST"])
+def api_save_roadmap_task_progress():
+    """Saves roadmap task progress with role-level or company-specific context."""
+    from utils.roadmap_progress_service import save_roadmap_task_progress
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or {}
+    task_key = (payload.get("task_key") or "").strip()
+    status = (payload.get("status") or "not_started").strip()
+    scope = (payload.get("scope") or "role").strip()
+    target_role = (payload.get("target_role") or "").strip()
+    company_name = (payload.get("company_name") or "").strip()
+    skip_reason = (payload.get("skip_reason") or "").strip()
+
+    if not task_key:
+        return jsonify({"success": False, "error": "task_key is required."}), 400
+
+    try:
+        record = save_roadmap_task_progress(
+            student_id=student_id,
+            task_key=task_key,
+            status=status,
+            scope=scope,
+            target_role=target_role,
+            company_name=company_name,
+            skip_reason=skip_reason,
+        )
+        return jsonify({"success": True, "progress": record}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+
+
+@analysis_bp.route("/api/roadmap/switch-company", methods=["POST"])
+def api_switch_roadmap_company():
+    """
+    Resolves roadmap progress when switching target companies:
+    preserves shared role-level tasks while keeping company-specific tasks distinct.
+    """
+    from utils.roadmap_progress_service import resolve_roadmap_progress_for_company
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or {}
+    target_role = (payload.get("target_role") or "").strip()
+    new_company = (payload.get("company_name") or payload.get("new_company") or "").strip()
+    tasks = payload.get("tasks") or []
+
+    if not isinstance(tasks, list):
+        return jsonify({"success": False, "error": "tasks must be a list."}), 400
+
+    result = resolve_roadmap_progress_for_company(
+        student_id=student_id,
+        target_role=target_role,
+        new_company=new_company,
+        tasks=tasks,
+    )
+    return jsonify({"success": True, **result}), 200
 
 
 def _collect_missing_skills_for_roadmap(results: Dict[str, Any]) -> List[Any]:
@@ -3410,6 +3550,13 @@ def api_evaluate_resume_format_compatibility():
             raw_bytes = uploaded_file.read()
             ext = os.path.splitext(uploaded_file.filename)[1].lower()
             if ext == ".pdf":
+                is_valid_pdf, pdf_err = validate_pdf_content(raw_bytes)
+                if not is_valid_pdf:
+                    return jsonify({
+                        "status": "error",
+                        "success": False,
+                        "error": pdf_err,
+                    }), 400
                 format_compat = check_pdf_format_compatibility(raw_bytes)
             else:
                 format_compat = check_resume_format_compatibility(raw_bytes, "")
@@ -4489,6 +4636,70 @@ def api_student_progress(student_id: str):
         return jsonify({"status": "error", "message": str(e)}), 500
 
 
+@analysis_bp.route("/compare-analyses", methods=["GET", "POST"])
+def compare_saved_analyses_view():
+    """
+    Allows students to select any two saved analyses and compare their scores
+    and relevant sections side by side, warning if target roles or companies differ.
+    """
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    saved_analyses = get_analyses_history(student_id=student_id) or []
+    id_a = (request.values.get("analysis_a") or "").strip()
+    id_b = (request.values.get("analysis_b") or "").strip()
+
+    rec_a = None
+    rec_b = None
+    diff = None
+    mismatch_warnings = []
+    error_message = None
+
+    if id_a and id_b:
+        if id_a == id_b:
+            error_message = "Please select two different saved analyses to compare."
+        else:
+            rec_a = get_analysis(id_a)
+            rec_b = get_analysis(id_b)
+            if (
+                not rec_a
+                or not rec_b
+                or not _is_student_authorized(rec_a)
+                or not _is_student_authorized(rec_b)
+            ):
+                error_message = "One or both selected analyses could not be found."
+                rec_a = None
+                rec_b = None
+            else:
+                diff = generate_side_by_side_diff(rec_a, rec_b)
+                role_a = (rec_a.get("target_role") or rec_a.get("role") or "").strip()
+                role_b = (rec_b.get("target_role") or rec_b.get("role") or "").strip()
+                comp_a = (rec_a.get("company_name") or rec_a.get("target_company") or "").strip()
+                comp_b = (rec_b.get("company_name") or rec_b.get("target_company") or "").strip()
+
+                if role_a.lower() != role_b.lower():
+                    mismatch_warnings.append(
+                        f"Different target roles: '{role_a or 'Unspecified'}' vs '{role_b or 'Unspecified'}'."
+                    )
+                if comp_a.lower() != comp_b.lower():
+                    mismatch_warnings.append(
+                        f"Different target companies: '{comp_a or 'Unspecified'}' vs '{comp_b or 'Unspecified'}'."
+                    )
+
+    return render_template(
+        "compare_analyses.html",
+        saved_analyses=saved_analyses,
+        selected_a=id_a,
+        selected_b=id_b,
+        rec_a=rec_a,
+        rec_b=rec_b,
+        diff=diff,
+        mismatch_warnings=mismatch_warnings,
+        error_message=error_message,
+    )
+
+
 @analysis_bp.route("/api/progress/diff/<id_a>/<id_b>", methods=["GET"])
 def api_progress_diff(id_a: str, id_b: str):
     """
@@ -4537,24 +4748,10 @@ def compare_resumes_view():
         name_v2 = "Resume Version 2"
 
         if file_v1 and file_v1.filename:
-            name_v1 = secure_filename(file_v1.filename)
-            path_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_v1_{name_v1}")
-            file_v1.save(path_v1)
-            try:
-                text_v1 = extract_text_from_file(path_v1)
-            finally:
-                if os.path.exists(path_v1):
-                    os.remove(path_v1)
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_v1_")
 
         if file_v2 and file_v2.filename:
-            name_v2 = secure_filename(file_v2.filename)
-            path_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_v2_{name_v2}")
-            file_v2.save(path_v2)
-            try:
-                text_v2 = extract_text_from_file(path_v2)
-            finally:
-                if os.path.exists(path_v2):
-                    os.remove(path_v2)
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_v2_")
 
         if not text_v1 or not text_v2:
             err_msg = "Please provide content for both resume versions to compare."
@@ -4633,32 +4830,18 @@ def session_resume_compare_view():
         name_v1 = "Version 1"
         name_v2 = "Version 2"
 
-        # If file_v1 provided, extract text and clean up
+        # If file_v1 provided, validate before saving, extract text, and clean up
         if file_v1 and file_v1.filename:
-            name_v1 = secure_filename(file_v1.filename)
-            temp_path_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_sess_v1_{name_v1}")
-            file_v1.save(temp_path_v1)
-            try:
-                text_v1 = extract_text_from_file(temp_path_v1)
-            finally:
-                if os.path.exists(temp_path_v1):
-                    os.remove(temp_path_v1)
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_sess_v1_")
 
         # If text_v1 not provided, fallback to active session resume
         if not text_v1 and flask_session.get("active_resume_text"):
             text_v1 = flask_session["active_resume_text"]
             name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
-        # If file_v2 provided, extract text and clean up
+        # If file_v2 provided, validate before saving, extract text, and clean up
         if file_v2 and file_v2.filename:
-            name_v2 = secure_filename(file_v2.filename)
-            temp_path_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_sess_v2_{name_v2}")
-            file_v2.save(temp_path_v2)
-            try:
-                text_v2 = extract_text_from_file(temp_path_v2)
-            finally:
-                if os.path.exists(temp_path_v2):
-                    os.remove(temp_path_v2)
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_sess_v2_")
 
         if not text_v1:
             err_msg = "Please provide Version 1 (Baseline) content or upload a baseline resume."
@@ -4748,29 +4931,18 @@ def api_session_resume_compare():
     target_role = payload.get("target_role") or request.form.get("target_role") or flask_session.get("active_target_role", "Software Engineer")
     job_description = payload.get("job_description") or request.form.get("job_description")
 
-    if file_v1 and file_v1.filename:
-        name_v1 = secure_filename(file_v1.filename)
-        temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
-        file_v1.save(temp_v1)
-        try:
-            text_v1 = extract_text_from_file(temp_v1)
-        finally:
-            if os.path.exists(temp_v1):
-                os.remove(temp_v1)
+    try:
+        if file_v1 and file_v1.filename:
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_api_v1_")
 
-    if not text_v1 and flask_session.get("active_resume_text"):
-        text_v1 = flask_session["active_resume_text"]
-        name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
+        if not text_v1 and flask_session.get("active_resume_text"):
+            text_v1 = flask_session["active_resume_text"]
+            name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
-    if file_v2 and file_v2.filename:
-        name_v2 = secure_filename(file_v2.filename)
-        temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
-        file_v2.save(temp_v2)
-        try:
-            text_v2 = extract_text_from_file(temp_v2)
-        finally:
-            if os.path.exists(temp_v2):
-                os.remove(temp_v2)
+        if file_v2 and file_v2.filename:
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_api_v2_")
+    except (ValueError, ScannedPDFError) as ve:
+        return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
 
     if not text_v1 or not text_v2:
         return jsonify({
@@ -6347,13 +6519,31 @@ def api_generate_project_readme():
     from utils.readme_generator_service import generate_project_readme
 
     payload = request.get_json(silent=True) or request.form
-    description = payload.get("description", "")
-    project_title = payload.get("project_title", "")
-
-    result = generate_project_readme(description=description, project_title=project_title)
+    result = generate_project_readme(
+        description=payload.get("description", ""),
+        project_title=payload.get("project_title", ""),
+    )
     if not result.get("success"):
         return jsonify(result), 400
     return jsonify(result), 200
+
+
+@analysis_bp.route("/api/resumes/<resume_id>", methods=["GET"])
+def api_get_resume(resume_id: str):
+    """Retrieves a single stored resume (#842)."""
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
+    from utils.resume_library_service import resume_library_service, ResumeAccessDeniedError
+
+    try:
+        resume = resume_library_service.get_resume(resume_id, student_id)
+        if not resume:
+            return jsonify({"success": False, "error": "Resume not found"}), 404
+        return jsonify({"success": True, "resume": resume}), 200
+    except ResumeAccessDeniedError as error:
+        return jsonify({"success": False, "error": str(error)}), 403
 
 
 @analysis_bp.route("/api/project-readme/download", methods=["POST"])
@@ -6380,75 +6570,27 @@ def api_download_project_readme():
     return response
 
 
-@analysis_bp.route("/portfolio-generator", methods=["GET"])
-def static_portfolio_view():
-    """Renders the static single-page HTML portfolio generator."""
-    from utils.static_portfolio_generator import PORTFOLIO_THEMES, extract_portfolio_from_resume
+@analysis_bp.route("/api/session/extend", methods=["POST"])
+def api_extend_session():
+    """Extends the active session inactivity timer (#1386)."""
+    from utils.session_privacy_cleaner import extend_session
 
-    initial_portfolio = {}
-    analysis_id = request.args.get("analysis_id", "").strip()
-    if analysis_id:
-        record = get_analysis(analysis_id)
-        if record and _is_student_authorized(record):
-            resume_text = (record.get("results") or {}).get("extracted_resume_text", "")
-            if resume_text:
-                initial_portfolio = extract_portfolio_from_resume(resume_text)
-
-    return render_template(
-        "static_portfolio.html",
-        themes=PORTFOLIO_THEMES,
-        initial_portfolio=initial_portfolio,
-    )
+    ts = extend_session(flask_session)
+    return jsonify({
+        "success": True,
+        "last_activity": ts,
+        "timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
+        "warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
+    }), 200
 
 
-@analysis_bp.route("/api/portfolio-generator/parse", methods=["POST"])
-def api_portfolio_parse():
-    """Parses resume text into editable portfolio sections."""
-    from utils.static_portfolio_generator import extract_portfolio_from_resume
+@analysis_bp.route("/api/session/clear-now", methods=["POST"])
+def api_clear_session_now():
+    """Immediately clears uploaded text, results, notes, and temp files (#1386)."""
+    from utils.session_privacy_cleaner import clear_session_data
 
-    payload = request.get_json(silent=True) or request.form
-    resume_text = (payload.get("resume_text", "") if payload else "").strip()
-    if not resume_text:
-        return jsonify({"success": False, "error": "resume_text is required."}), 400
-    return jsonify({"success": True, "portfolio": extract_portfolio_from_resume(resume_text)}), 200
-
-
-@analysis_bp.route("/api/portfolio-generator/preview", methods=["POST"])
-def api_portfolio_preview():
-    """Renders live HTML preview of the single-page portfolio."""
-    from utils.static_portfolio_generator import render_portfolio_html
-
-    payload = request.get_json(silent=True) or {}
-    portfolio = payload.get("portfolio") or {}
-    html_out = render_portfolio_html(
-        portfolio,
-        theme=payload.get("theme", "minimal"),
-        include_email=bool(payload.get("include_email", False)),
-        include_phone=bool(payload.get("include_phone", False)),
-        include_address=bool(payload.get("include_address", False)),
-        inline_css=True,
-    )
-    return jsonify({"success": True, "html": html_out}), 200
-
-
-@analysis_bp.route("/api/portfolio-generator/export-zip", methods=["POST"])
-def api_portfolio_export_zip():
-    """Exports the static portfolio site (index.html, styles.css, README.md) as a ZIP."""
-    from utils.static_portfolio_generator import export_portfolio_zip
-
-    payload = request.get_json(silent=True) or {}
-    portfolio = payload.get("portfolio") or {}
-    zip_bytes = export_portfolio_zip(
-        portfolio,
-        theme=payload.get("theme", "minimal"),
-        include_email=bool(payload.get("include_email", False)),
-        include_phone=bool(payload.get("include_phone", False)),
-        include_address=bool(payload.get("include_address", False)),
-    )
-    resp = make_response(zip_bytes)
-    resp.headers["Content-Type"] = "application/zip"
-    resp.headers["Content-Disposition"] = 'attachment; filename="portfolio-site.zip"'
-    return resp
+    res = clear_session_data(flask_session)
+    return jsonify({"success": True, **res}), 200
 
 
 

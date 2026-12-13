@@ -473,14 +473,18 @@ def api_admin_run_retention():
     try:
         from utils.cleanup import run_full_retention_policy
         body = request.get_json(silent=True) or {}
-        max_file_age = int(body.get("max_file_age_hours", 24))
+        raw_hours = body.get("max_file_age_hours")
+        max_file_age_hours = int(raw_hours) if raw_hours is not None else None
+        raw_days = body.get("max_file_age_days")
+        max_file_age_days = int(raw_days) if raw_days is not None else None
         max_db_age = int(body.get("max_db_age_days", 30))
         dry_run = bool(body.get("dry_run", False))
 
         results = run_full_retention_policy(
-            max_file_age_hours=max_file_age,
+            max_file_age_hours=max_file_age_hours,
+            max_file_age_days=max_file_age_days,
             max_db_age_days=max_db_age,
-            dry_run=dry_run
+            dry_run=dry_run,
         )
         return jsonify({"status": "success", "results": results}), 200
     except Exception as e:

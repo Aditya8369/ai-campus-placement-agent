@@ -247,6 +247,8 @@ AI-Campus-Placement-Agent/
 
 ## Prerequisites & Step-by-Step Setup Guide
 
+> **Fastest Option — One-Click Cloud Setup:** Open this repository in [GitHub Codespaces or a VS Code Dev Container](docs/CODESPACES_SETUP.md) (Python 3.11, dependencies, port `5000` forwarding, and tests configured automatically).
+
 Follow this guide to get the application running locally on your workstation.
 
 ### Prerequisites
@@ -255,7 +257,7 @@ Ensure the following tools and accounts are set up before beginning:
 
 | Prerequisite | Minimum Version | Verification Command | Purpose |
 |--------------|:---------------:|:--------------------:|---------|
-| **Python** | `3.9+` (`3.9`–`3.12` recommended) | `python --version` or `python3 --version` | Core application runtime |
+| **Python** | `3.11+` (`3.11`–`3.12` recommended) | `python --version` or `python3 --version` | Core application runtime |
 | **pip** | `21.0+` | `pip --version` or `python -m pip --version` | Python package installer |
 | **Git** | `2.20+` | `git --version` | Source code version control |
 | **Google Gemini API Key** | Free or Paid Tier | *N/A* | Powers LLM agents ([Get a free key from Google AI Studio](https://aistudio.google.com/)) *(Optional for Demo mode)* |
@@ -589,7 +591,13 @@ To prevent application crashes, denial-of-service, blank analyses, and confusing
 ```env
 # Maximum allowed resume upload file size in megabytes (default: 5 MB)
 MAX_UPLOAD_SIZE_MB=5
+
+# Number of days to keep files in uploads/ and reports/ unless tied to recent sessions (#1503)
+FILE_RETENTION_DAYS=7
+UPLOAD_RETENTION_DAYS=7
+REPORT_RETENTION_DAYS=7
 ```
+> **Privacy & File Retention**: `utils/cleanup.py` removes expired artifacts from `uploads/` and `reports/` after `FILE_RETENTION_DAYS` (default `7` days) while preserving files associated with recent analyses or active interview sessions. Set `FILE_RETENTION_DAYS=0` to disable automatic age-based removal.
 
 ## Scanned & Image-Only PDF Detection
 
@@ -978,17 +986,18 @@ Here are solutions to the most common setup and runtime issues:
 
 ---
 
-### 6. SQLite Database Errors or Corrupted State (`sqlite3.OperationalError`)
-- **Cause**: A schema migration conflict or partially locked database file during local testing.
-- **Solution**:
-  - The SQLite database is stored locally at `data/campus_agent.db`.
-  - Stop the Flask server (`Ctrl+C`), back up or delete `data/campus_agent.db`:
+### 6. SQLite Concurrency (`WAL` Mode, `busy_timeout`) & Troubleshooting (`sqlite3.OperationalError`)
+- **Concurrency & Locking Protection (#1492)**:
+  - Every SQLite connection created via `db/connection.py` and `utils/database.py` (`get_db_connection()`, `create_connection()`, `connect_service_db()`) enables **Write-Ahead Logging (`PRAGMA journal_mode=WAL`)**, **`PRAGMA busy_timeout`** (default `10000` ms, configurable via `SQLITE_BUSY_TIMEOUT_MS`), **`PRAGMA synchronous=NORMAL`**, and `BEGIN IMMEDIATE` write locking for analysis and interview session saves so concurrent requests wait cleanly instead of failing with `database is locked`.
+- **If Local DB State Is Corrupted**:
+  - The default SQLite database is stored locally at `placement_agent.db` (or `data/campus_agent.db` / `DATABASE_PATH` if configured).
+  - Stop the Flask server (`Ctrl+C`), back up or delete the `.db` (plus `-wal` / `-shm`) files:
     ```bash
     # Linux / macOS
-    rm data/campus_agent.db
+    rm -f placement_agent.db* data/campus_agent.db*
 
     # Windows
-    del data\campus_agent.db
+    del placement_agent.db* data\campus_agent.db*
     ```
   - Restart `python app.py`. The database and all necessary tables will be automatically recreated.
 

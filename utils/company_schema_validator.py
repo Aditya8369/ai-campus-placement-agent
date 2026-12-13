@@ -14,6 +14,7 @@ Provides readable, actionable error messages pinpointing:
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 import urllib.parse
@@ -68,6 +69,8 @@ _ASSESSMENT_SECTION_ALLOWED_KEYS: Set[str] = {
     "sectional_cutoff",
     "notes",
 }
+
+ALLOWED_FIELDS: Set[str] = set(REQUIRED_FIELDS.keys()) | set(OPTIONAL_FIELDS.keys())
 
 
 class CompanyValidationError:
@@ -322,6 +325,20 @@ def validate_companies_data(data: Any, raw_json: Optional[str] = None) -> List[C
                             remedy="Format the date as YYYY-MM-DD (e.g. '2026-11-20').",
                         )
                     )
+                else:
+                    try:
+                        datetime.strptime(val, "%Y-%m-%d")
+                    except ValueError as date_exc:
+                        errors.append(
+                            CompanyValidationError(
+                                company=company_name,
+                                field="last_updated",
+                                error_type="invalid_date_format",
+                                message=f"Field 'last_updated' value '{val}' is not a valid calendar date: {date_exc}.",
+                                received_value=val,
+                                remedy="Use a valid calendar date in YYYY-MM-DD format.",
+                            )
+                        )
 
             # URL validation
             if field_name == "source_url":
@@ -338,13 +355,34 @@ def validate_companies_data(data: Any, raw_json: Optional[str] = None) -> List[C
                         )
                     )
 
+        # Reject unknown or misspelled fields (additionalProperties: false)
+        for field_name in profile.keys():
+            if field_name not in ALLOWED_FIELDS:
+                matches = difflib.get_close_matches(field_name, sorted(ALLOWED_FIELDS), n=1, cutoff=0.6)
+                hint = f" Did you mean '{matches[0]}'?" if matches else ""
+                errors.append(
+                    CompanyValidationError(
+                        company=company_name,
+                        field=field_name,
+                        error_type="unknown_field",
+                        message=f"Unknown or misspelled field '{field_name}' is not allowed by company.schema.json.{hint}",
+                        received_value=profile[field_name],
+                        remedy=(
+                            f"Rename '{field_name}' to '{matches[0]}' or remove unsupported properties."
+                            if matches
+                            else "Remove unsupported properties or check data/schemas/company.schema.json."
+                        ),
+                    )
+                )
+
         # Optional fields validation
         for field_name, expected_type in OPTIONAL_FIELDS.items():
             if field_name not in profile or profile[field_name] is None:
                 continue
 
             val = profile[field_name]
-            if not isinstance(val, expected_type):
+            is_invalid_num_bool = expected_type in ((int, float), int) and isinstance(val, bool)
+            if is_invalid_num_bool or not isinstance(val, expected_type):
                 expected_name = (
                     "number" if expected_type == (int, float) else expected_type.__name__
                 )
@@ -391,6 +429,18 @@ def validate_companies_data(data: Any, raw_json: Optional[str] = None) -> List[C
                             message="branches cannot be an empty list when specified.",
                         )
                     )
+                else:
+                    for idx, item in enumerate(val):
+                        if not isinstance(item, str) or not item.strip():
+                            errors.append(
+                                CompanyValidationError(
+                                    company=company_name,
+                                    field=f"branches[{idx}]",
+                                    error_type="invalid_list_item",
+                                    message=f"Item at index {idx} in 'branches' must be a non-empty string.",
+                                    received_value=item,
+                                )
+                            )
 
             if field_name == "verification_status" and val not in ("verified", "pending", "unverified"):
                 errors.append(

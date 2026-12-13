@@ -125,19 +125,30 @@ class FileValidationFeedbackService:
         """
         if not file_bytes:
             return False
+
+        pdf_reader_cls = None
         try:
-            # Check for /Encrypt dictionary indicator in PDF header/trailer
-            if b"/Encrypt" in file_bytes:
-                import pypdf
-                reader = pypdf.PdfReader(io.BytesIO(file_bytes))
-                return reader.is_encrypted
-        except Exception:
+            from PyPDF2 import PdfReader as pdf_reader_cls
+        except ImportError:
             try:
-                import pypdf
-                reader = pypdf.PdfReader(io.BytesIO(file_bytes))
-                return reader.is_encrypted
-            except Exception:
-                pass
+                from pypdf import PdfReader as pdf_reader_cls
+            except ImportError:
+                pdf_reader_cls = None
+
+        if pdf_reader_cls is not None:
+            try:
+                reader = pdf_reader_cls(io.BytesIO(file_bytes))
+                return bool(getattr(reader, "is_encrypted", False))
+            except Exception as exc:
+                msg_lower = str(exc).lower()
+                if b"/Encrypt" in file_bytes or any(
+                    term in msg_lower
+                    for term in ("decrypt", "password", "encrypted", "pycryptodome", "aes")
+                ):
+                    return True
+        elif b"/Encrypt" in file_bytes:
+            return True
+
         return False
 
     def check_is_password_protected_docx(self, file_bytes: bytes) -> bool:
@@ -297,8 +308,8 @@ class FileValidationFeedbackService:
                 "badge": "Password Protected",
                 "badge_color": "danger",
                 "message": (
-                    f"'{cleaned_filename}' is locked with a password. Automated placement analysis cannot read "
-                    "password-protected documents. Please remove the password and re-upload."
+                    f"'{cleaned_filename}' is locked with a password. Please upload an unlocked copy "
+                    "of your resume or export the PDF without password protection."
                 ),
                 "tips": tips,
                 "safe_to_continue": False,

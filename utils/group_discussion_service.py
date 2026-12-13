@@ -299,6 +299,23 @@ def generate_fallback_gd_feedback(
     elif word_count > 260:
         improvements.append(f"Condense your points to prevent rambling ({word_count} words); campus moderators favor crisp, punchy contributions.")
 
+    if balance_hits == 0:
+        balance_feedback = (
+            "Your contribution presents a single viewpoint without acknowledging trade-offs or counter-arguments. "
+            "Practical suggestion: add a contrasting perspective (e.g., 'On the other hand...' or 'A key risk to consider is...') "
+            "and explain how to mitigate it."
+        )
+    elif balance_hits == 1:
+        balance_feedback = (
+            "You touched on nuance, but the counter-perspective is still brief. "
+            "Practical suggestion: weigh both benefits and limitations side by side before stating your balanced conclusion."
+        )
+    else:
+        balance_feedback = (
+            "Strong balance: you acknowledged multiple perspectives and trade-offs. "
+            "Practical suggestion: anchor your synthesis with a concrete real-world example or metric."
+        )
+
     return {
         "overall_score": overall_score,
         "scores": {
@@ -310,7 +327,7 @@ def generate_fallback_gd_feedback(
         "criteria_feedback": {
             "content": f"Evaluated knowledge depth and factual grounding. Content score: {content_score}/100.",
             "structure": f"Evaluated logical coherence, transitions, and argument flow. Structure score: {structure_score}/100.",
-            "balance": f"Evaluated nuance and multi-perspective acknowledgment. Balance score: {balance_score}/100.",
+            "balance": balance_feedback,
             "clarity": f"Evaluated conciseness, vocabulary, and articulation. Clarity score: {clarity_score}/100."
         },
         "strengths": strengths[:3],

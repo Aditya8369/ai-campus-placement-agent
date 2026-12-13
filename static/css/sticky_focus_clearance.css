@@ -1,0 +1,27 @@
+/*
+ * Sticky Navigation Focus Clearance (#1601)
+ * Ensures focused form fields, buttons, and anchor targets are never hidden
+ * underneath fixed/sticky top navigation bars when tabbing or jumping.
+ */
+
+:root {
+  --sticky-nav-clearance: 5.5rem;
+}
+
+html {
+  scroll-padding-top: var(--sticky-nav-clearance);
+}
+
+input:focus,
+textarea:focus,
+select:focus,
+button:focus,
+a:focus,
+[tabindex]:focus {
+  scroll-margin-top: var(--sticky-nav-clearance);
+  scroll-margin-bottom: 2rem;
+}
+
+:target {
+  scroll-margin-top: var(--sticky-nav-clearance);
+}
