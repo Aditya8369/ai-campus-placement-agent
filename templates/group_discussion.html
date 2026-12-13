@@ -87,10 +87,13 @@
           </div>
           <div class="col-md-3 d-grid">
             <button type="button" id="btnNewRandomTopic" class="btn btn-outline-primary">
-              Generate New Topic
+              <i class="fa-solid fa-shuffle me-1" aria-hidden="true"></i>Random Topic in Category
             </button>
           </div>
           <div class="col-12">
+            <small class="text-muted d-block mb-2">
+              Select a category first, then either choose a specific topic from the list or draw a random topic within that category before starting.
+            </small>
             <div class="p-3 rounded border bg-body-tertiary">
               <div class="small text-uppercase text-muted fw-semibold mb-1">Active Discussion Topic</div>
               <div id="activeGdTopicText" class="fw-bold fs-5">{{ initial_bundle.selected_topic.title }}</div>
