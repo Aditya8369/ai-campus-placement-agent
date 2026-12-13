@@ -2065,14 +2065,15 @@ def dashboard(analysis_id: str) -> str:
         }
 
     try:
-        from utils.resume_summary_advisor import analyze_resume_summary
-        summary_advisor = analyze_resume_summary(
-            resume_text=(keyword_highlighter or {}).get("raw_resume_text", ""),
-            target_role=selected_role_id or analysis_record.get("company_name") or "Software Developer",
+        from utils.role_top_skills_service import get_top_skills_for_role
+        student_skill_list = extract_candidate_skills(analysis_record)
+        role_top_skills = get_top_skills_for_role(
+            role_query=selected_role_id or analysis_record.get("company_name"),
+            student_skills=student_skill_list,
         )
-    except Exception as sa_err:
-        logger.warning(f"Error running resume summary advisor: {sa_err}")
-        summary_advisor = None
+    except Exception as rts_err:
+        logger.warning(f"Error loading role top skills guidance: {rts_err}")
+        role_top_skills = {"guidance_disclaimer": "", "selected_role": None, "available_roles": []}
 
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
