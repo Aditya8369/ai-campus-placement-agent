@@ -38,6 +38,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.feature_flags import require_feature_flag
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -495,6 +496,7 @@ def api_job_recommendations(analysis_id: str):
 
 
 @jobs_bp.route("/github-analyzer", methods=["GET", "POST"])
+@require_feature_flag("github_analyzer")
 def github_analyzer_view():
     """
     Evaluates public candidate developer profiles from GitHub (#141).
@@ -522,6 +524,7 @@ def github_analyzer_view():
 
 
 @jobs_bp.route("/internships", methods=["GET", "POST"])
+@require_feature_flag("internships")
 def internships_view():
     """
     Interactive student internship recommendation engine (#142, #356).
@@ -592,6 +595,7 @@ def internships_view():
 
 
 @jobs_bp.route("/linkedin-analyzer", methods=["GET", "POST"])
+@require_feature_flag("linkedin_analyzer")
 def linkedin_analyzer():
     """
     LinkedIn Profile Analyzer View and API endpoint (#146).

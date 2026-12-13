@@ -20,6 +20,7 @@ Key Capabilities:
 
 from __future__ import annotations
 
+from functools import wraps
 import hashlib
 import json
 import logging
@@ -34,32 +35,67 @@ from utils.database import get_db_connection
 
 logger = logging.getLogger(__name__)
 
-# Predefined registered flags and their default metadata
+# Predefined registered flags and their documented environment variable defaults (#854, #1808)
 REGISTERED_FLAGS: Dict[str, Dict[str, Any]] = {
     "ai_resume_enhancement": {
+        "env_var": "FEATURE_AI_RESUME_ENHANCEMENT",
         "description": "Advanced AI-powered suggestions for resume bullet rewrite and formatting.",
         "default_enabled": True,
         "default_rollout_percentage": 100,
     },
     "mock_interview_voice": {
+        "env_var": "FEATURE_MOCK_INTERVIEW_VOICE",
         "description": "Experimental real-time voice input and speech synthesis during mock interviews.",
         "default_enabled": False,
         "default_rollout_percentage": 0,
     },
     "batch_comparison_v2": {
+        "env_var": "FEATURE_BATCH_COMPARISON_V2",
         "description": "Multi-company side-by-side comparative analysis matrix for placement drives.",
         "default_enabled": True,
         "default_rollout_percentage": 100,
     },
     "peer_leaderboard": {
+        "env_var": "FEATURE_PEER_LEADERBOARD",
         "description": "Competitive cohort preparation streak and aptitude percentile leaderboard.",
         "default_enabled": True,
         "default_rollout_percentage": 100,
     },
     "github_project_analysis": {
+        "env_var": "FEATURE_GITHUB_PROJECT_ANALYSIS",
         "description": "Inspect candidate GitHub repositories to detect skills and project highlights.",
         "default_enabled": False,
         "default_rollout_percentage": 25,
+    },
+    "github_analyzer": {
+        "env_var": "FEATURE_GITHUB_ANALYZER",
+        "description": "Public GitHub developer profile analyzer tool (/github-analyzer).",
+        "default_enabled": True,
+        "default_rollout_percentage": 100,
+    },
+    "linkedin_analyzer": {
+        "env_var": "FEATURE_LINKEDIN_ANALYZER",
+        "description": "LinkedIn profile review and optimization analyzer tool (/linkedin-analyzer).",
+        "default_enabled": True,
+        "default_rollout_percentage": 100,
+    },
+    "internships": {
+        "env_var": "FEATURE_INTERNSHIPS",
+        "description": "Student internship recommendation finder (/internships).",
+        "default_enabled": True,
+        "default_rollout_percentage": 100,
+    },
+    "coding_practice": {
+        "env_var": "FEATURE_CODING_PRACTICE",
+        "description": "Personalized DSA / coding practice and submission history tools.",
+        "default_enabled": True,
+        "default_rollout_percentage": 100,
+    },
+    "interview_experiences": {
+        "env_var": "FEATURE_INTERVIEW_EXPERIENCES",
+        "description": "Company-wise student interview experiences browser and submissions.",
+        "default_enabled": True,
+        "default_rollout_percentage": 100,
     },
 }
 
@@ -290,6 +326,8 @@ class FeatureFlagService:
 
                 result.append({
                     "key": key,
+                    "env_var": reg.get("env_var", f"FEATURE_{key.upper()}"),
+                    "default_enabled": bool(reg.get("default_enabled", False)),
                     "description": desc,
                     "is_enabled": is_enabled,
                     "rollout_percentage": rollout_pct,
@@ -451,3 +489,30 @@ def is_feature_enabled(
 ) -> bool:
     """Helper shortcut function to check if a feature flag is enabled."""
     return feature_flags.is_enabled(flag_key, user=user, default=default)
+
+
+def require_feature_flag(flag_key: str):
+    """Route decorator returning HTTP 404 when a feature flag is disabled."""
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            from flask import abort, session as flask_session
+            user = flask_session.get("user_id") or flask_session.get("student_id")
+            if not is_feature_enabled(flag_key, user=user):
+                abort(404)
+            return func(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def log_feature_flags_startup_status() -> Dict[str, bool]:
+    """Log the effective state of all registered feature flags at startup."""
+    states: Dict[str, bool] = {}
+    summary_parts: List[str] = []
+    for item in feature_flags.list_flags():
+        key = item["key"]
+        enabled = bool(item["is_enabled"])
+        states[key] = enabled
+        summary_parts.append(f"{key}={'ON' if enabled else 'OFF'}")
+    logger.info("Feature flags active: %s", ", ".join(summary_parts))
+    return states
