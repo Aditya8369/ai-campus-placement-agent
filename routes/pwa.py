@@ -7,12 +7,20 @@ whose script request is redirected.
 """
 
 from flask import Blueprint, Response, current_app, render_template, request, send_from_directory
+from utils.security_txt import get_disclosure_policy_context, render_security_txt
 from utils.seo_service import build_robots_txt, build_sitemap_xml, normalize_base_url
 
 pwa_bp = Blueprint("pwa", __name__)
 
 # Endpoint names that the login guard must never redirect.
-PWA_ENDPOINTS = frozenset({"manifest", "service_worker", "offline", "robots_txt", "sitemap_xml"})
+PWA_ENDPOINTS = frozenset({
+    "manifest",
+    "service_worker",
+    "offline",
+    "robots_txt",
+    "sitemap_xml",
+    "security_txt",
+})
 
 
 def _send_static_file(filename: str, mimetype: str):
@@ -64,3 +72,21 @@ def sitemap_xml():
     """Serve the XML sitemap listing only public, non-authenticated pages."""
     content = build_sitemap_xml(_resolve_request_base_url())
     return Response(content, status=200, mimetype="application/xml; charset=utf-8")
+
+
+@pwa_bp.route("/security", methods=["GET"])
+def security_policy():
+    """Render the public vulnerability disclosure policy."""
+    context = get_disclosure_policy_context(
+        app_config=current_app.config,
+    )
+    return render_template("security_policy.html", **context)
+
+
+@pwa_bp.route("/.well-known/security.txt", methods=["GET"])
+def security_txt():
+    """Serve the machine-readable vulnerability disclosure policy."""
+    content = render_security_txt(
+        app_config=current_app.config,
+    )
+    return Response(content, status=200, mimetype="text/plain")

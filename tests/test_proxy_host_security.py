@@ -38,6 +38,19 @@ from utils.proxy_security import (  # noqa: E402
 class TestProxySecurityHelpers(unittest.TestCase):
     """Unit tests covering Host parsing, allowlist checks, IP extraction, and external URLs."""
 
+    def test_proxy_settings_are_available_in_config_namespace(self) -> None:
+        import config
+
+        for setting in (
+            "TRUSTED_PROXY_COUNT",
+            "TRUSTED_PROXY_FOR",
+            "TRUSTED_PROXY_PROTO",
+            "TRUSTED_PROXY_HOST",
+            "TRUSTED_PROXY_PREFIX",
+        ):
+            self.assertTrue(hasattr(config.Config, setting))
+            self.assertIsInstance(getattr(config.Config, setting), (int, str, type(None)))
+
     def test_host_parsing_and_allowlist_matching(self) -> None:
         self.assertEqual(extract_host_and_port("Campus.Example.EDU."), ("campus.example.edu", None))
         self.assertEqual(extract_host_and_port("campus.example.edu:8443"), ("campus.example.edu", "8443"))
