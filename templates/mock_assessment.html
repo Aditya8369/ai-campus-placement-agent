@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Company-Pattern Mock Online Assessment - AI Campus Placement{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="mockAssessmentApp">
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom">
+    <div>
+      <h2 class="fw-bold text-primary mb-1">
+        <i class="fa-solid fa-laptop-code me-2"></i>Company-Pattern Mock Online Assessments
+      </h2>
+      <p class="text-muted mb-0">
+        Simulate full-length multi-section campus online assessments with strict section timers, lock rules, and auto-submit.
+      </p>
+    </div>
+    <div class="d-flex gap-2 mt-2 mt-sm-0">
+      <a href="/aptitude" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-stopwatch me-1"></i> Quick Aptitude Practice
+      </a>
+      <a href="/" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-house me-1"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  {% if not is_authenticated %}
+  <div class="alert alert-warning d-flex align-items-center justify-content-between" role="alert">
+    <span><i class="fa-solid fa-lock me-2"></i>Sign in to save your multi-section mock assessment attempts privately to your profile.</span>
+    <a href="/auth/login" class="btn btn-sm btn-warning fw-semibold">Sign In</a>
+  </div>
+  {% endif %}
+
+  <div id="mockAssessmentAlert" class="alert d-none" role="alert"></div>
+
+  <!-- Pattern Selector Setup -->
+  <div id="mockSetupCard" class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100 p-4">
+        <h5 class="fw-bold mb-3">Choose Company Assessment Pattern</h5>
+        <div class="mb-3">
+          <label for="patternSelect" class="form-label fw-semibold">Target Pattern / Company</label>
+          <select id="patternSelect" class="form-select">
+            {% for p in patterns %}
+            <option value="{{ p.pattern_id }}" {% if selected_pattern == p.pattern_id or (selected_company and selected_company|lower == p.company_name|lower) %}selected{% endif %}>
+              {{ p.company_name }} — {{ p.title }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <ul class="small text-muted ps-3 mb-4">
+          <li>Answers stay in your browser (`sessionStorage`) until final submission or auto-submit.</li>
+          <li>Pausing is enabled only for patterns configured to allow breaks.</li>
+          <li>Strict company patterns lock closed sections so you cannot go back once expired.</li>
+        </ul>
+        <button type="button" id="startMockAssessmentBtn" class="btn btn-primary btn-lg w-100">
+          <i class="fa-solid fa-play me-2"></i>Start Timed Assessment
+        </button>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100 p-4">
+        <h5 class="fw-bold mb-3">Section Breakdown &amp; Rules</h5>
+        <div id="patternPreviewBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Multi-Section Exam Workspace -->
+  <div id="mockExamWorkspace" class="d-none mb-4">
+    <div class="card border-0 shadow-sm p-3 mb-3 bg-white">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 id="activeSectionTitle" class="fw-bold mb-0"></h5>
+          <small id="activeRuleSummary" class="text-muted"></small>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span id="sectionTimerBadge" class="badge bg-primary fs-6 font-monospace px-3 py-2">Section: 00:00</span>
+          <span id="totalTimerBadge" class="badge bg-light text-dark border fs-6 font-monospace px-3 py-2">Remaining: 00:00</span>
+          <button type="button" id="pauseExamBtn" class="btn btn-outline-warning btn-sm d-none">
+            <i class="fa-solid fa-pause me-1"></i> Pause
+          </button>
+          <button type="button" id="submitExamBtn" class="btn btn-success btn-sm">
+            <i class="fa-solid fa-paper-plane me-1"></i> Submit Assessment
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pausedOverlayBanner" class="alert alert-warning d-none">
+      <i class="fa-solid fa-circle-pause me-2"></i>Timers are paused. Resume when ready to continue.
+    </div>
+
+    <div class="row g-3">
+      <div class="col-lg-3">
+        <div class="card border-0 shadow-sm p-3 h-100">
+          <h6 class="fw-bold mb-3">Section Navigator</h6>
+          <div id="sectionNavList"></div>
+          <button type="button" id="closeSectionBtn" class="btn btn-outline-danger btn-sm w-100 mt-2">
+            <i class="fa-solid fa-lock me-1"></i> Close Section &amp; Next
+          </button>
+        </div>
+      </div>
+
+      <div class="col-lg-9">
+        <div class="card border-0 shadow-sm p-4 h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span id="questionCounterBadge" class="badge bg-secondary-subtle text-dark">Question 1</span>
+            </div>
+            <div id="questionRenderArea"></div>
+          </div>
+          <div class="d-flex justify-content-between pt-4 mt-4 border-top">
+            <button type="button" id="prevQuestionBtn" class="btn btn-outline-secondary">
+              <i class="fa-solid fa-arrow-left me-1"></i> Previous
+            </button>
+            <button type="button" id="nextQuestionBtn" class="btn btn-primary">
+              Next <i class="fa-solid fa-arrow-right ms-1"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Summary -->
+  <div id="mockExamResults" class="d-none mb-4"></div>
+
+  <!-- Private Attempt History -->
+  <div id="mockHistorySection" class="card border-0 shadow-sm p-4">
+    <h5 class="fw-bold mb-3">
+      <i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i>Your Private Mock Assessment Attempts
+    </h5>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Company / Pattern</th>
+            <th>Score</th>
+            <th>Time Used</th>
+            <th>Submitted At</th>
+          </tr>
+        </thead>
+        <tbody id="mockHistoryTableBody">
+          {% if history %}
+            {% for item in history %}
+            <tr>
+              <td><strong>{{ item.company_name }}</strong></td>
+              <td>{{ item.total_correct }}/{{ item.total_questions }} ({{ item.overall_score_pct }}%)</td>
+              <td class="font-monospace">{{ "%02d:%02d"|format(item.total_time_used_seconds // 60, item.total_time_used_seconds % 60) }}</td>
+              <td class="small text-muted">{{ item.submitted_at[:16]|replace("T", " ") }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="4" class="text-muted text-center py-3">No submitted mock assessments yet.</td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script id="mockPatternsJson" type="application/json">{{ patterns_json|safe }}</script>
+<script src="/static/js/mock_assessment.js"></script>
+{% endblock %}

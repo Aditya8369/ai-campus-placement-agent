@@ -1,0 +1,83 @@
+{% if schedule_conflicts is defined and schedule_conflicts and schedule_conflicts.conflict_count > 0 %}
+<!-- Schedule Overlap & Gap Warning Banner (#1221) -->
+<div class="alert alert-warning border border-warning rounded-4 shadow-sm mb-4" id="scheduleConflictsBanner" role="region" aria-label="Schedule conflicts">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-warning text-dark border border-dark-subtle rounded-pill px-3 py-1 fw-bold" id="scheduleConflictsBadge">
+        <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>
+        <span id="scheduleConflictsCount">{{ schedule_conflicts.conflict_count }}</span> Schedule Conflict(s)
+      </span>
+      <span class="small fw-semibold text-dark">
+        Overlapping or &lt; {{ schedule_conflicts.min_gap_minutes }} min apart (compared in UTC)
+      </span>
+    </div>
+  </div>
+
+  <ul class="list-group list-group-flush mb-0" id="scheduleConflictsList">
+    {% for c in schedule_conflicts.conflicts %}
+    <li class="list-group-item bg-transparent px-0 py-2 border-warning-subtle d-flex flex-wrap justify-content-between align-items-center gap-2 schedule-conflict-item" data-conflict-key="{{ c.conflict_key }}">
+      <div class="small">
+        <span class="badge {{ 'bg-danger' if c.conflict_type == 'overlap' else 'bg-secondary' }} me-1">
+          {{ 'Overlap' if c.conflict_type == 'overlap' else 'Tight Gap' }}
+        </span>
+        <a href="{{ c.event_a.url }}" class="fw-semibold text-dark text-decoration-underline">{{ c.event_a.title }}</a>
+        <span class="mx-1">&amp;</span>
+        <a href="{{ c.event_b.url }}" class="fw-semibold text-dark text-decoration-underline">{{ c.event_b.title }}</a>
+        <span class="text-muted ms-1">
+          ({{ c.reason }} · <span class="utc-time-range" data-start-utc="{{ c.event_a.start_utc_iso }}" data-end-utc="{{ c.event_b.start_utc_iso }}">{{ c.event_a.start_utc_iso }}</span>)
+        </span>
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-dark rounded-pill px-3 btn-ack-conflict"
+        data-conflict-key="{{ c.conflict_key }}"
+        data-event-a-key="{{ c.event_a.item_key }}"
+        data-event-b-key="{{ c.event_b.item_key }}"
+      >
+        Acknowledge
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+<script>
+  (function () {
+    const banner = document.getElementById("scheduleConflictsBanner");
+    if (!banner) return;
+    const countEl = document.getElementById("scheduleConflictsCount");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    banner.querySelectorAll(".btn-ack-conflict").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const key = this.getAttribute("data-conflict-key");
+        const aKey = this.getAttribute("data-event-a-key");
+        const bKey = this.getAttribute("data-event-b-key");
+        const row = this.closest(".schedule-conflict-item");
+        this.disabled = true;
+        try {
+          const headers = { "Content-Type": "application/json" };
+          if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+          const res = await fetch("/api/schedule/conflicts/acknowledge", {
+            method: "POST",
+            headers: headers,
+            body: JSON.stringify({ conflict_key: key, event_a_key: aKey, event_b_key: bKey })
+          });
+          const data = await res.json();
+          if (data && data.success) {
+            if (row) row.remove();
+            if (countEl) countEl.textContent = String(data.conflict_count);
+            if (data.conflict_count === 0) {
+              banner.classList.add("d-none");
+            }
+          } else {
+            this.disabled = false;
+          }
+        } catch (err) {
+          this.disabled = false;
+        }
+      });
+    });
+  })();
+</script>
+{% endif %}

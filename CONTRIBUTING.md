@@ -10,6 +10,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Development Setup](#development-setup)
 - [Contributing Guidelines](#contributing-guidelines)
 - [Docstring Style & API Documentation](#docstring-style--api-documentation)
+- [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Reporting Issues](#reporting-issues)
@@ -26,11 +27,15 @@ Before submitting code changes or exploring new features, contributors are stron
 - **Interview Lifecycle**: State machine diagram covering session checkpoints, STAR grading, pausing, and transcripts.
 - **Relational Schema**: Entity-Relationship (ER) diagram of core database tables (`users`, `analyses`, `interviews`, `job_applications`, `student_profiles`, etc.).
 
+## Prompt Engineering & Versioning
+
+All AI prompt templates live in `prompts/*.txt`. Before editing an existing prompt or adding a new one, read the [AI Prompt Catalog & Maintenance Guide](docs/PROMPT_CATALOG.md) for every prompt's input fields, expected output schema, known failure modes, the version-bump + regression-test rules, and the new-prompt documentation template.
+
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.9 or higher
+- Python 3.11 or higher
 - pip (Python package manager)
 - Git
 
@@ -130,6 +135,11 @@ Before submitting code changes or exploring new features, contributors are stron
    # Run pre-flight diagnostic validators
    python utils/ci_pipeline_validator.py
    python utils/deployment_check.py
+   python scripts/validate_api_doc_examples.py
+
+   # Optimize newly added static images (WebP + responsive srcset) and check 100 KB budget
+   python scripts/optimize_images.py
+   python scripts/optimize_images.py --check --max-bytes 102400 --verify-webp
    ```
 
    For details on secret scanning (Gitleaks), static AST analysis (Bandit), and managing false positives or baselines, refer to the [Secret Scanning & Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md). For Vulture/Deptry baseline management and false positives, see the [Dead Code & Dependency Hygiene Guide](docs/DEAD_CODE_AND_DEPENDENCIES.md).
@@ -504,6 +514,8 @@ Use the Blueprint decorator for your area (e.g. `@interview_bp.route("/path")` r
 
 We welcome contributions of new company interview guides, hiring process breakdowns, commonly asked questions, and verified campus recruitment criteria.
 
+> **No Code Changes Required:** For a step-by-step walkthrough with copy-pasteable example entries, source expectations, and validation commands, see [docs/CONTRIBUTING_COMPANY_GUIDE.md](docs/CONTRIBUTING_COMPANY_GUIDE.md).
+
 ### Company Data Locations
 
 Company data is stored as JSON in the `data/` directory:
@@ -511,9 +523,53 @@ Company data is stored as JSON in the `data/` directory:
 - **`data/company_interview_prep.json`**: Interview preparation guides, typical rounds, and tested topics.
 - **`data/company_contribution_template.json`**: A reference template showing the exact JSON format for submitting a new company profile.
 
+### How to Add a New Company
+
+Follow these steps to add a company profile safely to `data/companies.json`:
+
+1. **Choose a unique canonical company name** (names are checked case-insensitively across `data/companies.json`, so `"Stripe"` and `"stripe"` will collide and fail CI).
+2. **Add an entry in alphabetical order** to [`data/companies.json`](data/companies.json) using this template (all 11 required fields must be present and non-empty, and unknown/misspelled keys are rejected because [`data/schemas/company.schema.json`](data/schemas/company.schema.json) enforces `"additionalProperties": false`):
+
+```json
+  "ExampleCorp": {
+    "overview": "ExampleCorp builds cloud developer tools and distributed data platforms.",
+    "hiring_process": "Online Assessment -> Technical Interview 1 -> Technical Interview 2 -> HR Interview.",
+    "technical_rounds": "Covers Data Structures, Algorithms, SQL, and REST API design.",
+    "hr_rounds": "Focuses on ownership, teamwork, and situational behavioral questions.",
+    "frequent_topics": [
+      "Arrays & HashMaps",
+      "Trees & Graphs",
+      "SQL Queries & Indexing"
+    ],
+    "required_skills": [
+      "Python or Java",
+      "Data Structures & Algorithms",
+      "Relational Databases"
+    ],
+    "prep_tips": "Practice medium coding problems, review SQL joins, and walk through trade-offs clearly.",
+    "eligibility": "Minimum 6.5 CGPA with no active backlogs; open to CS, IT, and ECE graduates.",
+    "last_updated": "2026-12-01",
+    "source_name": "ExampleCorp Careers Portal",
+    "source_url": "https://careers.examplecorp.com/students",
+    "min_cgpa": 6.5,
+    "max_backlogs": 0,
+    "branches": ["CS", "IT", "ECE"],
+    "eligibility_source": "ExampleCorp Campus Drive Guidelines",
+    "is_verified": false,
+    "verification_status": "pending",
+    "verified_by": null
+  }
+```
+
+3. **Run the strict validator locally before opening a PR** (the same gate runs automatically in CI under `.github/workflows/ci.yml` and fails the build on invalid, misspelled, or duplicate entries):
+
+```bash
+python scripts/validate_company_data.py --strict
+```
+
 ### Schema Requirements
 
-When contributing or updating a company entry, make sure all required fields are present and properly typed according to the formal JSON Schema in [`data/schemas/company.schema.json`](data/schemas/company.schema.json) (#855):
+When contributing or updating a company entry, make sure all required fields are present and properly typed according to the formal JSON Schema in [`data/schemas/company.schema.json`](data/schemas/company.schema.json) (#855, #1497):
 
 #### 1. Hiring Guide Profiles (`data/companies.json`)
 - `overview` (`string`, required): Summary of the company, engineering culture, and work domains (minimum 10 characters).
@@ -527,12 +583,15 @@ When contributing or updating a company entry, make sure all required fields are
 - `last_updated` (`string`, required): Revision date in strict ISO 8601 calendar format (`YYYY-MM-DD`, e.g. `2026-11-20`).
 - `source_name` (`string`, required): Name of the reference source or careers portal (e.g. `Google Careers`).
 - `source_url` (`string`, required): Canonical URL starting with `http://` or `https://` with a valid domain.
-- `min_cgpa` (`number`, optional): Minimum CGPA threshold (e.g. `6.5` or `7.0`).
-- `max_backlogs` (`integer`, optional): Maximum allowed active backlogs (e.g. `0`).
-- `branches` (`list` of `string`s, optional): Allowed branches (e.g. `["All"]` or `["CS", "IT", "ECE"]`).
-- `eligibility_source` (`string`, optional): Source note for the eligibility criteria.
+- `min_cgpa` (`number | null`, optional): Minimum CGPA threshold (`0` to `10`, e.g. `6.5` or `7.0`).
+- `max_backlogs` (`integer | null`, optional): Maximum allowed active backlogs (`>= 0`, e.g. `0`).
+- `branches` (`list` of non-empty `string`s, optional): Allowed branches (e.g. `["All"]` or `["CS", "IT", "ECE"]`).
+- `eligibility_source` (`string | null`, optional): Source note for the eligibility criteria.
+- `is_verified` (`boolean`, optional): Whether the profile has been verified against official sources.
+- `verification_status` (`string`, optional): Must be one of `"verified"`, `"pending"`, or `"unverified"`.
+- `verified_by` (`string | null`, optional): Team or maintainer who verified the profile.
 
-> **Note on Unique Names**: Company names must be unique (case-insensitively). Duplicate keys in the JSON or case-insensitive duplicate names will fail the automated CI schema check.
+> **Note on Unique Names & Typos**: Company names must be unique (case-insensitively), and unknown/misspelled field names are disallowed (`"additionalProperties": false`). Duplicate JSON keys, duplicate company names, missing required fields, or misspelled keys will fail the automated CI check (`python scripts/validate_company_data.py --strict`).
 
 #### 2. Interview Prep Profiles (`data/company_interview_prep.json`)
 - `company_name` (`string`): Display name of the company.

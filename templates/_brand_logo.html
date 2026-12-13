@@ -1,6 +1,17 @@
 {% set _brand = branding|default({'product_name': 'AI Campus Placement Agent', 'logo_path': None}) %}
 {% if _brand.logo_path %}
-  <img src="{{ _brand.logo_path }}" alt="{{ _brand.product_name }} logo" class="brand-logo-img me-2" style="height: 28px; width: auto; max-width: 140px; object-fit: contain; vertical-align: middle;">
+  {% set _logo = responsive_image_info(_brand.logo_path, 28, 28, '(max-width: 576px) 96px, 140px') if responsive_image_info is defined else {'src': _brand.logo_path, 'is_picture': false, 'width': 28, 'height': 28, 'webp_srcset': '', 'fallback_srcset': '', 'sizes': ''} %}
+  {% if _logo.is_picture %}
+    <picture class="d-inline-block align-middle">
+      <source type="image/webp" srcset="{{ _logo.webp_srcset }}"{% if _logo.sizes %} sizes="{{ _logo.sizes }}"{% endif %}>
+      {% if _logo.fallback_srcset %}
+      <source srcset="{{ _logo.fallback_srcset }}"{% if _logo.sizes %} sizes="{{ _logo.sizes }}"{% endif %}>
+      {% endif %}
+      <img src="{{ _brand.logo_path }}" alt="{{ _brand.product_name }} logo" width="{{ _logo.width }}" height="{{ _logo.height }}" decoding="async" class="brand-logo-img me-2" style="height: 28px; width: auto; max-width: 140px; object-fit: contain; vertical-align: middle;">
+    </picture>
+  {% else %}
+    <img src="{{ _brand.logo_path }}" alt="{{ _brand.product_name }} logo" width="{{ _logo.width }}" height="{{ _logo.height }}" decoding="async" class="brand-logo-img me-2" style="height: 28px; width: auto; max-width: 140px; object-fit: contain; vertical-align: middle;">
+  {% endif %}
 {% else %}
   <i class="fa-solid fa-graduation-cap me-1" aria-hidden="true"></i>
 {% endif %}

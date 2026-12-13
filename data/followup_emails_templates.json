@@ -1,0 +1,65 @@
+{
+    "schema_version": "1.0",
+    "tones": {
+        "warm_professional": {
+            "label": "Warm & Professional (Recommended)",
+            "opening_salutation": "Dear {recipient_first_name},",
+            "signoff": "Warm regards,"
+        },
+        "crisp_executive": {
+            "label": "Crisp & Concise (Recruiter-Friendly)",
+            "opening_salutation": "Hi {recipient_first_name},",
+            "signoff": "Best regards,"
+        },
+        "enthusiastic_builder": {
+            "label": "High-Ownership Engineering Tone",
+            "opening_salutation": "Hi {recipient_first_name},",
+            "signoff": "Thanks again,"
+        }
+    },
+    "scenarios": {
+        "thank_you_24h": {
+            "id": "thank_you_24h",
+            "label": "24-Hour Post-Interview Thank-You Email",
+            "recommended_window": "Within 12–24 hours after your technical or HR interview",
+            "subject_template": "Thank you — {role} Interview ({company}) | {student_name}",
+            "body_template": "{opening_salutation}\n\nThank you for taking the time to speak with me earlier today about the {role} role at {company}. I thoroughly enjoyed our discussion around {conversation_highlight}.\n\nOur conversation reinforced my excitement about contributing to {company}'s engineering team, particularly where my hands-on experience with {candidate_strength} can add immediate value.\n\nPlease let me know if I can share any additional code samples or details as your team reviews next steps.\n\n{signoff}\n{student_name}\n{portfolio_or_phone}",
+            "tips": [
+                "Send within 24 hours while your technical discussion is still fresh in the interviewer's notes.",
+                "Reference one specific architectural trade-off or problem discussed during the round rather than a generic 'thanks for your time'."
+            ]
+        },
+        "recruiter_checkin_7d": {
+            "id": "recruiter_checkin_7d",
+            "label": "7-Day Recruiter Status Check-In",
+            "recommended_window": "5–7 business days after your last completed round",
+            "subject_template": "Checking in: {role} Interview Process at {company} — {student_name}",
+            "body_template": "{opening_salutation}\n\nI hope your week is going well. I wanted to follow up politely on my {round_stage} for the {role} position at {company} from {days_elapsed} days ago.\n\nI remain very enthusiastic about the opportunity to join {company} and build on {conversation_highlight}. I understand hiring committees coordinate across multiple schedules, so I simply wanted to check if there are any updates on the timeline or anything else I can provide.\n\nThank you for your time and support throughout the process.\n\n{signoff}\n{student_name}\n{portfolio_or_phone}",
+            "tips": [
+                "Wait at least 5–7 business days past the recruiter's stated decision window before sending a status check-in.",
+                "Keep the note under 130 words and reaffirm enthusiasm without sounding impatient."
+            ]
+        },
+        "deadline_extension_request": {
+            "id": "deadline_extension_request",
+            "label": "Polite Offer / Campus Decision Deadline Extension",
+            "recommended_window": "At least 3–4 business days before the current offer acceptance deadline",
+            "subject_template": "Request for Brief Decision Extension: {role} Offer at {company} — {student_name}",
+            "body_template": "{opening_salutation}\n\nThank you again for extending the offer for the {role} position at {company}—I am genuinely excited about the team and the work around {conversation_highlight}.\n\nBecause starting my career is an important milestone and I am finalizing university placement formalities, would it be possible to request a brief extension on my acceptance deadline until {requested_deadline_date}?\n\n{company} remains a top priority for me, and having until {requested_deadline_date} will ensure I can complete my decision thoughtfully and commit wholeheartedly. Thank you very much for considering this request.\n\n{signoff}\n{student_name}\n{portfolio_or_phone}",
+            "tips": [
+                "Always express genuine gratitude and excitement for the offer first before asking for extra days.",
+                "Propose a specific, reasonable date (typically 4–7 days) rather than an open-ended extension."
+            ]
+        },
+        "final_round_value_add": {
+            "id": "final_round_value_add",
+            "label": "Post-Final-Round Architecture / Proof-of-Work Note",
+            "recommended_window": "24–48 hours after a system design or hiring-manager round",
+            "subject_template": "Follow-up on {conversation_highlight} — {role} ({company}) | {student_name}",
+            "body_template": "{opening_salutation}\n\nThank you again for the engaging {round_stage} conversation regarding the {role} role at {company}. Reflecting on our discussion about {conversation_highlight}, I wanted to share a quick note on how I approached a similar problem using {candidate_strength}.\n\nYou can see a working example in my repository here: {portfolio_or_phone}. I would love the opportunity to bring that same ownership mindset to {company}.\n\n{signoff}\n{student_name}",
+            "tips": [
+                "Use this template when an interviewer asked about a design pattern or project you have live code for on GitHub."
+            ]
+        }
+    }
+}

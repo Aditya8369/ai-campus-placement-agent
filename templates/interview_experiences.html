@@ -4,417 +4,228 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Company-Wise Interview Experiences - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Company Interview Experience & Question Bank Logger</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
-  {% include "_brand_head.html" %}
 </head>
 
-<body class="bg-light">
-  <!-- Accessibility Skip-to-Content Link -->
-  <a href="#main-content" class="skip-link">Skip to main content</a>
-
-  <!-- Navigation -->
-  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
-    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
-        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
-      </a>
-      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
-        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
-          <i class="fa-solid fa-house me-1"></i> Home
-        </a>
-        <button class="btn btn-primary btn-sm rounded-pill px-3 py-1" data-bs-toggle="modal" data-bs-target="#shareExperienceModal">
-          <i class="fa-solid fa-plus me-1"></i> Share Experience
-        </button>
+<body>
+  <nav class="navbar navbar-expand-lg border-bottom mb-4">
+    <div class="container">
+      <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+        <a href="/interview-experiences" class="btn btn-primary btn-sm">Interview Experiences</a>
       </div>
     </div>
   </nav>
 
-  <main class="container py-4 py-md-5" id="main-content" tabindex="-1">
-    <!-- Header -->
-    <div class="row align-items-center mb-4">
-      <div class="col-md-8">
-        <h2 class="fw-bold mb-1"><i class="fa-solid fa-building-user text-primary me-2"></i>Company-Wise Interview Experiences</h2>
-        <p class="text-muted mb-0">Learn from genuine questions and preparation strategies shared by candidates across Coding, Technical, and HR rounds.</p>
+  <main class="container pb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div>
+        <h1 class="h3 mb-1">Company Interview Experience & Question Bank Logger</h1>
+        <p class="text-muted mb-0">
+          Log round-by-round campus drive breakdowns, filter verified questions by <strong>company</strong>,
+          <strong>role</strong>, <strong>difficulty</strong>, and <strong>verdict</strong>, and export Markdown or JSON
+          study archives.
+        </p>
       </div>
-      <div class="col-md-4 text-md-end mt-3 mt-md-0 d-flex flex-wrap justify-content-md-end gap-2 align-items-center">
-        <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-2" id="recordCountBadge">
-          <i class="fa-solid fa-list-check me-1"></i> <span id="recordCount">{{ pagination.total_records if pagination is defined else experiences|length }}</span> Experiences
-        </span>
-        <span class="badge bg-secondary-subtle text-secondary border p-2 px-3 rounded-pill">
-          <i class="fa-solid fa-shield-halved me-1"></i> Peer Moderated &amp; Verified
-        </span>
+
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/api/interview-experiences/export?format=markdown" id="btnExportExpMarkdown"
+          class="btn btn-outline-primary btn-sm">
+          Export Markdown (.md)
+        </a>
+        <a href="/api/interview-experiences/export?format=json" id="btnExportExpJson"
+          class="btn btn-outline-secondary btn-sm">
+          Export JSON (.json)
+        </a>
       </div>
     </div>
 
-    <!-- Flash Messages -->
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ 'success' if category == 'success' else 'danger' }} alert-dismissible fade show rounded-3" role="alert">
-            <i class="fa-solid {{ 'fa-circle-check text-success' if category == 'success' else 'fa-circle-exclamation text-danger' }} me-2"></i>
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-          </div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
+    <div id="expAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
 
-    <!-- Filter & Search Toolbar -->
-    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-      <form method="GET" action="/interview-experiences">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-4">
-            <label for="search" class="form-label fw-semibold">Search Keywords</label>
-            <div class="input-group">
-              <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-              <input type="text" class="form-control" id="search" name="search" value="{{ search_query }}" placeholder="Search company, role, or questions...">
-            </div>
-          </div>
-          <div class="col-md-2">
-            <label for="company" class="form-label fw-semibold">Target Company</label>
-            <input type="text" class="form-control" id="company" name="company" value="{{ company_filter }}" placeholder="e.g. Google, Amazon">
-          </div>
-          <div class="col-md-2">
-            <label for="category" class="form-label fw-semibold">Round Category</label>
-            <select class="form-select" id="category" name="category">
-              <option value="All" {% if category_filter == 'All' %}selected{% endif %}>All Rounds</option>
-              <option value="Coding" {% if category_filter == 'Coding' %}selected{% endif %}>Coding / DSA</option>
-              <option value="Technical" {% if category_filter == 'Technical' %}selected{% endif %}>Technical &amp; System</option>
-              <option value="HR" {% if category_filter == 'HR' %}selected{% endif %}>HR &amp; Behavioral</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <label for="sort" class="form-label fw-semibold">Sort By</label>
-            <select class="form-select" id="sort" name="sort">
-              <option value="date_desc" {% if sort_by == 'date_desc' %}selected{% endif %}>Newest First</option>
-              <option value="helpful_desc" {% if sort_by == 'helpful_desc' or sort_by == 'most_helpful' %}selected{% endif %}>Most Helpful</option>
-              <option value="date_asc" {% if sort_by == 'date_asc' %}selected{% endif %}>Oldest First</option>
-              <option value="difficulty_desc" {% if sort_by == 'difficulty_desc' %}selected{% endif %}>Highest Difficulty</option>
-              <option value="difficulty_asc" {% if sort_by == 'difficulty_asc' %}selected{% endif %}>Lowest Difficulty</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <button type="submit" class="btn btn-primary rounded-pill w-100 py-2">
-              <i class="fa-solid fa-filter me-1"></i> Filter
-            </button>
-          </div>
-        </div>
-      </form>
-    </div>
-
-    <!-- Frequently Asked Interview Questions (#694) -->
-    {% if frequently_asked_questions and frequently_asked_questions|length > 0 %}
-    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden" id="frequentlyAskedSection">
-      <div class="card-header bg-primary-subtle border-0 p-3 p-md-4">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-          <div>
-            <span class="badge bg-primary text-white rounded-pill px-3 py-1 text-uppercase small fw-semibold">
-              <i class="fa-solid fa-fire me-1"></i> Frequently Asked Questions
-            </span>
-            <h5 class="fw-bold text-dark mt-2 mb-1">Top Questions for {{ company_filter }}</h5>
-            <p class="small text-muted mb-0">Compiled from verified student interview experiences. Repeated across multiple campus hiring rounds.</p>
-          </div>
-          <span class="badge bg-white text-primary border rounded-pill px-3 py-1.5 fw-semibold shadow-sm">
-            Top {{ frequently_asked_questions|length }} Questions
-          </span>
+    <!-- Archive Verdict Summary Strip -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3">
+        <div class="card border-primary text-center p-2">
+          <div class="small text-uppercase fw-bold text-primary">Total Logs</div>
+          <div id="statExpTotal" class="h4 fw-bold text-primary mb-0">{{ archive.total_archive_count }}</div>
         </div>
       </div>
-      <div class="card-body p-0">
-        <div class="list-group list-group-flush">
-          {% for faq in frequently_asked_questions %}
-          <div class="list-group-item d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 p-3 bg-white">
-            <div class="d-flex align-items-start gap-3">
-              <span class="badge bg-light text-dark border rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 28px; height: 28px;">
-                {{ loop.index }}
-              </span>
-              <div>
-                <div class="fw-semibold text-dark">{{ faq.question }}</div>
-                <div class="d-flex align-items-center gap-2 mt-1">
-                  <span class="badge bg-secondary-subtle text-secondary border rounded-pill small">
-                    {{ faq.round }}
-                  </span>
-                  <span class="text-muted small">
-                    <i class="fa-solid fa-users me-1 text-primary"></i>Asked in {{ faq.count }} {% if faq.count == 1 %}experience{% else %}experiences{% endif %}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div class="mt-2 mt-md-0 ms-auto">
-              <a href="{{ faq.practice_url }}" class="btn btn-outline-primary btn-sm rounded-pill px-3 text-nowrap">
-                <i class="fa-solid fa-play me-1"></i> Practice Question
-              </a>
-            </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-success text-center p-2">
+          <div class="small text-uppercase fw-bold text-success">Selected</div>
+          <div id="statExpSelected" class="h4 fw-bold text-success mb-0">{{ archive.summary.selected }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-warning text-center p-2">
+          <div class="small text-uppercase fw-bold text-warning-emphasis">Waitlisted</div>
+          <div id="statExpWaitlisted" class="h4 fw-bold text-warning-emphasis mb-0">{{ archive.summary.waitlisted }}
           </div>
-          {% endfor %}
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="card border-danger text-center p-2">
+          <div class="small text-uppercase fw-bold text-danger">Not Selected</div>
+          <div id="statExpNotSelected" class="h4 fw-bold text-danger mb-0">{{ archive.summary.not_selected }}</div>
         </div>
       </div>
     </div>
-    {% endif %}
 
-    <!-- Experiences Stream -->
-    <div class="row g-4">
-      {% for exp in experiences %}
-      <div class="col-12">
-        <div class="card border-0 shadow-sm rounded-4 p-4">
-          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-            <div>
-              <div class="d-flex align-items-center gap-2 mb-1">
-                <h4 class="fw-bold mb-0 text-dark">{{ exp.company_name }}</h4>
-                <span class="badge {{ 'bg-success' if exp.overall_verdict == 'Offer' else ('bg-secondary' if exp.overall_verdict == 'Pending' else 'bg-danger') }} rounded-pill">
-                  {{ exp.overall_verdict }}
-                </span>
-                <span class="badge bg-light text-dark border rounded-pill">
-                  {{ exp.difficulty_level }} Difficulty
-                </span>
-              </div>
-              <div class="text-muted small">
-                <span class="fw-semibold text-secondary">{{ exp.role_title }}</span> &bull; 
-                Interview Date: {{ exp.interview_date }} &bull; 
-                Shared by: <span class="fst-italic">{{ exp.candidate_name }}</span>
-              </div>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <button class="btn btn-sm rounded-pill btn-helpful {{ 'btn-primary text-white' if exp.user_voted_helpful else 'btn-outline-primary' }}"
-                      data-exp-id="{{ exp.id }}"
-                      data-voted="{{ 'true' if exp.user_voted_helpful else 'false' }}"
-                      {% if exp.is_own_post %}disabled title="You cannot vote on your own experience"{% else %}title="Mark as helpful / remove helpful vote"{% endif %}>
-                <i class="{{ 'fa-solid' if exp.user_voted_helpful else 'fa-regular' }} fa-thumbs-up me-1"></i>
-                Helpful (<span class="helpful-count">{{ exp.helpful_count|default(0) }}</span>)
-              </button>
-              <button class="btn btn-outline-secondary btn-sm rounded-pill btn-report" data-exp-id="{{ exp.id }}">
-                <i class="fa-regular fa-flag me-1"></i> Report
-              </button>
-            </div>
+    <!-- Log New Interview Experience Form -->
+    <section class="card shadow-sm mb-4">
+      <div class="card-header">
+        <h2 class="h5 mb-0">1. Log a Campus Interview Experience</h2>
+      </div>
+      <div class="card-body">
+        <form id="logInterviewExpForm" class="row g-3">
+          <div class="col-md-3">
+            <label for="expCompanyInput" class="form-label small fw-semibold">Company Name <span
+                class="text-danger">*</span></label>
+            <input type="text" class="form-control form-control-sm" id="expCompanyInput" name="company_name"
+              placeholder="e.g., Razorpay" required>
           </div>
-
-          <!-- Interview Rounds Accordion / Detail -->
-          <div class="mb-3">
-            <h6 class="fw-bold text-uppercase small text-muted mb-2">Interview Rounds Breakdown</h6>
-            <div class="row g-2">
-              {% for round in exp.rounds %}
-              <div class="col-md-4">
-                <div class="p-3 bg-light rounded-3 border h-100">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                      Round {{ round.round_number }}: {{ round.category }}
-                    </span>
-                  </div>
-                  <p class="small text-muted mb-2">{{ round.description }}</p>
-                  {% if round.questions %}
-                  <div class="small fw-semibold text-dark mb-1">Questions Asked:</div>
-                  <ul class="small text-muted ps-3 mb-0">
-                    {% for q in round.questions %}
-                    <li>{{ q }}</li>
-                    {% endfor %}
-                  </ul>
-                  {% endif %}
-                </div>
-              </div>
+          <div class="col-md-3">
+            <label for="expRoleInput" class="form-label small fw-semibold">Role Title <span
+                class="text-danger">*</span></label>
+            <input type="text" class="form-control form-control-sm" id="expRoleInput" name="role_title"
+              placeholder="e.g., SDE-1 Backend" required>
+          </div>
+          <div class="col-md-2">
+            <label for="expDifficultySelect" class="form-label small fw-semibold">Difficulty</label>
+            <select id="expDifficultySelect" name="difficulty" class="form-select form-select-sm">
+              {% for diff in difficulties %}
+              <option value="{{ diff }}" {% if diff=='Medium' %}selected{% endif %}>{{ diff }}</option>
               {% endfor %}
-            </div>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label for="expVerdictSelect" class="form-label small fw-semibold">Final Verdict</label>
+            <select id="expVerdictSelect" name="verdict" class="form-select form-select-sm">
+              {% for v in verdicts %}
+              <option value="{{ v }}">{{ v }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label for="expCtcInput" class="form-label small fw-semibold">CTC (LPA)</label>
+            <input type="number" step="0.1" min="0" class="form-control form-control-sm" id="expCtcInput" name="ctc_lpa"
+              value="12.0">
           </div>
 
-          {% if exp.tips_and_preparation %}
-          <div class="p-3 bg-primary-subtle rounded-3 border border-primary-subtle">
-            <div class="small fw-bold text-primary mb-1"><i class="fa-solid fa-lightbulb me-1"></i>Preparation Advice &amp; Tips:</div>
-            <div class="small text-dark">{{ exp.tips_and_preparation }}</div>
+          <div class="col-md-6">
+            <label for="expRoundsSummary" class="form-label small fw-semibold">Round-by-Round Breakdown <span
+                class="text-danger">*</span></label>
+            <textarea class="form-control form-control-sm" id="expRoundsSummary" name="rounds_summary" rows="3"
+              placeholder="Round 1: OA (2 DSA + SQL). Round 2: Technical System Design & APIs. Round 3: Hiring Manager..."
+              required></textarea>
           </div>
-          {% endif %}
-        </div>
-      </div>
-      {% else %}
-      <div class="col-12 text-center py-5">
-        <i class="fa-solid fa-building-user fa-3x text-secondary opacity-50 mb-3"></i>
-        <h5 class="fw-bold text-muted">No Interview Experiences Found</h5>
-        <p class="text-muted mb-3">Be the first student to share an interview experience for this company.</p>
-        <button class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#shareExperienceModal">
-          <i class="fa-solid fa-pen-to-square me-1"></i> Share Your Experience
-        </button>
-      </div>
-      {% endfor %}
-    </div>
-  </main>
 
-  <!-- Share Experience Modal -->
-  <div class="modal fade" id="shareExperienceModal" tabindex="-1" aria-labelledby="shareExperienceModalLabel" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-      <div class="modal-content rounded-4 border-0 shadow">
-        <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold" id="shareExperienceModalLabel">
-            <i class="fa-solid fa-pen-nib text-primary me-2"></i>Share Your Campus Interview Experience
-          </h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <form method="POST" action="/interview-experiences">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-          <div class="modal-body p-4">
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label for="expCompany" class="form-label fw-semibold">Company Name *</label>
-                <input type="text" id="expCompany" name="company_name" class="form-control rounded-3" placeholder="e.g. Google, Microsoft, TCS" required>
-              </div>
-              <div class="col-md-6">
-                <label for="expRole" class="form-label fw-semibold">Job Role *</label>
-                <input type="text" id="expRole" name="role_title" class="form-control rounded-3" placeholder="e.g. Software Engineer, SDE-1" required>
-              </div>
-              <div class="col-md-4">
-                <label for="expDate" class="form-label fw-semibold">Interview Date *</label>
-                <input type="date" id="expDate" name="interview_date" class="form-control rounded-3" required>
-              </div>
-              <div class="col-md-4">
-                <label for="expVerdict" class="form-label fw-semibold">Result / Verdict</label>
-                <select id="expVerdict" name="overall_verdict" class="form-select rounded-3">
-                  <option value="Offer">Offer Received</option>
-                  <option value="Rejected">Rejected</option>
-                  <option value="Pending">Pending / Awaiting Result</option>
-                </select>
-              </div>
-              <div class="col-md-4">
-                <label for="expDifficulty" class="form-label fw-semibold">Difficulty Level</label>
-                <select id="expDifficulty" name="difficulty_level" class="form-select rounded-3">
-                  <option value="Easy">Easy</option>
-                  <option value="Medium" selected>Medium</option>
-                  <option value="Hard">Hard</option>
-                </select>
-              </div>
-              <div class="col-md-12">
-                <label for="expAlias" class="form-label fw-semibold">Display Alias (Private Info Protected)</label>
-                <input type="text" id="expAlias" name="candidate_name" class="form-control rounded-3" placeholder="e.g. CS Senior '26 (Do not include email or phone)">
-                <div class="form-text">Your private contact details will never be exposed.</div>
-              </div>
-
-              <!-- Round 1 -->
-              <div class="col-12 mt-4">
-                <h6 class="fw-bold"><i class="fa-solid fa-list-ol text-primary me-1"></i>Round 1 Details</h6>
-              </div>
-              <div class="col-md-4">
-                <select name="round_category[]" class="form-select rounded-3">
-                  <option value="Coding">Coding / Online Assessment</option>
-                  <option value="Technical" selected>Technical Round</option>
-                  <option value="HR">HR / Behavioral Round</option>
-                </select>
-              </div>
-              <div class="col-md-8">
-                <input type="text" name="round_description[]" class="form-control rounded-3" placeholder="Round focus (e.g. Data structures &amp; problem solving)">
-              </div>
-              <div class="col-12">
-                <textarea name="round_questions[]" class="form-control rounded-3" rows="2" placeholder="List questions asked (one per line)..."></textarea>
-              </div>
-
-              <!-- Round 2 -->
-              <div class="col-12 mt-3">
-                <h6 class="fw-bold"><i class="fa-solid fa-list-ol text-primary me-1"></i>Round 2 Details</h6>
-              </div>
-              <div class="col-md-4">
-                <select name="round_category[]" class="form-select rounded-3">
-                  <option value="Technical">Technical Round</option>
-                  <option value="HR" selected>HR / Behavioral Round</option>
-                  <option value="Coding">Coding Round</option>
-                </select>
-              </div>
-              <div class="col-md-8">
-                <input type="text" name="round_description[]" class="form-control rounded-3" placeholder="Round focus (e.g. Culture fit, project deep-dive)">
-              </div>
-              <div class="col-12">
-                <textarea name="round_questions[]" class="form-control rounded-3" rows="2" placeholder="List questions asked (one per line)..."></textarea>
-              </div>
-
-              <div class="col-12 mt-3">
-                <label class="form-label fw-semibold">Preparation Tips for Future Candidates</label>
-                <textarea name="tips_and_preparation" class="form-control rounded-3" rows="3" placeholder="What resources helped you? Any key advice for clearing the process?"></textarea>
-              </div>
-            </div>
+          <div class="col-md-6">
+            <label for="expQuestionsAsked" class="form-label small fw-semibold">Exact Questions Asked (One per Line)
+              <span class="text-danger">*</span></label>
+            <textarea class="form-control form-control-sm" id="expQuestionsAsked" name="questions_asked" rows="3"
+              placeholder="- Implement LRU Cache in O(1) time
+- Explain database indexing and isolation levels
+- Design a URL shortener" required></textarea>
           </div>
-          <div class="modal-footer border-top">
-            <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary rounded-pill px-4">Submit Experience</button>
+
+          <div class="col-md-8">
+            <label for="expPrepTips" class="form-label small fw-semibold">Preparation Tips for Juniors</label>
+            <input type="text" class="form-control form-control-sm" id="expPrepTips" name="prep_tips"
+              placeholder="e.g., Practice sliding window + SQL window functions thoroughly.">
+          </div>
+          <div class="col-md-4">
+            <label for="expContributorAlias" class="form-label small fw-semibold">Contributor Tag</label>
+            <input type="text" class="form-control form-control-sm" id="expContributorAlias" name="contributor_alias"
+              value="CSE Batch '26">
+          </div>
+
+          <div class="col-12 d-flex justify-content-end">
+            <button type="submit" id="btnSaveInterviewExp" class="btn btn-primary btn-sm">
+              Save Interview Experience
+            </button>
           </div>
         </form>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-  <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
-  <script>
-    document.querySelectorAll(".btn-helpful").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        if (btn.disabled) return;
-        const expId = btn.getAttribute("data-exp-id");
-        btn.disabled = true;
-        try {
-          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
-          const res = await fetch(`/api/interview-experiences/${expId}/helpful`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-CSRFToken": csrfToken,
-            },
-            body: JSON.stringify({})
-          });
-          const data = await res.json();
-          if (res.status === 429) {
-            alert(data.error || "You have exceeded the voting rate limit. Please try again later.");
-            return;
-          }
-          if (res.status === 403) {
-            alert(data.error || "You cannot vote on your own interview experience.");
-            return;
-          }
-          if (data.success) {
-            const countEl = btn.querySelector(".helpful-count");
-            if (countEl) countEl.textContent = data.helpful_count;
-            btn.setAttribute("data-voted", data.voted ? "true" : "false");
-            const icon = btn.querySelector("i");
-            if (data.voted) {
-              btn.classList.remove("btn-outline-primary");
-              btn.classList.add("btn-primary", "text-white");
-              if (icon) {
-                icon.classList.remove("fa-regular");
-                icon.classList.add("fa-solid");
-              }
-            } else {
-              btn.classList.remove("btn-primary", "text-white");
-              btn.classList.add("btn-outline-primary");
-              if (icon) {
-                icon.classList.remove("fa-solid");
-                icon.classList.add("fa-regular");
-              }
-            }
-          } else {
-            alert(data.error || "Could not update vote.");
-          }
-        } catch (e) {
-          alert("Error processing helpful vote.");
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
+    <!-- Search & Filter Archive -->
+    <section class="card shadow-sm">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <h2 class="h5 mb-0">2. Searchable Interview Archive</h2>
+          <span id="expMatchedCountBadge" class="badge bg-secondary">{{ archive.matched_count }} Logs</span>
+        </div>
 
-    document.querySelectorAll(".btn-report").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const expId = btn.getAttribute("data-exp-id");
-        if (!confirm("Are you sure you want to flag this submission for moderation review?")) return;
-        try {
-          const res = await fetch(`/api/interview-experiences/${expId}/report`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reason: "User reported inappropriate content." })
-          });
-          const data = await res.json();
-          alert(data.message || "Thank you. This post has been flagged.");
-          location.reload();
-        } catch (e) {
-          alert("Error reporting submission.");
-        }
-      });
-    });
-  </script>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <input type="search" id="filterExpCompany" class="form-control form-control-sm" style="width: 160px;"
+            placeholder="Filter Company...">
+          <input type="search" id="filterExpRole" class="form-control form-control-sm" style="width: 150px;"
+            placeholder="Filter Role...">
+          <select id="filterExpDifficulty" class="form-select form-select-sm" style="width: 135px;">
+            <option value="all" selected>All Difficulties</option>
+            {% for diff in difficulties %}
+            <option value="{{ diff }}">{{ diff }}</option>
+            {% endfor %}
+          </select>
+          <select id="filterExpVerdict" class="form-select form-select-sm" style="width: 145px;">
+            <option value="all" selected>All Verdicts</option>
+            {% for v in verdicts %}
+            <option value="{{ v }}">{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="card-body vstack gap-3" id="interviewExperiencesList">
+        {% for exp in archive.experiences %}
+        <article class="border rounded p-3" data-exp-id="{{ exp.id }}">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2 pb-2 border-bottom">
+            <div>
+              <h3 class="h6 fw-bold mb-0">{{ exp.company_name }} — {{ exp.role_title }} ({{ exp.drive_year }})</h3>
+              <small class="text-muted">Logged by {{ exp.contributor_alias }}{% if exp.ctc_lpa %} • CTC: ₹{{ exp.ctc_lpa
+                }} LPA{% endif %}</small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge bg-light text-dark border">{{ exp.difficulty }}</span>
+              <span
+                class="badge {% if exp.verdict == 'Selected' %}bg-success{% elif exp.verdict == 'Waitlisted' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                {{ exp.verdict }}
+              </span>
+              <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-exp"
+                data-id="{{ exp.id }}">
+                Delete
+              </button>
+            </div>
+          </div>
+
+          <p class="small mb-2"><strong>Round Structure:</strong> {{ exp.rounds_summary }}</p>
+
+          <div class="small mb-2">
+            <strong>Questions Asked:</strong>
+            <ul class="mb-0 ps-3">
+              {% for q in exp.questions_asked %}
+              <li>{{ q }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+
+          {% if exp.prep_tips %}
+          <div class="p-2 rounded bg-body-tertiary border small text-muted">
+            <strong>Prep Tip:</strong> {{ exp.prep_tips }}
+          </div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/interview_experiences.js') }}"></script>
 </body>
 
 </html>

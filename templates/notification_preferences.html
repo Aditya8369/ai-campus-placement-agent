@@ -17,6 +17,53 @@
         </div>
     </div>
 
+    <!-- Browser Web Push Opt-In & Quiet Hours Card (#1135) -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4" id="webPushCard">
+        <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h5 class="card-title mb-0 fw-semibold"><i class="bi bi-broadcast text-primary me-2"></i>Browser Push Notifications (Opt-In)</h5>
+                <p class="text-muted small mb-0">Receive quick reminders on this device for due deadlines and interviews without exposing personal details.</p>
+            </div>
+            <div class="form-check form-switch fs-5 mb-0">
+                <input class="form-check-input" type="checkbox" id="pushOptInToggle" {% if push_prefs is defined and push_prefs.push_enabled %}checked{% endif %} {% if vapid_configured is defined and not vapid_configured %}disabled{% endif %}>
+                <label class="form-check-label fs-6 fw-semibold" for="pushOptInToggle">Enable Push</label>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="quietHoursToggle" {% if push_prefs is defined and push_prefs.quiet_hours_enabled %}checked{% endif %}>
+                        <label class="form-check-label fw-semibold" for="quietHoursToggle">Quiet Hours</label>
+                    </div>
+                    <div class="small text-muted">Pause push alerts overnight.</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="quietStartInput" class="form-label small fw-semibold mb-1">Quiet Start</label>
+                    <input type="time" class="form-control form-control-sm" id="quietStartInput" value="{{ push_prefs.quiet_start if push_prefs is defined else '22:00' }}">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="quietEndInput" class="form-label small fw-semibold mb-1">Quiet End</label>
+                    <input type="time" class="form-control form-control-sm" id="quietEndInput" value="{{ push_prefs.quiet_end if push_prefs is defined else '07:00' }}">
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm flex-grow-1" id="saveQuietHoursBtn">Save Quiet Hours</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" id="unsubscribePushBtn" title="Unsubscribe all devices">Unsubscribe</button>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top small text-muted">
+                <span id="pushStatusText">
+                    {% if vapid_configured is defined and not vapid_configured %}
+                        Web Push is not configured on this server yet (VAPID keys missing).
+                    {% else %}
+                        Registered devices: <strong id="pushDeviceCount">{{ push_device_count if push_device_count is defined else 0 }}</strong>
+                    {% endif %}
+                </span>
+                <span id="pushActionMessage" class="fw-semibold"></span>
+            </div>
+        </div>
+    </div>
+
     <div class="card border-0 shadow-sm rounded-3">
         <div class="card-header bg-white py-3 border-bottom">
             <h5 class="card-title mb-0 fw-semibold">Placement Notification Channels & Topics</h5>
@@ -149,6 +196,149 @@ document.addEventListener("DOMContentLoaded", () => {
         } finally {
             saveBtn.disabled = false;
             saveBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Preferences';
+        }
+    });
+
+    // Web Push Opt-In & Quiet Hours Controls (#1135)
+    const pushToggle = document.getElementById("pushOptInToggle");
+    const quietToggle = document.getElementById("quietHoursToggle");
+    const quietStart = document.getElementById("quietStartInput");
+    const quietEnd = document.getElementById("quietEndInput");
+    const saveQuietBtn = document.getElementById("saveQuietHoursBtn");
+    const unsubBtn = document.getElementById("unsubscribePushBtn");
+    const pushMsg = document.getElementById("pushActionMessage");
+    const deviceCountEl = document.getElementById("pushDeviceCount");
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+
+    function setPushFeedback(text, isErr = false) {
+        if (!pushMsg) return;
+        pushMsg.textContent = text;
+        pushMsg.className = `fw-semibold ${isErr ? "text-danger" : "text-success"}`;
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+        const raw = atob(base64);
+        const arr = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+        return arr;
+    }
+
+    async function subscribeThisBrowser() {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+            throw new Error("This browser does not support Web Push notifications.");
+        }
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+            throw new Error("Browser notification permission was denied.");
+        }
+        const keyResp = await fetch("/api/push/vapid-public-key");
+        const keyData = await keyResp.json();
+        if (!keyResp.ok || !keyData.public_key) {
+            throw new Error(keyData.error || "VAPID key unavailable.");
+        }
+        const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+            sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(keyData.public_key)
+            });
+        }
+        const subJson = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint };
+        const res = await fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                ...(csrfToken ? { "X-CSRFToken": csrfToken } : {})
+            },
+            body: JSON.stringify({ subscription: subJson })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.error || "Failed to save push subscription.");
+        }
+    }
+
+    async function unsubscribeBrowser(disableAll = false) {
+        let endpoint = null;
+        if ("serviceWorker" in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration("/");
+            const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+            if (sub) {
+                endpoint = sub.endpoint;
+                await sub.unsubscribe();
+            }
+        }
+        const res = await fetch("/api/push/unsubscribe", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                ...(csrfToken ? { "X-CSRFToken": csrfToken } : {})
+            },
+            body: JSON.stringify({ endpoint, disable_all: disableAll })
+        });
+        const data = await res.json();
+        if (deviceCountEl && data.remaining_devices !== undefined) {
+            deviceCountEl.textContent = String(data.remaining_devices);
+        }
+    }
+
+    pushToggle?.addEventListener("change", async (e) => {
+        try {
+            if (e.target.checked) {
+                await subscribeThisBrowser();
+                if (deviceCountEl) {
+                    const count = parseInt(deviceCountEl.textContent || "0", 10);
+                    deviceCountEl.textContent = String(Math.max(1, count));
+                }
+                setPushFeedback("Browser push notifications enabled for this device.");
+            } else {
+                await unsubscribeBrowser(false);
+                setPushFeedback("Unsubscribed from browser push notifications.");
+            }
+        } catch (err) {
+            e.target.checked = !e.target.checked;
+            setPushFeedback(err.message || "Could not update push subscription.", true);
+        }
+    });
+
+    unsubBtn?.addEventListener("click", async () => {
+        try {
+            await unsubscribeBrowser(true);
+            if (pushToggle) pushToggle.checked = false;
+            setPushFeedback("Unsubscribed all devices from push notifications.");
+        } catch (err) {
+            setPushFeedback("Failed to unsubscribe.", true);
+        }
+    });
+
+    saveQuietBtn?.addEventListener("click", async () => {
+        try {
+            const tzOffset = -(new Date().getTimezoneOffset());
+            const res = await fetch("/api/push/preferences", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(csrfToken ? { "X-CSRFToken": csrfToken } : {})
+                },
+                body: JSON.stringify({
+                    push_enabled: Boolean(pushToggle?.checked),
+                    quiet_hours_enabled: Boolean(quietToggle?.checked),
+                    quiet_start: quietStart?.value || "22:00",
+                    quiet_end: quietEnd?.value || "07:00",
+                    timezone_offset_minutes: tzOffset
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                setPushFeedback("Quiet hours saved.");
+            } else {
+                setPushFeedback(data.error || "Failed to save quiet hours.", true);
+            }
+        } catch (err) {
+            setPushFeedback("Error saving quiet hours.", true);
         }
     });
 });

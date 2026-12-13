@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Bulk Import Companies (CSV) | Admin Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fs-5 fw-bold text-white text-truncate" href="/admin/companies/import">
+        <i class="fa-solid fa-file-csv text-warning me-2"></i>Admin &bull; Bulk Company CSV Import
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/admin/company-suggestions" class="btn btn-outline-info btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-inbox me-1"></i> Suggestions
+        </a>
+        <a href="/companies" class="btn btn-outline-light btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-building me-1"></i> Public Directory
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 text-white">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+      <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-semibold small mb-2 d-inline-block">
+            <i class="fa-solid fa-shield-halved me-1"></i> Admin Onboarding Tool
+          </span>
+          <h1 class="h3 fw-bold mb-1">Import Companies from CSV</h1>
+          <p class="text-muted mb-0">
+            Upload spreadsheet lists with columns <code>name, website, rounds, eligibility, notes</code>.
+            Nothing is written to the directory until you review the validation preview and confirm.
+          </p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+          <div class="d-flex flex-column gap-2 align-items-lg-end">
+            <span class="badge bg-dark-subtle text-dark border px-3 py-2 rounded-pill">
+              <i class="fa-solid fa-database me-1"></i> {{ company_count }} Companies in Directory
+            </span>
+            <div class="d-flex flex-wrap gap-2">
+              <a href="/admin/companies/import/template.csv" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                <i class="fa-solid fa-download me-1"></i> Template CSV
+              </a>
+              <a href="/admin/companies/export.csv" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                <i class="fa-solid fa-file-export me-1"></i> Export Directory
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="importAlert" class="alert d-none" role="alert"></div>
+
+    <!-- Step 1: Upload / Paste CSV -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="card-title fw-bold mb-0"><i class="fa-solid fa-upload text-primary me-2"></i>1. Upload or Paste CSV</h5>
+        <span class="small text-muted">Limits: max {{ max_file_mb }} MB, max {{ max_rows }} rows</span>
+      </div>
+      <div class="card-body">
+        <form id="csvPreviewForm">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="csvFileInput" class="form-label fw-semibold">Choose CSV File (.csv)</label>
+              <input class="form-control" type="file" id="csvFileInput" name="file" accept=".csv,text/csv">
+              <div class="form-text">Columns: <code>name</code> (required), <code>website</code>, <code>rounds</code>, <code>eligibility</code>, <code>notes</code>.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Duplicate Company Handling (Used on Confirm)</label>
+              <div class="d-flex gap-3 pt-1">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="duplicate_strategy" id="dupSkip" value="skip" checked>
+                  <label class="form-check-label" for="dupSkip">Skip duplicates (safe default)</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="duplicate_strategy" id="dupUpdate" value="update">
+                  <label class="form-check-label" for="dupUpdate">Update existing records</label>
+                </div>
+              </div>
+            </div>
+            <div class="col-12">
+              <label for="csvPasteInput" class="form-label fw-semibold">Or Paste CSV Content Directly</label>
+              <textarea class="form-control font-monospace small" id="csvPasteInput" rows="5" placeholder="name,website,rounds,eligibility,notes&#10;Acme Corp,https://acme.example.com,OA | Tech | HR,CGPA >= 7.5,Campus visit Oct 2026"></textarea>
+            </div>
+          </div>
+          <div class="mt-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary px-4 fw-semibold" id="previewBtn">
+              <i class="fa-solid fa-magnifying-glass-chart me-1"></i> Preview Validation
+            </button>
+            <button type="button" class="btn btn-outline-secondary" id="resetPreviewBtn">Clear</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Step 2: Validation Preview -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 d-none" id="previewSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="card-title fw-bold mb-0"><i class="fa-solid fa-clipboard-check text-success me-2"></i>2. Dry-Run Validation Preview</h5>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="badge bg-secondary-subtle text-dark border px-3 py-2">Total: <span id="statTotal">0</span></span>
+          <span class="badge bg-success-subtle text-success border px-3 py-2">Valid: <span id="statValid">0</span></span>
+          <span class="badge bg-warning-subtle text-dark border px-3 py-2">Duplicate: <span id="statDup">0</span></span>
+          <span class="badge bg-danger-subtle text-danger border px-3 py-2">Invalid: <span id="statInvalid">0</span></span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="previewWarnings" class="alert alert-warning d-none py-2 small"></div>
+        <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
+          <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>Row</th>
+                <th>Status</th>
+                <th>Name</th>
+                <th>Website</th>
+                <th>Rounds</th>
+                <th>Eligibility</th>
+                <th>Notes / Reason</th>
+              </tr>
+            </thead>
+            <tbody id="previewTableBody"></tbody>
+          </table>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="exportIssuesBtn">
+            <i class="fa-solid fa-file-arrow-down me-1"></i> Download Invalid/Duplicate Report CSV
+          </button>
+          <button type="button" class="btn btn-success px-4 fw-semibold" id="confirmImportBtn">
+            <i class="fa-solid fa-check-double me-1"></i> Confirm &amp; Apply Import
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Admin Audit Log -->
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white py-3 border-bottom">
+        <h5 class="card-title fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left me-2"></i>Bulk Import Audit Log</h5>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>Timestamp</th>
+                <th>Admin</th>
+                <th>File</th>
+                <th>Strategy</th>
+                <th>Created</th>
+                <th>Updated</th>
+                <th>Skipped</th>
+                <th>Invalid</th>
+                <th>IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if audit_logs %}
+                {% for log in audit_logs %}
+                <tr>
+                  <td class="text-muted text-nowrap">{{ log.created_at }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ log.admin_id }}</span></td>
+                  <td>{{ log.filename }}</td>
+                  <td><span class="badge bg-info-subtle text-dark border">{{ log.duplicate_strategy }}</span></td>
+                  <td class="fw-semibold text-success">{{ log.created_count }}</td>
+                  <td class="fw-semibold text-primary">{{ log.updated_count }}</td>
+                  <td class="text-muted">{{ log.skipped_count }}</td>
+                  <td class="text-danger">{{ log.invalid_count }}</td>
+                  <td class="text-muted">{{ log.ip_address or '-' }}</td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="9" class="text-center py-4 text-muted">No company CSV imports recorded yet.</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script>
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const fileInput = document.getElementById('csvFileInput');
+    const pasteInput = document.getElementById('csvPasteInput');
+    const previewSection = document.getElementById('previewSection');
+    const previewTableBody = document.getElementById('previewTableBody');
+    const confirmBtn = document.getElementById('confirmImportBtn');
+    const alertBox = document.getElementById('importAlert');
+    let lastPreviewPayload = null;
+
+    function showAlert(msg, type = 'success') {
+      alertBox.className = `alert alert-${type} alert-dismissible fade show`;
+      alertBox.innerHTML = `${msg} <button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+      alertBox.classList.remove('d-none');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function buildUploadRequestOptions() {
+      const strategy = document.querySelector('input[name="duplicate_strategy"]:checked')?.value || 'skip';
+      if (fileInput.files && fileInput.files.length > 0) {
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]);
+        fd.append('duplicate_strategy', strategy);
+        fd.append('confirm', 'true');
+        return {
+          headers: csrfToken ? { 'X-CSRFToken': csrfToken } : {},
+          body: fd
+        };
+      }
+      return {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(csrfToken ? { 'X-CSRFToken': csrfToken } : {})
+        },
+        body: JSON.stringify({
+          csv_content: pasteInput.value,
+          duplicate_strategy: strategy,
+          confirm: true
+        })
+      };
+    }
+
+    document.getElementById('csvPreviewForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertBox.classList.add('d-none');
+      const opts = buildUploadRequestOptions();
+      try {
+        const res = await fetch('/api/admin/companies/import/preview', {
+          method: 'POST',
+          headers: opts.headers,
+          body: opts.body
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          previewSection.classList.add('d-none');
+          showAlert(escapeHtml(data.error || 'CSV preview failed.'), 'danger');
+          return;
+        }
+        lastPreviewPayload = data;
+        document.getElementById('statTotal').textContent = data.total_rows;
+        document.getElementById('statValid').textContent = data.valid_count;
+        document.getElementById('statDup').textContent = data.duplicate_count;
+        document.getElementById('statInvalid').textContent = data.invalid_count;
+
+        const warnEl = document.getElementById('previewWarnings');
+        if (data.warnings && data.warnings.length > 0) {
+          warnEl.textContent = data.warnings.join(' | ');
+          warnEl.classList.remove('d-none');
+        } else {
+          warnEl.classList.add('d-none');
+        }
+
+        const allRows = [
+          ...(data.invalid_rows || []),
+          ...(data.duplicate_rows || []),
+          ...(data.valid_rows || [])
+        ].sort((a, b) => (a.row_number || 0) - (b.row_number || 0));
+
+        previewTableBody.innerHTML = allRows.map((r) => {
+          const badge = r.status === 'valid'
+            ? '<span class="badge bg-success">Valid</span>'
+            : (r.status === 'duplicate'
+              ? '<span class="badge bg-warning text-dark">Duplicate</span>'
+              : '<span class="badge bg-danger">Invalid</span>');
+          const detail = r.reason ? `<span class="text-danger fw-semibold">${escapeHtml(r.reason)}</span>` : escapeHtml(r.notes || '');
+          return `<tr>
+            <td>${r.row_number}</td>
+            <td>${badge}</td>
+            <td class="fw-semibold">${escapeHtml(r.name)}</td>
+            <td class="text-truncate" style="max-width: 180px;">${escapeHtml(r.website || '')}</td>
+            <td>${escapeHtml(r.rounds_display || '')}</td>
+            <td>${escapeHtml(r.eligibility || '')}</td>
+            <td>${detail}</td>
+          </tr>`;
+        }).join('');
+
+        const hasActionable = (data.valid_count > 0) || (data.duplicate_count > 0 && document.getElementById('dupUpdate').checked);
+        confirmBtn.disabled = !hasActionable;
+        previewSection.classList.remove('d-none');
+      } catch (err) {
+        showAlert('Network error while validating CSV.', 'danger');
+      }
+    });
+
+    document.querySelectorAll('input[name="duplicate_strategy"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (!lastPreviewPayload) return;
+        const hasActionable = (lastPreviewPayload.valid_count > 0)
+          || (lastPreviewPayload.duplicate_count > 0 && document.getElementById('dupUpdate').checked);
+        confirmBtn.disabled = !hasActionable;
+      });
+    });
+
+    confirmBtn.addEventListener('click', async () => {
+      const opts = buildUploadRequestOptions();
+      confirmBtn.disabled = true;
+      try {
+        const res = await fetch('/api/admin/companies/import/confirm', {
+          method: 'POST',
+          headers: opts.headers,
+          body: opts.body
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showAlert(
+            `Import applied: <strong>${data.created_count}</strong> created, <strong>${data.updated_count}</strong> updated, ${data.skipped_count} skipped, ${data.invalid_count} invalid.`,
+            'success'
+          );
+          setTimeout(() => window.location.reload(), 1300);
+        } else {
+          confirmBtn.disabled = false;
+          showAlert(escapeHtml(data.error || 'Import confirmation failed.'), 'danger');
+        }
+      } catch (err) {
+        confirmBtn.disabled = false;
+        showAlert('Network error while applying import.', 'danger');
+      }
+    });
+
+    document.getElementById('exportIssuesBtn').addEventListener('click', async () => {
+      if (!lastPreviewPayload) return;
+      const res = await fetch('/api/admin/companies/import/export-issues.csv', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(csrfToken ? { 'X-CSRFToken': csrfToken } : {})
+        },
+        body: JSON.stringify({
+          duplicate_rows: lastPreviewPayload.duplicate_rows || [],
+          invalid_rows: lastPreviewPayload.invalid_rows || []
+        })
+      });
+      if (!res.ok) {
+        showAlert('Could not download issues CSV.', 'danger');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'company_import_issues.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('resetPreviewBtn').addEventListener('click', () => {
+      fileInput.value = '';
+      pasteInput.value = '';
+      previewSection.classList.add('d-none');
+      alertBox.classList.add('d-none');
+      lastPreviewPayload = null;
+    });
+  </script>
+</body>
+</html>

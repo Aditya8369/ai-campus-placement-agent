@@ -65,6 +65,66 @@ def get_configured_timezone() -> ZoneInfo:
         return ZoneInfo("UTC")
 
 
+def is_daily_limit_enabled() -> bool:
+    """Return True when daily quota enforcement is enabled via env or config."""
+    raw = os.getenv("DAILY_LIMIT_ENABLED")
+    if raw is not None:
+        return raw.strip().lower() in ("true", "1", "yes", "on")
+    return bool(getattr(config, "DAILY_LIMIT_ENABLED", True))
+
+
+def format_reset_countdown(reset_seconds: int) -> str:
+    """Format seconds until midnight reset into a concise human string (e.g. '4h 15m')."""
+    secs = max(0, int(reset_seconds))
+    hours = secs // 3600
+    mins = (secs % 3600) // 60
+    if hours > 0:
+        return f"{hours}h {mins}m"
+    if mins > 0:
+        return f"{mins}m"
+    return "< 1m"
+
+
+def resolve_daily_quota_subject(
+    session_obj: Optional[Any] = None,
+    *,
+    include_anonymous_session: bool = False,
+    create_if_missing: bool = True,
+) -> str:
+    """
+    Resolve the daily quota subject identifier:
+    - When signed in, returns the user account ID (`user_id` / `student_id`).
+    - When logged out and `include_anonymous_session=True`, returns a persistent
+      per-session identifier stored in the Flask session cookie.
+    """
+    if session_obj is None:
+        return ""
+    raw_uid = session_obj.get("user_id") or session_obj.get("student_id")
+    uid = str(raw_uid).strip() if raw_uid is not None else ""
+    if uid and uid != "default_student":
+        return uid
+
+    if not include_anonymous_session:
+        return ""
+
+    sess_key = (
+        session_obj.get("daily_quota_session_id")
+        or session_obj.get("ai_quota_session_id")
+    )
+    if sess_key:
+        return str(sess_key).strip()
+
+    if not create_if_missing:
+        return ""
+
+    generated = f"session:{uuid.uuid4().hex[:16]}"
+    try:
+        session_obj["daily_quota_session_id"] = generated
+    except Exception:
+        pass
+    return generated
+
+
 def get_current_date_and_reset_time(now_dt: Optional[datetime] = None) -> Tuple[str, datetime, int]:
     """
     Computes:
@@ -218,6 +278,33 @@ class DailyQuotaService:
 
         return DEFAULT_DAILY_LIMITS.get(op_norm, getattr(config, "DAILY_LIMIT_DEFAULT", 50))
 
+    def _build_status_dict(
+        self,
+        *,
+        operation: str,
+        limit: int,
+        used: int,
+        allowed: bool,
+        reset_dt: datetime,
+        reset_seconds: int,
+        date_str: str,
+        enabled: bool = True,
+    ) -> Dict[str, Any]:
+        remaining = max(0, limit - used) if enabled else limit
+        return {
+            "operation": operation,
+            "limit": limit,
+            "used": used,
+            "remaining": remaining,
+            "allowed": allowed,
+            "enabled": enabled,
+            "reset_time": reset_dt.isoformat(),
+            "reset_seconds": reset_seconds,
+            "reset_in_text": format_reset_countdown(reset_seconds),
+            "usage_date": date_str,
+            "timezone": getattr(config, "TIMEZONE", getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata")),
+        }
+
     def get_quota_status(
         self,
         user_id: str,
@@ -225,24 +312,26 @@ class DailyQuotaService:
         now_dt: Optional[datetime] = None
     ) -> Dict[str, Any]:
         """
-        Fetches current daily quota status for a user and operation.
-        Returns:
-            - operation: str
-            - limit: int
-            - used: int
-            - remaining: int
-            - allowed: bool
-            - reset_time: str (ISO)
-            - reset_seconds: int
-            - usage_date: str (YYYY-MM-DD)
+        Fetches current daily quota status for a user/session and operation.
         """
         clean_user_id = str(user_id or "").strip()
         op_norm = operation.strip().lower()
         date_str, reset_dt, reset_seconds = get_current_date_and_reset_time(now_dt)
 
         limit = self.get_configured_limit(op_norm, user_id=clean_user_id)
-        used = 0
+        if not is_daily_limit_enabled():
+            return self._build_status_dict(
+                operation=op_norm,
+                limit=limit,
+                used=0,
+                allowed=True,
+                reset_dt=reset_dt,
+                reset_seconds=reset_seconds,
+                date_str=date_str,
+                enabled=False,
+            )
 
+        used = 0
         if clean_user_id:
             try:
                 conn = get_db_connection()
@@ -260,20 +349,16 @@ class DailyQuotaService:
             except Exception as e:
                 logger.error(f"Error fetching daily quota usage: {e}")
 
-        remaining = max(0, limit - used)
-        allowed = (used < limit)
-
-        return {
-            "operation": op_norm,
-            "limit": limit,
-            "used": used,
-            "remaining": remaining,
-            "allowed": allowed,
-            "reset_time": reset_dt.isoformat(),
-            "reset_seconds": reset_seconds,
-            "usage_date": date_str,
-            "timezone": getattr(config, "TIMEZONE", getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata"))
-        }
+        return self._build_status_dict(
+            operation=op_norm,
+            limit=limit,
+            used=used,
+            allowed=(used < limit),
+            reset_dt=reset_dt,
+            reset_seconds=reset_seconds,
+            date_str=date_str,
+            enabled=True,
+        )
 
     def consume_quota(
         self,
@@ -283,85 +368,97 @@ class DailyQuotaService:
         now_dt: Optional[datetime] = None
     ) -> Tuple[bool, Dict[str, Any]]:
         """
-        Attempts to consume `cost` units of quota for user on operation.
-        Returns:
-            (allowed: bool, status_dict: dict)
+        Attempts to consume `cost` units of quota for account or session on operation.
         """
         clean_user_id = str(user_id or "").strip()
-        if not clean_user_id:
-            # If no user account (e.g. anonymous visitor before login), allow or handle upstream
-            return True, {
-                "operation": operation,
-                "limit": 9999,
-                "used": 0,
-                "remaining": 9999,
-                "allowed": True,
-                "reset_time": "",
-                "reset_seconds": 0,
-                "usage_date": ""
-            }
-
         op_norm = operation.strip().lower()
         date_str, reset_dt, reset_seconds = get_current_date_and_reset_time(now_dt)
+
+        if not is_daily_limit_enabled():
+            limit = self.get_configured_limit(op_norm, user_id=clean_user_id)
+            return True, self._build_status_dict(
+                operation=op_norm,
+                limit=limit,
+                used=0,
+                allowed=True,
+                reset_dt=reset_dt,
+                reset_seconds=reset_seconds,
+                date_str=date_str,
+                enabled=False,
+            )
+
+        if not clean_user_id:
+            limit = self.get_configured_limit(op_norm, user_id=None)
+            return True, self._build_status_dict(
+                operation=op_norm,
+                limit=limit,
+                used=0,
+                allowed=True,
+                reset_dt=reset_dt,
+                reset_seconds=reset_seconds,
+                date_str=date_str,
+                enabled=True,
+            )
+
         limit = self.get_configured_limit(op_norm, user_id=clean_user_id)
 
-        conn = get_db_connection()
-        try:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT used_count FROM daily_user_ai_usage WHERE user_id = ? AND operation = ? AND usage_date = ?",
-                (clean_user_id, op_norm, date_str)
-            )
-            row = cursor.fetchone()
-            current_used = int(row[0]) if row else 0
-
-            if current_used + cost > limit:
-                # Quota exceeded
-                conn.close()
-                return False, {
-                    "operation": op_norm,
-                    "limit": limit,
-                    "used": current_used,
-                    "remaining": max(0, limit - current_used),
-                    "allowed": False,
-                    "reset_time": reset_dt.isoformat(),
-                    "reset_seconds": reset_seconds,
-                    "usage_date": date_str
-                }
-
-            new_used = current_used + cost
-            record_id = str(uuid.uuid4())
-            cursor.execute(
-                """
-                INSERT INTO daily_user_ai_usage (id, user_id, operation, usage_date, used_count, updated_at)
-                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(user_id, operation, usage_date) DO UPDATE SET
-                    used_count = ?,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
-                (record_id, clean_user_id, op_norm, date_str, new_used, new_used)
-            )
-            conn.commit()
-
-            remaining = max(0, limit - new_used)
-            return True, {
-                "operation": op_norm,
-                "limit": limit,
-                "used": new_used,
-                "remaining": remaining,
-                "allowed": True,
-                "reset_time": reset_dt.isoformat(),
-                "reset_seconds": reset_seconds,
-                "usage_date": date_str
-            }
-        except Exception as e:
-            logger.error(f"Error consuming daily AI quota for {clean_user_id}: {e}")
-            return True, self.get_quota_status(clean_user_id, op_norm, now_dt=now_dt)
-        finally:
+        with self._lock:
+            conn = get_db_connection()
             try:
-                conn.close()
-            except Exception:
-                pass
+                cursor = conn.cursor()
+                cursor.execute("BEGIN IMMEDIATE")
+                cursor.execute(
+                    "SELECT used_count FROM daily_user_ai_usage WHERE user_id = ? AND operation = ? AND usage_date = ?",
+                    (clean_user_id, op_norm, date_str)
+                )
+                row = cursor.fetchone()
+                current_used = int(row[0]) if row else 0
+
+                if current_used + cost > limit:
+                    conn.rollback()
+                    return False, self._build_status_dict(
+                        operation=op_norm,
+                        limit=limit,
+                        used=current_used,
+                        allowed=False,
+                        reset_dt=reset_dt,
+                        reset_seconds=reset_seconds,
+                        date_str=date_str,
+                        enabled=True,
+                    )
+
+                new_used = current_used + cost
+                record_id = str(uuid.uuid4())
+                cursor.execute(
+                    """
+                    INSERT INTO daily_user_ai_usage (id, user_id, operation, usage_date, used_count, updated_at)
+                    VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    ON CONFLICT(user_id, operation, usage_date) DO UPDATE SET
+                        used_count = ?,
+                        updated_at = CURRENT_TIMESTAMP
+                    """,
+                    (record_id, clean_user_id, op_norm, date_str, new_used, new_used)
+                )
+                conn.commit()
+
+                return True, self._build_status_dict(
+                    operation=op_norm,
+                    limit=limit,
+                    used=new_used,
+                    allowed=True,
+                    reset_dt=reset_dt,
+                    reset_seconds=reset_seconds,
+                    date_str=date_str,
+                    enabled=True,
+                )
+            except Exception as e:
+                logger.error(f"Error consuming daily AI quota for {clean_user_id}: {e}")
+                return True, self.get_quota_status(clean_user_id, op_norm, now_dt=now_dt)
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     def set_user_limit_override(
         self,

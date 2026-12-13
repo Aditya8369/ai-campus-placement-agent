@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Optional Reflection Check-In - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-bs-theme", savedTheme);
+    })();
+  </script>
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-body-tertiary min-vh-100 d-flex flex-column text-body">
+  <nav class="navbar navbar-expand-lg bg-body border-bottom py-2 py-md-3 sticky-top">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/applications" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-clipboard-list me-1"></i> Applications
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5 flex-grow-1" id="main-content" tabindex="-1">
+    <div class="row justify-content-center">
+      <div class="col-lg-9">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+          <div>
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+              <i class="fa-solid fa-shield-halved me-1"></i> Optional &bull; Private (Never Sent to Any External Service)
+            </span>
+            <h1 class="h2 fw-bold mb-1">Constructive Reflection Check-In</h1>
+            <p class="text-secondary mb-0">
+              Take a quiet moment after a tough drive or rejection to note what went well, what to improve, and one small next step. You can skip this anytime.
+            </p>
+          </div>
+          <a href="/applications" class="btn btn-outline-secondary rounded-pill px-3" id="btnSkipCheckin">
+            Skip Check-In
+          </a>
+        </div>
+
+        <!-- Professional Support Disclaimer -->
+        <div class="alert alert-warning border border-warning-subtle rounded-4 d-flex align-items-start gap-2 mb-4" role="note" id="professionalSupportDisclaimer">
+          <i class="fa-solid fa-circle-info mt-1"></i>
+          <div>
+            <strong>Important Notice:</strong> {{ support_info.disclaimer }}
+          </div>
+        </div>
+
+        <!-- Optional 3-Prompt Reflection Form (runs locally in browser, never sent externally) -->
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4">
+          <form id="reflectionCheckinForm" method="POST" action="/rejection-checkin" class="d-flex flex-column gap-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+              <label for="wentWellInput" class="form-label fw-semibold">1. What went well?</label>
+              <textarea class="form-control rounded-3" id="wentWellInput" name="went_well" rows="2"
+                placeholder="e.g. Explained my project clearly, stayed calm in the HR round..."></textarea>
+            </div>
+            <div>
+              <label for="toImproveInput" class="form-label fw-semibold">2. What to improve?</label>
+              <textarea class="form-control rounded-3" id="toImproveInput" name="to_improve" rows="2"
+                placeholder="e.g. DSA tree/graph problems under time pressure, aptitude speed..."></textarea>
+            </div>
+            <div>
+              <label for="nextStepInput" class="form-label fw-semibold">3. One next step</label>
+              <input type="text" class="form-control rounded-pill" id="nextStepInput" name="next_step"
+                placeholder="e.g. Solve 2 array questions today or review HR answers">
+            </div>
+            <div class="d-flex flex-wrap gap-2 pt-1">
+              <button type="submit" class="btn btn-primary rounded-pill px-4" id="btnGetPracticeSteps">
+                <i class="fa-solid fa-compass me-1"></i> Suggest Next Practice
+              </button>
+              <a href="/applications" class="btn btn-outline-secondary rounded-pill px-3">
+                Skip &amp; Return
+              </a>
+            </div>
+          </form>
+        </div>
+
+        <!-- Relevant Practice Feature Links -->
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4 {% if not submitted %}d-none{% endif %}" id="recommendedPracticeSection">
+          <h2 class="h5 fw-bold mb-3">
+            <i class="fa-solid fa-route text-primary me-2"></i> Recommended Practice Next Steps
+          </h2>
+          <div class="row g-3" id="recommendedPracticeList">
+            {% for rec in recommendations %}
+            <div class="col-md-6">
+              <a href="{{ rec.url }}" class="card bg-light border rounded-3 p-3 text-decoration-none text-dark h-100 d-block">
+                <div class="fw-bold text-primary mb-1">{{ rec.title }} <i class="fa-solid fa-arrow-right ms-1 small"></i></div>
+                <div class="small text-secondary">{{ rec.reason }}</div>
+              </a>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Campus Counselling & Support Contacts from Config -->
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-3 p-md-4" id="campusSupportContacts">
+          <h2 class="h5 fw-bold mb-1">
+            <i class="fa-solid fa-hand-holding-heart text-danger me-2"></i> Campus Counselling &amp; Support Contacts
+          </h2>
+          <p class="small text-secondary mb-3">Maintained by your placement cell.</p>
+          <div class="row g-3">
+            {% for c in support_info.contacts %}
+            <div class="col-md-4">
+              <div class="p-3 rounded-3 bg-light border h-100">
+                <div class="fw-bold text-dark">{{ c.name }}</div>
+                <div class="small text-primary mb-2">{{ c.role }}</div>
+                <div class="small text-muted"><i class="fa-regular fa-clock me-1"></i>{{ c.availability }}</div>
+                <div class="small text-muted"><i class="fa-solid fa-location-dot me-1"></i>{{ c.location }}</div>
+                <div class="small text-muted"><i class="fa-solid fa-phone me-1"></i>{{ c.phone }}</div>
+                <div class="small text-muted"><i class="fa-regular fa-envelope me-1"></i>{{ c.email }}</div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const rules = {{ practice_rules|tojson }};
+      const form = document.getElementById("reflectionCheckinForm");
+      const section = document.getElementById("recommendedPracticeSection");
+      const list = document.getElementById("recommendedPracticeList");
+      if (!form || !section || !list) return;
+
+      form.addEventListener("submit", (e) => {
+        // Process purely locally in the browser — never send reflection text externally
+        e.preventDefault();
+        const combined = [
+          document.getElementById("wentWellInput")?.value || "",
+          document.getElementById("toImproveInput")?.value || "",
+          document.getElementById("nextStepInput")?.value || "",
+        ].join(" ").toLowerCase();
+
+        const matched = [];
+        const seen = new Set();
+        rules.forEach((rule) => {
+          if (rule.keywords.some((kw) => combined.includes(kw)) && !seen.has(rule.url)) {
+            seen.add(rule.url);
+            matched.push(rule);
+          }
+        });
+        const finalLinks = (matched.length ? matched : rules.slice(0, 2)).slice(0, 4);
+
+        list.innerHTML = "";
+        finalLinks.forEach((rec) => {
+          const col = document.createElement("div");
+          col.className = "col-md-6";
+          const a = document.createElement("a");
+          a.href = rec.url;
+          a.className = "card bg-light border rounded-3 p-3 text-decoration-none text-dark h-100 d-block";
+          const title = document.createElement("div");
+          title.className = "fw-bold text-primary mb-1";
+          title.textContent = rec.title;
+          const reason = document.createElement("div");
+          reason.className = "small text-secondary";
+          reason.textContent = rec.reason;
+          a.append(title, reason);
+          col.appendChild(a);
+          list.appendChild(col);
+        });
+        section.classList.remove("d-none");
+        section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    })();
+  </script>
+</body>
+
+</html>
