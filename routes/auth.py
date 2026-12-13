@@ -1364,11 +1364,22 @@ def delete_account():
     return render_template("delete_account.html", manifest=manifest)
 
 
+def _resolve_authenticated_export_user_id() -> Optional[str]:
+    """Return ONLY the signed-in user's ID from session; never trust query parameters."""
+    raw_uid = (
+        flask_session.get("user_id")
+        or (flask_session.get("user") or {}).get("id")
+        or flask_session.get("student_id")
+    )
+    uid = str(raw_uid).strip() if raw_uid is not None else ""
+    return uid or None
+
+
 @auth_bp.route("/api/account/export-manifest")
 def api_account_export_manifest():
-    """Return the per-student GDPR export manifest for auditing and deletion review."""
-    student_id = flask_session.get("user_id") or request.args.get("student_id") or "default_student"
-    if not student_id or student_id.strip() == "":
+    """Return the signed-in student's GDPR export manifest for auditing and deletion review."""
+    student_id = _resolve_authenticated_export_user_id()
+    if not student_id:
         return jsonify({"status": "error", "message": "Authentication required."}), 401
     manifest = get_user_data_export_manifest(student_id)
     return jsonify({"status": "success", "student_id": student_id, "manifest": manifest})
@@ -1378,14 +1389,11 @@ def api_account_export_manifest():
 def api_student_data_export_manifest():
     """
     Returns a summary manifest of all placement records, applications, notes,
-    and analyses owned by the authenticated student (#258, #469).
+    and analyses owned by the authenticated student (#258, #469, #1811).
     """
-    session_uid = (
-        flask_session.get("user_id")
-        or (flask_session.get("user") or {}).get("id")
-        or flask_session.get("student_id")
-    )
-    student_id = session_uid or request.args.get("student_id") or "default_student"
+    student_id = _resolve_authenticated_export_user_id()
+    if not student_id:
+        return jsonify({"status": "error", "message": "Authentication required."}), 401
     try:
         manifest = build_student_data_export_manifest(student_id)
         return jsonify({
@@ -1402,23 +1410,23 @@ def api_student_data_export_manifest():
 def api_student_data_export_download():
     """
     Generates and streams a downloadable data export (JSON or ZIP) containing all personal
-    placement preparation data, strictly sanitized of passwords, hashes, and tokens (#469).
+    placement preparation data, strictly sanitized of passwords, hashes, and tokens (#469, #1811).
     Generated on demand and streamed directly without writing to server disk.
     """
-    session_uid = (
-        flask_session.get("user_id")
-        or (flask_session.get("user") or {}).get("id")
-        or flask_session.get("student_id")
-    )
-    student_id = session_uid or request.args.get("student_id") or "default_student"
-    export_format = (request.args.get("format") or "zip").strip().lower()
+    student_id = _resolve_authenticated_export_user_id()
+    if not student_id:
+        return jsonify({"status": "error", "message": "Authentication required."}), 401
+
+    default_format = "json" if request.path.rstrip("/") == "/profile/download-data" else "zip"
+    export_format = (request.args.get("format") or default_format).strip().lower()
+    safe_sid = re.sub(r"[^A-Za-z0-9_.-]+", "_", student_id) or "student"
 
     import datetime as dt
     timestamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
 
     try:
         if export_format == "json":
-            filename = f"placement_data_export_{student_id}_{timestamp}.json"
+            filename = f"placement_data_export_{safe_sid}_{timestamp}.json"
             return Response(
                 stream_with_context(stream_student_data_json_chunks(student_id)),
                 mimetype="application/json",
@@ -1430,9 +1438,9 @@ def api_student_data_export_download():
                 }
             )
         else:
-            # Default ZIP package
+            # Default ZIP package for /api/student/data-export/download when format omitted
             zip_buffer = generate_student_data_zip_package(student_id)
-            filename = f"placement_data_export_{student_id}_{timestamp}.zip"
+            filename = f"placement_data_export_{safe_sid}_{timestamp}.zip"
             return send_file(
                 zip_buffer,
                 mimetype="application/zip",
