@@ -18,6 +18,63 @@ document.addEventListener("DOMContentLoaded", () => {
     let currentSortBy = "deadline";
     let currentSortDir = "asc";
     let currentStatusFilter = "all";
+    let unfilteredTotalCount = tableBody
+        ? tableBody.querySelectorAll("tr[data-id]").length
+        : 0;
+
+    const resultsCountSummary = document.getElementById("resultsCountSummary");
+    const activeFilterChips = document.getElementById("activeFilterChips");
+    const btnResetAllFilters = document.getElementById("btnResetAllFilters");
+
+    function updateFilterSummary(filteredCount) {
+        const isFiltered = currentStatusFilter && currentStatusFilter !== "all" && currentStatusFilter !== "All";
+        if (!isFiltered) {
+            unfilteredTotalCount = filteredCount;
+        }
+        const total = Math.max(unfilteredTotalCount, filteredCount);
+
+        if (resultsCountSummary) {
+            if (isFiltered) {
+                resultsCountSummary.innerHTML = `Showing <strong>${filteredCount}</strong> of <strong>${total}</strong> applications <span class="badge bg-info-subtle text-info-emphasis ms-1">Filtered</span>`;
+            } else {
+                resultsCountSummary.innerHTML = `Showing <strong>${total}</strong> applications (unfiltered)`;
+            }
+        }
+
+        if (activeFilterChips) {
+            activeFilterChips.innerHTML = "";
+            if (isFiltered) {
+                const selectedOption = filterSelect
+                    ? filterSelect.options[filterSelect.selectedIndex]
+                    : null;
+                const label = selectedOption ? selectedOption.textContent : currentStatusFilter;
+                const chip = document.createElement("span");
+                chip.className = "badge rounded-pill text-bg-primary d-inline-flex align-items-center gap-1 px-2 py-1";
+                chip.innerHTML = `Status: ${escapeHtml(label)} <button type="button" class="btn-close btn-close-white ms-1" style="font-size: 0.6rem;" aria-label="Remove status filter"></button>`;
+                const removeBtn = chip.querySelector("button");
+                if (removeBtn) {
+                    removeBtn.addEventListener("click", async () => {
+                        currentStatusFilter = "all";
+                        if (filterSelect) filterSelect.value = "all";
+                        await refreshApplications();
+                    });
+                }
+                activeFilterChips.appendChild(chip);
+            }
+        }
+
+        if (btnResetAllFilters) {
+            btnResetAllFilters.classList.toggle("d-none", !isFiltered);
+        }
+    }
+
+    if (btnResetAllFilters) {
+        btnResetAllFilters.addEventListener("click", async () => {
+            currentStatusFilter = "all";
+            if (filterSelect) filterSelect.value = "all";
+            await refreshApplications();
+        });
+    }
 
     function getCsrfToken() {
         const meta = document.querySelector('meta[name="csrf-token"]');
@@ -39,18 +96,36 @@ document.addEventListener("DOMContentLoaded", () => {
     function renderRows(applications) {
         if (!tableBody) return;
 
+        updateFilterSummary(applications.length);
+
         const urgentTotal = applications.filter((a) => a.is_due_within_3_days).length;
         if (urgentCounter) {
             urgentCounter.textContent = `${urgentTotal} Due Within 3 Days`;
         }
 
         if (!applications.length) {
+            const emptyMsg = currentSearchQuery
+                ? `No applications matched "<strong>${escapeHtml(currentSearchQuery)}</strong>". Try a different keyword or clear the search.`
+                : "No matching applications found.";
+            const clearBtnHtml = currentSearchQuery
+                ? `<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" id="btnEmptyClearSearch">Clear Search</button></div>`
+                : "";
             tableBody.innerHTML = `
         <tr id="emptyApplicationsRow">
           <td colspan="7" class="text-center text-muted py-4">
-            No matching applications found.
+            <div>${emptyMsg}</div>
+            ${clearBtnHtml}
           </td>
         </tr>`;
+            const emptyClearBtn = document.getElementById("btnEmptyClearSearch");
+            if (emptyClearBtn) {
+                emptyClearBtn.addEventListener("click", async () => {
+                    currentSearchQuery = "";
+                    if (searchInput) searchInput.value = "";
+                    if (btnClearSearch) btnClearSearch.classList.add("d-none");
+                    await refreshApplications();
+                });
+            }
             return;
         }
 
@@ -117,6 +192,12 @@ document.addEventListener("DOMContentLoaded", () => {
             sort_by: currentSortBy,
             sort_dir: currentSortDir,
         });
+        if (currentSearchQuery) {
+            params.set("search", currentSearchQuery);
+        }
+        if (btnClearSearch) {
+            btnClearSearch.classList.toggle("d-none", !currentSearchQuery);
+        }
         const resp = await fetch(`/api/applications?${params.toString()}`);
         const data = await resp.json();
         if (resp.ok && data.success) {
@@ -124,35 +205,99 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    let isFormDirty = false;
+
     if (form) {
+        const markDirty = () => {
+            isFormDirty = true;
+        };
+        form.addEventListener("input", markDirty);
+        form.addEventListener("change", markDirty);
+        form.addEventListener("reset", () => {
+            isFormDirty = false;
+        });
+
+        window.addEventListener("beforeunload", (e) => {
+            if (isFormDirty) {
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!isFormDirty) return;
+            const link = e.target.closest("a[href]");
+            if (!link) return;
+            const href = link.getAttribute("href") || "";
+            if (!href || href.startsWith("#") || link.target === "_blank") return;
+            if (!window.confirm("You have unsaved edits in your application form. Stay on this page or discard changes?")) {
+                e.preventDefault();
+            } else {
+                isFormDirty = false;
+            }
+        });
+
         form.addEventListener("submit", async (e) => {
             e.preventDefault();
             const formData = new FormData(form);
             const payload = Object.fromEntries(formData.entries());
 
-            const resp = await fetch("/api/applications", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
-                },
-                body: JSON.stringify(payload),
-            });
-            const data = await resp.json();
-            if (!resp.ok || !data.success) {
-                showAlert("danger", data.message || "Could not record application.");
-                return;
-            }
+            try {
+                const resp = await fetch("/api/applications", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    // Preserve dirty state and form edits on failed save
+                    showAlert("danger", data.message || "Could not record application.");
+                    return;
+                }
 
-            form.reset();
-            showAlert("success", `Recorded application for ${data.application.company} (${data.application.role}).`);
-            await refreshApplications();
+                // Clear dirty state only after confirmed successful save
+                isFormDirty = false;
+                form.reset();
+                showAlert("success", `Recorded application for ${data.application.company} (${data.application.role}).`);
+                await refreshApplications();
+            } catch (err) {
+                // Preserve dirty state and form edits on network/server failure
+                showAlert("danger", "Network error while saving application. Your edits have been preserved.");
+            }
         });
     }
 
     if (filterSelect) {
         filterSelect.addEventListener("change", async () => {
             currentStatusFilter = filterSelect.value;
+            await refreshApplications();
+        });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener("input", () => {
+            currentSearchQuery = searchInput.value.trim();
+            if (btnClearSearch) {
+                btnClearSearch.classList.toggle("d-none", !currentSearchQuery);
+            }
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => {
+                refreshApplications();
+            }, 250);
+        });
+    }
+
+    if (btnClearSearch) {
+        btnClearSearch.addEventListener("click", async () => {
+            currentSearchQuery = "";
+            if (searchInput) {
+                searchInput.value = "";
+                searchInput.focus();
+            }
+            btnClearSearch.classList.add("d-none");
             await refreshApplications();
         });
     }

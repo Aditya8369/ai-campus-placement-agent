@@ -110,9 +110,15 @@ class OutreachGeneratorAgent:
                     if c_info:
                         company_details_str = json.dumps(c_info)
 
-            safe_jd = sanitize_untrusted_text(job_description or f"Engineering position at {company_name}.", max_length=15000)
+            from utils.pii_redactor import redact_pii
+
+            safe_jd = sanitize_untrusted_text(
+                redact_pii(job_description or f"Engineering position at {company_name}."),
+                max_length=15000,
+            )
             encapsulated_jd = encapsulate_untrusted_input(safe_jd, document_type="job_description")
-            safe_exp = sanitize_untrusted_text(experience_context[:600])
+            safe_exp = sanitize_untrusted_text(redact_pii(experience_context[:600]))
+            safe_summary = redact_pii(resume_summary)
 
             rendered_outreach = prompts.render_prompt(
                 "outreach",
@@ -123,7 +129,7 @@ class OutreachGeneratorAgent:
                 job_description=encapsulated_jd,
                 matched_skills=", ".join(matched_skills[:8]) if matched_skills else "Python, Problem Solving, Data Structures",
                 strengths=", ".join(strengths[:4]) if strengths else "Strong fundamentals, analytical mindset",
-                resume_summary=resume_summary,
+                resume_summary=safe_summary,
                 ats_score=ats_score,
                 experience_context=safe_exp,
             )

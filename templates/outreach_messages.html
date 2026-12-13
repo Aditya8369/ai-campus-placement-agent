@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block meta %}
+<meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block title %}Alumni &amp; Recruiter Outreach Generator – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h1 class="h3 fw-bold text-primary mb-1">
+        <i class="fa-solid fa-paper-plane me-2" aria-hidden="true"></i>LinkedIn &amp; Email Outreach Generator
+      </h1>
+      <p class="text-muted mb-0">
+        Create concise, personalized messages for connection requests, alumni chats, referrals, and recruiter follow-ups. Copy to clipboard only — nothing is ever sent automatically.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/profile" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-user-pen me-1" aria-hidden="true"></i>Edit Profile
+      </a>
+      <a href="/referral-crm" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-address-book me-1" aria-hidden="true"></i>Referral CRM
+      </a>
+    </div>
+  </div>
+
+  {% if profile_status.has_missing %}
+  <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-3 mb-4" id="missingProfilePrompt" role="status">
+    <div class="small">
+      <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+      {{ profile_status.profile_prompt }}
+    </div>
+    <a href="/profile" class="btn btn-sm btn-warning rounded-pill px-3">Complete Profile</a>
+  </div>
+  {% endif %}
+
+  <div id="outreachMsgAlert" class="alert d-none mb-3" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Generator Form -->
+    <div class="col-lg-5">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h6 fw-bold mb-0">1. Recipient &amp; Personal Context</h2>
+        </div>
+        <div class="card-body">
+          <form id="coldOutreachForm" class="vstack gap-3">
+            <div>
+              <label for="coTemplateKey" class="form-label small fw-semibold">Message Type</label>
+              <select id="coTemplateKey" name="template_key" class="form-select form-select-sm" required>
+                {% for key, meta in templates.items() %}
+                <option value="{{ key }}">{{ meta.label }} (max {{ meta.max_chars }} chars)</option>
+                {% endfor %}
+              </select>
+              <div class="form-text" id="coTemplateDescription">{{ templates['connection_request'].description }}</div>
+            </div>
+
+            <div>
+              <label for="coCompany" class="form-label small fw-semibold">Target Company <span class="text-danger">*</span></label>
+              <input type="text" id="coCompany" name="target_company" class="form-control form-control-sm" value="{{ prefill_company }}" placeholder="e.g., Stripe, Razorpay, Google" required>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="coRole" class="form-label small fw-semibold">Target Role</label>
+                <input type="text" id="coRole" name="target_role" class="form-control form-control-sm" value="{{ prefill_role }}" placeholder="e.g., Backend SDE Intern">
+              </div>
+              <div class="col-md-6">
+                <label for="coRecipient" class="form-label small fw-semibold">Recipient Name</label>
+                <input type="text" id="coRecipient" name="recipient_name" class="form-control form-control-sm" placeholder="e.g., Ananya">
+              </div>
+            </div>
+
+            <div>
+              <label for="coPersonalDetail" class="form-label small fw-semibold">One Specific Personal Detail <span class="text-danger">*</span></label>
+              <textarea id="coPersonalDetail" name="personal_detail" class="form-control form-control-sm" rows="2" placeholder="e.g., enjoyed your PyCon talk on API retries or your note on payments reliability" required></textarea>
+              <div class="form-text">Every template weaves this detail in politely without asking for a referral upfront.</div>
+            </div>
+
+            <button type="submit" id="btnGenerateColdOutreach" class="btn btn-primary btn-sm rounded-pill w-100">
+              <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Generate Draft
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Output, Character Counter, Politeness Checklist, Copy & Save Draft -->
+    <div class="col-lg-7">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 class="h6 fw-bold mb-0">2. Review, Check Politeness &amp; Copy</h2>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1" id="coCharCounterBadge" aria-live="polite">
+            0 / 300 chars
+          </span>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div id="coSubjectWrapper" class="d-none">
+            <label for="coSubjectOutput" class="form-label small fw-semibold">Subject Line</label>
+            <input type="text" id="coSubjectOutput" class="form-control form-control-sm">
+          </div>
+
+          <div>
+            <label for="coMessageBody" class="form-label small fw-semibold">Message Text (Clipboard-Only — Editable)</label>
+            <textarea id="coMessageBody" class="form-control form-control-sm" rows="6" maxlength="1000" placeholder="Generate a message on the left to review and copy it..."></textarea>
+          </div>
+
+          <!-- Politeness Checklist -->
+          <div class="p-3 rounded-3 border bg-body-tertiary">
+            <div class="small fw-bold mb-2">Politeness &amp; Platform Length Checklist</div>
+            <ul class="list-unstyled small mb-0 vstack gap-1" id="coPolitenessChecklist">
+              <li class="text-muted">Generate a draft to verify length and politeness criteria.</li>
+            </ul>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+            <button type="button" id="btnSaveOutreachDraft" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+              <i class="fa-regular fa-bookmark me-1" aria-hidden="true"></i>Save Draft
+            </button>
+            <button type="button" id="btnCopyColdOutreach" class="btn btn-success btn-sm rounded-pill px-4">
+              <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy to Clipboard
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Drafts -->
+  <div class="card shadow-sm border-0 mt-4" id="savedOutreachDraftsCard">
+    <div class="card-header bg-white border-bottom py-3">
+      <h2 class="h6 fw-bold mb-0">Saved Drafts</h2>
+    </div>
+    <div class="card-body">
+      <div id="savedDraftsList" class="vstack gap-2">
+        {% if saved_drafts %}
+          {% for d in saved_drafts %}
+          <div class="p-3 rounded-3 border d-flex flex-wrap justify-content-between align-items-start gap-2 saved-draft-row" data-draft-id="{{ d.id }}">
+            <div class="small flex-grow-1">
+              <div class="fw-bold">{{ d.template_label }} · {{ d.target_company }}</div>
+              <div class="text-muted">{{ d.message_body }}</div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill btn-copy-saved" data-text="{{ d.message_body }}">Copy</button>
+              <button type="button" class="btn btn-sm btn-outline-danger rounded-pill btn-delete-saved" data-draft-id="{{ d.id }}">Delete</button>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="small text-muted mb-0">No saved drafts yet. Generated drafts are never stored unless you click Save Draft.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const templatesMeta = {{ templates_json | safe }};
+    const templateSelect = document.getElementById("coTemplateKey");
+    const descEl = document.getElementById("coTemplateDescription");
+    const subjectWrap = document.getElementById("coSubjectWrapper");
+    const subjectEl = document.getElementById("coSubjectOutput");
+    const bodyEl = document.getElementById("coMessageBody");
+    const counterBadge = document.getElementById("coCharCounterBadge");
+    const checklistEl = document.getElementById("coPolitenessChecklist");
+    const alertEl = document.getElementById("outreachMsgAlert");
+    const form = document.getElementById("coldOutreachForm");
+    const copyBtn = document.getElementById("btnCopyColdOutreach");
+    const saveBtn = document.getElementById("btnSaveOutreachDraft");
+
+    function getCsrfToken() {
+      const m = document.querySelector('meta[name="csrf-token"]');
+      return m ? m.getAttribute("content") : "";
+    }
+
+    function showAlert(kind, msg) {
+      alertEl.className = `alert alert-${kind} mb-3`;
+      alertEl.textContent = msg;
+    }
+
+    function currentMaxChars() {
+      const meta = templatesMeta[templateSelect.value] || {};
+      return Number(meta.max_chars || 300);
+    }
+
+    function updateCounter() {
+      const maxChars = currentMaxChars();
+      const len = (bodyEl.value || "").length;
+      bodyEl.setAttribute("maxlength", String(maxChars));
+      counterBadge.textContent = `${len} / ${maxChars} chars`;
+      counterBadge.className = len > maxChars
+        ? "badge bg-danger text-white rounded-pill px-3 py-1"
+        : "badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1";
+    }
+
+    function renderChecklist(items) {
+      checklistEl.innerHTML = "";
+      (items || []).forEach(function (c) {
+        const li = document.createElement("li");
+        li.className = c.passed ? "text-success" : "text-danger";
+        li.textContent = `${c.passed ? "✓" : "✕"} ${c.label}`;
+        checklistEl.appendChild(li);
+      });
+    }
+
+    templateSelect.addEventListener("change", function () {
+      const meta = templatesMeta[this.value] || {};
+      descEl.textContent = meta.description || "";
+      subjectWrap.classList.toggle("d-none", !meta.has_subject);
+      updateCounter();
+    });
+
+    bodyEl.addEventListener("input", updateCounter);
+
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const payload = Object.fromEntries(fd.entries());
+      const headers = { "Content-Type": "application/json" };
+      const tok = getCsrfToken();
+      if (tok) headers["X-CSRFToken"] = tok;
+
+      const res = await fetch("/api/outreach-messages/generate", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data || !data.success) {
+        showAlert("danger", (data && data.error) || "Could not generate outreach message.");
+        return;
+      }
+      subjectWrap.classList.toggle("d-none", !data.has_subject);
+      subjectEl.value = data.subject || "";
+      bodyEl.value = data.message_body || "";
+      updateCounter();
+      renderChecklist(data.politeness_checklist);
+    });
+
+    copyBtn.addEventListener("click", async function () {
+      const text = (bodyEl.value || "").trim();
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      showAlert("success", "Copied message to clipboard. Nothing was sent automatically.");
+    });
+
+    saveBtn.addEventListener("click", async function () {
+      const headers = { "Content-Type": "application/json" };
+      const tok = getCsrfToken();
+      if (tok) headers["X-CSRFToken"] = tok;
+      const res = await fetch("/api/outreach-messages/drafts", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({
+          template_key: templateSelect.value,
+          target_company: document.getElementById("coCompany").value,
+          target_role: document.getElementById("coRole").value,
+          recipient_name: document.getElementById("coRecipient").value,
+          personal_detail: document.getElementById("coPersonalDetail").value,
+          subject: subjectEl.value,
+          message_body: bodyEl.value
+        })
+      });
+      const data = await res.json();
+      if (data && data.success) {
+        window.location.reload();
+      } else {
+        showAlert("danger", (data && data.error) || "Could not save draft.");
+      }
+    });
+
+    document.querySelectorAll(".btn-copy-saved").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const text = this.getAttribute("data-text") || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+        showAlert("success", "Saved draft copied to clipboard.");
+      });
+    });
+
+    document.querySelectorAll(".btn-delete-saved").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const id = this.getAttribute("data-draft-id");
+        const headers = {};
+        const tok = getCsrfToken();
+        if (tok) headers["X-CSRFToken"] = tok;
+        const res = await fetch(`/api/outreach-messages/drafts/${id}`, { method: "DELETE", headers: headers });
+        const data = await res.json();
+        if (data && data.success) {
+          this.closest(".saved-draft-row").remove();
+        }
+      });
+    });
+
+    updateCounter();
+  })();
+</script>
+{% endblock %}

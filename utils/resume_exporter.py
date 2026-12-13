@@ -8,16 +8,36 @@ import time
 import logging
 from typing import List, Dict, Any, Optional
 
-import docx
-from docx.shared import Inches, Pt, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-
-from reportlab.lib.pagesizes import letter
-from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
-
 import config
+from utils.lazy_loader import lazy_import
+
+_LAZY_EXPORT_ATTRS = {
+    "docx": ("docx", None),
+    "Inches": ("docx.shared", "Inches"),
+    "Pt": ("docx.shared", "Pt"),
+    "RGBColor": ("docx.shared", "RGBColor"),
+    "WD_ALIGN_PARAGRAPH": ("docx.enum.text", "WD_ALIGN_PARAGRAPH"),
+    "letter": ("reportlab.lib.pagesizes", "letter"),
+    "colors": ("reportlab.lib", "colors"),
+    "getSampleStyleSheet": ("reportlab.lib.styles", "getSampleStyleSheet"),
+    "ParagraphStyle": ("reportlab.lib.styles", "ParagraphStyle"),
+    "SimpleDocTemplate": ("reportlab.platypus", "SimpleDocTemplate"),
+    "Paragraph": ("reportlab.platypus", "Paragraph"),
+    "Spacer": ("reportlab.platypus", "Spacer"),
+    "Table": ("reportlab.platypus", "Table"),
+    "TableStyle": ("reportlab.platypus", "TableStyle"),
+    "HRFlowable": ("reportlab.platypus", "HRFlowable"),
+    "AccessibleDocTemplate": ("utils.pdf_accessibility", "AccessibleDocTemplate"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_EXPORT_ATTRS:
+        mod_path, attr = _LAZY_EXPORT_ATTRS[name]
+        obj = lazy_import(mod_path, attr)
+        globals()[name] = obj
+        return obj
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 logger = logging.getLogger(__name__)
 
@@ -136,8 +156,12 @@ def generate_optimized_resume_pdf(
     filename = f"optimized_resume_{int(time.time())}.pdf"
     output_path = os.path.join(config.REPORT_FOLDER, filename)
 
-    doc = SimpleDocTemplate(
+    doc = AccessibleDocTemplate(
         output_path,
+        title=f"Optimized Resume - {company_name}",
+        author="AI Campus Placement Agent",
+        subject="ATS-Optimized Placement Resume",
+        lang="en-US",
         pagesize=letter,
         leftMargin=54,
         rightMargin=54,

@@ -1,0 +1,147 @@
+{
+    "schema_version": "1.0",
+    "categories": {
+        "status_codes": "HTTP Status Codes & Semantics",
+        "methods_idempotency": "HTTP Methods & Idempotency",
+        "caching_headers": "HTTP Caching & Conditional Requests",
+        "gateway_resilience": "Rate Limiting & Gateway Faults"
+    },
+    "scenarios": [
+        {
+            "id": "http-01",
+            "category": "status_codes",
+            "difficulty": "Easy",
+            "title": "Valid JWT Token, Insufficient Role Permissions",
+            "api_bug_context": "A student sends `GET /api/v1/admin/drives/export` with a valid, non-expired `Authorization: Bearer <jwt>` token, but their JWT claims carry `role: \"student\"` instead of `role: \"coordinator\"`. The API currently returns `401 Unauthorized`.",
+            "question": "Which HTTP status code should the endpoint return per RFC 9110, and why?",
+            "options": [
+                "401 Unauthorized — because the user is not authorized to view admin routes",
+                "403 Forbidden — the server authenticated the client's identity, so re-authenticating will not grant access",
+                "404 Not Found — only return 403 when the route does not exist",
+                "422 Unprocessable Content — the JWT role claim failed schema validation"
+            ],
+            "correct_index": 1,
+            "rfc_reference": "RFC 9110 §15.5.2 (401 Unauthorized) & §15.5.4 (403 Forbidden)",
+            "explanation": "Under RFC 9110, `401 Unauthorized` means the request lacks valid authentication credentials (and requires a `WWW-Authenticate` challenge). When the client's identity is already verified via a valid token, `403 Forbidden` indicates the server understood the request but refuses authorization."
+        },
+        {
+            "id": "http-02",
+            "category": "methods_idempotency",
+            "difficulty": "Medium",
+            "title": "Non-Idempotent Retry Creating Duplicate Placement Applications",
+            "api_bug_context": "A mobile client on flaky campus Wi-Fi retries `POST /api/v1/applications` after a read timeout, creating two duplicate applications for the same student and drive. The team wants safe client retries without duplicate side effects.",
+            "question": "Which API design fix aligns best with HTTP method semantics and idempotency guarantees?",
+            "options": [
+                "Switch the creation endpoint to `GET /api/v1/applications?create=true` because GET is idempotent",
+                "Require a client-generated `Idempotency-Key` header on `POST` (or use `PUT /api/v1/drives/{driveId}/applications/{studentId}` for deterministic full-resource upsert)",
+                "Switch to `PATCH /api/v1/applications` because PATCH is guaranteed idempotent by RFC 9110",
+                "Return `202 Accepted` on the first request and `500 Internal Server Error` on retries"
+            ],
+            "correct_index": 1,
+            "rfc_reference": "RFC 9110 §9.2.2 (Idempotent Methods) & §9.3.4 (PUT)",
+            "explanation": "Per RFC 9110 §9.2.2, `PUT` and `DELETE` are idempotent, whereas `POST` and `PATCH` are NOT guaranteed idempotent. Either pair `POST` with an `Idempotency-Key` deduplication store or model the target URI deterministically (`PUT /drives/{driveId}/applications/{studentId}`) so repeating the exact request yields the same server state."
+        },
+        {
+            "id": "http-03",
+            "category": "methods_idempotency",
+            "difficulty": "Medium",
+            "title": "Partial Profile Update Overwriting Unsent Fields with NULL",
+            "api_bug_context": "A frontend sends `PUT /api/v1/students/42` with payload `{\"cgpa\": 8.9}` to update only the student's CGPA, and the backend handler sets `resume_url` and `phone` to `NULL` because they were omitted from the JSON body.",
+            "question": "What is the root semantic mismatch in this REST contract?",
+            "options": [
+                "`PUT` replaces the entire target resource representation per RFC 9110; partial modifications should use `PATCH` (e.g., RFC 7396 JSON Merge Patch)",
+                "`PUT` is only valid for creating brand-new resources and must never update existing rows",
+                "`POST` should always be used for partial field updates",
+                "The server should return `304 Not Modified` whenever optional fields are omitted"
+            ],
+            "correct_index": 0,
+            "rfc_reference": "RFC 9110 §9.3.4 (PUT) & RFC 5789 / RFC 7396 (PATCH)",
+            "explanation": "RFC 9110 §9.3.4 defines `PUT` as replacing the entire state of the target resource with the enclosed representation. When clients want to send a partial delta (`{\"cgpa\": 8.9}`) without resending all fields, `PATCH` is the semantically accurate method."
+        },
+        {
+            "id": "http-04",
+            "category": "status_codes",
+            "difficulty": "Medium",
+            "title": "Syntactically Valid JSON Violating Business Rules vs. Optimistic Lock Conflict",
+            "api_bug_context": "Two placement coordinators simultaneously edit the same company drive cutoff. Coordinator A saves first (version 2). Coordinator B submits an update with `If-Match: \"v1\"`. Meanwhile, a third coordinator submits `min_cgpa: 12.5` (valid JSON syntax, but outside the 0–10 CGPA domain).",
+            "question": "Which pair of status codes accurately distinguishes Coordinator B's stale version from the invalid `12.5` CGPA?",
+            "options": [
+                "400 Bad Request for both cases",
+                "412 Precondition Failed (or 409 Conflict) for the stale `If-Match` version, and 422 Unprocessable Content for `min_cgpa: 12.5`",
+                "403 Forbidden for the stale version, and 500 Internal Server Error for `min_cgpa: 12.5`",
+                "409 Conflict for `min_cgpa: 12.5`, and 429 Too Many Requests for the stale version"
+            ],
+            "correct_index": 1,
+            "rfc_reference": "RFC 9110 §15.5.10 (409 Conflict), §15.5.13 (412 Precondition Failed), §15.5.21 (422 Unprocessable Content)",
+            "explanation": "RFC 9110 §15.5.13 specifies `412 Precondition Failed` when a conditional header like `If-Match` evaluates to false (`409 Conflict` is also used when conflict is detected in payload state), while `422 Unprocessable Content` (§15.5.21) indicates well-formed JSON whose values fail semantic/domain validation."
+        },
+        {
+            "id": "http-05",
+            "category": "gateway_resilience",
+            "difficulty": "Easy",
+            "title": "API Gateway Rate Limiter Throttling Burst Traffic",
+            "api_bug_context": "A scraper script fires 400 requests/sec at `GET /api/v1/drives`, exceeding the 60 req/min quota. The API currently returns `503 Service Unavailable` with no backoff metadata, causing clients to retry immediately in a tight loop.",
+            "question": "Which status code and response header combination properly instructs clients to back off?",
+            "options": [
+                "`429 Too Many Requests` paired with a `Retry-After` header (e.g., `Retry-After: 30`)",
+                "`403 Forbidden` paired with `Cache-Control: no-store`",
+                "`502 Bad Gateway` paired with `ETag`",
+                "`408 Request Timeout` paired with `Connection: keep-alive`"
+            ],
+            "correct_index": 0,
+            "rfc_reference": "RFC 6585 §4 (429 Too Many Requests) & RFC 9110 §10.2.3 (Retry-After)",
+            "explanation": "`429 Too Many Requests` signals user/client rate-limit exhaustion rather than server outage (`503`), and `Retry-After` tells well-behaved clients and SDKs exactly how many seconds to wait before retrying."
+        },
+        {
+            "id": "http-06",
+            "category": "gateway_resilience",
+            "difficulty": "Medium",
+            "title": "Nginx Reverse Proxy Timing Out on Slow Upstream Python Worker",
+            "api_bug_context": "Nginx proxies requests to a Gunicorn/FastAPI backend. The backend takes 65 seconds to generate a large PDF report, exceeding Nginx's 60-second `proxy_read_timeout`, while the Gunicorn process is still alive and reachable.",
+            "question": "Which HTTP status code does Nginx return to the client, and how does it differ from `502`?",
+            "options": [
+                "`504 Gateway Timeout` — the upstream server did not respond within the proxy timeout; `502 Bad Gateway` means the upstream returned an invalid/malformed response or refused connection",
+                "`502 Bad Gateway` — all reverse proxy errors return 502 regardless of timeout",
+                "`408 Request Timeout` — because the client took too long to send the request body",
+                "`503 Service Unavailable` — because the backend worker crashed"
+            ],
+            "correct_index": 0,
+            "rfc_reference": "RFC 9110 §15.6.3 (502 Bad Gateway) & §15.6.5 (504 Gateway Timeout)",
+            "explanation": "RFC 9110 §15.6.5 defines `504 Gateway Timeout` specifically for when an intermediary/proxy did not receive a timely response from an upstream server, whereas `502 Bad Gateway` (§15.6.3) indicates an invalid response or connection reset from the upstream server."
+        },
+        {
+            "id": "http-07",
+            "category": "caching_headers",
+            "difficulty": "Hard",
+            "title": "Conditional GET Validation with ETag & User-Specific Caching Leak",
+            "api_bug_context": "Two bugs appear in `GET /api/v1/me/resume-score`: (1) A shared CDN caches Student A's response and serves it to Student B; (2) When the resume hasn't changed, the API still serializes the full 40KB JSON payload instead of validating the client's `If-None-Match` ETag.",
+            "question": "Which header directives fix both the CDN privacy leak and redundant payload transfer?",
+            "options": [
+                "`Cache-Control: public, max-age=3600` and return `204 No Content` when `If-None-Match` matches",
+                "`Cache-Control: private, no-cache` (so shared CDNs never store user-specific data) and return `304 Not Modified` with empty body when `If-None-Match` matches the current `ETag`",
+                "`Cache-Control: no-store` and return `200 OK` with the full JSON body on every conditional request",
+                "`Vary: User-Agent` and return `301 Moved Permanently`"
+            ],
+            "correct_index": 1,
+            "rfc_reference": "RFC 9111 §5.2.2 (Cache-Control: private / no-cache) & RFC 9110 §15.4.5 (304 Not Modified)",
+            "explanation": "`Cache-Control: private` prevents shared proxies/CDNs from caching user-specific responses, `no-cache` allows the browser to store the representation while requiring revalidation via `If-None-Match`, and `304 Not Modified` confirms freshness without retransmitting the 40KB body."
+        },
+        {
+            "id": "http-08",
+            "category": "status_codes",
+            "difficulty": "Easy",
+            "title": "Asynchronous Background Job Submission (Bulk Resume Parser)",
+            "api_bug_context": "A placement coordinator uploads a ZIP of 200 student resumes to `POST /api/v1/batches/parse`. Processing takes ~45 seconds in a background Celery/RQ worker, and the API immediately returns a `job_id` and status polling URL.",
+            "question": "Which HTTP status code and header best represent this asynchronous workflow?",
+            "options": [
+                "`201 Created` — because the final parsed resume records are already complete",
+                "`202 Accepted` with a `Location` (or `Content-Location`) header pointing to the status polling endpoint `/api/v1/jobs/{job_id}`",
+                "`200 OK` with `Retry-After: 45`",
+                "`206 Partial Content` until all 200 resumes finish"
+            ],
+            "correct_index": 1,
+            "rfc_reference": "RFC 9110 §15.3.3 (202 Accepted)",
+            "explanation": "RFC 9110 §15.3.3 defines `202 Accepted` specifically for requests accepted for asynchronous processing where processing has not yet completed, typically accompanied by a status monitor URI in `Location` or the response body."
+        }
+    ]
+}

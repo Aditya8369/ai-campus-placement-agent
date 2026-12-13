@@ -1,0 +1,94 @@
+{
+    "schema_version": "1.0",
+    "rules": [
+        {
+            "id": "service_bond_liquidated_damages",
+            "category": "Service Bond & Financial Lock-In",
+            "title": "Service Agreement / Training Bond & Exit Penalty",
+            "severity": "High",
+            "penalty_points": 24,
+            "patterns": [
+                "\\b(?:service\\s+agreement|service\\s+bond|employment\\s+bond|training\\s+bond|liquidated\\s+damages|indemnity\\s+bond|minimum\\s+service\\s+period|lock[-\\s]?in\\s+period)\\b"
+            ],
+            "why_it_matters": "Requires you to stay for a fixed duration (often 12–24 months) or pay a monetary recovery fee if you resign early. Under Indian contract principles, recovery is generally scrutinized against actual demonstrable training costs rather than arbitrary penalties.",
+            "hr_questions": [
+                "Is the bond amount prorated based on completed months of service, or is the full sum demanded even if an employee leaves in Month 22 of a 24-month bond?",
+                "Does the bond waive recovery if termination is initiated by the company during probation or restructuring?",
+                "Will the company provide an itemized schedule of external training expenses justifying the recovery figure?"
+            ]
+        },
+        {
+            "id": "extended_notice_period",
+            "category": "Notice Period & Exit Mobility",
+            "title": "Extended Notice Period (60–90 Days) & Buyout Terms",
+            "severity": "Medium",
+            "penalty_points": 14,
+            "patterns": [
+                "\\b(?:notice\\s+period|prior\\s+written\\s+notice|notice\\s+of\\s+(?:60|90|two\\s+months|three\\s+months)|buyout\\s+option|salary\\s+in\\s+lieu\\s+of\\s+notice)\\b"
+            ],
+            "why_it_matters": "A 60- or 90-day notice period can limit mobility when switching roles later unless early buyout (paying basic salary in lieu of unserved notice) is mutually permitted at the employee's option.",
+            "hr_questions": [
+                "Is notice-period buyout (paying Basic salary in lieu of shortfall days) guaranteed at the employee's option, or strictly at management's sole discretion?",
+                "Does the notice period remain shorter (e.g., 15–30 days) during the initial probation period?"
+            ]
+        },
+        {
+            "id": "conditional_variable_pay",
+            "category": "Compensation & Variable Pay",
+            "title": "Discretionary / Conditional Variable Pay & Clawback",
+            "severity": "Medium",
+            "penalty_points": 14,
+            "patterns": [
+                "\\b(?:variable\\s+pay|performance\\s+bonus|discretionary\\s+bonus|retention\\s+bonus|joining\\s+bonus|clawback|active\\s+on\\s+rolls|on\\s+the\\s+date\\s+of\\s+payout)\\b"
+            ],
+            "why_it_matters": "Variable pay, joining bonuses, or retention payouts often require you to be active on payroll (and not serving notice) on the disbursement date, or carry a 12-month clawback if you exit early.",
+            "hr_questions": [
+                "What percentage of the target variable pay was actually paid out to entry-level engineers over the past two appraisal cycles?",
+                "Is the joining/relocation bonus subject to a 12-month clawback, and if so, is it prorated or gross vs. net of TDS?"
+            ]
+        },
+        {
+            "id": "overbroad_ip_assignment",
+            "category": "Intellectual Property & Open Source",
+            "title": "Blanket Intellectual Property Assignment (Off-Hours / Personal Projects)",
+            "severity": "High",
+            "penalty_points": 18,
+            "patterns": [
+                "\\b(?:intellectual\\s+property|inventions\\s+assignment|work\\s+made\\s+for\\s+hire|proprietary\\s+rights|moral\\s+rights|conceived\\s+or\\s+reduced\\s+to\\s+practice)\\b"
+            ],
+            "why_it_matters": "Broad IP clauses sometimes claim ownership over software written on your personal laptop outside working hours unless unrelated personal/open-source projects are carved out in a prior-inventions schedule.",
+            "hr_questions": [
+                "Can we attach a Prior Inventions & Open-Source Exclusion Schedule listing my existing GitHub repositories before joining?",
+                "Does IP assignment apply strictly to work created using company resources or directly related to the company's business?"
+            ]
+        },
+        {
+            "id": "post_termination_non_compete",
+            "category": "Restrictive Covenants",
+            "title": "Post-Employment Non-Compete / Non-Solicitation Restriction",
+            "severity": "Medium",
+            "penalty_points": 12,
+            "patterns": [
+                "\\b(?:non[-\\s]?compete|non[-\\s]?solicitation|restraint\\s+of\\s+trade|competing\\s+business|directly\\s+or\\s+indirectly\\s+engage)\\b"
+            ],
+            "why_it_matters": "While post-termination non-compete restraints face strict scrutiny under Section 27 of the Indian Contract Act, 1872, overbroad definitions can still trigger friction or legal notices when joining product competitors.",
+            "hr_questions": [
+                "Can the non-compete wording be narrowed to apply strictly during active employment (exclusivity) rather than post-termination?"
+            ]
+        },
+        {
+            "id": "unilateral_transfer_relocation",
+            "category": "Role & Location Mobility",
+            "title": "Unilateral Relocation, Shift Timings & Role Reassignment",
+            "severity": "Low",
+            "penalty_points": 8,
+            "patterns": [
+                "\\b(?:transfer\\s+your\\s+services|any\\s+location|pan[-\\s]?india|rotational\\s+shifts|24x7\\s+support|sole\\s+discretion\\s+of\\s+the\\s+company)\\b"
+            ],
+            "why_it_matters": "Allows the employer to transfer you across cities, client sites, or rotational shifts without separate consent or relocation allowance.",
+            "hr_questions": [
+                "Which base city and engineering vertical am I mapped to for Day 1, and is relocation assistance provided if transferred?"
+            ]
+        }
+    ]
+}

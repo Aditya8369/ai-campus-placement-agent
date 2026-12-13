@@ -14,6 +14,8 @@ Plus document length bounds (1-2 pages) and text legibility.
 All problems include where they were found and how to fix them, accompanied by a top-level pass/warning/fail summary.
 """
 
+from __future__ import annotations
+
 import io
 import logging
 import os
@@ -21,8 +23,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from PyPDF2 import PdfReader
-from PyPDF2.errors import PdfReadError
+from utils.lazy_loader import lazy_import
 
 logger = logging.getLogger(__name__)
 
@@ -938,6 +939,7 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
     - Unusual bullet characters
     Returns problem locations, actionable fixes, and top-level pass/warning/fail summary.
     """
+    PdfReader = lazy_import("PyPDF2", "PdfReader")
     try:
         reader = None
         if isinstance(file_input, (str, Path)):
@@ -951,6 +953,9 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
             reader = PdfReader(file_input)
             file_input.seek(pos)
         else:
+            return _fallback_text_check("")
+
+        if getattr(reader, "is_encrypted", False):
             return _fallback_text_check("")
 
         # Extract text across all pages
@@ -996,6 +1001,14 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
         except Exception as p_err:
             logger.debug(f"Could not compute page level issues: {p_err}")
 
+        # Audit PDF hyperlink annotations vs plain-text URLs offline (#1242)
+        link_audit = None
+        try:
+            from utils.pdf_link_inspector import audit_pdf_resume_links
+            link_audit = audit_pdf_resume_links(file_input, extracted_text=full_text)
+        except Exception as link_err:
+            logger.debug(f"Could not audit PDF link annotations: {link_err}")
+
         return {
             "summary": summary,
             "problems": problems,
@@ -1006,6 +1019,7 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
             "score_percentage": score_percentage,
             "checks": checks,
             "page_level_issues": page_issues_report,
+            "link_audit": link_audit,
         }
 
     except Exception as exc:

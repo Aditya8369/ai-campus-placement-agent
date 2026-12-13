@@ -33,13 +33,11 @@ classifiers = [
     "Topic :: Office/Business",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Framework :: Flask",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
     "Flask==3.1.3",
     "Flask-WTF>=1.2.1",
@@ -48,7 +46,7 @@ dependencies = [
     "beautifulsoup4>=4.12.0",
     "python-docx>=1.1.0",
     "python-dotenv==1.2.4",
-    "reportlab==4.2.2",
+    "reportlab==5.1.3",
     "python-dateutil>=2.8.2",
     "gunicorn>=21.0.0",
 ]
@@ -63,8 +61,7 @@ dev = [
     "mypy>=1.0.0",
     "pdoc>=14.0.0",
     "interrogate>=1.7.0",
-    "vulture>=2.11",
-    "deptry>=0.16.0",
+    "Pillow>=10.0.0",
 ]
 
 [project.urls]
@@ -314,3 +311,26 @@ DEP004 = [
     "vulture",
     "deptry",
 ]
+
+
+[tool.coverage.run]
+branch = true
+source = ["agents", "utils"]
+omit = [
+    "tests/*",
+    "scripts/*",
+    "htmlcov/*",
+    "backups/*",
+    "uploads/*",
+    "docs/*",
+    "*/__pycache__/*",
+    "api/index.py",
+    "wsgi.py",
+]
+
+[tool.coverage.report]
+# Single source of truth for the minimum coverage percentage enforced in CI.
+# Update this value after baseline coverage improves.
+fail_under = 65
+show_missing = true
+skip_covered = false

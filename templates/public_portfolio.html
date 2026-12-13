@@ -98,6 +98,29 @@
         </section>
       {% endif %}
 
+      {% if portfolio.public_badges %}
+        <section class="mb-4" aria-labelledby="publicBadgesHeading" id="publicMilestoneBadgesSection">
+          <h2 class="h5 fw-bold text-primary mb-3" id="publicBadgesHeading">
+            <i class="fa-solid fa-medal me-2" aria-hidden="true"></i>Preparation Milestone Badges
+          </h2>
+          <div class="row g-3">
+            {% for b in portfolio.public_badges %}
+              <div class="col-sm-6">
+                <div class="p-3 rounded-3 border bg-body-tertiary h-100">
+                  <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-{{ b.color }}-subtle text-{{ b.color }} border border-{{ b.color }}-subtle px-2 py-1">
+                      <i class="{{ b.icon }} me-1" aria-hidden="true"></i>{{ b.title }}
+                    </span>
+                  </div>
+                  <p class="small text-secondary mb-1">{{ b.description }}</p>
+                  <div class="small text-muted">Earned {{ b.earned_date_display }}</div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endif %}
+
       {% if portfolio.visible_sections.contact %}
         <section class="pt-3 border-top" aria-labelledby="publicContactHeading">
           <h2 class="h5 fw-bold text-primary mb-2" id="publicContactHeading">

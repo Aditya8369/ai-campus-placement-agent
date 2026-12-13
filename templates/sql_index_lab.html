@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>SQL Query Execution Plan (EXPLAIN QUERY PLAN) & Index Optimizer Lab</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/sql-index-lab" class="btn btn-primary btn-sm">SQL Index & EXPLAIN Lab</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 mb-1">SQL Query Execution Plan & Index Optimizer Lab</h1>
+                <p class="text-muted mb-0">
+                    Write <code>CREATE INDEX</code> DDL in an isolated <code>:memory:</code> SQLite sandbox to eliminate
+                    full table <code>SCAN</code>s and verify <code>SEARCH USING INDEX</code> transitions.
+                </p>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <label for="sqlScenarioSelect" class="form-label mb-0 small fw-semibold text-nowrap">Benchmark:</label>
+                <select id="sqlScenarioSelect" class="form-select form-select-sm" style="min-width: 290px;">
+                    {% for sc in scenarios %}
+                    <option value="{{ sc.id }}" {% if sc.id==active_scenario.id %}selected{% endif %}>
+                        [{{ sc.difficulty }}] {{ sc.title }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div id="sqlLabAlertBanner" class="alert alert-danger d-none" role="alert" aria-live="polite"></div>
+
+        <!-- Step 1: Schema & Slow Target Query -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <strong id="sqlScenarioTitle">{{ active_scenario.title }}</strong>
+                    <span id="sqlScenarioCategory" class="badge bg-light text-dark border ms-1">{{
+                        active_scenario.category }}</span>
+                </div>
+                <span id="sqlScenarioDifficulty" class="badge bg-secondary">{{ active_scenario.difficulty }}</span>
+            </div>
+            <div class="card-body">
+                <p id="sqlProblemContext" class="mb-3">{{ active_scenario.problem_context }}</p>
+
+                <div class="row g-3 small">
+                    <div class="col-md-6">
+                        <div class="fw-bold mb-1">Table Schema (Seeded in <code>:memory:</code> SQLite):</div>
+                        <pre
+                            class="bg-dark text-light rounded p-3 font-monospace mb-0"><code id="sqlSchemaCodePre">{{ active_scenario.schema_sql }}</code></pre>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="fw-bold text-danger mb-1">Slow Target Query Under Diagnosis:</div>
+                        <pre
+                            class="bg-dark text-warning rounded p-3 font-monospace mb-0"><code id="sqlTargetQueryPre">{{ active_scenario.target_query }}</code></pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 2: CREATE INDEX DDL Editor -->
+        <section class="card border-primary shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0">Write <code>CREATE INDEX</code> DDL Statement</h2>
+                <button type="button" id="btnToggleSqlHint" class="btn btn-outline-secondary btn-sm">
+                    Show / Hide Hint
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="sqlHintBanner" class="alert alert-info small d-none mb-3">
+                    <strong>Indexing Hint:</strong> <span id="sqlHintText">{{ active_scenario.hint }}</span>
+                </div>
+
+                <form id="sqlIndexTuningForm" class="vstack gap-3">
+                    <div>
+                        <label for="sqlIndexDdlInput" class="visually-hidden">CREATE INDEX DDL</label>
+                        <textarea id="sqlIndexDdlInput" class="form-control bg-dark text-light font-monospace small"
+                            rows="3" placeholder="CREATE INDEX idx_students_status_cgpa ON students(status, cgpa);"
+                            spellcheck="false" required></textarea>
+                    </div>
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" id="btnRunExplainPlan" class="btn btn-primary">
+                            Apply Index & Compare EXPLAIN QUERY PLAN
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Step 3: Before vs. After EXPLAIN QUERY PLAN Comparison -->
+        <section id="sqlPlanComparisonSection" class="d-none vstack gap-3" aria-live="polite">
+            <div id="sqlVerdictBanner" class="alert mb-0"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="card border-danger shadow-sm h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <strong class="text-danger small">BEFORE Index (Baseline Plan)</strong>
+                            <span id="beforePlanOpBadge" class="badge bg-danger">SCAN</span>
+                        </div>
+                        <div class="card-body" id="beforePlanDetailsBody"></div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card border-success shadow-sm h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <strong class="text-success small">AFTER Index (Tuned Plan)</strong>
+                            <span id="afterPlanOpBadge" class="badge bg-success">SEARCH USING INDEX</span>
+                        </div>
+                        <div class="card-body" id="afterPlanDetailsBody"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-body small">
+                    <div class="mb-2">
+                        <strong>Canonical Index Definition:</strong>
+                        <code id="canonicalIndexCode"></code>
+                    </div>
+                    <p class="mb-0 text-muted" id="sqlPlannerExplanationText"></p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/sql_index_lab.js') }}"></script>
+</body>
+
+</html>

@@ -1,0 +1,17 @@
+{% set _icon_src = '/static/icons/icon-512x512.png' %}
+{% set _icon = responsive_image_info(_icon_src, 32, 32, '32px') if responsive_image_info is defined else {'src': _icon_src, 'is_picture': true, 'webp_srcset': '/static/icons/icon-512x512-64w.webp 64w, /static/icons/icon-512x512.webp 512w', 'fallback_srcset': '', 'sizes': '32px', 'width': 32, 'height': 32} %}
+<picture class="d-inline-block align-middle me-2">
+  {% if _icon.is_picture %}
+  <source type="image/webp" srcset="{{ _icon.webp_srcset }}" sizes="32px">
+  {% if _icon.fallback_srcset %}
+  <source srcset="{{ _icon.fallback_srcset }}" sizes="32px">
+  {% endif %}
+  {% endif %}
+  <img src="{{ _icon_src }}"
+       alt="{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} icon"
+       width="32"
+       height="32"
+       loading="lazy"
+       decoding="async"
+       class="rounded-2">
+</picture>

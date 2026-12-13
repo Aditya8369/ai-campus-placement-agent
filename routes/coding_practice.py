@@ -773,6 +773,131 @@ def api_restore_dsa_topics_progress():
     }), 200
 
 
+@coding_practice_bp.route("/coding-practice/output-prediction", methods=["GET"])
+def output_prediction_view():
+    """Render Code Reading & Output Prediction Practice page (#1224)."""
+    from utils.output_prediction_service import (
+        ALLOWED_DIFFICULTIES,
+        ALLOWED_LANGUAGES,
+        ALLOWED_TOPICS,
+        LANGUAGE_LABELS,
+        TOPIC_LABELS,
+        get_topic_accuracy_stats,
+        list_questions,
+    )
+
+    student_id = _get_current_student_id()
+    selected_language = request.args.get("language", "all").strip().lower() or "all"
+    selected_topic = request.args.get("topic", "all").strip().lower() or "all"
+    selected_difficulty = request.args.get("difficulty", "all").strip().lower() or "all"
+
+    try:
+        stats = get_topic_accuracy_stats(student_id)
+    except Exception as exc:
+        logger.warning(f"Could not load output prediction topic accuracy: {exc}")
+        stats = {
+            "student_id": student_id,
+            "total_attempts": 0,
+            "total_correct": 0,
+            "overall_accuracy_pct": 0.0,
+            "topics": [
+                {"topic": t, "label": TOPIC_LABELS[t], "attempts": 0, "correct": 0, "accuracy_pct": 0.0}
+                for t in ALLOWED_TOPICS
+            ],
+        }
+
+    initial_questions = list_questions(
+        language=selected_language,
+        topic=selected_topic,
+        difficulty=selected_difficulty,
+        include_answers=False,
+    )
+
+    return render_template(
+        "output_prediction_practice.html",
+        languages=[{"id": lang, "label": LANGUAGE_LABELS[lang]} for lang in ALLOWED_LANGUAGES],
+        topics=[{"id": t, "label": TOPIC_LABELS[t]} for t in ALLOWED_TOPICS],
+        difficulties=list(ALLOWED_DIFFICULTIES),
+        selected_language=selected_language,
+        selected_topic=selected_topic,
+        selected_difficulty=selected_difficulty,
+        initial_questions=initial_questions,
+        initial_questions_json=json.dumps(initial_questions),
+        stats=stats,
+        stats_json=json.dumps(stats),
+    )
+
+
+@coding_practice_bp.route("/api/coding-practice/output-prediction/questions", methods=["GET"])
+def api_output_prediction_questions():
+    """Serve schema-validated code reading questions filtered by language, topic, and difficulty (#1224)."""
+    from utils.output_prediction_service import list_questions
+
+    language = request.args.get("language", "all").strip().lower()
+    topic = request.args.get("topic", "all").strip().lower()
+    difficulty = request.args.get("difficulty", "all").strip().lower()
+    question_type = request.args.get("question_type", "all").strip().lower()
+
+    questions = list_questions(
+        language=language,
+        topic=topic,
+        difficulty=difficulty,
+        question_type=question_type,
+        include_answers=False,
+    )
+    return jsonify({
+        "success": True,
+        "count": len(questions),
+        "questions": questions,
+    }), 200
+
+
+@coding_practice_bp.route("/api/coding-practice/output-prediction/submit", methods=["POST"])
+def api_submit_output_prediction():
+    """
+    Score student output-prediction / bug-finding / pseudocode answers against stored
+    expected values without executing any code, and save topic accuracy (#1224).
+    """
+    from utils.output_prediction_service import record_attempt_and_score
+
+    payload = request.get_json(silent=True) or request.form or {}
+    question_id = str(payload.get("question_id") or "").strip()
+    typed_answer = payload.get("typed_answer")
+    raw_idx = payload.get("selected_option_index")
+
+    selected_idx: Optional[int] = None
+    if raw_idx is not None and raw_idx != "" and not isinstance(raw_idx, bool):
+        try:
+            selected_idx = int(raw_idx)
+        except (TypeError, ValueError):
+            return jsonify({"success": False, "error": "selected_option_index must be an integer."}), 400
+
+    student_id = _get_current_student_id()
+    try:
+        result = record_attempt_and_score(
+            student_id=student_id,
+            question_id=question_id,
+            selected_option_index=selected_idx,
+            typed_answer=str(typed_answer) if typed_answer is not None else None,
+        )
+        return jsonify({"success": True, **result}), 200
+    except KeyError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@coding_practice_bp.route("/api/coding-practice/output-prediction/stats", methods=["GET"])
+def api_output_prediction_stats():
+    """Return persisted accuracy-by-topic metrics for the current student (#1224)."""
+    from utils.output_prediction_service import get_topic_accuracy_stats
+
+    student_id = _get_current_student_id()
+    stats = get_topic_accuracy_stats(student_id)
+    return jsonify({"success": True, **stats}), 200
+
+
+
 
 
 

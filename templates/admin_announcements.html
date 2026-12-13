@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {% set seo_noindex = True %}
+  {% include "_seo_meta.html" %}
   <title>Campus Urgent Announcements | Admin Portal</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -109,6 +111,51 @@
                 <input type="text" class="form-control" id="linkLabel" name="link_label" maxlength="100" placeholder="e.g. View Drive Details">
               </div>
 
+              <!-- Optional Cohort Audience Targeting (#1138) -->
+              <div class="p-3 bg-light rounded border mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-semibold small text-uppercase text-muted"><i class="fa-solid fa-users-viewfinder me-1 text-primary"></i>Target Audience (Optional)</span>
+                  <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" id="previewAudienceBtn">
+                    <i class="fa-solid fa-calculator me-1"></i>Preview Size
+                  </button>
+                </div>
+
+                <div class="mb-2">
+                  <label for="targetGradYears" class="form-label small fw-semibold mb-1">Graduation Year(s)</label>
+                  <input type="text" class="form-control form-control-sm" id="targetGradYears" name="target_grad_years" placeholder="e.g. 2026, 2027 (leave blank for all batches)">
+                  {% if audience_options and audience_options.grad_years %}
+                  <div class="d-flex flex-wrap gap-1 mt-1">
+                    {% for yr in audience_options.grad_years %}
+                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small quick-filter-pill" data-target="targetGradYears" data-value="{{ yr }}">+ {{ yr }}</button>
+                    {% endfor %}
+                  </div>
+                  {% endif %}
+                </div>
+
+                <div class="mb-2">
+                  <label for="targetBranches" class="form-label small fw-semibold mb-1">Branch / Department(s)</label>
+                  <input type="text" class="form-control form-control-sm" id="targetBranches" name="target_branches" placeholder="e.g. CSE, ECE (leave blank for all branches)">
+                  {% if audience_options and audience_options.branches %}
+                  <div class="d-flex flex-wrap gap-1 mt-1">
+                    {% for br in audience_options.branches %}
+                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small quick-filter-pill" data-target="targetBranches" data-value="{{ br }}">+ {{ br }}</button>
+                    {% endfor %}
+                  </div>
+                  {% endif %}
+                </div>
+
+                <div id="audiencePreviewBox" class="alert alert-info py-2 px-3 mb-0 small d-flex align-items-center justify-content-between">
+                  <span id="audiencePreviewText">
+                    <i class="fa-solid fa-users me-1"></i>
+                    {% if audience_preview %}
+                      Estimated audience: <strong>{{ audience_preview.estimated_count }}</strong> user(s) (All Users / untargeted)
+                    {% else %}
+                      All users will see this announcement unless filters are set.
+                    {% endif %}
+                  </span>
+                </div>
+              </div>
+
               <div class="form-check form-switch mb-4">
                 <input class="form-check-input" type="checkbox" id="isActive" name="is_active" checked>
                 <label class="form-check-label fw-semibold" for="isActive">Enable Immediately</label>
@@ -136,6 +183,7 @@
                   <tr>
                     <th>Severity</th>
                     <th>Message &amp; Link</th>
+                    <th>Audience</th>
                     <th>Time Window (UTC)</th>
                     <th>Status</th>
                     <th class="text-end">Actions</th>
@@ -157,6 +205,20 @@
                           <small><a href="{{ a.link_url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-underline">{{ a.link_label or a.link_url }}</a></small>
                         {% endif %}
                       </td>
+                      <td class="small">
+                        {% if a.is_targeted %}
+                          <div class="d-flex flex-wrap gap-1">
+                            {% for yr in a.target_grad_years %}
+                              <span class="badge bg-primary-subtle text-primary border">Batch {{ yr }}</span>
+                            {% endfor %}
+                            {% for br in a.target_branches %}
+                              <span class="badge bg-info-subtle text-dark border">{{ br }}</span>
+                            {% endfor %}
+                          </div>
+                        {% else %}
+                          <span class="badge bg-light text-muted border">All Users</span>
+                        {% endif %}
+                      </td>
                       <td class="small text-muted text-nowrap">
                         <div><i class="fa-solid fa-play fa-2xs me-1 text-success"></i>{{ a.start_time }}</div>
                         <div><i class="fa-solid fa-stop fa-2xs me-1 text-danger"></i>{{ a.end_time }}</div>
@@ -175,7 +237,7 @@
                     {% endfor %}
                   {% else %}
                     <tr>
-                      <td colspan="5" class="text-center py-4 text-muted">
+                      <td colspan="6" class="text-center py-4 text-muted">
                         <i class="fa-solid fa-bell-slash fa-2x mb-2 d-block opacity-50"></i>
                         No announcements created yet.
                       </td>
@@ -260,6 +322,70 @@
       el.classList.remove('d-none');
     }
 
+    // Quick-pick cohort pills and live audience size preview (#1138)
+    const targetGradYearsInput = document.getElementById('targetGradYears');
+    const targetBranchesInput = document.getElementById('targetBranches');
+    const audiencePreviewBox = document.getElementById('audiencePreviewBox');
+    const audiencePreviewText = document.getElementById('audiencePreviewText');
+    let previewTimer = null;
+
+    function parseCommaList(val) {
+      return (val || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+
+    async function refreshAudiencePreview() {
+      const payload = {
+        target_grad_years: parseCommaList(targetGradYearsInput.value),
+        target_branches: parseCommaList(targetBranchesInput.value)
+      };
+      try {
+        const res = await fetch('/api/admin/announcements/audience-preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          audiencePreviewBox.className = 'alert alert-info py-2 px-3 mb-0 small d-flex align-items-center justify-content-between';
+          const modeLabel = json.is_targeted
+            ? `Matching cohort (${json.total_profiles} enrolled profile(s))`
+            : 'All Users / untargeted';
+          audiencePreviewText.innerHTML = `<i class="fa-solid fa-users me-1"></i>Estimated audience: <strong>${json.estimated_count}</strong> user(s) <span class="text-muted">(${modeLabel})</span>`;
+        } else {
+          audiencePreviewBox.className = 'alert alert-warning py-2 px-3 mb-0 small';
+          audiencePreviewText.textContent = json.error || 'Could not compute audience preview.';
+        }
+      } catch (err) {
+        audiencePreviewBox.className = 'alert alert-warning py-2 px-3 mb-0 small';
+        audiencePreviewText.textContent = 'Network error checking audience preview.';
+      }
+    }
+
+    function scheduleAudiencePreview() {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(refreshAudiencePreview, 250);
+    }
+
+    document.getElementById('previewAudienceBtn').addEventListener('click', refreshAudiencePreview);
+    targetGradYearsInput.addEventListener('input', scheduleAudiencePreview);
+    targetBranchesInput.addEventListener('input', scheduleAudiencePreview);
+
+    document.querySelectorAll('.quick-filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        const val = btn.dataset.value;
+        const existing = parseCommaList(input.value);
+        if (!existing.some((item) => item.toLowerCase() === val.toLowerCase())) {
+          existing.push(val);
+          input.value = existing.join(', ');
+          refreshAudiencePreview();
+        }
+      });
+    });
+
     // Submit form handler
     document.getElementById('createAnnouncementForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -271,7 +397,9 @@
         end_time: form.end_time.value,
         link_url: form.link_url.value.trim() || null,
         link_label: form.link_label.value.trim() || null,
-        is_active: form.is_active.checked
+        is_active: form.is_active.checked,
+        target_grad_years: parseCommaList(targetGradYearsInput.value),
+        target_branches: parseCommaList(targetBranchesInput.value)
       };
 
       try {

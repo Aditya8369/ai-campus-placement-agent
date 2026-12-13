@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Situational Judgement Quiz | AI Campus Placement Agent</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar border-bottom mb-4"><div class="container"><a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a></div></nav>
+  <main class="container pb-5" style="max-width: 900px">
+    <h1 class="h3">Soft Skills Situational Judgement Quiz</h1>
+    <p class="text-muted">Practice realistic campus and early-career situations. Choose the response you would take; review the best answer and explanation for every scenario after submitting.</p>
+    <div id="quizStatus" class="alert d-none" role="status" aria-live="polite"></div>
+    <form id="situationalQuiz" class="vstack gap-3">
+      {% for q in quiz.questions %}
+      <fieldset class="card"><div class="card-body">
+        <legend class="float-none w-auto h6 fw-bold">{{ loop.index }}. {{ q.scenario }}</legend>
+        <div class="vstack gap-2">
+          {% for option in q.options %}
+          <label class="border rounded p-2"><input required class="form-check-input me-2" type="radio" name="{{ q.id }}" value="{{ option.id }}">{{ option.text }}</label>
+          {% endfor %}
+        </div>
+      </div></fieldset>
+      {% endfor %}
+      <button class="btn btn-primary align-self-end" type="submit">Submit answers</button>
+    </form>
+    <section id="quizResults" class="mt-4" aria-live="polite"></section>
+  </main>
+  <script src="{{ url_for('static', filename='js/situational_judgement.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Short-Notice Interview Plan - AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-10">
+      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h2 class="fw-bold mb-1">
+              <i class="fa-solid fa-calendar-check text-primary me-2"></i>Short-Notice Interview Prep Plan
+            </h2>
+            <p class="text-muted small mb-0">
+              Enter your interview date, company, role, and daily study hours to build a day-by-day checklist you can save and restore as JSON.
+            </p>
+          </div>
+          <a href="/" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Back to Home</a>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-3">
+            <label for="interviewDateInput" class="form-label fw-semibold">Interview Date</label>
+            <input type="date" id="interviewDateInput" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label for="interviewCompanyInput" class="form-label fw-semibold">Company</label>
+            <input type="text" id="interviewCompanyInput" class="form-control" placeholder="e.g., Google">
+          </div>
+          <div class="col-md-3">
+            <label for="interviewRoleInput" class="form-label fw-semibold">Role</label>
+            <input type="text" id="interviewRoleInput" class="form-control" placeholder="e.g., Software Engineer">
+          </div>
+          <div class="col-md-3">
+            <label for="hoursPerDayInput" class="form-label fw-semibold">Hours / Day</label>
+            <input type="number" id="hoursPerDayInput" class="form-control" value="3" min="0.5" max="16" step="0.5">
+          </div>
+        </div>
+
+        <div id="planErrorAlert" class="alert alert-warning d-none mb-3" role="alert"></div>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" id="btnGeneratePlan" class="btn btn-primary rounded-pill px-4">
+            <i class="fa-solid fa-bolt me-1"></i> Generate Plan
+          </button>
+          <button type="button" id="btnSavePlanJson" class="btn btn-outline-success rounded-pill px-3 d-none">
+            <i class="fa-solid fa-download me-1"></i> Save Progress (JSON)
+          </button>
+          <label for="restorePlanFileInput" class="btn btn-outline-secondary rounded-pill px-3 mb-0">
+            <i class="fa-solid fa-upload me-1"></i> Restore Progress (JSON)
+          </label>
+          <input type="file" id="restorePlanFileInput" accept=".json,application/json" class="d-none">
+        </div>
+      </div>
+
+      <div id="planSummaryCard" class="card border-0 shadow-sm rounded-4 p-4 mb-4 d-none">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold mb-1" id="planSummaryTitle"></h5>
+            <p class="text-muted small mb-0" id="planAdaptationNote"></p>
+          </div>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill" id="planProgressBadge">
+            0 / 0 completed
+          </span>
+        </div>
+      </div>
+
+      <div id="planDaysContainer" class="d-flex flex-column gap-3"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const dateEl = document.getElementById("interviewDateInput");
+    const companyEl = document.getElementById("interviewCompanyInput");
+    const roleEl = document.getElementById("interviewRoleInput");
+    const hoursEl = document.getElementById("hoursPerDayInput");
+    const errorEl = document.getElementById("planErrorAlert");
+    const generateBtn = document.getElementById("btnGeneratePlan");
+    const saveBtn = document.getElementById("btnSavePlanJson");
+    const restoreInput = document.getElementById("restorePlanFileInput");
+    const summaryCard = document.getElementById("planSummaryCard");
+    const summaryTitle = document.getElementById("planSummaryTitle");
+    const adaptationNote = document.getElementById("planAdaptationNote");
+    const progressBadge = document.getElementById("planProgressBadge");
+    const daysContainer = document.getElementById("planDaysContainer");
+
+    let currentPlan = null;
+
+    function updateProgressCounter() {
+      if (!currentPlan) return;
+      let total = 0;
+      let done = 0;
+      (currentPlan.days || []).forEach(function (d) {
+        (d.tasks || []).forEach(function (t) {
+          total += 1;
+          if (t.completed) done += 1;
+        });
+      });
+      progressBadge.textContent = done + " / " + total + " completed";
+    }
+
+    function renderPlan(plan) {
+      currentPlan = plan;
+      summaryTitle.textContent =
+        plan.company + " (" + plan.role + ") — " + plan.plan_length + " Day Plan (" + plan.mode + ")";
+      adaptationNote.textContent = plan.adaptation_note || "";
+      summaryCard.classList.remove("d-none");
+      saveBtn.classList.remove("d-none");
+      daysContainer.innerHTML = "";
+
+      (plan.days || []).forEach(function (dayObj) {
+        const card = document.createElement("div");
+        card.className = "card border-0 shadow-sm rounded-4 p-3";
+
+        const header = document.createElement("div");
+        header.className = "d-flex justify-content-between align-items-center mb-2";
+        header.innerHTML =
+          '<div class="fw-bold">Day ' + dayObj.day + " (" + dayObj.date + ") — " + dayObj.focus + "</div>" +
+          '<span class="badge ' + (dayObj.is_light_day ? "bg-success-subtle text-success" : "bg-light text-dark") +
+          ' rounded-pill px-3 py-1">' + dayObj.planned_hours + " hrs</span>";
+        card.appendChild(header);
+
+        const list = document.createElement("div");
+        list.className = "d-flex flex-column gap-2";
+        (dayObj.tasks || []).forEach(function (task) {
+          const row = document.createElement("label");
+          row.className = "d-flex align-items-start gap-2 p-2 rounded-3 bg-light mb-0";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.className = "form-check-input mt-1";
+          cb.checked = Boolean(task.completed);
+          cb.addEventListener("change", function () {
+            task.completed = cb.checked;
+            updateProgressCounter();
+          });
+
+          const textWrap = document.createElement("div");
+          textWrap.className = "small";
+          textWrap.innerHTML =
+            '<div class="fw-semibold">' + task.title + ' <span class="text-muted">(' + task.duration_hours + "h)</span></div>" +
+            '<div class="text-muted">' + task.detail + "</div>";
+
+          row.appendChild(cb);
+          row.appendChild(textWrap);
+          list.appendChild(row);
+        });
+
+        card.appendChild(list);
+        daysContainer.appendChild(card);
+      });
+
+      updateProgressCounter();
+    }
+
+    generateBtn.addEventListener("click", function () {
+      errorEl.classList.add("d-none");
+      errorEl.textContent = "";
+
+      fetch("/api/interview-plan/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          interview_date: dateEl.value,
+          company: companyEl.value,
+          role: roleEl.value,
+          hours_per_day: hoursEl.value,
+        }),
+      })
+        .then(function (resp) { return resp.json(); })
+        .then(function (data) {
+          if (!data.success) {
+            errorEl.textContent = data.error || "Could not generate plan.";
+            errorEl.classList.remove("d-none");
+            return;
+          }
+          renderPlan(data);
+        })
+        .catch(function () {
+          errorEl.textContent = "Network error while generating plan.";
+          errorEl.classList.remove("d-none");
+        });
+    });
+
+    saveBtn.addEventListener("click", function () {
+      if (!currentPlan) return;
+      const completedIds = [];
+      (currentPlan.days || []).forEach(function (d) {
+        (d.tasks || []).forEach(function (t) {
+          if (t.completed) completedIds.push(t.id);
+        });
+      });
+      const payload = {
+        version: 1,
+        plan: currentPlan,
+        completed_task_ids: completedIds,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "interview-plan-progress.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    restoreInput.addEventListener("change", function () {
+      const file = restoreInput.files && restoreInput.files[0];
+      if (!file) return;
+      errorEl.classList.add("d-none");
+
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const plan = parsed.plan || parsed;
+          const completedSet = new Set(parsed.completed_task_ids || []);
+          (plan.days || []).forEach(function (d) {
+            (d.tasks || []).forEach(function (t) {
+              if (completedSet.size > 0) {
+                t.completed = completedSet.has(t.id);
+              }
+            });
+          });
+          dateEl.value = plan.interview_date || "";
+          companyEl.value = plan.company || "";
+          roleEl.value = plan.role || "";
+          hoursEl.value = plan.hours_per_day || 3;
+          renderPlan(plan);
+        } catch (err) {
+          errorEl.textContent = "Invalid JSON progress file.";
+          errorEl.classList.remove("d-none");
+        }
+      };
+      reader.readAsText(file);
+    });
+  })();
+</script>
+{% endblock %}

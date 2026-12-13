@@ -46,6 +46,12 @@
             aria-live="polite">
             02:00
           </span>
+          <button type="button" id="btnPauseGdTimer" class="btn btn-outline-warning btn-sm d-none">
+            Pause
+          </button>
+          <button type="button" id="btnStopGdTimer" class="btn btn-outline-danger btn-sm d-none">
+            Stop
+          </button>
           <button type="button" id="btnResetGdTimer" class="btn btn-outline-secondary btn-sm d-none">
             Reset
           </button>
@@ -81,10 +87,13 @@
           </div>
           <div class="col-md-3 d-grid">
             <button type="button" id="btnNewRandomTopic" class="btn btn-outline-primary">
-              Generate New Topic
+              <i class="fa-solid fa-shuffle me-1" aria-hidden="true"></i>Random Topic in Category
             </button>
           </div>
           <div class="col-12">
+            <small class="text-muted d-block mb-2">
+              Select a category first, then either choose a specific topic from the list or draw a random topic within that category before starting.
+            </small>
             <div class="p-3 rounded border bg-body-tertiary">
               <div class="small text-uppercase text-muted fw-semibold mb-1">Active Discussion Topic</div>
               <div id="activeGdTopicText" class="fw-bold fs-5">{{ initial_bundle.selected_topic.title }}</div>
@@ -139,11 +148,19 @@
           </div>
         </div>
 
-        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
-          <span id="gdTotalWordCounter" class="small text-muted">0 total words</span>
-          <button type="submit" id="btnEvaluateGd" class="btn btn-primary">
-            Evaluate GD Points
-          </button>
+        <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <span id="gdTotalWordCounter" class="small text-muted">0 total words</span>
+            <span id="gdDraftStatusBadge" class="badge bg-light text-secondary border small d-none" aria-live="polite"></span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" id="btnSaveGdDraft" class="btn btn-outline-secondary">
+              <i class="fa-regular fa-floppy-disk me-1" aria-hidden="true"></i>Save Draft
+            </button>
+            <button type="submit" id="btnEvaluateGd" class="btn btn-primary">
+              Submit for Feedback
+            </button>
+          </div>
         </div>
       </div>
     </form>
@@ -206,5 +223,170 @@
   </main>
 
   <script src="{{ url_for('static', filename='js/group_discussion.js') }}"></script>
+  <script>
+    (function () {
+      const toggle = document.getElementById("toggleTwoMinuteTimer");
+      const display = document.getElementById("gdTimerDisplay");
+      const pauseBtn = document.getElementById("btnPauseGdTimer");
+      const stopBtn = document.getElementById("btnStopGdTimer");
+      const resetBtn = document.getElementById("btnResetGdTimer");
+      if (!toggle || !display) return;
+
+      const TOTAL_SECONDS = 120;
+      let remaining = TOTAL_SECONDS;
+      let intervalId = null;
+      let isPaused = false;
+
+      function renderTime() {
+        const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const secs = String(remaining % 60).padStart(2, "0");
+        display.textContent = `${mins}:${secs}`;
+        if (remaining <= 0) {
+          display.className = "badge bg-warning text-dark fs-6 font-monospace";
+          display.textContent = "00:00 (Time's up — finish when ready)";
+        } else if (remaining <= 30) {
+          display.className = "badge bg-danger fs-6 font-monospace";
+        } else {
+          display.className = "badge bg-primary fs-6 font-monospace";
+        }
+      }
+
+      function stopInterval() {
+        if (intervalId) {
+          clearInterval(intervalId);
+          intervalId = null;
+        }
+      }
+
+      function startInterval() {
+        stopInterval();
+        isPaused = false;
+        if (pauseBtn) pauseBtn.textContent = "Pause";
+        intervalId = setInterval(() => {
+          if (isPaused) return;
+          if (remaining > 0) {
+            remaining -= 1;
+            renderTime();
+          } else {
+            // Never auto-submit or delete student's text
+            stopInterval();
+          }
+        }, 1000);
+      }
+
+      toggle.addEventListener("change", () => {
+        const active = toggle.checked;
+        [pauseBtn, stopBtn, resetBtn].forEach((btn) => {
+          if (btn) btn.classList.toggle("d-none", !active);
+        });
+        if (active) {
+          remaining = TOTAL_SECONDS;
+          renderTime();
+          startInterval();
+        } else {
+          stopInterval();
+          remaining = TOTAL_SECONDS;
+          display.className = "badge bg-secondary fs-6 font-monospace";
+          display.textContent = "02:00";
+        }
+      });
+
+      if (pauseBtn) {
+        pauseBtn.addEventListener("click", () => {
+          isPaused = !isPaused;
+          pauseBtn.textContent = isPaused ? "Resume" : "Pause";
+        });
+      }
+
+      if (stopBtn) {
+        stopBtn.addEventListener("click", () => {
+          stopInterval();
+          isPaused = false;
+          toggle.checked = false;
+          remaining = TOTAL_SECONDS;
+          display.className = "badge bg-secondary fs-6 font-monospace";
+          display.textContent = "02:00";
+          [pauseBtn, stopBtn, resetBtn].forEach((btn) => {
+            if (btn) btn.classList.add("d-none");
+          });
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          remaining = TOTAL_SECONDS;
+          renderTime();
+          if (toggle.checked) startInterval();
+        });
+      }
+    })();
+  </script>
+  <script>
+    (function () {
+      const DRAFT_KEY = "gd_practice_draft_v1";
+      const forEl = document.getElementById("gdPointsFor");
+      const againstEl = document.getElementById("gdPointsAgainst");
+      const neutralEl = document.getElementById("gdPointsNeutral");
+      const saveBtn = document.getElementById("btnSaveGdDraft");
+      const badge = document.getElementById("gdDraftStatusBadge");
+      const form = document.getElementById("gdPracticeForm");
+      if (!forEl || !againstEl || !neutralEl) return;
+
+      function showDraftStatus(text) {
+        if (!badge) return;
+        badge.textContent = text;
+        badge.classList.remove("d-none");
+      }
+
+      function saveDraft(explicit) {
+        const payload = {
+          forText: forEl.value,
+          againstText: againstEl.value,
+          neutralText: neutralEl.value,
+          savedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        };
+        try {
+          sessionStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+          showDraftStatus(explicit ? `Draft saved at ${payload.savedAt}` : "Draft auto-saved");
+        } catch (e) {}
+      }
+
+      function restoreDraft() {
+        try {
+          const raw = sessionStorage.getItem(DRAFT_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (!forEl.value && data.forText) forEl.value = data.forText;
+          if (!againstEl.value && data.againstText) againstEl.value = data.againstText;
+          if (!neutralEl.value && data.neutralText) neutralEl.value = data.neutralText;
+          if (data.forText || data.againstText || data.neutralText) {
+            showDraftStatus("Draft restored for this session");
+          }
+        } catch (e) {}
+      }
+
+      let timer = null;
+      [forEl, againstEl, neutralEl].forEach((el) => {
+        el.addEventListener("input", () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => saveDraft(false), 400);
+        });
+      });
+
+      if (saveBtn) {
+        saveBtn.addEventListener("click", () => saveDraft(true));
+      }
+
+      if (form) {
+        form.addEventListener("submit", () => {
+          try {
+            sessionStorage.removeItem(DRAFT_KEY);
+          } catch (e) {}
+        });
+      }
+
+      document.addEventListener("DOMContentLoaded", restoreDraft);
+    })();
+  </script>
 </body>
 </html>

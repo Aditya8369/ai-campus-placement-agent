@@ -9,7 +9,9 @@ import uuid
 import sys
 import logging
 import click
-from flask import Flask, Response, jsonify, render_template, request, sessionfrom routes import create_app
+from flask import Flask, Response, jsonify, render_template, request, session
+from routes import create_app
+from utils.rate_limiter import rate_limit
 from utils.application_tracker import (
     APPLICATION_STATUSES,
     ApplicationTrackerError,
@@ -20,7 +22,7 @@ from utils.application_tracker import (
     list_applications,
     update_application,
 )
-from utils.database import get_analysis_by_id, list_recent_analyses
+from utils.database import get_analysis_by_id, get_recent_analyses
 from utils.resume_builder import (
     ResumeBuilderError,
     extract_builder_prefill_from_analysis,
@@ -50,7 +52,6 @@ from utils.gd_coach import (
 from utils.database import save_analysis
 from utils.pdf_reader import ResumeExtractionError, extract_resume_input
 from utils.resume_section_parser import (
-    MAX_PASTED_RESUME_CHARS,
     assemble_resume_from_sections,
     parse_resume_sections,
 )
@@ -67,14 +68,6 @@ def _resolve_user_id() -> str:
     new_uid = f"sess-{uuid.uuid4().hex[:12]}"
     session["user_id"] = new_uid
     return new_uid
-
-
-@app.route("/", methods=["GET"])
-def index():
-    return render_template(
-        "index.html",
-        max_pasted_chars=MAX_PASTED_RESUME_CHARS,
-    )
 
 
 @app.route("/api/resume/preview", methods=["POST"])
@@ -230,7 +223,7 @@ __all__ = [
 ]
 @app.route("/resume-builder", methods=["GET"])
 def resume_builder_page():
-    recent_analyses = list_recent_analyses(limit=15, include_demo=True)
+    recent_analyses = get_recent_analyses(limit=15)
     requested_analysis_id = (request.args.get("analysis_id") or "").strip()
 
     target_record = None
@@ -271,7 +264,7 @@ def api_export_resume_docx():
         },
     )
 @app.route("/api/feedback/section", methods=["POST"])
-@limiter.limit(getattr(Config, "RATE_LIMIT_DEFAULT", "100/minute"))
+@rate_limit(scope="anonymous_section_feedback", is_api=True)
 def api_submit_section_feedback():
     """
     Records anonymous thumbs-up / thumbs-down feedback for an individual report section.
@@ -325,8 +318,12 @@ def outreach_generator_page():
     return render_template("outreach.html", templates=OUTREACH_TEMPLATES)
 
 
-@app.route("/api/generate-outreach", methods=["POST"])
-@limiter.limit(getattr(Config, "RATE_LIMIT_OUTREACH", "20/hour"))
+@app.route(
+    "/api/generate-outreach",
+    methods=["POST"],
+    endpoint="generate_outreach_without_analysis",
+)
+@rate_limit(scope="generate_outreach", is_api=True)
 def api_generate_outreach():
     payload = request.get_json(silent=True) or request.form.to_dict()
     try:

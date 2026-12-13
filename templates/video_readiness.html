@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Interview Readiness Check - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <style>
+    .readiness-focus:focus-visible,
+    #main-content button:focus-visible,
+    #main-content input:focus-visible,
+    #main-content select:focus-visible,
+    #main-content a:focus-visible {
+      outline: 3px solid #0d6efd;
+      outline-offset: 2px;
+    }
+    .video-stage {
+      background: #0f172a;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      overflow: hidden;
+      border-radius: 0.75rem;
+    }
+    .video-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .video-mirrored {
+      transform: scaleX(-1);
+    }
+    .mic-meter-track {
+      height: 18px;
+      background-color: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .mic-meter-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 80ms linear, background-color 150ms ease;
+      background-color: #16a34a;
+    }
+  </style>
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Main navigation">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/drive-day-checklist" class="btn btn-outline-success btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-clipboard-check me-1" aria-hidden="true"></i> Drive Checklist
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-house me-1" aria-hidden="true"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main-content" tabindex="-1" class="container py-4 py-md-5">
+    <!-- Header & Local Privacy Banner -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+      <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+          <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-3 py-1 fw-semibold small mb-2 d-inline-block">
+            <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i> 100% Local Browser Diagnostics
+          </span>
+          <h1 class="h2 fw-bold mb-1">Video Interview Readiness Check</h1>
+          <p class="text-muted mb-0">
+            Verify your camera framing, lighting, microphone input, and network latency before joining an online round.
+            Everything runs strictly in your browser; <strong>no video or audio ever leaves your device or is stored</strong>.
+          </p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+          <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
+            <button type="button" id="startMediaCheckBtn" class="btn btn-primary rounded-pill px-4 fw-semibold">
+              <i class="fa-solid fa-video me-1" aria-hidden="true"></i> Start Camera &amp; Mic Check
+            </button>
+            <button type="button" id="stopMediaCheckBtn" class="btn btn-outline-secondary rounded-pill px-3" disabled>
+              <i class="fa-solid fa-stop me-1" aria-hidden="true"></i> Stop
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Permission Denied / Hardware Error Guidance -->
+    <div id="permissionDeniedCard" class="alert alert-danger border-danger shadow-sm rounded-4 p-4 mb-4 d-none" role="alert" aria-live="assertive">
+      <div class="d-flex align-items-start gap-3">
+        <i class="fa-solid fa-triangle-exclamation fs-3 mt-1 text-danger" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+          <h2 class="h5 fw-bold mb-1" id="permissionErrorHeading">Camera or Microphone Permission Needed</h2>
+          <p class="mb-2" id="permissionErrorDetail">
+            Browser access to your camera or microphone was blocked or unavailable.
+          </p>
+          <ul class="small mb-3">
+            <li><strong>Chrome / Edge:</strong> Click the lock or tune icon next to the URL bar, set <em>Camera</em> and <em>Microphone</em> to <strong>Allow</strong>, then click Retry.</li>
+            <li><strong>Firefox:</strong> Click the blocked camera/microphone icon in the address bar, remove the temporary block, and allow access when prompted.</li>
+            <li><strong>Safari:</strong> Open <em>Safari &rarr; Settings &rarr; Websites &rarr; Camera &amp; Microphone</em> and select <strong>Allow</strong> for this site.</li>
+            <li><strong>Device in use:</strong> Close any other meeting app (Zoom, Teams, Meet) that may hold exclusive camera access.</li>
+          </ul>
+          <button type="button" id="retryPermissionBtn" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i> Retry Permission Check
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Camera & Lighting Preview -->
+      <div class="col-lg-7">
+        <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="cameraSectionHeading">
+          <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="h5 card-title fw-bold mb-0" id="cameraSectionHeading">
+              <i class="fa-solid fa-camera text-primary me-2" aria-hidden="true"></i>Camera &amp; Lighting Preview
+            </h2>
+            <span id="cameraStatusBadge" class="badge bg-secondary-subtle text-secondary border rounded-pill px-3 py-1" aria-live="polite">
+              Not Started
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="video-stage mb-3">
+              <video id="cameraPreview" class="video-mirrored" autoplay muted playsinline aria-label="Local camera preview"></video>
+              <div id="cameraPlaceholder" class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white text-center p-3">
+                <i class="fa-solid fa-video-slash fs-1 opacity-75 mb-2" aria-hidden="true"></i>
+                <p class="mb-1 fw-semibold">Camera preview is off</p>
+                <p class="small text-white-50 mb-0">Activate &ldquo;Start Camera &amp; Mic Check&rdquo; above to preview locally.</p>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-sm-6">
+                <label for="cameraSelect" class="form-label small fw-semibold mb-1">Camera Device</label>
+                <select id="cameraSelect" class="form-select form-select-sm" disabled>
+                  <option value="">Default camera</option>
+                </select>
+              </div>
+              <div class="col-sm-6">
+                <label for="micSelect" class="form-label small fw-semibold mb-1">Microphone Device</label>
+                <select id="micSelect" class="form-select form-select-sm" disabled>
+                  <option value="">Default microphone</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top small">
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="mirrorPreviewToggle" checked>
+                <label class="form-check-label" for="mirrorPreviewToggle">Mirror self-view</label>
+              </div>
+              <div class="d-flex flex-wrap gap-3 text-muted">
+                <span>Resolution: <strong id="cameraResolutionText">--</strong></span>
+                <span>Lighting: <strong id="lightingQualityText" aria-live="polite">Waiting for camera</strong></span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Microphone Meter, Connection Check & Checklist -->
+      <div class="col-lg-5 d-flex flex-column gap-4">
+        <!-- Microphone Level Meter -->
+        <section class="card border-0 shadow-sm rounded-4" aria-labelledby="micSectionHeading">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h2 class="h5 card-title fw-bold mb-0" id="micSectionHeading">
+              <i class="fa-solid fa-microphone text-success me-2" aria-hidden="true"></i>Microphone Input Meter
+            </h2>
+            <span id="micStatusBadge" class="badge bg-secondary-subtle text-secondary border rounded-pill px-3 py-1" aria-live="polite">
+              Idle
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center small mb-1">
+              <label for="micMeterBar" class="fw-semibold mb-0">Speak a sentence to test input level:</label>
+              <span id="micLevelPercent" class="fw-bold font-monospace">0%</span>
+            </div>
+            <div class="mic-meter-track mb-2">
+              <div id="micMeterBar"
+                   class="mic-meter-fill"
+                   role="progressbar"
+                   aria-label="Microphone input level"
+                   aria-valuemin="0"
+                   aria-valuemax="100"
+                   aria-valuenow="0"></div>
+            </div>
+            <p id="micGuidanceText" class="small text-muted mb-2" aria-live="polite">
+              Start the check to verify your microphone picks up your voice clearly without clipping.
+            </p>
+            <button type="button" id="testSpeakerBtn" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+              <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i> Play Test Chime (Local)
+            </button>
+          </div>
+        </section>
+
+        <!-- Basic Connection Quality Check -->
+        <section class="card border-0 shadow-sm rounded-4" aria-labelledby="connectionSectionHeading">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h2 class="h5 card-title fw-bold mb-0" id="connectionSectionHeading">
+              <i class="fa-solid fa-wifi text-info me-2" aria-hidden="true"></i>Connection Quality
+            </h2>
+            <button type="button" id="checkConnectionBtn" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+              <i class="fa-solid fa-gauge-high me-1" aria-hidden="true"></i> Retest
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="row g-2 text-center mb-2">
+              <div class="col-4">
+                <div class="p-2 bg-light rounded-3">
+                  <div class="small text-muted">Status</div>
+                  <div id="connOnlineStatus" class="fw-bold text-dark">--</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-2 bg-light rounded-3">
+                  <div class="small text-muted">Latency</div>
+                  <div id="connLatencyMs" class="fw-bold font-monospace text-dark">--</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-2 bg-light rounded-3">
+                  <div class="small text-muted">Network</div>
+                  <div id="connTypeInfo" class="fw-bold text-dark">--</div>
+                </div>
+              </div>
+            </div>
+            <p id="connQualitySummary" class="small text-muted mb-0" aria-live="polite">
+              Checking local connection latency...
+            </p>
+          </div>
+        </section>
+
+        <!-- Environment & Backup Checklist -->
+        <section class="card border-0 shadow-sm rounded-4" aria-labelledby="checklistSectionHeading">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h2 class="h5 card-title fw-bold mb-0" id="checklistSectionHeading">
+              <i class="fa-solid fa-list-check text-warning me-2" aria-hidden="true"></i>Interview Setup Checklist
+            </h2>
+            <span id="checklistProgressBadge" class="badge bg-light text-dark border rounded-pill px-3 py-1" aria-live="polite">
+              0 / 5 checked
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="d-flex flex-column gap-2" role="group" aria-label="Pre-interview environment checklist">
+              <div class="form-check">
+                <input class="form-check-input readiness-checklist-item" type="checkbox" id="chkLighting" data-key="lighting">
+                <label class="form-check-label" for="chkLighting"><strong>Lighting:</strong> Face is evenly lit from the front (no bright backlight window).</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input readiness-checklist-item" type="checkbox" id="chkBackground" data-key="background">
+                <label class="form-check-label" for="chkBackground"><strong>Background &amp; Quiet Room:</strong> Clean, distraction-free wall and closed door.</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input readiness-checklist-item" type="checkbox" id="chkCharging" data-key="charging">
+                <label class="form-check-label" for="chkCharging"><strong>Charging &amp; Power:</strong> Laptop/phone plugged in <span id="batteryHint" class="text-muted small"></span>.</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input readiness-checklist-item" type="checkbox" id="chkBackupLink" data-key="backup_link">
+                <label class="form-check-label" for="chkBackupLink"><strong>Backup Link Ready:</strong> Meeting invite link &amp; phone hotspot tested as fallback.</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input readiness-checklist-item" type="checkbox" id="chkDoNotDisturb" data-key="dnd">
+                <label class="form-check-label" for="chkDoNotDisturb"><strong>Do Not Disturb:</strong> System notifications silenced and heavy tabs closed.</label>
+              </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+              <button type="button" id="resetChecklistBtn" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                Reset Checklist
+              </button>
+              <a href="/drive-day-checklist" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold">
+                Open Drive Day Checklist <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/video_readiness.js') }}" defer></script>
+</body>
+</html>

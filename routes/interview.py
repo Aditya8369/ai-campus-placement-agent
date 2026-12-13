@@ -208,6 +208,17 @@ def academic_questions_guide() -> str:
     return render_template("academic_questions_guide.html")
 
 
+@interview_bp.route("/video-readiness")
+@interview_bp.route("/interview/readiness-check")
+def video_readiness_check() -> str:
+    """
+    Renders the client-side video interview readiness checker (#1134).
+    All camera, microphone, lighting, and connection checks run strictly in the browser;
+    no media or audio leaves the device.
+    """
+    return render_template("video_readiness.html")
+
+
 @interview_bp.route("/interview/<analysis_id>")
 def interview(analysis_id: str) -> str:
     """
@@ -227,7 +238,21 @@ def interview(analysis_id: str) -> str:
         flash("Cannot initialize mock interview. Parent analysis not found.", "error")
         return redirect(url_for("index"))
 
-    raw_round = request.args.get("round", "").strip().lower()
+    saved_filters_map = flask_session.get("interview_filters") or {}
+    saved_filters = saved_filters_map.get(analysis_id, {}) if isinstance(saved_filters_map, dict) else {}
+    reset_requested = request.args.get("reset_filters", "").strip().lower() in ("1", "true", "yes")
+    if reset_requested:
+        saved_filters = {}
+        if isinstance(saved_filters_map, dict) and analysis_id in saved_filters_map:
+            saved_filters_map.pop(analysis_id, None)
+            flask_session["interview_filters"] = saved_filters_map
+
+    has_explicit_round = "round" in request.args
+    raw_round = (
+        request.args.get("round", "")
+        if has_explicit_round
+        else ("" if reset_requested else saved_filters.get("round", ""))
+    ).strip().lower()
     round_map = {"hr": "HR", "technical": "Technical", "behavioral": "Behavioral"}
     active_round = round_map.get(raw_round, "All")
 
@@ -237,8 +262,31 @@ def interview(analysis_id: str) -> str:
         get_difficulty_metadata,
         generate_difficulty_interview_questions,
     )
-    selected_difficulty = normalize_difficulty(request.args.get("difficulty"))
+    has_explicit_difficulty = "difficulty" in request.args
+    raw_difficulty = (
+        request.args.get("difficulty")
+        if has_explicit_difficulty
+        else (None if reset_requested else saved_filters.get("difficulty"))
+    )
+    selected_difficulty = normalize_difficulty(raw_difficulty)
     difficulty_meta = get_difficulty_metadata(selected_difficulty)
+
+    filters_restored = (
+        not reset_requested
+        and not has_explicit_round
+        and not has_explicit_difficulty
+        and bool(saved_filters)
+        and (active_round != "All" or selected_difficulty != "Intermediate")
+    )
+
+    if not reset_requested:
+        if not isinstance(saved_filters_map, dict):
+            saved_filters_map = {}
+        saved_filters_map[analysis_id] = {
+            "round": active_round,
+            "difficulty": selected_difficulty,
+        }
+        flask_session["interview_filters"] = saved_filters_map
 
     # Interviewer style / persona selection (#686)
     from utils.interviewer_style_service import (
@@ -348,9 +396,38 @@ def interview(analysis_id: str) -> str:
             conn.close()
         interview_session = get_interview_session(session_id)
 
-    # Check session state status (#265)
+    # Check session state status (#265, #1504)
     from utils.interview_session_service import ensure_interview_session_pause_table
     ensure_interview_session_pause_table()
+
+    if interview_session and not interview_session.get("completed"):
+        q_list = interview_session.get("questions") or []
+        ans_list = interview_session.get("answers") or []
+        furthest_answered = max(
+            (a.get("question_index", -1) for a in ans_list if isinstance(a, dict)),
+            default=-1,
+        )
+        resumed_idx = max(int(interview_session.get("current_question_index") or 0), furthest_answered + 1)
+        if q_list and resumed_idx >= len(q_list):
+            update_interview_session(
+                interview_id=session_id,
+                current_question_index=len(q_list) - 1,
+                answers_list=ans_list,
+                completed=True,
+            )
+            interview_session = get_interview_session(session_id)
+        elif resumed_idx != int(interview_session.get("current_question_index") or 0):
+            update_interview_session(
+                interview_id=session_id,
+                current_question_index=resumed_idx,
+                answers_list=ans_list,
+                completed=False,
+            )
+            interview_session["current_question_index"] = resumed_idx
+
+    if interview_session:
+        interview_session["can_resume"] = not bool(interview_session.get("completed"))
+
     session_status = interview_session.get("status") or ("Completed" if interview_session.get("completed") else "In Progress")
 
     session_summary = None
@@ -370,6 +447,8 @@ def interview(analysis_id: str) -> str:
         current_style=selected_style,
         style_meta=style_meta,
         company_name=analysis_record.get("company_name", "General"),
+        filters_restored=filters_restored,
+        filters_reset=reset_requested,
     )
 
 
@@ -400,6 +479,13 @@ def submit_interview_answer(analysis_id: str):
 
         if not session:
             return jsonify({"error": "Mock interview session was not found."}), 404
+
+        if bool(session.get("completed")) or str(session.get("status") or "").strip().lower() == "completed":
+            return jsonify({
+                "success": False,
+                "completed": True,
+                "error": "Completed interview sessions cannot be resumed or modified.",
+            }), 409
 
         # Read JSON POST payloads
         candidate_response = post_data.get("answer", "").strip()
@@ -436,22 +522,53 @@ def submit_interview_answer(analysis_id: str):
             interviewer_style=target_style,
         )
 
-        # Enhance with deep STAR evaluation and non-verbal speech telemetry
-        speech_telemetry = post_data.get("speech_metrics") or {}
-        star_eval = star_evaluation_agent.evaluate_star(
-            question=target_question["question"],
+        # Attach response-grounded feedback explanation
+        from utils.answer_feedback_explainer import build_feedback_explanation
+        evaluation_results["feedback_explanation"] = build_feedback_explanation(
             answer=candidate_response,
-            question_type=target_question["type"],
-            speech_metrics=speech_telemetry
+            question_type=q_type,
+            evaluation_results=evaluation_results,
         )
-        evaluation_results["star_evaluation"] = star_eval
-        if "star_score" in star_eval:
-            evaluation_results["star_score"] = star_eval["star_score"]
+
+        # Enhance behavioral answers with deep STAR evaluation and speech telemetry;
+        # technical/coding questions are not penalized for missing STAR elements (#1508).
+        speech_telemetry = post_data.get("speech_metrics") or {}
+        if is_behav:
+            star_eval = star_evaluation_agent.evaluate_star(
+                question=target_question["question"],
+                answer=candidate_response,
+                question_type=target_question["type"],
+                speech_metrics=speech_telemetry
+            )
+            evaluation_results["star_evaluation"] = star_eval
+            if star_eval.get("star_score") is not None:
+                evaluation_results["star_score"] = star_eval["star_score"]
+        else:
+            evaluation_results["star_evaluation"] = None
+
+        # Normalize an overall numeric score on evaluation_results for SQLite persistence (#1504)
+        if evaluation_results.get("score") is None:
+            comp_scores = [
+                evaluation_results.get("technical_accuracy"),
+                evaluation_results.get("communication_score"),
+                evaluation_results.get("confidence_score"),
+                evaluation_results.get("verbal_clarity_score"),
+            ]
+            valid_comp = [
+                float(val) for val in comp_scores
+                if isinstance(val, (int, float)) and not isinstance(val, bool)
+            ]
+            if valid_comp:
+                evaluation_results["score"] = round(sum(valid_comp) / len(valid_comp), 2)
+            elif isinstance(evaluation_results.get("star_score"), (int, float)):
+                evaluation_results["score"] = round(float(evaluation_results["star_score"]), 2)
 
         # Timed Answer Mode metadata & telemetry (#431)
         is_timed = bool(post_data.get("is_timed", False))
         raw_taken = post_data.get("time_taken_seconds")
         raw_limit = post_data.get("time_limit_seconds")
+        raw_elapsed = post_data.get("elapsed_seconds")
+        raw_word_count = post_data.get("word_count")
 
         time_taken_seconds = None
         if raw_taken is not None:
@@ -460,12 +577,32 @@ def submit_interview_answer(analysis_id: str):
             except (ValueError, TypeError):
                 time_taken_seconds = None
 
+        elapsed_seconds = None
+        if raw_elapsed is not None and not isinstance(raw_elapsed, bool):
+            try:
+                elapsed_seconds = max(0, int(round(float(raw_elapsed))))
+            except (ValueError, TypeError):
+                elapsed_seconds = None
+        if elapsed_seconds is None:
+            elapsed_seconds = time_taken_seconds if time_taken_seconds is not None else 0
+
+        if raw_word_count is not None and not isinstance(raw_word_count, bool):
+            try:
+                word_count = max(0, int(raw_word_count))
+            except (ValueError, TypeError):
+                word_count = len(candidate_response.split()) if candidate_response else 0
+        else:
+            word_count = len(candidate_response.split()) if candidate_response else 0
+
         time_limit_seconds = None
         if raw_limit is not None:
             try:
                 time_limit_seconds = max(1, int(round(float(raw_limit))))
             except (ValueError, TypeError):
                 time_limit_seconds = None
+
+        evaluation_results["elapsed_seconds"] = elapsed_seconds
+        evaluation_results["word_count"] = word_count
 
         time_display = None
         if is_timed or time_taken_seconds is not None:
@@ -498,6 +635,8 @@ def submit_interview_answer(analysis_id: str):
             "time_taken_seconds": time_taken_seconds,
             "time_limit_seconds": time_limit_seconds,
             "time_display": time_display,
+            "elapsed_seconds": elapsed_seconds,
+            "word_count": word_count,
             "interviewer_style": target_style,
         }
 
@@ -554,6 +693,21 @@ def submit_interview_answer(analysis_id: str):
             answers_list=answers_list,
             completed=is_completed
         )
+        try:
+            conn_state = get_db_connection()
+            c_state = conn_state.cursor()
+            c_state.execute(
+                "UPDATE interview_session_state SET current_question_index = ?, status = ? WHERE session_id = ?",
+                (
+                    next_question_index if not is_completed else question_index,
+                    "Completed" if is_completed else "In Progress",
+                    session_id,
+                ),
+            )
+            conn_state.commit()
+            conn_state.close()
+        except Exception:
+            pass
 
         
         # Record preparation activity for candidate streak tracking (#236)
@@ -650,6 +804,8 @@ def submit_interview_answer(analysis_id: str):
             "time_taken_seconds": time_taken_seconds,
             "time_limit_seconds": time_limit_seconds,
             "time_display": time_display,
+            "elapsed_seconds": elapsed_seconds,
+            "word_count": word_count,
         }
 
         if is_completed:
@@ -864,7 +1020,7 @@ def api_pause_interview_session(session_id: str):
     q_index = payload.get("question_index")
 
     try:
-        from utils.interview_session_service import pause_interview_session
+        from utils.interview_session_service import SessionCompletedError, pause_interview_session
         result = pause_interview_session(
             session_id=session_id,
             student_id=str(student_id),
@@ -876,6 +1032,8 @@ def api_pause_interview_session(session_id: str):
             "message": "Interview session paused successfully.",
             "data": result
         }), 200
+    except SessionCompletedError as sce:
+        return jsonify({"status": "error", "success": False, "completed": True, "message": str(sce)}), 409
     except KeyError as ke:
         return jsonify({"status": "error", "message": str(ke)}), 404
     except PermissionError as pe:
@@ -898,7 +1056,7 @@ def api_resume_interview_session(session_id: str):
     )
 
     try:
-        from utils.interview_session_service import resume_interview_session
+        from utils.interview_session_service import SessionCompletedError, resume_interview_session
         result = resume_interview_session(
             session_id=session_id,
             student_id=str(student_id)
@@ -908,6 +1066,8 @@ def api_resume_interview_session(session_id: str):
             "message": "Interview session resumed.",
             "data": result
         }), 200
+    except SessionCompletedError as sce:
+        return jsonify({"status": "error", "success": False, "completed": True, "message": str(sce)}), 409
     except KeyError as ke:
         return jsonify({"status": "error", "message": str(ke)}), 404
     except PermissionError as pe:
@@ -1066,7 +1226,7 @@ def reset_interview_session(analysis_id: str):
             conn = get_db_connection()
             c = conn.cursor()
             c.execute("UPDATE interviews SET status = 'In Progress' WHERE id = ?", (session_id,))
-            c.execute("UPDATE interview_session_state SET status = 'In Progress', pause_timestamp = NULL WHERE session_id = ?", (session_id,))
+            c.execute("UPDATE interview_session_state SET status = 'In Progress', current_question_index = 0, last_paused_at = NULL WHERE session_id = ?", (session_id,))
             conn.commit()
             conn.close()
         except Exception as e_st:
@@ -3049,6 +3209,7 @@ def api_aptitude_submit():
     time_limit_seconds = int(payload.get("time_limit_seconds", 600))
     timed_out = bool(payload.get("timed_out", False))
     test_category = payload.get("test_category", "all")
+    question_timings = payload.get("question_timings") or {}
 
     if not question_ids:
         return jsonify({"status": "error", "message": "Field 'question_ids' is required."}), 400
@@ -3061,7 +3222,8 @@ def api_aptitude_submit():
             time_taken_seconds=time_taken_seconds,
             time_limit_seconds=time_limit_seconds,
             timed_out=timed_out,
-            test_category=test_category
+            test_category=test_category,
+            question_timings=question_timings,
         )
         return jsonify({
             "status": "success",
@@ -3070,6 +3232,163 @@ def api_aptitude_submit():
     except Exception as e:
         logger.error(f"Error evaluating aptitude submission: {e}")
         return jsonify({"status": "error", "message": "Failed to evaluate aptitude test submission."}), 500
+
+
+def _resolve_mock_assessment_owner() -> Tuple[Optional[str], Optional[Any]]:
+    """Resolve authenticated student_id from session; reject cross-user access."""
+    uid = flask_session.get("user_id")
+    if not uid and isinstance(flask_session.get("user"), dict):
+        uid = flask_session["user"].get("id")
+
+    if uid:
+        uid_str = str(uid).strip()
+        requested = request.args.get("student_id")
+        if requested is None and request.is_json:
+            body = request.get_json(silent=True) or {}
+            requested = body.get("student_id")
+        if requested is not None and str(requested).strip() and str(requested).strip() != uid_str:
+            return None, (
+                jsonify({"status": "error", "message": "Forbidden: cannot access another user's mock assessments."}),
+                403,
+            )
+        return uid_str, None
+
+    if current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+        return "default_student", None
+
+    return None, (jsonify({"status": "error", "message": "Authentication required."}), 401)
+
+
+@interview_bp.route("/mock-assessment", methods=["GET"])
+def mock_assessment_view():
+    """Render full-length company-pattern multi-section mock OA interface (#1217)."""
+    from utils.mock_assessment_service import (
+        list_assessment_patterns,
+        list_user_mock_assessments,
+    )
+
+    uid = flask_session.get("user_id")
+    if not uid and isinstance(flask_session.get("user"), dict):
+        uid = flask_session["user"].get("id")
+    is_authenticated = bool(uid)
+    if not uid and current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+        uid = "default_student"
+        is_authenticated = True
+
+    patterns = list_assessment_patterns()
+    history = list_user_mock_assessments(str(uid)) if uid else []
+    selected_pattern = (request.args.get("pattern") or "").strip().lower()
+    selected_company = (request.args.get("company") or "").strip()
+
+    return render_template(
+        "mock_assessment.html",
+        patterns=patterns,
+        patterns_json=json.dumps(patterns),
+        history=history,
+        is_authenticated=is_authenticated,
+        selected_pattern=selected_pattern,
+        selected_company=selected_company,
+    )
+
+
+@interview_bp.route("/api/mock-assessment/patterns", methods=["GET"])
+def api_mock_assessment_patterns():
+    """Return available company and generic campus mock OA patterns (#1217)."""
+    from utils.mock_assessment_service import list_assessment_patterns
+
+    return jsonify({"status": "success", "patterns": list_assessment_patterns()}), 200
+
+
+@interview_bp.route("/api/mock-assessment/start", methods=["POST"])
+def api_mock_assessment_start():
+    """Start a timed multi-section mock OA for the authenticated student (#1217)."""
+    from utils.mock_assessment_service import start_mock_assessment
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    pattern_id = payload.get("pattern_id")
+    company_name = payload.get("company_name")
+    try:
+        assessment = start_mock_assessment(
+            owner_id,
+            pattern_id=pattern_id,
+            company_name=company_name,
+        )
+        return jsonify({"status": "success", "assessment": assessment}), 201
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to start mock assessment: {exc}")
+        return jsonify({"status": "error", "message": "Failed to start mock assessment."}), 500
+
+
+@interview_bp.route("/api/mock-assessment/submit", methods=["POST"])
+def api_mock_assessment_submit():
+    """Submit completed multi-section mock OA answers and save private result (#1217)."""
+    from utils.mock_assessment_service import submit_mock_assessment
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    payload = request.get_json(silent=True) or {}
+    assessment_id = payload.get("assessment_id", "")
+    section_submissions = payload.get("section_submissions")
+    if section_submissions is None or not isinstance(section_submissions, dict):
+        return jsonify({"status": "error", "message": "section_submissions object is required."}), 400
+
+    try:
+        result = submit_mock_assessment(
+            owner_id,
+            assessment_id,
+            section_submissions=section_submissions,
+        )
+        return jsonify({"status": "success", "result": result}), 200
+    except PermissionError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 403
+    except LookupError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    except Exception as exc:
+        logger.error(f"Failed to submit mock assessment: {exc}")
+        return jsonify({"status": "error", "message": "Failed to submit mock assessment."}), 500
+
+
+@interview_bp.route("/api/mock-assessment/history", methods=["GET"])
+def api_mock_assessment_history():
+    """List submitted mock assessment results privately for the authenticated student (#1217)."""
+    from utils.mock_assessment_service import list_user_mock_assessments
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    attempts = list_user_mock_assessments(owner_id)
+    return jsonify({"status": "success", "attempts": attempts, "count": len(attempts)}), 200
+
+
+@interview_bp.route("/api/mock-assessment/attempts/<assessment_id>", methods=["GET"])
+def api_mock_assessment_detail(assessment_id: str):
+    """Fetch one private submitted mock assessment result by ID (#1217)."""
+    from utils.mock_assessment_service import get_mock_assessment_attempt
+
+    owner_id, err_resp = _resolve_mock_assessment_owner()
+    if err_resp is not None:
+        return err_resp
+
+    try:
+        attempt = get_mock_assessment_attempt(owner_id, assessment_id)
+        return jsonify({"status": "success", "attempt": attempt}), 200
+    except PermissionError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 403
+    except LookupError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
 
 
 @interview_bp.route("/api/aptitude/history", methods=["GET"])
@@ -3351,1012 +3670,86 @@ def api_clear_interview_checkpoint():
     return jsonify({"status": "success", "cleared": cleared}), 200
 
 
-# ==============================================================================
-# Behavioural Stories Bank Routes & Endpoints (#687)
-# ==============================================================================
+@interview_bp.route("/interview-plan", methods=["GET"])
+def interview_plan_view():
+    """Renders the Short-Notice Interview Prep Planner page."""
+    return render_template("interview_plan.html")
 
-@interview_bp.route("/stories", methods=["GET", "POST"])
-@interview_bp.route("/interview/stories", methods=["GET", "POST"])
-def behavioural_stories_view():
-    """
-    Renders and manages the student's personal STAR stories bank (#687).
-    Guarantees strict privacy: students only access their own stories.
-    """
-    student_id = _get_current_student_id()
 
-    if request.method == "POST":
-        title = request.form.get("title", "").strip()
-        situation = request.form.get("situation", "").strip()
-        task = request.form.get("task", "").strip()
-        action = request.form.get("action", "").strip()
-        result = request.form.get("result", "").strip()
-        raw_tags = request.form.get("tags") or request.form.getlist("competencies")
+@interview_bp.route("/api/interview-plan/generate", methods=["POST"])
+def api_generate_interview_plan():
+    """Generates an adaptive day-by-day interview plan for the remaining days."""
+    from utils.short_notice_plan_service import generate_short_notice_plan
 
-        if not title:
-            flash("Story title is required.", "danger")
-            return redirect(url_for("interview.behavioural_stories_view"))
-
-        try:
-            behavioural_story_service.create_story(
-                student_id=student_id,
-                title=title,
-                situation=situation,
-                task=task,
-                action=action,
-                result=result,
-                tags=raw_tags,
-            )
-            flash("New behavioural story added to your bank!", "success")
-        except Exception as e:
-            logger.error(f"Failed to create story: {e}")
-            flash(f"Could not save story: {e}", "danger")
-
-        return redirect(url_for("interview.behavioural_stories_view"))
-
-    # GET request
-    tag_filter = request.args.get("tag", "").strip()
-    search_query = request.args.get("search", "").strip()
-
-    stories = behavioural_story_service.list_stories(
-        student_id=student_id,
-        tag_filter=tag_filter if tag_filter else None,
-        search_query=search_query if search_query else None,
+    payload = request.get_json(silent=True) or request.form
+    result = generate_short_notice_plan(
+        interview_date=payload.get("interview_date", ""),
+        company=payload.get("company", ""),
+        role=payload.get("role", ""),
+        hours_per_day=payload.get("hours_per_day", 3.0),
     )
-    stats = behavioural_story_service.get_student_story_stats(student_id)
-
-    return render_template(
-        "my_stories.html",
-        stories=stories,
-        stats=stats,
-        active_tag=tag_filter,
-        search_query=search_query,
-        core_tags=CORE_COMPETENCY_TAGS,
-        student_id=student_id,
-    )
-
-
-@interview_bp.route("/stories/<story_id>/edit", methods=["POST"])
-@interview_bp.route("/interview/stories/<story_id>/edit", methods=["POST"])
-def edit_behavioural_story_view(story_id: str):
-    """Updates an existing STAR story belonging strictly to the current student."""
-    student_id = _get_current_student_id()
-    title = request.form.get("title", "").strip()
-    situation = request.form.get("situation", "").strip()
-    task = request.form.get("task", "").strip()
-    action = request.form.get("action", "").strip()
-    result = request.form.get("result", "").strip()
-    raw_tags = request.form.get("tags") or request.form.getlist("competencies")
-
-    if not title:
-        flash("Story title cannot be empty.", "danger")
-        return redirect(url_for("interview.behavioural_stories_view"))
-
-    updated = behavioural_story_service.update_story(
-        story_id=story_id,
-        student_id=student_id,
-        title=title,
-        situation=situation,
-        task=task,
-        action=action,
-        result=result,
-        tags=raw_tags,
-    )
-
-    if updated:
-        flash("Story successfully updated!", "success")
-    else:
-        flash("Story not found or you do not have permission to edit it.", "danger")
-
-    return redirect(url_for("interview.behavioural_stories_view"))
-
-
-@interview_bp.route("/stories/<story_id>/delete", methods=["POST"])
-@interview_bp.route("/interview/stories/<story_id>/delete", methods=["POST"])
-def delete_behavioural_story_view(story_id: str):
-    """Deletes a STAR story belonging strictly to the current student."""
-    student_id = _get_current_student_id()
-    deleted = behavioural_story_service.delete_story(story_id=story_id, student_id=student_id)
-
-    if deleted:
-        flash("Story deleted from your story bank.", "info")
-    else:
-        flash("Story not found or you do not have permission to delete it.", "danger")
-
-    return redirect(url_for("interview.behavioural_stories_view"))
-
-
-@interview_bp.route("/api/stories", methods=["GET", "POST"])
-@csrf.exempt
-def api_behavioural_stories():
-    """REST API endpoint to list or create student STAR stories."""
-    student_id = _get_current_student_id()
-
-    if request.method == "GET":
-        tag = request.args.get("tag")
-        search = request.args.get("search")
-        stories = behavioural_story_service.list_stories(student_id, tag_filter=tag, search_query=search)
-        stats = behavioural_story_service.get_student_story_stats(student_id)
-        return jsonify({
-            "status": "success",
-            "count": len(stories),
-            "stories": stories,
-            "stats": stats,
-        }), 200
-
-    payload = request.get_json(silent=True) or request.form or {}
-    title = (payload.get("title") or "").strip()
-    if not title:
-        return jsonify({"status": "error", "message": "Story title is required."}), 400
-
-    try:
-        story = behavioural_story_service.create_story(
-            student_id=student_id,
-            title=title,
-            situation=payload.get("situation", ""),
-            task=payload.get("task", ""),
-            action=payload.get("action", ""),
-            result=payload.get("result", ""),
-            tags=payload.get("tags") or payload.get("competencies"),
-        )
-        return jsonify({"status": "success", "story": story}), 201
-    except Exception as e:
-        logger.error(f"Error creating story via API: {e}")
-        return jsonify({"status": "error", "message": str(e)}), 400
-
-
-@interview_bp.route("/api/stories/<story_id>", methods=["GET", "PUT", "PATCH", "DELETE", "POST"])
-@csrf.exempt
-def api_behavioural_story_item(story_id: str):
-    """REST API endpoint to get, update, or delete a single story."""
-    student_id = _get_current_student_id()
-
-    if request.method == "GET":
-        story = behavioural_story_service.get_story(story_id, student_id)
-        if not story:
-            return jsonify({"status": "error", "message": "Story not found or unauthorized."}), 404
-        return jsonify({"status": "success", "story": story}), 200
-
-    if request.method == "DELETE":
-        deleted = behavioural_story_service.delete_story(story_id, student_id)
-        if not deleted:
-            return jsonify({"status": "error", "message": "Story not found or unauthorized."}), 404
-        return jsonify({"status": "success", "message": "Story deleted."}), 200
-
-    # PUT/PATCH/POST update
-    payload = request.get_json(silent=True) or request.form or {}
-    try:
-        updated = behavioural_story_service.update_story(
-            story_id=story_id,
-            student_id=student_id,
-            title=payload.get("title"),
-            situation=payload.get("situation"),
-            task=payload.get("task"),
-            action=payload.get("action"),
-            result=payload.get("result"),
-            tags=payload.get("tags") or payload.get("competencies"),
-        )
-        if not updated:
-            return jsonify({"status": "error", "message": "Story not found or unauthorized."}), 404
-        return jsonify({"status": "success", "story": updated}), 200
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 400
-
-
-@interview_bp.route("/api/stories/match", methods=["GET", "POST"])
-@csrf.exempt
-def api_match_behavioural_stories():
-    """
-    Finds and ranks candidate stories matching a question's competency keywords (#687).
-    Used as an in-interview prompt to remind candidates of their best examples.
-    """
-    student_id = _get_current_student_id()
-    if request.method == "POST":
-        payload = request.get_json(silent=True) or request.form or {}
-        question_text = (payload.get("question") or payload.get("question_text") or "").strip()
-        category = payload.get("category")
-    else:
-        question_text = (request.args.get("question") or request.args.get("question_text") or "").strip()
-        category = request.args.get("category")
-
-    matches = behavioural_story_service.match_stories_for_question(
-        student_id=student_id,
-        question_text=question_text,
-        question_category=category,
-    )
-    detected = behavioural_story_service.detect_question_competencies(question_text)
-
-    return jsonify({
-        "status": "success",
-        "question": question_text,
-        "detected_competencies": detected,
-        "match_count": len(matches),
-        "matches": matches,
-    }), 200
-
-
-# ---------------------------------------------------------------------------
-# Searchable Interview Question Bank (#759)
-# ---------------------------------------------------------------------------
-
-@interview_bp.route("/interview/question-bank", methods=["GET"])
-@interview_bp.route("/question-bank", methods=["GET"])
-def view_question_bank():
-    """
-    Renders the searchable interview question bank with tag filters,
-    short answer outlines, and session favorites list (#759).
-    """
-    from utils.question_bank_service import question_bank_service
-
-    query = request.args.get("q", "").strip()
-    category = request.args.get("category", "").strip() or None
-    difficulty = request.args.get("difficulty", "").strip() or None
-    role = request.args.get("role", "").strip() or None
-    tag = request.args.get("tag", "").strip() or None
-
-    filtered_questions = question_bank_service.search_and_filter(
-        query=query,
-        category=category,
-        difficulty=difficulty,
-        role=role,
-        tag=tag
-    )
-
-    filter_options = question_bank_service.get_filter_options()
-    session_favorites = flask_session.get("interview_question_favorites", [])
-
-    return render_template(
-        "interview_question_bank.html",
-        questions=filtered_questions,
-        filter_options=filter_options,
-        current_query=query,
-        current_category=category or "all",
-        current_difficulty=difficulty or "all",
-        current_role=role or "all",
-        current_tag=tag or "all",
-        session_favorites=session_favorites,
-        session_favorites_json=json.dumps(session_favorites),
-        total_matching=len(filtered_questions),
-    )
-
-
-@interview_bp.route("/api/interview/question-bank", methods=["GET"])
-def api_get_question_bank():
-    """
-    Returns filtered interview questions and session favorites state (#759).
-    Supports concurrent search query and category, difficulty, role, and tag filters.
-    """
-    from utils.question_bank_service import question_bank_service
-
-    query = request.args.get("q", "").strip()
-    category = request.args.get("category", "").strip() or None
-    difficulty = request.args.get("difficulty", "").strip() or None
-    role = request.args.get("role", "").strip() or None
-    tag = request.args.get("tag", "").strip() or None
-
-    filtered_questions = question_bank_service.search_and_filter(
-        query=query,
-        category=category,
-        difficulty=difficulty,
-        role=role,
-        tag=tag
-    )
-
-    favorites = flask_session.get("interview_question_favorites", [])
-
-    return jsonify({
-        "success": True,
-        "total": len(filtered_questions),
-        "questions": filtered_questions,
-        "favorites": favorites,
-        "active_filters": {
-            "query": query,
-            "category": category or "all",
-            "difficulty": difficulty or "all",
-            "role": role or "all",
-            "tag": tag or "all"
-        }
-    }), 200
-
-
-@interview_bp.route("/api/interview/question-bank/filters", methods=["GET"])
-def api_get_question_bank_filters():
-    """
-    Returns dynamic categories, difficulties, roles, and tags for filter controls (#759).
-    """
-    from utils.question_bank_service import question_bank_service
-    return jsonify({
-        "success": True,
-        "filter_options": question_bank_service.get_filter_options()
-    }), 200
-
-
-@interview_bp.route("/api/interview/question-bank/<question_id>", methods=["GET"])
-def api_get_question_bank_item(question_id: str):
-    """
-    Retrieves a single question and its short answer outline by ID (#759).
-    """
-    from utils.question_bank_service import question_bank_service
-    q = question_bank_service.get_question_by_id(question_id)
-    if not q:
-        return jsonify({"success": False, "error": "Question not found"}), 404
-    favorites = flask_session.get("interview_question_favorites", [])
-    return jsonify({
-        "success": True,
-        "question": q,
-        "is_favorite": q.get("id") in favorites
-    }), 200
-
-
-@interview_bp.route("/api/interview/question-bank/favorites/toggle", methods=["POST"])
-def api_toggle_question_bank_favorite():
-    """
-    Toggles or sets a question as a session favorite (#759).
-    """
-    from utils.question_bank_service import question_bank_service
-
-    payload = request.get_json(silent=True) or request.form or {}
-    question_id = payload.get("question_id")
-    if not question_id:
-        return jsonify({"success": False, "error": "question_id is required"}), 400
-
-    q = question_bank_service.get_question_by_id(question_id)
-    if not q:
-        return jsonify({"success": False, "error": "Question not found"}), 404
-
-    target_fav = payload.get("favorite")
-    favorites = set(flask_session.get("interview_question_favorites", []))
-
-    if target_fav is None:
-        if question_id in favorites:
-            favorites.remove(question_id)
-            is_fav = False
-        else:
-            favorites.add(question_id)
-            is_fav = True
-    elif bool(target_fav):
-        favorites.add(question_id)
-        is_fav = True
-    else:
-        favorites.discard(question_id)
-        is_fav = False
-
-    flask_session["interview_question_favorites"] = list(favorites)
-    flask_session.modified = True
-
-    return jsonify({
-        "success": True,
-        "question_id": question_id,
-        "is_favorite": is_fav,
-        "total_favorites": len(favorites),
-        "favorites": list(favorites)
-    }), 200
-
-
-@interview_bp.route("/api/interview/question-bank/favorites", methods=["GET"])
-def api_get_question_bank_favorites():
-    """
-    Retrieves all questions currently marked as favorites in the session (#759).
-    """
-    from utils.question_bank_service import question_bank_service
-    fav_ids = flask_session.get("interview_question_favorites", [])
-    questions = question_bank_service.load_questions()
-    q_map = {q.get("id"): q for q in questions if q.get("id")}
-    fav_questions = [q_map[fid] for fid in fav_ids if fid in q_map]
-
-    return jsonify({
-        "success": True,
-        "count": len(fav_questions),
-        "favorite_ids": fav_ids,
-        "questions": fav_questions
-    }), 200
-
-
-@interview_bp.route("/api/interview/question-bank/favorites/export", methods=["POST", "GET"])
-def api_export_question_bank_favorites():
-    """
-    Generates a cleanly formatted text/markdown list of favorite questions
-    with short answer outlines for one-click clipboard copying (#759).
-    """
-    from utils.question_bank_service import question_bank_service
-
-    payload = request.get_json(silent=True) or request.form or {}
-    custom_ids = payload.get("favorite_ids")
-    fav_ids = custom_ids if isinstance(custom_ids, list) else flask_session.get("interview_question_favorites", [])
-    include_outlines = payload.get("include_outlines", True)
-    if isinstance(include_outlines, str):
-        include_outlines = include_outlines.lower() not in ("false", "0", "no")
-
-    formatted_text = question_bank_service.format_favorites_as_text(
-        favorite_ids=fav_ids,
-        include_outlines=include_outlines
-    )
-
-    return jsonify({
-        "success": True,
-        "count": len(fav_ids),
-        "formatted_text": formatted_text
-    }), 200
-
-
-# -------------------------------------------------------------
-# Voice-Based Mock Interview & Speech Analysis Routes (#758, #510)
-# -------------------------------------------------------------
-
-@interview_bp.route("/api/interview/speech-metrics", methods=["POST"])
-def api_speech_metrics():
-    """
-    Evaluates speech delivery metrics (WPM, filler words, pauses, simple tips)
-    from transcript text without uploading or storing audio (#758).
-    """
-    data = request.get_json(silent=True) or {}
-    transcript = data.get("transcript")
-    if transcript is None:
-        return jsonify({
-            "success": False,
-            "error": "Transcript text is required for speech analysis."
-        }), 400
-
-    pauses = data.get("pauses")
-    duration_seconds = data.get("duration_seconds")
-    if duration_seconds is not None:
-        try:
-            duration_seconds = float(duration_seconds)
-        except (ValueError, TypeError):
-            duration_seconds = None
-
-    from utils.speech_analysis_service import analyze_speech_metrics
-    result = analyze_speech_metrics(transcript, pauses=pauses, duration_seconds=duration_seconds)
     if not result.get("success"):
         return jsonify(result), 400
     return jsonify(result), 200
 
 
-@interview_bp.route("/api/interview/voice/submit", methods=["POST"])
-def api_voice_submit():
-    """
-    Submits a transcribed and student-reviewed voice answer for an interview question (#758, #510).
-    Processes pacing (WPM), filler words, and long pauses. Strictly avoids uploading or storing audio files.
-    """
-    # Privacy check: Reject any attempt to upload raw audio files
-    if request.files:
-        return jsonify({
-            "status": "error",
-            "message": "Audio file uploads are not permitted. Transcripts are processed client-side to ensure privacy."
-        }), 400
+@interview_bp.route("/api/interview-plan/restore", methods=["POST"])
+def api_restore_interview_plan():
+    """Restores a saved interview plan and checklist ticks from JSON."""
+    from utils.short_notice_plan_service import restore_plan_progress
 
-    data = request.get_json(silent=True) or {}
-    session_id = str(data.get("session_id", "")).strip()
-    question_id = str(data.get("question_id", "")).strip()
-    question_text = str(data.get("question_text", "")).strip()
-    raw_transcript = str(data.get("raw_transcript", "") or "")
-    edited_transcript = data.get("edited_transcript")
-    audio_format = str(data.get("audio_format", "webm"))
-    duration_seconds = data.get("duration_seconds", 0.0)
+    if request.files and "file" in request.files:
+        raw_content = request.files["file"].read().decode("utf-8", errors="replace")
+        result = restore_plan_progress(raw_content)
+    else:
+        payload = request.get_json(silent=True)
+        result = restore_plan_progress(payload if payload is not None else "")
 
-    try:
-        duration_seconds = float(duration_seconds)
-    except (ValueError, TypeError):
-        duration_seconds = 0.0
-
-    user_id = flask_session.get("user_id") or data.get("user_id") or "anonymous_student"
-
-    if not session_id or not question_id:
-        return jsonify({
-            "status": "error",
-            "message": "session_id and question_id are required."
-        }), 400
-
-    from utils.voice_interview_service import VoiceInterviewService
-    try:
-        result = VoiceInterviewService.process_voice_submission(
-            user_id=user_id,
-            session_id=session_id,
-            question_id=question_id,
-            question_text=question_text,
-            duration_seconds=duration_seconds,
-            raw_transcript=raw_transcript,
-            edited_transcript=edited_transcript,
-            audio_format=audio_format
-        )
-        return jsonify({
-            "status": "success",
-            "voice_analysis": result
-        }), 201
-    except ValueError as e:
-        return jsonify({
-            "status": "error",
-            "message": str(e)
-        }), 400
-    except Exception as e:
-        logger.exception("Error processing voice answer submission: %s", e)
-        return jsonify({
-            "status": "error",
-            "message": "Internal error processing voice answer."
-        }), 500
-
-
-@interview_bp.route("/api/interview/voice/<session_id>/summary", methods=["GET"])
-def api_voice_delivery_summary(session_id):
-    """
-    Returns aggregated delivery metrics (average WPM, total filler words, speaking time)
-    for a given interview session (#758, #510).
-    """
-    user_id = flask_session.get("user_id") or request.args.get("user_id") or "anonymous_student"
-    from utils.voice_interview_service import VoiceInterviewService
-    summary = VoiceInterviewService.get_delivery_summary(user_id, session_id)
-    return jsonify({
-        "status": "success",
-        "summary": summary
-    }), 200
-
-
-@interview_bp.route("/api/interview/voice/feedback", methods=["POST"])
-def api_voice_live_feedback():
-    """
-    Provides real-time feedback on speaking pace, filler words, and pauses
-    from a speech snippet without storing any data (#758).
-    """
-    data = request.get_json(silent=True) or {}
-    transcript = data.get("transcript", "")
-    duration_seconds = data.get("duration_seconds")
-    pauses = data.get("pauses")
-
-    if duration_seconds is not None:
-        try:
-            duration_seconds = float(duration_seconds)
-        except (ValueError, TypeError):
-            duration_seconds = None
-
-    from utils.speech_analysis_service import analyze_speech_metrics
-    result = analyze_speech_metrics(transcript, pauses=pauses, duration_seconds=duration_seconds)
+    if not result.get("success"):
+        return jsonify(result), 400
     return jsonify(result), 200
 
 
-# -------------------------------------------------------------------------
-# Interview Spaced Repetition Flashcards Endpoints (#919)
-# -------------------------------------------------------------------------
+@interview_bp.route("/online-interview-checklist", methods=["GET"])
+def online_interview_checklist_view():
+    """Renders the data-driven online interview setup & etiquette checklist."""
+    from utils.online_interview_checklist_service import load_online_interview_content
 
-def _resolve_flashcard_student_id() -> str:
-    """Helper to resolve authenticated student ID with fallback."""
-    return (
-        flask_session.get("user_id")
-        or (flask_session.get("user", {}).get("id") if isinstance(flask_session.get("user"), dict) else None)
-        or flask_session.get("student_id")
-        or request.args.get("student_id")
-        or "default_student"
-    )
-
-
-@interview_bp.route("/interview/flashcards", methods=["GET"])
-def interview_flashcards_view():
-    """
-    Renders the Interview Spaced Repetition Flashcards review interface (#919).
-    """
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-
-    stats = InterviewFlashcardService.get_flashcard_stats(student_id)
-    due_cards = InterviewFlashcardService.get_due_cards(student_id)
-    all_cards = InterviewFlashcardService.list_student_cards(student_id)
-
+    content = load_online_interview_content()
+    ticked_ids = flask_session.get("online_interview_ticks", [])
     return render_template(
-        "interview_flashcards.html",
-        student_id=student_id,
-        stats=stats,
-        due_cards=due_cards,
-        all_cards=all_cards
+        "online_interview_checklist.html",
+        content=content,
+        ticked_ids=ticked_ids,
     )
 
 
-@interview_bp.route("/api/interview/flashcards/due", methods=["GET"])
-def api_interview_flashcards_due():
-    """
-    Returns the list of flashcards due today for the current student.
-    Suspended cards are excluded.
-    """
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-    limit = int(request.args.get("limit", 100))
-
-    due_cards = InterviewFlashcardService.get_due_cards(student_id, limit=limit)
-    due_count = InterviewFlashcardService.get_due_count(student_id)
-
-    return jsonify({
-        "status": "success",
-        "due_count": due_count,
-        "due_cards": due_cards
-    }), 200
+@interview_bp.route("/api/online-interview-checklist/ticks", methods=["POST"])
+def api_save_online_interview_ticks():
+    """Persists checked item IDs in the user's current session."""
+    payload = request.get_json(silent=True) or {}
+    raw_ticks = payload.get("ticked_ids", []) if isinstance(payload, dict) else []
+    ticked_ids = [str(item) for item in raw_ticks if str(item).strip()]
+    flask_session["online_interview_ticks"] = ticked_ids
+    return jsonify({"success": True, "ticked_ids": ticked_ids}), 200
 
 
-@interview_bp.route("/api/interview/flashcards/due-count", methods=["GET"])
-def api_interview_flashcards_due_count():
-    """Returns the count of cards currently due for review."""
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-    due_count = InterviewFlashcardService.get_due_count(student_id)
-    return jsonify({
-        "status": "success",
-        "due_count": due_count
-    }), 200
+@interview_bp.route("/online-interview-checklist/printable", methods=["GET"])
+def online_interview_checklist_printable():
+    """Downloads a printable HTML checklist containing unticked items."""
+    from utils.online_interview_checklist_service import build_printable_checklist
 
-
-@interview_bp.route("/api/interview/flashcards", methods=["GET"])
-def api_interview_flashcards_list():
-    """
-    Returns cards owned by the student, optionally filtered by status and category.
-    """
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-    status_filter = request.args.get("status")
-    category_filter = request.args.get("category")
-    limit = int(request.args.get("limit", 100))
-
-    cards = InterviewFlashcardService.list_student_cards(
-        student_id=student_id,
-        status_filter=status_filter,
-        category_filter=category_filter,
-        limit=limit
-    )
-    stats = InterviewFlashcardService.get_flashcard_stats(student_id)
-
-    return jsonify({
-        "status": "success",
-        "cards": cards,
-        "count": len(cards),
-        "stats": stats
-    }), 200
-
-
-@interview_bp.route("/api/interview/flashcards/create", methods=["POST"])
-def api_interview_flashcard_create():
-    """
-    Creates a new flashcard or enrolls a low-scored interview question (#919).
-    Low-scored questions generate a card once, without duplicates.
-    """
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-    data = request.get_json(silent=True) or request.form.to_dict() or {}
-
-    question = (data.get("question") or "").strip()
-    score = data.get("score")
-    category = data.get("category", "Interview")
-    topic = data.get("topic", "General")
-    difficulty = data.get("difficulty", "Medium")
-    model_answer = data.get("model_answer", "")
-    key_points = data.get("key_points")
-    if isinstance(key_points, str):
-        try:
-            key_points = json.loads(key_points)
-        except Exception:
-            key_points = [k.strip() for k in key_points.split("\n") if k.strip()]
-    elif not isinstance(key_points, list):
-        key_points = []
-
-    if not question:
-        return jsonify({"status": "error", "message": "Question text is required"}), 400
-
-    score_val = float(score) if score is not None else 50.0
-
-    res = InterviewFlashcardService.create_flashcard_from_low_score(
-        student_id=student_id,
-        question=question,
-        score=score_val,
-        category=category,
-        topic=topic,
-        difficulty=difficulty,
-        model_answer=model_answer,
-        key_points=key_points,
-        threshold=data.get("threshold", 70.0)
-    )
-
-    return jsonify({
-        "status": "success" if res.get("created") or res.get("card") else "noop",
-        "result": res
-    }), 201 if res.get("created") else 200
-
-
-@interview_bp.route("/api/interview/flashcards/<int:card_id>/review", methods=["POST"])
-def api_interview_flashcard_review(card_id: int):
-    """
-    Submits a review rating (0-5 or 'again', 'hard', 'good', 'easy') for a flashcard.
-    Updates the SM-2 scheduling parameters and calculates the next due date (#919).
-    """
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-    data = request.get_json(silent=True) or request.form.to_dict() or {}
-
-    rating = data.get("rating")
-    if rating is None:
-        return jsonify({"status": "error", "message": "Rating is required"}), 400
-
-    try:
-        result = InterviewFlashcardService.process_review(
-            student_id=student_id,
-            card_id=card_id,
-            rating=rating
-        )
-        return jsonify({
-            "status": "success",
-            "review": result
-        }), 200
-    except ValueError as ve:
-        return jsonify({"status": "error", "message": str(ve)}), 404
-    except Exception as e:
-        logger.error(f"Failed to process flashcard review: {e}")
-        return jsonify({"status": "error", "message": str(e)}), 500
-
-
-@interview_bp.route("/api/interview/flashcards/<int:card_id>/suspend", methods=["POST"])
-def api_interview_flashcard_suspend(card_id: int):
-    """
-    Suspends a flashcard so it never appears in due reviews (#919).
-    """
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-
-    try:
-        res = InterviewFlashcardService.suspend_card(student_id=student_id, card_id=card_id)
-        return jsonify({"status": "success", "result": res}), 200
-    except ValueError as ve:
-        return jsonify({"status": "error", "message": str(ve)}), 404
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
-
-
-@interview_bp.route("/api/interview/flashcards/<int:card_id>/unsuspend", methods=["POST"])
-def api_interview_flashcard_unsuspend(card_id: int):
-    """
-    Reactivates a suspended flashcard (#919).
-    """
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-
-    try:
-        res = InterviewFlashcardService.unsuspend_card(student_id=student_id, card_id=card_id)
-        return jsonify({"status": "success", "result": res}), 200
-    except ValueError as ve:
-        return jsonify({"status": "error", "message": str(ve)}), 404
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
-
-
-@interview_bp.route("/api/interview/flashcards/<int:card_id>", methods=["DELETE"])
-def api_interview_flashcard_delete(card_id: int):
-    """
-    Permanently deletes a flashcard for the student (#919).
-    """
-    from utils.interview_flashcard_service import InterviewFlashcardService
-    student_id = _resolve_flashcard_student_id()
-
-    deleted = InterviewFlashcardService.delete_card(student_id=student_id, card_id=card_id)
-    if not deleted:
-        return jsonify({"status": "error", "message": "Card not found or unauthorized"}), 404
-
-    return jsonify({"status": "success", "message": f"Card #{card_id} deleted"}), 200
-
-
-# -------------------------------------------------------------------------
-# HR Question Answer Bank Endpoints (#920)
-# -------------------------------------------------------------------------
-
-@interview_bp.route("/interview/hr-answer-bank", methods=["GET"])
-@interview_bp.route("/interview/answer-bank", methods=["GET"])
-@interview_bp.route("/hr-answer-bank", methods=["GET"])
-def hr_answer_bank_view():
-    """
-    Renders the student's personal HR Answer Bank with 20 common HR questions (#920).
-    Guarantees strict privacy: students only access their own answers.
-    """
-    from utils.hr_answer_bank_service import hr_answer_bank_service
-
-    student_id = _resolve_flashcard_student_id()
-    answers = hr_answer_bank_service.list_answers(student_id)
-    summary = hr_answer_bank_service.get_bank_summary(student_id)
-
-    # Optional category or completion filtering
-    category_filter = request.args.get("category", "").strip()
-    status_filter = request.args.get("status", "").strip()  # 'answered' or 'unanswered'
-    search_query = request.args.get("q", "").strip().lower()
-
-    filtered_answers = []
-    for item in answers:
-        if category_filter and item.get("category", "").lower() != category_filter.lower():
-            continue
-        if status_filter == "answered" and not item.get("has_answer"):
-            continue
-        if status_filter == "unanswered" and item.get("has_answer"):
-            continue
-        if search_query:
-            q_text = item.get("question_text", "").lower()
-            a_text = item.get("answer_text", "").lower()
-            cat_text = item.get("category", "").lower()
-            if search_query not in q_text and search_query not in a_text and search_query not in cat_text:
-                continue
-        filtered_answers.append(item)
-
-    categories = sorted(list(set(item.get("category") for item in answers if item.get("category"))))
-
-    return render_template(
-        "hr_answer_bank.html",
-        answers=filtered_answers,
-        all_answers=answers,
-        summary=summary,
-        categories=categories,
-        current_category=category_filter,
-        current_status=status_filter,
-        search_query=search_query,
-        student_id=student_id,
-    )
-
-
-@interview_bp.route("/interview/hr-answer-bank/print", methods=["GET"])
-@interview_bp.route("/interview/answer-bank/print", methods=["GET"])
-@interview_bp.route("/hr-answer-bank/print", methods=["GET"])
-def hr_answer_bank_print_view():
-    """
-    Renders a clean printable page of the student's HR Answer Bank (#920).
-    Guarantees owner-only access.
-    """
-    from utils.hr_answer_bank_service import hr_answer_bank_service
-
-    student_id = _resolve_flashcard_student_id()
-    answers = hr_answer_bank_service.list_answers(student_id)
-    summary = hr_answer_bank_service.get_bank_summary(student_id)
-
-    # Filter out empty answers if requested via ?only_answered=1 (default shows all or answered)
-    only_answered = request.args.get("only_answered", "0") in ("1", "true", "yes")
-    if only_answered:
-        printable_answers = [a for a in answers if a.get("has_answer")]
+    raw_param = request.args.get("ticked", "")
+    if raw_param:
+        ticked_ids = [s.strip() for s in raw_param.split(",") if s.strip()]
     else:
-        printable_answers = answers
+        ticked_ids = flask_session.get("online_interview_ticks", [])
 
-    return render_template(
-        "hr_answer_bank_print.html",
-        answers=printable_answers,
-        summary=summary,
-        only_answered=only_answered,
-        student_id=student_id,
-        current_date=datetime.now(timezone.utc).strftime("%B %d, %Y"),
-    )
-
-
-@interview_bp.route("/api/interview/hr-answer-bank", methods=["GET"])
-def api_hr_answer_bank_list():
-    """
-    API endpoint to list the current student's HR answers and bank summary (#920).
-    Only the owner can read their answers.
-    """
-    from utils.hr_answer_bank_service import hr_answer_bank_service
-
-    student_id = _resolve_flashcard_student_id()
-    answers = hr_answer_bank_service.list_answers(student_id)
-    summary = hr_answer_bank_service.get_bank_summary(student_id)
-
-    return jsonify({
-        "status": "success",
-        "student_id": student_id,
-        "summary": summary,
-        "answers": answers,
-    }), 200
-
-
-@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["GET"])
-def api_hr_answer_bank_get(question_id: str):
-    """
-    API endpoint to get a single answer for the authenticated owner (#920).
-    """
-    from utils.hr_answer_bank_service import hr_answer_bank_service
-
-    student_id = _resolve_flashcard_student_id()
-    answer = hr_answer_bank_service.get_answer(student_id, question_id)
-    if not answer:
-        q_info = hr_answer_bank_service.get_question_by_id(question_id)
-        if not q_info:
-            return jsonify({"status": "error", "message": f"Question '{question_id}' not found."}), 404
-        return jsonify({
-            "status": "success",
-            "answer": {
-                "answer_id": None,
-                "student_id": student_id,
-                "question_id": question_id,
-                "question_text": q_info["question"],
-                "category": q_info.get("category", "General"),
-                "key_takeaway": q_info.get("key_takeaway", ""),
-                "answer_text": "",
-                "word_count": 0,
-                "speaking_time_seconds": 0,
-                "speaking_time_formatted": "0s",
-                "ai_review": None,
-                "has_answer": False,
-            }
-        }), 200
-
-    return jsonify({"status": "success", "answer": answer}), 200
-
-
-@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["POST", "PUT"])
-@csrf.exempt
-def api_hr_answer_bank_save(question_id: str):
-    """
-    API endpoint to save or edit an HR question answer (#920).
-    Updates word count and speaking time dynamically.
-    """
-    from utils.hr_answer_bank_service import hr_answer_bank_service
-
-    student_id = _resolve_flashcard_student_id()
-    payload = request.get_json(silent=True) or request.form or {}
-    answer_text = payload.get("answer_text", "")
-
-    try:
-        saved = hr_answer_bank_service.save_answer(
-            student_id=student_id,
-            question_id=question_id,
-            answer_text=answer_text,
-        )
-        summary = hr_answer_bank_service.get_bank_summary(student_id)
-        return jsonify({
-            "status": "success",
-            "message": "Answer saved successfully.",
-            "answer": saved,
-            "summary": summary,
-        }), 200
-    except ValueError as ve:
-        return jsonify({"status": "error", "message": str(ve)}), 400
-    except Exception as e:
-        logger.error(f"Failed to save HR answer: {e}")
-        return jsonify({"status": "error", "message": "Failed to save answer."}), 500
-
-
-@interview_bp.route("/api/interview/hr-answer-bank/<question_id>/review", methods=["POST"])
-@csrf.exempt
-def api_hr_answer_bank_review(question_id: str):
-    """
-    Optional AI review endpoint for a single answer (clarity, length, red flags) (#920).
-    Never rewrites the student's answer without request.
-    Uses mocked Gemini model in tests.
-    """
-    from utils.hr_answer_bank_service import hr_answer_bank_service
-
-    student_id = _resolve_flashcard_student_id()
-    payload = request.get_json(silent=True) or request.form or {}
-    custom_instructions = payload.get("instructions") or payload.get("custom_instructions")
-
-    try:
-        result = hr_answer_bank_service.review_answer_with_ai(
-            student_id=student_id,
-            question_id=question_id,
-            custom_instructions=custom_instructions,
-        )
-        return jsonify(result), 200
-    except ValueError as ve:
-        return jsonify({"status": "error", "message": str(ve)}), 400
-    except Exception as e:
-        logger.error(f"Failed to generate AI review for HR answer: {e}")
-        return jsonify({"status": "error", "message": f"AI review failed: {str(e)}"}), 500
-
-
-@interview_bp.route("/api/interview/hr-answer-bank/<question_id>", methods=["DELETE"])
-@csrf.exempt
-def api_hr_answer_bank_delete(question_id: str):
-    """
-    Deletes an answer belonging strictly to the authenticated student (#920).
-    """
-    from utils.hr_answer_bank_service import hr_answer_bank_service
-
-    student_id = _resolve_flashcard_student_id()
-    deleted = hr_answer_bank_service.delete_answer(student_id, question_id)
-    summary = hr_answer_bank_service.get_bank_summary(student_id)
-
-    if not deleted:
-        return jsonify({"status": "error", "message": "Answer not found or unauthorized."}), 404
-
-    return jsonify({
-        "status": "success",
-        "message": "Answer deleted successfully.",
-        "summary": summary,
-    }), 200
-
-
+    printable = build_printable_checklist(ticked_ids=ticked_ids, only_unticked=True)
+    resp = make_response(printable["printable_html"])
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
+    return resp
 
 
 

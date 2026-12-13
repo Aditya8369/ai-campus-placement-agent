@@ -1,0 +1,236 @@
+{
+    "schema_version": "1.0",
+    "constraint_complexity_table": [
+        {
+            "id": "n_10",
+            "constraint_label": "N <= 10 – 12",
+            "max_n": 12,
+            "target_complexity": "O(N!) or O(N * 2^N)",
+            "recommended_patterns": [
+                "Backtracking",
+                "Permutations & Subsets",
+                "TSP Bitmask DP"
+            ],
+            "rationale": "12! ≈ 4.79 × 10^8 operations; exhaustive recursion with pruning passes comfortably."
+        },
+        {
+            "id": "n_20",
+            "constraint_label": "N <= 20 – 22",
+            "max_n": 22,
+            "target_complexity": "O(2^N) or O(N * 2^N)",
+            "recommended_patterns": [
+                "Bitmask DP",
+                "Subset Enumeration",
+                "Meet-in-the-Middle (N <= 40)"
+            ],
+            "rationale": "2^20 ≈ 1.05 × 10^6 states; fits within 1-second OA time limits (~10^8 ops)."
+        },
+        {
+            "id": "n_500",
+            "constraint_label": "N <= 500",
+            "max_n": 500,
+            "target_complexity": "O(N^3)",
+            "recommended_patterns": [
+                "Floyd-Warshall All-Pairs Shortest Path",
+                "Interval DP",
+                "Matrix Multiplication"
+            ],
+            "rationale": "500^3 = 1.25 × 10^8 simple inner-loop operations."
+        },
+        {
+            "id": "n_5000",
+            "constraint_label": "N <= 2,000 – 5,000",
+            "max_n": 5000,
+            "target_complexity": "O(N^2)",
+            "recommended_patterns": [
+                "2D Dynamic Programming",
+                "All-Pairs Comparison",
+                "Quadratic Tree DP"
+            ],
+            "rationale": "5,000^2 = 2.5 × 10^7 operations; avoids O(N^3) timeouts."
+        },
+        {
+            "id": "n_100000",
+            "constraint_label": "N <= 10^5",
+            "max_n": 100000,
+            "target_complexity": "O(N log N) or O(N)",
+            "recommended_patterns": [
+                "Sorting + Two Pointers",
+                "Binary Search on Answer",
+                "Heap / Priority Queue",
+                "Segment Tree / Fenwick Tree",
+                "Sliding Window"
+            ],
+            "rationale": "10^5 * log2(10^5) ≈ 1.7 × 10^6 operations; O(N^2) = 10^10 will TLE."
+        },
+        {
+            "id": "n_1000000",
+            "constraint_label": "N <= 10^6 – 10^7",
+            "max_n": 10000000,
+            "target_complexity": "O(N)",
+            "recommended_patterns": [
+                "Linear Sliding Window",
+                "Monotonic Stack / Queue",
+                "Prefix Sums + Hash Map",
+                "BFS / DFS on Sparse Graph"
+            ],
+            "rationale": "At 10^6+, even an extra O(log N) factor with heavy constant overhead can risk TLE."
+        },
+        {
+            "id": "n_1000000000",
+            "constraint_label": "N >= 10^9",
+            "max_n": 1000000000000,
+            "target_complexity": "O(log N) or O(1)",
+            "recommended_patterns": [
+                "Binary Search on Answer Space",
+                "Fast Matrix Exponentiation",
+                "Number Theory / Closed-Form Math"
+            ],
+            "rationale": "Linear O(N) iteration is impossible; must halve the search space every step."
+        }
+    ],
+    "patterns": [
+        {
+            "id": "sliding_window",
+            "name": "Sliding Window (Fixed & Variable)",
+            "category": "Arrays & Strings",
+            "time_complexity": "O(N)",
+            "space_complexity": "O(K) or O(1)",
+            "cues": [
+                "Longest or shortest contiguous subarray / substring satisfying a condition",
+                "Maximum/minimum sum or distinct count across every window of size K",
+                "Non-negative elements allowing monotonic window expansion and contraction"
+            ],
+            "template_code": "def longest_subarray_at_most_k(nums: list[int], k: int) -> int:\n    left = 0\n    window_sum = 0\n    best = 0\n    for right, val in enumerate(nums):\n        window_sum += val\n        while window_sum > k and left <= right:\n            window_sum -= nums[left]\n            left += 1\n        best = max(best, right - left + 1)\n    return best"
+        },
+        {
+            "id": "two_pointers",
+            "name": "Two Pointers (Converging & Fast/Slow)",
+            "category": "Arrays & Linked Lists",
+            "time_complexity": "O(N)",
+            "space_complexity": "O(1)",
+            "cues": [
+                "Sorted array (or array you can sort) asking for pairs/triplets with target sum",
+                "In-place partitioning, deduplication, or palindrome verification",
+                "Cycle detection or finding middle/k-th from end in a linked list"
+            ],
+            "template_code": "def two_sum_sorted(nums: list[int], target: int) -> tuple[int, int]:\n    left, right = 0, len(nums) - 1\n    while left < right:\n        total = nums[left] + nums[right]\n        if total == target:\n            return (left, right)\n        if total < target:\n            left += 1\n        else:\n            right -= 1\n    return (-1, -1)"
+        },
+        {
+            "id": "binary_search_answer",
+            "name": "Binary Search on Answer Space",
+            "category": "Searching & Optimization",
+            "time_complexity": "O(N log(Range))",
+            "space_complexity": "O(1)",
+            "cues": [
+                "Minimize the maximum or maximize the minimum value (e.g., Koko Eating Bananas, Aggressive Cows, Book Allocation)",
+                "Monotonic feasibility predicate: if capacity X works, every capacity > X also works",
+                "Large answer range up to 10^9 with an O(N) greedy check function"
+            ],
+            "template_code": "def minimize_max_capacity(weights: list[int], days: int) -> int:\n    def can_ship(cap: int) -> bool:\n        used_days, curr = 1, 0\n        for w in weights:\n            if curr + w > cap:\n                used_days += 1\n                curr = 0\n            curr += w\n        return used_days <= days\n\n    lo, hi = max(weights), sum(weights)\n    while lo < hi:\n        mid = lo + (hi - lo) // 2\n        if can_ship(mid):\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo"
+        },
+        {
+            "id": "monotonic_stack",
+            "name": "Monotonic Stack",
+            "category": "Stacks & Queues",
+            "time_complexity": "O(N)",
+            "space_complexity": "O(N)",
+            "cues": [
+                "Next greater element, next smaller element, or daily temperatures",
+                "Span problems (stock span, largest rectangle in histogram, trapping rain water)",
+                "Each element is pushed and popped at most once in O(N) amortized time"
+            ],
+            "template_code": "def next_greater_elements(nums: list[int]) -> list[int]:\n    res = [-1] * len(nums)\n    stack: list[int] = []  # stores indices in decreasing value order\n    for idx, val in enumerate(nums):\n        while stack and nums[stack[-1]] < val:\n            prev_idx = stack.pop()\n            res[prev_idx] = val\n        stack.append(idx)\n    return res"
+        },
+        {
+            "id": "topological_sort",
+            "name": "Topological Sort (Kahn's BFS Algorithm)",
+            "category": "Graphs & Trees",
+            "time_complexity": "O(V + E)",
+            "space_complexity": "O(V + E)",
+            "cues": [
+                "Task scheduling with prerequisites, build dependencies, or course ordering",
+                "Detecting cycles in a Directed Acyclic Graph (DAG)",
+                "Computing longest path or dependency resolution order in a DAG"
+            ],
+            "template_code": "from collections import deque\n\ndef topo_sort_kahn(num_nodes: int, edges: list[tuple[int, int]]) -> list[int]:\n    adj = [[] for _ in range(num_nodes)]\n    indegree = [0] * num_nodes\n    for u, v in edges:\n        adj[u].append(v)\n        indegree[v] += 1\n\n    queue = deque([i for i in range(num_nodes) if indegree[i] == 0])\n    order: list[int] = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for nxt in adj[node]:\n            indegree[nxt] -= 1\n            if indegree[nxt] == 0:\n                queue.append(nxt)\n    return order if len(order) == num_nodes else []"
+        },
+        {
+            "id": "union_find",
+            "name": "Disjoint Set Union (Union-Find)",
+            "category": "Graphs & Connectivity",
+            "time_complexity": "O(alpha(N)) per op",
+            "space_complexity": "O(N)",
+            "cues": [
+                "Dynamic connected components as edges are added incrementally",
+                "Cycle detection in an undirected graph or Kruskal's Minimum Spanning Tree",
+                "Merging equivalence classes (Accounts Merge, Number of Provinces)"
+            ],
+            "template_code": "class DisjointSet:\n    def __init__(self, n: int):\n        self.parent = list(range(n))\n        self.rank = [0] * n\n\n    def find(self, x: int) -> int:\n        if self.parent[x] != x:\n            self.parent[x] = self.find(self.parent[x])\n        return self.parent[x]\n\n    def union(self, a: int, b: int) -> bool:\n        ra, rb = self.find(a), self.find(b)\n        if ra == rb:\n            return False\n        if self.rank[ra] < self.rank[rb]:\n            ra, rb = rb, ra\n        self.parent[rb] = ra\n        if self.rank[ra] == self.rank[rb]:\n            self.rank[ra] += 1\n        return True"
+        },
+        {
+            "id": "heap_top_k",
+            "name": "Heap / Priority Queue (Top-K & Merge-K)",
+            "category": "Heaps & Greedy",
+            "time_complexity": "O(N log K)",
+            "space_complexity": "O(K)",
+            "cues": [
+                "K-th largest/smallest element or Top-K frequent items in a stream",
+                "Merging K sorted arrays or linked lists",
+                "Scheduling intervals (Meeting Rooms II, task cooldowns) or Dijkstra's shortest path"
+            ],
+            "template_code": "import heapq\n\ndef top_k_largest(nums: list[int], k: int) -> list[int]:\n    min_heap: list[int] = []\n    for x in nums:\n        heapq.heappush(min_heap, x)\n        if len(min_heap) > k:\n            heapq.heappop(min_heap)\n    return sorted(min_heap, reverse=True)"
+        }
+    ],
+    "drill_scenarios": [
+        {
+            "id": "drill-01",
+            "constraint_hint": "N <= 10^5, array of positive integers",
+            "scenario_prompt": "Given an array of N <= 10^5 positive integers and an integer S, find the minimal length of a contiguous subarray whose sum is >= S.",
+            "correct_pattern_id": "sliding_window",
+            "explanation": "Contiguous subarray + non-negative integers + N <= 10^5 is the classic signature for a variable-size O(N) Sliding Window."
+        },
+        {
+            "id": "drill-02",
+            "constraint_hint": "N <= 10^5, max_pile <= 10^9",
+            "scenario_prompt": "You have N <= 10^5 piles of tasks and H hours. Find the minimum integer processing speed K per hour such that all piles finish within H hours.",
+            "correct_pattern_id": "binary_search_answer",
+            "explanation": "Minimizing a rate/capacity K over a monotonic feasibility condition (`can_finish(K)`) with N <= 10^5 solves in O(N log(max_pile)) using Binary Search on Answer."
+        },
+        {
+            "id": "drill-03",
+            "constraint_hint": "N <= 10^5 daily temperature readings",
+            "scenario_prompt": "Given N <= 10^5 daily server temperatures, return an array where answer[i] is the number of days you must wait after day i to get a warmer temperature.",
+            "correct_pattern_id": "monotonic_stack",
+            "explanation": "Finding the next warmer/greater element to the right for every index in O(N) time uses a decreasing Monotonic Stack."
+        },
+        {
+            "id": "drill-04",
+            "constraint_hint": "V <= 10^5 microservices, E <= 2*10^5 dependencies",
+            "scenario_prompt": "Given V microservices and directed build dependency pairs [A, B] meaning A must compile before B, output a valid build order or detect if a circular dependency exists.",
+            "correct_pattern_id": "topological_sort",
+            "explanation": "Directed prerequisite ordering + cycle detection on a dependency graph is solved in O(V + E) using Kahn's Topological Sort."
+        },
+        {
+            "id": "drill-05",
+            "constraint_hint": "N <= 10^5 nodes, Q <= 10^5 incremental edge unions",
+            "scenario_prompt": "Start with N isolated servers. Process Q queries that either connect two servers with a cable or ask whether two servers belong to the same network cluster.",
+            "correct_pattern_id": "union_find",
+            "explanation": "Incremental dynamic connectivity queries ('connect' + 'same component?') run in near-O(1) amortized O(alpha(N)) per query with Union-Find (DSU)."
+        },
+        {
+            "id": "drill-06",
+            "constraint_hint": "N <= 10^5 sorted sensor readings",
+            "scenario_prompt": "Given a sorted array of N <= 10^5 integers, find two distinct elements whose sum is closest to a target T using O(1) auxiliary space.",
+            "correct_pattern_id": "two_pointers",
+            "explanation": "A sorted array + pair sum + O(1) extra space directly points to Converging Two Pointers (`left = 0`, `right = N - 1`) in O(N)."
+        },
+        {
+            "id": "drill-07",
+            "constraint_hint": "N <= 10^5 stream events, K <= 500",
+            "scenario_prompt": "Process a stream of N <= 10^5 API latency measurements and maintain the K largest latencies seen so far in O(N log K) time.",
+            "correct_pattern_id": "heap_top_k",
+            "explanation": "Maintaining the Top-K largest elements in a stream uses a size-K Min-Heap in O(N log K) time and O(K) space."
+        }
+    ]
+}

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Placement Season Rollover &amp; Archival | Admin Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fs-5 fw-bold text-white" href="/">
+        <i class="fa-solid fa-box-archive text-primary me-2" aria-hidden="true"></i>Admin &bull; Season Rollover
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto">
+        <a href="/admin/users" class="btn btn-outline-light btn-sm rounded-pill px-3">User Directory</a>
+        <a href="/admin/announcements" class="btn btn-outline-info btn-sm rounded-pill px-3">Announcements</a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 text-white">Home</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <div class="mb-4">
+      <h1 class="h3 fw-bold text-dark mb-1">Placement Season Rollover &amp; Archival</h1>
+      <p class="text-secondary small mb-0">
+        Safely preview, export, archive expired placement records, and transition graduated student batches to read-only alumni status with reversible undo.
+      </p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for cat, msg in messages %}
+          <div class="alert alert-{{ 'danger' if cat == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-3">Configure Season Rollover</h2>
+        <form id="rolloverForm" method="POST" action="/admin/season-rollover/apply" class="row g-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="col-md-3">
+            <label for="seasonLabel" class="form-label small fw-semibold">Season Label</label>
+            <input type="text" class="form-control" id="seasonLabel" name="season_label" value="Season {{ default_year }}" required>
+          </div>
+          <div class="col-md-3">
+            <label for="cutoffDate" class="form-label small fw-semibold">Archive Items Older Than</label>
+            <input type="date" class="form-control" id="cutoffDate" name="cutoff_date" value="{{ default_cutoff }}" required>
+          </div>
+          <div class="col-md-3">
+            <label for="graduatedBatchYear" class="form-label small fw-semibold">Graduate Batch Year (&le;)</label>
+            <input type="number" class="form-control" id="graduatedBatchYear" name="graduated_batch_year" placeholder="e.g. {{ default_year }}">
+          </div>
+          <div class="col-md-3">
+            <label for="undoWindowDays" class="form-label small fw-semibold">Undo Window (Days)</label>
+            <input type="number" class="form-control" id="undoWindowDays" name="undo_window_days" value="{{ default_undo_days }}" min="1" max="90">
+          </div>
+          <div class="col-12 d-flex flex-wrap gap-2">
+            <button type="button" id="btnPreviewRollover" class="btn btn-outline-primary">Preview Dry Run</button>
+            <button type="button" id="btnExportJson" class="btn btn-outline-secondary">Export Preview (JSON)</button>
+            <button type="button" id="btnExportCsv" class="btn btn-outline-secondary">Export Preview (CSV)</button>
+            <button type="submit" class="btn btn-danger ms-auto">Apply Season Rollover</button>
+          </div>
+        </form>
+
+        <div id="previewPanel" class="mt-4 d-none">
+          <h3 class="h6 fw-bold">Dry-Run Summary (No Data Modified)</h3>
+          <div id="previewCounts" class="small text-secondary"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-3">Rollover History &amp; Reversible Undo</h2>
+        {% if rollovers %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead>
+                <tr>
+                  <th>Season</th>
+                  <th>Cutoff</th>
+                  <th>Batch</th>
+                  <th>Archived</th>
+                  <th>Alumni</th>
+                  <th>Status</th>
+                  <th>Undo Until</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for r in rollovers %}
+                <tr>
+                  <td class="fw-semibold">{{ r.season_label }}</td>
+                  <td><code>{{ r.cutoff_date }}</code></td>
+                  <td>{{ r.graduated_batch_year or '-' }}</td>
+                  <td>{{ r.counts.get('total_archived_records', 0) }}</td>
+                  <td>{{ r.counts.get('alumni_users', 0) }}</td>
+                  <td><span class="badge bg-{{ 'success' if r.status == 'applied' else 'secondary' }}">{{ r.status }}</span></td>
+                  <td class="small">{{ r.undo_expires_at }}</td>
+                  <td class="d-flex gap-2">
+                    <a href="/api/admin/season-rollover/{{ r.id }}/export?format=json" class="btn btn-outline-secondary btn-sm">JSON</a>
+                    <a href="/api/admin/season-rollover/{{ r.id }}/export?format=csv" class="btn btn-outline-secondary btn-sm">CSV</a>
+                    {% if r.can_undo %}
+                      <form method="POST" action="/admin/season-rollover/{{ r.id }}/undo" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-warning btn-sm">Undo</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">No season rollovers executed yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-3">Rollover Audit Log</h2>
+        {% if audit_logs %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle small">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Admin</th>
+                  <th>Action</th>
+                  <th>Season</th>
+                  <th>Cutoff</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for log in audit_logs %}
+                <tr>
+                  <td>{{ log.created_at }}</td>
+                  <td><code>{{ log.admin_id }}</code></td>
+                  <td><span class="badge bg-info text-dark">{{ log.action }}</span></td>
+                  <td>{{ log.season_label or '-' }}</td>
+                  <td>{{ log.cutoff_date or '-' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">No rollover audit events recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function() {
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+      const getPayload = () => ({
+        season_label: document.getElementById('seasonLabel').value,
+        cutoff_date: document.getElementById('cutoffDate').value,
+        graduated_batch_year: document.getElementById('graduatedBatchYear').value || null,
+        undo_window_days: document.getElementById('undoWindowDays').value || 14,
+      });
+
+      document.getElementById('btnPreviewRollover')?.addEventListener('click', async () => {
+        const res = await fetch('/api/admin/season-rollover/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify(getPayload()),
+        });
+        const data = await res.json();
+        const panel = document.getElementById('previewPanel');
+        const box = document.getElementById('previewCounts');
+        panel.classList.remove('d-none');
+        if (!data.success) {
+          box.textContent = data.error || 'Preview failed.';
+          return;
+        }
+        const c = data.counts;
+        box.textContent = `Applications: ${c.applications}, Drives: ${c.drives}, Calendar Events: ${c.calendar_events}, Announcements: ${c.announcements}, Reminders: ${c.reminders}, Alumni Users: ${c.alumni_users} (Profiles: ${c.alumni_profiles}).`;
+      });
+
+      const triggerExport = (fmt) => {
+        const p = getPayload();
+        const qs = new URLSearchParams({
+          format: fmt,
+          cutoff_date: p.cutoff_date,
+          season_label: p.season_label,
+        });
+        if (p.graduated_batch_year) qs.set('graduated_batch_year', p.graduated_batch_year);
+        window.location.href = `/api/admin/season-rollover/export?${qs.toString()}`;
+      };
+      document.getElementById('btnExportJson')?.addEventListener('click', () => triggerExport('json'));
+      document.getElementById('btnExportCsv')?.addEventListener('click', () => triggerExport('csv'));
+    })();
+  </script>
+</body>
+</html>

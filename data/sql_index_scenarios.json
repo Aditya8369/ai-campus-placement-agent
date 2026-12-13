@@ -1,0 +1,85 @@
+{
+    "schema_version": "1.0",
+    "scenarios": [
+        {
+            "id": "composite_equality_range",
+            "title": "Composite Index Column Order: Equality (`status`) + Range (`cgpa >= 8.5`)",
+            "category": "Composite B-Tree Indexes",
+            "difficulty": "Easy",
+            "problem_context": "The placement portal filters 2,500 student records by exact branch/status (`status = 'SHORTLISTED'`) and minimum CGPA range (`cgpa >= 8.5`). Without an index, SQLite performs a full table `SCAN`.",
+            "schema_sql": "CREATE TABLE students (\n    id INTEGER PRIMARY KEY,\n    roll_no TEXT NOT NULL,\n    branch TEXT NOT NULL,\n    status TEXT NOT NULL,\n    cgpa REAL NOT NULL\n);",
+            "seed_config": {
+                "table": "students",
+                "row_count": 2500
+            },
+            "target_query": "SELECT id, roll_no, cgpa FROM students WHERE status = 'SHORTLISTED' AND cgpa >= 8.5;",
+            "canonical_index_sql": "CREATE INDEX idx_students_status_cgpa ON students(status, cgpa);",
+            "hint": "Put the equality predicate column (`status`) first in the composite index and the range predicate column (`cgpa`) second: `CREATE INDEX idx_students_status_cgpa ON students(status, cgpa);`",
+            "explanation": "In a B-Tree composite index `(status, cgpa)`, rows are sorted first by `status` and within equal `status` values by `cgpa`. Placing the equality column (`status`) first narrows the B-Tree slice immediately, allowing a contiguous range scan on `cgpa >= 8.5`. Reversing the order `(cgpa, status)` forces scanning all rows with `cgpa >= 8.5` across every status."
+        },
+        {
+            "id": "covering_index_lookup",
+            "title": "Eliminate Table Row Lookups with a Covering Index (`SEARCH USING COVERING INDEX`)",
+            "category": "Covering Indexes & Index-Only Scans",
+            "difficulty": "Medium",
+            "problem_context": "A high-traffic dashboard endpoint queries `SELECT drive_id, applicant_email FROM drive_registrations WHERE drive_id = 42;` thousands of times per minute. Even with an index on `(drive_id)` alone, SQLite must hop back to the primary table B-Tree to fetch `applicant_email`.",
+            "schema_sql": "CREATE TABLE drive_registrations (\n    id INTEGER PRIMARY KEY,\n    drive_id INTEGER NOT NULL,\n    applicant_email TEXT NOT NULL,\n    submitted_at TEXT NOT NULL\n);",
+            "seed_config": {
+                "table": "drive_registrations",
+                "row_count": 3000
+            },
+            "target_query": "SELECT drive_id, applicant_email FROM drive_registrations WHERE drive_id = 42;",
+            "canonical_index_sql": "CREATE INDEX idx_reg_drive_email_covering ON drive_registrations(drive_id, applicant_email);",
+            "hint": "Include both the filter column (`drive_id`) and the selected column (`applicant_email`) in the index key list so SQLite satisfies the query purely from the index B-Tree.",
+            "explanation": "When every column referenced in `WHERE` and `SELECT` exists inside the index `(drive_id, applicant_email)`, SQLite reports `SEARCH drive_registrations USING COVERING INDEX`, completely skipping the secondary table B-Tree lookup."
+        },
+        {
+            "id": "foreign_key_join_index",
+            "title": "Optimize Unindexed Foreign-Key Join (`applications.company_id`)",
+            "category": "Join Optimization",
+            "difficulty": "Easy",
+            "problem_context": "Unlike `PRIMARY KEY` columns, SQLite and PostgreSQL do NOT automatically create indexes on `FOREIGN KEY` columns. Joining `companies` to `applications` triggers a full table `SCAN` on `applications`.",
+            "schema_sql": "CREATE TABLE companies (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL,\n    tier TEXT NOT NULL\n);\nCREATE TABLE applications (\n    id INTEGER PRIMARY KEY,\n    company_id INTEGER NOT NULL,\n    student_id INTEGER NOT NULL,\n    verdict TEXT NOT NULL\n);",
+            "seed_config": {
+                "table": "applications",
+                "row_count": 3000
+            },
+            "target_query": "SELECT c.name, a.student_id, a.verdict FROM companies c JOIN applications a ON a.company_id = c.id WHERE c.id = 15;",
+            "canonical_index_sql": "CREATE INDEX idx_applications_company_id ON applications(company_id);",
+            "hint": "Create a B-Tree index on the foreign-key join column `applications(company_id)`.",
+            "explanation": "Indexing `applications(company_id)` converts the inner loop join from a full `SCAN applications` (`O(N)`) into an indexed B-Tree lookup (`SEARCH applications USING INDEX`, `O(log N)`)."
+        },
+        {
+            "id": "eliminate_temp_btree_order_by",
+            "title": "Eliminate `USE TEMP B-TREE FOR ORDER BY` on Paginated Leaderboards",
+            "category": "Sorting & Pagination",
+            "difficulty": "Medium",
+            "problem_context": "Fetching the top 20 candidates in a department (`WHERE dept = 'CSE' ORDER BY score DESC LIMIT 20`) currently scans all rows and allocates an in-memory temporary B-Tree (`USE TEMP B-TREE FOR ORDER BY`) to sort results.",
+            "schema_sql": "CREATE TABLE leaderboard (\n    id INTEGER PRIMARY KEY,\n    dept TEXT NOT NULL,\n    score INTEGER NOT NULL,\n    handle TEXT NOT NULL\n);",
+            "seed_config": {
+                "table": "leaderboard",
+                "row_count": 2500
+            },
+            "target_query": "SELECT handle, score FROM leaderboard WHERE dept = 'CSE' ORDER BY score DESC LIMIT 20;",
+            "canonical_index_sql": "CREATE INDEX idx_leaderboard_dept_score ON leaderboard(dept, score DESC);",
+            "hint": "Create a composite index on `(dept, score DESC)` so rows matching `dept = 'CSE'` are already stored in descending `score` order.",
+            "explanation": "Because `(dept, score DESC)` stores entries pre-sorted by `score DESC` within each `dept` partition, SQLite reads the first 20 matching index entries directly and eliminates `USE TEMP B-TREE FOR ORDER BY`."
+        },
+        {
+            "id": "sargable_expression_index",
+            "title": "Fix Non-SARGable `LOWER(email)` Lookup with an Expression Index",
+            "category": "SARGability & Expression Indexes",
+            "difficulty": "Hard",
+            "problem_context": "Login lookup runs `SELECT id, email FROM users WHERE LOWER(email) = 'aditya@pune.edu';`. Even if a plain index exists on `(email)`, wrapping the column in `LOWER(email)` prevents standard index seek unless an expression index is defined.",
+            "schema_sql": "CREATE TABLE users (\n    id INTEGER PRIMARY KEY,\n    email TEXT NOT NULL,\n    role TEXT NOT NULL\n);",
+            "seed_config": {
+                "table": "users",
+                "row_count": 2000
+            },
+            "target_query": "SELECT id, email FROM users WHERE LOWER(email) = 'aditya@pune.edu';",
+            "canonical_index_sql": "CREATE INDEX idx_users_lower_email ON users(LOWER(email));",
+            "hint": "Create an expression index matching the exact predicate expression: `CREATE INDEX idx_users_lower_email ON users(LOWER(email));`",
+            "explanation": "An expression index on `LOWER(email)` pre-computes lowercase keys inside the B-Tree, turning a full table `SCAN users` into `SEARCH users USING INDEX idx_users_lower_email` without modifying existing application SQL."
+        }
+    ]
+}

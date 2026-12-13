@@ -234,6 +234,15 @@ def build_public_view(portfolio: Dict[str, Any]) -> Dict[str, Any]:
     raw_email = (portfolio.get("contact_email") or "").strip() if show_contact else ""
     raw_links = list(portfolio.get("contact_links") or []) if show_contact else []
 
+    public_badges: List[Dict[str, Any]] = []
+    student_id = (portfolio.get("student_id") or "").strip()
+    if student_id:
+        try:
+            from utils.achievement_badge_service import get_public_student_badges
+            public_badges = get_public_student_badges(student_id)
+        except Exception:
+            public_badges = []
+
     return {
         "slug": portfolio["slug"],
         "is_published": bool(portfolio.get("is_published")),
@@ -243,6 +252,7 @@ def build_public_view(portfolio: Dict[str, Any]) -> Dict[str, Any]:
         "skills": list(portfolio.get("skills") or []) if portfolio.get("show_skills") else [],
         "projects": list(portfolio.get("projects") or []) if portfolio.get("show_projects") else [],
         "achievements": list(portfolio.get("achievements") or []) if portfolio.get("show_achievements") else [],
+        "public_badges": public_badges,
         "contact_email": raw_email or None,
         "contact_links": raw_links,
         "visible_sections": {

@@ -6,7 +6,7 @@
  * section feedback, and interactive walkthrough tours.
  */
 
-import { escapeHtml, showToast, getCsrfToken, copyToClipboard } from "./utils.js";
+import { escapeHtml, showToast, getCsrfToken, copyToClipboard, extractPlainText, writeToClipboard, announceCopyStatus, copyWithFeedback } from "./utils.js";
 import { OKABE_ITO, createAccessiblePattern, getChartThemeTokens } from "./chart_palette.js";
 import { isReducedMotion } from "./motion.js";
 import { readWalkthroughPreference, saveWalkthroughPreference } from "./walkthrough_preferences.js";
@@ -479,17 +479,20 @@ export function initRoadmapExport() {
         md += `#### Revision Tasks:\n${rev}\n\n`;
       }
 
-      try {
-        await navigator.clipboard.writeText(md);
-        const originalHtml = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-check text-success me-1"></i> Copied!';
-        btn.classList.add("btn-success-subtle");
-        setTimeout(() => {
-          btn.innerHTML = originalHtml;
-          btn.classList.remove("btn-success-subtle");
-        }, 2000);
-      } catch (err) {
-        console.warn("Clipboard copy failed, fallback prompted:", err);
+      const copyRes = await copyWithFeedback(btn, md, {
+        successMessage: "Week tasks copied to clipboard!",
+        durationMs: 2000,
+        onSuccess: (msg) => {
+          btn.classList.add("btn-success-subtle");
+          setTimeout(() => btn.classList.remove("btn-success-subtle"), 2000);
+          if (typeof showToast === "function") showToast(msg, "success");
+        },
+        onError: (msg) => {
+          if (typeof showToast === "function") showToast(msg, "error");
+        }
+      });
+      if (!copyRes.ok) {
+        console.warn("Clipboard copy failed:", copyRes.message);
       }
     });
   });
@@ -1553,80 +1556,35 @@ export function initCopySuggestions() {
   }
 
   async function copyTextToClipboard(text) {
-    if (!text || typeof text !== "string") return false;
-    const cleanText = text.trim();
-    if (!cleanText) return false;
-
-    // 1. Try modern navigator.clipboard API if available and permitted
-    if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === "function") {
-      try {
-        await navigator.clipboard.writeText(cleanText);
-        return true;
-      } catch (err) {
-        console.warn("navigator.clipboard.writeText failed, trying execCommand fallback:", err);
-      }
-    }
-
-    // 2. Fallback using document.execCommand('copy') for older browsers, iOS Safari, HTTP, and iframes
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = cleanText;
-      // Prevent mobile keyboard popping up and viewport scrolling
-      textarea.style.position = "fixed";
-      textarea.style.top = "0";
-      textarea.style.left = "-9999px";
-      textarea.style.width = "2em";
-      textarea.style.height = "2em";
-      textarea.style.padding = "0";
-      textarea.style.border = "none";
-      textarea.style.outline = "none";
-      textarea.style.boxShadow = "none";
-      textarea.style.background = "transparent";
-      textarea.style.fontSize = "16px";
-      textarea.setAttribute("readonly", "");
-      textarea.setAttribute("aria-hidden", "true");
-
-      document.body.appendChild(textarea);
-
-      // Handle iOS Safari selection range
-      textarea.focus();
-      textarea.select();
-      textarea.setSelectionRange(0, textarea.value.length);
-
-      const successful = document.execCommand("copy");
-      document.body.removeChild(textarea);
-
-      if (!successful) {
-        throw new Error("execCommand('copy') returned false");
-      }
-      return true;
-    } catch (fallbackErr) {
-      console.error("Clipboard copy failed across all methods:", fallbackErr);
-      return false;
-    }
+    return writeToClipboard(text);
   }
 
-  function triggerButtonFeedback(btn, isSuccess) {
+  function triggerButtonFeedback(btn, isSuccess, feedbackLabel = null) {
     if (!btn) return;
     if (btn.dataset.copyingInProgress === "true") return;
     btn.dataset.copyingInProgress = "true";
 
     const originalHtml = btn.innerHTML;
     const originalTitle = btn.getAttribute("title") || "";
+    const originalAriaLabel = btn.getAttribute("aria-label") || "";
     const hasText = btn.textContent.trim().length > 0;
 
     if (isSuccess) {
+      const okMsg = feedbackLabel || "Copied to clipboard!";
       btn.classList.add("copied");
       btn.innerHTML = hasText
-        ? '<i class="fa-solid fa-check text-success me-1"></i> Copied!'
-        : '<i class="fa-solid fa-check text-success"></i>';
-      btn.setAttribute("title", "Copied to clipboard!");
+        ? '<i class="fa-solid fa-check text-success me-1" aria-hidden="true"></i> Copied!'
+        : '<i class="fa-solid fa-check text-success" aria-hidden="true"></i>';
+      btn.setAttribute("title", okMsg);
+      btn.setAttribute("aria-label", okMsg);
     } else {
+      const errMsg = feedbackLabel || "Failed to copy";
       btn.classList.add("copy-error");
       btn.innerHTML = hasText
-        ? '<i class="fa-solid fa-triangle-exclamation text-danger me-1"></i> Failed'
-        : '<i class="fa-solid fa-triangle-exclamation text-danger"></i>';
-      btn.setAttribute("title", "Failed to copy");
+        ? '<i class="fa-solid fa-triangle-exclamation text-danger me-1" aria-hidden="true"></i> Failed'
+        : '<i class="fa-solid fa-triangle-exclamation text-danger" aria-hidden="true"></i>';
+      btn.setAttribute("title", errMsg);
+      btn.setAttribute("aria-label", errMsg);
     }
 
     setTimeout(() => {
@@ -1637,55 +1595,69 @@ export function initCopySuggestions() {
       } else {
         btn.removeAttribute("title");
       }
+      if (originalAriaLabel) {
+        btn.setAttribute("aria-label", originalAriaLabel);
+      } else {
+        btn.removeAttribute("aria-label");
+      }
       delete btn.dataset.copyingInProgress;
     }, 2000);
   }
 
-  // Event delegation to catch clicks on any .btn-copy-suggestion, .btn-copy-text, or .btn-copy-bullet-rewrite
+  // Event delegation to catch clicks on suggestion cards, rewritten bullets, feedback blocks, and roadmap items (#1245)
   document.addEventListener("click", async (e) => {
-    const btn = e.target.closest(".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite");
+    const btn = e.target.closest(
+      ".btn-copy-suggestion, .btn-copy-text, .btn-copy-bullet-rewrite, .btn-copy-bullet-template, .btn-copy-feedback, .btn-copy-roadmap-item"
+    );
     if (!btn) return;
 
     e.preventDefault();
     e.stopPropagation();
 
-    // 1. Check data-copy-text or data-copy-value
+    // 1. Check explicit data-copy-text or data-copy-value
     let textToCopy = btn.dataset.copyText || btn.dataset.copyValue;
 
-    // 2. Check data-copy-target (id of element containing text)
+    // 2. Check data-copy-target (id of element containing text, stripping badges and HTML)
     if (!textToCopy && btn.dataset.copyTarget) {
       const targetEl = document.getElementById(btn.dataset.copyTarget);
       if (targetEl) {
-        textToCopy = targetEl.value !== undefined ? targetEl.value : targetEl.innerText || targetEl.textContent;
+        textToCopy = extractPlainText(targetEl);
       }
     }
 
-    // 3. Fallback: Search parent or sibling container
+    // 3. Fallback: Extract plain text from semantic text element or parent container (excluding .badge and buttons)
     if (!textToCopy) {
-      const parentContainer = btn.closest("li, .list-group-item, .alert, .p-3, .chat-bubble");
+      const parentContainer = btn.closest("li, .list-group-item, .alert, .p-3, .chat-bubble, .accordion-body");
       if (parentContainer) {
-        const textEl = parentContainer.querySelector(".resume-bullet-text, .suggestion-text, span, p");
-        if (textEl) {
-          textToCopy = textEl.innerText || textEl.textContent;
-        }
+        const textEl = parentContainer.querySelector(".resume-bullet-text, .suggestion-text, .feedback-copy-text, p");
+        textToCopy = extractPlainText(textEl || parentContainer);
       }
+    } else {
+      textToCopy = extractPlainText(textToCopy);
     }
 
     if (!textToCopy || !textToCopy.trim()) {
-      showCopyToast("No recommendation text found to copy.", false);
-      triggerButtonFeedback(btn, false);
+      const noTextMsg = "No recommendation text found to copy.";
+      announceCopyStatus(noTextMsg);
+      showCopyToast(noTextMsg, false);
+      triggerButtonFeedback(btn, false, noTextMsg);
       return;
     }
 
-    const success = await copyTextToClipboard(textToCopy);
+    const result = await copyTextToClipboard(textToCopy);
 
-    if (success) {
-      triggerButtonFeedback(btn, true);
-      const customMsg = btn.dataset.copySuccessMsg || "Recommendation copied to clipboard!";
+    if (result && result.ok) {
+      const customMsg = btn.dataset.copySuccessMsg || "Copied to clipboard!";
+      triggerButtonFeedback(btn, true, customMsg);
+      announceCopyStatus(customMsg);
       showCopyToast(customMsg, true);
     } else {
-      triggerButtonFeedback(btn, false);
-      showCopyToast("Could not access clipboard. Please copy manually.", false);
+      const errorMsg = result && result.permissionDenied
+        ? "Clipboard permission denied. Select the text and press Ctrl+C (or Cmd+C) to copy manually."
+        : "Could not access clipboard. Please select and copy manually.";
+      triggerButtonFeedback(btn, false, errorMsg);
+      announceCopyStatus(errorMsg);
+      showCopyToast(errorMsg, false);
     }
   });
 }
@@ -2659,12 +2631,224 @@ export function initJobRecommendations() {
   }
 }
 
+export function initRoadmapRescheduler() {
+  const btnBehind = document.getElementById("btnImBehindRoadmap");
+  const panel = document.getElementById("roadmapBehindFormContainer");
+  const btnClose = document.getElementById("btnCloseBehindPanel");
+  const btnCancel = document.getElementById("btnCancelRoadmapReschedule");
+  const btnApply = document.getElementById("btnApplyRoadmapReschedule");
+  const weeksInput = document.getElementById("behindWeeksLostInput");
+  const hoursInput = document.getElementById("behindAvailableHoursInput");
+  const errorBox = document.getElementById("roadmapRescheduleError");
+
+  const summaryBox = document.getElementById("roadmapRescheduleSummaryBox");
+  const headlineEl = document.getElementById("roadmapRescheduleHeadline");
+  const changesListEl = document.getElementById("roadmapChangesList");
+  const btnToggleOriginal = document.getElementById("btnToggleOriginalRoadmap");
+  const btnResetOriginal = document.getElementById("btnResetToOriginalRoadmap");
+  const origContainer = document.getElementById("originalRoadmapTimelineContainer");
+  const origCardsEl = document.getElementById("originalRoadmapCards");
+  const timelineEl = document.getElementById("customRoadmapTimeline");
+
+  if (!timelineEl) return;
+
+  function renderPlanWeeksIntoTimeline(plan, analysisId) {
+    if (!Array.isArray(plan)) return;
+    timelineEl.classList.remove("d-none");
+    timelineEl.innerHTML = plan
+      .map((w, idx) => {
+        const weekName = String(w.week || `Week ${idx + 1}`);
+        const weekId = weekName.replace(/\s+/g, "_");
+        const skillsHtml = (w.skills || [])
+          .map(
+            (sk) =>
+              `<span class="badge bg-primary-subtle text-primary border rounded-pill small py-1 px-2"><i class="fa-solid fa-bullseye me-1"></i>${escapeHtml(sk)}</span>`
+          )
+          .join(" ");
+        const topicsHtml = (w.topics || w.tasks || [])
+          .map(
+            (t, tIdx) =>
+              `<li class="mb-1"><label class="form-check-label d-flex align-items-start"><input type="checkbox" class="form-check-input roadmap-task-check me-2 flex-shrink-0 mt-1" data-analysis-id="${escapeHtml(analysisId)}" data-task-id="${escapeHtml(weekId)}_top_${tIdx + 1}"><span>${escapeHtml(t)}</span></label></li>`
+          )
+          .join("");
+        const practiceHtml = w.practice_task
+          ? `<div class="p-3 bg-white rounded-3 border-start border-primary border-4 mb-3 shadow-xs"><h6 class="small fw-bold text-dark mb-1"><i class="fa-solid fa-laptop-code text-primary me-2"></i>Weekly Practice Task</h6><p class="small text-secondary mb-0 fw-semibold">${escapeHtml(w.practice_task)}</p></div>`
+          : "";
+        return `
+          <div class="timeline-node" data-week-index="${idx + 1}">
+            <div class="card border-0 bg-light p-4 rounded-4 shadow-sm week-card" data-week-id="${escapeHtml(weekId)}">
+              <div class="d-flex justify-content-between align-items-center flex-wrap mb-2 gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <h5 class="fw-bold mb-0 text-primary">${escapeHtml(weekName)}</h5>
+                  ${skillsHtml}
+                </div>
+                <span class="badge ${w.is_paused ? "bg-warning text-dark" : "bg-primary text-white"} rounded-pill py-2 px-3">
+                  ${escapeHtml(String(w.estimated_hours ?? 10))} Hours / week
+                </span>
+              </div>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <h6 class="fw-semibold text-secondary"><i class="fa-solid fa-book-open me-2 text-primary"></i> Topics to Learn</h6>
+                  <ul class="mb-0 small list-unstyled">${topicsHtml}</ul>
+                </div>
+                <div class="col-md-6">${practiceHtml}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+    initRoadmapTracker();
+  }
+
+  function renderOriginalCards(originalPlan) {
+    if (!origCardsEl || !Array.isArray(originalPlan)) return;
+    origCardsEl.innerHTML = originalPlan
+      .map((ow) => {
+        const topics = (ow.topics || ow.tasks || []).slice(0, 3);
+        const itemsHtml = topics.map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+        const skillsHtml = (ow.skills || []).length
+          ? `<div class="text-primary mb-1">${escapeHtml((ow.skills || []).join(", "))}</div>`
+          : "";
+        return `
+          <div class="col-md-6">
+            <div class="p-3 bg-light rounded-3 border h-100 small">
+              <div class="fw-bold text-dark mb-1">${escapeHtml(String(ow.week || "Week"))} (${escapeHtml(String(ow.estimated_hours ?? 10))} hrs/wk)</div>
+              ${skillsHtml}
+              <ul class="mb-0 ps-3 text-secondary">${itemsHtml}</ul>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function closePanel() {
+    if (panel) panel.classList.add("d-none");
+    if (errorBox) {
+      errorBox.classList.add("d-none");
+      errorBox.textContent = "";
+    }
+  }
+
+  if (btnBehind && panel) {
+    btnBehind.addEventListener("click", () => {
+      panel.classList.toggle("d-none");
+      if (!panel.classList.contains("d-none") && weeksInput) {
+        weeksInput.focus();
+      }
+    });
+  }
+  if (btnClose) btnClose.addEventListener("click", closePanel);
+  if (btnCancel) btnCancel.addEventListener("click", closePanel);
+
+  if (btnToggleOriginal && origContainer) {
+    btnToggleOriginal.addEventListener("click", () => {
+      const hidden = origContainer.classList.toggle("d-none");
+      btnToggleOriginal.innerHTML = hidden
+        ? '<i class="fa-solid fa-clock-rotate-left me-1"></i> View Original Roadmap'
+        : '<i class="fa-solid fa-eye-slash me-1"></i> Hide Original Roadmap';
+    });
+  }
+
+  if (btnApply) {
+    btnApply.addEventListener("click", async () => {
+      const analysisId = btnApply.getAttribute("data-analysis-id") || "";
+      if (!analysisId) return;
+      const weeksLost = weeksInput ? parseInt(weeksInput.value || "0", 10) : 0;
+      const hoursPerWeek = hoursInput && hoursInput.value !== "" ? parseFloat(hoursInput.value) : null;
+
+      if (Number.isNaN(weeksLost) || weeksLost < 0) {
+        if (errorBox) {
+          errorBox.textContent = "Please enter 0 or more weeks lost.";
+          errorBox.classList.remove("d-none");
+        }
+        return;
+      }
+      if (hoursPerWeek !== null && (Number.isNaN(hoursPerWeek) || hoursPerWeek < 0)) {
+        if (errorBox) {
+          errorBox.textContent = "Available hours per week cannot be negative.";
+          errorBox.classList.remove("d-none");
+        }
+        return;
+      }
+
+      btnApply.disabled = true;
+      try {
+        const res = await fetch(`/api/analysis/${encodeURIComponent(analysisId)}/roadmap/reschedule`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCsrfToken(),
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: JSON.stringify({
+            weeks_lost: weeksLost,
+            available_hours_per_week: hoursPerWeek,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || "Failed to reschedule roadmap.");
+        }
+
+        renderOriginalCards(data.original_plan);
+        renderPlanWeeksIntoTimeline(data.plan, analysisId);
+
+        if (summaryBox && headlineEl && changesListEl) {
+          const s = data.summary || {};
+          headlineEl.textContent = `${s.remaining_weeks || 0} weeks \u2022 ${s.available_hours_per_week ?? 0} hrs/wk \u2022 ${s.high_priority_preserved_count || 0} high-priority skill(s) kept`;
+          changesListEl.innerHTML = (data.changes || [])
+            .map((ch) => `<li>${escapeHtml(ch.message || "")}</li>`)
+            .join("");
+          summaryBox.classList.remove("d-none");
+        }
+        closePanel();
+        if (typeof showToast === "function") {
+          showToast("Roadmap redistributed deterministically without losing high-priority gaps.");
+        }
+      } catch (err) {
+        if (errorBox) {
+          errorBox.textContent = err.message || "Could not adjust roadmap.";
+          errorBox.classList.remove("d-none");
+        }
+      } finally {
+        btnApply.disabled = false;
+      }
+    });
+  }
+
+  if (btnResetOriginal) {
+    btnResetOriginal.addEventListener("click", async () => {
+      const analysisId = btnResetOriginal.getAttribute("data-analysis-id") || "";
+      if (!analysisId) return;
+      try {
+        const res = await fetch(`/api/analysis/${encodeURIComponent(analysisId)}/roadmap/reschedule`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCsrfToken(),
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: JSON.stringify({ reset: true }),
+        });
+        if (res.ok) {
+          window.location.reload();
+        }
+      } catch (err) {
+        console.warn("Failed to reset roadmap schedule:", err);
+      }
+    });
+  }
+}
+
 export function initDashboard() {
   initCircularProgress();
   initSkillGapFilter();
   initRoleSkillGapSelector();
   initRoadmapExport();
   initRoadmapTracker();
+  initRoadmapRescheduler();
   initProgressTracker();
   initOutreachGenerator();
   initCopySuggestions();

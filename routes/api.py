@@ -93,16 +93,24 @@ logger = logging.getLogger(__name__)
 
 api_bp = Blueprint("api", __name__)
 
+def _scrub_health_error(err: Exception) -> str:
+    """Redact API keys, tokens, and database DSN credentials from health error messages."""
+    from utils.llm.errors import scrub_api_key
+
+    clean = scrub_api_key(str(err))
+    return re.sub(r"://([^:/?#\s]+):([^@/?#\s]+)@", r"://\1:[REDACTED]@", clean)
+
+
 @api_bp.route("/healthz", methods=["GET"], endpoint="healthz")
 @api_bp.route("/health", methods=["GET"], endpoint="health")
 @api_bp.route("/api/health", methods=["GET"], endpoint="api_health")
 def health_check():
     """
-    Production-grade Kubernetes / Cloud liveness and readiness probe endpoint.
+    Production-grade Kubernetes / Docker / Cloud liveness and readiness probe endpoint.
     Performs checks on:
-    - SQLite database connectivity and query response time
+    - Database connectivity and query response time (without calling external AI APIs)
     - Storage directories accessibility (uploads, reports)
-    - Gemini API key configuration status
+    - Local AI provider configuration status (never calls Gemini or exposes secrets)
     """
     start_time = time.time()
     checks = {
@@ -113,14 +121,21 @@ def health_check():
     all_healthy = True
 
     # 1. Database check
+    conn = None
     try:
         conn = get_db_connection()
         conn.execute("SELECT 1").fetchone()
-        conn.close()
-        checks["database"] = {"status": "healthy", "engine": "sqlite"}
+        db_engine = getattr(config, "DB_TYPE", "sqlite")
+        checks["database"] = {"status": "healthy", "engine": db_engine}
     except Exception as db_err:
         all_healthy = False
-        checks["database"] = {"status": "unhealthy", "error": str(db_err)}
+        checks["database"] = {"status": "unhealthy", "error": _scrub_health_error(db_err)}
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     # 2. Storage write permissions
     try:
@@ -137,9 +152,9 @@ def health_check():
             }
     except Exception as st_err:
         all_healthy = False
-        checks["storage"] = {"status": "unhealthy", "error": str(st_err)}
+        checks["storage"] = {"status": "unhealthy", "error": _scrub_health_error(st_err)}
 
-    # 3. AI provider configuration check
+    # 3. AI provider configuration check (local config check only; never calls Gemini)
     from utils.llm.service import get_provider, is_ai_configured
 
     try:
@@ -162,9 +177,13 @@ def health_check():
 
     latency_ms = round((time.time() - start_time) * 1000, 2)
     http_status = 200 if all_healthy else 503
+    if all_healthy:
+        status_value = "ok" if request.path == "/health" else "healthy"
+    else:
+        status_value = "degraded"
 
     return jsonify({
-        "status": "healthy" if all_healthy else "degraded",
+        "status": status_value,
         "service": "ai-campus-placement-agent",
         "latency_ms": latency_ms,
         "checks": checks,

@@ -1,0 +1,84 @@
+{
+  "technologies": [
+    {
+      "canonical": "JavaScript",
+      "misspellings": ["Javascript", "javascript", "java script", "Java Script", "JAVASCRIPT"]
+    },
+    {
+      "canonical": "Node.js",
+      "misspellings": ["node js", "Node js", "Node JS", "nodejs", "NodeJS", "node.js", "Nodejs"]
+    },
+    {
+      "canonical": "GitHub",
+      "misspellings": ["Github", "github", "git hub", "Git Hub", "GITHUB"]
+    },
+    {
+      "canonical": "PostgreSQL",
+      "misspellings": ["Postgresql", "postgresql", "PostgresSQL", "postgre sql", "Postgre SQL", "POSTGRESQL"]
+    },
+    {
+      "canonical": "TypeScript",
+      "misspellings": ["Typescript", "typescript", "type script", "Type Script", "TYPESCRIPT"]
+    },
+    {
+      "canonical": "Python",
+      "misspellings": ["python", "PYTHON", "Pyhton", "Pyton"]
+    },
+    {
+      "canonical": "Java",
+      "misspellings": ["java", "JAVA"]
+    },
+    {
+      "canonical": "React",
+      "misspellings": ["react", "REACT", "Reactjs", "ReactJS", "react.js"]
+    },
+    {
+      "canonical": "MongoDB",
+      "misspellings": ["Mongodb", "mongodb", "Mongo DB", "mongo db", "MONGODB"]
+    },
+    {
+      "canonical": "Docker",
+      "misspellings": ["docker", "DOCKER", "Dokcer"]
+    },
+    {
+      "canonical": "Kubernetes",
+      "misspellings": ["kubernetes", "KUBERNETES", "Kubernets", "Kuberentes"]
+    },
+    {
+      "canonical": "MySQL",
+      "misspellings": ["Mysql", "mysql", "my sql", "My SQL", "MYSQL"]
+    },
+    {
+      "canonical": "SQL",
+      "misspellings": ["sql", "Sql"]
+    },
+    {
+      "canonical": "GraphQL",
+      "misspellings": ["Graphql", "graphql", "graph ql", "Graph QL", "GRAPHQL"]
+    },
+    {
+      "canonical": "FastAPI",
+      "misspellings": ["Fastapi", "fastapi", "Fast API", "fast api"]
+    },
+    {
+      "canonical": "Next.js",
+      "misspellings": ["Nextjs", "nextjs", "next js", "Next JS", "next.js", "NextJS"]
+    },
+    {
+      "canonical": "Tailwind CSS",
+      "misspellings": ["Tailwindcss", "tailwindcss", "tailwind css", "Tailwind Css"]
+    },
+    {
+      "canonical": "AWS",
+      "misspellings": ["aws", "Aws"]
+    },
+    {
+      "canonical": "Git",
+      "misspellings": ["git", "GIT"]
+    },
+    {
+      "canonical": "Linux",
+      "misspellings": ["linux", "LINUX"]
+    }
+  ]
+}
