@@ -90,5 +90,28 @@ class ProjectReadmeGeneratorTests(unittest.TestCase):
         self.assertIn("/api/project-readme/download", analysis_py)
 
 
+def test_project_readme_api_generates_and_downloads_markdown(client):
+    payload = {
+        "project_title": "Study Planner",
+        "description": (
+            "Built a study planner in Python that organizes daily revision tasks and exam deadlines."
+        ),
+    }
+
+    generated = client.post("/api/project-readme/generate", json=payload)
+    assert generated.status_code == 200
+    assert generated.get_json()["success"] is True
+    assert "# Study Planner" in generated.get_json()["markdown"]
+
+    downloaded = client.post(
+        "/api/project-readme/download",
+        json={"markdown": generated.get_json()["markdown"]},
+    )
+    assert downloaded.status_code == 200
+    assert "text/markdown" in downloaded.content_type
+    assert 'filename="README.md"' in downloaded.headers["Content-Disposition"]
+    assert downloaded.get_data(as_text=True) == generated.get_json()["markdown"]
+
+
 if __name__ == "__main__":
     unittest.main()
