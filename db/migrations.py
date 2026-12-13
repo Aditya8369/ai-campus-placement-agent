@@ -6,12 +6,17 @@ definitions, alterations, and indexes are documented in one authoritative place.
 """
 
 import logging
+import re
 import sqlite3
 from typing import Callable, List, NamedTuple, Optional
 
-from db.connection import get_table_columns, transaction
+from db.connection import get_connection, get_table_columns, is_postgres_connection, transaction
 
 logger = logging.getLogger(__name__)
+
+
+class MigrationError(RuntimeError):
+    """Raised when a database migration fails and has been rolled back."""
 
 
 class Migration(NamedTuple):
@@ -1071,8 +1076,25 @@ MIGRATIONS: List[Migration] = [
 ]
 
 
+def _parse_version_number(version: str) -> Optional[int]:
+    """Extract leading numeric prefix from a migration version name (e.g. '001_core' -> 1)."""
+    match = re.match(r"^\s*(\d+)", str(version or ""))
+    return int(match.group(1)) if match else None
+
+
+def _sorted_migrations(migrations: List[Migration]) -> List[Migration]:
+    """Sort numbered migrations in ascending numerical order."""
+    return sorted(
+        migrations,
+        key=lambda m: (
+            _parse_version_number(m.version) if _parse_version_number(m.version) is not None else float("inf"),
+            m.version,
+        ),
+    )
+
+
 def ensure_migration_table(cursor: sqlite3.Cursor) -> None:
-    """Ensures schema_migrations table exists to track applied migrations."""
+    """Ensure schema_migrations and schema_version tables exist and are synchronized."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS schema_migrations (
             version TEXT PRIMARY KEY,
@@ -1080,6 +1102,39 @@ def ensure_migration_table(cursor: sqlite3.Cursor) -> None:
             description TEXT
         )
     """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS schema_version (
+            version TEXT PRIMARY KEY,
+            version_num INTEGER,
+            applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            description TEXT
+        )
+    """)
+
+    # Backfill schema_version from schema_migrations when upgrading legacy databases.
+    cursor.execute("SELECT version, applied_at, description FROM schema_migrations")
+    legacy_rows = cursor.fetchall()
+    cursor.execute("SELECT version FROM schema_version")
+    recorded_versions = {row[0] for row in cursor.fetchall()}
+    for row in legacy_rows:
+        ver = row[0]
+        if ver not in recorded_versions:
+            cursor.execute(
+                "INSERT INTO schema_version (version, version_num, applied_at, description) VALUES (?, ?, ?, ?)",
+                (ver, _parse_version_number(ver), row[1], row[2]),
+            )
+
+
+def _record_applied_migration(cursor: Any, version: str, description: str) -> None:
+    ver_num = _parse_version_number(version)
+    cursor.execute(
+        "INSERT INTO schema_migrations (version, description) VALUES (?, ?)",
+        (version, description),
+    )
+    cursor.execute(
+        "INSERT INTO schema_version (version, version_num, description) VALUES (?, ?, ?)",
+        (version, ver_num, description),
+    )
 
 
 def get_applied_migrations(cursor: sqlite3.Cursor) -> List[str]:
@@ -1089,26 +1144,71 @@ def get_applied_migrations(cursor: sqlite3.Cursor) -> List[str]:
     return [row[0] for row in cursor.fetchall()]
 
 
+def get_schema_version_history(cursor: Any) -> List[dict]:
+    """Return applied schema_version entries ordered by version_num, version."""
+    ensure_migration_table(cursor)
+    cursor.execute(
+        "SELECT version, version_num, applied_at, description FROM schema_version "
+        "ORDER BY COALESCE(version_num, 0) ASC, version ASC"
+    )
+    rows = cursor.fetchall()
+    return [
+        {
+            "version": row[0],
+            "version_num": row[1],
+            "applied_at": row[2],
+            "description": row[3],
+        }
+        for row in rows
+    ]
+
+
+def get_current_schema_version(db_path: Optional[str] = None) -> Optional[str]:
+    """Return the latest applied migration version recorded in schema_version, or None."""
+    with get_connection(db_path) as conn:
+        history = get_schema_version_history(conn.cursor())
+        conn.commit()
+    return history[-1]["version"] if history else None
+
+
 def run_migrations(db_path: Optional[str] = None) -> int:
     """
-    Executes any unapplied migrations in sequential order.
-    Returns the count of newly applied migrations.
+    Execute pending numbered migrations in order, each inside its own transaction.
+    On failure, rolls back the failed migration and raises MigrationError with a clear message.
     """
     applied_count = 0
-    with transaction(db_path) as cursor:
+    with get_connection(db_path) as conn:
+        cursor = conn.cursor()
         ensure_migration_table(cursor)
         cursor.execute("SELECT version FROM schema_migrations")
         applied_set = {row[0] for row in cursor.fetchall()}
+        conn.commit()
 
-        for mig in MIGRATIONS:
-            if mig.version not in applied_set:
-                logger.info(f"Applying database migration {mig.version}: {mig.description}")
+        for mig in _sorted_migrations(MIGRATIONS):
+            if mig.version in applied_set:
+                continue
+
+            logger.info(f"Applying database migration {mig.version}: {mig.description}")
+            try:
+                if not is_postgres_connection(conn):
+                    if getattr(conn, "in_transaction", False):
+                        conn.commit()
+                    conn.execute("BEGIN")
                 mig.action(cursor)
-                cursor.execute(
-                    "INSERT INTO schema_migrations (version, description) VALUES (?, ?)",
-                    (mig.version, mig.description)
-                )
+                _record_applied_migration(cursor, mig.version, mig.description)
+                conn.commit()
+                applied_set.add(mig.version)
                 applied_count += 1
+            except Exception as exc:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                err_msg = (
+                    f"Database migration '{mig.version}' failed and was rolled back: {exc}"
+                )
+                logger.critical(err_msg)
+                raise MigrationError(err_msg) from exc
 
     return applied_count
 

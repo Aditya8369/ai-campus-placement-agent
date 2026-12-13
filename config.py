@@ -27,6 +27,7 @@ class Config:
     MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
     MAX_PASTED_RESUME_CHARS = int(os.getenv("MAX_PASTED_RESUME_CHARS", "15000"))
     MIN_PASTED_RESUME_CHARS = int(os.getenv("MIN_PASTED_RESUME_CHARS", "100"))
+    MAX_RESUME_VERSIONS_PER_USER = max(1, int(os.getenv("MAX_RESUME_VERSIONS_PER_USER", "10")))
 
     # Structured Logging Configuration (DEBUG, INFO, WARNING, ERROR, CRITICAL)
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -372,6 +373,26 @@ TRUSTED_PROXY_PROTO = os.getenv("TRUSTED_PROXY_PROTO")
 TRUSTED_PROXY_HOST = int(os.getenv("TRUSTED_PROXY_HOST", "0"))
 TRUSTED_PROXY_PREFIX = int(os.getenv("TRUSTED_PROXY_PREFIX", "0"))
 
+# Optional ClamAV Malware Scanning for Uploaded Files (#1812)
+# Configure CLAMAV_HOST (and optional CLAMAV_PORT, default 3310) or CLAMAV_SOCKET to enable scanning.
+# Set CLAMAV_STRICT_MODE=true to fail closed on scanner timeouts or connection errors.
+CLAMAV_HOST = os.getenv("CLAMAV_HOST", "").strip()
+CLAMAV_PORT = int(os.getenv("CLAMAV_PORT", "3310") or "3310")
+CLAMAV_SOCKET = os.getenv("CLAMAV_SOCKET", "").strip()
+CLAMAV_ENABLED = os.getenv("CLAMAV_ENABLED", "").strip().lower()
+CLAMAV_TIMEOUT_SECONDS = float(
+    os.getenv("CLAMAV_TIMEOUT_SECONDS", os.getenv("CLAMAV_TIMEOUT", "5.0")) or "5.0"
+)
+CLAMAV_STRICT_MODE = (
+    os.getenv("CLAMAV_STRICT_MODE", os.getenv("CLAMAV_FAIL_CLOSED", "false"))
+    .strip()
+    .lower()
+    in ("true", "1", "yes", "strict")
+)
+
+
+MAX_RESUME_VERSIONS_PER_USER = max(1, int(os.getenv("MAX_RESUME_VERSIONS_PER_USER", "10")))
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -417,6 +438,7 @@ class Config:
     ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
     ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
+    MAX_RESUME_VERSIONS_PER_USER = MAX_RESUME_VERSIONS_PER_USER
 
 
 

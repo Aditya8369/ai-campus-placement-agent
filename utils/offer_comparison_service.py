@@ -190,9 +190,9 @@ def compare_job_offers(student_id: str, offer_ids: List[str]) -> Dict[str, Any]:
 
 
 OFFER_COMPARISON_DISCLAIMER = (
-    "Disclaimer: Totals and weighted scores use only the values you entered. "
-    "This tool provides no tax, legal, or financial advice—please review your "
-    "official offer letters and consult a qualified advisor before making a decision."
+    "Estimates only (not tax or legal advice): Normalised yearly totals, bond-risk highlights, "
+    "and scores are estimates based solely on the values you entered. This tool provides no tax, "
+    "legal, or financial advice—please review your official offer letters and consult a qualified advisor."
 )
 
 DEFAULT_FACTOR_WEIGHTS = {
@@ -213,6 +213,16 @@ def _safe_non_negative_float(val: Any, default: float = 0.0) -> float:
         return default
 
 
+def _safe_non_negative_int(val: Any, default: int = 0) -> int:
+    if val is None or val == "":
+        return default
+    try:
+        parsed = int(round(float(val)))
+        return max(0, parsed)
+    except (ValueError, TypeError):
+        return default
+
+
 def _safe_rating(val: Any, default: float = 5.0) -> float:
     if val is None or val == "":
         return default
@@ -223,15 +233,66 @@ def _safe_rating(val: Any, default: float = 5.0) -> float:
         return default
 
 
+def _assess_bond_risk(
+    bond_months: int,
+    bond_penalty: float,
+    notice_terms: str,
+    fixed_pay: float,
+) -> Dict[str, Any]:
+    """Classify lock-in and financial penalty risk for a job offer."""
+    reasons: List[str] = []
+    penalty_pct = round((bond_penalty / fixed_pay) * 100.0, 1) if fixed_pay > 0 and bond_penalty > 0 else 0.0
+
+    if bond_months > 0:
+        reasons.append(f"{bond_months}-month service bond lock-in")
+    if bond_penalty > 0:
+        pct_note = f" ({penalty_pct}% of yearly fixed pay)" if fixed_pay > 0 else ""
+        reasons.append(f"exit penalty of {bond_penalty:,.2f}{pct_note}")
+
+    notice_lower = notice_terms.lower()
+    mentions_bond_text = (
+        "bond" in notice_lower
+        and "no bond" not in notice_lower
+        and "without bond" not in notice_lower
+        and "0 bond" not in notice_lower
+        and "zero bond" not in notice_lower
+    )
+    if bond_months == 0 and bond_penalty == 0 and mentions_bond_text:
+        reasons.append("bond clause mentioned in notice/bond terms")
+
+    if bond_months >= 24 or (bond_penalty > 0 and (fixed_pay == 0 or bond_penalty >= 0.25 * fixed_pay)):
+        level = "high"
+        label = "High Bond Risk"
+    elif bond_months >= 12 or bond_penalty >= 50000 or (fixed_pay > 0 and bond_penalty >= 0.10 * fixed_pay):
+        level = "moderate"
+        label = "Moderate Bond Risk"
+    elif bond_months > 0 or bond_penalty > 0:
+        level = "low"
+        label = "Low Bond Risk"
+    elif mentions_bond_text:
+        level = "moderate"
+        label = "Moderate Bond Risk"
+    else:
+        level = "none"
+        label = "No Bond Risk"
+
+    return {
+        "bond_risk_flag": level != "none",
+        "bond_risk_level": level,
+        "bond_risk_label": label,
+        "bond_risk_summary": "; ".join(reasons) if reasons else "No service bond or exit penalty reported",
+        "penalty_to_fixed_pct": penalty_pct,
+    }
+
+
 def compare_offer_breakdowns(
     offers: List[Dict[str, Any]],
     factor_weights: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Compares 2 or 3 student-entered job offers side-by-side, separating
-    guaranteed fixed pay from variable/one-time amounts and computing a
-    weighted qualitative score across learning, location, brand, and growth.
-    Uses only values entered by the student; missing optional fields default safely.
+    Compares 2 or 3 student-entered job offers side-by-side with normalised yearly
+    pay figures, bond risk highlighting, and weighted qualitative scoring.
+    Uses only values entered by the student; results are estimates only.
     """
     if not isinstance(offers, list) or len(offers) < 2 or len(offers) > 3:
         raise ValueError("Please provide 2 or 3 offers to compare.")
@@ -256,16 +317,33 @@ def compare_offer_breakdowns(
         location = str(raw.get("location") or "").strip() or "Not specified"
         fixed_pay = round(_safe_non_negative_float(raw.get("fixed_pay"), 0.0), 2)
         variable_pay = round(_safe_non_negative_float(raw.get("variable_pay"), 0.0), 2)
-        joining_bonus = round(_safe_non_negative_float(raw.get("joining_bonus"), 0.0), 2)
+        raw_bonus = raw.get("bonus") if raw.get("bonus") not in (None, "") else raw.get("joining_bonus")
+        bonus = round(_safe_non_negative_float(raw_bonus, 0.0), 2)
         other_benefits = round(_safe_non_negative_float(raw.get("other_benefits"), 0.0), 2)
-        notice_or_bond = str(
-            raw.get("notice_or_bond_terms") or raw.get("notice_bond") or ""
+        bond_months = _safe_non_negative_int(raw.get("bond_months"), 0)
+        bond_penalty = round(_safe_non_negative_float(raw.get("bond_penalty"), 0.0), 2)
+        notice_terms = str(
+            raw.get("notice_terms")
+            or raw.get("notice_or_bond_terms")
+            or raw.get("notice_bond")
+            or ""
         ).strip() or "Not specified"
 
         guaranteed_pay = fixed_pay
-        variable_and_onetime = round(variable_pay + joining_bonus, 2)
-        total_entered_ctc = round(fixed_pay + variable_pay + joining_bonus + other_benefits, 2)
+        variable_and_onetime = round(variable_pay + bonus, 2)
+        total_entered_ctc = round(fixed_pay + variable_pay + bonus + other_benefits, 2)
         recurring_package = round(fixed_pay + variable_pay + other_benefits, 2)
+
+        # Normalise multi-year bond lock-ins to an annualised basis (minimum 1 year).
+        lock_in_years = max(1.0, bond_months / 12.0) if bond_months > 0 else 1.0
+        normalised_yearly_bonus = round(bonus / lock_in_years, 2) if bonus > 0 else 0.0
+        normalised_yearly_cash = round(fixed_pay + variable_pay + normalised_yearly_bonus, 2)
+        normalised_yearly_total = round(normalised_yearly_cash + other_benefits, 2)
+        monthly_fixed_gross = round(fixed_pay / 12.0, 2)
+        bond_annualised_penalty = round(bond_penalty / lock_in_years, 2) if bond_penalty > 0 else 0.0
+        normalised_yearly_after_bond = round(max(0.0, normalised_yearly_total - bond_annualised_penalty), 2)
+
+        bond_assessment = _assess_bond_risk(bond_months, bond_penalty, notice_terms, fixed_pay)
 
         ratings_in = raw.get("ratings") if isinstance(raw.get("ratings"), dict) else raw
         ratings = {
@@ -289,27 +367,59 @@ def compare_offer_breakdowns(
             "location": location,
             "fixed_pay": fixed_pay,
             "variable_pay": variable_pay,
-            "joining_bonus": joining_bonus,
+            "bonus": bonus,
+            "joining_bonus": bonus,
             "other_benefits": other_benefits,
-            "notice_or_bond_terms": notice_or_bond,
+            "bond_months": bond_months,
+            "bond_penalty": bond_penalty,
+            "notice_terms": notice_terms,
+            "notice_or_bond_terms": notice_terms,
             "guaranteed_pay": guaranteed_pay,
             "variable_and_onetime_pay": variable_and_onetime,
             "recurring_package": recurring_package,
             "total_entered_package": total_entered_ctc,
+            "normalised_yearly_guaranteed": guaranteed_pay,
+            "normalised_yearly_bonus": normalised_yearly_bonus,
+            "normalised_yearly_cash": normalised_yearly_cash,
+            "normalised_yearly_total": normalised_yearly_total,
+            "normalised_yearly_after_bond": normalised_yearly_after_bond,
+            "monthly_fixed_gross": monthly_fixed_gross,
+            "is_estimate": True,
+            **bond_assessment,
             "ratings": ratings,
             "weighted_score": weighted_score,
         })
 
     best_guaranteed = max(normalized_offers, key=lambda o: o["guaranteed_pay"])
+    best_normalised = max(normalized_offers, key=lambda o: o["normalised_yearly_total"])
     best_weighted = max(normalized_offers, key=lambda o: o["weighted_score"])
+    bond_risk_companies = [o["company"] for o in normalized_offers if o["bond_risk_flag"]]
+
+    comparison_table = [
+        {"key": "location", "label": "Location", "values": [o["location"] for o in normalized_offers]},
+        {"key": "normalised_yearly_guaranteed", "label": "Normalised Yearly Fixed Pay (Est.)", "values": [o["normalised_yearly_guaranteed"] for o in normalized_offers]},
+        {"key": "variable_pay", "label": "Yearly Variable Pay (Est.)", "values": [o["variable_pay"] for o in normalized_offers]},
+        {"key": "normalised_yearly_bonus", "label": "Normalised Yearly Bonus (Est.)", "values": [o["normalised_yearly_bonus"] for o in normalized_offers]},
+        {"key": "normalised_yearly_total", "label": "Normalised Yearly Package (Est.)", "values": [o["normalised_yearly_total"] for o in normalized_offers]},
+        {"key": "bond_months", "label": "Bond Duration (Months)", "values": [o["bond_months"] for o in normalized_offers]},
+        {"key": "bond_penalty", "label": "Bond Exit Penalty (Est.)", "values": [o["bond_penalty"] for o in normalized_offers]},
+        {"key": "bond_risk_level", "label": "Bond Risk Highlight", "values": [o["bond_risk_label"] for o in normalized_offers]},
+        {"key": "notice_terms", "label": "Notice Terms", "values": [o["notice_terms"] for o in normalized_offers]},
+    ]
 
     return {
         "success": True,
         "offers": normalized_offers,
         "weights": weights,
+        "comparison_table": comparison_table,
         "summary": {
             "highest_guaranteed_company": best_guaranteed["company"],
+            "highest_normalised_yearly_company": best_normalised["company"],
             "highest_weighted_company": best_weighted["company"],
+            "has_bond_risk_offers": bool(bond_risk_companies),
+            "bond_risk_companies": bond_risk_companies,
+            "is_estimate": True,
+            "estimate_label": "Estimates only — not tax or legal advice",
         },
         "disclaimer": OFFER_COMPARISON_DISCLAIMER,
     }
