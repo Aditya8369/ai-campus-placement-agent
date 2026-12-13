@@ -1970,6 +1970,16 @@ def dashboard(analysis_id: str) -> str:
             "total_keywords": 0,
         }
 
+    try:
+        from utils.achievements_evaluator import evaluate_achievements_and_leadership
+        achievements_report = evaluate_achievements_and_leadership(
+            resume_text=(keyword_highlighter or {}).get("raw_resume_text", ""),
+            target_role=selected_role_id or analysis_record.get("company_name") or "Software Developer",
+        )
+    except Exception as ach_err:
+        logger.warning(f"Error evaluating achievements & leadership: {ach_err}")
+        achievements_report = None
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
@@ -2218,7 +2228,8 @@ def dashboard(analysis_id: str) -> str:
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
         tailoring_checklist=tailoring_checklist,
-        tailoring_checklist_json=json.dumps(tailoring_checklist)
+        tailoring_checklist_json=json.dumps(tailoring_checklist),
+        achievements_report=achievements_report,
     )
 
     return jsonify({
@@ -6261,6 +6272,19 @@ def api_download_project_readme():
     response.headers["Content-Type"] = "text/markdown; charset=utf-8"
     response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
     return response
+
+
+@analysis_bp.route("/api/resume/achievements-check", methods=["POST"])
+def api_check_achievements_leadership():
+    """Evaluate achievements, leadership roles, and extracurriculars for specificity and relevance."""
+    from utils.achievements_evaluator import evaluate_achievements_and_leadership
+
+    payload = request.get_json(silent=True) or {}
+    result = evaluate_achievements_and_leadership(
+        resume_text=payload.get("resume_text") or "",
+        target_role=(payload.get("target_role") or "Software Developer").strip(),
+    )
+    return jsonify({"success": True, **result}), 200
 
 
 

@@ -4749,6 +4749,56 @@
                     </div>
                     <p class="mb-0 small text-dark">{{ analysis.results.resume_analysis.experience_feedback }}</p>
                   </div>
+
+                  <!-- Achievements, Leadership & Extracurriculars Evaluation -->
+                  {% if achievements_report is defined and achievements_report %}
+                  <div class="mt-3 p-3 bg-white rounded-3 border" id="achievementsLeadershipCard">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                      <h6 class="fw-bold text-secondary mb-0">
+                        <i class="fa-solid fa-trophy text-warning me-1"></i> Achievements, Leadership &amp; Extracurriculars
+                      </h6>
+                      {% if achievements_report.has_entries %}
+                      <span class="badge bg-light text-secondary border rounded-pill small">
+                        {{ achievements_report.specific_count }} specific &bull; {{ achievements_report.vague_count }} vague
+                      </span>
+                      {% endif %}
+                    </div>
+                    {% if not achievements_report.has_entries %}
+                    <div class="alert alert-info py-2 px-3 small rounded-3 mb-0" id="noAchievementsSuggestion">
+                      <i class="fa-solid fa-lightbulb me-1"></i> {{ achievements_report.empty_section_suggestion }}
+                    </div>
+                    {% else %}
+                    <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="achievementsRankedList">
+                      {% for entry in achievements_report.entries %}
+                      <li class="p-2 px-3 rounded-3 border {{ 'bg-warning-subtle bg-opacity-25 border-warning-subtle' if entry.is_vague else 'bg-light' }}">
+                        <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                          <span class="small fw-semibold text-dark">#{{ entry.relevance_rank }} {{ entry.text }}</span>
+                          <span class="badge rounded-pill small {{ 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' if entry.is_vague else 'bg-success-subtle text-success border border-success-subtle' }}">
+                            {{ 'Vague — Needs Details' if entry.is_vague else 'Specific' }}
+                          </span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 small mt-1">
+                          <span class="{{ 'text-success' if entry.has_role else 'text-danger' }}">
+                            <i class="fa-solid {{ 'fa-check' if entry.has_role else 'fa-xmark' }} me-1"></i>Role
+                          </span>
+                          <span class="{{ 'text-success' if entry.has_outcome else 'text-danger' }}">
+                            <i class="fa-solid {{ 'fa-check' if entry.has_outcome else 'fa-xmark' }} me-1"></i>Outcome
+                          </span>
+                          <span class="{{ 'text-success' if entry.has_timeframe else 'text-danger' }}">
+                            <i class="fa-solid {{ 'fa-check' if entry.has_timeframe else 'fa-xmark' }} me-1"></i>Time Frame
+                          </span>
+                        </div>
+                        {% if entry.is_vague or entry.missing_elements %}
+                        <div class="small text-secondary mt-1">
+                          <strong>Suggestion:</strong> {{ entry.suggestion }}
+                        </div>
+                        {% endif %}
+                      </li>
+                      {% endfor %}
+                    </ul>
+                    {% endif %}
+                  </div>
+                  {% endif %}
                 </div>
               </div>
             </div>
