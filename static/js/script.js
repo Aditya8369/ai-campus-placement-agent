@@ -3844,13 +3844,69 @@ function initMockInterview() {
   }
 
   // -------------------------------------------------------------
-  // 3. Live Word Counter, Keyboard Shortcuts & Draft Autosave (#475)
+  // 3. Live Word Counter, Elapsed Typing Timer, Shortcuts & Autosave (#475, #1496)
   // -------------------------------------------------------------
+  function countAnswerWords(text) {
+    const trimmed = (text || "").trim();
+    return trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+  }
+
+  function formatElapsedTime(totalSecs) {
+    const s = Math.max(0, Math.floor(totalSecs || 0));
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
+  const elapsedTimeBadge = document.getElementById("elapsedTimeBadge");
+  const elapsedTimeText = document.getElementById("elapsedTimeText");
+  let elapsedTimerStartMs = null;
+  let elapsedSeconds = 0;
+  let elapsedTimerInterval = null;
+  let elapsedTimerRunning = false;
+
+  function renderElapsedTimeBadge() {
+    if (elapsedTimeText) elapsedTimeText.textContent = formatElapsedTime(elapsedSeconds);
+    if (elapsedTimeBadge) {
+      elapsedTimeBadge.className = elapsedTimerRunning
+        ? "text-primary fw-semibold font-monospace d-inline-flex align-items-center gap-1"
+        : "text-secondary fw-semibold font-monospace d-inline-flex align-items-center gap-1";
+    }
+  }
+
+  function startAnswerElapsedTimer() {
+    if (elapsedTimerRunning) return;
+    elapsedTimerRunning = true;
+    elapsedTimerStartMs = Date.now() - elapsedSeconds * 1000;
+    if (!answerTypingStartTime) answerTypingStartTime = elapsedTimerStartMs;
+    renderElapsedTimeBadge();
+    if (!elapsedTimerInterval) {
+      elapsedTimerInterval = setInterval(() => {
+        if (!elapsedTimerRunning || elapsedTimerStartMs === null) return;
+        elapsedSeconds = Math.max(0, Math.floor((Date.now() - elapsedTimerStartMs) / 1000));
+        renderElapsedTimeBadge();
+      }, 1000);
+    }
+  }
+
+  function stopAnswerElapsedTimer() {
+    if (elapsedTimerInterval) {
+      clearInterval(elapsedTimerInterval);
+      elapsedTimerInterval = null;
+    }
+    if (elapsedTimerRunning && elapsedTimerStartMs !== null) {
+      elapsedSeconds = Math.max(0, Math.round((Date.now() - elapsedTimerStartMs) / 1000));
+    }
+    elapsedTimerRunning = false;
+    elapsedTimerStartMs = null;
+    renderElapsedTimeBadge();
+    return elapsedSeconds;
+  }
+
   function triggerWordCounter(inputEl) {
     const wordCountBadge = document.getElementById("wordCountBadge");
     if (!wordCountBadge || !inputEl) return;
-    const text = inputEl.value.trim();
-    const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    const words = countAnswerWords(inputEl.value);
     wordCountBadge.innerText = `${words} word${words === 1 ? "" : "s"}`;
     if (words >= 30) {
       wordCountBadge.className = "text-success fw-bold";
@@ -3998,6 +4054,9 @@ function initMockInterview() {
     answerInput.addEventListener("input", () => {
       triggerWordCounter(answerInput);
       updateLiveSpeechTelemetry(answerInput.value);
+      if (!elapsedTimerRunning && (answerInput.value || "").length > 0) {
+        startAnswerElapsedTimer();
+      }
 
       // Hide restored indicator once user resumes typing
       if (draftStatusBadge && draftStatusBadge.innerText.includes("restored")) {
@@ -4015,14 +4074,28 @@ function initMockInterview() {
     // Persist draft immediately before accidental page unload or reload
     window.addEventListener("beforeunload", saveCurrentDraft);
 
-    // Ctrl/Cmd + Enter submits only when the answer is not empty (#475)
+    // Enter sends (Shift+Enter inserts newline); Ctrl/Cmd + Enter also sends (#475, #1494)
     answerInput.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         const trimmed = (answerInput.value || "").trim();
-        if (trimmed.length > 0) {
+        if (trimmed.length > 0 && (!submitBtn || !submitBtn.disabled)) {
           chatForm.requestSubmit();
         }
+        return;
+      }
+
+      if (
+        !elapsedTimerRunning &&
+        !answerInput.disabled &&
+        !answerInput.readOnly &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.key &&
+        !["Shift", "Control", "Alt", "Meta", "Tab", "Escape", "CapsLock"].includes(e.key)
+      ) {
+        startAnswerElapsedTimer();
       }
     });
   }
@@ -4054,8 +4127,10 @@ function initMockInterview() {
       resetSpeakingButtons();
     }
 
-    // Stop active question countdown timer (#431)
+    // Stop active question countdown timer (#431) & elapsed typing timer (#1496)
     stopQuestionTimer();
+    const stoppedElapsedSeconds = stopAnswerElapsedTimer();
+    const answerWordCount = countAnswerWords(answer);
     const isAnswerTimed = isTimedMode;
     let timeTakenSeconds = 0;
     let timeLimitSeconds = null;
@@ -4063,14 +4138,14 @@ function initMockInterview() {
       timeLimitSeconds = allocatedSeconds;
       timeTakenSeconds = Math.min(allocatedSeconds, Math.max(1, allocatedSeconds - remainingSeconds));
     } else {
-      timeTakenSeconds = speechSeconds || (answerTypingStartTime ? Math.max(1, Math.round((Date.now() - answerTypingStartTime) / 1000)) : 30);
+      timeTakenSeconds = speechSeconds || stoppedElapsedSeconds || 30;
     }
 
     const analysisId = chatForm.getAttribute("data-analysis-id");
 
     // Compute final speech and non-verbal telemetry metrics
     const finalSpeechMetrics = {
-      duration_seconds: speechSeconds || (answerTypingStartTime ? Math.max(5, Math.round((Date.now() - answerTypingStartTime) / 1000)) : 30),
+      duration_seconds: speechSeconds || (stoppedElapsedSeconds > 0 ? stoppedElapsedSeconds : 30),
       words_per_minute: lastMeasuredWpm || 130,
       filler_word_count: lastMeasuredFillerCount || 0,
       eye_contact_ratio: totalVideoFrames > 0 ? (eyeCenteredFrames / totalVideoFrames) : 0.85,
@@ -4095,6 +4170,7 @@ function initMockInterview() {
 
     try {
       const isRetrySubmission = chatForm.getAttribute("data-is-retry") === "true";
+      const sessionId = chatForm.getAttribute("data-session-id") || analysisId;
       const response = await fetch(`/interview/${analysisId}/submit`, {
         method: "POST",
         headers: {
@@ -4102,6 +4178,7 @@ function initMockInterview() {
           "X-Requested-With": "XMLHttpRequest",
         },
         body: JSON.stringify({
+          session_id: sessionId,
           answer: answer,
           question_index: questionIndex,
           is_retry: isRetrySubmission,
@@ -4109,6 +4186,8 @@ function initMockInterview() {
           is_timed: isAnswerTimed,
           time_taken_seconds: timeTakenSeconds,
           time_limit_seconds: timeLimitSeconds,
+          elapsed_seconds: stoppedElapsedSeconds,
+          word_count: answerWordCount,
         }),
       });
 
@@ -4156,6 +4235,10 @@ function initMockInterview() {
           }
         };
 
+        const missingSuggestionsHtml = (sa.missing_suggestions && Object.keys(sa.missing_suggestions).length > 0)
+          ? `<ul class="small text-muted mb-1 ps-3 star-missing-suggestions">${Object.entries(sa.missing_suggestions).map(([comp, sug]) => `<li><strong>${escapeHtml(comp)}:</strong> ${escapeHtml(sug)}</li>`).join("")}</ul>`
+          : "";
+
         starHtml = `
           <div class="p-2 bg-light rounded-3 border mb-2 star-checklist-container">
             <div class="d-flex justify-content-between align-items-center mb-1">
@@ -4167,12 +4250,13 @@ function initMockInterview() {
               ${getBadge(sa.action, "Action")}
               ${getBadge(sa.result, "Result")}
             </div>
+            ${missingSuggestionsHtml}
             ${sa.tip ? `<div class="small text-muted mt-1 star-improvement-tip"><i class="fa-solid fa-lightbulb text-warning me-1"></i> <b>Improvement Tip:</b> ${escapeHtml(sa.tip)}</div>` : ""}
           </div>
         `;
       } else {
         const se = evalData.star_evaluation;
-        if (se) {
+        if (se && se.applicable !== false && se.star_score !== null && se.star_score !== undefined) {
           starHtml = `
             <div class="p-2 bg-white rounded-3 border mb-2">
               <div class="d-flex justify-content-between align-items-center mb-1">
@@ -4188,7 +4272,7 @@ function initMockInterview() {
               ${se.coaching && se.coaching.suggested_star_rewrite ? `<div class="small text-muted fst-italic d-flex justify-content-between align-items-start gap-2 mt-1"><span><b>Coach's Model Rewrite:</b> <span class="suggestion-text">"${escapeHtml(se.coaching.suggested_star_rewrite)}"</span></span><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(se.coaching.suggested_star_rewrite)}" title="Copy model STAR rewrite" aria-label="Copy model STAR rewrite"><i class="fa-regular fa-copy" aria-hidden="true"></i></button></div>` : ''}
             </div>
           `;
-        } else if (evalData.star_method_analysis && evalData.star_method_analysis.feedback) {
+        } else if (evalData.star_method_analysis && evalData.star_method_analysis.applicable !== false && evalData.star_method_analysis.feedback) {
           starHtml = `
             <div class="small mb-2 text-secondary">
               <i class="fa-solid fa-sitemap text-primary me-1"></i> <b>STAR Framework:</b> ${evalData.star_method_analysis.feedback}
@@ -4503,6 +4587,17 @@ function initMockInterview() {
     }
   });
 
+  let chatAnnouncerTimeout = null;
+  function announceToScreenReader(message) {
+    const announcer = document.getElementById("interviewLiveAnnouncer");
+    if (!announcer || !message) return;
+    if (chatAnnouncerTimeout) clearTimeout(chatAnnouncerTimeout);
+    announcer.textContent = "";
+    chatAnnouncerTimeout = setTimeout(() => {
+      announcer.textContent = message;
+    }, 30);
+  }
+
   function appendChatBubble(text, sender) {
     const bubble = document.createElement("div");
     bubble.className = `chat-bubble chat-bubble-${sender} fade-in`;
@@ -4511,14 +4606,13 @@ function initMockInterview() {
     chatContainer.appendChild(bubble);
     chatContainer.scrollTop = chatContainer.scrollHeight;
 
-    // Announce to screen readers via live region
-    const announcer = document.getElementById("interviewLiveAnnouncer");
-    if (announcer) {
-      const tempDiv = document.createElement("div");
-      tempDiv.innerHTML = text;
-      const plainText = (tempDiv.textContent || tempDiv.innerText || "").replace(/\s+/g, " ").trim();
-      const prefix = sender === "user" ? "Your answer submitted: " : (sender === "question" ? "New question: " : "Agent feedback: ");
-      announcer.textContent = prefix + plainText;
+    // Announce new interviewer messages, questions, and feedback via external aria-live region (#1494)
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = text;
+    const plainText = (tempDiv.textContent || tempDiv.innerText || "").replace(/\s+/g, " ").trim();
+    if (sender !== "user" && plainText) {
+      const prefix = sender === "question" ? "New question: " : "Agent feedback: ";
+      announceToScreenReader(prefix + plainText);
     }
 
     return bubble;
@@ -4528,6 +4622,13 @@ function initMockInterview() {
     answerInput.disabled = disableAll;
     submitBtn.disabled = disableAll;
     submitBtn.innerHTML = "Submit Answer";
+    if (!disableAll) {
+      try {
+        answerInput.focus({ preventScroll: true });
+      } catch (e) {
+        answerInput.focus();
+      }
+    }
   }
 
   function renderEvaluationDetails(evaluation, totalAnswered) {
@@ -6486,12 +6587,150 @@ function initResumeKeywordHighlighter() {
   const resumeContainer = document.getElementById("resumeHighlightedContent");
   if (!toggleBtn || !resumeContainer) return;
 
+  const categoryToggles = document.querySelectorAll(".resume-category-toggle");
+  const statusEl = document.getElementById("resumeFindingMatchStatus");
+
+  const syncCategoryToggleClasses = () => {
+    categoryToggles.forEach((cb) => {
+      const cat = cb.getAttribute("data-highlight-category");
+      if (!cat) return;
+      resumeContainer.classList.toggle(`hide-${cat}-highlights`, !cb.checked);
+    });
+  };
+
   toggleBtn.addEventListener("change", () => {
     if (toggleBtn.checked) {
       resumeContainer.classList.remove("highlights-hidden");
     } else {
       resumeContainer.classList.add("highlights-hidden");
     }
+    categoryToggles.forEach((cb) => {
+      cb.disabled = !toggleBtn.checked;
+    });
+  });
+
+  categoryToggles.forEach((cb) => {
+    cb.addEventListener("change", syncCategoryToggleClasses);
+  });
+  syncCategoryToggleClasses();
+
+  // Make highlighted marks keyboard-focusable with descriptive aria-labels (not color-only)
+  resumeContainer.querySelectorAll("mark").forEach((markEl) => {
+    if (!markEl.hasAttribute("tabindex")) {
+      markEl.setAttribute("tabindex", "0");
+    }
+    if (!markEl.hasAttribute("aria-label")) {
+      const type = markEl.getAttribute("data-highlight-type") || "skill";
+      const labelPrefix = type === "number" ? "Number" : type === "verb" ? "Action verb" : "Skill";
+      markEl.setAttribute("aria-label", `${labelPrefix}: ${markEl.textContent.trim()}`);
+    }
+  });
+
+  const clearTemporaryMatchTargets = () => {
+    resumeContainer.querySelectorAll(".resume-finding-active-match").forEach((el) => {
+      el.classList.remove("resume-finding-active-match");
+    });
+    resumeContainer.querySelectorAll("span.resume-finding-target").forEach((span) => {
+      const parent = span.parentNode;
+      if (!parent) return;
+      parent.replaceChild(document.createTextNode(span.textContent || ""), span);
+      parent.normalize();
+    });
+  };
+
+  const findBestQueryTokens = (rawQuery) => {
+    const cleaned = (rawQuery || "").trim();
+    if (!cleaned) return [];
+    const candidates = [cleaned];
+    const stopWords = new Set([
+      "the", "and", "for", "with", "that", "this", "from", "your", "have", "has",
+      "are", "was", "were", "into", "more", "some", "such", "use", "using", "add",
+      "include", "missing", "strong", "weak", "resume", "bullet", "section", "skills",
+    ]);
+    const words = cleaned
+      .split(/[\s,;:()\[\]"'“”]+/)
+      .map((w) => w.trim())
+      .filter((w) => w.length >= 3 && !stopWords.has(w.toLowerCase()));
+    words.sort((a, b) => b.length - a.length);
+    return candidates.concat(words);
+  };
+
+  const scrollToTextInResume = (queryText) => {
+    clearTemporaryMatchTargets();
+    const tokens = findBestQueryTokens(queryText);
+    if (!tokens.length) return false;
+
+    const fullText = resumeContainer.textContent || "";
+    const lowerFull = fullText.toLowerCase();
+
+    let matchStart = -1;
+    let matchLen = 0;
+    for (const token of tokens) {
+      const idx = lowerFull.indexOf(token.toLowerCase());
+      if (idx !== -1) {
+        matchStart = idx;
+        matchLen = token.length;
+        break;
+      }
+    }
+
+    if (matchStart === -1) {
+      if (statusEl) {
+        statusEl.textContent = "No exact phrase match found in extracted text.";
+      }
+      resumeContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+      resumeContainer.focus({ preventScroll: true });
+      return false;
+    }
+
+    // Walk text nodes to locate [matchStart, matchStart + matchLen)
+    const walker = document.createTreeWalker(resumeContainer, NodeFilter.SHOW_TEXT, null);
+    let offset = 0;
+    let node;
+    let targetEl = null;
+
+    while ((node = walker.nextNode())) {
+      const nodeLen = node.nodeValue ? node.nodeValue.length : 0;
+      if (offset + nodeLen > matchStart) {
+        const localStart = matchStart - offset;
+        const localEnd = Math.min(nodeLen, localStart + matchLen);
+        const parentEl = node.parentElement;
+
+        if (parentEl && parentEl.tagName === "MARK" && localStart === 0 && localEnd === nodeLen) {
+          targetEl = parentEl;
+        } else {
+          const range = document.createRange();
+          range.setStart(node, localStart);
+          range.setEnd(node, localEnd);
+          const wrapper = document.createElement("span");
+          wrapper.className = "resume-finding-target";
+          wrapper.setAttribute("tabindex", "-1");
+          range.surroundContents(wrapper);
+          targetEl = wrapper;
+        }
+        break;
+      }
+      offset += nodeLen;
+    }
+
+    if (targetEl) {
+      targetEl.classList.add("resume-finding-active-match");
+      resumeContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+      targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      targetEl.focus({ preventScroll: true });
+      if (statusEl) {
+        statusEl.textContent = `Located "${(targetEl.textContent || "").trim()}" in resume.`;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest(".btn-find-in-resume");
+    if (!trigger) return;
+    const queryText = trigger.getAttribute("data-finding-text") || trigger.textContent || "";
+    scrollToTextInResume(queryText);
   });
 }
 
@@ -7502,9 +7741,10 @@ function initSessionTimeout() {
 
   let timeoutSeconds = 1800;
   let warningSeconds = 120;
+  let keepAliveIntervalMs = 60000;
   let remainingSeconds = 1800;
   let countdownTimer = null;
-  let isModalVisible = false;
+  let isWarningVisible = false;
   let lastKeepAlivePing = Date.now();
 
   function formatTime(secs) {
@@ -7513,104 +7753,74 @@ function initSessionTimeout() {
     return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
   }
 
-  function ensureModal() {
-    let modalEl = document.getElementById("sessionExpiryModal");
-    if (!modalEl) {
-      modalEl = document.createElement("div");
-      modalEl.id = "sessionExpiryModal";
-      modalEl.className = "modal fade";
-      modalEl.setAttribute("tabindex", "-1");
-      modalEl.setAttribute("role", "dialog");
-      modalEl.setAttribute("aria-modal", "true");
-      modalEl.setAttribute("aria-labelledby", "sessionExpiryModalLabel");
-      modalEl.setAttribute("aria-describedby", "sessionExpiryModalDesc");
-      modalEl.setAttribute("data-bs-backdrop", "static");
-      modalEl.setAttribute("data-bs-keyboard", "false");
+  function ensureWarningBanner() {
+    let bannerEl = document.getElementById("sessionExpiryBanner");
+    if (!bannerEl) {
+      bannerEl = document.createElement("aside");
+      bannerEl.id = "sessionExpiryBanner";
+      bannerEl.className = "session-warning-toast card border-warning shadow-lg d-none";
+      bannerEl.setAttribute("role", "status");
+      bannerEl.setAttribute("aria-live", "polite");
+      bannerEl.setAttribute("aria-labelledby", "sessionExpiryBannerLabel");
 
-      modalEl.innerHTML = `
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content shadow-lg border-warning">
-            <div class="modal-header bg-warning bg-opacity-10 border-warning">
-              <h5 class="modal-title text-warning-emphasis d-flex align-items-center" id="sessionExpiryModalLabel">
-                <i class="fa-solid fa-triangle-exclamation me-2 text-warning fs-4" aria-hidden="true"></i>
-                Session Expiration Warning
-              </h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" id="btnSessionDismiss"></button>
+      bannerEl.innerHTML = `
+        <div class="card-body p-3">
+          <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-clock text-warning fs-5" aria-hidden="true"></i>
+              <h6 class="mb-0 fw-bold text-warning-emphasis" id="sessionExpiryBannerLabel">
+                Session Expiring Soon
+              </h6>
             </div>
-            <div class="modal-body py-4">
-              <p id="sessionExpiryModalDesc" class="mb-3 text-body">
-                You have been inactive for a while. For your security, your session will automatically expire in:
-              </p>
-              <div class="text-center my-3">
-                <div class="display-6 fw-bold text-danger session-countdown-timer" id="sessionCountdownDisplay" aria-live="polite">
-                  02:00
-                </div>
-                <p class="text-muted small mt-2">Would you like to stay logged in or log out now?</p>
-              </div>
-            </div>
-            <div class="modal-footer bg-light bg-opacity-50 justify-content-between">
-              <a href="/logout?expired=0" class="btn btn-outline-secondary" id="btnSessionLogout">
-                <i class="fa-solid fa-right-from-bracket me-1" aria-hidden="true"></i> Log Out Now
-              </a>
-              <button type="button" class="btn btn-primary fw-semibold" id="btnExtendSession">
-                <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i> Stay Logged In
-              </button>
-            </div>
+            <button type="button" class="btn-close btn-sm" aria-label="Dismiss warning" id="btnSessionDismiss"></button>
+          </div>
+          <p class="small text-body mb-2" id="sessionExpiryModalDesc">
+            Your session will expire in
+            <strong class="text-danger session-countdown-timer-inline" id="sessionCountdownDisplay">${formatTime(warningSeconds)}</strong>
+            due to inactivity. Unsaved text in this tab is saved automatically.
+          </p>
+          <div class="d-flex align-items-center justify-content-between gap-2">
+            <a href="/logout?expired=0" class="btn btn-sm btn-outline-secondary" id="btnSessionLogout">
+              Log Out
+            </a>
+            <button type="button" class="btn btn-sm btn-primary fw-semibold" id="btnExtendSession">
+              <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i> Stay signed in
+            </button>
           </div>
         </div>
       `;
-      document.body.appendChild(modalEl);
+      document.body.appendChild(bannerEl);
 
-      const btnExtend = modalEl.querySelector("#btnExtendSession");
+      const btnExtend = bannerEl.querySelector("#btnExtendSession");
       if (btnExtend) {
         btnExtend.addEventListener("click", () => {
           extendSession();
         });
       }
 
-      const btnDismiss = modalEl.querySelector("#btnSessionDismiss");
+      const btnDismiss = bannerEl.querySelector("#btnSessionDismiss");
       if (btnDismiss) {
         btnDismiss.addEventListener("click", () => {
-          extendSession();
+          hideWarningBanner();
         });
       }
     }
-    return modalEl;
+    return bannerEl;
   }
 
-  function showWarningModal() {
-    if (isModalVisible) return;
-    isModalVisible = true;
-    const modalEl = ensureModal();
-
-    if (window.bootstrap && bootstrap.Modal) {
-      const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
-      bsModal.show();
-    } else {
-      modalEl.classList.add("show");
-      modalEl.style.display = "block";
-      document.body.classList.add("modal-open");
-    }
-
-    const btnExtend = modalEl.querySelector("#btnExtendSession");
-    if (btnExtend) {
-      setTimeout(() => btnExtend.focus(), 150);
-    }
+  function showWarningBanner() {
+    if (isWarningVisible) return;
+    isWarningVisible = true;
+    const bannerEl = ensureWarningBanner();
+    bannerEl.classList.remove("d-none");
   }
 
-  function hideWarningModal() {
-    if (!isModalVisible) return;
-    isModalVisible = false;
-    const modalEl = document.getElementById("sessionExpiryModal");
-    if (!modalEl) return;
-
-    if (window.bootstrap && bootstrap.Modal) {
-      const bsModal = bootstrap.Modal.getInstance(modalEl);
-      if (bsModal) bsModal.hide();
-    } else {
-      modalEl.classList.remove("show");
-      modalEl.style.display = "none";
-      document.body.classList.remove("modal-open");
+  function hideWarningBanner() {
+    if (!isWarningVisible) return;
+    isWarningVisible = false;
+    const bannerEl = document.getElementById("sessionExpiryBanner");
+    if (bannerEl) {
+      bannerEl.classList.add("d-none");
     }
   }
 
@@ -7626,7 +7836,11 @@ function initSessionTimeout() {
 
   function handleExpired() {
     if (countdownTimer) clearInterval(countdownTimer);
-    window.location.href = "/logout?expired=1";
+    if (window.SessionDraftManager && typeof window.SessionDraftManager.flushAllDrafts === "function") {
+      window.SessionDraftManager.flushAllDrafts(window.location.pathname);
+    }
+    const nextPath = `${window.location.pathname || "/"}${window.location.search || ""}`;
+    window.location.href = `/logout?expired=1&next=${encodeURIComponent(nextPath)}`;
   }
 
   function extendSession() {
@@ -7647,7 +7861,7 @@ function initSessionTimeout() {
         if (data.status === "ok") {
           remainingSeconds = data.remaining_seconds || timeoutSeconds;
           lastKeepAlivePing = Date.now();
-          hideWarningModal();
+          hideWarningBanner();
         } else {
           handleExpired();
         }
@@ -7667,16 +7881,17 @@ function initSessionTimeout() {
       }
 
       timeoutSeconds = data.timeout_seconds || 1800;
-      warningSeconds = data.warning_seconds || 120;
+      warningSeconds = data.warning_seconds ?? 120;
+      keepAliveIntervalMs = Math.max(5000, Number(data.keepalive_interval_seconds || 60) * 1000);
       remainingSeconds = data.remaining_seconds || timeoutSeconds;
 
-      ensureModal();
+      ensureWarningBanner();
 
       countdownTimer = setInterval(() => {
         remainingSeconds -= 1;
 
         if (remainingSeconds <= warningSeconds && remainingSeconds > 0) {
-          showWarningModal();
+          showWarningBanner();
           updateCountdownDisplay();
         } else if (remainingSeconds <= 0) {
           updateCountdownDisplay();
@@ -7686,9 +7901,9 @@ function initSessionTimeout() {
 
       const activityEvents = ["click", "keydown", "submit"];
       const onUserActivity = () => {
-        if (isModalVisible) return;
+        if (isWarningVisible) return;
         const now = Date.now();
-        if (now - lastKeepAlivePing >= 60000) {
+        if (now - lastKeepAlivePing >= keepAliveIntervalMs) {
           lastKeepAlivePing = now;
           fetch("/api/session/keep-alive", {
             method: "POST",

@@ -238,7 +238,21 @@ def interview(analysis_id: str) -> str:
         flash("Cannot initialize mock interview. Parent analysis not found.", "error")
         return redirect(url_for("index"))
 
-    raw_round = request.args.get("round", "").strip().lower()
+    saved_filters_map = flask_session.get("interview_filters") or {}
+    saved_filters = saved_filters_map.get(analysis_id, {}) if isinstance(saved_filters_map, dict) else {}
+    reset_requested = request.args.get("reset_filters", "").strip().lower() in ("1", "true", "yes")
+    if reset_requested:
+        saved_filters = {}
+        if isinstance(saved_filters_map, dict) and analysis_id in saved_filters_map:
+            saved_filters_map.pop(analysis_id, None)
+            flask_session["interview_filters"] = saved_filters_map
+
+    has_explicit_round = "round" in request.args
+    raw_round = (
+        request.args.get("round", "")
+        if has_explicit_round
+        else ("" if reset_requested else saved_filters.get("round", ""))
+    ).strip().lower()
     round_map = {"hr": "HR", "technical": "Technical", "behavioral": "Behavioral"}
     active_round = round_map.get(raw_round, "All")
 
@@ -248,8 +262,31 @@ def interview(analysis_id: str) -> str:
         get_difficulty_metadata,
         generate_difficulty_interview_questions,
     )
-    selected_difficulty = normalize_difficulty(request.args.get("difficulty"))
+    has_explicit_difficulty = "difficulty" in request.args
+    raw_difficulty = (
+        request.args.get("difficulty")
+        if has_explicit_difficulty
+        else (None if reset_requested else saved_filters.get("difficulty"))
+    )
+    selected_difficulty = normalize_difficulty(raw_difficulty)
     difficulty_meta = get_difficulty_metadata(selected_difficulty)
+
+    filters_restored = (
+        not reset_requested
+        and not has_explicit_round
+        and not has_explicit_difficulty
+        and bool(saved_filters)
+        and (active_round != "All" or selected_difficulty != "Intermediate")
+    )
+
+    if not reset_requested:
+        if not isinstance(saved_filters_map, dict):
+            saved_filters_map = {}
+        saved_filters_map[analysis_id] = {
+            "round": active_round,
+            "difficulty": selected_difficulty,
+        }
+        flask_session["interview_filters"] = saved_filters_map
 
     # Interviewer style / persona selection (#686)
     from utils.interviewer_style_service import (
@@ -359,9 +396,38 @@ def interview(analysis_id: str) -> str:
             conn.close()
         interview_session = get_interview_session(session_id)
 
-    # Check session state status (#265)
+    # Check session state status (#265, #1504)
     from utils.interview_session_service import ensure_interview_session_pause_table
     ensure_interview_session_pause_table()
+
+    if interview_session and not interview_session.get("completed"):
+        q_list = interview_session.get("questions") or []
+        ans_list = interview_session.get("answers") or []
+        furthest_answered = max(
+            (a.get("question_index", -1) for a in ans_list if isinstance(a, dict)),
+            default=-1,
+        )
+        resumed_idx = max(int(interview_session.get("current_question_index") or 0), furthest_answered + 1)
+        if q_list and resumed_idx >= len(q_list):
+            update_interview_session(
+                interview_id=session_id,
+                current_question_index=len(q_list) - 1,
+                answers_list=ans_list,
+                completed=True,
+            )
+            interview_session = get_interview_session(session_id)
+        elif resumed_idx != int(interview_session.get("current_question_index") or 0):
+            update_interview_session(
+                interview_id=session_id,
+                current_question_index=resumed_idx,
+                answers_list=ans_list,
+                completed=False,
+            )
+            interview_session["current_question_index"] = resumed_idx
+
+    if interview_session:
+        interview_session["can_resume"] = not bool(interview_session.get("completed"))
+
     session_status = interview_session.get("status") or ("Completed" if interview_session.get("completed") else "In Progress")
 
     session_summary = None
@@ -381,6 +447,8 @@ def interview(analysis_id: str) -> str:
         current_style=selected_style,
         style_meta=style_meta,
         company_name=analysis_record.get("company_name", "General"),
+        filters_restored=filters_restored,
+        filters_reset=reset_requested,
     )
 
 
@@ -411,6 +479,13 @@ def submit_interview_answer(analysis_id: str):
 
         if not session:
             return jsonify({"error": "Mock interview session was not found."}), 404
+
+        if bool(session.get("completed")) or str(session.get("status") or "").strip().lower() == "completed":
+            return jsonify({
+                "success": False,
+                "completed": True,
+                "error": "Completed interview sessions cannot be resumed or modified.",
+            }), 409
 
         # Read JSON POST payloads
         candidate_response = post_data.get("answer", "").strip()
@@ -447,22 +522,53 @@ def submit_interview_answer(analysis_id: str):
             interviewer_style=target_style,
         )
 
-        # Enhance with deep STAR evaluation and non-verbal speech telemetry
-        speech_telemetry = post_data.get("speech_metrics") or {}
-        star_eval = star_evaluation_agent.evaluate_star(
-            question=target_question["question"],
+        # Attach response-grounded feedback explanation
+        from utils.answer_feedback_explainer import build_feedback_explanation
+        evaluation_results["feedback_explanation"] = build_feedback_explanation(
             answer=candidate_response,
-            question_type=target_question["type"],
-            speech_metrics=speech_telemetry
+            question_type=q_type,
+            evaluation_results=evaluation_results,
         )
-        evaluation_results["star_evaluation"] = star_eval
-        if "star_score" in star_eval:
-            evaluation_results["star_score"] = star_eval["star_score"]
+
+        # Enhance behavioral answers with deep STAR evaluation and speech telemetry;
+        # technical/coding questions are not penalized for missing STAR elements (#1508).
+        speech_telemetry = post_data.get("speech_metrics") or {}
+        if is_behav:
+            star_eval = star_evaluation_agent.evaluate_star(
+                question=target_question["question"],
+                answer=candidate_response,
+                question_type=target_question["type"],
+                speech_metrics=speech_telemetry
+            )
+            evaluation_results["star_evaluation"] = star_eval
+            if star_eval.get("star_score") is not None:
+                evaluation_results["star_score"] = star_eval["star_score"]
+        else:
+            evaluation_results["star_evaluation"] = None
+
+        # Normalize an overall numeric score on evaluation_results for SQLite persistence (#1504)
+        if evaluation_results.get("score") is None:
+            comp_scores = [
+                evaluation_results.get("technical_accuracy"),
+                evaluation_results.get("communication_score"),
+                evaluation_results.get("confidence_score"),
+                evaluation_results.get("verbal_clarity_score"),
+            ]
+            valid_comp = [
+                float(val) for val in comp_scores
+                if isinstance(val, (int, float)) and not isinstance(val, bool)
+            ]
+            if valid_comp:
+                evaluation_results["score"] = round(sum(valid_comp) / len(valid_comp), 2)
+            elif isinstance(evaluation_results.get("star_score"), (int, float)):
+                evaluation_results["score"] = round(float(evaluation_results["star_score"]), 2)
 
         # Timed Answer Mode metadata & telemetry (#431)
         is_timed = bool(post_data.get("is_timed", False))
         raw_taken = post_data.get("time_taken_seconds")
         raw_limit = post_data.get("time_limit_seconds")
+        raw_elapsed = post_data.get("elapsed_seconds")
+        raw_word_count = post_data.get("word_count")
 
         time_taken_seconds = None
         if raw_taken is not None:
@@ -471,12 +577,32 @@ def submit_interview_answer(analysis_id: str):
             except (ValueError, TypeError):
                 time_taken_seconds = None
 
+        elapsed_seconds = None
+        if raw_elapsed is not None and not isinstance(raw_elapsed, bool):
+            try:
+                elapsed_seconds = max(0, int(round(float(raw_elapsed))))
+            except (ValueError, TypeError):
+                elapsed_seconds = None
+        if elapsed_seconds is None:
+            elapsed_seconds = time_taken_seconds if time_taken_seconds is not None else 0
+
+        if raw_word_count is not None and not isinstance(raw_word_count, bool):
+            try:
+                word_count = max(0, int(raw_word_count))
+            except (ValueError, TypeError):
+                word_count = len(candidate_response.split()) if candidate_response else 0
+        else:
+            word_count = len(candidate_response.split()) if candidate_response else 0
+
         time_limit_seconds = None
         if raw_limit is not None:
             try:
                 time_limit_seconds = max(1, int(round(float(raw_limit))))
             except (ValueError, TypeError):
                 time_limit_seconds = None
+
+        evaluation_results["elapsed_seconds"] = elapsed_seconds
+        evaluation_results["word_count"] = word_count
 
         time_display = None
         if is_timed or time_taken_seconds is not None:
@@ -509,6 +635,8 @@ def submit_interview_answer(analysis_id: str):
             "time_taken_seconds": time_taken_seconds,
             "time_limit_seconds": time_limit_seconds,
             "time_display": time_display,
+            "elapsed_seconds": elapsed_seconds,
+            "word_count": word_count,
             "interviewer_style": target_style,
         }
 
@@ -565,6 +693,21 @@ def submit_interview_answer(analysis_id: str):
             answers_list=answers_list,
             completed=is_completed
         )
+        try:
+            conn_state = get_db_connection()
+            c_state = conn_state.cursor()
+            c_state.execute(
+                "UPDATE interview_session_state SET current_question_index = ?, status = ? WHERE session_id = ?",
+                (
+                    next_question_index if not is_completed else question_index,
+                    "Completed" if is_completed else "In Progress",
+                    session_id,
+                ),
+            )
+            conn_state.commit()
+            conn_state.close()
+        except Exception:
+            pass
 
         
         # Record preparation activity for candidate streak tracking (#236)
@@ -661,6 +804,8 @@ def submit_interview_answer(analysis_id: str):
             "time_taken_seconds": time_taken_seconds,
             "time_limit_seconds": time_limit_seconds,
             "time_display": time_display,
+            "elapsed_seconds": elapsed_seconds,
+            "word_count": word_count,
         }
 
         if is_completed:
@@ -875,7 +1020,7 @@ def api_pause_interview_session(session_id: str):
     q_index = payload.get("question_index")
 
     try:
-        from utils.interview_session_service import pause_interview_session
+        from utils.interview_session_service import SessionCompletedError, pause_interview_session
         result = pause_interview_session(
             session_id=session_id,
             student_id=str(student_id),
@@ -887,6 +1032,8 @@ def api_pause_interview_session(session_id: str):
             "message": "Interview session paused successfully.",
             "data": result
         }), 200
+    except SessionCompletedError as sce:
+        return jsonify({"status": "error", "success": False, "completed": True, "message": str(sce)}), 409
     except KeyError as ke:
         return jsonify({"status": "error", "message": str(ke)}), 404
     except PermissionError as pe:
@@ -909,7 +1056,7 @@ def api_resume_interview_session(session_id: str):
     )
 
     try:
-        from utils.interview_session_service import resume_interview_session
+        from utils.interview_session_service import SessionCompletedError, resume_interview_session
         result = resume_interview_session(
             session_id=session_id,
             student_id=str(student_id)
@@ -919,6 +1066,8 @@ def api_resume_interview_session(session_id: str):
             "message": "Interview session resumed.",
             "data": result
         }), 200
+    except SessionCompletedError as sce:
+        return jsonify({"status": "error", "success": False, "completed": True, "message": str(sce)}), 409
     except KeyError as ke:
         return jsonify({"status": "error", "message": str(ke)}), 404
     except PermissionError as pe:
@@ -1077,7 +1226,7 @@ def reset_interview_session(analysis_id: str):
             conn = get_db_connection()
             c = conn.cursor()
             c.execute("UPDATE interviews SET status = 'In Progress' WHERE id = ?", (session_id,))
-            c.execute("UPDATE interview_session_state SET status = 'In Progress', pause_timestamp = NULL WHERE session_id = ?", (session_id,))
+            c.execute("UPDATE interview_session_state SET status = 'In Progress', current_question_index = 0, last_paused_at = NULL WHERE session_id = ?", (session_id,))
             conn.commit()
             conn.close()
         except Exception as e_st:
@@ -3544,6 +3693,49 @@ def api_generate_interview_plan():
     return jsonify(result), 200
 
 
+@interview_bp.route("/online-interview-checklist", methods=["GET"])
+def online_interview_checklist_view():
+    """Renders the data-driven online interview setup & etiquette checklist."""
+    from utils.online_interview_checklist_service import load_online_interview_content
+
+    content = load_online_interview_content()
+    ticked_ids = flask_session.get("online_interview_ticks", [])
+    return render_template(
+        "online_interview_checklist.html",
+        content=content,
+        ticked_ids=ticked_ids,
+    )
+
+
+@interview_bp.route("/api/online-interview-checklist/ticks", methods=["POST"])
+def api_save_online_interview_ticks():
+    """Persists checked item IDs in the user's current session."""
+    payload = request.get_json(silent=True) or {}
+    raw_ticks = payload.get("ticked_ids", []) if isinstance(payload, dict) else []
+    ticked_ids = [str(item) for item in raw_ticks if str(item).strip()]
+    flask_session["online_interview_ticks"] = ticked_ids
+    return jsonify({"success": True, "ticked_ids": ticked_ids}), 200
+
+
+@interview_bp.route("/online-interview-checklist/printable", methods=["GET"])
+def online_interview_checklist_printable():
+    """Downloads a printable HTML checklist containing unticked items."""
+    from utils.online_interview_checklist_service import build_printable_checklist
+
+    raw_param = request.args.get("ticked", "")
+    if raw_param:
+        ticked_ids = [s.strip() for s in raw_param.split(",") if s.strip()]
+    else:
+        ticked_ids = flask_session.get("online_interview_ticks", [])
+
+    printable = build_printable_checklist(ticked_ids=ticked_ids, only_unticked=True)
+    resp = make_response(printable["printable_html"])
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
+    return resp
+
+
+
 @interview_bp.route("/api/interview-plan/restore", methods=["POST"])
 def api_restore_interview_plan():
     """Restores a saved interview plan and checklist ticks from JSON."""
@@ -3559,6 +3751,49 @@ def api_restore_interview_plan():
     if not result.get("success"):
         return jsonify(result), 400
     return jsonify(result), 200
+
+
+@interview_bp.route("/online-interview-checklist", methods=["GET"])
+def online_interview_checklist_view():
+    """Renders the data-driven online interview setup & etiquette checklist."""
+    from utils.online_interview_checklist_service import load_online_interview_content
+
+    content = load_online_interview_content()
+    ticked_ids = flask_session.get("online_interview_ticks", [])
+    return render_template(
+        "online_interview_checklist.html",
+        content=content,
+        ticked_ids=ticked_ids,
+    )
+
+
+@interview_bp.route("/api/online-interview-checklist/ticks", methods=["POST"])
+def api_save_online_interview_ticks():
+    """Persists checked item IDs in the user's current session."""
+    payload = request.get_json(silent=True) or {}
+    raw_ticks = payload.get("ticked_ids", []) if isinstance(payload, dict) else []
+    ticked_ids = [str(item) for item in raw_ticks if str(item).strip()]
+    flask_session["online_interview_ticks"] = ticked_ids
+    return jsonify({"success": True, "ticked_ids": ticked_ids}), 200
+
+
+@interview_bp.route("/online-interview-checklist/printable", methods=["GET"])
+def online_interview_checklist_printable():
+    """Downloads a printable HTML checklist containing unticked items."""
+    from utils.online_interview_checklist_service import build_printable_checklist
+
+    raw_param = request.args.get("ticked", "")
+    if raw_param:
+        ticked_ids = [s.strip() for s in raw_param.split(",") if s.strip()]
+    else:
+        ticked_ids = flask_session.get("online_interview_ticks", [])
+
+    printable = build_printable_checklist(ticked_ids=ticked_ids, only_unticked=True)
+    resp = make_response(printable["printable_html"])
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
+    return resp
+
 
 
 

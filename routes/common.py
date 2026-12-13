@@ -42,9 +42,12 @@ from utils.pdf_reader import (
     validate_resume_file,
     validate_file_size,
     validate_pdf_content,
+    validate_docx_content,
     normalize_resume_text,
     ScannedPDFError,
     PasswordProtectedPDFError,
+    UNLOCKED_PDF_MESSAGE,
+    _is_pdf_encryption_error,
     MAX_RESUME_TEXT_CHARS,
     ALLOWED_RESUME_EXTENSIONS,
 )
@@ -257,6 +260,7 @@ __all__ = [
     "get_db_connection",
     "get_valid_password_reset_token",
     "extract_text_from_file",
+    "extract_validated_temp_resume_text",
 ]
 
 def _session_client_label() -> str:
@@ -502,30 +506,23 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
                 f"The uploaded file for 'resume' exceeds the maximum allowed size of {max_mb} MB. Please upload a smaller file.",
             )
 
-        # Verify real content type (magic bytes) before saving and parsing (Issue #153)
-        header = uploaded_file.read(1024)
-        uploaded_file.seek(0)
-
+        # Verify real content type (magic bytes) before saving and parsing (Issue #153, #1490)
         if ext == ".pdf":
-            if b"%PDF-" not in header:
-                return (
-                    None,
-                    None,
-                    None,
-                    "The uploaded file is not a valid PDF document. Please upload a genuine PDF resume (.pdf).",
-                )
+            is_valid_pdf, pdf_err = validate_pdf_content(uploaded_file)
+            uploaded_file.seek(0)
+            if not is_valid_pdf:
+                return None, None, None, pdf_err
         elif ext == ".docx":
-            if not header.startswith(b"PK\x03\x04"):
-                return (
-                    None,
-                    None,
-                    None,
-                    "The uploaded file is not a valid Word document (.docx). Please upload a genuine .docx resume.",
-                )
+            is_valid_docx, docx_err = validate_docx_content(uploaded_file)
+            uploaded_file.seek(0)
+            if not is_valid_docx:
+                return None, None, None, docx_err
 
         resume_filename = uploaded_file.filename
         safe_name = secure_filename(f"{file_uuid}_{uploaded_file.filename}")
-        saved_file_path = os.path.join(upload_folder or config.UPLOAD_FOLDER, safe_name)
+        target_dir = upload_folder or config.UPLOAD_FOLDER
+        os.makedirs(target_dir, exist_ok=True)
+        saved_file_path = os.path.join(target_dir, safe_name)
         uploaded_file.save(saved_file_path)
         if upload_folder is None:
             logger.info(f"Uploaded resume saved locally at: {saved_file_path}")
@@ -572,15 +569,58 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
                     pass
             return None, None, None, str(ve)
         except Exception as err:
+            raw_bytes = None
+            try:
+                if os.path.exists(saved_file_path):
+                    with open(saved_file_path, "rb") as fh:
+                        raw_bytes = fh.read(65536)
+            except Exception:
+                raw_bytes = None
+            if _is_pdf_encryption_error(err, raw_bytes):
+                logger.warning("Password-protected PDF rejected after unexpected parser error.")
+                if not keep_files and os.path.exists(saved_file_path):
+                    try:
+                        os.remove(saved_file_path)
+                    except Exception:
+                        pass
+                return None, None, None, UNLOCKED_PDF_MESSAGE
             logger.error(f"Unexpected error reading resume file: {err}")
             if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
                     pass
-            return None, None, None, f"Could not process uploaded file: {str(err)}"
+            return None, None, None, "Could not process the uploaded file. Please check the document or upload an unlocked copy and try again."
     else:
         return None, None, None, "Please upload a PDF resume or paste your resume text."
+
+
+def extract_validated_temp_resume_text(
+    uploaded_file,
+    temp_prefix: str = "temp_",
+) -> Tuple[str, str]:
+    """
+    Validate file extension, size, and header bytes (%PDF- / DOCX) BEFORE writing
+    any temporary file to config.UPLOAD_FOLDER, then extract text and clean up.
+    """
+    safe_name = secure_filename(uploaded_file.filename or "") or "resume"
+    is_valid, err_msg = validate_resume_file(uploaded_file, filename=uploaded_file.filename)
+    if hasattr(uploaded_file, "seek"):
+        uploaded_file.seek(0)
+    if not is_valid:
+        raise ValueError(err_msg)
+
+    os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
+    temp_path = os.path.join(config.UPLOAD_FOLDER, f"{temp_prefix}{uuid.uuid4().hex}_{safe_name}")
+    uploaded_file.save(temp_path)
+    try:
+        return extract_text_from_file(temp_path), safe_name
+    finally:
+        if os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except Exception:
+                pass
 
 
 def save_resume_review_cache(file_uuid: str, review_data: Dict[str, Any]) -> None:
