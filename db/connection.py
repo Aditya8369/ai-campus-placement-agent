@@ -34,6 +34,33 @@ from utils.persistent_db import (
 logger = logging.getLogger(__name__)
 
 
+def _resolve_sqlite_busy_timeout_ms(busy_timeout_ms: Optional[int] = None) -> int:
+    if busy_timeout_ms is not None:
+        return max(0, int(busy_timeout_ms))
+    return max(1000, int(getattr(config, "SQLITE_BUSY_TIMEOUT_MS", 10000)))
+
+
+def configure_sqlite_connection(
+    conn: sqlite3.Connection,
+    busy_timeout_ms: Optional[int] = None,
+) -> sqlite3.Connection:
+    """
+    Configures every SQLite connection with row access, busy_timeout (set before WAL
+    so concurrent openers wait on initial mode switch), WAL journal mode, NORMAL
+    synchronization, and foreign key enforcement (#1492).
+    """
+    timeout_ms = _resolve_sqlite_busy_timeout_ms(busy_timeout_ms)
+    conn.row_factory = sqlite3.Row
+    conn.execute(f"PRAGMA busy_timeout = {timeout_ms}")
+    mode_row = conn.execute("PRAGMA journal_mode").fetchone()
+    current_mode = str(mode_row[0]).lower() if mode_row else ""
+    if current_mode not in ("wal", "memory"):
+        conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA synchronous = NORMAL")
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
 def _is_url_string(value: Any) -> bool:
     if not isinstance(value, str):
         return False
@@ -80,17 +107,15 @@ def create_connection(db_path: Optional[str] = None) -> Any:
     if target_path is None:
         target_path = "placement_agent.db"
 
+    busy_ms = _resolve_sqlite_busy_timeout_ms()
+    connect_timeout = max(float(getattr(config, "SQLITE_CONNECTION_TIMEOUT", 10.0)), busy_ms / 1000.0)
     try:
         try:
             from utils.performance_monitor import MonitoredConnection
-            conn = sqlite3.connect(target_path, timeout=10.0, factory=MonitoredConnection)
+            conn = sqlite3.connect(target_path, timeout=connect_timeout, factory=MonitoredConnection)
         except Exception:
-            conn = sqlite3.connect(target_path, timeout=10.0)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA busy_timeout=5000")
-        conn.execute("PRAGMA foreign_keys = ON")
-        return conn
+            conn = sqlite3.connect(target_path, timeout=connect_timeout)
+        return configure_sqlite_connection(conn, busy_timeout_ms=busy_ms)
     except sqlite3.Error as exc:
         raise DatabaseConnectionError(
             f"Failed to connect to SQLite database at '{target_path}': {exc}"
@@ -164,14 +189,16 @@ def connect_service_db(
     target = db_path or default_path or getattr(config, "DATABASE_PATH", "placement_agent.db")
     if str(target) != ":memory:":
         os.makedirs(os.path.dirname(os.path.abspath(str(target))), exist_ok=True)
-    conn = sqlite3.connect(target, timeout=10.0)
-    conn.row_factory = sqlite3.Row
-    return conn
+    busy_ms = _resolve_sqlite_busy_timeout_ms()
+    connect_timeout = max(float(getattr(config, "SQLITE_CONNECTION_TIMEOUT", 10.0)), busy_ms / 1000.0)
+    conn = sqlite3.connect(target, timeout=connect_timeout)
+    return configure_sqlite_connection(conn, busy_timeout_ms=busy_ms)
 
 
 __all__ = [
     "DatabaseConfigurationError",
     "DatabaseConnectionError",
+    "configure_sqlite_connection",
     "connect_service_db",
     "create_connection",
     "get_connection",

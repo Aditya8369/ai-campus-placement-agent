@@ -14,6 +14,7 @@ import { escapeHtml, showToast, getCsrfToken } from "./utils.js";
 import { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./common.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
 import { isReducedMotion } from "./motion.js";
+import { analyzeTranscriptDelivery } from "./speech_metrics.js";
 
 export { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup };
 
@@ -62,6 +63,7 @@ export function initMockInterview() {
   const btnDismissMicNotice = document.getElementById("btnDismissMicNotice");
   const voiceLiveWpm = document.getElementById("voiceLiveWpm");
   const voiceLiveFillers = document.getElementById("voiceLiveFillers");
+  const voiceLiveFillersBreakdown = document.getElementById("voiceLiveFillersBreakdown");
   const voiceLivePauses = document.getElementById("voiceLivePauses");
   const voiceSimpleTipsText = document.getElementById("voiceSimpleTipsText");
 
@@ -888,78 +890,37 @@ export function initMockInterview() {
     let finalTranscript = "";
     let lastSpeechTimestamp = 0;
     let longPauseCount = 0;
-    const COMMON_FILLERS = ["um", "uh", "er", "ah", "like", "you know", "basically", "actually", "literally", "sort of", "kind of"];
-
     function calculateVoiceMetricsAndTips(text, durationSecs) {
-      const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean) : [];
-      const wordCount = words.length;
+      const metrics = analyzeTranscriptDelivery(text, durationSecs, longPauseCount);
 
-      // 1. Calculate WPM
-      let wpm = 0;
-      if (durationSecs > 0 && wordCount > 0) {
-        wpm = Math.round(wordCount / (durationSecs / 60.0));
-      }
-
-      // 2. Count Fillers
-      const lower = ` ${text.toLowerCase()} `;
-      let fillerCount = 0;
-      COMMON_FILLERS.forEach(f => {
-        const regex = new RegExp(`\\b${f}\\b`, "g");
-        const matches = lower.match(regex);
-        if (matches) fillerCount += matches.length;
-      });
-
-      // 3. Count Pauses (text markers + speech silence intervals)
-      const textPauseMatches = text.match(/(\.{3,}|\[pause\]|\(pause\)|\(silence\)|\s-\s|--)/gi) || [];
-      const totalLongPauses = longPauseCount + textPauseMatches.length;
-
-      // Update Live UI Badges & Dials
+      // Update Live UI Badges & Dials purely from local transcript analysis
       if (voiceLiveWpm) {
-        voiceLiveWpm.innerText = wpm > 0 ? `${wpm} WPM` : "-- WPM";
+        voiceLiveWpm.innerText = metrics.wpm > 0 ? `${metrics.wpm} WPM` : "-- WPM";
       }
       if (voiceLiveFillers) {
-        voiceLiveFillers.innerText = String(fillerCount);
+        voiceLiveFillers.innerText = String(metrics.fillerCount);
+      }
+      if (voiceLiveFillersBreakdown) {
+        voiceLiveFillersBreakdown.innerText = metrics.fillerSummary;
       }
       if (voiceLivePauses) {
-        voiceLivePauses.innerText = String(totalLongPauses);
+        voiceLivePauses.innerText = String(metrics.longPauseCount);
       }
       if (telemetryCadenceWpm) {
-        telemetryCadenceWpm.innerText = wpm > 0 ? `${wpm} WPM` : "-- WPM";
+        telemetryCadenceWpm.innerText = metrics.wpm > 0 ? `${metrics.wpm} WPM` : "-- WPM";
+      }
+      if (telemetryCadenceStatus) {
+        telemetryCadenceStatus.innerText = metrics.paceLabel;
       }
       if (telemetryFillerCount) {
-        telemetryFillerCount.innerText = String(fillerCount);
+        telemetryFillerCount.innerText = String(metrics.fillerCount);
       }
-
-      // 4. Generate Simple Coaching Tips (#758)
-      const tips = [];
-      if (wordCount < 4) {
-        tips.push("Speak naturally to receive real-time feedback on your pacing, filler words, and pauses.");
-      } else {
-        if (wpm > 165) {
-          tips.push(`Pace: Speaking slightly fast (${wpm} WPM). Try slowing down and pausing between thoughts.`);
-        } else if (wpm < 110 && durationSecs >= 4) {
-          tips.push(`Pace: Delivery pace is on the slower side (${wpm} WPM). Speak a bit more decisively.`);
-        } else if (wpm >= 110 && wpm <= 165) {
-          tips.push(`Pace: Excellent pacing (${wpm} WPM). Your delivery is balanced and easy to follow!`);
-        }
-
-        if (fillerCount >= 3) {
-          tips.push(`Fillers: Noticeable filler words (${fillerCount}x). Pause silently instead of using "um" or "like".`);
-        } else if (fillerCount > 0) {
-          tips.push(`Fillers: Low filler count (${fillerCount}x). Good verbal control.`);
-        } else {
-          tips.push("Fillers: Clean articulation with zero filler words!");
-        }
-
-        if (totalLongPauses >= 2) {
-          tips.push(`Pauses: Detected ${totalLongPauses} long pauses. Use transitional phrases like "Let me break this down" to maintain flow.`);
-        } else {
-          tips.push("Pauses: Smooth speech continuity with no awkward silences.");
-        }
+      if (telemetryFillerList) {
+        telemetryFillerList.innerText = metrics.fillerSummary;
       }
 
       if (voiceSimpleTipsText) {
-        voiceSimpleTipsText.innerHTML = tips.map(t => `<div class="mb-1">${escapeHtml(t)}</div>`).join("");
+        voiceSimpleTipsText.innerHTML = metrics.tips.map(t => `<div class="mb-1">${escapeHtml(t)}</div>`).join("");
       }
     }
 
@@ -1163,13 +1124,85 @@ export function initMockInterview() {
   }
 
   // -------------------------------------------------------------
-  // 3. Live Word Counter, Keyboard Shortcuts & Draft Autosave (#475)
+  // 3. Live Word Counter, Elapsed Typing Timer, Shortcuts & Autosave (#475, #1496)
   // -------------------------------------------------------------
+  function countAnswerWords(text) {
+    const trimmed = (text || "").trim();
+    return trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+  }
+
+  function formatElapsedTime(totalSecs) {
+    const s = Math.max(0, Math.floor(totalSecs || 0));
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
+  const elapsedTimeBadge = document.getElementById("elapsedTimeBadge");
+  const elapsedTimeText = document.getElementById("elapsedTimeText");
+  let elapsedTimerStartMs = null;
+  let elapsedSeconds = 0;
+  let elapsedTimerInterval = null;
+  let elapsedTimerRunning = false;
+
+  function renderElapsedTimeBadge() {
+    if (elapsedTimeText) {
+      elapsedTimeText.textContent = formatElapsedTime(elapsedSeconds);
+    }
+    if (elapsedTimeBadge) {
+      elapsedTimeBadge.className = elapsedTimerRunning
+        ? "text-primary fw-semibold font-monospace d-inline-flex align-items-center gap-1"
+        : "text-secondary fw-semibold font-monospace d-inline-flex align-items-center gap-1";
+    }
+  }
+
+  function startAnswerElapsedTimer() {
+    if (elapsedTimerRunning) return;
+    elapsedTimerRunning = true;
+    elapsedTimerStartMs = Date.now() - elapsedSeconds * 1000;
+    if (!answerTypingStartTime) {
+      answerTypingStartTime = elapsedTimerStartMs;
+    }
+    renderElapsedTimeBadge();
+    if (!elapsedTimerInterval) {
+      elapsedTimerInterval = setInterval(() => {
+        if (!elapsedTimerRunning || elapsedTimerStartMs === null) return;
+        elapsedSeconds = Math.max(0, Math.floor((Date.now() - elapsedTimerStartMs) / 1000));
+        renderElapsedTimeBadge();
+      }, 1000);
+    }
+  }
+
+  function stopAnswerElapsedTimer() {
+    if (elapsedTimerInterval) {
+      clearInterval(elapsedTimerInterval);
+      elapsedTimerInterval = null;
+    }
+    if (elapsedTimerRunning && elapsedTimerStartMs !== null) {
+      elapsedSeconds = Math.max(0, Math.round((Date.now() - elapsedTimerStartMs) / 1000));
+    }
+    elapsedTimerRunning = false;
+    elapsedTimerStartMs = null;
+    renderElapsedTimeBadge();
+    return elapsedSeconds;
+  }
+
+  function resetAnswerElapsedTimer() {
+    if (elapsedTimerInterval) {
+      clearInterval(elapsedTimerInterval);
+      elapsedTimerInterval = null;
+    }
+    elapsedTimerRunning = false;
+    elapsedTimerStartMs = null;
+    elapsedSeconds = 0;
+    answerTypingStartTime = null;
+    renderElapsedTimeBadge();
+  }
+
   function triggerWordCounter(inputEl) {
     const wordCountBadge = document.getElementById("wordCountBadge");
     if (!wordCountBadge || !inputEl) return;
-    const text = inputEl.value.trim();
-    const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    const words = countAnswerWords(inputEl.value);
     wordCountBadge.innerText = `${words} word${words === 1 ? "" : "s"}`;
     if (words >= 30) {
       wordCountBadge.className = "text-success fw-bold";
@@ -1317,6 +1350,9 @@ export function initMockInterview() {
     answerInput.addEventListener("input", () => {
       triggerWordCounter(answerInput);
       updateLiveSpeechTelemetry(answerInput.value);
+      if (!elapsedTimerRunning && (answerInput.value || "").length > 0) {
+        startAnswerElapsedTimer();
+      }
 
       // Hide restored indicator once user resumes typing
       if (draftStatusBadge && draftStatusBadge.innerText.includes("restored")) {
@@ -1334,14 +1370,28 @@ export function initMockInterview() {
     // Persist draft immediately before accidental page unload or reload
     window.addEventListener("beforeunload", saveCurrentDraft);
 
-    // Ctrl/Cmd + Enter submits only when the answer is not empty (#475)
+    // Enter sends (Shift+Enter inserts newline); Ctrl/Cmd + Enter also sends (#475, #1494)
     answerInput.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         const trimmed = (answerInput.value || "").trim();
-        if (trimmed.length > 0) {
+        if (trimmed.length > 0 && (!submitBtn || !submitBtn.disabled)) {
           chatForm.requestSubmit();
         }
+        return;
+      }
+
+      if (
+        !elapsedTimerRunning &&
+        !answerInput.disabled &&
+        !answerInput.readOnly &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.key &&
+        !["Shift", "Control", "Alt", "Meta", "Tab", "Escape", "CapsLock"].includes(e.key)
+      ) {
+        startAnswerElapsedTimer();
       }
     });
   }
@@ -1359,6 +1409,17 @@ export function initMockInterview() {
       }
     }
 
+    // Preserve answer draft in sessionStorage until the server confirms submission (#1239)
+    if (window.SessionDraftManager && answerInput && answer) {
+      window.SessionDraftManager.saveFieldDraft({
+        id: answerInput.id,
+        name: answerInput.name,
+        tagName: answerInput.tagName,
+        value: answer,
+        getAttribute: (attr) => answerInput.getAttribute(attr),
+      });
+    }
+
     // Clear draft for this question upon submission (#475)
     const questionIndex = parseInt(chatForm.getAttribute("data-question-index") || "0", 10);
     clearDraftForQuestion(questionIndex);
@@ -1373,8 +1434,10 @@ export function initMockInterview() {
       resetSpeakingButtons();
     }
 
-    // Stop active question countdown timer (#431)
+    // Stop active question countdown timer (#431) & elapsed typing timer (#1496)
     stopQuestionTimer();
+    const stoppedElapsedSeconds = stopAnswerElapsedTimer();
+    const answerWordCount = countAnswerWords(answer);
     const isAnswerTimed = isTimedMode;
     let timeTakenSeconds = 0;
     let timeLimitSeconds = null;
@@ -1382,14 +1445,14 @@ export function initMockInterview() {
       timeLimitSeconds = allocatedSeconds;
       timeTakenSeconds = Math.min(allocatedSeconds, Math.max(1, allocatedSeconds - remainingSeconds));
     } else {
-      timeTakenSeconds = speechSeconds || (answerTypingStartTime ? Math.max(1, Math.round((Date.now() - answerTypingStartTime) / 1000)) : 30);
+      timeTakenSeconds = speechSeconds || stoppedElapsedSeconds || 30;
     }
 
     const analysisId = chatForm.getAttribute("data-analysis-id");
 
     // Compute final speech and non-verbal telemetry metrics
     const finalSpeechMetrics = {
-      duration_seconds: speechSeconds || (answerTypingStartTime ? Math.max(5, Math.round((Date.now() - answerTypingStartTime) / 1000)) : 30),
+      duration_seconds: speechSeconds || (stoppedElapsedSeconds > 0 ? stoppedElapsedSeconds : 30),
       words_per_minute: lastMeasuredWpm || 130,
       filler_word_count: lastMeasuredFillerCount || 0,
       eye_contact_ratio: totalVideoFrames > 0 ? (eyeCenteredFrames / totalVideoFrames) : 0.85,
@@ -1414,6 +1477,7 @@ export function initMockInterview() {
 
     try {
       const isRetrySubmission = chatForm.getAttribute("data-is-retry") === "true";
+      const sessionId = chatForm.getAttribute("data-session-id") || analysisId;
       const response = await fetch(`/interview/${analysisId}/submit`, {
         method: "POST",
         headers: {
@@ -1421,6 +1485,7 @@ export function initMockInterview() {
           "X-Requested-With": "XMLHttpRequest",
         },
         body: JSON.stringify({
+          session_id: sessionId,
           answer: answer,
           question_index: questionIndex,
           is_retry: isRetrySubmission,
@@ -1428,6 +1493,8 @@ export function initMockInterview() {
           is_timed: isAnswerTimed,
           time_taken_seconds: timeTakenSeconds,
           time_limit_seconds: timeLimitSeconds,
+          elapsed_seconds: stoppedElapsedSeconds,
+          word_count: answerWordCount,
         }),
       });
 
@@ -1459,10 +1526,31 @@ export function initMockInterview() {
         return;
       }
 
+      if (response.status === 401 || result.error === "session_expired" || result.error === "unauthorized") {
+        if (window.SessionDraftManager && answerInput && answer) {
+          window.SessionDraftManager.saveFieldDraft({
+            id: answerInput.id,
+            name: answerInput.name,
+            tagName: answerInput.tagName,
+            value: answer,
+            getAttribute: (attr) => answerInput.getAttribute(attr),
+          });
+        }
+        appendChatBubble("Your session expired. Redirecting to login cleanly — your typed answer is preserved.", "agent");
+        const nextUrl = `${window.location.pathname || "/"}${window.location.search || ""}`;
+        window.location.href = `/login?next=${encodeURIComponent(nextUrl)}`;
+        return;
+      }
+
       if (result.error) {
         appendChatBubble(`Error: ${result.error}`, "agent");
         resetInputs();
         return;
+      }
+
+      // Clear sessionStorage draft once server accepts the submission (#1239)
+      if (window.SessionDraftManager && answerInput) {
+        window.SessionDraftManager.clearFieldDraft(answerInput);
       }
 
       // Display dynamic feedback scores on dashboard panels
@@ -1495,6 +1583,10 @@ export function initMockInterview() {
           }
         };
 
+        const missingSuggestionsHtml = (sa.missing_suggestions && Object.keys(sa.missing_suggestions).length > 0)
+          ? `<ul class="small text-muted mb-1 ps-3 star-missing-suggestions">${Object.entries(sa.missing_suggestions).map(([comp, sug]) => `<li><strong>${escapeHtml(comp)}:</strong> ${escapeHtml(sug)}</li>`).join("")}</ul>`
+          : "";
+
         starHtml = `
           <div class="p-2 bg-light rounded-3 border mb-2 star-checklist-container">
             <div class="d-flex justify-content-between align-items-center mb-1">
@@ -1506,12 +1598,13 @@ export function initMockInterview() {
               ${getBadge(sa.action, "Action")}
               ${getBadge(sa.result, "Result")}
             </div>
+            ${missingSuggestionsHtml}
             ${sa.tip ? `<div class="small text-muted mt-1 star-improvement-tip"><i class="fa-solid fa-lightbulb text-warning me-1"></i> <b>Improvement Tip:</b> ${escapeHtml(sa.tip)}</div>` : ""}
           </div>
         `;
       } else {
         const se = evalData.star_evaluation;
-        if (se) {
+        if (se && se.applicable !== false && se.star_score !== null && se.star_score !== undefined) {
           starHtml = `
             <div class="p-2 bg-white rounded-3 border mb-2">
               <div class="d-flex justify-content-between align-items-center mb-1">
@@ -1527,7 +1620,7 @@ export function initMockInterview() {
               ${se.coaching && se.coaching.suggested_star_rewrite ? `<div class="small text-muted fst-italic d-flex justify-content-between align-items-start gap-2 mt-1"><span><b>Coach's Model Rewrite:</b> <span class="suggestion-text">"${escapeHtml(se.coaching.suggested_star_rewrite)}"</span></span><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion" data-copy-text="${escapeHtml(se.coaching.suggested_star_rewrite)}" title="Copy model STAR rewrite" aria-label="Copy model STAR rewrite"><i class="fa-regular fa-copy" aria-hidden="true"></i></button></div>` : ''}
             </div>
           `;
-        } else if (evalData.star_method_analysis && evalData.star_method_analysis.feedback) {
+        } else if (evalData.star_method_analysis && evalData.star_method_analysis.applicable !== false && evalData.star_method_analysis.feedback) {
           starHtml = `
             <div class="small mb-2 text-secondary">
               <i class="fa-solid fa-sitemap text-primary me-1"></i> <b>STAR Framework:</b> ${evalData.star_method_analysis.feedback}
@@ -1537,12 +1630,31 @@ export function initMockInterview() {
       }
 
       const timeDisplayStr = result.time_display || evalData.time_display || "";
+      const submittedWordCount = (result.word_count !== undefined && result.word_count !== null)
+        ? result.word_count
+        : evalData.word_count;
+      const submittedElapsed = (result.elapsed_seconds !== undefined && result.elapsed_seconds !== null)
+        ? result.elapsed_seconds
+        : evalData.elapsed_seconds;
       let timingBadgeHtml = "";
       if (timeDisplayStr) {
         const formattedDisplay = timeDisplayStr.charAt(0).toUpperCase() + timeDisplayStr.slice(1);
         timingBadgeHtml = `
           <span class="badge bg-secondary-subtle text-dark border rounded-pill px-2 py-1 small">
             <i class="fa-regular fa-clock text-primary me-1"></i> ${escapeHtml(formattedDisplay)}
+          </span>
+        `;
+      } else if (typeof submittedElapsed === "number") {
+        timingBadgeHtml = `
+          <span class="badge bg-secondary-subtle text-dark border rounded-pill px-2 py-1 small">
+            <i class="fa-regular fa-clock text-primary me-1"></i> ${formatElapsedTime(submittedElapsed)}
+          </span>
+        `;
+      }
+      if (typeof submittedWordCount === "number") {
+        timingBadgeHtml += `
+          <span class="badge bg-light text-secondary border rounded-pill px-2 py-1 small">
+            ${submittedWordCount} word${submittedWordCount === 1 ? "" : "s"}
           </span>
         `;
       }
@@ -1853,6 +1965,17 @@ export function initMockInterview() {
     }
   });
 
+  let chatAnnouncerTimeout = null;
+  function announceToScreenReader(message) {
+    const announcer = document.getElementById("interviewLiveAnnouncer");
+    if (!announcer || !message) return;
+    if (chatAnnouncerTimeout) clearTimeout(chatAnnouncerTimeout);
+    announcer.textContent = "";
+    chatAnnouncerTimeout = setTimeout(() => {
+      announcer.textContent = message;
+    }, 30);
+  }
+
   function appendChatBubble(text, sender) {
     const bubble = document.createElement("div");
     bubble.className = `chat-bubble chat-bubble-${sender} fade-in`;
@@ -1861,14 +1984,13 @@ export function initMockInterview() {
     chatContainer.appendChild(bubble);
     chatContainer.scrollTop = chatContainer.scrollHeight;
 
-    // Announce to screen readers via live region
-    const announcer = document.getElementById("interviewLiveAnnouncer");
-    if (announcer) {
-      const tempDiv = document.createElement("div");
-      tempDiv.innerHTML = text;
-      const plainText = (tempDiv.textContent || tempDiv.innerText || "").replace(/\s+/g, " ").trim();
-      const prefix = sender === "user" ? "Your answer submitted: " : (sender === "question" ? "New question: " : "Agent feedback: ");
-      announcer.textContent = prefix + plainText;
+    // Announce new interviewer messages, questions, and feedback via external aria-live region (#1494)
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = text;
+    const plainText = (tempDiv.textContent || tempDiv.innerText || "").replace(/\s+/g, " ").trim();
+    if (sender !== "user" && plainText) {
+      const prefix = sender === "question" ? "New question: " : "Agent feedback: ";
+      announceToScreenReader(prefix + plainText);
     }
 
     return bubble;
@@ -1878,6 +2000,13 @@ export function initMockInterview() {
     answerInput.disabled = disableAll;
     submitBtn.disabled = disableAll;
     submitBtn.innerHTML = "Submit Answer";
+    if (!disableAll) {
+      try {
+        answerInput.focus({ preventScroll: true });
+      } catch (e) {
+        answerInput.focus();
+      }
+    }
   }
 
   function renderEvaluationDetails(evaluation, totalAnswered) {

@@ -39,6 +39,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.feature_flags import require_feature_flag
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -82,6 +83,10 @@ from utils.database import (
     update_calendar_event,
     update_job_application,
     update_job_application_status,
+)
+from utils.application_stage_undo import (
+    create_stage_undo_token,
+    consume_stage_undo_token,
 )
 from utils.deadline_reminders import (
     acknowledge_deadline_reminder,
@@ -134,7 +139,12 @@ from agents.internship_agent import InternshipRecommendationAgent
 from agents.linkedin_agent import LinkedInAgent
 from agents.coding_practice_agent import CodingPracticeAgent
 from agents.outreach_agent import OutreachGeneratorAgent
-from agents.follow_up_note_agent import FollowUpNoteAgent, NOTE_TYPES
+from agents.follow_up_note_agent import (
+    FOLLOW_UP_TONES,
+    FollowUpNoteAgent,
+    NOTE_TYPES,
+    validate_follow_up_inputs,
+)
 from agents.self_introduction_agent import SelfIntroductionAgent, calculate_speaking_time
 from agents.project_deep_dive_agent import ProjectDeepDiveAgent
 from agents.role_prep_agent import role_prep_agent, SUPPORTED_ROLES
@@ -239,6 +249,7 @@ def api_calculate_preparation_streak():
 
 
 @tracker_bp.route("/leaderboard", methods=["GET"])
+@require_feature_flag("peer_leaderboard")
 def leaderboard():
     """
     Renders the anonymized campus placement leaderboard showcasing
@@ -669,7 +680,8 @@ def job_applications_tracker():
     location_filter = request.args.get("location", "All").strip()
     job_type_filter = request.args.get("job_type", "All").strip()
     exp_filter = request.args.get("experience_level", "All").strip()
-    sort_by = request.args.get("sort", "recent").strip()
+    sort_by = (request.args.get("sort_by") or request.args.get("sort") or "recent").strip()
+    sort_dir = (request.args.get("sort_dir") or "asc").strip().lower()
 
     is_api_request = (
         request.path == "/api/applications"
@@ -823,7 +835,8 @@ def job_applications_tracker():
         location_filter=location_filter,
         job_type_filter=job_type_filter,
         experience_level_filter=exp_filter,
-        sort_by=sort_by
+        sort_by=sort_by,
+        sort_dir=sort_dir
     )
 
     all_user_apps = get_job_applications(student_id=student_id)
@@ -897,6 +910,9 @@ def api_update_application_status(app_id: str):
             "error": f"Invalid stage '{new_status}'. Allowed stages: {', '.join(APPLICATION_STAGES)}."
         }), 400
 
+    existing_app = get_job_application_by_id(app_id=app_id, student_id=student_id)
+    previous_status = existing_app.get("status") if existing_app else None
+
     updated = update_job_application_status(app_id=app_id, student_id=student_id, new_status=new_status)
     
     # Notify candidate of application status update via email (#186)
@@ -904,17 +920,15 @@ def api_update_application_status(app_id: str):
         try:
             prefs = get_email_notification_preferences(student_id)
             if prefs.get("email_enabled") and prefs.get("notify_status_change"):
-                apps = get_job_applications(student_id=student_id)
-                target_app = next((a for a in apps if a.get("id") == app_id), None)
-                comp = target_app.get("company_name", "Target Company") if target_app else "Target Company"
-                role = target_app.get("role_title", "Candidate Role") if target_app else "Role"
+                comp = existing_app.get("company_name", "Target Company") if existing_app else "Target Company"
+                role = existing_app.get("role_title", "Candidate Role") if existing_app else "Role"
                 user_email = prefs.get("email") or f"{student_id}@student.campus.edu"
                 email_service.send_status_change_email(
                     recipient_email=user_email,
                     student_name=student_id,
                     company_name=comp,
                     role_title=role,
-                    previous_status="Previous Stage",
+                    previous_status=previous_status or "Previous Stage",
                     new_status=new_status,
                     notes=payload.get("notes") or request.form.get("notes"),
                     locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE)
@@ -922,11 +936,65 @@ def api_update_application_status(app_id: str):
         except Exception as mail_err:
             logger.warning(f"Failed to dispatch application status change email: {mail_err}")
 
-    return jsonify({
+    response_payload = {
         "success": updated,
         "status": new_status,
         "message": f"Application status updated to '{new_status}'."
-    }), (200 if updated else 404)
+    }
+    if updated and previous_status and previous_status != new_status:
+        undo_info = create_stage_undo_token(
+            app_id=app_id,
+            student_id=student_id,
+            previous_status=previous_status,
+            new_status=new_status,
+        )
+        response_payload["undo_token"] = undo_info["undo_token"]
+        response_payload["previous_status"] = undo_info["previous_status"]
+        response_payload["undo_expires_in_seconds"] = undo_info["expires_in_seconds"]
+
+    return jsonify(response_payload), (200 if updated else 404)
+
+
+@tracker_bp.route("/api/applications/<app_id>/status/undo", methods=["POST"])
+def api_undo_application_status(app_id: str):
+    """
+    Restores the previous application stage using a short-lived, one-time undo token
+    without modifying any other application details.
+    """
+    payload = request.get_json(silent=True) or {}
+    undo_token = (payload.get("undo_token") or request.form.get("undo_token") or "").strip()
+    student_id = (
+        request.args.get("student_id")
+        or payload.get("student_id")
+        or request.form.get("student_id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    ).strip()
+
+    entry, err = consume_stage_undo_token(
+        undo_token=undo_token,
+        app_id=app_id,
+        student_id=student_id,
+    )
+    if err or not entry:
+        return jsonify({"success": False, "error": err or "Invalid or expired undo token."}), 400
+
+    restored_status = entry["previous_status"]
+    updated = update_job_application_status(
+        app_id=app_id,
+        student_id=student_id,
+        new_status=restored_status,
+    )
+    if not updated:
+        return jsonify({"success": False, "error": "Application not found."}), 404
+
+    return jsonify({
+        "success": True,
+        "status": restored_status,
+        "restored_from": entry["new_status"],
+        "message": f"Application stage restored to '{restored_status}'."
+    }), 200
 
 
 @tracker_bp.route("/api/shortcuts", methods=["GET"])
@@ -1969,6 +2037,74 @@ def api_switch_drive_day_checklist_mode():
         return jsonify({"success": False, "error": "Internal error switching mode."}), 500
 
 
+@tracker_bp.route("/document-checklist", methods=["GET"])
+def document_checklist_view():
+    """Render the placement-day document checklist backed by data/document_checklist.json and session state."""
+    from utils.document_checklist_service import get_document_checklist
+
+    checklist = get_document_checklist(flask_session)
+    return render_template(
+        "document_checklist.html",
+        checklist=checklist,
+    )
+
+
+@tracker_bp.route("/api/document-checklist/toggle", methods=["POST"])
+def api_toggle_document_checklist_item():
+    """Persist tick state for a document checklist item in the current session."""
+    from utils.document_checklist_service import toggle_document_item
+
+    payload = request.get_json(silent=True) or {}
+    item_id = (payload.get("item_id") or "").strip()
+    if not item_id:
+        return jsonify({"success": False, "error": "Missing item_id."}), 400
+    completed = bool(payload.get("completed", False))
+    checklist = toggle_document_item(flask_session, item_id=item_id, completed=completed)
+    return jsonify({"success": True, "checklist": checklist}), 200
+
+
+@tracker_bp.route("/api/document-checklist/item", methods=["POST"])
+def api_add_document_checklist_item():
+    """Add a custom document item to the session checklist."""
+    from utils.document_checklist_service import add_custom_document_item
+
+    payload = request.get_json(silent=True) or {}
+    text = (payload.get("text") or "").strip()
+    category_key = (payload.get("category") or "custom").strip()
+    if not text:
+        return jsonify({"success": False, "error": "Document description is required."}), 400
+    new_item, checklist = add_custom_document_item(
+        flask_session,
+        text=text,
+        category_key=category_key,
+    )
+    return jsonify({"success": True, "item": new_item, "checklist": checklist}), 201
+
+
+@tracker_bp.route("/api/document-checklist/item", methods=["DELETE"])
+def api_remove_document_checklist_item():
+    """Remove a custom document item from the session checklist."""
+    from utils.document_checklist_service import remove_custom_document_item
+
+    payload = request.get_json(silent=True) or {}
+    item_id = (payload.get("item_id") or request.args.get("item_id") or "").strip()
+    if not item_id:
+        return jsonify({"success": False, "error": "Missing item_id."}), 400
+    removed, checklist = remove_custom_document_item(flask_session, item_id=item_id)
+    if not removed:
+        return jsonify({"success": False, "error": "Custom item not found."}), 404
+    return jsonify({"success": True, "checklist": checklist}), 200
+
+
+@tracker_bp.route("/api/document-checklist/reset", methods=["POST"])
+def api_reset_document_checklist():
+    """Reset ticks and custom items in the current session."""
+    from utils.document_checklist_service import reset_document_checklist
+
+    checklist = reset_document_checklist(flask_session)
+    return jsonify({"success": True, "checklist": checklist}), 200
+
+
 
 @tracker_bp.route("/applications/import/preview", methods=["POST"])
 def preview_application_import():
@@ -2295,6 +2431,19 @@ def api_application_follow_up_note(app_id: str):
 
     company_name = app_record.get("company_name") or "Target Company"
     role_title = app_record.get("role_title") or ""
+    interviewer_name = (
+        request.args.get("interviewer_name")
+        or json_data.get("interviewer_name")
+        or json_data.get("interviewer")
+        or request.form.get("interviewer_name")
+        or ""
+    ).strip()
+    tone = (
+        request.args.get("tone")
+        or json_data.get("tone")
+        or request.form.get("tone")
+        or "formal"
+    ).strip()
 
     agent = FollowUpNoteAgent()
     note_payload = agent.generate_note(
@@ -2302,9 +2451,12 @@ def api_application_follow_up_note(app_id: str):
         note_type=note_type,
         interview_detail=detail,
         role_title=role_title,
+        interviewer_name=interviewer_name,
+        tone=tone,
     )
     note_payload["application_id"] = app_id
     note_payload["auto_send"] = False  # Strictly no auto-send
+    note_payload["stored_in_db"] = False
 
     return jsonify(note_payload), 200
 
@@ -2342,7 +2494,21 @@ def api_generic_follow_up_note():
         return jsonify({"success": False, "error": "Company name or valid application ID is required."}), 400
 
     note_type = json_data.get("type") or json_data.get("note_type") or request.form.get("type") or "thank_you"
-    detail = json_data.get("detail") or json_data.get("interview_detail") or request.form.get("detail") or ""
+    detail = (
+        json_data.get("topic_discussed")
+        or json_data.get("topic")
+        or json_data.get("detail")
+        or json_data.get("interview_detail")
+        or request.form.get("detail")
+        or ""
+    )
+    interviewer_name = (
+        json_data.get("interviewer_name")
+        or json_data.get("interviewer")
+        or request.form.get("interviewer_name")
+        or ""
+    ).strip()
+    tone = (json_data.get("tone") or request.form.get("tone") or "formal").strip()
 
     agent = FollowUpNoteAgent()
     note_payload = agent.generate_note(
@@ -2350,11 +2516,68 @@ def api_generic_follow_up_note():
         note_type=note_type,
         interview_detail=detail,
         role_title=role_title,
+        interviewer_name=interviewer_name,
+        tone=tone,
     )
     if app_id:
         note_payload["application_id"] = app_id
     note_payload["auto_send"] = False
+    note_payload["stored_in_db"] = False
 
+    return jsonify(note_payload), 200
+
+
+@tracker_bp.route("/api/interview/follow-up", methods=["POST"])
+def api_interview_follow_up_generator():
+    """
+    Stateless post-interview follow-up generator (#1806).
+    Requires company, role, interviewer name, and one topic discussed;
+    generates a short draft in the requested tone without persisting inputs
+    beyond the session.
+    """
+    payload = request.get_json(silent=True) if request.is_json else {}
+    if not isinstance(payload, dict):
+        payload = {}
+
+    raw_company = payload.get("company_name") or payload.get("company") or request.form.get("company_name") or request.form.get("company")
+    raw_role = payload.get("role_title") or payload.get("role") or request.form.get("role_title") or request.form.get("role")
+    raw_interviewer = (
+        payload.get("interviewer_name")
+        or payload.get("interviewer")
+        or request.form.get("interviewer_name")
+        or request.form.get("interviewer")
+    )
+    raw_topic = (
+        payload.get("topic_discussed")
+        or payload.get("topic")
+        or payload.get("detail")
+        or request.form.get("topic_discussed")
+        or request.form.get("topic")
+    )
+    tone = (payload.get("tone") or request.form.get("tone") or "formal").strip()
+    note_type = (payload.get("type") or payload.get("note_type") or request.form.get("note_type") or "thank_you").strip()
+
+    try:
+        cleaned = validate_follow_up_inputs(
+            company_name=raw_company,
+            role_title=raw_role,
+            interviewer_name=raw_interviewer,
+            topic_discussed=raw_topic,
+        )
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+    agent = FollowUpNoteAgent()
+    note_payload = agent.generate_note(
+        company_name=cleaned["company_name"],
+        role_title=cleaned["role_title"],
+        interviewer_name=cleaned["interviewer_name"],
+        interview_detail=cleaned["topic_discussed"],
+        note_type=note_type,
+        tone=tone,
+    )
+    note_payload["auto_send"] = False
+    note_payload["stored_in_db"] = False
     return jsonify(note_payload), 200
 
 

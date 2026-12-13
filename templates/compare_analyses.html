@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Compare Saved Analyses — AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h1 class="h3 fw-bold mb-1">
+        <i class="fa-solid fa-columns text-primary me-2"></i>Compare Saved Analyses
+      </h1>
+      <p class="text-muted mb-0">Select any two saved resume analyses to compare scores and feedback side by side.</p>
+    </div>
+    <a href="/history" class="btn btn-outline-secondary rounded-pill btn-sm">
+      <i class="fa-solid fa-arrow-left me-1"></i>Back to History
+    </a>
+  </div>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <form method="GET" action="{{ url_for('compare_saved_analyses_view') }}" class="row g-3 align-items-end">
+        <div class="col-md-5">
+          <label for="analysis_a" class="form-label fw-semibold">Analysis A (Baseline)</label>
+          <select name="analysis_a" id="analysis_a" class="form-select" required>
+            <option value="">-- Select first analysis --</option>
+            {% for item in saved_analyses %}
+            <option value="{{ item.id }}" {% if selected_a == item.id %}selected{% endif %}>
+              {{ item.company_name or item.target_company or 'General' }} — {{ item.target_role or item.role or 'Role' }} (Score: {{ item.ats_score or item.overall_score or 'N/A' }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label for="analysis_b" class="form-label fw-semibold">Analysis B (Comparison)</label>
+          <select name="analysis_b" id="analysis_b" class="form-select" required>
+            <option value="">-- Select second analysis --</option>
+            {% for item in saved_analyses %}
+            <option value="{{ item.id }}" {% if selected_b == item.id %}selected{% endif %}>
+              {{ item.company_name or item.target_company or 'General' }} — {{ item.target_role or item.role or 'Role' }} (Score: {{ item.ats_score or item.overall_score or 'N/A' }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-code-compare me-1"></i>Compare
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if error_message %}
+  <div class="alert alert-danger" role="alert">
+    <i class="fa-solid fa-circle-exclamation me-2"></i>{{ error_message }}
+  </div>
+  {% endif %}
+
+  {% if mismatch_warnings %}
+  <div class="alert alert-warning" role="alert" id="targetMismatchWarning">
+    <h2 class="h6 fw-bold mb-1">
+      <i class="fa-solid fa-triangle-exclamation me-2"></i>Target Role / Company Mismatch
+    </h2>
+    <p class="mb-1 small">These analyses were run against different targets, so score differences may reflect different job requirements:</p>
+    <ul class="mb-0 small">
+      {% for warn in mismatch_warnings %}
+      <li>{{ warn }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if rec_a and rec_b %}
+  {% set score_a = rec_a.get('ats_score') or rec_a.get('overall_score') or 0 %}
+  {% set score_b = rec_b.get('ats_score') or rec_b.get('overall_score') or 0 %}
+  {% set score_delta = score_b - score_a %}
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card shadow-sm h-100 border-primary-subtle">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+          <div>
+            <span class="badge bg-primary me-1">Analysis A</span>
+            <strong>{{ rec_a.get('company_name') or rec_a.get('target_company') or 'General' }}</strong>
+            <div class="small text-muted">{{ rec_a.get('target_role') or rec_a.get('role') or 'Target Role' }}</div>
+          </div>
+          <span class="fs-4 fw-bold text-primary">{{ score_a }}%</span>
+        </div>
+        <div class="card-body">
+          <h3 class="h6 fw-bold text-success">Strengths</h3>
+          <ul class="small mb-3">
+            {% for s in (rec_a.get('strengths') or [])[:5] %}
+            <li>{{ s }}</li>
+            {% else %}
+            <li class="text-muted">No strengths recorded.</li>
+            {% endfor %}
+          </ul>
+          <h3 class="h6 fw-bold text-danger">Missing Skills / Gaps</h3>
+          <ul class="small mb-0">
+            {% for g in (rec_a.get('missing_skills') or rec_a.get('weaknesses') or [])[:5] %}
+            <li>{{ g }}</li>
+            {% else %}
+            <li class="text-muted">No gaps recorded.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card shadow-sm h-100 border-info-subtle">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+          <div>
+            <span class="badge bg-info text-dark me-1">Analysis B</span>
+            <strong>{{ rec_b.get('company_name') or rec_b.get('target_company') or 'General' }}</strong>
+            <div class="small text-muted">{{ rec_b.get('target_role') or rec_b.get('role') or 'Target Role' }}</div>
+          </div>
+          <div class="text-end">
+            <span class="fs-4 fw-bold text-info">{{ score_b }}%</span>
+            {% if score_delta > 0 %}
+            <span class="badge bg-success ms-1">+{{ score_delta }}%</span>
+            {% elif score_delta < 0 %}
+            <span class="badge bg-danger ms-1">{{ score_delta }}%</span>
+            {% else %}
+            <span class="badge bg-secondary ms-1">0%</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="card-body">
+          <h3 class="h6 fw-bold text-success">Strengths</h3>
+          <ul class="small mb-3">
+            {% for s in (rec_b.get('strengths') or [])[:5] %}
+            <li>{{ s }}</li>
+            {% else %}
+            <li class="text-muted">No strengths recorded.</li>
+            {% endfor %}
+          </ul>
+          <h3 class="h6 fw-bold text-danger">Missing Skills / Gaps</h3>
+          <ul class="small mb-0">
+            {% for g in (rec_b.get('missing_skills') or rec_b.get('weaknesses') or [])[:5] %}
+            <li>{{ g }}</li>
+            {% else %}
+            <li class="text-muted">No gaps recorded.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

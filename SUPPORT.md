@@ -55,7 +55,7 @@ When asking for help, follow these guidelines:
 ### Installation Problems
 
 **Problem**: `pip install` fails
-- **Solution**: Ensure you have Python 3.9+ installed
+- **Solution**: Ensure you have Python 3.11+ installed
 - Try: `pip install --upgrade pip` before installing requirements
 
 ### API Key Issues

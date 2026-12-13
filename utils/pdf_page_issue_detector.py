@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from PyPDF2 import PdfReader
+from utils.lazy_loader import lazy_import
 
 logger = logging.getLogger(__name__)
 
@@ -184,6 +184,7 @@ def analyze_pdf_page_issues(file_input: Union[str, bytes, io.BytesIO, Path]) -> 
     Returns:
         Dict with overall stats, list of pages with flags, and actionable guidance.
     """
+    PdfReader = lazy_import("PyPDF2", "PdfReader")
     try:
         reader = None
         if isinstance(file_input, (str, Path)):
@@ -198,6 +199,9 @@ def analyze_pdf_page_issues(file_input: Union[str, bytes, io.BytesIO, Path]) -> 
             file_input.seek(pos)
         else:
             return _empty_page_report("Unsupported input type.")
+
+        if getattr(reader, "is_encrypted", False):
+            return _empty_page_report("This PDF is password-protected. Please upload an unlocked copy.")
 
         total_pages = len(reader.pages)
         if total_pages == 0:

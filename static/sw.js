@@ -12,6 +12,8 @@ const OFFLINE_URL = '/offline';
 const PRECACHE_ASSETS = [
   OFFLINE_URL,
   '/manifest.json',
+  '/companies',
+  '/privacy',
   '/static/css/style.css',
   '/static/css/print.css',
   '/static/js/script.js',

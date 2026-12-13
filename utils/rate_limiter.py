@@ -107,7 +107,142 @@ class InMemoryRateLimiter:
 
 
 # Global rate limiter instance
-limiter = InMemoryRateLimiter()
+import os as _os
+import sqlite3 as _sqlite3
+import json as _json
+
+
+class SharedRateLimiter(InMemoryRateLimiter):
+    """
+    Shared sliding-window rate limiter backed by SQLite so multiple application
+    instances (e.g., serverless workers) enforce the exact same limits (#1039).
+    """
+
+    def __init__(
+        self,
+        db_path: Optional[str] = None,
+        default_limit: int = 60,
+        default_window_seconds: int = 60,
+    ):
+        super().__init__(
+            default_limit=default_limit,
+            default_window_seconds=default_window_seconds,
+        )
+        self.db_path = db_path or _os.environ.get(
+            "RATE_LIMIT_DB_PATH",
+            _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), "instance", "rate_limits.db"),
+        )
+        _os.makedirs(_os.path.dirname(self.db_path), exist_ok=True)
+        self._init_db()
+
+    def _connect(self) -> _sqlite3.Connection:
+        conn = _sqlite3.connect(self.db_path, timeout=10.0, isolation_level=None)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        return conn
+
+    def _init_db(self) -> None:
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS rate_limit_records (
+                        rate_key TEXT PRIMARY KEY,
+                        timestamps_json TEXT NOT NULL,
+                        updated_at REAL NOT NULL
+                    )
+                    """
+                )
+            finally:
+                conn.close()
+
+    def is_allowed(
+        self, key: str, max_requests: int, window_seconds: int
+    ) -> Tuple[bool, int, float]:
+        now = time.time()
+        cutoff = now - window_seconds
+
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute(
+                    "SELECT timestamps_json FROM rate_limit_records WHERE rate_key = ?",
+                    (key,),
+                ).fetchone()
+                timestamps = _json.loads(row[0]) if row else []
+                fresh = [ts for ts in timestamps if ts > cutoff]
+
+                if len(fresh) >= max_requests:
+                    earliest = fresh[0]
+                    reset_seconds = max(1.0, (earliest + window_seconds) - now)
+                    conn.execute(
+                        "INSERT OR REPLACE INTO rate_limit_records (rate_key, timestamps_json, updated_at) VALUES (?, ?, ?)",
+                        (key, _json.dumps(fresh), now),
+                    )
+                    conn.execute("COMMIT")
+                    return False, 0, reset_seconds
+
+                fresh.append(now)
+                conn.execute(
+                    "INSERT OR REPLACE INTO rate_limit_records (rate_key, timestamps_json, updated_at) VALUES (?, ?, ?)",
+                    (key, _json.dumps(fresh), now),
+                )
+                conn.execute("COMMIT")
+                remaining = max(0, max_requests - len(fresh))
+                earliest = fresh[0]
+                reset_seconds = max(1.0, (earliest + window_seconds) - now)
+                return True, remaining, reset_seconds
+            except Exception:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+                raise
+            finally:
+                conn.close()
+
+    def get_remaining(
+        self, key: str, max_requests: int, window_seconds: int
+    ) -> Tuple[int, int, float]:
+        now = time.time()
+        cutoff = now - window_seconds
+
+        with self._lock:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT timestamps_json FROM rate_limit_records WHERE rate_key = ?",
+                    (key,),
+                ).fetchone()
+                timestamps = _json.loads(row[0]) if row else []
+                fresh = [ts for ts in timestamps if ts > cutoff]
+                used = len(fresh)
+                remaining = max(0, max_requests - used)
+                reset_seconds = (
+                    max(1.0, (fresh[0] + window_seconds) - now) if fresh else 0.0
+                )
+                return remaining, max_requests, reset_seconds
+            finally:
+                conn.close()
+
+    def reset(self):
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute("DELETE FROM rate_limit_records")
+            finally:
+                conn.close()
+
+
+def create_rate_limiter() -> InMemoryRateLimiter:
+    backend = _os.environ.get("RATE_LIMIT_BACKEND", "shared").lower()
+    if backend == "memory":
+        return InMemoryRateLimiter()
+    return SharedRateLimiter()
+
+
+limiter = create_rate_limiter()
 
 
 def parse_rate_limit(limit_val: Any) -> Tuple[int, int]:
@@ -223,6 +358,16 @@ def get_limit_for_scope(
     )
 
 
+def _map_scope_to_daily_op(scope: Optional[str]) -> Optional[str]:
+    if scope in ("analyze", "analyze_submission", "batch_compare"):
+        return "analysis"
+    if scope in ("interview_eval", "star_eval"):
+        return "interview_eval"
+    if scope in ("generate_outreach", "summary"):
+        return "summary"
+    return None
+
+
 def get_rate_limit_status(
     scope: str = "analyze", client_ip: Optional[str] = None
 ) -> Dict[str, Any]:
@@ -251,26 +396,28 @@ def get_rate_limit_status(
         "window_seconds": effective_window,
     }
 
-    # Integrate daily per-user quota remaining in status (#923)
+    # Integrate daily per-account (or per-session when logged out) AI quota remaining (#923, #1810)
     try:
         from flask import session as flask_session
-        user_id = flask_session.get("user_id") or flask_session.get("student_id")
-        daily_op = None
-        if scope in ("analyze", "analyze_submission", "batch_compare"):
-            daily_op = "analysis"
-        elif scope in ("interview_eval", "star_eval"):
-            daily_op = "interview_eval"
-        elif scope in ("generate_outreach", "summary"):
-            daily_op = "summary"
+        from utils.daily_quota_service import daily_quota_service, resolve_daily_quota_subject
 
-        if user_id and daily_op:
-            from utils.daily_quota_service import daily_quota_service
-            d_status = daily_quota_service.get_quota_status(user_id=user_id, operation=daily_op)
-            status["daily_limit"] = d_status["limit"]
-            status["daily_remaining"] = d_status["remaining"]
-            status["daily_used"] = d_status["used"]
-            status["daily_reset_seconds"] = d_status["reset_seconds"]
-            status["daily_reset_time"] = d_status["reset_time"]
+        daily_op = _map_scope_to_daily_op(scope)
+        if daily_op:
+            subject_id = resolve_daily_quota_subject(
+                flask_session,
+                include_anonymous_session=(daily_op == "analysis"),
+                create_if_missing=True,
+            )
+            if subject_id:
+                d_status = daily_quota_service.get_quota_status(user_id=subject_id, operation=daily_op)
+                if d_status.get("enabled", True):
+                    status["daily_limit"] = d_status["limit"]
+                    status["daily_remaining"] = d_status["remaining"]
+                    status["daily_used"] = d_status["used"]
+                    status["daily_reset_seconds"] = d_status["reset_seconds"]
+                    status["daily_reset_time"] = d_status["reset_time"]
+                    status["daily_reset_in_text"] = d_status.get("reset_in_text", "")
+                    status["timezone"] = d_status.get("timezone", "")
     except Exception:
         pass
 
@@ -317,32 +464,34 @@ def rate_limit(
                 default_window=window_seconds,
             )
 
-            # Check Daily Per-User AI Quota (#923)
-            # Only checked for genuine authenticated users in session (excluding anonymous/default fallback)
+            # Check Daily Per-Account (or Per-Session when logged out) AI Quota (#923, #1810)
             from flask import session as flask_session
-            user_id = flask_session.get("user_id") or flask_session.get("student_id")
-            daily_op = None
-            if scope in ("analyze", "analyze_submission", "batch_compare"):
-                daily_op = "analysis"
-            elif scope in ("interview_eval", "star_eval"):
-                daily_op = "interview_eval"
-            elif scope in ("generate_outreach", "summary"):
-                daily_op = "summary"
+            from utils.daily_quota_service import (
+                daily_quota_service,
+                format_reset_countdown,
+                resolve_daily_quota_subject,
+            )
 
-            if user_id and user_id != "default_student" and daily_op:
+            daily_op = _map_scope_to_daily_op(scope)
+            subject_id = resolve_daily_quota_subject(
+                flask_session,
+                include_anonymous_session=(daily_op == "analysis"),
+                create_if_missing=True,
+            )
+            daily_status: Optional[Dict[str, Any]] = None
+
+            if subject_id and daily_op:
                 try:
-                    from utils.daily_quota_service import daily_quota_service
-                    quota_ok, q_status = daily_quota_service.consume_quota(user_id=user_id, operation=daily_op)
+                    quota_ok, q_status = daily_quota_service.consume_quota(user_id=subject_id, operation=daily_op)
+                    daily_status = q_status
                     if not quota_ok:
                         reset_secs = q_status["reset_seconds"]
-                        hours = reset_secs // 3600
-                        mins = (reset_secs % 3600) // 60
-                        time_str = f"{hours}h {mins}m" if hours > 0 else f"{mins}m"
+                        time_str = q_status.get("reset_in_text") or format_reset_countdown(reset_secs)
                         friendly_message = (
                             f"You have reached your daily limit of {q_status['limit']} {daily_op} requests. "
                             f"Daily quota resets at midnight in {time_str}."
                         )
-                        logger.warning(f"Daily quota exhausted for user {user_id} on operation '{daily_op}'.")
+                        logger.warning(f"Daily quota exhausted for subject {subject_id} on operation '{daily_op}'.")
 
                         is_json_request = (
                             is_api is True
@@ -363,12 +512,14 @@ def rate_limit(
                                 "daily_remaining": 0,
                                 "daily_used": q_status["used"],
                                 "reset_seconds": reset_secs,
-                                "reset_time": q_status["reset_time"]
+                                "reset_time": q_status["reset_time"],
+                                "reset_in_text": time_str,
                             })
                             resp.status_code = 429
                             resp.headers["Retry-After"] = str(reset_secs)
                             resp.headers["X-Daily-Limit"] = str(q_status["limit"])
                             resp.headers["X-Daily-Remaining"] = "0"
+                            resp.headers["X-Daily-Reset"] = str(reset_secs)
                             return resp
 
                         try:
@@ -385,9 +536,12 @@ def rate_limit(
                             flash(friendly_message, "error")
                             resp = make_response(redirect(url_for(redirect_endpoint)))
                         resp.headers["Retry-After"] = str(reset_secs)
+                        resp.headers["X-Daily-Limit"] = str(q_status["limit"])
+                        resp.headers["X-Daily-Remaining"] = "0"
+                        resp.headers["X-Daily-Reset"] = str(reset_secs)
                         return resp
                 except Exception as q_err:
-                    logger.error(f"Error checking daily quota for user {user_id}: {q_err}")
+                    logger.error(f"Error checking daily quota for subject {subject_id}: {q_err}")
 
             client_ip = limiter.get_client_ip()
             bucket_key = f"{scope or f.__name__}:{client_ip}"
@@ -469,12 +623,16 @@ def rate_limit(
                 resp.headers["X-RateLimit-Reset"] = retry_after_str
                 return resp
 
-            # Successful allowed request: append X-RateLimit headers (#652)
+            # Successful allowed request: append X-RateLimit and X-Daily headers (#652, #1810)
             result = f(*args, **kwargs)
             resp = make_response(result)
             resp.headers["X-RateLimit-Limit"] = str(effective_max)
             resp.headers["X-RateLimit-Remaining"] = str(remaining)
             resp.headers["X-RateLimit-Reset"] = str(int(reset_seconds) + 1)
+            if daily_status and daily_status.get("enabled", True):
+                resp.headers["X-Daily-Limit"] = str(daily_status["limit"])
+                resp.headers["X-Daily-Remaining"] = str(daily_status["remaining"])
+                resp.headers["X-Daily-Reset"] = str(daily_status["reset_seconds"])
             return resp
 
         return wrapped

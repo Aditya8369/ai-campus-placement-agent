@@ -40,9 +40,16 @@ EMAIL_PATTERN = re.compile(
     r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
 )
 
-# International phone numbers with leading + and country code
+# International phone numbers with leading '+' or '00' dialing prefix
+# Covers E.164 compact (+447911123456, +8613800138000), trunk (0) (+44 (0) 20 7946 0958),
+# and grouped national/international subscriber blocks (+49 30 12345678, +65 91234567, 0044 20 7946 0958)
 INTL_PHONE_PATTERN = re.compile(
-    r"\+\d{1,3}(?:[ \t.-]?\(?\d{1,4}\)?){2,5}\b"
+    r"(?:\+|(?<![\dA-Za-z])00)\d{1,3}(?:[ \t.-]?\(?\d{1,11}\)?){1,6}\b"
+)
+
+# Trunk-prefixed domestic/UK landlines & mobiles (e.g., 020 7946 0958, 07911 123456)
+TRUNK_PHONE_PATTERN = re.compile(
+    r"\b0\d{2,4}[ \t.-]\d{3,4}(?:[ \t.-]?\d{3,4})?\b"
 )
 
 # Indian mobile phone formats:
@@ -78,9 +85,19 @@ ADDRESS_KEYWORD_PATTERN = re.compile(
     r"(?i)\b(?:street|st\b|road|rd\b|avenue|ave\b|boulevard|blvd\b|lane|ln\b|drive|dr\b|nagar|colony|layout|sector|block|tower|phase|cross|main|society|apartment|apartments|apt\b|flat|plot)\b"
 )
 
-# Postal / PIN codes (5-6 digits, optional US ZIP+4)
+# Postal / PIN codes (5-6 digits, optional US ZIP+4, plus UK/Canadian alphanumeric postcodes)
 POSTAL_CODE_PATTERN = re.compile(
-    r"\b\d{5,6}(?:-\d{4})?\b"
+    r"\b\d{5,6}(?:-\d{4})?\b|\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b|\b[A-Z]\d[A-Z]\s*\d[A-Z]\d\b"
+)
+
+# Inline street address pattern supporting shared contact header lines (stops at delimiters/newlines)
+INLINE_STREET_ADDRESS_PATTERN = re.compile(
+    r"(?i)"
+    r"\bP\.?\s*O\.?\s*Box\s+\d+(?:,\s*[A-Za-z0-9\s-]{2,35})?"
+    r"|\b\d{1,6}[A-Za-z]?(?:-\d+)?\s+[A-Za-z0-9.\s'-]{2,45}?"
+    r"\b(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Boulevard|Blvd\.?|Lane|Ln\.?|Drive|Dr\.?|Terrace|Court|Ct\.?|Way|Place|Pl\.?|Circle|Parkway|Pkwy\.?|Cross|Main|Marg|Nagar|Colony|Sector)\b"
+    r"(?:(?:,\s*|\s+)(?:Apt\.?|Suite|Ste\.?|Flat|Unit|#)?[ \tA-Za-z0-9-]{1,28}){0,4}"
+    r"(?:(?:,\s*|\s+)(?:[A-Z]{2}\s+\d{5}(?:-\d{4})?|[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}|[A-Z]\d[A-Z]\s*\d[A-Z]\d|\d{5,6}))?"
 )
 
 # Pincode / Postal code labeled lines
@@ -131,7 +148,7 @@ def find_phone_spans(text: str) -> List[Tuple[int, int, str]]:
             candidates.append((m.start(1), m.end(1), val))
 
     # 2. Check pattern phones
-    for pat in [INTL_PHONE_PATTERN, INDIAN_PHONE_PATTERN, US_PHONE_PATTERN, INDIAN_LANDLINE_PATTERN]:
+    for pat in [INTL_PHONE_PATTERN, INDIAN_PHONE_PATTERN, US_PHONE_PATTERN, INDIAN_LANDLINE_PATTERN, TRUNK_PHONE_PATTERN]:
         for m in pat.finditer(text):
             val = m.group().strip()
             if _is_valid_phone(val):
@@ -180,6 +197,10 @@ def detect_pii(text: str) -> Dict[str, Any]:
             continue
         if PINCODE_LINE_PATTERN.search(line):
             addresses.append(line.strip())
+            continue
+        inline_matches = [m.group(0).strip() for m in INLINE_STREET_ADDRESS_PATTERN.finditer(line) if m.group(0).strip()]
+        if inline_matches:
+            addresses.extend(inline_matches)
             continue
         if ADDRESS_KEYWORD_PATTERN.search(line) and POSTAL_CODE_PATTERN.search(line):
             addresses.append(line.strip())
@@ -288,19 +309,58 @@ def redact_pii(
                 redacted_lines.append(line)
                 continue
 
+            # Case B2: Shared contact header lines separated by pipe/bullet (mask only street address segments)
+            if ("|" in line or "\u2022" in line) and INLINE_STREET_ADDRESS_PATTERN.search(line):
+                redacted_lines.append(INLINE_STREET_ADDRESS_PATTERN.sub(PLACEHOLDER_ADDRESS, line))
+                continue
+
             # Case C: Standalone line with address indicator and postal code
             if ADDRESS_KEYWORD_PATTERN.search(line) and POSTAL_CODE_PATTERN.search(line):
                 leading_ws = line[:len(line) - len(line.lstrip())]
                 redacted_lines.append(f"{leading_ws}{PLACEHOLDER_ADDRESS}")
                 continue
 
-            # Case D: Line with street number and street indicator
-            if re.search(r"(?i)\b\d+[\w\s,.-]+(?:Street|St\b|Road|Rd\b|Avenue|Ave\b|Boulevard|Blvd\b|Lane|Ln\b|Drive|Dr\b|Nagar|Colony|Apartment|Apartments|Apt\b|Flat)\b", line):
-                leading_ws = line[:len(line) - len(line.lstrip())]
-                redacted_lines.append(f"{leading_ws}{PLACEHOLDER_ADDRESS}")
+            # Case D: Inline street address or standalone street number + street indicator
+            if INLINE_STREET_ADDRESS_PATTERN.search(line):
+                redacted_lines.append(INLINE_STREET_ADDRESS_PATTERN.sub(PLACEHOLDER_ADDRESS, line))
                 continue
 
             redacted_lines.append(line)
         result = "\n".join(redacted_lines)
 
     return result
+
+
+def is_pii_redaction_enabled() -> bool:
+    """Return True when contact-detail masking before third-party prompts is enabled in config."""
+    try:
+        import config
+        return bool(getattr(config, "ENABLE_PII_REDACTION", True))
+    except Exception:
+        return True
+
+
+def extract_original_contact_details(analysis_data: Optional[Dict[str, Any]]) -> Dict[str, List[str]]:
+    """
+    Extract unmasked emails, phone numbers, and street addresses from locally stored
+    analysis data (e.g. `results['extracted_resume_text']`) for inclusion in local views and PDF reports (#1507).
+    """
+    if not isinstance(analysis_data, dict):
+        return {"emails": [], "phones": [], "addresses": []}
+    results = analysis_data.get("results") or {}
+    if isinstance(results, str):
+        results = {}
+    raw_text = (
+        analysis_data.get("resume_text")
+        or (results.get("extracted_resume_text") if isinstance(results, dict) else "")
+        or (results.get("resume_text") if isinstance(results, dict) else "")
+        or ""
+    )
+    if not raw_text:
+        return {"emails": [], "phones": [], "addresses": []}
+    detected = detect_pii(raw_text)
+    return {
+        "emails": list(detected.get("emails") or []),
+        "phones": list(detected.get("phones") or []),
+        "addresses": list(detected.get("addresses") or []),
+    }

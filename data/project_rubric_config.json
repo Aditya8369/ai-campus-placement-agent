@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "documentation": {
+    "purpose": "Tunable rubric for scoring individual fresher resume projects across 5 placement-readiness dimensions.",
+    "how_to_tune": "Adjust 'weight' (must sum to 100 for a 0-100 scale) or 'concrete_improvement' text for any criterion. Changes take effect on the next analysis view without code changes.",
+    "total_possible_score": 100
+  },
+  "empty_projects_message": "No projects were detected in your resume. For fresher roles, add 1-2 academic or personal projects with the problem solved, tech stack, your own contribution, a measurable result, and a GitHub or live demo link.",
+  "criteria": [
+    {
+      "key": "problem_statement",
+      "label": "Problem Statement",
+      "weight": 20,
+      "description": "Clearly explains what problem the project solves or who it helps.",
+      "concrete_improvement": "Add one opening clause stating the problem or user need (e.g., 'Built to help students track placement deadlines without spreadsheets')."
+    },
+    {
+      "key": "technologies_used",
+      "label": "Technologies Used",
+      "weight": 20,
+      "description": "Names specific languages, frameworks, databases, or tools used.",
+      "concrete_improvement": "Explicitly list 2-4 core technologies used (e.g., 'using Python, Flask, PostgreSQL, and Docker')."
+    },
+    {
+      "key": "own_contribution",
+      "label": "Own Contribution",
+      "weight": 20,
+      "description": "Shows what you personally designed, built, implemented, or owned.",
+      "concrete_improvement": "Start bullets with a strong ownership verb describing your part (e.g., 'Designed the REST API and implemented JWT authentication')."
+    },
+    {
+      "key": "measurable_result",
+      "label": "Measurable Result",
+      "weight": 25,
+      "description": "Includes concrete numbers, scale, accuracy, speedup, or user impact.",
+      "concrete_improvement": "Add a quantifiable outcome (e.g., 'reducing query latency by 40%', 'serving 120+ users', or 'achieving 92% test accuracy')."
+    },
+    {
+      "key": "code_or_demo_link",
+      "label": "Link to Code or Demo",
+      "weight": 15,
+      "description": "Provides a verifiable GitHub/GitLab repository URL or live demo link.",
+      "concrete_improvement": "Attach a clickable GitHub repository or live demo URL next to the project title."
+    }
+  ]
+}
