@@ -40,6 +40,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
+from utils.feature_flags import require_feature_flag
 from utils.proxy_security import get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
@@ -1277,6 +1278,7 @@ def rerun_analysis(analysis_id: str):
 
 @analysis_bp.route("/api/analysis/batch-compare", methods=["POST"])
 @analysis_bp.route("/batch-compare", methods=["POST"])
+@require_feature_flag("batch_comparison_v2")
 @rate_limit(scope="batch_compare", is_api=True)
 def api_batch_compare():
     """

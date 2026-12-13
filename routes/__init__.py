@@ -189,6 +189,13 @@ def create_app(config_override=None) -> Flask:
 
     initialize_database(app.config.get("DATABASE_PATH", config.DATABASE_PATH))
 
+    # Log effective feature flag states at startup (#1808)
+    try:
+        from utils.feature_flags import log_feature_flags_startup_status
+        log_feature_flags_startup_status()
+    except Exception as ff_err:
+        logger.warning(f"Could not log feature flags at startup: {ff_err}")
+
     # Initialize performance monitoring & latency breakdown service (#task-performance-monitoring)
     try:
         from utils.performance_monitor import init_performance_table, init_performance_monitoring

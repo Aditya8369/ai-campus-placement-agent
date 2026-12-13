@@ -39,6 +39,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.feature_flags import require_feature_flag
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -248,6 +249,7 @@ def api_calculate_preparation_streak():
 
 
 @tracker_bp.route("/leaderboard", methods=["GET"])
+@require_feature_flag("peer_leaderboard")
 def leaderboard():
     """
     Renders the anonymized campus placement leaderboard showcasing
