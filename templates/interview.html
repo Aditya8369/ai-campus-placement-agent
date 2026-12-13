@@ -1076,6 +1076,25 @@
                 </button>
                 <button class="btn btn-custom-primary px-4 rounded-end-3" type="submit" id="btnSubmitAnswer" aria-label="Submit interview answer">Submit Answer</button>
               </div>
+              <!-- Voice Transcript Review Panel (edit or discard before sending) -->
+              <div class="card border-primary-subtle bg-light p-3 mt-2 d-none" id="voiceTranscriptReviewPanel" aria-live="polite">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="small fw-semibold text-primary">
+                    <i class="fa-solid fa-microphone-lines me-1" aria-hidden="true"></i>
+                    Review Spoken Answer (Edit or Discard Before Sending)
+                  </span>
+                  <span class="badge bg-primary-subtle text-primary-emphasis small" id="voiceRecordingStatus">Ready</span>
+                </div>
+                <textarea id="voiceTranscriptPreview" class="form-control form-control-sm mb-2" rows="2" placeholder="Recognized speech will appear here for review..." aria-label="Review recognized spoken answer"></textarea>
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" id="btnDiscardVoiceTranscript">
+                    <i class="fa-solid fa-trash-can me-1"></i>Discard
+                  </button>
+                  <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="btnAcceptVoiceTranscript">
+                    <i class="fa-solid fa-check me-1"></i>Use in Answer
+                  </button>
+                </div>
+              </div>
               {% set interview_quota = rate_limit_status('interview_eval') %}
               <div class="collapse mt-2" id="approachGuidancePanel">
                 <div class="card border-info-subtle bg-light p-3 small">
@@ -1983,6 +2002,86 @@
         });
       }
     });
+  </script>
+  <script>
+    (function () {
+      const micBtn = document.getElementById("btnMic");
+      const panel = document.getElementById("voiceTranscriptReviewPanel");
+      const preview = document.getElementById("voiceTranscriptPreview");
+      const statusBadge = document.getElementById("voiceRecordingStatus");
+      const acceptBtn = document.getElementById("btnAcceptVoiceTranscript");
+      const discardBtn = document.getElementById("btnDiscardVoiceTranscript");
+      const answerInput = document.getElementById("answerInput");
+      if (!micBtn || !panel || !preview) return;
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let isRecording = false;
+
+      if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.lang = "en-US";
+
+        recognition.onresult = (event) => {
+          let transcript = "";
+          for (let i = 0; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+          }
+          panel.classList.remove("d-none");
+          preview.value = transcript.trim();
+        };
+
+        recognition.onend = () => {
+          isRecording = false;
+          if (statusBadge) statusBadge.textContent = "Ready to review";
+        };
+      }
+
+      micBtn.addEventListener("click", () => {
+        if (!recognition) {
+          panel.classList.remove("d-none");
+          if (statusBadge) statusBadge.textContent = "Speech recognition unavailable in this browser";
+          return;
+        }
+        if (isRecording) {
+          recognition.stop();
+          isRecording = false;
+          if (statusBadge) statusBadge.textContent = "Stopped";
+        } else {
+          panel.classList.remove("d-none");
+          if (statusBadge) statusBadge.textContent = "Listening...";
+          isRecording = true;
+          recognition.start();
+        }
+      });
+
+      if (acceptBtn && answerInput) {
+        acceptBtn.addEventListener("click", () => {
+          const text = preview.value.trim();
+          if (text) {
+            answerInput.value = answerInput.value.trim()
+              ? `${answerInput.value.trim()} ${text}`
+              : text;
+            answerInput.focus();
+          }
+          preview.value = "";
+          panel.classList.add("d-none");
+        });
+      }
+
+      if (discardBtn) {
+        discardBtn.addEventListener("click", () => {
+          if (recognition && isRecording) {
+            recognition.stop();
+            isRecording = false;
+          }
+          preview.value = "";
+          panel.classList.add("d-none");
+        });
+      }
+    })();
   </script>
   <!-- Vercel Web Analytics -->
   <script>
