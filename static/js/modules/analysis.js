@@ -1706,7 +1706,8 @@ export function initFormUpload() {
           });
           const retryTime = formatCountdown(data.retry_after || data.retry_after_seconds || 60);
           const msg = data.message || `You have temporarily exceeded the request rate limit. You can try again in ${retryTime}.`;
-          showPipelineError(msg, "Rate Limit");
+          const title = data.error === "Daily Quota Exceeded" ? "Daily Limit Reached" : "Rate Limit";
+          showPipelineError(msg, title);
           return;
         }
 

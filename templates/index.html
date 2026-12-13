@@ -1153,9 +1153,10 @@
                      data-daily-limit="{{ analyze_quota.daily_limit }}"
                      data-daily-remaining="{{ analyze_quota.daily_remaining }}"
                      data-daily-used="{{ analyze_quota.daily_used }}"
+                     data-daily-reset-seconds="{{ analyze_quota.daily_reset_seconds|default(0) }}"
                      title="Daily AI quota resets at midnight in {{ analyze_quota.timezone or 'local time' }}">
                   <i class="fa-solid fa-calendar-day text-info"></i>
-                  <span>Daily quota: <strong class="text-dark">{{ analyze_quota.daily_remaining }}</strong> / {{ analyze_quota.daily_limit }} left</span>
+                  <span>Daily quota: <strong class="text-dark" id="analyzeDailyRemaining">{{ analyze_quota.daily_remaining }}</strong> / {{ analyze_quota.daily_limit }} left &middot; Resets at midnight ({{ analyze_quota.daily_reset_in_text or ((analyze_quota.daily_reset_seconds // 3600) ~ 'h ' ~ ((analyze_quota.daily_reset_seconds % 3600) // 60) ~ 'm') }})</span>
                 </div>
                 {% endif %}
               </div>
