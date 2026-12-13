@@ -411,6 +411,36 @@ Candidate Resume Text:
                 "flags": [],
                 "timeline_items": []
             }
+            # 10a. Run non-blocking ATS layout warning check on extracted resume text (#1802)
+        layout_warning = ""
+        format_compatibility = None
+        try:
+            from utils.format_checker import check_resume_format_compatibility
+            format_compatibility = check_resume_format_compatibility(resume_text or sanitized_resume)
+            if format_compatibility.get("overall_status") in ("warn", "fail"):
+                for prob in format_compatibility.get("problems", []):
+                    if prob.get("category") in ("multi_column", "tables"):
+                        layout_warning = prob.get("problem", "")
+                        break
+                if layout_warning and layout_warning not in processed_resume.get("formatting_suggestions", []):
+                    processed_resume.setdefault("formatting_suggestions", []).insert(0, layout_warning)
+        except Exception as layout_err:
+            logger.warning(f"CoordinatorAgent: Non-blocking layout check skipped: {layout_err}")
+            # 10a. Run non-blocking ATS layout warning check on extracted resume text (#1802)
+        layout_warning = ""
+        format_compatibility = None
+        try:
+            from utils.format_checker import check_resume_format_compatibility
+            format_compatibility = check_resume_format_compatibility(resume_text or sanitized_resume)
+            if format_compatibility.get("overall_status") in ("warn", "fail"):
+                for prob in format_compatibility.get("problems", []):
+                    if prob.get("category") in ("multi_column", "tables"):
+                        layout_warning = prob.get("problem", "")
+                        break
+                if layout_warning and layout_warning not in processed_resume.get("formatting_suggestions", []):
+                    processed_resume.setdefault("formatting_suggestions", []).insert(0, layout_warning)
+        except Exception as layout_err:
+            logger.warning(f"CoordinatorAgent: Non-blocking layout check skipped: {layout_err}")
 
         # 10b. Run deterministic grounding check on summary outputs (#982)
         overall_summary_block, grounding_audit = self._apply_summary_grounding(
@@ -452,7 +482,10 @@ Candidate Resume Text:
                 "warning_message": security_warning,
                 "resume_threat": resume_threat,
                 "job_description_threat": jd_threat,
-                "safety_flags": security_flags
+                "safety_flags": security_flags,
+                "format_compatibility": format_compatibility,
+                "layout_warning": layout_warning,
+
             }
         }
         if pipeline_result.section_errors:
