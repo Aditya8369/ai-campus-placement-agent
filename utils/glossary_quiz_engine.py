@@ -84,6 +84,24 @@ def search_glossary_terms(
     }
 
 
+def get_glossary_tooltip_entries(dataset_path: Optional[str] = None) -> List[Dict[str, str]]:
+    """Return lightweight term entries from placement_glossary.json for UI tooltips."""
+    dataset = load_glossary_dataset(dataset_path)
+    entries: List[Dict[str, str]] = []
+    for term in dataset.get("terms") or []:
+        acronym = str(term.get("acronym") or "").strip()
+        full_name = str(term.get("full_name") or "").strip()
+        definition = str(term.get("definition") or "").strip()
+        if acronym and definition:
+            entries.append({
+                "acronym": acronym,
+                "full_name": full_name,
+                "definition": definition,
+            })
+    entries.sort(key=lambda item: len(item["acronym"]), reverse=True)
+    return entries
+
+
 def generate_quick_check_quiz(
     num_questions: int = DEFAULT_QUIZ_LENGTH,
     category: str = "all",

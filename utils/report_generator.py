@@ -2,27 +2,38 @@ import os
 import html
 import logging
 from typing import Any, Optional, Dict, List
-from reportlab.lib.pagesizes import letter
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.platypus import (
-    KeepTogether,
-    PageBreak,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
+from utils.lazy_loader import lazy_import
 from utils.output_localization import (
     DEFAULT_OUTPUT_LOCALE,
     output_text,
     resolve_output_locale,
 )
-from utils.analysis_export_service import normalize_report_customization
-from utils.pdf_accessibility import AccessibleDocTemplate
+
+_LAZY_REPORT_ATTRS = {
+    "normalize_report_customization": ("utils.analysis_export_service", "normalize_report_customization"),
+    "letter": ("reportlab.lib.pagesizes", "letter"),
+    "colors": ("reportlab.lib", "colors"),
+    "TA_CENTER": ("reportlab.lib.enums", "TA_CENTER"),
+    "ParagraphStyle": ("reportlab.lib.styles", "ParagraphStyle"),
+    "getSampleStyleSheet": ("reportlab.lib.styles", "getSampleStyleSheet"),
+    "KeepTogether": ("reportlab.platypus", "KeepTogether"),
+    "PageBreak": ("reportlab.platypus", "PageBreak"),
+    "Paragraph": ("reportlab.platypus", "Paragraph"),
+    "SimpleDocTemplate": ("reportlab.platypus", "SimpleDocTemplate"),
+    "Spacer": ("reportlab.platypus", "Spacer"),
+    "Table": ("reportlab.platypus", "Table"),
+    "TableStyle": ("reportlab.platypus", "TableStyle"),
+    "AccessibleDocTemplate": ("utils.pdf_accessibility", "AccessibleDocTemplate"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_REPORT_ATTRS:
+        mod_path, attr = _LAZY_REPORT_ATTRS[name]
+        obj = lazy_import(mod_path, attr)
+        globals()[name] = obj
+        return obj
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 logger = logging.getLogger(__name__)
 
@@ -363,6 +374,21 @@ def generate_pdf_report(
             story.append(Paragraph(f"<b>Candidate:</b> {escape_xml(custom_cfg['student_name'])}", subtitle_style))
         if custom_cfg.get("target_role"):
             story.append(Paragraph(f"<b>Target Role:</b> {escape_xml(custom_cfg['target_role'])}", subtitle_style))
+
+        # Preserve original contact details from local storage in the local PDF report body (#1507)
+        if not custom_cfg.get("redact_pii"):
+            try:
+                from utils.pii_redactor import extract_original_contact_details
+
+                orig_contacts = extract_original_contact_details(analysis_data)
+                if orig_contacts.get("emails"):
+                    story.append(Paragraph(f"<b>Email:</b> {escape_xml(', '.join(orig_contacts['emails'][:2]))}", subtitle_style))
+                if orig_contacts.get("phones"):
+                    story.append(Paragraph(f"<b>Phone:</b> {escape_xml(', '.join(orig_contacts['phones'][:2]))}", subtitle_style))
+                if orig_contacts.get("addresses"):
+                    story.append(Paragraph(f"<b>Address:</b> {escape_xml(orig_contacts['addresses'][0])}", subtitle_style))
+            except Exception:
+                pass
         story.append(Paragraph(
             t("language_fallback") if used_fallback else t("language_notice"),
             subtitle_style,

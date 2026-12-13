@@ -9,10 +9,11 @@ Provides a shared `AccessibleDocTemplate` subclass of `SimpleDocTemplate` that:
 
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 from typing import Any, Dict, Optional
 
-from reportlab.platypus import SimpleDocTemplate
+from utils.lazy_loader import lazy_import
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE_RE = re.compile(r"(?:\+?\d[\d\s().-]{6,}\d)")
@@ -87,58 +88,72 @@ def sanitize_pdf_metadata_value(
     return cleaned
 
 
-class AccessibleDocTemplate(SimpleDocTemplate):
-    """
-    Accessible ReportLab document builder that configures `/Title`, `/Author`,
-    `/Subject`, Catalog `/Lang`, and automatic section outline bookmarks (`/Outlines`).
-    """
+@lru_cache(maxsize=1)
+def get_accessible_doc_template_class():
+    """Build and cache AccessibleDocTemplate on first use so reportlab stays lazy."""
+    SimpleDocTemplate = lazy_import("reportlab.platypus", "SimpleDocTemplate")
 
-    def __init__(
-        self,
-        filename: Any,
-        *,
-        title: str = "AI Campus Placement Report",
-        author: str = "AI Campus Placement Agent",
-        subject: str = "Placement Preparation Report",
-        lang: str = "en-US",
-        outline_style_names: Optional[Dict[str, int]] = None,
-        open_outlines: bool = True,
-        **kwargs: Any,
-    ) -> None:
-        self._outline_style_names = dict(outline_style_names or DEFAULT_OUTLINE_LEVELS)
-        self._bookmark_counter = 0
-        self._max_next_level = 0
-        self._open_outlines = open_outlines
+    class _AccessibleDocTemplate(SimpleDocTemplate):
+        """
+        Accessible ReportLab document builder that configures `/Title`, `/Author`,
+        `/Subject`, Catalog `/Lang`, and automatic section outline bookmarks (`/Outlines`).
+        """
 
-        super().__init__(
-            filename,
-            title=sanitize_pdf_metadata_value(title, default="AI Campus Placement Report"),
-            author=sanitize_pdf_metadata_value(author, default="AI Campus Placement Agent"),
-            subject=sanitize_pdf_metadata_value(subject, default="Placement Preparation Report"),
-            lang=normalize_pdf_lang(lang),
-            **kwargs,
-        )
+        def __init__(
+            self,
+            filename: Any,
+            *,
+            title: str = "AI Campus Placement Report",
+            author: str = "AI Campus Placement Agent",
+            subject: str = "Placement Preparation Report",
+            lang: str = "en-US",
+            outline_style_names: Optional[Dict[str, int]] = None,
+            open_outlines: bool = True,
+            **kwargs: Any,
+        ) -> None:
+            self._outline_style_names = dict(outline_style_names or DEFAULT_OUTLINE_LEVELS)
+            self._bookmark_counter = 0
+            self._max_next_level = 0
+            self._open_outlines = open_outlines
 
-    def afterFlowable(self, flowable: Any) -> None:
-        style = getattr(flowable, "style", None)
-        style_name = getattr(style, "name", None)
-        if style_name not in self._outline_style_names:
-            return
-        if not hasattr(flowable, "getPlainText"):
-            return
+            super().__init__(
+                filename,
+                title=sanitize_pdf_metadata_value(title, default="AI Campus Placement Report"),
+                author=sanitize_pdf_metadata_value(author, default="AI Campus Placement Agent"),
+                subject=sanitize_pdf_metadata_value(subject, default="Placement Preparation Report"),
+                lang=normalize_pdf_lang(lang),
+                **kwargs,
+            )
 
-        raw_heading = flowable.getPlainText()
-        heading_text = " ".join(str(raw_heading or "").split()).strip()
-        if not heading_text:
-            return
+        def afterFlowable(self, flowable: Any) -> None:
+            style = getattr(flowable, "style", None)
+            style_name = getattr(style, "name", None)
+            if style_name not in self._outline_style_names:
+                return
+            if not hasattr(flowable, "getPlainText"):
+                return
 
-        requested_level = int(self._outline_style_names[style_name])
-        level = max(0, min(requested_level, self._max_next_level))
-        self._max_next_level = level + 1
+            raw_heading = flowable.getPlainText()
+            heading_text = " ".join(str(raw_heading or "").split()).strip()
+            if not heading_text:
+                return
 
-        key = f"section_outline_{self._bookmark_counter}"
-        self._bookmark_counter += 1
-        self.canv.bookmarkPage(key)
-        self.canv.addOutlineEntry(heading_text[:120], key, level=level, closed=False)
-        if self._open_outlines and self._bookmark_counter == 1:
-            self.canv.showOutline()
+            requested_level = int(self._outline_style_names[style_name])
+            level = max(0, min(requested_level, self._max_next_level))
+            self._max_next_level = level + 1
+
+            key = f"section_outline_{self._bookmark_counter}"
+            self._bookmark_counter += 1
+            self.canv.bookmarkPage(key)
+            self.canv.addOutlineEntry(heading_text[:120], key, level=level, closed=False)
+            if self._open_outlines and self._bookmark_counter == 1:
+                self.canv.showOutline()
+
+    _AccessibleDocTemplate.__name__ = "AccessibleDocTemplate"
+    return _AccessibleDocTemplate
+
+
+def __getattr__(name: str) -> Any:
+    if name == "AccessibleDocTemplate":
+        return get_accessible_doc_template_class()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

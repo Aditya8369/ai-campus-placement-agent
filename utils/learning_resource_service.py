@@ -22,7 +22,7 @@ RESOURCES_FILE = DATA_DIR / "learning_resources.json"
 SCHEMA_FILE = DATA_DIR / "schemas" / "learning_resources.schema.json"
 
 ALLOWED_TYPES = {"course", "interactive", "documentation", "video", "book", "tutorial"}
-VALID_STATUSES = {"not_started", "started", "done"}
+VALID_STATUSES = {"not_started", "started", "done", "skipped"}
 
 
 class LearningResourceValidationError(Exception):
