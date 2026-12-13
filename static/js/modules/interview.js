@@ -14,6 +14,7 @@ import { escapeHtml, showToast, getCsrfToken } from "./utils.js";
 import { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./common.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
 import { isReducedMotion } from "./motion.js";
+import { analyzeTranscriptDelivery } from "./speech_metrics.js";
 
 export { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup };
 
@@ -62,6 +63,7 @@ export function initMockInterview() {
   const btnDismissMicNotice = document.getElementById("btnDismissMicNotice");
   const voiceLiveWpm = document.getElementById("voiceLiveWpm");
   const voiceLiveFillers = document.getElementById("voiceLiveFillers");
+  const voiceLiveFillersBreakdown = document.getElementById("voiceLiveFillersBreakdown");
   const voiceLivePauses = document.getElementById("voiceLivePauses");
   const voiceSimpleTipsText = document.getElementById("voiceSimpleTipsText");
 
@@ -888,78 +890,37 @@ export function initMockInterview() {
     let finalTranscript = "";
     let lastSpeechTimestamp = 0;
     let longPauseCount = 0;
-    const COMMON_FILLERS = ["um", "uh", "er", "ah", "like", "you know", "basically", "actually", "literally", "sort of", "kind of"];
-
     function calculateVoiceMetricsAndTips(text, durationSecs) {
-      const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean) : [];
-      const wordCount = words.length;
+      const metrics = analyzeTranscriptDelivery(text, durationSecs, longPauseCount);
 
-      // 1. Calculate WPM
-      let wpm = 0;
-      if (durationSecs > 0 && wordCount > 0) {
-        wpm = Math.round(wordCount / (durationSecs / 60.0));
-      }
-
-      // 2. Count Fillers
-      const lower = ` ${text.toLowerCase()} `;
-      let fillerCount = 0;
-      COMMON_FILLERS.forEach(f => {
-        const regex = new RegExp(`\\b${f}\\b`, "g");
-        const matches = lower.match(regex);
-        if (matches) fillerCount += matches.length;
-      });
-
-      // 3. Count Pauses (text markers + speech silence intervals)
-      const textPauseMatches = text.match(/(\.{3,}|\[pause\]|\(pause\)|\(silence\)|\s-\s|--)/gi) || [];
-      const totalLongPauses = longPauseCount + textPauseMatches.length;
-
-      // Update Live UI Badges & Dials
+      // Update Live UI Badges & Dials purely from local transcript analysis
       if (voiceLiveWpm) {
-        voiceLiveWpm.innerText = wpm > 0 ? `${wpm} WPM` : "-- WPM";
+        voiceLiveWpm.innerText = metrics.wpm > 0 ? `${metrics.wpm} WPM` : "-- WPM";
       }
       if (voiceLiveFillers) {
-        voiceLiveFillers.innerText = String(fillerCount);
+        voiceLiveFillers.innerText = String(metrics.fillerCount);
+      }
+      if (voiceLiveFillersBreakdown) {
+        voiceLiveFillersBreakdown.innerText = metrics.fillerSummary;
       }
       if (voiceLivePauses) {
-        voiceLivePauses.innerText = String(totalLongPauses);
+        voiceLivePauses.innerText = String(metrics.longPauseCount);
       }
       if (telemetryCadenceWpm) {
-        telemetryCadenceWpm.innerText = wpm > 0 ? `${wpm} WPM` : "-- WPM";
+        telemetryCadenceWpm.innerText = metrics.wpm > 0 ? `${metrics.wpm} WPM` : "-- WPM";
+      }
+      if (telemetryCadenceStatus) {
+        telemetryCadenceStatus.innerText = metrics.paceLabel;
       }
       if (telemetryFillerCount) {
-        telemetryFillerCount.innerText = String(fillerCount);
+        telemetryFillerCount.innerText = String(metrics.fillerCount);
       }
-
-      // 4. Generate Simple Coaching Tips (#758)
-      const tips = [];
-      if (wordCount < 4) {
-        tips.push("Speak naturally to receive real-time feedback on your pacing, filler words, and pauses.");
-      } else {
-        if (wpm > 165) {
-          tips.push(`Pace: Speaking slightly fast (${wpm} WPM). Try slowing down and pausing between thoughts.`);
-        } else if (wpm < 110 && durationSecs >= 4) {
-          tips.push(`Pace: Delivery pace is on the slower side (${wpm} WPM). Speak a bit more decisively.`);
-        } else if (wpm >= 110 && wpm <= 165) {
-          tips.push(`Pace: Excellent pacing (${wpm} WPM). Your delivery is balanced and easy to follow!`);
-        }
-
-        if (fillerCount >= 3) {
-          tips.push(`Fillers: Noticeable filler words (${fillerCount}x). Pause silently instead of using "um" or "like".`);
-        } else if (fillerCount > 0) {
-          tips.push(`Fillers: Low filler count (${fillerCount}x). Good verbal control.`);
-        } else {
-          tips.push("Fillers: Clean articulation with zero filler words!");
-        }
-
-        if (totalLongPauses >= 2) {
-          tips.push(`Pauses: Detected ${totalLongPauses} long pauses. Use transitional phrases like "Let me break this down" to maintain flow.`);
-        } else {
-          tips.push("Pauses: Smooth speech continuity with no awkward silences.");
-        }
+      if (telemetryFillerList) {
+        telemetryFillerList.innerText = metrics.fillerSummary;
       }
 
       if (voiceSimpleTipsText) {
-        voiceSimpleTipsText.innerHTML = tips.map(t => `<div class="mb-1">${escapeHtml(t)}</div>`).join("");
+        voiceSimpleTipsText.innerHTML = metrics.tips.map(t => `<div class="mb-1">${escapeHtml(t)}</div>`).join("");
       }
     }
 

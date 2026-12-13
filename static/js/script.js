@@ -2693,6 +2693,7 @@ function initMockInterview() {
   const btnDismissMicNotice = document.getElementById("btnDismissMicNotice");
   const voiceLiveWpm = document.getElementById("voiceLiveWpm");
   const voiceLiveFillers = document.getElementById("voiceLiveFillers");
+  const voiceLiveFillersBreakdown = document.getElementById("voiceLiveFillersBreakdown");
   const voiceLivePauses = document.getElementById("voiceLivePauses");
   const voiceSimpleTipsText = document.getElementById("voiceSimpleTipsText");
 
@@ -3519,7 +3520,7 @@ function initMockInterview() {
     let finalTranscript = "";
     let lastSpeechTimestamp = 0;
     let longPauseCount = 0;
-    const COMMON_FILLERS = ["um", "uh", "er", "ah", "like", "you know", "basically", "actually", "literally", "sort of", "kind of"];
+    const COMMON_FILLERS = ["um", "uh", "er", "ah", "like", "you know", "basically", "actually", "literally", "sort of", "kind of", "i mean", "right"];
 
     function calculateVoiceMetricsAndTips(text, durationSecs) {
       const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean) : [];
@@ -3533,12 +3534,17 @@ function initMockInterview() {
 
       // 2. Count Fillers
       const lower = ` ${text.toLowerCase()} `;
+      const fillerParts = [];
       let fillerCount = 0;
       COMMON_FILLERS.forEach(f => {
         const regex = new RegExp(`\\b${f}\\b`, "g");
         const matches = lower.match(regex);
-        if (matches) fillerCount += matches.length;
+        if (matches && matches.length > 0) {
+          fillerCount += matches.length;
+          fillerParts.push(`${f} (${matches.length})`);
+        }
       });
+      const fillerSummary = fillerParts.length > 0 ? fillerParts.join(", ") : "Clean speech";
 
       // 3. Count Pauses (text markers + speech silence intervals)
       const textPauseMatches = text.match(/(\.{3,}|\[pause\]|\(pause\)|\(silence\)|\s-\s|--)/gi) || [];
@@ -3551,41 +3557,48 @@ function initMockInterview() {
       if (voiceLiveFillers) {
         voiceLiveFillers.innerText = String(fillerCount);
       }
+      if (voiceLiveFillersBreakdown) {
+        voiceLiveFillersBreakdown.innerText = fillerSummary;
+      }
       if (voiceLivePauses) {
         voiceLivePauses.innerText = String(totalLongPauses);
       }
       if (telemetryCadenceWpm) {
         telemetryCadenceWpm.innerText = wpm > 0 ? `${wpm} WPM` : "-- WPM";
       }
+      if (telemetryCadenceStatus) {
+        telemetryCadenceStatus.innerText = wpm > 165 ? "Slightly Fast" : (wpm > 0 && wpm < 110 && durationSecs >= 4 ? "Measured / Slow" : "Natural Pacing");
+      }
       if (telemetryFillerCount) {
         telemetryFillerCount.innerText = String(fillerCount);
       }
+      if (telemetryFillerList) {
+        telemetryFillerList.innerText = fillerSummary;
+      }
 
-      // 4. Generate Simple Coaching Tips (#758)
+      // 4. Generate Simple Gentle Coaching Tips (#758, #1807)
       const tips = [];
       if (wordCount < 4) {
-        tips.push("Speak naturally to receive real-time feedback on your pacing, filler words, and pauses.");
+        tips.push("Speak naturally to see your speaking pace (WPM), filler word count, and gentle delivery tips.");
       } else {
         if (wpm > 165) {
-          tips.push(`Pace: Speaking slightly fast (${wpm} WPM). Try slowing down and pausing between thoughts.`);
-        } else if (wpm < 110 && durationSecs >= 4) {
-          tips.push(`Pace: Delivery pace is on the slower side (${wpm} WPM). Speak a bit more decisively.`);
+          tips.push(`Speaking briskly (${wpm} WPM) — try taking a calm breath between key points so ideas land clearly.`);
+        } else if (wpm > 0 && wpm < 110 && durationSecs >= 4) {
+          tips.push(`Speaking gently at ${wpm} WPM — picking up the tempo slightly can boost vocal energy.`);
         } else if (wpm >= 110 && wpm <= 165) {
-          tips.push(`Pace: Excellent pacing (${wpm} WPM). Your delivery is balanced and easy to follow!`);
+          tips.push(`Nice steady speaking pace (${wpm} WPM) — easy for interviewers to follow.`);
         }
 
         if (fillerCount >= 3) {
-          tips.push(`Fillers: Noticeable filler words (${fillerCount}x). Pause silently instead of using "um" or "like".`);
+          tips.push(`Noticed ${fillerCount} filler words (${fillerSummary}) — pausing silently for a beat works well instead.`);
         } else if (fillerCount > 0) {
-          tips.push(`Fillers: Low filler count (${fillerCount}x). Good verbal control.`);
+          tips.push(`Just ${fillerCount} filler word${fillerCount === 1 ? "" : "s"} (${fillerSummary}) — nice overall clarity.`);
         } else {
-          tips.push("Fillers: Clean articulation with zero filler words!");
+          tips.push("Clear articulation with no filler words spotted so far.");
         }
 
         if (totalLongPauses >= 2) {
-          tips.push(`Pauses: Detected ${totalLongPauses} long pauses. Use transitional phrases like "Let me break this down" to maintain flow.`);
-        } else {
-          tips.push("Pauses: Smooth speech continuity with no awkward silences.");
+          tips.push(`Noticed ${totalLongPauses} longer pauses — a brief phrase like "Let me walk through how..." keeps flow smooth.`);
         }
       }
 
