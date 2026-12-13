@@ -1,18 +1,78 @@
 /* ==============================================================================
-   Print-Friendly Stylesheet for Dashboard and Report Pages (#472)
-   Provides clean, high-contrast monochrome printing and PDF saving from browsers.
-   Hides navigation, buttons, floating widgets, and decorative backgrounds.
-   Prevents page breaks inside cards/tables, repeats table headers, expands accordions,
-   and preserves charts and score indicators.
+   Print-Friendly Stylesheet for Dashboard and Report Pages (#472, #1498)
+   Provides clean, high-contrast printing and PDF saving from browsers:
+   - Hides navigation, buttons, forms, floating widgets, and decorative chrome
+   - Resets dark-mode CSS variables and utilities to black/dark ink on white paper
+   - Expands accordions while keeping accordion section headers visible
+   - Prevents awkward table splitting across pages and repeats table headers
    ============================================================================== */
 
 @media print {
   /* ----------------------------------------------------------------------------
-     1. Page & Root Defaults: Black text on white, remove margins/paddings
+     1. Page, Root Variables & High-Contrast Light Defaults
      ---------------------------------------------------------------------------- */
   @page {
     margin: 1.5cm 1cm;
     size: auto;
+  }
+
+  :root,
+  html,
+  body,
+  body.app-body,
+  body.dashboard-page,
+  [data-bs-theme="dark"],
+  [data-bs-theme="light"],
+  [data-theme="dark"],
+  body[data-bs-theme="dark"] {
+    --bg-color: #ffffff !important;
+    --surface-secondary: #f8fafc !important;
+    --card-solid-bg: #ffffff !important;
+    --navbar-bg: #ffffff !important;
+    --table-color: #000000 !important;
+    --table-header-bg: #f3f4f6 !important;
+    --table-border: #d1d5db !important;
+    --border-color: #d1d5db !important;
+    --text-dark: #000000 !important;
+    --text-primary: #000000 !important;
+    --text-secondary: #374151 !important;
+    --app-canvas: #ffffff !important;
+    --app-surface: #ffffff !important;
+    --app-surface-muted: #f8fafc !important;
+    --app-ink: #000000 !important;
+    --app-ink-muted: #374151 !important;
+    --app-border: #d1d5db !important;
+    --accordion-bg: #ffffff !important;
+    --accordion-color: #000000 !important;
+    --accordion-btn-bg: #f3f4f6 !important;
+    --accordion-btn-color: #000000 !important;
+    --accordion-active-bg: #f3f4f6 !important;
+    --accordion-active-color: #000000 !important;
+    --accordion-border: #d1d5db !important;
+    --home-surface: #ffffff !important;
+    --home-soft-bg: #f8fafc !important;
+    --home-heading: #000000 !important;
+    --home-muted: #374151 !important;
+    --home-border: #d1d5db !important;
+    --bs-body-bg: #ffffff !important;
+    --bs-body-color: #000000 !important;
+    --bs-card-bg: #ffffff !important;
+    --bs-table-bg: #ffffff !important;
+    --bs-table-color: #000000 !important;
+    --bs-table-striped-bg: #f8fafc !important;
+    --bs-accordion-bg: #ffffff !important;
+    --bs-accordion-btn-bg: #f3f4f6 !important;
+    --bs-accordion-active-bg: #f3f4f6 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5pt !important;
+    line-height: 1.45 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   *,
@@ -29,34 +89,13 @@
     transition: none !important;
   }
 
-  html,
-  body {
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    color: #000000 !important;
-    font-size: 10.5pt !important;
-    line-height: 1.45 !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  /* Reset Dark Theme Overrides for Printing */
-  [data-bs-theme="dark"],
-  [data-bs-theme="light"],
-  body[data-bs-theme="dark"] {
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    color: #000000 !important;
-  }
-
+  /* High-specificity overrides for dark mode components and Bootstrap background utilities */
   [data-bs-theme="dark"] .text-dark,
   [data-bs-theme="dark"] .text-muted,
   [data-bs-theme="dark"] .text-secondary,
-  [data-bs-theme="dark"] .card,
-  [data-bs-theme="dark"] .glass-card,
+  [data-bs-theme="dark"] .text-white,
+  [data-bs-theme="dark"] .text-light,
+  [data-bs-theme="dark"] .text-body,
   [data-bs-theme="dark"] h1,
   [data-bs-theme="dark"] h2,
   [data-bs-theme="dark"] h3,
@@ -64,19 +103,66 @@
   [data-bs-theme="dark"] h5,
   [data-bs-theme="dark"] h6,
   [data-bs-theme="dark"] p,
-  [data-bs-theme="dark"] span {
+  [data-bs-theme="dark"] span,
+  [data-bs-theme="dark"] li,
+  [data-bs-theme="dark"] td,
+  [data-bs-theme="dark"] th,
+  .text-white,
+  .text-light,
+  .text-muted,
+  .text-secondary {
     color: #000000 !important;
+  }
+
+  [data-bs-theme="dark"] .card,
+  [data-bs-theme="dark"] .glass-card,
+  [data-bs-theme="dark"] .bg-white,
+  [data-bs-theme="dark"] .bg-light,
+  [data-bs-theme="dark"] .bg-light-subtle,
+  [data-bs-theme="dark"] .dashboard-overview-header,
+  [data-bs-theme="dark"] .dashboard-overview-metric,
+  [data-bs-theme="dark"] .dashboard-detail-group,
+  [data-bs-theme="dark"] .dashboard-page #placementReadinessSummaryCard,
+  [data-bs-theme="dark"] .dashboard-page .kpi-tile,
+  [data-bs-theme="dark"] .dashboard-page .card-header,
+  [data-bs-theme="dark"] #preparationProgressOverview .bg-white,
+  [data-bs-theme="dark"] .chart-data-table-wrapper,
+  [data-bs-theme="dark"] .chart-empty-state,
+  [data-bs-theme="dark"] .accordion-item,
+  [data-bs-theme="dark"] .accordion-body,
+  [data-bs-theme="dark"] .list-group-item,
+  [data-bs-theme="dark"] .preview-container,
+  [data-bs-theme="dark"] .report-preview,
+  .bg-dark,
+  .bg-black,
+  .bg-secondary,
+  .bg-primary,
+  .text-bg-dark,
+  .table-dark,
+  .bg-light,
+  .bg-white,
+  .bg-light-subtle,
+  [style*="linear-gradient"],
+  [style*="background"] {
     background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    border-color: #d1d5db !important;
   }
 
   /* ----------------------------------------------------------------------------
-     2. Suppress Interactive Chrome, Navigation, Buttons, & Floating Widgets
+     2. Suppress Interactive Chrome, Navigation, Buttons & Floating Widgets
      ---------------------------------------------------------------------------- */
-  /* Navigation & Headers/Footers */
   nav,
   nav.navbar,
   .navbar,
+  .dashboard-navbar,
+  .app-navbar,
   .navbar-nav,
+  .navbar-collapse,
+  .navbar-toggler,
+  .app-mobile-nav,
   .theme-mode-select,
   .theme-toggle-btn,
   .nav,
@@ -91,40 +177,49 @@
   .drawer-mobile,
   .drawer-mobile-backdrop,
   .offcanvas,
-  .offcanvas-backdrop {
+  .offcanvas-backdrop,
+  .dashboard-overview-actions,
+  .dashboard-detail-toggle,
+  .d-print-none {
     display: none !important;
     visibility: hidden !important;
   }
 
-  /* All Buttons & Interactive Controls */
-  button,
-  .btn,
+  /* All Buttons & Interactive Controls (preserve .accordion-button headers) */
+  button:not(.accordion-button),
+  .btn:not(.accordion-button),
   input[type="button"],
   input[type="submit"],
   input[type="reset"],
-  [role="button"],
+  [role="button"]:not(.accordion-button),
   .btn-group,
   .btn-print-report,
   .btn-print-page,
   .copy-btn,
+  .btn-copy-suggestion,
   .btn-rewrite-line,
   .copy-week-btn,
   .theme-toggle-btn,
   .btn-close,
   .dropdown-toggle,
   .dropdown-menu,
+  .chart-table-toggle-btn,
+  .sem-filter-btn,
   #btnShareProfileModal,
+  #btnShareMentorModal,
   #btnOpenDiffModal,
   #btnOpenOutreachModal,
   #btnNavExitDemo,
   #btnExitDemo,
   #btnUploadOwnResume,
-  #btnJumpToOutreach {
+  #btnJumpToOutreach,
+  #formDismissAction,
+  form:has(button[type="submit"]) {
     display: none !important;
     visibility: hidden !important;
   }
 
-  /* Floating Widgets, Drawers, Modals, & Overlays */
+  /* Floating Widgets, Drawers, Modals & Overlays */
   .floating-widget,
   .chat-widget,
   #chatWidget,
@@ -144,14 +239,16 @@
   .mobile-action-bar,
   .progress-overlay,
   #sessionExpiryModal,
+  #sessionExpiryBanner,
   .session-warning-toast,
+  .session-draft-restore-banner,
   .alert-dismissible .btn-close {
     display: none !important;
     visibility: hidden !important;
   }
 
   /* ----------------------------------------------------------------------------
-     3. Decorative Elements & Backgrounds: Flatten & Ink-saving
+     3. Decorative Elements & Layout Width Normalization
      ---------------------------------------------------------------------------- */
   .mesh-gradient,
   .blob,
@@ -165,31 +262,41 @@
   .container,
   .container-fluid,
   main,
+  .dashboard-main,
   #dashboardContainer {
     max-width: 100% !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  .overflow-hidden,
+  .text-truncate {
+    overflow: visible !important;
+    white-space: normal !important;
+    text-overflow: clip !important;
+    max-width: none !important;
   }
 
   /* ----------------------------------------------------------------------------
-     4. Cards, Panels, & Containers: Avoid Page-Break Inside
+     4. Cards, Panels & Sections: Smart Page-Break Handling
      ---------------------------------------------------------------------------- */
+  /* Keep compact atomic blocks intact on a single page */
   .card,
   .glass-card,
-  .accordion-item,
   .list-group-item,
   .alert,
   .kpi-tile,
   .metric-card,
+  .dashboard-overview-metric,
   .chart-container,
   .walkthrough-card,
   .sem-skill-card,
   figure,
   blockquote,
-  pre,
-  section {
+  pre {
     background: #ffffff !important;
     background-color: #ffffff !important;
     color: #000000 !important;
@@ -202,17 +309,54 @@
     padding: 1rem !important;
   }
 
+  /* Large container sections & cards containing tables/accordions must flow across pages */
+  section,
+  .accordion,
+  .accordion-item,
+  .dashboard-overview-header,
+  .dashboard-detail-group,
+  .card:has(table),
+  .card:has(.accordion),
+  .card:has(.card),
+  .glass-card:has(table),
+  .glass-card:has(.accordion),
+  .glass-card:has(.card) {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    overflow: visible !important;
+    margin-bottom: 1rem !important;
+  }
+
+  h1, h2, h3, h4, h5, h6,
+  .card-header,
+  .accordion-header {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    orphans: 3;
+    widows: 3;
+  }
+
   /* ----------------------------------------------------------------------------
-     5. Tables: Avoid Row Splitting & Repeat Header on Each Page
+     5. Tables: Prevent Awkward Row Splits & Repeat Header on Each Page
      ---------------------------------------------------------------------------- */
-  .table-responsive {
+  .table-responsive,
+  .chart-data-table-wrapper {
     overflow: visible !important;
     display: block !important;
     width: 100% !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
   }
 
   table,
   .table {
+    display: table !important;
     page-break-inside: auto !important;
     break-inside: auto !important;
     width: 100% !important;
@@ -223,6 +367,14 @@
 
   thead {
     display: table-header-group !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  tbody {
+    display: table-row-group !important;
   }
 
   tfoot {
@@ -247,18 +399,24 @@
     border: 1px solid #d1d5db !important;
     padding: 6px 10px !important;
     font-size: 9.5pt !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    vertical-align: top !important;
   }
 
   th,
-  thead th {
+  thead th,
+  [data-bs-theme="dark"] thead.table-light th,
+  [data-bs-theme="dark"] .chart-data-table-wrapper table thead th {
     font-weight: 700 !important;
     background-color: #f3f4f6 !important;
+    color: #000000 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
   /* ----------------------------------------------------------------------------
-     6. Accordions: Expand All Collapsed Sections Automatically
+     6. Accordions: Expand All Collapsed Sections & Keep Headers Readable
      ---------------------------------------------------------------------------- */
   .collapse,
   .accordion-collapse,
@@ -269,15 +427,28 @@
     height: auto !important;
     visibility: visible !important;
     opacity: 1 !important;
+    overflow: visible !important;
     transition: none !important;
   }
 
-  .accordion-button {
-    background: #f9fafb !important;
+  .accordion-button,
+  button.accordion-button,
+  [data-bs-theme="dark"] .accordion-button,
+  [data-bs-theme="dark"] .accordion-button:not(.collapsed) {
+    display: flex !important;
+    visibility: visible !important;
+    align-items: center !important;
+    width: 100% !important;
+    text-align: left !important;
+    padding: 0.75rem 1rem !important;
+    background: #f3f4f6 !important;
+    background-color: #f3f4f6 !important;
     color: #000000 !important;
     pointer-events: none !important;
-    border-bottom: 1px solid #e5e7eb !important;
+    border-bottom: 1px solid #d1d5db !important;
     font-weight: 600 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
   .accordion-button::after {
@@ -289,6 +460,7 @@
     color: #000000 !important;
     padding: 0.75rem 1rem !important;
     display: block !important;
+    visibility: visible !important;
   }
 
   /* ----------------------------------------------------------------------------
@@ -334,14 +506,12 @@
   }
 
   /* ----------------------------------------------------------------------------
-     8. Links: Show Full URLs Only Where Useful
+     8. Links: Show Full Link Addresses in Printed Report
      ---------------------------------------------------------------------------- */
-  /* Prevent printing href for standard anchor links, buttons, and page navigation */
   a[href]::after {
     content: "";
   }
 
-  /* Show full URLs only for explicit external resources and links flagged as useful */
   a.print-url[href^="http"]::after,
   .print-urls a[href^="http"]::after,
   .show-print-url[href^="http"]::after,

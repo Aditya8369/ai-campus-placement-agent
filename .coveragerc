@@ -1,0 +1,22 @@
+[run]
+branch = false
+source =
+    agents
+    utils
+omit =
+    tests/*
+    */__pycache__/*
+    */migrations/*
+    scripts/*
+    build/*
+    dist/*
+    venv/*
+    .venv/*
+
+[report]
+# Minimum required line coverage percentage enforced in CI.
+# Update this value (or set COVERAGE_THRESHOLD env var) to adjust the gate.
+fail_under = 60
+precision = 1
+show_missing = true
+skip_empty = true
