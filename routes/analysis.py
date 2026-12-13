@@ -2062,6 +2062,16 @@ def dashboard(analysis_id: str) -> str:
             "conventions_note": "",
         }
 
+    try:
+        from utils.achievements_evaluator import evaluate_achievements_and_leadership
+        achievements_report = evaluate_achievements_and_leadership(
+            resume_text=(keyword_highlighter or {}).get("raw_resume_text", ""),
+            target_role=selected_role_id or analysis_record.get("company_name") or "Software Developer",
+        )
+    except Exception as ach_err:
+        logger.warning(f"Error evaluating achievements & leadership: {ach_err}")
+        achievements_report = None
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
