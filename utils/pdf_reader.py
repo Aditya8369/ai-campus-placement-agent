@@ -12,6 +12,7 @@ import os
 import re
 import time
 from typing import List, Optional, Tuple, Union, Dict, Any
+from xml.etree import ElementTree as ET
 from PyPDF2 import PdfReader
 from PyPDF2.errors import PdfReadError
 
@@ -160,8 +161,7 @@ def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
         DEFAULT_EXTRACTION_TIMEOUT_SECONDS,
         DEFAULT_MAX_EXTRACTED_CHARS,
         UploadSecurityError,
-        inspect_docx_security,
-        process_in_temp_dir,
+        extract_docx_text_safe,
         run_with_timeout,
     )
 
@@ -173,39 +173,22 @@ def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
         raise ResumeExtractionError(str(exc), status_code=503) from exc
 
     try:
-        with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
-            if "word/document.xml" not in archive.namelist():
-                raise ResumeExtractionError("Corrupted DOCX archive: missing document.xml.")
-            xml_bytes = archive.read("word/document.xml")
-
-        root = ET.fromstring(xml_bytes)
-        paragraphs = []
-        for para in root.iter():
-            if para.tag.endswith("}p"):
-                runs = [node.text for node in para.iter() if node.tag.endswith("}t") and node.text]
-                if runs:
-                    paragraphs.append("".join(runs))
-        return "\n".join(paragraphs).strip()
-
-    try:
         extracted = run_with_timeout(
-            process_in_temp_dir,
+            extract_docx_text_safe,
             DEFAULT_EXTRACTION_TIMEOUT_SECONDS,
             file_bytes,
-            "resume.docx",
-            _parse_docx_in_sandbox,
+            max_chars=DEFAULT_MAX_EXTRACTED_CHARS,
         )
     except UploadSecurityError as sec_err:
         raise ResumeExtractionError(str(sec_err), status_code=400) from sec_err
-    except zipfile.BadZipFile as exc:
-        raise ResumeExtractionError("The uploaded DOCX file is corrupted.") from exc
+    except ET.ParseError as exc:
+        raise ResumeExtractionError("The uploaded DOCX file is corrupted or malformed.") from exc
 
     if len(extracted) > DEFAULT_MAX_EXTRACTED_CHARS:
         raise ResumeExtractionError(
             f"Extracted resume text exceeds the maximum allowed {DEFAULT_MAX_EXTRACTED_CHARS:,} characters."
         )
 
-    extracted = "\n".join(paragraphs).strip()
     min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(

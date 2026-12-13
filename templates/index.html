@@ -101,6 +101,7 @@
             <li><a class="dropdown-item" href="/aptitude">
               <i class="fa-solid fa-stopwatch me-2 text-primary"></i>Aptitude Practice
             </a></li>
+            {% endif %}
             {% if is_feature_enabled('coding_practice') %}
             <li><a class="dropdown-item" href="/coding-practice">
               <i class="fa-solid fa-code me-2 text-primary"></i>Practice DSA
@@ -111,6 +112,7 @@
             <li><a class="dropdown-item" href="/coding-practice/output-prediction">
               <i class="fa-solid fa-terminal me-2 text-info"></i>Code Reading &amp; Output Prediction
             </a></li>
+            {% endif %}
             <li><a class="dropdown-item" href="/notes">
               <i class="fa-solid fa-note-sticky me-2 text-warning"></i>Prep Notes
             </a></li>

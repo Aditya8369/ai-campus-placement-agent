@@ -8,7 +8,7 @@ definitions, alterations, and indexes are documented in one authoritative place.
 import logging
 import re
 import sqlite3
-from typing import Callable, List, NamedTuple, Optional
+from typing import Any, Callable, List, NamedTuple, Optional
 
 from db.connection import get_connection, get_table_columns, is_postgres_connection, transaction
 

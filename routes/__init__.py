@@ -75,6 +75,7 @@ from utils.text_sanitizer import (
     is_safe_url,
     break_long_words,
 )
+from utils.image_optimizer import get_responsive_image_info
 from utils.proxy_security import (
     configure_proxy_fix,
     validate_request_host,
