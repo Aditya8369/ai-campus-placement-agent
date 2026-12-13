@@ -2065,14 +2065,14 @@ def dashboard(analysis_id: str) -> str:
         }
 
     try:
-        from utils.achievements_evaluator import evaluate_achievements_and_leadership
-        achievements_report = evaluate_achievements_and_leadership(
+        from utils.resume_summary_advisor import analyze_resume_summary
+        summary_advisor = analyze_resume_summary(
             resume_text=(keyword_highlighter or {}).get("raw_resume_text", ""),
             target_role=selected_role_id or analysis_record.get("company_name") or "Software Developer",
         )
-    except Exception as ach_err:
-        logger.warning(f"Error evaluating achievements & leadership: {ach_err}")
-        achievements_report = None
+    except Exception as sa_err:
+        logger.warning(f"Error running resume summary advisor: {sa_err}")
+        summary_advisor = None
 
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:

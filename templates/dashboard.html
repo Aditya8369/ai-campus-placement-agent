@@ -2641,6 +2641,71 @@
           {{ r_sum.status_summary }}
         </p>
 
+        <!-- Resume Top Summary Critique & 3 Grounded Alternatives -->
+        {% if summary_advisor is defined and summary_advisor %}
+        <div class="p-3 bg-white rounded-3 border mb-3" id="resumeSummaryAdvisorCard">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h6 class="fw-bold mb-0 text-dark">
+              <i class="fa-solid fa-pen-fancy text-primary me-1"></i> Resume Top Summary Critique &amp; Alternatives
+            </h6>
+            <span class="badge bg-light text-secondary border rounded-pill small">
+              Max {{ summary_advisor.max_words }} words &bull; Resume Facts Only
+            </span>
+          </div>
+
+          {% if not summary_advisor.has_summary %}
+          <div class="alert alert-info py-2 px-3 small rounded-3 mb-2" id="missingSummarySuggestion">
+            <i class="fa-solid fa-circle-info me-1"></i> {{ summary_advisor.missing_summary_suggestion }}
+          </div>
+          {% else %}
+          <div class="row g-2 mb-2 small" id="summaryCritiqueMetrics">
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light">
+                <strong>Length:</strong> {{ summary_advisor.critique.length_feedback }}
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light">
+                <strong>Specificity:</strong> {{ summary_advisor.critique.specificity_feedback }}
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light">
+                <strong>Role Relevance:</strong> {{ summary_advisor.critique.relevance_feedback }}
+              </div>
+            </div>
+          </div>
+          {% endif %}
+
+          {% if summary_advisor.cliche_warnings %}
+          <div class="alert alert-warning py-2 px-3 small rounded-3 mb-2" id="summaryClicheWarnings">
+            <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i> Cliches Detected:</div>
+            <ul class="mb-0 ps-3">
+              {% for cw in summary_advisor.cliche_warnings %}
+              <li><strong>{{ cw.cliche }}:</strong> {{ cw.replacement }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+          <div class="small fw-semibold text-secondary mb-2">3 Grounded Alternatives (using only facts from your resume):</div>
+          <div class="d-flex flex-column gap-2" id="summaryAlternativesList">
+            {% for alt in summary_advisor.alternatives %}
+            <div class="p-2 px-3 rounded-3 bg-light border d-flex justify-content-between align-items-start gap-2">
+              <div class="small">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill me-1">{{ alt.style }}</span>
+                <span class="text-dark">{{ alt.text }}</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                data-copy-text="{{ alt.text|e }}" aria-label="Copy {{ alt.style }} summary">
+                <i class="fa-regular fa-copy"></i>
+              </button>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
         <!-- Important Recommendations From Analysis -->
         <h6 class="fw-bold mb-2 text-dark pt-2 border-top">
           <i class="fa-solid fa-star text-warning me-2"></i> Important Recommendations from Analysis
