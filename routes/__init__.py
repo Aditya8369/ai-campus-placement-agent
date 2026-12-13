@@ -256,9 +256,17 @@ def create_app(config_override=None) -> Flask:
                     flask_session["last_activity"] = now
                 return None
             student_param = request.args.get("student_id")
-            if student_param and (
-                "user_id" not in flask_session
-                or flask_session.get("user_id") in (None, "", "default_student")
+            if (
+                student_param
+                and endpoint_name not in {
+                    "api_account_export_manifest",
+                    "api_student_data_export_manifest",
+                    "api_student_data_export_download",
+                }
+                and (
+                    "user_id" not in flask_session
+                    or flask_session.get("user_id") in (None, "", "default_student")
+                )
             ):
                 flask_session["user_id"] = student_param
                 flask_session["user_name"] = student_param
