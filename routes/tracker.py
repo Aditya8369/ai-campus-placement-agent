@@ -1969,6 +1969,93 @@ def api_switch_drive_day_checklist_mode():
         return jsonify({"success": False, "error": "Internal error switching mode."}), 500
 
 
+@tracker_bp.route("/study-focus", methods=["GET"])
+def study_focus_view():
+    """Render the session-only Daily Study Focus Timer & Goals page."""
+    from utils.study_focus_service import get_study_focus_state
+
+    focus_state = get_study_focus_state(flask_session)
+    return render_template("study_focus.html", focus_state=focus_state)
+
+
+@tracker_bp.route("/api/study-focus/config", methods=["POST"])
+def api_study_focus_config():
+    from utils.study_focus_service import update_timer_config
+
+    payload = request.get_json(silent=True) or {}
+    state = update_timer_config(
+        flask_session,
+        work_minutes=int(payload.get("work_minutes", 25)),
+        break_minutes=int(payload.get("break_minutes", 5)),
+    )
+    return jsonify({"success": True, "state": state}), 200
+
+
+@tracker_bp.route("/api/study-focus/goal", methods=["POST"])
+def api_study_focus_add_goal():
+    from utils.study_focus_service import add_daily_goal
+
+    payload = request.get_json(silent=True) or {}
+    ok, err, state = add_daily_goal(flask_session, text=payload.get("text", ""))
+    return jsonify({"success": ok, "error": err, "state": state}), (201 if ok else 400)
+
+
+@tracker_bp.route("/api/study-focus/goal/toggle", methods=["POST"])
+def api_study_focus_toggle_goal():
+    from utils.study_focus_service import toggle_daily_goal
+
+    payload = request.get_json(silent=True) or {}
+    state = toggle_daily_goal(
+        flask_session,
+        goal_id=payload.get("goal_id", ""),
+        completed=bool(payload.get("completed", False)),
+    )
+    return jsonify({"success": True, "state": state}), 200
+
+
+@tracker_bp.route("/api/study-focus/goal", methods=["DELETE"])
+def api_study_focus_remove_goal():
+    from utils.study_focus_service import remove_daily_goal
+
+    payload = request.get_json(silent=True) or {}
+    state = remove_daily_goal(flask_session, goal_id=payload.get("goal_id", ""))
+    return jsonify({"success": True, "state": state}), 200
+
+
+@tracker_bp.route("/api/study-focus/session-complete", methods=["POST"])
+def api_study_focus_complete():
+    from utils.study_focus_service import record_focus_session
+
+    payload = request.get_json(silent=True) or {}
+    state = record_focus_session(flask_session, minutes=int(payload.get("minutes", 25)))
+    return jsonify({"success": True, "state": state}), 200
+
+
+@tracker_bp.route("/api/study-focus/export", methods=["GET"])
+def api_study_focus_export():
+    from flask import Response
+    from utils.study_focus_service import export_study_focus_json
+
+    return Response(
+        export_study_focus_json(flask_session),
+        mimetype="application/json",
+        headers={"Content-Disposition": "attachment; filename=study-focus-session.json"},
+    )
+
+
+@tracker_bp.route("/api/study-focus/import", methods=["POST"])
+def api_study_focus_import():
+    from utils.study_focus_service import import_study_focus_json
+
+    raw_json = ""
+    if "bundle_file" in request.files and request.files["bundle_file"].filename:
+        raw_json = request.files["bundle_file"].read().decode("utf-8", errors="replace")
+    elif request.is_json:
+        raw_json = request.get_data(as_text=True)
+    ok, message, state = import_study_focus_json(raw_json, flask_session)
+    return jsonify({"success": ok, "message": message, "state": state}), (200 if ok else 400)
+
+
 
 @tracker_bp.route("/applications/import/preview", methods=["POST"])
 def preview_application_import():
