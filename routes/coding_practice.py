@@ -776,6 +776,15 @@ def api_restore_dsa_topics_progress():
     }), 200
 
 
+@coding_practice_bp.route("/coding-practice/oa-sandbox", methods=["GET"])
+def oa_coding_sandbox_view():
+    """Render in-browser OA coding sandbox (zero server-side code execution)."""
+    from utils.oa_sandbox_loader import load_oa_problems
+
+    oa_data = load_oa_problems()
+    return render_template("oa_coding_sandbox.html", oa_data=oa_data)
+
+
 @coding_practice_bp.route("/coding-practice/output-prediction", methods=["GET"])
 def output_prediction_view():
     """Render Code Reading & Output Prediction Practice page (#1224)."""

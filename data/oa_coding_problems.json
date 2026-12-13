@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "language": "javascript",
+  "default_time_limit_ms": 1500,
+  "problems": [
+    {
+      "id": "two-sum",
+      "title": "Two Sum Indices",
+      "difficulty": "Easy",
+      "recommended_minutes": 15,
+      "time_limit_ms": 1500,
+      "function_name": "twoSum",
+      "description": "Given an array of integers `nums` and an integer `target`, return the indices `[i, j]` (with `i < j`) of two numbers that add up to `target`.",
+      "starter_code": "function twoSum(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const need = target - nums[i];\n    if (seen.has(need)) return [seen.get(need), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}",
+      "visible_tests": [
+        { "args": [[2, 7, 11, 15], 9], "expected": [0, 1] },
+        { "args": [[3, 2, 4], 6], "expected": [1, 2] }
+      ],
+      "hidden_tests": [
+        { "args": [[3, 3], 6], "expected": [0, 1] },
+        { "args": [[-1, -2, -3, -4, -5], -8], "expected": [2, 4] }
+      ]
+    },
+    {
+      "id": "valid-anagram",
+      "title": "Valid Anagram",
+      "difficulty": "Easy",
+      "recommended_minutes": 10,
+      "time_limit_ms": 1500,
+      "function_name": "isAnagram",
+      "description": "Given two strings `s` and `t`, return `true` if `t` is an anagram of `s`, and `false` otherwise.",
+      "starter_code": "function isAnagram(s, t) {\n  if (s.length !== t.length) return false;\n  const counts = {};\n  for (const ch of s) counts[ch] = (counts[ch] || 0) + 1;\n  for (const ch of t) {\n    if (!counts[ch]) return false;\n    counts[ch] -= 1;\n  }\n  return true;\n}",
+      "visible_tests": [
+        { "args": ["anagram", "nagaram"], "expected": true },
+        { "args": ["rat", "car"], "expected": false }
+      ],
+      "hidden_tests": [
+        { "args": ["", ""], "expected": true },
+        { "args": ["aacc", "ccac"], "expected": false }
+      ]
+    },
+    {
+      "id": "max-subarray",
+      "title": "Maximum Subarray Sum",
+      "difficulty": "Medium",
+      "recommended_minutes": 20,
+      "time_limit_ms": 1500,
+      "function_name": "maxSubArray",
+      "description": "Given an integer array `nums`, find the contiguous subarray (containing at least one number) which has the largest sum and return its sum.",
+      "starter_code": "function maxSubArray(nums) {\n  let best = nums[0];\n  let cur = nums[0];\n  for (let i = 1; i < nums.length; i++) {\n    cur = Math.max(nums[i], cur + nums[i]);\n    best = Math.max(best, cur);\n  }\n  return best;\n}",
+      "visible_tests": [
+        { "args": [[-2, 1, -3, 4, -1, 2, 1, -5, 4]], "expected": 6 },
+        { "args": [[1]], "expected": 1 }
+      ],
+      "hidden_tests": [
+        { "args": [[5, 4, -1, 7, 8]], "expected": 23 },
+        { "args": [[-3, -2, -5]], "expected": -2 }
+      ]
+    }
+  ]
+}
