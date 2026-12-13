@@ -193,7 +193,19 @@ def create_app(config_override=None) -> Flask:
         seconds=app.config["SESSION_TIMEOUT_SECONDS"]
     )
 
-    initialize_database(app.config.get("DATABASE_PATH", config.DATABASE_PATH))
+    db_target = app.config.get("DATABASE_PATH", config.DATABASE_PATH)
+    migrations_dir = app.config.get("MIGRATIONS_DIR")
+    try:
+        initialize_database(db_target)
+        if migrations_dir:
+            from utils.migrations import run_database_migrations
+            run_database_migrations(db_path=str(db_target), migrations_directory=str(migrations_dir))
+    except Exception as exc:
+        startup_err = (
+            f"Startup aborted: database migration failed and was rolled back: {exc}"
+        )
+        logger.critical(startup_err)
+        raise RuntimeError(startup_err) from exc
 
     # Log effective feature flag states at startup (#1808)
     try:
