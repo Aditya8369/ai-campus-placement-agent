@@ -210,14 +210,16 @@ class BulletOptimizerAgent:
         # Attempt AI generation when active LLM provider is configured
         if is_ai_configured():
             try:
-                safe_bullet = sanitize_untrusted_text(clean_bullet, max_length=1000)
+                from utils.pii_redactor import redact_pii
+
+                safe_bullet = sanitize_untrusted_text(redact_pii(clean_bullet), max_length=1000)
                 encapsulated_bullet = encapsulate_untrusted_input(safe_bullet, document_type="resume_bullet")
                 rendered = prompts.render_prompt(
                     "bullet_optimizer",
                     original_bullet=encapsulated_bullet,
                     company_name=company_name or "General",
                     role_target=role_target or "Software Engineer",
-                    context=context or "Technical college project or internship experience.",
+                    context=redact_pii(context or "Technical college project or internship experience."),
                 )
 
                 response_json = generate_json_response(

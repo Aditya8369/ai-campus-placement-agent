@@ -2,11 +2,25 @@ import io
 import re
 from typing import Any, Dict, List, Optional
 
-from docx import Document
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Inches, Pt, RGBColor
-
+from utils.lazy_loader import lazy_import
 from utils.resume_section_parser import parse_resume_sections
+
+_LAZY_DOCX_ATTRS = {
+    "Document": ("docx", "Document"),
+    "WD_ALIGN_PARAGRAPH": ("docx.enum.text", "WD_ALIGN_PARAGRAPH"),
+    "Inches": ("docx.shared", "Inches"),
+    "Pt": ("docx.shared", "Pt"),
+    "RGBColor": ("docx.shared", "RGBColor"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_DOCX_ATTRS:
+        mod_path, attr = _LAZY_DOCX_ATTRS[name]
+        obj = lazy_import(mod_path, attr)
+        globals()[name] = obj
+        return obj
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class ResumeBuilderError(Exception):

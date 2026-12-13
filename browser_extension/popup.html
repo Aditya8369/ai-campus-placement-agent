@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>JD Clipper</title>
+  <style>
+    body { font-family: system-ui, sans-serif; width: 300px; margin: 12px; color: #111827; }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+    input { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-bottom: 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    button { width: 100%; padding: 8px 12px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    p { font-size: 11px; color: #475569; margin-top: 8px; }
+    #statusMsg { font-size: 12px; margin-top: 8px; color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <label for="appUrlInput">Your App Instance URL</label>
+  <input type="url" id="appUrlInput" value="http://127.0.0.1:5000" placeholder="http://127.0.0.1:5000">
+  <button type="button" id="btnClipAndSend">Clip &amp; Send to App</button>
+  <div id="statusMsg"></div>
+  <p>Reads only the current page on click. Never collects browsing history.</p>
+  <script src="extractor.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

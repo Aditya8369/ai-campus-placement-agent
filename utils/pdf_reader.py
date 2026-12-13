@@ -14,6 +14,17 @@ import time
 from typing import List, Optional, Tuple, Union, Dict, Any
 from PyPDF2 import PdfReader
 from PyPDF2.errors import PdfReadError
+
+try:
+    from PyPDF2.errors import DependencyError as _PyPDF2DependencyError
+except ImportError:  # pragma: no cover
+    _PyPDF2DependencyError = ()
+
+try:
+    from PyPDF2.errors import FileNotDecryptedError as _PyPDF2FileNotDecryptedError
+except ImportError:  # pragma: no cover
+    _PyPDF2FileNotDecryptedError = ()
+
 import config
 from utils.format_checker import (
     check_pdf_format_compatibility,
@@ -57,6 +68,28 @@ MAX_RESUME_FILE_SIZE_BYTES = getattr(
 PDF_MAGIC_BYTES = b"%PDF-"
 DOCX_MAGIC_BYTES = b"PK\x03\x04"
 
+UNLOCKED_PDF_MESSAGE = (
+    "This PDF is password-protected. Please upload an unlocked copy of your resume "
+    "or save/export the PDF without password protection, then try again."
+)
+
+
+def _is_pdf_encryption_error(exc: Exception, raw_bytes: Optional[bytes] = None) -> bool:
+    """Return True if an exception indicates an encrypted or password-protected PDF."""
+    if _PyPDF2FileNotDecryptedError and isinstance(exc, _PyPDF2FileNotDecryptedError):
+        return True
+    if _PyPDF2DependencyError and isinstance(exc, _PyPDF2DependencyError):
+        msg_lower = str(exc).lower()
+        if any(term in msg_lower for term in ("pycryptodome", "aes", "crypt", "decrypt", "encrypt")):
+            return True
+    msg_lower = str(exc).lower()
+    if any(term in msg_lower for term in ("decrypt", "password", "encrypted", "pycryptodome")):
+        return True
+    if raw_bytes and b"/Encrypt" in raw_bytes:
+        return True
+    return False
+
+
 class ResumeExtractionError(Exception):
     """Raised when an uploaded resume file cannot be validated or parsed."""
 
@@ -67,33 +100,41 @@ class ResumeExtractionError(Exception):
 
 
 def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
-    if not file_bytes.startswith(b"%PDF-"):
+    if not file_bytes.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(PDF_MAGIC_BYTES):
         raise ResumeExtractionError(
-            "The uploaded file is not a valid PDF document. Please upload a genuine PDF resume (.pdf)."
+            "The uploaded file is not a valid PDF document (missing %PDF- header). Please upload a genuine PDF resume (.pdf)."
         )
     try:
         reader = PdfReader(io.BytesIO(file_bytes))
-    except PdfReadError as exc:
+        if getattr(reader, "is_encrypted", False):
+            raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400)
+        pages = list(reader.pages)
+    except ResumeExtractionError:
+        raise
+    except Exception as exc:
+        if _is_pdf_encryption_error(exc, file_bytes):
+            raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400) from exc
+        if isinstance(exc, PdfReadError):
+            raise ResumeExtractionError(
+                "The uploaded PDF is corrupted or unreadable. Please check the file and try again."
+            ) from exc
         raise ResumeExtractionError(
             "The uploaded PDF is corrupted or unreadable. Please check the file and try again."
         ) from exc
 
-    if reader.is_encrypted:
-        raise ResumeExtractionError(
-            "This PDF is password-protected. Please upload an unlocked copy of your resume or save/export the PDF without password protection, then try again."
-        )
-
     pages_text = []
-    for page in reader.pages:
+    for page in pages:
         try:
             page_txt = page.extract_text() or ""
-        except Exception:
+        except Exception as exc:
+            if _is_pdf_encryption_error(exc, file_bytes):
+                raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400) from exc
             page_txt = ""
         if page_txt.strip():
             pages_text.append(page_txt)
 
     extracted = "\n".join(pages_text).strip()
-    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
             "The uploaded PDF appears to be scanned or image-based with no readable text. "
@@ -103,28 +144,55 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
 
 
 def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
-    if not file_bytes.startswith(b"PK\x03\x04"):
-        raise ResumeExtractionError(
-            "The uploaded file is not a valid Word (.docx) document."
-        )
+    from utils.upload_security_sandbox import (
+        DEFAULT_EXTRACTION_TIMEOUT_SECONDS,
+        DEFAULT_MAX_EXTRACTED_CHARS,
+        UploadSecurityError,
+        inspect_docx_security,
+        process_in_temp_dir,
+        run_with_timeout,
+    )
+
     try:
-        with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
+        inspect_docx_security(file_bytes)
+    except UploadSecurityError as sec_err:
+        raise ResumeExtractionError(str(sec_err), status_code=400) from sec_err
+
+    def _parse_docx_in_sandbox(temp_path):
+        with zipfile.ZipFile(temp_path) as archive:
             if "word/document.xml" not in archive.namelist():
                 raise ResumeExtractionError("Corrupted DOCX archive: missing document.xml.")
             xml_bytes = archive.read("word/document.xml")
+
+        root = ET.fromstring(xml_bytes)
+        paragraphs = []
+        for para in root.iter():
+            if para.tag.endswith("}p"):
+                runs = [node.text for node in para.iter() if node.tag.endswith("}t") and node.text]
+                if runs:
+                    paragraphs.append("".join(runs))
+        return "\n".join(paragraphs).strip()
+
+    try:
+        extracted = run_with_timeout(
+            process_in_temp_dir,
+            DEFAULT_EXTRACTION_TIMEOUT_SECONDS,
+            file_bytes,
+            "resume.docx",
+            _parse_docx_in_sandbox,
+        )
+    except UploadSecurityError as sec_err:
+        raise ResumeExtractionError(str(sec_err), status_code=400) from sec_err
     except zipfile.BadZipFile as exc:
         raise ResumeExtractionError("The uploaded DOCX file is corrupted.") from exc
 
-    root = ET.fromstring(xml_bytes)
-    paragraphs = []
-    for para in root.iter():
-        if para.tag.endswith("}p"):
-            runs = [node.text for node in para.iter() if node.tag.endswith("}t") and node.text]
-            if runs:
-                paragraphs.append("".join(runs))
+    if len(extracted) > DEFAULT_MAX_EXTRACTED_CHARS:
+        raise ResumeExtractionError(
+            f"Extracted resume text exceeds the maximum allowed {DEFAULT_MAX_EXTRACTED_CHARS:,} characters."
+        )
 
     extracted = "\n".join(paragraphs).strip()
-    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
             "Could not extract sufficient text from DOCX document: No extractable text found. "
@@ -148,10 +216,10 @@ def extract_resume_input(
         if not file_bytes:
             raise ResumeExtractionError("The uploaded file is empty. Please upload a valid resume.")
 
-        max_bytes = int(getattr(Config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
+        max_bytes = int(getattr(config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
         if len(file_bytes) > max_bytes:
             raise ResumeExtractionError(
-                f"The uploaded file exceeds the maximum allowed size of {getattr(Config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
+                f"The uploaded file exceeds the maximum allowed size of {getattr(config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
             )
 
         if filename.endswith(".pdf"):
@@ -173,8 +241,7 @@ def extract_resume_input(
     )
 def validate_pdf_content(file_input: Union[str, bytes, io.BytesIO, Any]) -> Tuple[bool, str]:
     """
-    Verifies that the provided input is genuine PDF content by inspecting the magic byte signature.
-    Per PDF specifications, the '%PDF-' header must appear within the first 1024 bytes.
+    Verifies that the provided input is genuine PDF content by inspecting the '%PDF-' header signature.
     Returns (is_valid, error_message).
     """
     header = b""
@@ -183,19 +250,23 @@ def validate_pdf_content(file_input: Union[str, bytes, io.BytesIO, Any]) -> Tupl
             if not os.path.exists(file_input):
                 return False, f"Resume file was not found at path: {file_input}"
             with open(file_input, "rb") as f:
-                header = f.read(1024)
+                header = f.read(64)
         elif isinstance(file_input, (bytes, bytearray)):
-            header = bytes(file_input[:1024])
+            header = bytes(file_input[:64])
         elif hasattr(file_input, "read") and hasattr(file_input, "seek"):
-            pos = file_input.tell()
-            header = file_input.read(1024)
+            pos = file_input.tell() if hasattr(file_input, "tell") else 0
+            file_input.seek(0)
+            header = file_input.read(64)
             file_input.seek(pos)
         else:
             return False, "Unsupported file input type for PDF content verification."
 
-        if PDF_MAGIC_BYTES in header:
+        if header.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(PDF_MAGIC_BYTES):
             return True, ""
-        return False, "The uploaded file is not a valid PDF document. Please upload a genuine PDF resume (.pdf)."
+        return (
+            False,
+            "The uploaded file is not a valid PDF document (missing %PDF- header). Please upload a genuine PDF resume (.pdf).",
+        )
     except Exception as exc:
         logger.error(f"Error checking PDF magic bytes: {exc}")
         return False, f"Failed to verify PDF document signature: {str(exc)}"
@@ -284,7 +355,9 @@ def validate_resume_file(
 
     Returns (is_valid, error_message).
     """
-    name_to_check = filename or (file_input if isinstance(file_input, str) else "")
+    name_to_check = filename or (
+        file_input if isinstance(file_input, str) else getattr(file_input, "filename", "")
+    )
     if name_to_check:
         ext = os.path.splitext(name_to_check)[1].lower()
         if ext not in ALLOWED_RESUME_EXTENSIONS:
@@ -357,10 +430,7 @@ class PasswordProtectedPDFError(ValueError):
     """Raised when a PDF requires a password before its text can be read."""
 
     def __init__(self) -> None:
-        super().__init__(
-            "This PDF is password-protected. Please upload an unlocked copy of your resume "
-            "or save/export the PDF without password protection, then try again."
-        )
+        super().__init__(UNLOCKED_PDF_MESSAGE)
 
 
 
@@ -409,6 +479,8 @@ def extract_text_from_pdf(pdf_path: str) -> str:
 
     text_content = ""
     min_chars = getattr(config, "MIN_PDF_TEXT_CHARS", getattr(config, "MIN_PDF_EXTRACTED_CHARS", MIN_PDF_EXTRACTED_CHARS))
+    PdfReader = lazy_import("PyPDF2", "PdfReader")
+    PdfReadError = lazy_import("PyPDF2.errors", "PdfReadError")
     try:
         logger.info(f"Initiating text extraction from PDF: {pdf_path}")
         reader = PdfReader(pdf_path)
@@ -505,35 +577,68 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         logger.error("Validation error reading PDF: %s", str(ve))
         raise ve
     except PdfReadError as pre:
-        if any(term in str(pre).lower() for term in ("decrypt", "password", "encrypted")):
+        if _is_pdf_encryption_error(pre):
             logger.warning("Rejected password-protected PDF after parser decryption failure.")
             raise PasswordProtectedPDFError() from pre
         logger.error(f"PyPDF2 ReadError encountered: {str(pre)}")
         raise ValueError("The uploaded PDF is corrupted or unreadable. Please check the file and try again.")
     except Exception as e:
+        raw_bytes = None
+        try:
+            with open(pdf_path, "rb") as fh:
+                raw_bytes = fh.read(65536)
+        except Exception:
+            raw_bytes = None
+        if _is_pdf_encryption_error(e, raw_bytes):
+            logger.warning("Rejected password-protected PDF upload after parser exception.")
+            raise PasswordProtectedPDFError() from e
         logger.error(f"Unexpected error reading PDF: {str(e)}")
-        raise ValueError(f"Unable to read PDF file: {str(e)}")
+        raise ValueError("Unable to read PDF file. Please upload a valid, unlocked PDF resume.")
 
 
 def extract_text_with_ocr_fallback(pdf_path: str) -> str:
     """
     Optional optical character recognition (OCR) fallback using pytesseract.
     Only triggered when ENABLE_OCR_FALLBACK is enabled in config.
+    Enforces file size, page count, and time limits.
     Does not trigger any LLM/AI API calls.
     """
     if not getattr(config, "ENABLE_OCR_FALLBACK", False):
         logger.info("OCR fallback is disabled (ENABLE_OCR_FALLBACK=False).")
         return ""
 
+    import time
+
+    max_file_bytes = int(getattr(config, "OCR_MAX_FILE_BYTES", 5 * 1024 * 1024))
+    max_pages = int(getattr(config, "OCR_MAX_PAGES", 5))
+    timeout_seconds = float(getattr(config, "OCR_TIMEOUT_SECONDS", 20.0))
+
+    if os.path.exists(pdf_path):
+        file_size = os.path.getsize(pdf_path)
+        if file_size > max_file_bytes:
+            raise ValueError(
+                f"File size ({file_size} bytes) exceeds OCR limit ({max_file_bytes} bytes)."
+            )
+
     logger.info(f"Triggering local OCR fallback for PDF: {pdf_path}")
+    start_time = time.monotonic()
     try:
         import pytesseract
         from pdf2image import convert_from_path
 
         logger.info(f"Attempting pytesseract OCR extraction for {pdf_path}")
-        images = convert_from_path(pdf_path, first_page=1, last_page=MAX_PDF_PAGES)
+        images = convert_from_path(pdf_path, first_page=1, last_page=max_pages + 1)
+        if len(images) > max_pages:
+            raise ValueError(
+                f"PDF has more than {max_pages} pages, exceeding the OCR page limit."
+            )
+
         tesseract_lines = []
         for img in images:
+            if (time.monotonic() - start_time) > timeout_seconds:
+                raise TimeoutError(
+                    f"OCR processing exceeded the {timeout_seconds:g}s time limit."
+                )
             page_str = pytesseract.image_to_string(img)
             if page_str.strip():
                 tesseract_lines.append(page_str.strip())
@@ -544,10 +649,73 @@ def extract_text_with_ocr_fallback(pdf_path: str) -> str:
             return combined_tess
     except ImportError:
         logger.warning("pytesseract or pdf2image is not installed. Skipping local OCR fallback.")
+    except (ValueError, TimeoutError):
+        raise
     except Exception as tess_err:
         logger.warning(f"pytesseract OCR attempt failed: {tess_err}")
 
     return ""
+
+
+OCR_QUALITY_WARNING = (
+    "This text was extracted using local OCR from a scanned document and may contain "
+    "recognition errors. Please review and correct the text before relying on the results."
+)
+
+
+def extract_pdf_with_ocr_metadata(
+    pdf_path: str,
+    run_ocr: bool = False,
+) -> Dict[str, Any]:
+    """
+    Extract text from a PDF, detecting low-text/scanned PDFs and optionally
+    running local OCR when ENABLE_OCR_FALLBACK is enabled.
+
+    Returns a dict with:
+    - text: extracted text
+    - is_scanned: bool (True if native PDF text < MIN_PDF_TEXT_CHARS)
+    - ocr_enabled: bool (reflects config.ENABLE_OCR_FALLBACK)
+    - is_ocr_based: bool
+    - ocr_quality_warning: str (non-empty when is_ocr_based is True)
+    """
+    ocr_enabled = bool(getattr(config, "ENABLE_OCR_FALLBACK", False))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
+
+    reader = PdfReader(pdf_path)
+    native_parts = []
+    for page in reader.pages:
+        txt = page.extract_text() or ""
+        if txt.strip():
+            native_parts.append(txt.strip())
+    native_text = "\n".join(native_parts).strip()
+
+    if len(native_text) >= min_chars:
+        return {
+            "text": native_text,
+            "is_scanned": False,
+            "ocr_enabled": ocr_enabled,
+            "is_ocr_based": False,
+            "ocr_quality_warning": "",
+        }
+
+    # Low extractable text -> scanned / image-only PDF
+    if not run_ocr or not ocr_enabled:
+        return {
+            "text": native_text,
+            "is_scanned": True,
+            "ocr_enabled": ocr_enabled,
+            "is_ocr_based": False,
+            "ocr_quality_warning": "",
+        }
+
+    ocr_text = extract_text_with_ocr_fallback(pdf_path)
+    return {
+        "text": ocr_text,
+        "is_scanned": True,
+        "ocr_enabled": ocr_enabled,
+        "is_ocr_based": bool(ocr_text.strip()),
+        "ocr_quality_warning": OCR_QUALITY_WARNING if ocr_text.strip() else "",
+    }
 
 
 def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]) -> str:

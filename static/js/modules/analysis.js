@@ -189,6 +189,65 @@ export function initFormUpload() {
   const btnChangeResumeFile = document.getElementById("btnChangeResumeFile");
   const btnDiscardResumePreview = document.getElementById("btnDiscardResumePreview");
   const fileSelectionAnnouncer = document.getElementById("fileSelectionAnnouncer");
+  const confirmNonEnglishInput = document.getElementById("confirmNonEnglishInput");
+  const languageConfirmationBox = document.getElementById("languageConfirmationBox");
+  const languageWarningMessage = document.getElementById("languageWarningMessage");
+  const languageWarningRecommendation = document.getElementById("languageWarningRecommendation");
+  const btnConfirmLanguageContinue = document.getElementById("btnConfirmLanguageContinue");
+  const btnCancelLanguageWarning = document.getElementById("btnCancelLanguageWarning");
+
+  function resetLanguageConfirmation() {
+    if (confirmNonEnglishInput) confirmNonEnglishInput.value = "false";
+    if (languageConfirmationBox) languageConfirmationBox.classList.add("d-none");
+  }
+
+  function showLanguageConfirmation(warning) {
+    if (!languageConfirmationBox) return;
+    if (languageWarningMessage) {
+      languageWarningMessage.textContent =
+        (warning && warning.message) ||
+        "Most of this resume appears to be written in a language other than English.";
+    }
+    if (languageWarningRecommendation) {
+      languageWarningRecommendation.textContent =
+        (warning && warning.recommendation) ||
+        "The ATS scorer and keyword matcher are English-centric, which may produce a lower score and misleading skill gaps.";
+    }
+    languageConfirmationBox.classList.remove("d-none");
+    languageConfirmationBox.scrollIntoView({ behavior: isReducedMotion() ? "auto" : "smooth", block: "center" });
+    if (btnConfirmLanguageContinue) {
+      setTimeout(() => btnConfirmLanguageContinue.focus(), 50);
+    }
+  }
+
+  if (btnConfirmLanguageContinue) {
+    btnConfirmLanguageContinue.addEventListener("click", () => {
+      if (confirmNonEnglishInput) confirmNonEnglishInput.value = "true";
+      if (languageConfirmationBox) languageConfirmationBox.classList.add("d-none");
+      uploadForm.requestSubmit();
+    });
+  }
+
+  if (btnCancelLanguageWarning) {
+    btnCancelLanguageWarning.addEventListener("click", () => {
+      resetLanguageConfirmation();
+      const resumeTextInput = document.getElementById("resumeTextInput");
+      if (resumeTextInput && resumeTextInput.value.trim()) {
+        resumeTextInput.focus();
+      } else if (fileInput) {
+        fileInput.focus();
+      }
+    });
+  }
+
+  const resumeTextElForLang = document.getElementById("resumeTextInput");
+  if (resumeTextElForLang) {
+    resumeTextElForLang.addEventListener("input", resetLanguageConfirmation);
+  }
+  if (fileInput) {
+    fileInput.addEventListener("change", resetLanguageConfirmation);
+  }
+  uploadForm.addEventListener("reset", resetLanguageConfirmation);
 
   const formatFileSize = (bytes) => {
     if (bytes === 0) return "0 Bytes";
@@ -903,6 +962,9 @@ export function initFormUpload() {
       if (draftRestoredAlert) draftRestoredAlert.classList.add("d-none");
       if (analysisDraftStatusBadge) analysisDraftStatusBadge.classList.add("d-none");
       if (resumeDraftPrivacyWarning) resumeDraftPrivacyWarning.classList.add("d-none");
+      if (window.SessionDraftManager && uploadForm) {
+        window.SessionDraftManager.clearFormDrafts(uploadForm);
+      }
     } catch (err) {
       console.warn("Unable to clear analysis form draft:", err);
     }
@@ -1437,6 +1499,14 @@ export function initFormUpload() {
         .then(async (response) => {
           const data = await response.json();
           if (run.stopped) return;
+          if (response.status === 401 || data.error === "session_expired" || data.error === "unauthorized") {
+            if (window.SessionDraftManager) {
+              window.SessionDraftManager.markFormPendingSubmit(uploadForm, window.location.pathname);
+            }
+            const nextUrl = `${window.location.pathname || "/"}${window.location.search || ""}`;
+            window.location.href = `/login?next=${encodeURIComponent(nextUrl)}`;
+            return;
+          }
           if (!response.ok || !data.success) {
             throw new Error(data.error || "Batch comparison failed.");
           }
@@ -1761,6 +1831,15 @@ export function initFormUpload() {
 
         syncRateLimitFromHeaders(response, "analyze");
 
+        if (response.status === 409 && data.requires_language_confirmation) {
+          run.finish();
+          stopAnalysisWatching();
+          if (progressOverlay) progressOverlay.classList.add("d-none");
+          setActionButtonsProcessing(false);
+          showLanguageConfirmation(data.language_warning);
+          return;
+        }
+
         if (response.status === 429 || (!response.ok && (data.retry_after || data.retry_after_seconds))) {
           handleRateLimitResponse(response, data, {
             scope: "analyze",
@@ -1772,6 +1851,15 @@ export function initFormUpload() {
           const retryTime = formatCountdown(data.retry_after || data.retry_after_seconds || 60);
           const msg = data.message || `You have temporarily exceeded the request rate limit. You can try again in ${retryTime}.`;
           showPipelineError(msg, "Rate Limit");
+          return;
+        }
+
+        if (response.status === 401 || data.error === "session_expired" || data.error === "unauthorized") {
+          if (window.SessionDraftManager) {
+            window.SessionDraftManager.markFormPendingSubmit(uploadForm, window.location.pathname);
+          }
+          const nextUrl = `${window.location.pathname || "/"}${window.location.search || ""}`;
+          window.location.href = `/login?next=${encodeURIComponent(nextUrl)}`;
           return;
         }
 

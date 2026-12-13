@@ -13,6 +13,8 @@ class Config:
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
+    SQLITE_BUSY_TIMEOUT_MS = max(1000, int(os.getenv("SQLITE_BUSY_TIMEOUT_MS", "10000")))
+    SQLITE_CONNECTION_TIMEOUT = max(10.0, SQLITE_BUSY_TIMEOUT_MS / 1000.0)
     DATABASE_URL = (
         os.getenv("DATABASE_URL")
         or os.getenv("POSTGRES_URL")
@@ -85,6 +87,8 @@ else:
 UPLOAD_FOLDER = STORAGE_DIR / "uploads"
 REPORT_FOLDER = STORAGE_DIR / "reports"
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(STORAGE_DIR / "placement_agent.db")))
+SQLITE_BUSY_TIMEOUT_MS = Config.SQLITE_BUSY_TIMEOUT_MS
+SQLITE_CONNECTION_TIMEOUT = Config.SQLITE_CONNECTION_TIMEOUT
 DATABASE_URL = (
     os.getenv("DATABASE_URL")
     or os.getenv("POSTGRES_URL")
@@ -210,12 +214,16 @@ CSP_REPORT_MAX_BYTES = int(os.getenv("CSP_REPORT_MAX_BYTES", "16384"))
 MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
 MIN_PDF_EXTRACTED_CHARS = MIN_PDF_TEXT_CHARS
 ENABLE_OCR_FALLBACK = os.getenv("ENABLE_OCR_FALLBACK", "false").lower() in ("true", "1", "yes")
+OCR_MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "5"))
+OCR_TIMEOUT_SECONDS = float(os.getenv("OCR_TIMEOUT_SECONDS", "20.0"))
+OCR_MAX_FILE_BYTES = int(os.getenv("OCR_MAX_FILE_BYTES", str(5 * 1024 * 1024)))
 
-# Gemini API Transient Error Retry & Exponential Backoff Configurations (Issue #155, #497)
-# Transient errors (429 rate limit, 500/503 server errors, network timeouts) are retried automatically.
-# Permanent errors (400 bad request, 401/403 invalid credentials) fail fast without retry.
-GEMINI_RETRY_ATTEMPTS = int(os.getenv("GEMINI_RETRY_ATTEMPTS", os.getenv("GEMINI_MAX_RETRIES", "3")))
+# Gemini API Transient Error Retry & Exponential Backoff Configurations (Issue #155, #497, #1499)
+# Transient errors (HTTP 429, 500, 503 and network timeouts) are retried with bounded attempts (max 3).
+# Permanent errors (400, 401, 403, 404, 502, 504) fail fast without retry.
+GEMINI_RETRY_ATTEMPTS = int(os.getenv("GEMINI_RETRY_ATTEMPTS", os.getenv("GEMINI_MAX_RETRIES", "2")))
 GEMINI_MAX_RETRIES = GEMINI_RETRY_ATTEMPTS
+GEMINI_MAX_ATTEMPTS = int(os.getenv("GEMINI_MAX_ATTEMPTS", str(min(3, max(1, GEMINI_RETRY_ATTEMPTS + 1)))))
 GEMINI_RETRY_INITIAL_DELAY = float(os.getenv("GEMINI_RETRY_INITIAL_DELAY", "1.0"))  # in seconds (e.g. 1s, 2s, 4s)
 GEMINI_RETRY_BACKOFF_FACTOR = float(os.getenv("GEMINI_RETRY_BACKOFF_FACTOR", "2.0"))
 GEMINI_RETRY_MAX_DELAY = float(os.getenv("GEMINI_RETRY_MAX_DELAY", "10.0"))  # in seconds
@@ -230,6 +238,8 @@ AI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
 SESSION_TIMEOUT_MINUTES = int(os.getenv("SESSION_TIMEOUT_MINUTES", "30"))
 SESSION_TIMEOUT_SECONDS = int(os.getenv("SESSION_TIMEOUT_SECONDS", str(SESSION_TIMEOUT_MINUTES * 60)))
 SESSION_WARNING_SECONDS = int(os.getenv("SESSION_WARNING_SECONDS", "120"))
+SESSION_KEEPALIVE_INTERVAL_SECONDS = int(os.getenv("SESSION_KEEPALIVE_INTERVAL_SECONDS", "60"))
+SESSION_DRAFT_AUTOSAVE_MS = int(os.getenv("SESSION_DRAFT_AUTOSAVE_MS", "400"))
 
 # Optional CAPTCHA Bot Protection (Cloudflare Turnstile or hCaptcha) (#653)
 # Supported providers: 'turnstile', 'hcaptcha'
@@ -259,6 +269,14 @@ EXCLUDE_STATIC_PERFORMANCE = os.getenv("EXCLUDE_STATIC_PERFORMANCE", "true").low
 SLOW_QUERY_LOGGING_ENABLED = os.getenv("SLOW_QUERY_LOGGING_ENABLED", "false").lower() in ("true", "1", "yes")
 SLOW_QUERY_THRESHOLD_MS = float(os.getenv("SLOW_QUERY_THRESHOLD_MS", "100.0"))
 
+# Uploaded Resume & Generated Report Retention Settings (#1503)
+# Files in uploads/ and reports/ older than FILE_RETENTION_DAYS are removed during
+# retention cleanup unless still tied to a recent analysis or active interview session.
+# Set to 0 to disable age-based file removal.
+FILE_RETENTION_DAYS = max(0, int(os.getenv("FILE_RETENTION_DAYS", "7") or "7"))
+UPLOAD_RETENTION_DAYS = max(0, int(os.getenv("UPLOAD_RETENTION_DAYS", str(FILE_RETENTION_DAYS)) or str(FILE_RETENTION_DAYS)))
+REPORT_RETENTION_DAYS = max(0, int(os.getenv("REPORT_RETENTION_DAYS", str(FILE_RETENTION_DAYS)) or str(FILE_RETENTION_DAYS)))
+
 # Inactive Account Lifecycle & Retention Settings (#888)
 # Default is 0 (off / disabled). When set to a positive integer (e.g. 365),
 # accounts with no login or activity for that period are warned and then deleted.
@@ -281,6 +299,8 @@ PII_REDACTION_ENABLED = ENABLE_PII_REDACTION
 ANALYSIS_CACHE_ENABLED = os.getenv("ANALYSIS_CACHE_ENABLED", "true").lower() in ("true", "1", "yes")
 ANALYSIS_CACHE_TTL_HOURS = int(os.getenv("ANALYSIS_CACHE_TTL_HOURS", "24"))
 ANALYSIS_CACHE_EXPIRY_SECONDS = int(os.getenv("ANALYSIS_CACHE_EXPIRY_SECONDS", str(ANALYSIS_CACHE_TTL_HOURS * 3600)))
+ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
+PROMPT_VERSION = os.getenv("PROMPT_VERSION", "2026.12.1")
 
 # Optional Sentry Error Monitoring & Privacy-Preserving Observability (#562)
 SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
@@ -352,6 +372,9 @@ class Config:
     MAX_CSV_FILE_SIZE_BYTES = MAX_CSV_FILE_SIZE_BYTES
     MAX_CONTENT_LENGTH = MAX_CONTENT_LENGTH
     INACTIVE_ACCOUNT_DAYS = INACTIVE_ACCOUNT_DAYS
+    FILE_RETENTION_DAYS = FILE_RETENTION_DAYS
+    UPLOAD_RETENTION_DAYS = UPLOAD_RETENTION_DAYS
+    REPORT_RETENTION_DAYS = REPORT_RETENTION_DAYS
     DEBUG = DEBUG
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
@@ -359,13 +382,16 @@ class Config:
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH
     BASE_URL = BASE_URL
-    SECURITY_TXT_CONTACT = SECURITY_TXT_CONTACT
-    SECURITY_TXT_EXPIRES = SECURITY_TXT_EXPIRES
-    SECURITY_TXT_LANGUAGES = SECURITY_TXT_LANGUAGES
-    SECURITY_TXT_POLICY_URL = SECURITY_TXT_POLICY_URL
-    SECURITY_TXT_CANONICAL_URL = SECURITY_TXT_CANONICAL_URL
-    SECURITY_TXT_ACKNOWLEDGMENTS_URL = SECURITY_TXT_ACKNOWLEDGMENTS_URL
-    SECURITY_TXT_ENCRYPTION_KEY_URL = SECURITY_TXT_ENCRYPTION_KEY_URL
+    TRUSTED_PROXY_COUNT = TRUSTED_PROXY_COUNT
+    TRUSTED_PROXY_FOR = TRUSTED_PROXY_FOR
+    TRUSTED_PROXY_PROTO = TRUSTED_PROXY_PROTO
+    TRUSTED_PROXY_HOST = TRUSTED_PROXY_HOST
+    TRUSTED_PROXY_PREFIX = TRUSTED_PROXY_PREFIX
+    PROMPT_VERSION = PROMPT_VERSION
+    ANALYSIS_CACHE_ENABLED = ANALYSIS_CACHE_ENABLED
+    ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
+    ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
+    ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
 
 
 

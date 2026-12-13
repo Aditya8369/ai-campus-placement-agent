@@ -8,6 +8,7 @@ import config
 from utils.analysis_cache import get_cached_analysis, set_cached_analysis
 from utils.gemini import generate_structured_json
 from utils.logger import bind_log_context, get_logger
+from utils.logger_config import get_current_request_id, register_sensitive_text
 from utils.gemini import (
     generate_json_response,
     stream_json_response_sections,
@@ -15,7 +16,10 @@ from utils.gemini import (
     AIResponseFormatError,
     scrub_api_key,
 )
-from agents.coordinator_schema import validate_coordinator_payload
+from agents.coordinator_schema import (
+    validate_coordinator_payload,
+    validate_coordinator_payload_with_errors,
+)
 from utils.prompt_security import (
     sanitize_untrusted_text,
     encapsulate_untrusted_input,
@@ -23,6 +27,7 @@ from utils.prompt_security import (
     strip_prompt_injection,
     build_secure_system_instruction,
     validate_ai_response_safety,
+    validate_output_against_schema,
 )
 
 # Import specialized agents
@@ -80,6 +85,7 @@ Candidate Resume Text:
         resume_text: str,
         selected_options: Optional[Dict[str, Any]] = None,
         bypass_cache: bool = False,
+        analysis_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Executes the multi-agent evaluation:
@@ -88,6 +94,13 @@ Candidate Resume Text:
            tagged with the active `Config.PROMPT_VERSION` and TTL expiry.
         """
         options = dict(selected_options or {})
+        register_sensitive_text(resume_text)
+        register_sensitive_text(options.get("job_description"))
+        bind_log_context(
+            request_id=get_current_request_id(),
+            session_id=str(user_id or "-"),
+            analysis_id=str(analysis_id or "-"),
+        )
 
         if not bypass_cache:
             cached_result = get_cached_analysis(
@@ -122,7 +135,7 @@ Candidate Resume Text:
     def __init__(self, model_name: Optional[str] = None):
         self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
 
-    def _build_coordinator_prompt(
+    def analyze(
         self,
         resume_text: str,
         job_description: str = "",
@@ -134,6 +147,9 @@ Candidate Resume Text:
         Runs the placement preparation analysis workflow using a single Gemini model call.
         Optionally emits progress milestones via on_progress callback if supplied.
         """
+        register_sensitive_text(resume_text)
+        register_sensitive_text(job_description)
+        bind_log_context(request_id=get_current_request_id())
         logger.info(f"CoordinatorAgent: Starting analysis cycle for company target: '{company_name}'")
         if on_progress:
             on_progress("step2", "ResumeAgent", "Evaluating resume formatting, bullet points, and ATS compatibility...", 30)
@@ -192,7 +208,10 @@ Candidate Resume Text:
             job_description=encapsulated_jd,
             resume_text=encapsulated_resume,
         )
-        secure_system_instruction = build_secure_system_instruction(prompts.ANALYSIS_SYSTEM_INSTRUCTION)
+        user_prompt = rendered_prompt.user_prompt
+        prompt_version = rendered_prompt.version
+        prompt_template_name = rendered_prompt.name
+        secure_system_instruction = build_secure_system_instruction(rendered_prompt.system_instruction)
         try:
             from utils.i18n import get_ai_language_instruction
             lang_directive = get_ai_language_instruction(response_language)
@@ -248,8 +267,10 @@ Candidate Resume Text:
         raw_json_response = sanitized_response
 
         # 7. Validate response blocks with Pydantic schema before delegation
-        logger.info("CoordinatorAgent: Validating JSON blocks against Pydantic schema.")
-        validated_blocks, section_status = validate_coordinator_payload(raw_json_response)
+        logger.info("CoordinatorAgent: Validating JSON blocks against Pydantic/JSON schema.")
+        validated_blocks, section_status, section_errors = validate_coordinator_payload_with_errors(
+            raw_json_response
+        )
 
         # 6. Execute selected analyzers through the fault-isolated pipeline
         logger.info("CoordinatorAgent: Running analyzer pipeline.")
@@ -413,7 +434,8 @@ Candidate Resume Text:
             "overall_recommendation_summary": overall_summary_block,
             "grounding_audit": grounding_audit,
             "conflicts": conflicts,
-            "section_status": merged_section_status,
+            "section_status": section_status,
+            "section_errors": section_errors,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
             "prompt_version": prompt_version,
@@ -608,6 +630,7 @@ Candidate Resume Text:
             "grounding_audit": grounding_audit,
             "conflicts": conflicts,
             "section_status": section_status,
+            "section_errors": section_errors,
             "skill_evidence_mapping": evidence_mapping,
             "extracted_resume_text": resume_text,
             "prompt_version": prompt_version,

@@ -19,6 +19,30 @@ def _canonical_options(options: Optional[Dict[str, Any]]) -> str:
     return json.dumps(safe_options, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+def compute_analysis_hash(
+    resume_text: str,
+    job_description: str = "",
+    company_name: str = "",
+    prompt_version: Optional[str] = None,
+) -> str:
+    """
+    Compute a deterministic SHA-256 hex digest for (resume_text, job_description, company_name, prompt_version).
+    Used by /analyze routes to detect identical re-submissions and serve cached results without calling Gemini.
+    """
+    active_version = str(
+        prompt_version or getattr(Config, "PROMPT_VERSION", "2026.12.1")
+    ).strip()
+    payload = "|".join(
+        [
+            f"prompt_version:{active_version}",
+            f"company:{_normalize_text(company_name).lower()}",
+            f"jd:{_normalize_text(job_description)}",
+            f"resume:{_normalize_text(resume_text)}",
+        ]
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def build_analysis_cache_key(
     user_id: str,
     extracted_text: str,
@@ -53,7 +77,7 @@ def build_analysis_cache_key(
 
 
 def _get_cache_conn(db_path: Optional[str] = None) -> sqlite3.Connection:
-    target_db = db_path or Config.DATABASE_PATH
+    target_db = str(db_path or Config.DATABASE_PATH)
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
     conn = sqlite3.connect(target_db)
     conn.row_factory = sqlite3.Row
@@ -70,7 +94,23 @@ def _get_cache_conn(db_path: Optional[str] = None) -> sqlite3.Connection:
         """
     )
     conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS analysis_hash_cache (
+            cache_key TEXT PRIMARY KEY,
+            input_hash TEXT NOT NULL,
+            student_id TEXT NOT NULL,
+            analysis_id TEXT NOT NULL,
+            prompt_version TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_analysis_cache_user_ver ON analysis_cache(user_id, prompt_version)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_analysis_hash_lookup ON analysis_hash_cache(input_hash, student_id, prompt_version)"
     )
     return conn
 
@@ -91,36 +131,210 @@ def purge_stale_or_expired_entries(
 
     conn = _get_cache_conn(db_path)
     try:
-        cursor = conn.execute(
-            """
-            DELETE FROM analysis_cache
-            WHERE expires_at <= ? OR prompt_version != ?
-            """,
+        cur1 = conn.execute(
+            "DELETE FROM analysis_cache WHERE expires_at <= ? OR prompt_version != ?",
+            (now_iso, current_version),
+        )
+        cur2 = conn.execute(
+            "DELETE FROM analysis_hash_cache WHERE expires_at <= ? OR prompt_version != ?",
             (now_iso, current_version),
         )
         conn.commit()
-        return cursor.rowcount
+        return int(cur1.rowcount or 0) + int(cur2.rowcount or 0)
     finally:
         conn.close()
 
 
-def get_cached_analysis(
-    user_id: str,
-    extracted_text: str,
-    selected_options: Optional[Dict[str, Any]] = None,
+def _get_cached_analysis_by_hash(
+    input_hash: str,
+    *,
+    student_id: str = "default_student",
     prompt_version: Optional[str] = None,
     db_path: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
-    """
-    Retrieves a valid, unexpired cached analysis for `user_id` matching the exact
-    extracted text, selected options, and current prompt version.
-    Never returns entries belonging to another user.
-    """
-    if not getattr(Config, "ANALYSIS_CACHE_ENABLED", True):
+    clean_hash = (input_hash or "").strip()
+    clean_student = (student_id or "default_student").strip() or "default_student"
+    if not clean_hash:
         return None
 
+    active_version = str(
+        prompt_version or getattr(Config, "PROMPT_VERSION", "2026.12.1")
+    ).strip()
+    now = datetime.now(timezone.utc)
+    cache_key = f"{clean_student}:{active_version}:{clean_hash}"
+
+    conn = _get_cache_conn(db_path)
+    try:
+        conn.execute(
+            "DELETE FROM analysis_hash_cache WHERE expires_at <= ? OR prompt_version != ?",
+            (now.isoformat(), active_version),
+        )
+        conn.commit()
+
+        ref_row = conn.execute(
+            """
+            SELECT analysis_id, expires_at, created_at
+            FROM analysis_hash_cache
+            WHERE cache_key = ? AND student_id = ? AND prompt_version = ?
+            """,
+            (cache_key, clean_student, active_version),
+        ).fetchone()
+        if not ref_row:
+            return None
+
+        if datetime.fromisoformat(ref_row["expires_at"]) <= now:
+            conn.execute("DELETE FROM analysis_hash_cache WHERE cache_key = ?", (cache_key,))
+            conn.commit()
+            return None
+
+        try:
+            a_row = conn.execute(
+                "SELECT * FROM analyses WHERE id = ?",
+                (ref_row["analysis_id"],),
+            ).fetchone()
+        except sqlite3.OperationalError:
+            a_row = None
+
+        if not a_row:
+            return None
+
+        record = dict(a_row)
+        raw_results = record.get("results_json") or record.get("result_json") or "{}"
+        try:
+            parsed_results = json.loads(raw_results) if isinstance(raw_results, str) else dict(raw_results)
+        except (json.JSONDecodeError, TypeError):
+            parsed_results = {}
+
+        if isinstance(parsed_results, dict) and (
+            parsed_results.get("is_basic_analysis") or parsed_results.get("ai_unavailable")
+        ):
+            return None
+
+        record["results"] = parsed_results
+        record["result"] = parsed_results
+        record["_cache"] = {
+            "hit": True,
+            "input_hash": clean_hash,
+            "cache_key": cache_key,
+            "prompt_version": active_version,
+            "created_at": ref_row["created_at"],
+            "expires_at": ref_row["expires_at"],
+        }
+        return record
+    finally:
+        conn.close()
+
+
+def _set_cached_analysis_by_hash(
+    *,
+    input_hash: str,
+    analysis_id: str,
+    student_id: str = "default_student",
+    prompt_version: Optional[str] = None,
+    ttl_seconds: Optional[int] = None,
+    db_path: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    clean_hash = (input_hash or "").strip()
+    clean_analysis_id = (analysis_id or "").strip()
+    clean_student = (student_id or "default_student").strip() or "default_student"
+    if not clean_hash or not clean_analysis_id:
+        return None
+
+    active_version = str(
+        prompt_version or getattr(Config, "PROMPT_VERSION", "2026.12.1")
+    ).strip()
+    ttl = int(
+        ttl_seconds
+        if ttl_seconds is not None
+        else getattr(Config, "ANALYSIS_CACHE_TTL_SECONDS", 86400)
+    )
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(seconds=max(1, ttl))
+    cache_key = f"{clean_student}:{active_version}:{clean_hash}"
+
+    conn = _get_cache_conn(db_path)
+    try:
+        # Never cache rule-based basic fallback results (#849)
+        try:
+            a_row = conn.execute(
+                "SELECT * FROM analyses WHERE id = ?",
+                (clean_analysis_id,),
+            ).fetchone()
+            if a_row:
+                a_dict = dict(a_row)
+                raw_results = a_dict.get("results_json") or a_dict.get("result_json") or "{}"
+                parsed = json.loads(raw_results) if isinstance(raw_results, str) else dict(raw_results)
+                if isinstance(parsed, dict) and (parsed.get("is_basic_analysis") or parsed.get("ai_unavailable")):
+                    return None
+        except Exception:
+            pass
+
+        conn.execute(
+            """
+            INSERT INTO analysis_hash_cache (
+                cache_key, input_hash, student_id, analysis_id, prompt_version, created_at, expires_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(cache_key) DO UPDATE SET
+                analysis_id = excluded.analysis_id,
+                prompt_version = excluded.prompt_version,
+                created_at = excluded.created_at,
+                expires_at = excluded.expires_at
+            """,
+            (
+                cache_key,
+                clean_hash,
+                clean_student,
+                clean_analysis_id,
+                active_version,
+                now.isoformat(),
+                expires_at.isoformat(),
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {
+        "cached": True,
+        "cache_key": cache_key,
+        "input_hash": clean_hash,
+        "analysis_id": clean_analysis_id,
+        "expires_at": expires_at.isoformat(),
+    }
+
+
+def get_cached_analysis(
+    user_id: Optional[str] = None,
+    extracted_text: Optional[str] = None,
+    selected_options: Optional[Dict[str, Any]] = None,
+    prompt_version: Optional[str] = None,
+    db_path: Optional[str] = None,
+    *,
+    input_hash: Optional[str] = None,
+    student_id: Optional[str] = None,
+    force_refresh: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """
+    Retrieve a valid, unexpired cached analysis.
+    Supports both:
+      1. Coordinator key lookup: `(user_id, extracted_text, selected_options, ...)`
+      2. Route SHA-256 hash lookup: `(input_hash, student_id=...)`
+    """
+    if force_refresh or not getattr(Config, "ANALYSIS_CACHE_ENABLED", True):
+        return None
+
+    # Route / SHA-256 hash lookup path
+    if input_hash is not None or (extracted_text is None and selected_options is None and user_id is not None):
+        target_hash = input_hash if input_hash is not None else str(user_id)
+        return _get_cached_analysis_by_hash(
+            target_hash,
+            student_id=student_id or "default_student",
+            prompt_version=prompt_version,
+            db_path=db_path,
+        )
+
     clean_user = (user_id or "").strip()
-    if not clean_user:
+    if not clean_user or extracted_text is None:
         return None
 
     active_version = str(
@@ -136,7 +350,6 @@ def get_cached_analysis(
     now = datetime.now(timezone.utc)
     conn = _get_cache_conn(db_path)
     try:
-        # Automatically invalidate expired rows and any entries from a previous prompt_version
         conn.execute(
             "DELETE FROM analysis_cache WHERE expires_at <= ? OR prompt_version != ?",
             (now.isoformat(), active_version),
@@ -162,6 +375,9 @@ def get_cached_analysis(
             return None
 
         payload = json.loads(row["result_json"])
+        if isinstance(payload, dict) and (payload.get("is_basic_analysis") or payload.get("ai_unavailable")):
+            return None
+
         payload["_cache"] = {
             "hit": True,
             "cache_key": cache_key,
@@ -175,18 +391,40 @@ def get_cached_analysis(
 
 
 def set_cached_analysis(
-    user_id: str,
-    extracted_text: str,
-    selected_options: Optional[Dict[str, Any]],
-    result_payload: Dict[str, Any],
+    user_id: Optional[str] = None,
+    extracted_text: Optional[str] = None,
+    selected_options: Optional[Dict[str, Any]] = None,
+    result_payload: Optional[Dict[str, Any]] = None,
     prompt_version: Optional[str] = None,
     ttl_seconds: Optional[int] = None,
     db_path: Optional[str] = None,
-) -> Dict[str, Any]:
+    *,
+    input_hash: Optional[str] = None,
+    analysis_id: Optional[str] = None,
+    student_id: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
     """
-    Stores or overwrites a user-scoped cached analysis with an explicit TTL expiry.
+    Store or overwrite a cached analysis with an explicit TTL expiry.
+    Supports both Coordinator payload caching and route SHA-256 hash -> analysis_id caching.
     """
     if not getattr(Config, "ANALYSIS_CACHE_ENABLED", True):
+        return result_payload
+
+    if input_hash is not None or analysis_id is not None:
+        return _set_cached_analysis_by_hash(
+            input_hash=str(input_hash or ""),
+            analysis_id=str(analysis_id or ""),
+            student_id=student_id or "default_student",
+            prompt_version=prompt_version,
+            ttl_seconds=ttl_seconds,
+            db_path=db_path,
+        )
+
+    if result_payload is None:
+        return None
+    if isinstance(result_payload, dict) and (
+        result_payload.get("is_basic_analysis") or result_payload.get("ai_unavailable")
+    ):
         return result_payload
 
     clean_user = (user_id or "").strip()
@@ -204,7 +442,7 @@ def set_cached_analysis(
 
     cache_key = build_analysis_cache_key(
         user_id=clean_user,
-        extracted_text=extracted_text,
+        extracted_text=extracted_text or "",
         selected_options=selected_options,
         prompt_version=active_version,
     )

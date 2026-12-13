@@ -21,6 +21,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import os
 import re
@@ -462,17 +463,125 @@ def _validate_hiring_guide_entry(
                         remedy="Verify that the link is reachable without bot-detection or authentication blocks.",
                     )
 
-    # Optional verification_status check
+    # Optional verification_status, optional eligibility/verification fields & unknown-key typo check
+    allowed_fields: Set[str] = set(HIRING_GUIDE_REQUIRED_FIELDS.keys()) | {
+        "min_cgpa",
+        "max_backlogs",
+        "branches",
+        "eligibility_source",
+        "is_verified",
+        "verification_status",
+        "verified_by",
+    }
+
+    for extra_key in entry.keys():
+        if extra_key not in allowed_fields:
+            matches = difflib.get_close_matches(extra_key, sorted(allowed_fields), n=1, cutoff=0.6)
+            hint = f" Did you mean '{matches[0]}'?" if matches else ""
+            result.add_error(
+                company=company_name,
+                field=extra_key,
+                error_type="unknown_field",
+                message=f"Unknown or misspelled field '{extra_key}' in company profile.{hint}",
+                received_value=entry[extra_key],
+                remedy=(
+                    f"Rename '{extra_key}' to '{matches[0]}' or remove unsupported properties."
+                    if matches
+                    else "Remove unsupported properties or check data/schemas/company.schema.json."
+                ),
+            )
+
+    if "min_cgpa" in entry and entry["min_cgpa"] is not None:
+        cgpa = entry["min_cgpa"]
+        if isinstance(cgpa, bool) or not isinstance(cgpa, (int, float)):
+            result.add_error(
+                company=company_name,
+                field="min_cgpa",
+                error_type="unsupported_format",
+                message=f"Field 'min_cgpa' must be a number (0-10), got {type(cgpa).__name__}.",
+                received_value=cgpa,
+                remedy="Set 'min_cgpa' to a number between 0.0 and 10.0 or null.",
+            )
+        elif not (0 <= cgpa <= 10):
+            result.add_error(
+                company=company_name,
+                field="min_cgpa",
+                error_type="unsupported_format",
+                message=f"Field 'min_cgpa' must be between 0.0 and 10.0, got {cgpa}.",
+                received_value=cgpa,
+                remedy="Use a valid CGPA threshold between 0.0 and 10.0.",
+            )
+
+    if "max_backlogs" in entry and entry["max_backlogs"] is not None:
+        backlogs = entry["max_backlogs"]
+        if isinstance(backlogs, bool) or not isinstance(backlogs, int):
+            result.add_error(
+                company=company_name,
+                field="max_backlogs",
+                error_type="unsupported_format",
+                message=f"Field 'max_backlogs' must be a non-negative integer, got {type(backlogs).__name__}.",
+                received_value=backlogs,
+                remedy="Set 'max_backlogs' to an integer >= 0 or null.",
+            )
+        elif backlogs < 0:
+            result.add_error(
+                company=company_name,
+                field="max_backlogs",
+                error_type="unsupported_format",
+                message=f"Field 'max_backlogs' cannot be negative, got {backlogs}.",
+                received_value=backlogs,
+                remedy="Set 'max_backlogs' to 0 or a positive integer.",
+            )
+
+    if "branches" in entry and entry["branches"] is not None:
+        branches = entry["branches"]
+        if not isinstance(branches, list) or len(branches) == 0:
+            result.add_error(
+                company=company_name,
+                field="branches",
+                error_type="unsupported_format",
+                message="Field 'branches' must be a non-empty list of strings when provided.",
+                received_value=branches,
+                remedy="Provide a list of allowed branches (e.g. [\"All\"] or [\"CS\", \"IT\"]).",
+            )
+        else:
+            for idx, branch in enumerate(branches):
+                if not isinstance(branch, str) or not branch.strip():
+                    result.add_error(
+                        company=company_name,
+                        field=f"branches[{idx}]",
+                        error_type="unsupported_format",
+                        message=f"Element at index {idx} in 'branches' must be a non-empty string.",
+                        received_value=branch,
+                        remedy="Ensure every branch name is a non-empty string.",
+                    )
+
+    if "is_verified" in entry and not isinstance(entry["is_verified"], bool):
+        result.add_error(
+            company=company_name,
+            field="is_verified",
+            error_type="unsupported_format",
+            message=f"Field 'is_verified' must be a boolean, got {type(entry['is_verified']).__name__}.",
+            received_value=entry["is_verified"],
+            remedy="Set 'is_verified' to true or false.",
+        )
+
     if "verification_status" in entry:
         v_status = entry["verification_status"]
-        if not isinstance(v_status, str) or v_status not in ("verified", "unverified", "general_guidance", "community"):
+        if not isinstance(v_status, str) or v_status not in (
+            "verified",
+            "pending",
+            "unverified",
+            "general_guidance",
+            "community",
+        ):
             result.add_warning(
                 company=company_name,
                 field="verification_status",
                 error_type="unsupported_format",
-                message=f"Unknown verification_status '{v_status}'. Recommended: 'verified', 'unverified', or 'community'.",
+                message=f"Unknown verification_status '{v_status}'. Recommended: 'verified', 'pending', or 'unverified'.",
                 received_value=v_status,
-                remedy="Set verification_status to 'verified' or 'community'.",
+                remedy="Set verification_status to 'verified', 'pending', or 'unverified'.",
             )
 
 

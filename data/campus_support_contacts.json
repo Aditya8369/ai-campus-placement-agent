@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "disclaimer": "This app is a placement preparation tool and is not a substitute for professional counselling, mental health care, or medical support. If you are feeling overwhelmed, please reach out to a qualified counsellor or trusted person.",
+  "contacts": [
+    {
+      "name": "Campus Student Counselling Center",
+      "role": "Confidential Academic & Stress Counselling",
+      "availability": "Mon-Fri, 9:00 AM - 5:30 PM",
+      "location": "Student Wellness Block, Room 204",
+      "phone": "+91-000-000-0001",
+      "email": "counselling@college.edu"
+    },
+    {
+      "name": "Training & Placement (T&P) Cell Advisor",
+      "role": "Placement Strategy & Rejection Debriefing",
+      "availability": "Mon-Fri, 10:00 AM - 5:00 PM",
+      "location": "Placement Office, Main Admin Wing",
+      "phone": "+91-000-000-0002",
+      "email": "placements@college.edu"
+    },
+    {
+      "name": "24/7 Student Peer & Helpline Desk",
+      "role": "After-Hours Emotional Support",
+      "availability": "Daily, 24 hours",
+      "location": "On-campus Helpline / Tele-counselling",
+      "phone": "+91-000-000-0003",
+      "email": "helpline@college.edu"
+    }
+  ]
+}
