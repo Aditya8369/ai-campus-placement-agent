@@ -67,27 +67,19 @@
             <li><a class="dropdown-item" href="/compare-resumes">
               <i class="fa-solid fa-code-compare me-2 text-primary"></i>Compare Versions
             </a></li>
-            <li><a class="dropdown-item" href="/multi-jd-analyzer">
-              <i class="fa-solid fa-ranking-star me-2 text-primary"></i>Multi-JD Skill Ranker
-            </a></li>
-            {% if feature_flags is not defined or feature_flags.get('github_analyzer', True) %}
+            {% if is_feature_enabled('github_analyzer') %}
             <li><a class="dropdown-item" href="/github-analyzer">
               <i class="fa-brands fa-github me-2"></i>GitHub Audit
             </a></li>
             {% endif %}
-            {% if feature_flags is not defined or feature_flags.get('linkedin_analyzer', True) %}
+            {% if is_feature_enabled('linkedin_analyzer') %}
             <li><a class="dropdown-item" href="/linkedin-analyzer">
               <i class="fa-brands fa-linkedin me-2 text-primary"></i>LinkedIn Analyzer
             </a></li>
-            <li><a class="dropdown-item" href="/project-readme">
-              <i class="fa-brands fa-markdown me-2 text-dark"></i>Project README Generator
-            </a></li>
-            <li><a class="dropdown-item" href="/portfolio-generator">
-              <i class="fa-solid fa-globe me-2 text-primary"></i>Static Portfolio Generator
-            </a></li>
+            {% endif %}
             <li><hr class="dropdown-divider"></li>
             <li><h6 class="dropdown-header">Opportunities</h6></li>
-            {% if feature_flags is not defined or feature_flags.get('job_tracker', True) %}
+            {% if is_feature_enabled('internships') %}
             <li><a class="dropdown-item" href="/internships">
               <i class="fa-solid fa-briefcase me-2 text-success"></i>Find Internships
             </a></li>
@@ -109,15 +101,11 @@
             <li><a class="dropdown-item" href="/aptitude">
               <i class="fa-solid fa-stopwatch me-2 text-primary"></i>Aptitude Practice
             </a></li>
-            <li><a class="dropdown-item" href="/mock-assessment">
-              <i class="fa-solid fa-laptop-code me-2 text-success"></i>Full-Length Mock OA
-            </a></li>
+            {% if is_feature_enabled('coding_practice') %}
             <li><a class="dropdown-item" href="/coding-practice">
               <i class="fa-solid fa-code me-2 text-primary"></i>Practice DSA
             </a></li>
-            <li><a class="dropdown-item" href="/coding-practice/output-prediction">
-              <i class="fa-solid fa-terminal me-2 text-info"></i>Code Reading &amp; Output Prediction
-            </a></li>
+            {% endif %}
             <li><a class="dropdown-item" href="/notes">
               <i class="fa-solid fa-note-sticky me-2 text-warning"></i>Prep Notes
             </a></li>
@@ -175,21 +163,24 @@
             <li><a class="dropdown-item" href="/interview-history">
               <i class="fa-solid fa-chart-line me-2 text-success"></i>Interview History
             </a></li>
-            <li><a class="dropdown-item" href="/online-interview-checklist">
-              <i class="fa-solid fa-video me-2 text-primary"></i>Online Interview Checklist
-            </a></li>
+            {% if is_feature_enabled('interview_experiences') %}
             <li><a class="dropdown-item" href="/interview-experiences">
               <i class="fa-solid fa-building-user me-2"></i>Interview Experiences
             </a></li>
+            {% endif %}
             <li><a class="dropdown-item" href="/calendar">
               <i class="fa-regular fa-calendar-days me-2"></i>Calendar
             </a></li>
+            {% if is_feature_enabled('coding_practice') %}
             <li><a class="dropdown-item" href="/coding-submissions">
               <i class="fa-solid fa-laptop-code me-2"></i>Coding Submissions
             </a></li>
+            {% endif %}
+            {% if is_feature_enabled('peer_leaderboard') %}
             <li><a class="dropdown-item" href="/leaderboard">
               <i class="fa-solid fa-trophy me-2 text-warning"></i>Leaderboard
             </a></li>
+            {% endif %}
           </ul>
         </li>
 
@@ -1464,9 +1455,10 @@
                      data-daily-limit="{{ analyze_quota.daily_limit }}"
                      data-daily-remaining="{{ analyze_quota.daily_remaining }}"
                      data-daily-used="{{ analyze_quota.daily_used }}"
+                     data-daily-reset-seconds="{{ analyze_quota.daily_reset_seconds|default(0) }}"
                      title="Daily AI quota resets at midnight in {{ analyze_quota.timezone or 'local time' }}">
                   <i class="fa-solid fa-calendar-day text-info"></i>
-                  <span>Daily quota: <strong class="text-dark">{{ analyze_quota.daily_remaining }}</strong> / {{ analyze_quota.daily_limit }} left</span>
+                  <span>Daily quota: <strong class="text-dark" id="analyzeDailyRemaining">{{ analyze_quota.daily_remaining }}</strong> / {{ analyze_quota.daily_limit }} left &middot; Resets at midnight ({{ analyze_quota.daily_reset_in_text or ((analyze_quota.daily_reset_seconds // 3600) ~ 'h ' ~ ((analyze_quota.daily_reset_seconds % 3600) // 60) ~ 'm') }})</span>
                 </div>
                 {% endif %}
               </div>

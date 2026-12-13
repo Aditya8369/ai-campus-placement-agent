@@ -76,6 +76,7 @@ from utils.text_sanitizer import (
     break_long_words,
 )
 from utils.image_optimizer import get_responsive_image_info
+from utils.proxy_security import configure_proxy_fix, validate_request_host
 import config
 
 from .common import (
@@ -100,6 +101,7 @@ from .admin import admin_bp
 from .api import api_bp
 from .email_preview import email_preview_bp
 from .portfolio import portfolio_bp
+from .contributors import contributors_bp
 from .pwa import PWA_ENDPOINTS, pwa_bp
 from blueprints.situational_judgement import situational_judgement_bp
 from blueprints.skill_confidence import skill_confidence_bp
@@ -186,6 +188,13 @@ def create_app(config_override=None) -> Flask:
     )
 
     initialize_database(app.config.get("DATABASE_PATH", config.DATABASE_PATH))
+
+    # Log effective feature flag states at startup (#1808)
+    try:
+        from utils.feature_flags import log_feature_flags_startup_status
+        log_feature_flags_startup_status()
+    except Exception as ff_err:
+        logger.warning(f"Could not log feature flags at startup: {ff_err}")
 
     # Initialize performance monitoring & latency breakdown service (#task-performance-monitoring)
     try:
@@ -587,6 +596,9 @@ def create_app(config_override=None) -> Flask:
         """
         Injects session expiration and timeout settings into all Jinja templates.
         """
+        from utils.session_timeout_service import get_session_timing_config
+
+        timing = get_session_timing_config(current_app.config)
         try:
             from utils.glossary_quiz_engine import get_glossary_tooltip_entries
             glossary_tooltip_terms = get_glossary_tooltip_entries()
@@ -759,49 +771,6 @@ def create_app(config_override=None) -> Flask:
             timeout_seconds=timeout_sec,
             warning_seconds=warning_sec,
         )
-
-    @app.context_processor
-    def inject_feature_flags():
-        """Injects resolved feature flags and helper into all Jinja templates."""
-        flags = current_app.config.get("FEATURE_FLAGS") or get_feature_flags()
-        return {
-            "feature_flags": flags,
-            "is_feature_enabled": lambda name: bool(flags.get(name, False)),
-        }
-
-
-    @app.before_request
-    def enforce_feature_flags():
-        """Block entry points belonging to disabled feature flags."""
-        flag_name = get_flag_for_path(request.path)
-        if not flag_name:
-            return None
-
-        flags = current_app.config.get("FEATURE_FLAGS")
-        if flags is None:
-            flags = get_feature_flags()
-
-        if flags.get(flag_name, False):
-            return None
-
-        is_json_request = (
-            request.path.startswith("/api/")
-            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
-            or request.is_json
-            or "application/json" in (request.headers.get("Accept") or "")
-        )
-        message = f"Feature '{flag_name}' is disabled in this deployment."
-        if is_json_request:
-            resp = jsonify({
-                "success": False,
-                "error": "feature_disabled",
-                "feature": flag_name,
-                "message": message,
-            })
-            resp.status_code = 403
-            return resp
-        return make_response(message, 403)
-
 
     @app.before_request
     def assign_request_id():
@@ -1227,6 +1196,7 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
     app.register_blueprint(portfolio_bp)
+    app.register_blueprint(contributors_bp)
     app.register_blueprint(pwa_bp)
     app.register_blueprint(situational_judgement_bp)
     app.register_blueprint(skill_confidence_bp)

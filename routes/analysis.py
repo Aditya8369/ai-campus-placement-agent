@@ -40,6 +40,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
+from utils.feature_flags import require_feature_flag
 from utils.proxy_security import get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
@@ -1277,6 +1278,7 @@ def rerun_analysis(analysis_id: str):
 
 @analysis_bp.route("/api/analysis/batch-compare", methods=["POST"])
 @analysis_bp.route("/batch-compare", methods=["POST"])
+@require_feature_flag("batch_comparison_v2")
 @rate_limit(scope="batch_compare", is_api=True)
 def api_batch_compare():
     """
@@ -6527,64 +6529,16 @@ def api_generate_project_readme():
     """
     Generates a grounded Markdown README outline from a pasted or selected project description.
     """
-    student_id = flask_session.get("user_id") or flask_session.get("student_id")
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required"}), 401
+    from utils.readme_generator_service import generate_project_readme
 
-    from utils.resume_library_service import (
-        resume_library_service,
-        ResumeLimitExceededError
+    payload = request.get_json(silent=True) or request.form
+    result = generate_project_readme(
+        description=payload.get("description", ""),
+        project_title=payload.get("project_title", ""),
     )
-
-    label = request.form.get("label", "").strip()
-    role_focus = request.form.get("role_focus", "General").strip()
-    pasted_text = request.form.get("resume_text", "").strip()
-    uploaded_file = req = request.files.get("resume_file") or request.files.get("resume")
-
-    extracted_text = ""
-    resume_filename = f"{label}.pdf" if label else "resume.pdf"
-
-    if uploaded_file and uploaded_file.filename:
-        try:
-            extracted_text, resume_filename = extract_validated_temp_resume_text(
-                uploaded_file, temp_prefix="lib_"
-            )
-        except (ValueError, ScannedPDFError) as ve:
-            return jsonify({"success": False, "error": str(ve)}), 400
-        except Exception as e:
-            return jsonify({"success": False, "error": f"Failed to extract text from resume: {str(e)}"}), 400
-    elif pasted_text:
-        extracted_text = pasted_text
-        resume_filename = f"{label or 'Pasted'}_Resume.txt"
-    else:
-        return jsonify({"success": False, "error": "Please provide a resume file or paste text."}), 400
-
-    try:
-        new_resume = resume_library_service.create_resume(
-            student_id=student_id,
-            label=label,
-            role_focus=role_focus,
-            extracted_text=extracted_text,
-            resume_filename=resume_filename
-        )
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
-            return jsonify({"success": True, "resume": new_resume, "message": f"Resume '{label}' saved successfully."}), 201
-
-        flash(f"Resume '{label}' stored successfully in your library.", "success")
-        return redirect(url_for("analysis.my_resumes_view"))
-    except ResumeLimitExceededError as rle:
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
-            return jsonify({"success": False, "error": str(rle)}), 400
-        flash(str(rle), "warning")
-        return redirect(url_for("analysis.my_resumes_view"))
-    except ValueError as ve:
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
-            return jsonify({"success": False, "error": str(ve)}), 400
-        flash(str(ve), "error")
-        return redirect(url_for("analysis.my_resumes_view"))
-    except Exception as e:
-        logger.error(f"Error creating stored resume: {e}")
-        return jsonify({"success": False, "error": "Failed to store resume."}), 500
+    if not result.get("success"):
+        return jsonify(result), 400
+    return jsonify(result), 200
 
 
 @analysis_bp.route("/api/resumes/<resume_id>", methods=["GET"])
@@ -6594,10 +6548,15 @@ def api_get_resume(resume_id: str):
     if not student_id:
         return jsonify({"success": False, "error": "Authentication required"}), 401
 
-    result = generate_project_readme(description=description, project_title=project_title)
-    if not result.get("success"):
-        return jsonify(result), 400
-    return jsonify(result), 200
+    from utils.resume_library_service import resume_library_service, ResumeAccessDeniedError
+
+    try:
+        resume = resume_library_service.get_resume(resume_id, student_id)
+        if not resume:
+            return jsonify({"success": False, "error": "Resume not found"}), 404
+        return jsonify({"success": True, "resume": resume}), 200
+    except ResumeAccessDeniedError as error:
+        return jsonify({"success": False, "error": str(error)}), 403
 
 
 @analysis_bp.route("/api/project-readme/download", methods=["POST"])
@@ -6607,31 +6566,12 @@ def api_download_project_readme():
     """
     from utils.readme_generator_service import generate_project_readme
 
-    data = request.get_json(silent=True) or request.form
-    label = data.get("label")
-    role_focus = data.get("role_focus")
-    extracted_text = data.get("resume_text")
-    resume_filename = None
-
-    uploaded_file = request.files.get("resume_file") or request.files.get("resume")
-    if uploaded_file and uploaded_file.filename:
-        try:
-            extracted_text, resume_filename = extract_validated_temp_resume_text(
-                uploaded_file, temp_prefix="lib_upd_"
-            )
-        except (ValueError, ScannedPDFError) as ve:
-            return jsonify({"success": False, "error": str(ve)}), 400
-        except Exception as e:
-            return jsonify({"success": False, "error": f"Failed to extract text: {e}"}), 400
-
-    try:
-        updated = resume_library_service.update_resume(
-            resume_id=resume_id,
-            student_id=student_id,
-            label=label,
-            role_focus=role_focus,
-            extracted_text=extracted_text,
-            resume_filename=resume_filename
+    payload = request.get_json(silent=True) or request.form
+    markdown = payload.get("markdown", "")
+    if not markdown.strip():
+        result = generate_project_readme(
+            description=payload.get("description", ""),
+            project_title=payload.get("project_title", ""),
         )
         if not result.get("success"):
             return jsonify(result), 400

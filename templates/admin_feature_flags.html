@@ -160,6 +160,10 @@
                   <td class="ps-4">
                     <div class="fw-bold font-monospace text-primary fs-6">{{ f.key }}</div>
                     <div class="small text-muted">{{ f.description }}</div>
+                    <div class="small text-body-secondary font-monospace mt-1">
+                      Env: <code>{{ f.env_var or ('FEATURE_' ~ f.key|upper) }}</code>
+                      &middot; Default: <span>{{ 'Enabled' if f.default_enabled else 'Disabled' }}</span>
+                    </div>
                   </td>
                   <td>
                     <div class="form-check form-switch fs-5">
