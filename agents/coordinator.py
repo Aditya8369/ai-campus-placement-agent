@@ -5,6 +5,7 @@ from typing import Dict, Any, List, Optional, Callable
 
 import prompts
 import config
+from config import Config
 from utils.analysis_cache import get_cached_analysis, set_cached_analysis
 from utils.gemini import generate_structured_json
 from utils.logger import bind_log_context, get_logger

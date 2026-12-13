@@ -348,6 +348,13 @@ SECURITY_TXT_CANONICAL_URL = os.getenv("SECURITY_TXT_CANONICAL_URL", "").strip()
 SECURITY_TXT_ACKNOWLEDGMENTS_URL = os.getenv("SECURITY_TXT_ACKNOWLEDGMENTS_URL", "").strip()
 SECURITY_TXT_ENCRYPTION_KEY_URL = os.getenv("SECURITY_TXT_ENCRYPTION_KEY_URL", "").strip()
 
+# Trusted proxy hop counts default to zero so forwarded headers are ignored unless configured.
+TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
+TRUSTED_PROXY_FOR = os.getenv("TRUSTED_PROXY_FOR")
+TRUSTED_PROXY_PROTO = os.getenv("TRUSTED_PROXY_PROTO")
+TRUSTED_PROXY_HOST = int(os.getenv("TRUSTED_PROXY_HOST", "0"))
+TRUSTED_PROXY_PREFIX = int(os.getenv("TRUSTED_PROXY_PREFIX", "0"))
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
