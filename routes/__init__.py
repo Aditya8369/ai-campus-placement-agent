@@ -79,6 +79,7 @@ from utils.proxy_security import (
     configure_proxy_fix,
     validate_request_host,
 )
+from utils.malware_scanner import log_clamav_startup_status
 import config
 
 from .common import (
@@ -174,6 +175,9 @@ def create_app(config_override=None) -> Flask:
 
     if config_override:
         app.config.update(config_override)
+
+    # Log optional ClamAV upload-scanning status / configuration hint (#1812)
+    log_clamav_startup_status(app, cfg=app.config)
 
     # Apply explicit ProxyFix middleware only when trusted proxy hops are configured (#1142)
     configure_proxy_fix(app)

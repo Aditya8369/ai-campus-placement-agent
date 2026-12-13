@@ -116,6 +116,11 @@ from utils.gemini import (
     AIAnalysisError,
     scrub_api_key,
 )
+from utils.malware_scanner import (
+    MalwareDetectedError,
+    MalwareScanError,
+    scan_upload_before_parsing,
+)
 from utils.async_pipeline import (
     cancel_analysis_task,
     create_analysis_task,
@@ -3000,6 +3005,12 @@ def api_evaluate_resume_format_compatibility():
         uploaded_file = request.files.get("resume")
         if uploaded_file and uploaded_file.filename != "":
             raw_bytes = uploaded_file.read()
+            try:
+                scan_upload_before_parsing(file_bytes=raw_bytes, filename=uploaded_file.filename)
+            except MalwareDetectedError as av_err:
+                return jsonify({"status": "error", "success": False, "error": str(av_err)}), 400
+            except MalwareScanError as scan_err:
+                return jsonify({"status": "error", "success": False, "error": str(scan_err)}), 503
             ext = os.path.splitext(uploaded_file.filename)[1].lower()
             if ext == ".pdf":
                 format_compat = check_pdf_format_compatibility(raw_bytes)
@@ -4340,29 +4351,32 @@ def api_session_resume_compare():
     target_role = payload.get("target_role") or request.form.get("target_role") or flask_session.get("active_target_role", "Software Engineer")
     job_description = payload.get("job_description") or request.form.get("job_description")
 
-    if file_v1 and file_v1.filename:
-        name_v1 = secure_filename(file_v1.filename)
-        temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
-        file_v1.save(temp_v1)
-        try:
-            text_v1 = extract_text_from_file(temp_v1)
-        finally:
-            if os.path.exists(temp_v1):
-                os.remove(temp_v1)
+    try:
+        if file_v1 and file_v1.filename:
+            name_v1 = secure_filename(file_v1.filename)
+            temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
+            file_v1.save(temp_v1)
+            try:
+                text_v1 = extract_text_from_file(temp_v1)
+            finally:
+                if os.path.exists(temp_v1):
+                    os.remove(temp_v1)
 
-    if not text_v1 and flask_session.get("active_resume_text"):
-        text_v1 = flask_session["active_resume_text"]
-        name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
+        if not text_v1 and flask_session.get("active_resume_text"):
+            text_v1 = flask_session["active_resume_text"]
+            name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
-    if file_v2 and file_v2.filename:
-        name_v2 = secure_filename(file_v2.filename)
-        temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
-        file_v2.save(temp_v2)
-        try:
-            text_v2 = extract_text_from_file(temp_v2)
-        finally:
-            if os.path.exists(temp_v2):
-                os.remove(temp_v2)
+        if file_v2 and file_v2.filename:
+            name_v2 = secure_filename(file_v2.filename)
+            temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
+            file_v2.save(temp_v2)
+            try:
+                text_v2 = extract_text_from_file(temp_v2)
+            finally:
+                if os.path.exists(temp_v2):
+                    os.remove(temp_v2)
+    except (ValueError, ScannedPDFError) as ve:
+        return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
 
     if not text_v1 or not text_v2:
         return jsonify({

@@ -15,6 +15,11 @@ from typing import List, Optional, Tuple, Union, Dict, Any
 from PyPDF2 import PdfReader
 from PyPDF2.errors import PdfReadError
 import config
+from utils.malware_scanner import (
+    MalwareDetectedError,
+    MalwareScanError,
+    scan_upload_before_parsing,
+)
 from utils.format_checker import (
     check_pdf_format_compatibility,
     check_resume_format_compatibility,
@@ -72,6 +77,13 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
             "The uploaded file is not a valid PDF document. Please upload a genuine PDF resume (.pdf)."
         )
     try:
+        scan_upload_before_parsing(file_bytes=file_bytes, filename="uploaded.pdf")
+    except MalwareDetectedError as exc:
+        raise ResumeExtractionError(str(exc), status_code=400) from exc
+    except MalwareScanError as exc:
+        raise ResumeExtractionError(str(exc), status_code=503) from exc
+
+    try:
         reader = PdfReader(io.BytesIO(file_bytes))
     except PdfReadError as exc:
         raise ResumeExtractionError(
@@ -93,7 +105,7 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
             pages_text.append(page_txt)
 
     extracted = "\n".join(pages_text).strip()
-    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
             "The uploaded PDF appears to be scanned or image-based with no readable text. "
@@ -107,6 +119,13 @@ def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
         raise ResumeExtractionError(
             "The uploaded file is not a valid Word (.docx) document."
         )
+    try:
+        scan_upload_before_parsing(file_bytes=file_bytes, filename="uploaded.docx")
+    except MalwareDetectedError as exc:
+        raise ResumeExtractionError(str(exc), status_code=400) from exc
+    except MalwareScanError as exc:
+        raise ResumeExtractionError(str(exc), status_code=503) from exc
+
     try:
         with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
             if "word/document.xml" not in archive.namelist():
@@ -124,7 +143,7 @@ def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
                 paragraphs.append("".join(runs))
 
     extracted = "\n".join(paragraphs).strip()
-    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
             "Could not extract sufficient text from DOCX document: No extractable text found. "
@@ -148,10 +167,10 @@ def extract_resume_input(
         if not file_bytes:
             raise ResumeExtractionError("The uploaded file is empty. Please upload a valid resume.")
 
-        max_bytes = int(getattr(Config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
+        max_bytes = int(getattr(config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
         if len(file_bytes) > max_bytes:
             raise ResumeExtractionError(
-                f"The uploaded file exceeds the maximum allowed size of {getattr(Config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
+                f"The uploaded file exceeds the maximum allowed size of {getattr(config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
             )
 
         if filename.endswith(".pdf"):
@@ -407,6 +426,9 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         logger.warning(f"PDF content validation failed for {pdf_path}: {type_err}")
         raise ValueError(type_err)
 
+    # Scan uploaded PDF with ClamAV before handing bytes to PyPDF2 (#1812)
+    scan_upload_before_parsing(file_path=pdf_path, filename=pdf_path)
+
     text_content = ""
     min_chars = getattr(config, "MIN_PDF_TEXT_CHARS", getattr(config, "MIN_PDF_EXTRACTED_CHARS", MIN_PDF_EXTRACTED_CHARS))
     try:
@@ -582,6 +604,15 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
     if isinstance(docx_source, str) and not os.path.exists(docx_source):
         logger.error(f"DOCX file not found: {docx_source}")
         raise FileNotFoundError(f"Resume file was not found at path: {docx_source}")
+
+    # Scan uploaded DOCX with ClamAV before parsing (#1812)
+    if isinstance(docx_source, str):
+        scan_upload_before_parsing(file_path=docx_source, filename=docx_source)
+    elif hasattr(docx_source, "read") and hasattr(docx_source, "seek"):
+        pos = docx_source.tell()
+        raw_docx = docx_source.read()
+        docx_source.seek(pos)
+        scan_upload_before_parsing(file_bytes=raw_docx, filename="uploaded.docx")
 
     try:
         doc = docx.Document(docx_source)
