@@ -688,9 +688,12 @@
                     <i class="fa-solid fa-play me-1"></i> Active Question {{ current_q.index + 1 }} &bull; {{ current_q.type }}
                   </span>
                   <div class="d-flex align-items-center gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-warning btn-bookmark-interview-q py-0 px-2 rounded-pill" title="Bookmark question" aria-label="Bookmark question" data-question-id="q-{{ current_q.index }}" data-question="{{ current_q.question|escape }}" data-category="{{ current_q.type|escape }}" data-company="{{ company_name|default('General', true)|escape }}">
-                      <i class="fa-regular fa-bookmark"></i> <span class="d-none d-sm-inline">Save</span>
+                    <button type="button" class="btn btn-sm btn-outline-warning btn-bookmark-interview-q py-0 px-2 rounded-pill" title="Save question to practice later" aria-label="Save question to practice later" data-question-id="q-{{ current_q.index }}" data-question="{{ current_q.question|escape }}" data-category="{{ current_q.type|escape }}" data-company="{{ company_name|default('General', true)|escape }}">
+                      <i class="fa-regular fa-bookmark"></i> <span class="d-none d-sm-inline">Practice later</span>
                     </button>
+                    <a href="/interview/saved-practice" class="btn btn-sm btn-outline-secondary py-0 px-2 rounded-pill" title="View saved interview questions">
+                      <i class="fa-solid fa-folder-open me-1"></i><span class="d-none d-sm-inline">Saved</span>
+                    </a>
                     <button type="button" class="btn btn-sm btn-outline-primary btn-tts py-0 px-2 rounded-pill" title="Read question aloud" data-tts="{{ current_q.question|escape }}" aria-label="Read question aloud">
                       <i class="fa-solid fa-volume-high me-1"></i> Listen
                     </button>
