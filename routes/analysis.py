@@ -1970,6 +1970,16 @@ def dashboard(analysis_id: str) -> str:
             "total_keywords": 0,
         }
 
+    try:
+        from utils.resume_summary_advisor import analyze_resume_summary
+        summary_advisor = analyze_resume_summary(
+            resume_text=(keyword_highlighter or {}).get("raw_resume_text", ""),
+            target_role=selected_role_id or analysis_record.get("company_name") or "Software Developer",
+        )
+    except Exception as sa_err:
+        logger.warning(f"Error running resume summary advisor: {sa_err}")
+        summary_advisor = None
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
@@ -2218,7 +2228,8 @@ def dashboard(analysis_id: str) -> str:
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
         tailoring_checklist=tailoring_checklist,
-        tailoring_checklist_json=json.dumps(tailoring_checklist)
+        tailoring_checklist_json=json.dumps(tailoring_checklist),
+        summary_advisor=summary_advisor,
     )
 
     return jsonify({
@@ -6261,6 +6272,23 @@ def api_download_project_readme():
     response.headers["Content-Type"] = "text/markdown; charset=utf-8"
     response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
     return response
+
+
+@analysis_bp.route("/api/resume/summary-advisor", methods=["POST"])
+def api_resume_summary_advisor():
+    """Critique resume summary, flag cliches, and return 3 grounded alternatives."""
+    from utils.resume_summary_advisor import analyze_resume_summary
+
+    payload = request.get_json(silent=True) or {}
+    resume_text = payload.get("resume_text") or ""
+    target_role = (payload.get("target_role") or "Software Developer").strip()
+    max_words = payload.get("max_words")
+    result = analyze_resume_summary(
+        resume_text=resume_text,
+        target_role=target_role,
+        max_words=int(max_words) if max_words else None,
+    )
+    return jsonify({"success": True, **result}), 200
 
 
 
