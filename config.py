@@ -348,6 +348,23 @@ SECURITY_TXT_CANONICAL_URL = os.getenv("SECURITY_TXT_CANONICAL_URL", "").strip()
 SECURITY_TXT_ACKNOWLEDGMENTS_URL = os.getenv("SECURITY_TXT_ACKNOWLEDGMENTS_URL", "").strip()
 SECURITY_TXT_ENCRYPTION_KEY_URL = os.getenv("SECURITY_TXT_ENCRYPTION_KEY_URL", "").strip()
 
+
+def _configured_allowed_hosts(environ):
+    hosts = [environ.get("ALLOWED_HOSTS", "")]
+    if environ.get("VERCEL") == "1":
+        hosts.extend(
+            environ.get(name, "")
+            for name in (
+                "VERCEL_URL",
+                "VERCEL_BRANCH_URL",
+                "VERCEL_PROJECT_PRODUCTION_URL",
+            )
+        )
+    return ",".join(host for host in hosts if host.strip())
+
+
+ALLOWED_HOSTS = _configured_allowed_hosts(os.environ)
+
 # Trusted proxy hop counts default to zero so forwarded headers are ignored unless configured.
 TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
 TRUSTED_PROXY_FOR = os.getenv("TRUSTED_PROXY_FOR")
@@ -385,6 +402,7 @@ class Config:
     DEBUG = DEBUG
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
+    ALLOWED_HOSTS = ALLOWED_HOSTS
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH

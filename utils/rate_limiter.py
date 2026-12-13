@@ -110,12 +110,13 @@ class InMemoryRateLimiter:
 import os as _os
 import sqlite3 as _sqlite3
 import json as _json
+import tempfile as _tempfile
 
 
 class SharedRateLimiter(InMemoryRateLimiter):
     """
-    Shared sliding-window rate limiter backed by SQLite so multiple application
-    instances (e.g., serverless workers) enforce the exact same limits (#1039).
+    Sliding-window rate limiter backed by SQLite so instances sharing a writable
+    filesystem enforce the same limits (#1039).
     """
 
     def __init__(
@@ -128,11 +129,13 @@ class SharedRateLimiter(InMemoryRateLimiter):
             default_limit=default_limit,
             default_window_seconds=default_window_seconds,
         )
-        self.db_path = db_path or _os.environ.get(
-            "RATE_LIMIT_DB_PATH",
-            _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), "instance", "rate_limits.db"),
+        default_db_path = _os.path.join(
+            _tempfile.gettempdir() if _os.environ.get("VERCEL") == "1"
+            else _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), "instance"),
+            "rate_limits.db",
         )
-        _os.makedirs(_os.path.dirname(self.db_path), exist_ok=True)
+        self.db_path = db_path or _os.environ.get("RATE_LIMIT_DB_PATH") or default_db_path
+        _os.makedirs(_os.path.dirname(_os.path.abspath(self.db_path)), exist_ok=True)
         self._init_db()
 
     def _connect(self) -> _sqlite3.Connection:

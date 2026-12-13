@@ -156,6 +156,7 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
+    app.config["ALLOWED_HOSTS"] = getattr(config, "ALLOWED_HOSTS", "")
 
     # CAPTCHA Protection Settings (#653)
     app.config["CAPTCHA_PROVIDER"] = getattr(config, "CAPTCHA_PROVIDER", "")

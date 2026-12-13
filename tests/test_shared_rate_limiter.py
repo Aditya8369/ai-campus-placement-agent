@@ -3,6 +3,7 @@ Tests for shared rate-limit state across serverless instances (Issue #1039).
 """
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -51,3 +52,14 @@ def test_shared_rate_limiter_get_remaining_and_reset(tmp_path):
     instance_b.reset()
     rem_after, _, _ = instance_a.get_remaining("user_1", max_requests=5, window_seconds=60)
     assert rem_after == 5
+
+
+def test_vercel_rate_limiter_uses_writable_temp_directory(tmp_path, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("RATE_LIMIT_DB_PATH", raising=False)
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+
+    limiter = SharedRateLimiter()
+
+    assert limiter.db_path == str(tmp_path / "rate_limits.db")
+    assert (tmp_path / "rate_limits.db").is_file()

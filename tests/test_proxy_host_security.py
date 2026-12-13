@@ -38,6 +38,28 @@ from utils.proxy_security import (  # noqa: E402
 class TestProxySecurityHelpers(unittest.TestCase):
     """Unit tests covering Host parsing, allowlist checks, IP extraction, and external URLs."""
 
+    def test_vercel_deployment_domains_are_added_to_allowed_hosts(self) -> None:
+        import config
+
+        hosts = config._configured_allowed_hosts(
+            {
+                "VERCEL": "1",
+                "ALLOWED_HOSTS": "custom.example.edu",
+                "VERCEL_URL": "deployment.vercel.app",
+                "VERCEL_BRANCH_URL": "main.vercel.app",
+                "VERCEL_PROJECT_PRODUCTION_URL": "app.example.edu",
+            }
+        )
+        self.assertEqual(
+            parse_allowed_hosts(hosts),
+            [
+                "custom.example.edu",
+                "deployment.vercel.app",
+                "main.vercel.app",
+                "app.example.edu",
+            ],
+        )
+
     def test_proxy_settings_are_available_in_config_namespace(self) -> None:
         import config
 
