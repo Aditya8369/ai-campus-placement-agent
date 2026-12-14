@@ -156,7 +156,7 @@ def extract_education_entries(education_text: str) -> List[Dict[str, Any]]:
     year_pattern = re.compile(r"\b(19\d{2}|20\d{2})\s*(?:[-–to]+\s*(19\d{2}|20\d{2}|present|current))?\b", re.IGNORECASE)
     # Strictly match score with prefix or decimal/percentage format, preventing 4-digit years from matching
     score_pattern = re.compile(
-        r"(?:CGPA|GPA|Score|Percentage|Marks|Grade)\s*[:=\-]?\s*(\d+(?:\.\d+)?\s*(?:/\s*\d+(?:\.\d+)?)?%?)|\b([0-9]\.\d{1,2}(?:\s*/\s*10(?:\.0)?)?)\s*(?:CGPA|GPA)?\b|\b([1-9]\d(?:\.\d+)?%)\b",
+        r"(?:CGPA|GPA|Score|Percentage|Marks|Grade)\s*[:=\-]?\s*(\d+(?:\.\d+)?\s*(?:/\s*\d+(?:\.\d+)?)?%?)|\b([0-9]\.\d{1,2}(?:\s*/\s*(?:10|4|5)(?:\.0+)?)?)\s*(?:CGPA|GPA)?\b|\b([1-9]\d(?:\.\d+)?%)\b",
         re.IGNORECASE
     )
 
@@ -290,7 +290,8 @@ def extract_education_entries(education_text: str) -> List[Dict[str, Any]]:
                 "extraction_status": "extracted" if (deg_match and inst_match and year_match) else "needs_review"
             })
 
-    # Validate each entry completeness
+    # Validate each entry completeness and parse grade scale metadata
+    from utils.cgpa_scale_parser import extract_academic_scores
     for e in entries:
         if not e.get("institution") or not e.get("degree") or not e.get("graduation_year"):
             e["is_incomplete"] = True
@@ -298,6 +299,15 @@ def extract_education_entries(education_text: str) -> List[Dict[str, Any]]:
         else:
             e["is_incomplete"] = False
             e["extraction_status"] = "extracted"
+        if e.get("score"):
+            parsed_scores = extract_academic_scores(e["score"])
+            if parsed_scores:
+                first_grade = parsed_scores[0]
+                e["score_value"] = first_grade["value"]
+                e["score_scale"] = first_grade["scale"]
+                e["score_scale_type"] = first_grade["scale_type"]
+                e["score_scale_stated"] = first_grade["scale_stated"]
+                e["score_in_range"] = first_grade["in_range"]
 
     return entries
 
