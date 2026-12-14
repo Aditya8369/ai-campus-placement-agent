@@ -678,6 +678,28 @@ To help students learn effectively without losing time searching or paying for r
    - `review_note`: Concise peer review note explaining why this resource is valuable.
 5. **Schema Validation**: All resources are validated against `data/schemas/learning_resources.schema.json` in automated CI tests (`tests/test_learning_resources_schema.py`).
 
+### Checking External Resource Links (#1799)
+
+Run `scripts/check_resource_links.py` to verify that external URLs in `data/*.json` (roadmaps, learning resources, company career pages, certifications, and campus jobs) still return HTTP `200 OK`:
+```bash
+# Check all URLs under data/ with retries and backoff
+python scripts/check_resource_links.py
+
+# Check specific files or emit JSON output
+python scripts/check_resource_links.py --files data/learning_resources.json --retries 3 --json
+```
+
+- **Retries & Temporary Network Errors**: Requests attempt `HEAD` (falling back to `GET` on `403`/`405`/`501`) with exponential backoff retries. Temporary network failures (timeouts, DNS glitches, `429`, `5xx`) are logged in the Job Summary as non-fatal and do not fail PRs unless `--strict` is specified. Confirmed non-200 URLs (e.g. `404`/`410`) appear in the **Broken Links** summary table.
+- **CI Schedule & Triggers**: `.github/workflows/resource-link-check.yml` runs weekly (`cron: '0 6 * * 1'`) and on `push`/`pull_request` changes to `data/**/*.json`, writing broken-link tables directly to the GitHub Actions Job Summary (`GITHUB_STEP_SUMMARY`).
+- **How to Ignore a URL**: Add exact URLs or glob patterns to `.link-check-ignore` at the repository root (lines starting with `#` are comments), or pass `--ignore-url <pattern>` on the CLI:
+  ```text
+  # Exact URL ignore
+  https://example.com/some-bot-protected-page
+
+  # Glob pattern ignore
+  https://*.example.com/careers/*
+  ```
+
 
 ## Pull Request Process
 
