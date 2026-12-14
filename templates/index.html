@@ -2202,6 +2202,71 @@
   {% include "_reading_comfort_panel.html" %}
 <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
 <script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
+<script>
+  (function () {
+    const textarea = document.getElementById("resumeTextInput");
+    const banner = document.getElementById("personalDetailsPreCheckBanner");
+    const noteEl = document.getElementById("personalDetailsPreCheckNote");
+    const listEl = document.getElementById("personalDetailsPreCheckList");
+    if (!textarea || !banner || !listEl) return;
+
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    const dismissed = new Set();
+    let timer = null;
+
+    async function runCheck() {
+      const text = textarea.value || "";
+      if (!text.trim()) {
+        banner.classList.add("d-none");
+        return;
+      }
+      try {
+        const res = await fetch("/api/resume/personal-details-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+          body: JSON.stringify({ resume_text: text }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const activeFlags = (data.flags || []).filter((f) => !dismissed.has(f.id));
+        if (!activeFlags.length) {
+          banner.classList.add("d-none");
+          return;
+        }
+        if (noteEl) noteEl.textContent = data.conventions_note || "";
+        listEl.innerHTML = "";
+        activeFlags.forEach((flag) => {
+          const li = document.createElement("li");
+          li.className = "d-flex justify-content-between align-items-start gap-2 bg-white p-2 rounded border";
+          const txt = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = `${flag.label} (${flag.location}): `;
+          const desc = document.createElement("span");
+          desc.textContent = flag.why_left_out + (flag.suggestion ? ` Suggestion: ${flag.suggestion}` : "");
+          txt.append(title, desc);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0";
+          btn.textContent = "Dismiss";
+          btn.addEventListener("click", () => {
+            dismissed.add(flag.id);
+            li.remove();
+            if (!listEl.children.length) banner.classList.add("d-none");
+          });
+          li.append(txt, btn);
+          listEl.appendChild(li);
+        });
+        banner.classList.remove("d-none");
+      } catch {}
+    }
+
+    textarea.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(runCheck, 400);
+    });
+  })();
+</script>
 </body>
 
 </html>
