@@ -238,6 +238,14 @@ def create_safe_fallback_analysis_payload(company_name: str = "General", error_r
     }
 
 
+def _ensure_non_empty_prompt(prompt: str) -> None:
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise AIBadRequestError(
+            "Cannot send an empty prompt to Gemini.",
+            user_friendly_message="Cannot run analysis on an empty document or prompt.",
+        )
+
+
 def generate_text_response(
     system_instruction: str,
     prompt: str,
@@ -254,6 +262,7 @@ def generate_text_response(
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> LLMResponse:
     """Generates plain text (plus normalized `TokenUsage`) using the configured LLM provider."""
+    _ensure_non_empty_prompt(prompt)
     return _llm_generate_text(
         system_instruction=system_instruction,
         prompt=prompt,
@@ -291,6 +300,7 @@ def generate_json_response(
     (defaulting to Gemini) with shared retry, backoff, timeout, PII redaction,
     telemetry, and unified error classification.
     """
+    _ensure_non_empty_prompt(prompt)
     return _llm_generate_json(
         system_instruction=system_instruction,
         prompt=prompt,
@@ -337,6 +347,7 @@ def stream_json_response_sections(
     """
     Streams structured JSON sections from the configured LLM provider (#764, #983).
     """
+    _ensure_non_empty_prompt(prompt)
     yield from _llm_stream_json_sections(
         system_instruction=system_instruction,
         prompt=prompt,

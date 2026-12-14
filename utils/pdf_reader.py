@@ -79,6 +79,10 @@ UNLOCKED_PDF_MESSAGE = (
     "or save/export the PDF without password protection, then try again."
 )
 
+IMAGE_ONLY_PDF_MESSAGE = (
+    "This PDF looks like an image; please export a text-based PDF or paste the text."
+)
+
 
 def _is_pdf_encryption_error(exc: Exception, raw_bytes: Optional[bytes] = None) -> bool:
     """Return True if an exception indicates an encrypted or password-protected PDF."""
@@ -150,8 +154,9 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
     min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
-            "The uploaded PDF appears to be scanned or image-based with no readable text. "
-            "Scanned images are not supported. Please upload a text-based PDF resume or paste your resume text directly."
+            f"{IMAGE_ONLY_PDF_MESSAGE} "
+            "(The uploaded PDF appears to be scanned or image-based with no readable text. "
+            "Scanned images are not supported. Please upload a text-based PDF resume or paste your resume text directly.)"
         )
     return extracted
 
@@ -401,17 +406,19 @@ class ScannedPDFError(ValueError):
             user_message = message
         elif extracted_length == 0:
             user_message = (
-                "The uploaded PDF appears to be scanned or image-based with no readable text. "
+                f"{IMAGE_ONLY_PDF_MESSAGE} "
+                "(The uploaded PDF appears to be scanned or image-based with no readable text. "
                 "Scanned images are not supported. "
                 "PyPDF2 could not extract text from this document. "
-                "Please upload a text-based PDF resume or paste your resume text directly."
+                "Please upload a text-based PDF resume or paste your resume text directly.)"
             )
         else:
             user_message = (
-                f"The uploaded PDF appears to be scanned or image-based (found only {extracted_length} "
-                f"readable characters, minimum {min_required} required). "
+                f"{IMAGE_ONLY_PDF_MESSAGE} "
+                f"(The uploaded PDF appears to be scanned or image-based: found only {extracted_length} "
+                f"readable characters, minimum {min_required} required. "
                 "Scanned images are not supported. "
-                "Please upload a text-based PDF resume or paste your resume text directly."
+                "Please upload a text-based PDF resume or paste your resume text directly.)"
             )
         super().__init__(user_message)
         self.message = user_message
@@ -479,8 +486,6 @@ def extract_text_from_pdf(pdf_path: str) -> str:
 
     text_content = ""
     min_chars = getattr(config, "MIN_PDF_TEXT_CHARS", getattr(config, "MIN_PDF_EXTRACTED_CHARS", MIN_PDF_EXTRACTED_CHARS))
-    PdfReader = lazy_import("PyPDF2", "PdfReader")
-    PdfReadError = lazy_import("PyPDF2.errors", "PdfReadError")
     try:
         logger.info(f"Initiating text extraction from PDF: {pdf_path}")
         reader = PdfReader(pdf_path)
