@@ -6593,5 +6593,16 @@ def api_clear_session_now():
     return jsonify({"success": True, **res}), 200
 
 
+@analysis_bp.route("/api/resume/header-contact-check", methods=["POST"])
+def api_check_header_contacts():
+    """Locally checks resume header email, phone, LinkedIn, and GitHub links without logging PII (#1794)."""
+    from utils.header_contact_checker import check_header_contacts
+
+    payload = request.get_json(silent=True) or {}
+    resume_text = payload.get("resume_text") or ""
+    result = check_header_contacts(resume_text)
+    return jsonify({"success": True, **result}), 200
+
+
 
 

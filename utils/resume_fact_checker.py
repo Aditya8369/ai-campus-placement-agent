@@ -151,6 +151,9 @@ def run_resume_fact_check(resume_text: str) -> Dict[str, Any]:
     metric_issues = check_metrics_and_numbers(resume_text)
     profile_checks = check_contact_and_profiles(resume_text)
 
+    from utils.header_contact_checker import check_header_contacts
+    header_contact_check = check_header_contacts(resume_text)
+
     # Base score of 100, deducting for inconsistencies
     deductions = (len(timeline_issues) * 15) + (len(metric_issues) * 10)
     missing_profiles = sum(1 for p in profile_checks if not p["verified"])
@@ -187,5 +190,6 @@ def run_resume_fact_check(resume_text: str) -> Dict[str, Any]:
         "timeline_issues": timeline_issues,
         "metric_issues": metric_issues,
         "profile_checks": profile_checks,
+        "header_contact_check": header_contact_check,
         "checklist": checklist,
     }
