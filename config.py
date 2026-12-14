@@ -27,6 +27,7 @@ class Config:
     MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
     MAX_PASTED_RESUME_CHARS = int(os.getenv("MAX_PASTED_RESUME_CHARS", "15000"))
     MIN_PASTED_RESUME_CHARS = int(os.getenv("MIN_PASTED_RESUME_CHARS", "100"))
+    TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
 
     # Structured Logging Configuration (DEBUG, INFO, WARNING, ERROR, CRITICAL)
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -356,6 +357,10 @@ TRUSTED_PROXY_HOST = int(os.getenv("TRUSTED_PROXY_HOST", "0"))
 TRUSTED_PROXY_PREFIX = int(os.getenv("TRUSTED_PROXY_PREFIX", "0"))
 
 
+# Configurable Timeline Gap Notification Threshold (#1803)
+TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
+
+
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
     DATABASE_PATH = str(DATABASE_PATH)
@@ -399,6 +404,7 @@ class Config:
     ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
     ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
+    TIMELINE_GAP_THRESHOLD_MONTHS = TIMELINE_GAP_THRESHOLD_MONTHS
 
 
 

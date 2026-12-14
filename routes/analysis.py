@@ -3299,9 +3299,16 @@ def api_get_analysis_timeline(analysis_id: str):
         or results.get("resume_text")
         or ""
     )
-    from utils.resume_timeline_service import analyze_resume_timeline
+    from utils.resume_timeline_service import (
+        analyze_resume_timeline,
+        get_default_gap_threshold_months,
+    )
     dismissed_ids = flask_session.get(f"dismissed_timeline_flags_{analysis_id}", [])
-    gap_threshold = request.args.get("gap_threshold", default=6, type=int)
+    gap_threshold = request.args.get(
+        "gap_threshold",
+        default=get_default_gap_threshold_months(),
+        type=int,
+    )
 
     timeline_data = analyze_resume_timeline(
         raw_resume,
@@ -3396,9 +3403,16 @@ def api_check_resume_timeline():
     try:
         data = request.get_json(silent=True) or {}
         resume_text = data.get("resume_text", "")
-        gap_threshold = int(data.get("gap_threshold_months", 6))
-
-        from utils.resume_timeline_service import analyze_resume_timeline
+        from utils.resume_timeline_service import (
+            analyze_resume_timeline,
+            get_default_gap_threshold_months,
+        )
+        raw_gap = data.get("gap_threshold_months")
+        gap_threshold = (
+            int(raw_gap)
+            if raw_gap is not None
+            else get_default_gap_threshold_months()
+        )
         timeline_result = analyze_resume_timeline(resume_text, gap_threshold_months=gap_threshold)
         return jsonify({
             "status": "success",
