@@ -119,6 +119,13 @@ def create_app(config_override=None) -> Flask:
 
     configure_logging(app=app)
     app.secret_key = config.FLASK_SECRET_KEY
+    is_prod_mode = (
+        getattr(config, "IS_VERCEL", False)
+        or os.getenv("FLASK_ENV", "").strip().lower() == "production"
+        or os.getenv("APP_ENV", "").strip().lower() == "production"
+    )
+    if hasattr(config, "validate_secret_key"):
+        config.validate_secret_key(app.secret_key, is_production=is_prod_mode, target_logger=app.logger)
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_CONTENT_LENGTH
     app.config["DEBUG"] = getattr(config, "DEBUG", False)
 

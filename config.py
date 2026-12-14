@@ -1,4 +1,6 @@
+import logging
 import os
+from typing import Optional
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -126,20 +128,69 @@ LLM_API_KEY = os.getenv("LLM_API_KEY", OPENAI_API_KEY)
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", OPENAI_BASE_URL).strip()
 LLM_MODEL = os.getenv("LLM_MODEL", OPENAI_MODEL).strip()
 FLASK_SECRET_KEY = os.getenv("FLASK_SECRET_KEY") or os.getenv("SECRET_KEY")
-if IS_VERCEL or os.getenv("FLASK_ENV", "").strip().lower() == "production":
-    # A serverless deployment must never sign sessions with the shared local default.
-    secret_value = (FLASK_SECRET_KEY or "").strip()
-    if (
-        len(secret_value.encode("utf-8")) < 32
-        or len(set(secret_value)) < 2
-        or secret_value.lower().startswith(("replace_", "change-", "changeme", "your_", "your-"))
-    ):
+MIN_SECRET_KEY_BYTES = 32
+WEAK_SECRET_PREFIXES = (
+    "replace_",
+    "change-",
+    "changeme",
+    "your_",
+    "your-",
+    "dev-secret",
+    "default-secret",
+    "fallback-dev-secret",
+    "placeholder",
+    "example",
+)
+WEAK_EXACT_SECRETS = frozenset({
+    "secret",
+    "secret-key",
+    "secret_key",
+    "ai-campus-placement-agent",
+})
+
+
+def is_weak_secret_key(secret_value: Optional[str]) -> bool:
+    """Returns True when a session signing key is missing, default/placeholder, or < 32 bytes."""
+    cleaned = (secret_value or "").strip()
+    lowered = cleaned.lower()
+    return (
+        len(cleaned.encode("utf-8")) < MIN_SECRET_KEY_BYTES
+        or len(set(cleaned)) < 2
+        or lowered.startswith(WEAK_SECRET_PREFIXES)
+        or lowered in WEAK_EXACT_SECRETS
+    )
+
+
+def validate_secret_key(secret_value: Optional[str], is_production: bool, target_logger=None) -> None:
+    """Enforces strong SECRET_KEY in production and logs a warning in development."""
+    if not is_weak_secret_key(secret_value):
+        return
+    if is_production:
         raise RuntimeError(
             "Production requires FLASK_SECRET_KEY (or SECRET_KEY) with at least "
             "32 bytes of random secret material, not a default or placeholder."
         )
+    log = target_logger or logging.getLogger(__name__)
+    log.warning(
+        "Weak or default FLASK_SECRET_KEY / SECRET_KEY detected in development mode "
+        "(missing, placeholder, or shorter than 32 bytes). Generate a strong random key before production."
+    )
+
+
+_IS_SECRET_PROD_ENV = (
+    IS_VERCEL
+    or os.getenv("FLASK_ENV", "").strip().lower() == "production"
+    or os.getenv("APP_ENV", "").strip().lower() == "production"
+)
+
+if _IS_SECRET_PROD_ENV:
+    # A production deployment must never sign sessions with a missing, short, or default secret.
+    validate_secret_key(FLASK_SECRET_KEY, is_production=True)
 elif not FLASK_SECRET_KEY:
     FLASK_SECRET_KEY = os.getenv("DEFAULT_SECRET_KEY", "dev-secret-key-12345")
+
+if not _IS_SECRET_PROD_ENV:
+    validate_secret_key(FLASK_SECRET_KEY, is_production=False)
 
 ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
 REQUIRE_ADMIN_2FA = os.getenv("REQUIRE_ADMIN_2FA", "false").lower() == "true"

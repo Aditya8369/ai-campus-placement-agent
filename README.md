@@ -339,12 +339,22 @@ Create your local `.env` configuration file from the provided safe template:
   copy .env.example .env
   ```
 
-Open `.env` in your text editor and supply your Gemini API key:
+Open `.env` in your text editor and supply a cryptographically random `FLASK_SECRET_KEY` (or `SECRET_KEY`) and your Gemini API key:
 ```env
-FLASK_SECRET_KEY=change-this-to-a-random-secret-string
+FLASK_SECRET_KEY=<generated-64-char-hex-secret>
 GEMINI_API_KEY=AIzaSy...your-gemini-api-key-here
 ```
-> **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git.
+
+Generate a strong 32+ byte secret key with either command:
+```bash
+# Python
+python -c "import secrets; print(secrets.token_hex(32))"
+
+# OpenSSL
+openssl rand -hex 32
+```
+
+> **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git. In production (`FLASK_ENV=production`, `APP_ENV=production`, or `VERCEL=1`), the app refuses to start if `FLASK_SECRET_KEY`/`SECRET_KEY` is missing, a default/placeholder, or shorter than 32 characters; in development mode, a warning is logged instead.
 
 #### 6. Start the Application
 
