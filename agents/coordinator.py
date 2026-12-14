@@ -39,7 +39,11 @@ from agents.roadmap_agent import RoadmapAgent
 from agents.interview_agent import InterviewAgent
 from analyzers.pipeline import AnalyzerPipeline
 from analyzers.registry import AnalyzerRegistry
-from utils.pdf_reader import standardize_resume_sections, format_standardized_resume
+from utils.pdf_reader import (
+    IMAGE_ONLY_PDF_MESSAGE,
+    format_standardized_resume,
+    standardize_resume_sections,
+)
 from utils.skill_evidence_mapper import map_skill_evidence
 
 logger = logging.getLogger(__name__)
@@ -95,6 +99,8 @@ Candidate Resume Text:
            tagged with the active `Config.PROMPT_VERSION` and TTL expiry.
         """
         options = dict(selected_options or {})
+        if not isinstance(resume_text, str) or not resume_text.strip():
+            raise ValueError(IMAGE_ONLY_PDF_MESSAGE)
         register_sensitive_text(resume_text)
         register_sensitive_text(options.get("job_description"))
         bind_log_context(
@@ -148,6 +154,8 @@ Candidate Resume Text:
         Runs the placement preparation analysis workflow using a single Gemini model call.
         Optionally emits progress milestones via on_progress callback if supplied.
         """
+        if not isinstance(resume_text, str) or not resume_text.strip():
+            raise ValueError(IMAGE_ONLY_PDF_MESSAGE)
         register_sensitive_text(resume_text)
         register_sensitive_text(job_description)
         bind_log_context(request_id=get_current_request_id())
