@@ -16,6 +16,7 @@ Design Principles:
 - Dismissable flags with session/storage persistence.
 """
 
+import os
 import re
 import hashlib
 import logging
@@ -25,6 +26,20 @@ from typing import Dict, List, Any, Optional, Tuple
 logger = logging.getLogger(__name__)
 
 DEFAULT_GAP_THRESHOLD_MONTHS = 6
+
+
+def get_default_gap_threshold_months() -> int:
+    """Returns the configured timeline gap threshold in months (minimum 1)."""
+    try:
+        import config
+        raw = getattr(config, "TIMELINE_GAP_THRESHOLD_MONTHS", DEFAULT_GAP_THRESHOLD_MONTHS)
+        return max(1, int(raw))
+    except Exception:
+        raw_env = os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", str(DEFAULT_GAP_THRESHOLD_MONTHS))
+        try:
+            return max(1, int(raw_env))
+        except (TypeError, ValueError):
+            return DEFAULT_GAP_THRESHOLD_MONTHS
 CURRENT_YEAR = datetime.now(timezone.utc).year
 CURRENT_MONTH = datetime.now(timezone.utc).month
 
@@ -291,8 +306,17 @@ def extract_timeline_items_from_text(resume_text: str) -> List[TimelineItem]:
     items: List[TimelineItem] = []
     current_section = "experience"
 
+    single_date_expr = (
+        r"(?:"
+        r"(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Spring|Summer|Fall|Autumn|Winter)[.,]?\s+(?:19|20)\d{2})"
+        r"|(?:(?:19|20)\d{2}[/.-](?:1[0-2]|0?[1-9])(?!\d))"
+        r"|(?:(?:1[0-2]|0?[1-9])[/.-](?:19|20)\d{2})"
+        r"|(?:(?:19|20)\d{2})"
+        r")"
+    )
+    present_expr = r"(?:Present|Current(?:ly)?|Ongoing|Now|Till\s+Date|To\s+Date|Active)"
     range_regex = re.compile(
-        r"(?P<start>(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Spring|Summer|Fall|Winter)[.,]?\s+)?(?:[01]?\d[/.-])?(?:19|20)\d{2})\s*(?:[-–—]|to|until|thru|through)\s*(?:(?:expected|anticipated|est\.?)\s+)?(?P<end>(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Spring|Summer|Fall|Winter)[.,]?\s+)?(?:[01]?\d[/.-])?(?:19|20)\d{2}|Present|Current|Ongoing|Now|Till Date)",
+        rf"(?P<start>{single_date_expr})\s*(?:[-–—]|to|until|thru|through)\s*(?:(?:expected|anticipated|est\.?)\s+)?(?P<end>{single_date_expr}|{present_expr})\b",
         re.IGNORECASE,
     )
 
@@ -305,7 +329,7 @@ def extract_timeline_items_from_text(resume_text: str) -> List[TimelineItem]:
         if re.match(r"^[#*_\-\s]*(?:education|academics|qualifications)\b", lower):
             current_section = "education"
             continue
-        elif re.match(r"^[#*_\-\s]*(?:experience|work|employment|internships|history)\b", lower):
+        elif re.match(r"^[#*_\-\s]*(?:(?:work\s+)?experience|employment|internships?|career|history)\b", lower):
             current_section = "experience"
             continue
         elif re.match(r"^[#*_\-\s]*(?:projects|academic projects|technical projects)\b", lower):
@@ -422,7 +446,7 @@ def make_flag_id(flag_type: str, context_str: str) -> str:
 
 def analyze_resume_timeline(
     resume_text: str,
-    gap_threshold_months: int = DEFAULT_GAP_THRESHOLD_MONTHS,
+    gap_threshold_months: Optional[int] = None,
     dismissed_flag_ids: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """
@@ -440,6 +464,11 @@ def analyze_resume_timeline(
     - Unparseable dates never throw exceptions.
     - Dismissable flag persistence support.
     """
+    resolved_gap_threshold = (
+        get_default_gap_threshold_months()
+        if gap_threshold_months is None
+        else max(1, int(gap_threshold_months))
+    )
     dismissed_set = set(dismissed_flag_ids or [])
     items = extract_timeline_items_from_text(resume_text)
 
@@ -594,8 +623,12 @@ def analyze_resume_timeline(
                 continue
 
             overlap_m = calculate_overlap_months(a.start_date, a.end_date, b.start_date, b.end_date)
-            # Only flag significant overlaps of 2 or more months between distinct organizations
-            if overlap_m >= 2 and a.organization.lower() != b.organization.lower():
+            # Flag significant overlaps of 2+ months between distinct roles/organizations
+            distinct_roles = (
+                a.organization.lower() != b.organization.lower()
+                or (a.organization == "Organization" and b.organization == "Organization" and a.title.lower() != b.title.lower())
+            )
+            if overlap_m >= 2 and distinct_roles:
                 flag_id = make_flag_id("overlap", f"{a.title}:{b.title}:{a.start_date.raw}:{b.start_date.raw}")
                 flags.append({
                     "flag_id": flag_id,
@@ -628,8 +661,12 @@ def analyze_resume_timeline(
             # Only check for a gap if current entry ended before next entry started
             if curr.end_date < next_it.start_date:
                 gap_months = calculate_months_between(curr.end_date, next_it.start_date)
-                if gap_months >= gap_threshold_months:
+                if gap_months >= resolved_gap_threshold:
                     flag_id = make_flag_id("gap", f"{curr.title}:{next_it.title}:{curr.end_date.raw}:{next_it.start_date.raw}")
+                    gap_tip = (
+                        "Tip: You can add a brief neutral note highlighting independent projects, open-source contributions, "
+                        "certifications, freelance work, exam preparation, or coursework completed during this interval."
+                    )
                     flags.append({
                         "flag_id": flag_id,
                         "type": "gap",
@@ -643,10 +680,8 @@ def analyze_resume_timeline(
                             f"There is an apparent {gap_months}-month gap between the conclusion of '{curr.title}' "
                             f"({curr.end_date.format_display()}) and the start of '{next_it.title}' ({next_it.start_date.format_display()})."
                         ),
-                        "suggestion": (
-                            "Consider highlighting independent projects, open-source contributions, certifications, "
-                            "freelance work, exam preparation, or coursework pursued during this interval, or use year-only formats if dates allow."
-                        ),
+                        "tip": gap_tip,
+                        "suggestion": gap_tip,
                         "is_dismissed": flag_id in dismissed_set,
                     })
 
@@ -660,7 +695,7 @@ def analyze_resume_timeline(
         "total_flags": len(flags),
         "active_flags_count": len(active_flags),
         "dismissed_flags_count": len(flags) - len(active_flags),
-        "gap_threshold_months": gap_threshold_months,
+        "gap_threshold_months": resolved_gap_threshold,
         "summary": {
             "gaps_count": sum(1 for f in flags if f["type"] == "gap"),
             "overlaps_count": sum(1 for f in flags if f["type"] == "overlap"),

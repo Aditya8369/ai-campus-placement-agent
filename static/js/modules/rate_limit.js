@@ -75,6 +75,22 @@ export function syncRateLimitFromHeaders(response, scope) {
         updateRateLimitIndicator(scope, remaining, limit);
       }
     }
+    const dailyRemainingHeader = response.headers.get("X-Daily-Remaining");
+    const dailyLimitHeader = response.headers.get("X-Daily-Limit");
+    if (dailyRemainingHeader !== null) {
+      const dailyRemaining = Math.max(0, parseInt(dailyRemainingHeader, 10) || 0);
+      const dailyEl = document.getElementById("analyzeDailyQuotaIndicator");
+      const dailyCountEl = document.getElementById("analyzeDailyRemaining");
+      if (dailyEl) {
+        dailyEl.setAttribute("data-daily-remaining", String(dailyRemaining));
+        if (dailyLimitHeader !== null) {
+          dailyEl.setAttribute("data-daily-limit", String(dailyLimitHeader));
+        }
+      }
+      if (dailyCountEl) {
+        dailyCountEl.textContent = String(dailyRemaining);
+      }
+    }
   } catch (err) {
     console.debug("Could not parse rate limit headers:", err);
   }
@@ -100,6 +116,7 @@ export function startRateLimitCountdown({
   submitButton,
   noticeContainer,
   messageElement,
+  customMessage,
   scope = "default",
   onComplete,
 }) {
@@ -136,7 +153,7 @@ export function startRateLimitCountdown({
       cdEl.textContent = formatted;
     }
     if (msgEl) {
-      msgEl.textContent = "Rate limit reached.";
+      msgEl.textContent = customMessage || "Rate limit reached.";
     }
   }
 
@@ -203,6 +220,7 @@ export function handleRateLimitResponse(response, data, elements = {}) {
     submitButton: elements.submitButton,
     noticeContainer: elements.noticeContainer,
     messageElement: elements.messageElement,
+    customMessage: data && data.message ? data.message : undefined,
     scope: scope,
     onComplete: elements.onComplete,
   });

@@ -5,7 +5,9 @@ from utils.resume_diff_engine import (
     ResumeDiffError,
     compare_resume_versions,
     delete_resume_version,
+    get_max_resume_versions,
     list_resume_versions,
+    rename_resume_version,
     save_resume_version,
 )
 
@@ -24,6 +26,7 @@ def _resolve_diff_user_id() -> str:
 def resume_diff_page():
     user_id = _resolve_diff_user_id()
     versions = list_resume_versions(user_id=user_id)
+    max_versions = get_max_resume_versions()
     initial_comparison = None
     if len(versions) >= 2:
         initial_comparison = compare_resume_versions(
@@ -41,6 +44,7 @@ def resume_diff_page():
     return render_template(
         "resume_diff.html",
         versions=versions,
+        max_versions=max_versions,
         initial_comparison=initial_comparison,
     )
 
@@ -49,7 +53,13 @@ def resume_diff_page():
 def api_list_resume_versions():
     user_id = _resolve_diff_user_id()
     versions = list_resume_versions(user_id=user_id)
-    return jsonify({"success": True, "count": len(versions), "versions": versions}), 200
+    max_versions = get_max_resume_versions()
+    return jsonify({
+        "success": True,
+        "count": len(versions),
+        "max_versions": max_versions,
+        "versions": versions,
+    }), 200
 
 
 @resume_diff_bp.route("/api/resume-versions", methods=["POST"])
@@ -58,7 +68,24 @@ def api_save_resume_version():
     payload = request.get_json(silent=True) or {}
     try:
         saved = save_resume_version(user_id=user_id, payload=payload)
-        return jsonify({"success": True, "version": saved}), 201
+        return jsonify({
+            "success": True,
+            "version": saved,
+            "max_versions": get_max_resume_versions(),
+        }), 201
+    except ResumeDiffError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@resume_diff_bp.route("/api/resume-versions/<version_id>", methods=["PATCH", "PUT"])
+@resume_diff_bp.route("/api/resume-versions/<version_id>/rename", methods=["POST"])
+def api_rename_resume_version(version_id: str):
+    user_id = _resolve_diff_user_id()
+    payload = request.get_json(silent=True) or {}
+    new_label = payload.get("version_label") if payload.get("version_label") is not None else payload.get("label", "")
+    try:
+        updated = rename_resume_version(user_id=user_id, version_id=version_id, new_label=new_label)
+        return jsonify({"success": True, "version": updated}), 200
     except ResumeDiffError as exc:
         return jsonify({"success": False, "message": exc.message}), exc.status_code
 
@@ -66,7 +93,10 @@ def api_save_resume_version():
 @resume_diff_bp.route("/api/resume-versions/<version_id>", methods=["DELETE"])
 def api_delete_resume_version(version_id: str):
     user_id = _resolve_diff_user_id()
-    deleted = delete_resume_version(user_id=user_id, version_id=version_id)
+    try:
+        deleted = delete_resume_version(user_id=user_id, version_id=version_id)
+    except ResumeDiffError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
     if not deleted:
         return jsonify({"success": False, "message": "Resume revision not found."}), 404
     return jsonify({"success": True}), 200

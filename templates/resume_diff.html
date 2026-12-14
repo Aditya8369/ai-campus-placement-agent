@@ -36,8 +36,11 @@
 
     <!-- Step 1: Save a New Resume Revision -->
     <section class="card shadow-sm mb-4">
-      <div class="card-header">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h2 class="h5 mb-0">1. Save a Resume Revision Snapshot</h2>
+        <span id="versionLimitBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle">
+          {{ versions|length }} / {{ max_versions|default(10) }} versions saved
+        </span>
       </div>
       <div class="card-body">
         <form id="saveResumeVersionForm" class="row g-3">
@@ -67,6 +70,39 @@
             </button>
           </div>
         </form>
+      </div>
+    </section>
+
+    <!-- Saved Versions Management (Rename & Delete by Owner) -->
+    <section class="card shadow-sm mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0">Saved Resume Versions</h2>
+        <span class="small text-muted">Rename or delete versions owned by your account</span>
+      </div>
+      <div class="card-body p-0">
+        <ul id="savedVersionsList" class="list-group list-group-flush">
+          {% if versions %}
+            {% for v in versions %}
+            <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2" data-version-id="{{ v.id }}">
+              <div>
+                <strong class="version-label-text">{{ v.version_label }}</strong>
+                {% if v.target_company or v.target_role %}
+                  <span class="badge bg-light text-dark border ms-1">{{ v.target_company or 'General' }}{% if v.target_role %} · {{ v.target_role }}{% endif %}</span>
+                {% endif %}
+                <div class="small text-muted">
+                  Overall: {{ v.ats_score }}% &bull; {{ v.keyword_count }} keywords &bull; {{ v.word_count }} words
+                </div>
+              </div>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-primary btn-rename-version" data-id="{{ v.id }}" data-label="{{ v.version_label }}">Rename</button>
+                <button type="button" class="btn btn-outline-danger btn-delete-version" data-id="{{ v.id }}" data-label="{{ v.version_label }}">Delete</button>
+              </div>
+            </li>
+            {% endfor %}
+          {% else %}
+            <li class="list-group-item text-muted small py-3 text-center">No saved versions yet.</li>
+          {% endif %}
+        </ul>
       </div>
     </section>
 
@@ -100,6 +136,18 @@
       </div>
 
       <div class="card-body">
+        <!-- Better Version Banner -->
+        <div id="betterVersionBanner" class="alert alert-info py-2 px-3 small mb-3 {% if not initial_comparison %}d-none{% endif %}">
+          {% if initial_comparison %}
+            <strong>Higher Scoring Version:</strong>
+            {% if initial_comparison.metrics.winner == 'tie' %}
+              Tie ({{ initial_comparison.base_version.ats_score }}% overall)
+            {% else %}
+              {{ initial_comparison.metrics.higher_scoring_version_label }} ({{ initial_comparison.metrics.score_delta_formatted }} pts vs base)
+            {% endif %}
+          {% endif %}
+        </div>
+
         <!-- Delta KPI Cards -->
         <div class="row g-3 mb-4" id="diffMetricsStrip">
           <div class="col-6 col-md-3">
@@ -143,8 +191,8 @@
 
         <!-- Newly Gained Keywords Bar -->
         <div class="mb-3 p-3 rounded border bg-body-tertiary" id="gainedKeywordsBar">
-          <strong class="small d-block mb-1">Newly Gained Technical Keywords (Base → Target):</strong>
-          <div id="gainedKeywordsPills" class="d-flex flex-wrap gap-1">
+          <strong class="small d-block mb-1">Detected Keywords Comparison (Base → Target):</strong>
+          <div id="gainedKeywordsPills" class="d-flex flex-wrap gap-1 mb-2">
             {% if initial_comparison and initial_comparison.metrics.gained_keywords %}
               {% for kw in initial_comparison.metrics.gained_keywords %}
               <span class="badge bg-success">+ {{ kw }}</span>
@@ -152,6 +200,49 @@
             {% else %}
               <span class="small text-muted">Save two revisions and compare to highlight newly gained keywords.</span>
             {% endif %}
+          </div>
+          <div id="lostAndSharedKeywordsBar" class="d-flex flex-wrap gap-1 small">
+            {% if initial_comparison %}
+              {% for kw in initial_comparison.metrics.shared_keywords %}
+              <span class="badge bg-secondary-subtle text-secondary border">= {{ kw }}</span>
+              {% endfor %}
+              {% for kw in initial_comparison.metrics.lost_keywords %}
+              <span class="badge bg-danger">- {{ kw }}</span>
+              {% endfor %}
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Section Scores Comparison Table -->
+        <div class="mb-3">
+          <h3 class="h6 fw-semibold mb-2">Section Scores Comparison (0-100)</h3>
+          <div class="table-responsive border rounded">
+            <table class="table table-sm mb-0" id="sectionScoresComparisonTable">
+              <thead class="table-light">
+                <tr>
+                  <th>Section</th>
+                  <th class="text-center">Base Score</th>
+                  <th class="text-center">Target Score</th>
+                  <th class="text-center">Delta</th>
+                  <th class="text-center">Better Version</th>
+                </tr>
+              </thead>
+              <tbody id="sectionScoresTableBody">
+                {% if initial_comparison and initial_comparison.section_comparison %}
+                  {% for sec in initial_comparison.section_comparison %}
+                  <tr>
+                    <td class="fw-semibold">{{ sec.label }}</td>
+                    <td class="text-center">{{ sec.base_score }}</td>
+                    <td class="text-center">{{ sec.target_score }}</td>
+                    <td class="text-center">{{ sec.delta_formatted }}</td>
+                    <td class="text-center">{{ sec.better }}</td>
+                  </tr>
+                  {% endfor %}
+                {% else %}
+                  <tr><td colspan="5" class="text-center text-muted small py-2">Compare two versions to view section scores.</td></tr>
+                {% endif %}
+              </tbody>
+            </table>
           </div>
         </div>
 

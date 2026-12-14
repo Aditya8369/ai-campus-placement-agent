@@ -1,257 +1,597 @@
 """
-Student Personal Data Download & Export Package Service (#258)
-===============================================================
-Generates a comprehensive, portable personal data package for student users in compliance
-with privacy and personal data portability standards (e.g. GDPR Art 20).
+Student Personal Data Download & Export Package Service (#258, #469, #1811)
+========================================================================
+Generates a comprehensive, portable personal data package for signed-in student
+users in compliance with privacy and data portability expectations.
 
 What is Included in the Data Package:
-1. Student Profile & Account Metadata (Name, Email, Graduation Year, CGPA, Target Role, Target Company)
-2. Complete Resume Placement Analysis History (ATS scores, match breakdowns, skill gaps, roadmaps)
-3. Job Application Records (Tracked applications, stages, companies, application dates, notes)
-4. Saved Interview Preparation Notes & Custom Cheat Sheets
+1. Student Profile & Account Metadata
+2. Complete Resume Placement Analysis History & Saved Results
+3. Job Application Records
+4. Saved Interview Preparation Notes & Bookmarks
 5. Mock Interview Performance History & Evaluated Transcripts
-6. Coding Practice Submissions & Question Bookmarks
-7. Calendar Preparation Events & Deadlines
-8. Multi-Role Capability Benchmarks
+6. Saved Practice & Comparison Results (batch comparisons, coding, aptitude, GD)
+7. Calendar Preparation Events & Analysis Annotations
 
 Strict Security Guarantees:
-- PASSWORDS, password hashes, reset tokens, and session secrets are EXCLUDED.
-- Authentication tokens and API keys are completely stripped.
-- Multi-Tenant Isolation: Enforces that candidates can ONLY export their own personal records.
-- Outputs as a structured, compressed ZIP archive containing cleanly organized JSON and Markdown files.
+- Passwords, password hashes, reset/verification tokens, 2FA secrets/backup codes,
+  API keys, and session secrets are EXCLUDED.
+- Multi-Tenant Isolation: Only the signed-in student's own records are exported.
+- Large exports stream incrementally from SQLite via bounded cursor batches
+  without buffering giant payloads or writing temporary files to disk.
 """
 
-import sqlite3
-import json
-import zipfile
 import io
+import json
 import logging
-from typing import Dict, Any, List, Optional, Generator
+import sqlite3
+import zipfile
 from datetime import datetime, timezone
+from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
 
 from utils.database import get_db_connection
 
 logger = logging.getLogger(__name__)
 
+_SECRET_KEY_SUBSTRINGS = (
+    "password",
+    "token",
+    "secret",
+    "salt",
+    "hash",
+    "credential",
+    "api_key",
+    "apikey",
+    "private_key",
+    "auth_session",
+    "session_id",
+    "two_factor",
+    "backup_code",
+    "authorization",
+)
+
 
 def _sanitize_record(data: Any) -> Any:
     """
-    Recursively removes any fields containing passwords, tokens, hashes,
-    or internal session security credentials to guarantee strict privacy.
+    Recursively removes any fields whose keys indicate passwords, tokens, hashes,
+    2FA secrets, API keys, or session security credentials.
     """
     if isinstance(data, dict):
-        clean = {}
+        clean: Dict[str, Any] = {}
         for k, v in data.items():
             k_lower = str(k).lower()
-            if any(s in k_lower for s in ("password", "token", "secret", "salt", "hash", "credential")):
+            if any(s in k_lower for s in _SECRET_KEY_SUBSTRINGS):
                 continue
             clean[k] = _sanitize_record(v)
         return clean
-    elif isinstance(data, list):
+    if isinstance(data, list):
         return [_sanitize_record(item) for item in data]
     return data
 
 
+def _parse_json_field(raw_val: Any, default: Any) -> Any:
+    if raw_val is None or raw_val == "":
+        return default
+    if isinstance(raw_val, (dict, list)):
+        return raw_val
+    try:
+        return json.loads(raw_val)
+    except Exception:
+        return default
+
+
+def _table_exists(cursor: sqlite3.Cursor, table_name: str) -> bool:
+    cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?",
+        (table_name,),
+    )
+    return cursor.fetchone() is not None
+
+
+def _table_columns(cursor: sqlite3.Cursor, table_name: str) -> set:
+    if not _table_exists(cursor, table_name):
+        return set()
+    cursor.execute(f"PRAGMA table_info({table_name})")
+    return {row["name"] for row in cursor.fetchall()}
+
+
+def _transform_analysis_row(row: sqlite3.Row) -> Dict[str, Any]:
+    rec = dict(row)
+    rec["results"] = _parse_json_field(rec.pop("results_json", None), {})
+    return rec
+
+
+def _transform_interview_row(row: sqlite3.Row) -> Dict[str, Any]:
+    rec = dict(row)
+    rec["questions"] = _parse_json_field(rec.pop("questions_json", None), [])
+    rec["answers"] = _parse_json_field(rec.pop("answers_json", None), [])
+    return rec
+
+
+def _transform_bookmark_row(row: sqlite3.Row) -> Dict[str, Any]:
+    rec = dict(row)
+    rec["problem"] = _parse_json_field(rec.pop("problem_data", None), {})
+    return rec
+
+
+def _transform_batch_comparison_row(row: sqlite3.Row) -> Dict[str, Any]:
+    rec = dict(row)
+    rec["companies"] = _parse_json_field(rec.pop("companies_json", None), [])
+    rec["results"] = _parse_json_field(rec.pop("results_json", None), {})
+    return rec
+
+
+def _transform_coding_submission_row(row: sqlite3.Row) -> Dict[str, Any]:
+    rec = dict(row)
+    rec["test_results"] = _parse_json_field(rec.pop("test_results_json", None), [])
+    return rec
+
+
+def _transform_aptitude_row(row: sqlite3.Row) -> Dict[str, Any]:
+    rec = dict(row)
+    rec["topic_accuracy"] = _parse_json_field(rec.pop("topic_accuracy_json", None), {})
+    rec["weak_topics"] = _parse_json_field(rec.pop("weak_topics_json", None), [])
+    rec["results"] = _parse_json_field(rec.pop("results_json", None), {})
+    return rec
+
+
+def _transform_gd_row(row: sqlite3.Row) -> Dict[str, Any]:
+    rec = dict(row)
+    rec["feedback"] = _parse_json_field(rec.pop("feedback_json", None), {})
+    return rec
+
+
+def _fetch_profile_section(conn: sqlite3.Connection, sid: str) -> Dict[str, Any]:
+    cursor = conn.cursor()
+    user_cols = _table_columns(cursor, "users")
+    user_select_cols = [
+        c
+        for c in ("id", "name", "email", "role", "created_at", "is_verified")
+        if c in user_cols
+    ]
+    if user_select_cols:
+        cursor.execute(
+            f"SELECT {', '.join(user_select_cols)} FROM users WHERE id = ?",
+            (sid,),
+        )
+        user_row = cursor.fetchone()
+        user_profile = dict(user_row) if user_row else {"id": sid, "name": "Anonymous Candidate"}
+    else:
+        user_profile = {"id": sid, "name": "Anonymous Candidate"}
+
+    candidate_profile: Dict[str, Any] = {}
+    if _table_exists(cursor, "student_profiles"):
+        cursor.execute("SELECT * FROM student_profiles WHERE student_id = ?", (sid,))
+        sp_row = cursor.fetchone()
+        if sp_row:
+            candidate_profile = dict(sp_row)
+
+    return _sanitize_record(
+        {
+            "account": user_profile,
+            "placement_profile": candidate_profile,
+        }
+    )
+
+
+def _iter_section_rows(
+    conn: sqlite3.Connection,
+    sid: str,
+    table_name: str,
+    sql_builder: Callable[[sqlite3.Cursor], Optional[Tuple[str, tuple]]],
+    transform_fn: Optional[Callable[[sqlite3.Row], Dict[str, Any]]] = None,
+    batch_size: int = 50,
+) -> Generator[Dict[str, Any], None, None]:
+    """Stream rows for a single user-owned section using bounded SQLite fetchmany batches."""
+    cursor = conn.cursor()
+    if not _table_exists(cursor, table_name):
+        return
+    built = sql_builder(cursor)
+    if not built:
+        return
+    query, params = built
+    cursor.execute(query, params)
+    while True:
+        rows = cursor.fetchmany(batch_size)
+        if not rows:
+            break
+        for row in rows:
+            record = transform_fn(row) if transform_fn else dict(row)
+            yield _sanitize_record(record)
+
+
+def _build_analyses_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "analyses")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "resume_filename",
+            "company_name",
+            "job_description",
+            "results_json",
+            "version_number",
+            "target_role",
+            "created_at",
+        )
+        if c in cols
+    ]
+    if not wanted:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM analyses WHERE student_id = ? ORDER BY created_at DESC",
+        (sid,),
+    )
+
+
+def _build_applications_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "job_applications")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "company_name",
+            "role_title",
+            "status",
+            "application_date",
+            "job_url",
+            "location",
+            "job_type",
+            "notes",
+            "created_at",
+        )
+        if c in cols
+    ]
+    if not wanted:
+        return None
+    order_col = "application_date" if "application_date" in cols else "created_at"
+    return (
+        f"SELECT {', '.join(wanted)} FROM job_applications WHERE student_id = ? ORDER BY {order_col} DESC",
+        (sid,),
+    )
+
+
+def _build_notes_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "interview_preparation_notes")
+    wanted = [c for c in ("id", "title", "description", "category", "created_at", "updated_at") if c in cols]
+    if not wanted:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM interview_preparation_notes WHERE student_id = ? ORDER BY updated_at DESC",
+        (sid,),
+    )
+
+
+def _build_interviews_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    if not _table_exists(cursor, "analyses"):
+        return None
+    return (
+        """
+        SELECT i.id, i.analysis_id, i.current_question_index, i.questions_json, i.answers_json, i.completed
+        FROM interviews i
+        JOIN analyses a ON i.analysis_id = a.id
+        WHERE a.student_id = ?
+        """,
+        (sid,),
+    )
+
+
+def _build_coding_bookmarks_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "bookmarked_coding_questions")
+    wanted = [c for c in ("id", "problem_id", "problem_data", "created_at") if c in cols]
+    if not wanted:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM bookmarked_coding_questions WHERE student_id = ? ORDER BY created_at DESC",
+        (sid,),
+    )
+
+
+def _build_interview_bookmarks_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "bookmarked_interview_questions")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "question_id",
+            "question_text",
+            "category",
+            "company_name",
+            "notes",
+            "is_practiced",
+            "practice_answer",
+            "created_at",
+        )
+        if c in cols
+    ]
+    if not wanted:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM bookmarked_interview_questions WHERE student_id = ? ORDER BY created_at DESC",
+        (sid,),
+    )
+
+
+def _build_annotations_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "analysis_annotations")
+    wanted = [
+        c
+        for c in ("id", "analysis_id", "annotation_type", "section", "content", "created_at", "updated_at")
+        if c in cols
+    ]
+    if not wanted:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM analysis_annotations WHERE student_id = ? ORDER BY updated_at DESC",
+        (sid,),
+    )
+
+
+def _build_calendar_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "preparation_calendar_events")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "title",
+            "event_type",
+            "event_date",
+            "event_time",
+            "company_name",
+            "description",
+            "priority",
+            "completed",
+        )
+        if c in cols
+    ]
+    if not wanted:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM preparation_calendar_events WHERE student_id = ? ORDER BY event_date ASC",
+        (sid,),
+    )
+
+
+def _build_batch_comparisons_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "batch_comparisons")
+    wanted = [c for c in ("id", "resume_filename", "companies_json", "results_json", "created_at") if c in cols]
+    if not wanted or "student_id" not in cols:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM batch_comparisons WHERE student_id = ? ORDER BY created_at DESC",
+        (sid,),
+    )
+
+
+def _build_coding_submissions_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "coding_submissions")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "analysis_id",
+            "question_title",
+            "company_name",
+            "language",
+            "code",
+            "passed",
+            "score",
+            "tests_passed",
+            "total_tests",
+            "test_results_json",
+            "complexity_analysis",
+            "feedback",
+            "submitted_at",
+        )
+        if c in cols
+    ]
+    if not wanted or "student_id" not in cols:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM coding_submissions WHERE student_id = ? ORDER BY submitted_at DESC",
+        (sid,),
+    )
+
+
+def _build_aptitude_attempts_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "aptitude_attempts")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "test_category",
+            "total_questions",
+            "correct_count",
+            "score_percentage",
+            "time_taken_seconds",
+            "time_limit_seconds",
+            "timed_out",
+            "topic_accuracy_json",
+            "weak_topics_json",
+            "results_json",
+            "created_at",
+        )
+        if c in cols
+    ]
+    if not wanted or "student_id" not in cols:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM aptitude_attempts WHERE student_id = ? ORDER BY created_at DESC",
+        (sid,),
+    )
+
+
+def _build_gd_attempts_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "gd_practice_attempts")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "topic_id",
+            "topic_title",
+            "category",
+            "contribution_type",
+            "contribution_text",
+            "word_count",
+            "overall_score",
+            "content_score",
+            "structure_score",
+            "balance_score",
+            "clarity_score",
+            "stronger_opening",
+            "missed_counterpoint",
+            "feedback_json",
+            "created_at",
+        )
+        if c in cols
+    ]
+    if not wanted or "student_id" not in cols:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM gd_practice_attempts WHERE student_id = ? ORDER BY created_at DESC",
+        (sid,),
+    )
+
+
+_EXPORT_SECTIONS = (
+    ("placement_analyses", "analyses", _build_analyses_query, _transform_analysis_row),
+    ("job_applications", "job_applications", _build_applications_query, None),
+    ("preparation_notes", "interview_preparation_notes", _build_notes_query, None),
+    ("mock_interviews", "interviews", _build_interviews_query, _transform_interview_row),
+    ("coding_bookmarks", "bookmarked_coding_questions", _build_coding_bookmarks_query, _transform_bookmark_row),
+    ("interview_bookmarks", "bookmarked_interview_questions", _build_interview_bookmarks_query, None),
+    ("analysis_annotations", "analysis_annotations", _build_annotations_query, None),
+    ("calendar_events", "preparation_calendar_events", _build_calendar_query, None),
+    ("batch_comparisons", "batch_comparisons", _build_batch_comparisons_query, _transform_batch_comparison_row),
+    ("coding_submissions", "coding_submissions", _build_coding_submissions_query, _transform_coding_submission_row),
+    ("aptitude_attempts", "aptitude_attempts", _build_aptitude_attempts_query, _transform_aptitude_row),
+    ("gd_practice_attempts", "gd_practice_attempts", _build_gd_attempts_query, _transform_gd_row),
+)
+
+
+def _build_summary_counts(counts: Dict[str, int]) -> Dict[str, int]:
+    return {
+        "analyses_count": counts.get("placement_analyses", 0),
+        "job_applications_count": counts.get("job_applications", 0),
+        "notes_count": counts.get("preparation_notes", 0),
+        "interviews_count": counts.get("mock_interviews", 0),
+        "bookmarks_count": counts.get("coding_bookmarks", 0) + counts.get("interview_bookmarks", 0),
+        "calendar_events_count": counts.get("calendar_events", 0),
+        "annotations_count": counts.get("analysis_annotations", 0),
+        "batch_comparisons_count": counts.get("batch_comparisons", 0),
+        "coding_submissions_count": counts.get("coding_submissions", 0),
+        "aptitude_attempts_count": counts.get("aptitude_attempts", 0),
+        "gd_practice_attempts_count": counts.get("gd_practice_attempts", 0),
+    }
+
+
+def _metadata_payload(sid: str) -> Dict[str, Any]:
+    return {
+        "export_version": "1.0.0",
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "student_id": sid,
+        "data_controller": "AI Campus Placement Agent",
+    }
+
+
 def build_student_data_export_manifest(student_id: str) -> Dict[str, Any]:
     """
-    Compiles all personal data points associated with the authenticated student into
-    a sanitized dictionary. Excludes sensitive credentials.
+    Compile all sanitized personal data points associated with the signed-in student
+    into a dictionary. Excludes sensitive credentials and other users' records.
     """
     sid = (student_id or "").strip()
     if not sid:
         raise ValueError("Student identifier is required for personal data export.")
 
     with get_db_connection() as conn:
-        cursor = conn.cursor()
-
-        # 1. User Profile Data
-        cursor.execute("PRAGMA table_info(users)")
-        user_cols = {row["name"] for row in cursor.fetchall()}
-        user_select_cols = [c for c in ["id", "name", "email", "role", "created_at", "is_verified"] if c in user_cols]
-        if user_select_cols:
-            cursor.execute(f"SELECT {', '.join(user_select_cols)} FROM users WHERE id = ?", (sid,))
-            user_row = cursor.fetchone()
-            user_profile = dict(user_row) if user_row else {"id": sid, "name": "Anonymous Candidate"}
-        else:
-            user_profile = {"id": sid, "name": "Anonymous Candidate"}
-
-        # Fetch candidate profile details if present
-        cursor.execute("SELECT * FROM student_profiles WHERE student_id = ?", (sid,))
-        sp_row = cursor.fetchone()
-        candidate_profile = dict(sp_row) if sp_row else {}
-
-        # 2. Placement Analyses
-        cursor.execute("""
-            SELECT id, resume_filename, company_name, job_description, results_json, version_number, created_at
-            FROM analyses
-            WHERE student_id = ?
-            ORDER BY created_at DESC
-        """, (sid,))
-        analyses = []
-        for r in cursor.fetchall():
-            rec = dict(r)
-            try:
-                rec["results"] = json.loads(rec.get("results_json") or "{}")
-            except Exception:
-                rec["results"] = {}
-            rec.pop("results_json", None)
-            analyses.append(rec)
-
-        # 3. Job Applications
-        cursor.execute("PRAGMA table_info(job_applications)")
-        app_cols = {row["name"] for row in cursor.fetchall()}
-        app_select = [c for c in ["id", "company_name", "role_title", "status", "application_date", "job_url", "location", "job_type", "notes", "created_at"] if c in app_cols]
-        cursor.execute(f"""
-            SELECT {', '.join(app_select)}
-            FROM job_applications
-            WHERE student_id = ?
-            ORDER BY application_date DESC
-        """, (sid,))
-        job_apps = [dict(r) for r in cursor.fetchall()]
-
-        # 4. Preparation Notes
-        cursor.execute("""
-            SELECT id, title, description, category, created_at, updated_at
-            FROM interview_preparation_notes
-            WHERE student_id = ?
-            ORDER BY updated_at DESC
-        """, (sid,))
-        notes = [dict(r) for r in cursor.fetchall()]
-
-        # 5. Mock Interview Sessions
-        interviews = []
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='interviews'")
-        if cursor.fetchone():
-            cursor.execute("""
-                SELECT i.id, i.analysis_id, i.current_question_index, i.questions_json, i.answers_json, i.completed
-                FROM interviews i
-                JOIN analyses a ON i.analysis_id = a.id
-                WHERE a.student_id = ?
-            """, (sid,))
-            for r in cursor.fetchall():
-                rec = dict(r)
-                try:
-                    rec["questions"] = json.loads(rec.get("questions_json") or "[]")
-                    rec["answers"] = json.loads(rec.get("answers_json") or "[]")
-                except Exception:
-                    rec["questions"] = []
-                    rec["answers"] = []
-                rec.pop("questions_json", None)
-                rec.pop("answers_json", None)
-                interviews.append(rec)
-
-        # 6. Coding Bookmarks
-        cursor.execute("""
-            SELECT id, problem_id, problem_data, created_at
-            FROM bookmarked_coding_questions
-            WHERE student_id = ?
-            ORDER BY created_at DESC
-        """, (sid,))
-        bookmarks = []
-        for r in cursor.fetchall():
-            rec = dict(r)
-            try:
-                rec["problem"] = json.loads(rec.get("problem_data") or "{}")
-            except Exception:
-                rec["problem"] = {}
-            rec.pop("problem_data", None)
-            bookmarks.append(rec)
-
-        # 7. Calendar Events
-        cursor.execute("""
-            SELECT id, title, event_type, event_date, event_time, company_name, description, priority, completed
-            FROM preparation_calendar_events
-            WHERE student_id = ?
-            ORDER BY event_date ASC
-        """, (sid,))
-        calendar_events = [dict(r) for r in cursor.fetchall()]
-
-        # 8. Analysis Annotations & Private Notes (#469)
-        annotations = []
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='analysis_annotations'")
-        if cursor.fetchone():
-            cursor.execute("""
-                SELECT id, analysis_id, annotation_type, section, content, created_at, updated_at
-                FROM analysis_annotations
-                WHERE student_id = ?
-                ORDER BY updated_at DESC
-            """, (sid,))
-            annotations = [dict(r) for r in cursor.fetchall()]
-
-        # 9. Bookmarked Interview Practice Questions (#469)
-        interview_bookmarks = []
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='bookmarked_interview_questions'")
-        if cursor.fetchone():
-            cursor.execute("""
-                SELECT id, question_id, question_text, category, company_name, notes, is_practiced, practice_answer, created_at
-                FROM bookmarked_interview_questions
-                WHERE student_id = ?
-                ORDER BY created_at DESC
-            """, (sid,))
-            interview_bookmarks = [dict(r) for r in cursor.fetchall()]
-
-        raw_manifest = {
-            "metadata": {
-                "export_version": "1.0.0",
-                "exported_at": datetime.now(timezone.utc).isoformat(),
-                "student_id": sid,
-                "data_controller": "AI Campus Placement Agent"
-            },
-            "profile": {
-                "account": user_profile,
-                "placement_profile": candidate_profile
-            },
-            "placement_analyses": analyses,
-            "job_applications": job_apps,
-            "preparation_notes": notes,
-            "mock_interviews": interviews,
-            "coding_bookmarks": bookmarks,
-            "interview_bookmarks": interview_bookmarks,
-            "analysis_annotations": annotations,
-            "calendar_events": calendar_events,
-            "summary_counts": {
-                "analyses_count": len(analyses),
-                "job_applications_count": len(job_apps),
-                "notes_count": len(notes),
-                "interviews_count": len(interviews),
-                "bookmarks_count": len(bookmarks) + len(interview_bookmarks),
-                "calendar_events_count": len(calendar_events),
-                "annotations_count": len(annotations)
-            }
+        manifest: Dict[str, Any] = {
+            "metadata": _metadata_payload(sid),
+            "profile": _fetch_profile_section(conn, sid),
         }
+        counts: Dict[str, int] = {}
+        for section_key, table_name, query_builder, transform_fn in _EXPORT_SECTIONS:
+            items = list(
+                _iter_section_rows(
+                    conn,
+                    sid,
+                    table_name,
+                    lambda c, qb=query_builder: qb(c, sid),
+                    transform_fn=transform_fn,
+                )
+            )
+            manifest[section_key] = items
+            counts[section_key] = len(items)
 
-        # Apply strict credential and token stripping
-        return _sanitize_record(raw_manifest)
+        manifest["summary_counts"] = _build_summary_counts(counts)
+        return _sanitize_record(manifest)
 
 
-def stream_student_data_json_chunks(student_id: str) -> Generator[str, None, None]:
+def stream_student_data_json_chunks(
+    student_id: str,
+    batch_size: int = 50,
+    chunk_target_chars: int = 16384,
+) -> Generator[str, None, None]:
     """
-    Generates and streams the candidate's personal data JSON export in chunks on-demand.
-    Uses json.JSONEncoder.iterencode to stream chunks progressively without writing to disk.
-    Prevents socket timeouts on large histories and enforces zero server storage.
+    Stream the signed-in student's personal data JSON export incrementally in bounded
+    SQLite batches without loading large histories into memory or blocking the worker.
     """
-    manifest = build_student_data_export_manifest(student_id)
-    encoder = json.JSONEncoder(indent=2, ensure_ascii=False)
-    for chunk in encoder.iterencode(manifest):
-        yield chunk
+    sid = (student_id or "").strip()
+    if not sid:
+        raise ValueError("Student identifier is required for personal data export.")
+
+    counts: Dict[str, int] = {}
+    with get_db_connection() as conn:
+        metadata_json = json.dumps(_metadata_payload(sid), ensure_ascii=False)
+        profile_json = json.dumps(_fetch_profile_section(conn, sid), ensure_ascii=False)
+        yield f'{{\n  "metadata": {metadata_json},\n  "profile": {profile_json}'
+
+        for section_key, table_name, query_builder, transform_fn in _EXPORT_SECTIONS:
+            buffer: List[str] = [f',\n  "{section_key}": [']
+            buffer_len = len(buffer[0])
+            row_count = 0
+
+            for record in _iter_section_rows(
+                conn,
+                sid,
+                table_name,
+                lambda c, qb=query_builder: qb(c, sid),
+                transform_fn=transform_fn,
+                batch_size=batch_size,
+            ):
+                serialized = json.dumps(record, ensure_ascii=False)
+                prefix = "\n    " if row_count == 0 else ",\n    "
+                piece = prefix + serialized
+                buffer.append(piece)
+                buffer_len += len(piece)
+                row_count += 1
+
+                if buffer_len >= chunk_target_chars:
+                    yield "".join(buffer)
+                    buffer.clear()
+                    buffer_len = 0
+
+            counts[section_key] = row_count
+            closing = "\n  ]" if row_count > 0 else "]"
+            buffer.append(closing)
+            yield "".join(buffer)
+
+        summary_json = json.dumps(_build_summary_counts(counts), ensure_ascii=False)
+        yield f',\n  "summary_counts": {summary_json}\n}}'
 
 
 def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
     """
-    Packages the candidate's personal data into an in-memory ZIP archive
+    Package the signed-in candidate's personal data into an in-memory ZIP archive
     containing categorized JSON files and an informative README.md summary.
     """
     manifest = build_student_data_export_manifest(student_id)
 
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
-        # 1. Master export file
         zf.writestr(
             "student_placement_data_complete.json",
-            json.dumps(manifest, indent=2, ensure_ascii=False)
+            json.dumps(manifest, indent=2, ensure_ascii=False),
         )
-
-        # 2. Individual categorized files
         zf.writestr("profile.json", json.dumps(manifest["profile"], indent=2))
         zf.writestr("job_applications.json", json.dumps(manifest["job_applications"], indent=2))
         zf.writestr("placement_analyses.json", json.dumps(manifest["placement_analyses"], indent=2))
@@ -263,8 +603,10 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
         if manifest.get("analysis_annotations"):
             zf.writestr("analysis_annotations.json", json.dumps(manifest["analysis_annotations"], indent=2))
         zf.writestr("calendar_events.json", json.dumps(manifest["calendar_events"], indent=2))
+        for extra_key in ("batch_comparisons", "coding_submissions", "aptitude_attempts", "gd_practice_attempts"):
+            if manifest.get(extra_key):
+                zf.writestr(f"{extra_key}.json", json.dumps(manifest[extra_key], indent=2))
 
-        # 3. Human-readable Markdown summary
         summary_md = f"""# Personal Placement Preparation Data Export
 **Student ID:** `{student_id}`
 **Export Date:** {manifest['metadata']['exported_at']}
@@ -272,19 +614,20 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
 
 ---
 
-## 📊 Summary of Exported Records
+## Summary of Exported Records
 - **Placement Analyses:** {manifest['summary_counts']['analyses_count']}
 - **Job Applications Tracked:** {manifest['summary_counts']['job_applications_count']}
 - **Preparation Notes:** {manifest['summary_counts']['notes_count']}
 - **Mock Interviews Completed:** {manifest['summary_counts']['interviews_count']}
-- **Bookmarked Coding Questions:** {manifest['summary_counts']['bookmarks_count']}
+- **Bookmarked Questions:** {manifest['summary_counts']['bookmarks_count']}
 - **Scheduled Calendar Events:** {manifest['summary_counts']['calendar_events_count']}
 
 ---
 
-## 🔒 Security & Privacy Notice
-All sensitive authentication credentials, including passwords, secret hashes, and session keys,
-have been permanently excluded from this archive. Generated on demand and never retained on the server.
+## Security & Privacy Notice
+All sensitive authentication credentials, including passwords, secret hashes, 2FA secrets,
+API keys, and session keys, have been excluded from this archive. Generated on demand and
+never retained on the server.
 """
         zf.writestr("README.md", summary_md)
 
