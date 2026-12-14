@@ -29,7 +29,7 @@ class Config:
     MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
     MAX_PASTED_RESUME_CHARS = int(os.getenv("MAX_PASTED_RESUME_CHARS", "15000"))
     MIN_PASTED_RESUME_CHARS = int(os.getenv("MIN_PASTED_RESUME_CHARS", "100"))
-    MAX_RESUME_VERSIONS_PER_USER = max(1, int(os.getenv("MAX_RESUME_VERSIONS_PER_USER", "10")))
+    TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
 
     # Structured Logging Configuration (DEBUG, INFO, WARNING, ERROR, CRITICAL)
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -453,6 +453,10 @@ except ValueError:
 QUESTION_SIMILARITY_THRESHOLD = _q_thresh if 0.0 < _q_thresh <= 1.0 else 0.85
 
 
+# Configurable Timeline Gap Notification Threshold (#1803)
+TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
+
+
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
     DATABASE_PATH = str(DATABASE_PATH)
@@ -497,7 +501,7 @@ class Config:
     ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
     ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
-    QUESTION_SIMILARITY_THRESHOLD = QUESTION_SIMILARITY_THRESHOLD
+    TIMELINE_GAP_THRESHOLD_MONTHS = TIMELINE_GAP_THRESHOLD_MONTHS
 
 
 
