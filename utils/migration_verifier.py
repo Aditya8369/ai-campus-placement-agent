@@ -112,7 +112,7 @@ def run_cli_verification() -> int:
     print(f"  - Database exists: {result['database_exists']}")
     print(f"  - Applied migrations: {result['applied_count']}")
     print(f"  - Pending migrations: {result['pending_count']}")
-    
+
     if result["missing_core_tables"]:
         print(f"  [ERROR] Missing core tables: {result['missing_core_tables']}")
 

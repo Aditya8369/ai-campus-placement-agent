@@ -16,7 +16,7 @@ class ICSBuilderError(Exception):
 
 
 def escape_ics_text(value: str) -> str:
-    """
+    r"""
     Escapes text values per RFC 5545 Section 3.3.11:
       - Backslash -> \\
       - Semicolon -> \;

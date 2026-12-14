@@ -219,12 +219,12 @@ def list_users_for_admin(
         offset = (current_page - 1) * per_page
 
         query = f"""
-            SELECT 
-                u.id, 
-                u.name, 
-                u.email, 
-                u.created_at, 
-                COALESCE(u.is_active, 1) as is_active, 
+            SELECT
+                u.id,
+                u.name,
+                u.email,
+                u.created_at,
+                COALESCE(u.is_active, 1) as is_active,
                 COALESCE(u.role, 'student') as role,
                 COALESCE(u.is_verified, 0) as is_verified,
                 (SELECT COUNT(*) FROM auth_sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL) as active_sessions_count

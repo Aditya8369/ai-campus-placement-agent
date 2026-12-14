@@ -291,7 +291,7 @@
           "These single-use codes allow you to sign in if you lose access to your authenticator app.\n" +
           "Keep this file in an encrypted vault or safe offline location.\n\n" +
           rawBackupCodes.map((c, i) => (i + 1) + ". " + c).join("\n") + "\n";
-        
+
         const blob = new Blob([fileContent], { type: "text/plain;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");

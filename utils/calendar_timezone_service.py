@@ -208,7 +208,7 @@ def convert_local_to_utc(
         timezone_id = DEFAULT_FALLBACK_TIMEZONE
 
     tz_obj = get_tz_object(timezone_id)
-    
+
     clean_time = time_str.strip() if time_str else "00:00"
     if len(clean_time) == 5:
         clean_time += ":00"
@@ -237,7 +237,7 @@ def convert_utc_to_local(
 
     target_tz = get_tz_object(target_timezone_id)
     clean_str = utc_iso_or_datetime.strip().rstrip("Z")
-    
+
     if "T" in clean_str:
         naive_dt = dt.datetime.fromisoformat(clean_str)
     else:
@@ -266,7 +266,7 @@ def format_event_for_student(
     event_out = dict(event)
     orig_date = event.get("event_date", "")
     orig_time = event.get("event_time", "00:00")
-    
+
     try:
         conv = convert_local_to_utc(orig_date, orig_time, student_timezone_id)
         local_repr = convert_utc_to_local(conv["utc_iso"], student_timezone_id)

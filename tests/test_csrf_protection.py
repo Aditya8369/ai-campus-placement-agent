@@ -258,4 +258,3 @@ def test_fallback_csrf_generation_and_validation():
         with pytest.raises(Exception) as exc_sig:
             _fallback_validate_csrf(bad_sig_token)
         assert "invalid" in str(exc_sig.value).lower()
-

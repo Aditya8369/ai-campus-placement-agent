@@ -17,4 +17,3 @@ os.environ.setdefault("VERCEL", "1")
 
 # Import the Flask application instance
 from app import app
-

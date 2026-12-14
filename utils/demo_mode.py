@@ -705,4 +705,3 @@ def exit_demo_session(session: Dict[str, Any], current_time: float) -> Tuple[boo
         session.pop("user_name", None)
         session.pop("user_email", None)
         return False, ""
-

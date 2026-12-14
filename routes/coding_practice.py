@@ -895,9 +895,3 @@ def api_output_prediction_stats():
     student_id = _get_current_student_id()
     stats = get_topic_accuracy_stats(student_id)
     return jsonify({"success": True, **stats}), 200
-
-
-
-
-
-

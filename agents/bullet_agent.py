@@ -294,4 +294,3 @@ class BulletOptimizerAgent:
         """Runs deterministic grounding check against candidate bullet text (#982)."""
         from utils.grounding_checker import check_bullet_grounding
         return check_bullet_grounding(bullet_text=rewritten_text, resume_text=resume_input)
-

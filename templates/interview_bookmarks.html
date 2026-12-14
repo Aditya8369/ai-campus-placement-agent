@@ -147,7 +147,7 @@
         <!-- Category Filter Pills -->
         <div class="col-lg-8">
           <div class="d-flex flex-wrap gap-2" id="categoryFilterContainer">
-            <a href="/interview/bookmarks?category=All{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/interview/bookmarks?category=All{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-dark' if active_category == 'All' or not active_category else 'btn-outline-secondary' }}"
                data-category="All">
               <i class="fa-solid fa-layer-group me-1"></i> All
@@ -156,7 +156,7 @@
               </span>
             </a>
 
-            <a href="/interview/bookmarks?category=Technical{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/interview/bookmarks?category=Technical{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-primary' if active_category|lower == 'technical' else 'btn-outline-primary' }}"
                data-category="Technical">
               <i class="fa-solid fa-laptop-code me-1"></i> Technical
@@ -165,7 +165,7 @@
               </span>
             </a>
 
-            <a href="/interview/bookmarks?category=Behavioral{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/interview/bookmarks?category=Behavioral{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-success' if active_category|lower == 'behavioral' else 'btn-outline-success' }}"
                data-category="Behavioral">
               <i class="fa-solid fa-comments me-1"></i> Behavioral
@@ -174,7 +174,7 @@
               </span>
             </a>
 
-            <a href="/interview/bookmarks?category=HR{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/interview/bookmarks?category=HR{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-warning text-dark' if active_category|lower == 'hr' else 'btn-outline-warning' }}"
                data-category="HR">
               <i class="fa-solid fa-users me-1"></i> HR
@@ -183,7 +183,7 @@
               </span>
             </a>
 
-            <a href="/interview/bookmarks?category=Company-Specific{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/interview/bookmarks?category=Company-Specific{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-info text-white' if active_category|lower == 'company-specific' else 'btn-outline-info' }}"
                data-category="Company-Specific">
               <i class="fa-solid fa-building me-1"></i> Company-Specific
@@ -200,7 +200,7 @@
             <span class="input-group-text bg-white border-end-0 rounded-start-pill ps-3 text-muted">
               <i class="fa-solid fa-magnifying-glass"></i>
             </span>
-            <input type="text" class="form-control border-start-0 rounded-end-pill pe-3" id="bookmarkSearchInput" 
+            <input type="text" class="form-control border-start-0 rounded-end-pill pe-3" id="bookmarkSearchInput"
                    placeholder="Search questions or company..." value="{{ search_query or '' }}"
                    aria-label="Search bookmarked questions or company">
           </div>
@@ -224,7 +224,7 @@
     {% with speech_bar_id='bookmarks' %}{% include "_speech_controls_bar.html" %}{% endwith %}
     <div id="bookmarksGrid" class="row g-4 {% if not bookmarks or bookmarks|length == 0 %}d-none{% endif %}">
       {% for b in bookmarks %}
-      <div class="col-md-6 bookmark-col" 
+      <div class="col-md-6 bookmark-col"
            id="bookmark-card-{{ b.question_id }}"
            data-question-id="{{ b.question_id }}"
            data-category="{{ b.category }}"
@@ -290,13 +290,13 @@
                       title="Listen to question" aria-label="Listen to question" aria-pressed="false">
                 <i class="fa-solid fa-volume-high me-1" aria-hidden="true"></i> Listen
               </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 btn-copy-question" 
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 btn-copy-question"
                       data-question="{{ b.question_text|escape }}"
                       title="Copy question text to clipboard">
                 <i class="fa-regular fa-copy me-1"></i> Copy
               </button>
-              <a href="/interview/bookmarks/practice?question_id={{ b.question_id }}" 
-                 class="btn btn-sm btn-outline-success rounded-pill px-3" 
+              <a href="/interview/bookmarks/practice?question_id={{ b.question_id }}"
+                 class="btn btn-sm btn-outline-success rounded-pill px-3"
                  title="Practice this question in focused mode">
                 <i class="fa-solid fa-play me-1"></i> Practice
               </a>
@@ -324,7 +324,7 @@
               <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-2 py-1 small" title="Answer well twice (>= 75) to master and remove">
                 Mastery: {{ b.good_score_count|default(0) }}/2
               </span>
-              <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 btn-remove-bookmark" 
+              <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 btn-remove-bookmark"
                       data-question-id="{{ b.question_id }}"
                       title="Remove bookmark">
                 <i class="fa-solid fa-trash me-1"></i> Remove

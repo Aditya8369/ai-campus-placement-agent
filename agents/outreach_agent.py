@@ -1132,5 +1132,3 @@ def _generate_heuristic_cover_letter(
     """Module-level wrapper for OutreachGeneratorAgent()._generate_heuristic_cover_letter."""
     agent = OutreachGeneratorAgent()
     return agent._generate_heuristic_cover_letter(resume_facts, job_description, company_name, tone)
-
-

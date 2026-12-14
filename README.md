@@ -1,7 +1,7 @@
 # AI Campus Placement Agent
 
 # This project is a part of Nexus Spring of Code (NSoC) 2026 - Winter Edition
-> 
+>
 [![CI](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-60%25%2B%20enforced-brightgreen.svg)](#test-coverage--ci-threshold)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -17,7 +17,7 @@ This is an independently developed open-source application.
 
 ## Why is this an AI Agent System (and NOT a Chatbot)?
 
-A typical chatbot operates as a single-turn or multi-turn conversational loop, where a single large language model (LLM) responds directly to user queries. 
+A typical chatbot operates as a single-turn or multi-turn conversational loop, where a single large language model (LLM) responds directly to user queries.
 
 In contrast, the **AI Campus Placement Agent** implements a **Coordinated Multi-Agent Architecture**:
 1. **Orchestrated Workflow**: A single, central `CoordinatorAgent` receives the initial workspace context (resume, target job description, target company profiles).
@@ -42,29 +42,29 @@ graph TD
     Coord -->|Infects static profiles| StaticData[(data/companies.json)]
     Coord -->|Single Structured JSON Request| GeminiAPI[Gemini 3.5 / 2.5 API]
     GeminiAPI -->|Structured JSON Response| Coord
-    
+
     %% Coordinator delegation
     Coord -->|Resume Block| ResumeAgent[ResumeAgent]
     Coord -->|Job Match Block| JobMatchAgent[JobMatchAgent]
     Coord -->|Skill Gap Block| SkillGapAgent[SkillGapAgent]
     Coord -->|Roadmap Block| RoadmapAgent[RoadmapAgent]
     Coord -->|Interview Questions Block| InterviewAgent[InterviewAgent]
-    
+
     %% Outputs
     ResumeAgent -->|Validated ATS Feedback| CombinedResult[Coordinated Payloads]
     JobMatchAgent -->|Match Percentage & Top 5 Changes| CombinedResult
     SkillGapAgent -->|Structured Missing Skills Table| CombinedResult
     RoadmapAgent -->|6-Week Syllabus Accordion| CombinedResult
     InterviewAgent -->|15 Dynamic Practice Questions| CombinedResult
-    
+
     CombinedResult -->|Store Results| Database[(SQLite DB)]
     Database -->|Render UI Views| DashUI[Dashboard View]
-    
+
     %% Dynamic Interview Flow
     User -->|Submits Answer| LiveInterview[Live Interview Simulator]
     LiveInterview -->|Evaluates Answer & Next Q| InterviewAgent
     InterviewAgent -->|API Evaluation Call| GeminiAPI
-    
+
     %% Report Download
     User -->|Request PDF Download| PDFReport[ReportLab PDF Compiler]
     PDFReport -->|Generates Report| User
@@ -1063,7 +1063,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 <div align='center'>
-  
+
 ### If you find this repo helpful, please consider giving it a ⭐ star on GitHub!
 
 </div>

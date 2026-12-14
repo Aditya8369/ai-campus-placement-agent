@@ -680,4 +680,3 @@ class TestTopicDifficultyAndOptionIntegrity:
         assert test_set["difficulty"] == "easy"
         assert len(test_set["questions"]) == 5
         assert all(q["difficulty"] == "easy" for q in test_set["questions"])
-

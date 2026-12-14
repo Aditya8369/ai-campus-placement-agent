@@ -374,4 +374,3 @@ class TestFlaskEndpointsAndTemplates:
         assert "#aiRoleRecommendationCard" in css
         assert "#dashAiRecommendationCard" in css
         assert "@media (max-width: 575.98px)" in css
-

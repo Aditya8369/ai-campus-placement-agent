@@ -167,11 +167,11 @@ def expand_ligatures(text: str) -> str:
 def join_hyphenated_line_breaks(text: str) -> str:
     """
     Recombines words split across line breaks by line-end hyphens.
-    
+
     Examples:
     - 'develop-\\nment' -> 'development'
     - 'experi-\\n  ence' -> 'experience'
-    
+
     Genuine single-line hyphenated words ('full-stack', 'object-oriented', 'end-to-end')
     are preserved without modification.
     """
@@ -319,7 +319,7 @@ def normalize_resume_text(
 ) -> str:
     """
     Main entry point for resume text artifact normalization (#645).
-    
+
     Parameters:
         text: Raw extracted resume text.
         pages_text: Optional list of per-page text strings for multi-page header/footer deduplication.

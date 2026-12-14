@@ -74,13 +74,13 @@ def get_default_what_if_suggestions(analysis_record: Optional[Dict[str, Any]] = 
     Returns curated What-If suggestions tailored to the student's analysis gaps if available.
     """
     suggestions = [dict(s) for s in DEFAULT_WHAT_IF_SUGGESTIONS]
-    
+
     if not analysis_record:
         return suggestions
 
     results = analysis_record.get("results") or {}
     skill_gaps = results.get("skill_gap") or []
-    
+
     # Extract string skill names from skill_gaps if available
     gap_names = []
     if isinstance(skill_gaps, list):

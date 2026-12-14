@@ -193,7 +193,7 @@ def update_student_preferences(
 
             cursor.execute(
                 """
-                INSERT INTO student_notification_preferences 
+                INSERT INTO student_notification_preferences
                     (user_id, category, enabled, email_enabled, in_app_enabled, frequency, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id, category) DO UPDATE SET
@@ -234,7 +234,7 @@ def set_master_notification_toggle(user_id: Any, enabled: bool) -> Dict[str, Any
         for cat_id in NOTIFICATION_CATEGORIES:
             cursor.execute(
                 """
-                INSERT INTO student_notification_preferences 
+                INSERT INTO student_notification_preferences
                     (user_id, category, enabled, email_enabled, in_app_enabled, frequency, updated_at)
                 VALUES (?, ?, ?, ?, ?, 'realtime', ?)
                 ON CONFLICT(user_id, category) DO UPDATE SET

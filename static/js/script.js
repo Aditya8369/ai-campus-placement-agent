@@ -6884,7 +6884,7 @@ function initCodingBookmarks() {
               </span>
               <span class="badge bg-secondary-subtle text-secondary rounded-pill">${escapeHtml(prob.topic || "DSA")}</span>
             </div>
-            <button type="button" 
+            <button type="button"
                     class="btn btn-sm btn-outline-danger btn-remove-bookmark rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
                     data-problem-id="${escapeHtml(prob.id)}"
                     data-problem-title="${escapeHtml(prob.title)}"
@@ -8772,6 +8772,3 @@ function initCompanyInterviewPrep() {
     }
   });
 }
-
-
-

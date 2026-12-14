@@ -14,23 +14,23 @@ def test_parse_resume_for_approval_full_text():
     sample_resume = """
     John Doe
     Email: john@example.com | Phone: 123-456-7890
-    
+
     EDUCATION
     B.Tech in Computer Science, State University, 2024, GPA: 3.8/4.0
-    
+
     TECHNICAL SKILLS
     Python, Flask, JavaScript, SQL, Git, Linux
-    
+
     PROJECTS
     Placement Preparation Agent: An intelligent multi-agent platform for students.
-    
+
     EXPERIENCE
     Software Engineering Intern at Acme Corp. Built backend REST APIs.
-    
+
     CERTIFICATIONS
     AWS Certified Solutions Architect Associate
     """
-    
+
     result = parse_resume_for_approval(sample_resume)
     assert result["is_complete"] is True
     assert result["detected_count"] >= 5
@@ -48,7 +48,7 @@ def test_parse_resume_for_approval_missing_section_warning():
     sparse_resume = """
     Jane Smith
     Phone: 9876543210
-    
+
     SKILLS
     Python, C++
     """

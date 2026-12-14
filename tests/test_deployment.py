@@ -108,4 +108,3 @@ def test_deployment_check_runner_returns_zero():
     """Verify the command-line deployment check returns exit code 0."""
     exit_code = run_deployment_check()
     assert exit_code == 0
-

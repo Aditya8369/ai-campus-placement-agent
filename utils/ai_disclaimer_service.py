@@ -127,7 +127,7 @@ class AIDisclaimerService:
         dismiss_btn = ""
         if is_dismissible:
             dismiss_btn = """
-            <button type="button" class="btn-close ms-auto" aria-label="Dismiss disclaimer" 
+            <button type="button" class="btn-close ms-auto" aria-label="Dismiss disclaimer"
                     onclick="this.closest('.ai-disclaimer-banner').remove();" style="font-size: 0.75rem;">
             </button>
             """.strip()

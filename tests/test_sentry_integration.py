@@ -364,4 +364,3 @@ class TestReadmeDocumentation:
         assert "Route / URL Rule" in content
         assert "Request Correlation ID" in content
         assert "Sanitized Exception & Stack Trace" in content
-

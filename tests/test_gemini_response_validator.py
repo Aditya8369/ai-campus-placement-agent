@@ -134,4 +134,3 @@ def test_validate_and_recover_resume_score_bounding():
     non_numeric = {"score": "invalid"}
     res_nan = validate_and_recover_resume_analysis(non_numeric)
     assert res_nan["ats_score"] == 65
-

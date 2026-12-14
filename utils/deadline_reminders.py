@@ -88,7 +88,7 @@ def get_student_deadline_preferences(student_id: str) -> Dict[str, Any]:
         row = cursor.fetchone()
         if row:
             return dict(row)
-        
+
         # Default configuration
         default_pref = {
             "student_id": sid,
@@ -558,4 +558,3 @@ def send_upcoming_deadline_reminders(
         "reminders_sent": sent_details,
         "push_summary": push_summary,
     }
-

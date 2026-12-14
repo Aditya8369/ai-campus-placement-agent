@@ -907,7 +907,7 @@ def api_update_application_status(app_id: str):
     previous_status = existing_app.get("status") if existing_app else None
 
     updated = update_job_application_status(app_id=app_id, student_id=student_id, new_status=new_status)
-    
+
     # Notify candidate of application status update via email (#186)
     if updated:
         try:
@@ -1723,7 +1723,7 @@ def api_toggle_checklist_task():
                 t["completed"] = completed
                 break
 
-    
+
     if completed:
         try:
             record_preparation_activity(
@@ -2738,7 +2738,7 @@ def api_convert_calendar_time():
     """Utility endpoint to convert local wall-clock event time to UTC or vice versa."""
     payload = request.get_json(silent=True) or {}
     direction = payload.get("direction", "local_to_utc")
-    
+
     from utils.calendar_timezone_service import convert_local_to_utc, convert_utc_to_local
     try:
         if direction == "local_to_utc":
@@ -3816,9 +3816,3 @@ def api_delete_outreach_message_draft(draft_id: str):
     if not deleted:
         return jsonify({"success": False, "error": "Draft not found."}), 404
     return jsonify({"success": True, "deleted_id": draft_id}), 200
-
-
-
-
-
-

@@ -47,7 +47,7 @@ class NotificationDeliveryHistoryService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_ndl_student_status 
+            CREATE INDEX IF NOT EXISTS idx_ndl_student_status
             ON notification_delivery_logs(student_id, status)
             """
         )
@@ -129,7 +129,7 @@ class NotificationDeliveryHistoryService:
         cursor = conn.cursor()
 
         query = """
-            SELECT id, student_id, channel, masked_recipient, template_name, 
+            SELECT id, student_id, channel, masked_recipient, template_name,
                    subject, status, error_summary, dispatched_at, latency_ms
             FROM notification_delivery_logs
             WHERE student_id = ?
@@ -175,9 +175,9 @@ class NotificationDeliveryHistoryService:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT status, COUNT(*) as count 
-            FROM notification_delivery_logs 
-            WHERE student_id = ? 
+            SELECT status, COUNT(*) as count
+            FROM notification_delivery_logs
+            WHERE student_id = ?
             GROUP BY status
             """,
             (student_id,)

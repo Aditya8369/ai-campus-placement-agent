@@ -139,7 +139,7 @@ def analyze_speech_metrics(
             simple_tips.append(f"Pace Tip: Speaking a bit slowly ({wpm} WPM). Try picking up the tempo to keep the interviewer engaged.")
         else:
             simple_tips.append(f"Pace Tip: Great speaking pace ({wpm} WPM). Your delivery tempo is balanced and easy to follow.")
-    
+
     if total_fillers >= 3:
         simple_tips.append(f"Filler Tip: Frequent filler words detected ({total_fillers}x). Pause silently instead of using fillers while formulating thoughts.")
     elif total_fillers > 0:

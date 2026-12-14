@@ -332,4 +332,3 @@ def test_dashboard_renders_outreach_components(test_client, sample_analysis_reco
     assert 'id="btnModalCopyText"' in html
     assert 'id="btnModalDownloadDocx"' in html
     assert 'id="btnModalDownloadTxt"' in html
-

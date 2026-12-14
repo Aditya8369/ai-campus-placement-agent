@@ -40,7 +40,7 @@ def record_invocation() -> Dict[str, Any]:
     now = time.time()
     _INVOCATION_COUNT += 1
     is_cold = (_INVOCATION_COUNT == 1)
-    
+
     idle_seconds = round(now - _LAST_INVOCATION_TIME, 4) if _LAST_INVOCATION_TIME > 0 else 0.0
     _LAST_INVOCATION_TIME = now
 
@@ -64,7 +64,7 @@ def perform_warmup_check() -> Dict[str, Any]:
     """
     start_time = time.perf_counter()
     invocation_data = record_invocation()
-    
+
     db_status = "ok"
     db_latency_ms = 0.0
     try:

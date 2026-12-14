@@ -1,7 +1,7 @@
 # REST API Endpoint & JSON Schema Reference
 
-> **Base URL (Local Development):** `http://127.0.0.1:5000`  
-> **Content-Type:** `application/json; charset=utf-8` (for all JSON API endpoints)  
+> **Base URL (Local Development):** `http://127.0.0.1:5000`
+> **Content-Type:** `application/json; charset=utf-8` (for all JSON API endpoints)
 > **Scope:** Complete endpoint contracts, request/response JSON schemas, `curl` examples, error envelopes, and downloadable `.md` / `.csv` / `.json` / `.ics` export routes across all standalone Flask Blueprints in the **AI Campus Placement Agent**.
 
 ---

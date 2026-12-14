@@ -71,7 +71,7 @@
 
   <!-- Main Content Container -->
   <main class="container py-4 py-md-5 flex-grow-1" id="main-content" tabindex="-1">
-    
+
     <!-- Page Header & Badges -->
     <div class="row align-items-center mb-4">
       <div class="col-lg-8">
@@ -201,7 +201,7 @@
 
       <div class="col-lg-6" id="categoryCard_{{ cat }}">
         <div class="card bg-body border-0 shadow-sm rounded-4 h-100 p-4 d-flex flex-column">
-          
+
           <!-- Category Header -->
           <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
             <div class="d-flex align-items-center gap-3">
@@ -225,14 +225,14 @@
                  id="itemRow_{{ item.id }}"
                  data-item-id="{{ item.id }}"
                  data-category="{{ cat }}">
-              
+
               <div class="form-check d-flex align-items-center gap-2 m-0 flex-grow-1">
                 <input class="form-check-input item-checkbox fs-5 m-0"
                        type="checkbox"
                        id="check_{{ item.id }}"
                        {% if item.completed %}checked{% endif %}
                        aria-label="{{ item.text }}">
-                
+
                 <span class="item-text ms-1 fw-normal" id="itemTextSpan_{{ item.id }}">
                   {{ item.text }}
                 </span>

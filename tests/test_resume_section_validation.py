@@ -16,17 +16,17 @@ def test_validate_complete_resume():
     full_resume = """
     John Doe
     Email: john.doe@example.com | Phone: +1-555-123-4567 | LinkedIn: linkedin.com/in/johndoe
-    
+
     Education:
     Bachelor of Technology in Computer Science, State University, CGPA: 8.9 (Graduation: 2026)
-    
+
     Technical Skills:
     Python, Java, JavaScript, React, Flask, PostgreSQL, Docker, Git
-    
+
     Projects:
     Campus Placement Preparation Agent: Developed full-stack web application with AI resume scoring and interview prep.
     Automated Test Runner: Architected a distributed testing framework.
-    
+
     Experience:
     Software Engineer Intern at Tech Corp: Implemented backend microservices and optimized query latencies by 30%.
 
@@ -52,10 +52,10 @@ def test_validate_partial_resume_missing_projects_and_experience():
     partial_resume = """
     Jane Smith
     Email: jane.smith@university.edu
-    
+
     Education:
     Bachelor of Science in Information Technology, City College
-    
+
     Skills:
     C++, Python, SQL
     """

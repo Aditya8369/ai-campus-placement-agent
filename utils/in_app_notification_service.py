@@ -45,7 +45,7 @@ class InAppNotificationCenterService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_ian_student_read 
+            CREATE INDEX IF NOT EXISTS idx_ian_student_read
             ON in_app_notifications(student_id, is_read)
             """
         )

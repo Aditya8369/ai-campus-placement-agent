@@ -17,7 +17,7 @@ class SkillGapAgent:
         validates fields, standardizes categories, and returns a sanitized list.
         """
         logger.info("SkillGapAgent: Starting skill gap block validation.")
-        
+
         if not isinstance(data, list):
             logger.warning("SkillGapAgent: Received non-list data. Returning empty list.")
             return []

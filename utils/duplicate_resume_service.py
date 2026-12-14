@@ -44,7 +44,7 @@ class DuplicateResumeService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_resume_fp_student_hash 
+            CREATE INDEX IF NOT EXISTS idx_resume_fp_student_hash
             ON resume_upload_fingerprints(student_id, sha256_hash)
             """
         )
@@ -94,8 +94,8 @@ class DuplicateResumeService:
         # 1. Check for exact binary duplicate
         cursor.execute(
             """
-            SELECT id, filename, uploaded_at, file_size 
-            FROM resume_upload_fingerprints 
+            SELECT id, filename, uploaded_at, file_size
+            FROM resume_upload_fingerprints
             WHERE student_id = ? AND sha256_hash = ?
             ORDER BY id DESC LIMIT 1
             """,
@@ -126,8 +126,8 @@ class DuplicateResumeService:
         if text_fp:
             cursor.execute(
                 """
-                SELECT id, filename, uploaded_at, file_size 
-                FROM resume_upload_fingerprints 
+                SELECT id, filename, uploaded_at, file_size
+                FROM resume_upload_fingerprints
                 WHERE student_id = ? AND content_fingerprint = ?
                 ORDER BY id DESC LIMIT 1
                 """,
@@ -178,7 +178,7 @@ class DuplicateResumeService:
         cursor = conn.cursor()
         cursor.execute(
             """
-            INSERT INTO resume_upload_fingerprints 
+            INSERT INTO resume_upload_fingerprints
             (student_id, filename, file_size, sha256_hash, content_fingerprint, uploaded_at)
             VALUES (?, ?, ?, ?, ?, ?)
             """,

@@ -6591,7 +6591,3 @@ def api_clear_session_now():
 
     res = clear_session_data(flask_session)
     return jsonify({"success": True, **res}), 200
-
-
-
-

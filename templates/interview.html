@@ -112,7 +112,7 @@
 
   <!-- Main Interview Simulator -->
   <main class="container py-5 fade-in" id="main-content" tabindex="-1" data-analysis-id="{{ analysis_id }}" data-company-name="{{ company_name|default('Placement', true) }}">
-    
+
     <!-- Interview Mode Switcher: Q&A Interview vs Live DSA Coding Sandbox -->
     <div class="d-flex justify-content-between align-items-center mb-4 p-2 bg-light rounded-pill border flex-wrap gap-2">
       <div class="d-flex flex-wrap gap-2">
@@ -135,7 +135,7 @@
 
     <!-- Q&A Interview Section -->
     <div class="row g-4" id="qaInterviewSection">
-      
+
       <!-- Chat simulator window (Left 8 columns) -->
       <div class="col-lg-8">
         <div class="card glass-card p-4 border-0">
@@ -345,7 +345,7 @@
             </div>
             {% endif %}
           </div>
-          
+
           <!-- Screen Reader Dynamic Live Announcer (kept outside chat log so it is not nested) -->
           <div id="interviewLiveAnnouncer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -732,7 +732,7 @@
                   <b>Congratulations! You have completed all mock interview questions.</b>
                 </div>
                 <p class="mb-3 text-muted">Below is your comprehensive interview performance scorecard across evaluated competencies:</p>
-                
+
                 <!-- Performance Scorecard Grid -->
                 <div class="row g-3 mb-3" id="interviewScorecard">
                   <div class="col-sm-4">
@@ -812,7 +812,7 @@
                 </button>
               </div>
             </div>
-            
+
             <div class="row g-3 align-items-center">
               <!-- Video Feed with Face/Eye Center Guide Overlay -->
               <div class="col-md-5 position-relative text-center">
@@ -823,7 +823,7 @@
                 </div>
                 <canvas id="videoAnalysisCanvas" width="160" height="120" class="d-none" role="img" aria-label="Video stream analysis preview"></canvas>
               </div>
-              
+
               <!-- Real-Time Non-Verbal Telemetry Dials -->
               <div class="col-md-7">
                 <div class="row g-2">
@@ -1177,7 +1177,7 @@
 
       <!-- Right Score / Stats panel (Right 4 columns) -->
       <div class="col-lg-4">
-        
+
         <!-- Interview progress indicator card -->
         <div class="card glass-card p-4 border-0 mb-4">
           <div class="d-flex justify-content-between align-items-center mb-3">
@@ -1186,11 +1186,11 @@
               {{ active_round|default('All Rounds') }}
             </span>
           </div>
-          
+
           {% set total_q = interview.questions|length %}
           {% set ans_len = interview.answers|length %}
           {% set progress_percentage = ((ans_len / total_q) * 100)|round|int if total_q > 0 else 0 %}
-          
+
           <div class="mb-2 d-flex justify-content-between small">
             <span id="interviewProgressText">{{ ans_len }}/{{ total_q }} Questions Answered ({{ progress_percentage }}%)</span>
           </div>
@@ -1346,7 +1346,7 @@
               <i class="fa-regular fa-clock text-primary me-1"></i> <span id="evalTimingText">{{ last_eval.time_display|capitalize if last_eval and last_eval.time_display else '' }}</span>
             </span>
           </div>
-          
+
           <!-- Accuracy Gauge -->
           <div class="mb-4">
             <div class="d-flex justify-content-between mb-1 small">
@@ -1486,7 +1486,7 @@
               <i class="fa-solid fa-microphone-lines text-primary me-1"></i> Verbal Speech Analysis
             </div>
             <div class="small text-secondary mb-1">
-              <b>Filler Words:</b> 
+              <b>Filler Words:</b>
               <span id="fillerWordsText" class="text-dark fw-semibold ms-1">
                 {% if last_eval and last_eval.filler_words_detected %}
                   {{ last_eval.filler_word_count }} ({{ last_eval.filler_words_detected|join(', ') }})
@@ -1496,7 +1496,7 @@
               </span>
             </div>
             <div class="small text-secondary">
-              <b>STAR Structure:</b> 
+              <b>STAR Structure:</b>
               <span id="starStructureText" class="text-dark ms-1">
                 {{ last_eval.star_method_analysis.feedback if (last_eval and last_eval.star_method_analysis) else 'Standard structured answer' }}
               </span>
@@ -1511,7 +1511,7 @@
 
     <!-- Interactive DSA & Coding Assessment Sandbox -->
     <div id="codingSandboxSection" class="d-none">
-      
+
       <!-- Challenge Header / Controls -->
       <div class="card glass-card p-4 border-0 mb-4">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">

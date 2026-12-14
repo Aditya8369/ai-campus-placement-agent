@@ -109,7 +109,7 @@ class JobMatchAgent:
         and returns a clean dictionary.
         """
         logger.info("JobMatchAgent: Starting job match block validation.")
-        
+
         if not isinstance(data, dict):
             logger.warning("JobMatchAgent received malformed or empty data. Creating defaults.")
             data = {}
@@ -121,7 +121,7 @@ class JobMatchAgent:
         except (ValueError, TypeError):
             logger.warning(f"JobMatchAgent: Invalid match percentage '{raw_percentage}'. Defaulting to 0.")
             match_percentage = 0
-            
+
         match_percentage = max(0, min(100, match_percentage))
 
         # Calculate recruitment tier benchmarks

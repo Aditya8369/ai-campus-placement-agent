@@ -104,7 +104,7 @@
           <div class="badge {{ 'bg-success-subtle text-success' if result.overall_score >= 80 else ('bg-primary-subtle text-primary' if result.overall_score >= 60 else 'bg-warning-subtle text-warning') }} p-2 rounded-pill mb-3">
             {{ 'Recruiter-Ready Profile' if result.overall_score >= 80 else ('Good Foundation - Needs Refinements' if result.overall_score >= 60 else 'Needs Profile Enhancement') }}
           </div>
-          
+
           <hr>
           <div class="text-start">
             <div class="d-flex justify-content-between small mb-1">
@@ -147,7 +147,7 @@
         <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
           <h5 class="fw-bold mb-3"><i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i>AI-Powered Headline Rewrites</h5>
           <p class="text-muted small">Choose any of these high-converting headlines formatted for maximum visibility in campus recruiter searches:</p>
-          
+
           <div class="mb-4">
             {% for rewrite in result.headline_rewrites %}
             <div class="p-3 mb-2 bg-light rounded-3 border d-flex justify-content-between align-items-center">

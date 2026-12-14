@@ -494,5 +494,3 @@ def test_text_based_pdf_is_unaffected(tmp_path):
     assert "Jane Doe" in extracted
     assert "Technical Skills" in extracted
     assert "Python, Java" in extracted
-
-

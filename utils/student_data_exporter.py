@@ -266,8 +266,8 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
 
         # 3. Human-readable Markdown summary
         summary_md = f"""# Personal Placement Preparation Data Export
-**Student ID:** `{student_id}`  
-**Export Date:** {manifest['metadata']['exported_at']}  
+**Student ID:** `{student_id}`
+**Export Date:** {manifest['metadata']['exported_at']}
 **Application:** AI Campus Placement Agent
 
 ---

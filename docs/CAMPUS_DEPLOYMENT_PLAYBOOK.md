@@ -1,6 +1,6 @@
 # Campus Placement Lifecycle & Deployment Playbook
 
-> **Audience:** Final-Year Engineering Candidates, Student Placement Coordinators, and Training & Placement (T&P) Cells  
+> **Audience:** Final-Year Engineering Candidates, Student Placement Coordinators, and Training & Placement (T&P) Cells
 > **Architecture:** Modular, self-contained Flask Blueprints (`/blueprints`), deterministic engines (`/utils`), curated datasets (`/data`), and persistent SQLite stores.
 
 ---

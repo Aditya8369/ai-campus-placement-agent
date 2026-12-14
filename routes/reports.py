@@ -623,7 +623,7 @@ def download_student_preparation_summary_pdf(student_id: str = None):
     if used_language_fallback:
         flash("This report is only available in English for the selected language.", "warning")
     output_filename = f"Placement_Preparation_Summary_{student_id}_{output_language}.pdf"
-    
+
     import tempfile
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
         temp_pdf_path = tmp.name
@@ -970,6 +970,3 @@ def api_get_shared_preparation_plan(token):
     if not valid:
         return jsonify({"success": False, "error": err}), 404
     return jsonify({"success": True, "plan": plan_data}), 200
-
-
-

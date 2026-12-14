@@ -131,7 +131,7 @@ Candidate Resume Text:
             selected_options=options,
             result_payload=raw_result,
         )
-        return stored_result        
+        return stored_result
 
     def __init__(self, model_name: Optional[str] = None):
         self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")

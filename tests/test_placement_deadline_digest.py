@@ -15,7 +15,7 @@ def test_deadline_digest():
         cursor.execute("DELETE FROM job_applications WHERE student_id = ?", (user,))
         cursor.execute("""
             INSERT INTO job_applications (id, student_id, company_name, role_title, status, application_date, deadline_date, is_archived)
-            VALUES 
+            VALUES
             ('d1', ?, 'Google', 'SDE', 'Applied', '2026-01-01', ?, 0),
             ('d2', ?, 'Microsoft', 'PM', 'Applied', '2026-01-01', ?, 0),
             ('d3', ?, 'Apple', 'QA', 'Applied', '2026-01-01', ?, 0),

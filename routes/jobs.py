@@ -159,7 +159,7 @@ def api_calculate_company_eligibility(company_name: str):
     Defaults to logged in student profile if fields not passed.
     """
     payload = request.get_json(silent=True) or request.form.to_dict() or {}
-    
+
     # Check session for default student profile if not fully passed
     student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
     from db.coding_practice import get_student_profile
@@ -837,7 +837,7 @@ def companies_search_view():
         c_copy["is_followed"] = c.get("id") in followed_ids or comp_name in followed_ids
         c_copy["enriched"] = enrich_company_hiring_guide(comp_name, c_copy)
         c_copy["frequently_asked_questions"] = get_frequently_asked_questions(comp_name)
-        
+
         # Calculate eligibility
         eligibility_eval = calculate_company_eligibility(comp_name, student_profile)
         c_copy["eligibility"] = eligibility_eval
@@ -892,7 +892,7 @@ def company_profiles_collection_endpoint():
         tech_filter = request.args.get("tech")
         process_query = request.args.get("process")
         include_inactive = request.args.get("include_inactive", "false").lower() == "true"
-        
+
         # Auto-seed default directory if completely empty
         seed_default_company_profiles()
 
@@ -978,12 +978,12 @@ def company_profile_detail_endpoint(profile_id: str):
         updates = request.get_json(silent=True) or request.form.to_dict()
         try:
             updated_profile = update_company_profile(profile_id, updates)
-            
+
             # Notify followers of company change (#916)
             try:
                 from utils.company_watchlist_service import CompanyWatchlistService
                 watchlist_svc = CompanyWatchlistService()
-                
+
                 # Check what changed
                 comp_name = updated_profile.get("company_name", profile["company_name"]) if updated_profile else profile["company_name"]
                 if "drive_date" in updates and updates["drive_date"]:

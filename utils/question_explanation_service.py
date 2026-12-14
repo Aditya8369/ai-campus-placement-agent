@@ -201,12 +201,12 @@ class QuestionExplanationService:
         # Dynamic fallback for general or custom questions
         words = [w for w in q_lower.replace("?", "").replace(",", "").split() if len(w) > 3]
         inferred_topic = topic or (words[0].capitalize() if words else "Software Engineering")
-        
+
         main_idea = (
             f"This question tests your fundamental understanding of {inferred_topic}. "
             "Interviewers look for clear conceptual understanding, practical trade-off analysis, and concise technical communication."
         )
-        
+
         key_terms = [
             f"{inferred_topic} Architecture",
             "Time and Space Complexity",
@@ -214,27 +214,27 @@ class QuestionExplanationService:
             "Scalability & Robustness",
             "Design Patterns"
         ]
-        
+
         common_mistakes = [
             "Jumping straight into implementation code without asking clarifying boundary questions.",
             "Failing to mention trade-offs or alternative architectural approaches.",
             "Using overly generic jargon without grounding it in practical engineering examples.",
             "Neglecting performance, memory usage, or error handling scenarios."
         ]
-        
+
         example_structure = (
             "1. Clarification & Scope: State any assumptions and confirm inputs/outputs.\n"
             "2. Core Conceptual Model: Explain how the mechanism works from first principles.\n"
             "3. Engineering Trade-offs: Contrast with alternatives (e.g. speed vs. memory).\n"
             "4. Practical Example: Walk through a concise scenario or code snippet."
         )
-        
+
         sample_answer = (
             f"To address {question_text.rstrip('?')}, start by framing the core problem it solves. "
             "Explain the technical mechanics step-by-step, highlight where bottlenecks typically arise, "
             "and wrap up with a summary of when to adopt this pattern in production."
         )
-        
+
         related_questions = [
             f"What are the primary performance bottlenecks when scaling {inferred_topic} systems?",
             f"How do modern production frameworks optimize {inferred_topic} operations?",

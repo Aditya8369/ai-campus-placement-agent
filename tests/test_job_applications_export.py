@@ -152,4 +152,3 @@ def test_export_endpoints_http(client, tmp_path):
     assert sum_data["status"] == "success"
     assert sum_data["export_metadata"]["total_records"] == 1
     assert sum_data["export_metadata"]["unique_companies_count"] == 1
-

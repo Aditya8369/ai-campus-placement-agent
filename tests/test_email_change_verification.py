@@ -326,4 +326,3 @@ def test_email_change_routes_send_both_notifications_and_enforce_password(
         active_ids = {row["id"] for row in get_active_auth_sessions(uid)}
         assert sess_current["id"] in active_ids
         assert sess_other["id"] not in active_ids
-

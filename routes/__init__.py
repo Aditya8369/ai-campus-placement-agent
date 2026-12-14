@@ -1231,4 +1231,3 @@ def create_app(config_override=None) -> Flask:
     register_api_versioning(app)
 
     return app
-

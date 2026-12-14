@@ -145,7 +145,7 @@ function renderQuestionExplanation(data) {
   document.getElementById('explanationDifficultyBadge').textContent = data.difficulty || 'Intermediate';
   document.getElementById('explanationTopicBadge').textContent = data.topic || 'General';
   document.getElementById('explanationMainIdea').textContent = data.main_idea || 'No breakdown available.';
-  
+
   // Render key terms
   const termsContainer = document.getElementById('explanationKeyTerms');
   termsContainer.innerHTML = '';
