@@ -92,8 +92,8 @@
             (<span id="headerPracticedCount">{{ stats.practiced }}</span>/{{ stats.total }})
           </div>
           <div class="progress rounded-pill shadow-sm" style="height: 10px; width: 220px;">
-            <div id="practiceOverallProgressBar" class="progress-bar bg-success progress-bar-striped progress-bar-animated" 
-                 role="progressbar" style="width: {{ stats.percentage }}%" 
+            <div id="practiceOverallProgressBar" class="progress-bar bg-success progress-bar-striped progress-bar-animated"
+                 role="progressbar" style="width: {{ stats.percentage }}%"
                  aria-valuenow="{{ stats.percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
           </div>
         </div>
@@ -107,7 +107,7 @@
           <div class="d-flex flex-wrap gap-2 align-items-center">
             <span class="small fw-bold text-muted me-1"><i class="fa-solid fa-filter me-1"></i>Category:</span>
             {% for cat in ['All', 'Technical', 'Behavioral', 'HR', 'Company-Specific'] %}
-            <a href="/interview/bookmarks/practice?category={{ cat }}{% if unpracticed_only %}&unpracticed_only=1{% endif %}" 
+            <a href="/interview/bookmarks/practice?category={{ cat }}{% if unpracticed_only %}&unpracticed_only=1{% endif %}"
                class="btn btn-sm rounded-pill px-3 {{ 'btn-dark' if active_category|lower == cat|lower or (cat == 'All' and (not active_category or active_category|lower == 'all')) else 'btn-outline-secondary' }}">
               {{ cat }}
             </a>
@@ -159,7 +159,7 @@
       <div class="row justify-content-center">
         <div class="col-lg-10">
           <div class="card practice-card shadow-sm p-4 p-md-5 mb-4 question-panel position-relative">
-            
+
             <!-- Question Top Bar -->
             <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom flex-wrap gap-2">
               <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -210,7 +210,7 @@
                 </div>
               </div>
 
-              <textarea class="form-control rounded-4 p-3 shadow-none" id="practiceAnswerInput" rows="5" 
+              <textarea class="form-control rounded-4 p-3 shadow-none" id="practiceAnswerInput" rows="5"
                         placeholder="Type or dictate your structured response here... Tip: use the STAR method (Situation, Task, Action, Result)."></textarea>
             </div>
 

@@ -192,4 +192,6 @@ def run_resume_fact_check(resume_text: str) -> Dict[str, Any]:
         "profile_checks": profile_checks,
         "header_contact_check": header_contact_check,
         "checklist": checklist,
+        "grade_scale_analysis": grade_scale_analysis,
+        "grade_warnings": grade_scale_analysis["warnings"],
     }

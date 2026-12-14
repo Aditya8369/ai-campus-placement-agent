@@ -390,4 +390,3 @@ class JobRecommendationAgent:
             suggestions.append(f"Reset your filters to view all {total_available} available campus opportunities sorted by skill overlap.")
 
         return suggestions
-

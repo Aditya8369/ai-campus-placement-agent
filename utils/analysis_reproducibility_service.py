@@ -46,13 +46,13 @@ class AnalysisReproducibilityService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_arr_analysis_id 
+            CREATE INDEX IF NOT EXISTS idx_arr_analysis_id
             ON analysis_reproducibility_records(analysis_id)
             """
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_arr_input_fp 
+            CREATE INDEX IF NOT EXISTS idx_arr_input_fp
             ON analysis_reproducibility_records(student_id, input_fingerprint)
             """
         )

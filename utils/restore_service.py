@@ -50,7 +50,7 @@ class AccidentalDeletionRestoreService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_sdi_student_active 
+            CREATE INDEX IF NOT EXISTS idx_sdi_student_active
             ON soft_deleted_items(student_id, restored)
             """
         )

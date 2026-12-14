@@ -44,7 +44,7 @@
 
   <!-- Main Container -->
   <main class="container py-5 fade-in" id="main-content" tabindex="-1">
-    
+
     <!-- Flash Messages -->
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
@@ -222,7 +222,7 @@
           <i class="fa-solid fa-ranking-star text-primary me-2"></i> Cohort Top Performers Podium
         </h5>
         <div class="row g-3 align-items-end justify-content-center pt-2">
-          
+
           <!-- Rank 2: Silver (Left) -->
           {% set p2 = podium[1] %}
           <div class="col-md-4 col-12 order-md-1 order-2">
@@ -460,4 +460,3 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
 </body>
 </html>
-

@@ -74,7 +74,7 @@ def parse_resume_for_approval(raw_resume_text: str) -> Dict[str, Any]:
         }
 
     raw_text = raw_resume_text.strip()
-    
+
     # 1. Extract Candidate Name & Header text
     candidate_name, header_text = extract_candidate_name(raw_text)
     if not header_text:
@@ -138,7 +138,7 @@ def reassemble_approved_resume(approved_sections: Dict[str, str], original_raw_t
         return original_raw_text
 
     blocks = []
-    
+
     # Name & Header
     if approved_sections.get("name"):
         blocks.append(f"# CANDIDATE INFORMATION\n{approved_sections['name'].strip()}")

@@ -271,31 +271,43 @@ All schema changes are registered sequentially in `db/migrations.py` (`MIGRATION
 
 ### Code Formatting, Linting & Pre-Commit Hooks
 
-We enforce consistent code formatting and quality standards across the entire codebase using **Black**, **isort**, and **Flake8** (with optional **Ruff** support).
+We enforce consistent code formatting, whitespace hygiene, linting, and secret-scanning checks across the entire codebase using `.pre-commit-config.yaml` (**Black**, **isort**, **Flake8**, **pre-commit-hooks**, and **Gitleaks**). GitHub Actions runs the same hooks in the `pre-commit` CI job so local checks match CI.
 
 #### 1. Setting Up Pre-Commit Hooks
-Pre-commit hooks automatically format and lint staged files before they are committed, preventing style violations and broken builds:
+Pre-commit hooks automatically format staged files, trim trailing whitespace, check syntax/YAML, and block accidental API key or private-key commits before they reach the repository:
 ```bash
-# Install pre-commit tool and dependencies
+# Install pre-commit tool and linters/formatters
 pip install pre-commit black isort flake8
 
 # Install the git hook scripts into your local repository (.git/hooks/)
 pre-commit install
 ```
 
-Once installed, `pre-commit` will automatically run on every `git commit`. If any file is reformatted or fails linting, the commit will pause, allowing you to review the changes, re-stage them (`git add .`), and commit again.
+Once installed, `pre-commit` runs automatically on every `git commit` for staged files:
+- **Formatter**: `black` and `isort` (`--profile black`)
+- **Linter**: `flake8` (configured via `.flake8`)
+- **File & Whitespace Hygiene**: `trailing-whitespace`, `end-of-file-fixer`, `check-yaml`, `check-added-large-files`, `check-merge-conflict`, and `debug-statements`
+- **Secret Scanning**: `gitleaks` (using `.gitleaks.toml`) and `detect-private-key` to block committed API keys, tokens, or private keys
 
-#### 2. Running Pre-Commit Manually
-You can verify and format all files across the repository at any time:
+If any file is modified by a hook or fails linting/secret checks, the commit pauses so you can review the changes, re-stage them (`git add .`), and re-commit.
+
+#### 2. Running Pre-Commit Manually (Matches CI)
+You can run the full hook suite locally at any time:
 ```bash
 # Run all pre-commit hooks across all files
 pre-commit run --all-files
 
-# Run only a specific hook on all files
+# Run individual checks matching CI
+pre-commit run trailing-whitespace --all-files
+pre-commit run end-of-file-fixer --all-files
 pre-commit run black --all-files
 pre-commit run isort --all-files
 pre-commit run flake8 --all-files
+pre-commit run detect-private-key --all-files
+pre-commit run gitleaks --all-files
 ```
+
+> **Note:** Never commit `.env` files, real API keys (e.g., `GEMINI_API_KEY`, `OPENAI_API_KEY`), or private keys. Place sample placeholders only in `.env.example` or mocked fixtures inside `tests/` covered by `.gitleaks.toml`.
 
 #### 3. Running Code Formatter (Black & isort)
 To format code directly:
@@ -677,6 +689,28 @@ To help students learn effectively without losing time searching or paying for r
    - `estimated_hours`: Positive number indicating estimated study time.
    - `review_note`: Concise peer review note explaining why this resource is valuable.
 5. **Schema Validation**: All resources are validated against `data/schemas/learning_resources.schema.json` in automated CI tests (`tests/test_learning_resources_schema.py`).
+
+### Checking External Resource Links (#1799)
+
+Run `scripts/check_resource_links.py` to verify that external URLs in `data/*.json` (roadmaps, learning resources, company career pages, certifications, and campus jobs) still return HTTP `200 OK`:
+```bash
+# Check all URLs under data/ with retries and backoff
+python scripts/check_resource_links.py
+
+# Check specific files or emit JSON output
+python scripts/check_resource_links.py --files data/learning_resources.json --retries 3 --json
+```
+
+- **Retries & Temporary Network Errors**: Requests attempt `HEAD` (falling back to `GET` on `403`/`405`/`501`) with exponential backoff retries. Temporary network failures (timeouts, DNS glitches, `429`, `5xx`) are logged in the Job Summary as non-fatal and do not fail PRs unless `--strict` is specified. Confirmed non-200 URLs (e.g. `404`/`410`) appear in the **Broken Links** summary table.
+- **CI Schedule & Triggers**: `.github/workflows/resource-link-check.yml` runs weekly (`cron: '0 6 * * 1'`) and on `push`/`pull_request` changes to `data/**/*.json`, writing broken-link tables directly to the GitHub Actions Job Summary (`GITHUB_STEP_SUMMARY`).
+- **How to Ignore a URL**: Add exact URLs or glob patterns to `.link-check-ignore` at the repository root (lines starting with `#` are comments), or pass `--ignore-url <pattern>` on the CLI:
+  ```text
+  # Exact URL ignore
+  https://example.com/some-bot-protected-page
+
+  # Glob pattern ignore
+  https://*.example.com/careers/*
+  ```
 
 
 ## Pull Request Process

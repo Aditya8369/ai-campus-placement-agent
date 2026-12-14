@@ -28,7 +28,7 @@ def calculate_preparation_difficulty(
 ) -> Dict[str, Any]:
     """
     Computes preparation difficulty and estimated practice weeks.
-    
+
     Tiers:
     - Easy: 0 to 1 missing core required skill (1-3 practice weeks)
     - Moderate: 2 to 3 missing core skills (4-7 practice weeks)
@@ -52,7 +52,7 @@ def calculate_preparation_difficulty(
 
     # Base difficulty calculation
     factors = []
-    
+
     total_required = len(role_profile.get("required_skills") or []) or 1
     req_match_ratio = (total_required - num_req_missing) / total_required
 

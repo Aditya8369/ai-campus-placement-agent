@@ -97,7 +97,7 @@ def test_upload_area_rendered_in_unauthenticated_session():
 def test_script_js_file_size_formatting_logic():
     """Verify the unit boundaries implemented in formatFileSize inside script.js / analysis.js."""
     content = _get_analysis_js_content()
-    
+
     assert 'sizes = ["Bytes", "KB", "MB", "GB"]' in content
     assert 'formatFileSize(file.size)' in content
     assert 'uploadArea.classList.remove("border-danger")' in content
@@ -177,5 +177,3 @@ def test_unsupported_error_box_styling_markup():
         assert "alert alert-danger" in html
         assert "fa-triangle-exclamation" in html
         assert "uploadTypeErrorMessage" in html
-
-

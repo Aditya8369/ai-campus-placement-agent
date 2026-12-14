@@ -187,3 +187,47 @@ def test_is_compressible_type():
     assert is_compressible_type("image/svg+xml") is True
     assert is_compressible_type("image/png") is False
     assert is_compressible_type("application/octet-stream") is False
+
+
+def test_headers_for_static_asset_and_public_html_page(client):
+    """Verify static CSS/JS files cache & compress while HTML pages prevent shared caching (#1798)."""
+    ver = get_static_file_version("css/style.css")
+    assert ver
+
+    static_res = client.get(
+        f"/static/css/style.css?v={ver}",
+        headers={"Accept-Encoding": "gzip"},
+    )
+    assert static_res.status_code == 200
+    assert static_res.headers.get("Content-Encoding") == "gzip"
+    assert "Accept-Encoding" in static_res.headers.get("Vary", "")
+    static_cc = static_res.headers.get("Cache-Control", "")
+    assert "public" in static_cc
+    assert "max-age=31536000" in static_cc
+    assert "immutable" in static_cc
+
+    html_res = client.get("/", headers={"Accept-Encoding": "gzip"})
+    assert html_res.status_code == 200
+    assert "text/html" in html_res.headers.get("Content-Type", "").lower()
+    html_cc = html_res.headers.get("Cache-Control", "").lower()
+    assert "private" in html_cc
+    assert "no-store" in html_cc
+    assert "no-cache" in html_cc
+    assert "public" not in html_cc
+    assert html_res.headers.get("Content-Encoding") == "gzip"
+
+
+def test_brotli_compression_when_available(monkeypatch):
+    """Verify compress_response uses br when brotli is available and accepted."""
+    from types import SimpleNamespace
+    from flask import Response, Request
+    import utils.response_optimizer as opt
+
+    fake_brotli = SimpleNamespace(compress=lambda data, quality=4: b"br:" + data[:20])
+    monkeypatch.setattr(opt, "brotli", fake_brotli)
+
+    req = Request.from_values(headers={"Accept-Encoding": "br, gzip"})
+    res = Response("x" * 800, mimetype="application/javascript")
+    compressed = compress_response(res, req, min_size=500)
+    assert compressed.headers.get("Content-Encoding") == "br"
+    assert "Accept-Encoding" in compressed.headers.get("Vary", "")

@@ -1,6 +1,6 @@
 # Database Data Dictionary
 
-> **Auto-generated from database migrations, service schemas, and [data/data_dictionary_annotations.json](../data/data_dictionary_annotations.json).**  
+> **Auto-generated from database migrations, service schemas, and [data/data_dictionary_annotations.json](../data/data_dictionary_annotations.json).**
 > Regenerate after any schema change with `python scripts/generate_data_dictionary.py` or verify freshness in CI via `python scripts/generate_data_dictionary.py --check`.
 
 ## Overview

@@ -57,13 +57,13 @@ class RecommendationDismissalService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_rec_dismiss_student 
+            CREATE INDEX IF NOT EXISTS idx_rec_dismiss_student
             ON recommendation_dismissals(student_id)
             """
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_rec_dismiss_type 
+            CREATE INDEX IF NOT EXISTS idx_rec_dismiss_type
             ON recommendation_dismissals(recommendation_type)
             """
         )
@@ -191,9 +191,9 @@ class RecommendationDismissalService:
         if student_id:
             cursor.execute(
                 """
-                SELECT reason, COUNT(*) as count 
-                FROM recommendation_dismissals 
-                WHERE student_id = ? 
+                SELECT reason, COUNT(*) as count
+                FROM recommendation_dismissals
+                WHERE student_id = ?
                 GROUP BY reason
                 """,
                 (student_id,)
@@ -201,8 +201,8 @@ class RecommendationDismissalService:
         else:
             cursor.execute(
                 """
-                SELECT reason, COUNT(*) as count 
-                FROM recommendation_dismissals 
+                SELECT reason, COUNT(*) as count
+                FROM recommendation_dismissals
                 GROUP BY reason
                 """
             )

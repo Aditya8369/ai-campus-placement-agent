@@ -1,13 +1,14 @@
 # AI Campus Placement Agent
 
 # This project is a part of Nexus Spring of Code (NSoC) 2026 - Winter Edition
-> 
+>
 [![CI](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-60%25%2B%20enforced-brightgreen.svg)](#test-coverage--ci-threshold)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![CI Workflow](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
 [![Open Source](https://img.shields.io/badge/Open%20Source-Yes-success.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent)
 [![Contributors](https://img.shields.io/badge/contributors-welcome-orange.svg)](CONTRIBUTING.md)
+[![Coverage Threshold](https://img.shields.io/badge/coverage-65%25%2B-brightgreen.svg)](docs/COVERAGE_GUIDE.md)
 
 An AI-powered multi-agent assistant that helps students prepare for campus placements through resume analysis, job matching, personalized learning roadmaps, skill gap analysis, and interactive mock interviews.
 
@@ -17,7 +18,7 @@ This is an independently developed open-source application.
 
 ## Why is this an AI Agent System (and NOT a Chatbot)?
 
-A typical chatbot operates as a single-turn or multi-turn conversational loop, where a single large language model (LLM) responds directly to user queries. 
+A typical chatbot operates as a single-turn or multi-turn conversational loop, where a single large language model (LLM) responds directly to user queries.
 
 In contrast, the **AI Campus Placement Agent** implements a **Coordinated Multi-Agent Architecture**:
 1. **Orchestrated Workflow**: A single, central `CoordinatorAgent` receives the initial workspace context (resume, target job description, target company profiles).
@@ -42,29 +43,29 @@ graph TD
     Coord -->|Infects static profiles| StaticData[(data/companies.json)]
     Coord -->|Single Structured JSON Request| GeminiAPI[Gemini 3.5 / 2.5 API]
     GeminiAPI -->|Structured JSON Response| Coord
-    
+
     %% Coordinator delegation
     Coord -->|Resume Block| ResumeAgent[ResumeAgent]
     Coord -->|Job Match Block| JobMatchAgent[JobMatchAgent]
     Coord -->|Skill Gap Block| SkillGapAgent[SkillGapAgent]
     Coord -->|Roadmap Block| RoadmapAgent[RoadmapAgent]
     Coord -->|Interview Questions Block| InterviewAgent[InterviewAgent]
-    
+
     %% Outputs
     ResumeAgent -->|Validated ATS Feedback| CombinedResult[Coordinated Payloads]
     JobMatchAgent -->|Match Percentage & Top 5 Changes| CombinedResult
     SkillGapAgent -->|Structured Missing Skills Table| CombinedResult
     RoadmapAgent -->|6-Week Syllabus Accordion| CombinedResult
     InterviewAgent -->|15 Dynamic Practice Questions| CombinedResult
-    
+
     CombinedResult -->|Store Results| Database[(SQLite DB)]
     Database -->|Render UI Views| DashUI[Dashboard View]
-    
+
     %% Dynamic Interview Flow
     User -->|Submits Answer| LiveInterview[Live Interview Simulator]
     LiveInterview -->|Evaluates Answer & Next Q| InterviewAgent
     InterviewAgent -->|API Evaluation Call| GeminiAPI
-    
+
     %% Report Download
     User -->|Request PDF Download| PDFReport[ReportLab PDF Compiler]
     PDFReport -->|Generates Report| User
@@ -339,12 +340,22 @@ Create your local `.env` configuration file from the provided safe template:
   copy .env.example .env
   ```
 
-Open `.env` in your text editor and supply your Gemini API key:
+Open `.env` in your text editor and supply a cryptographically random `FLASK_SECRET_KEY` (or `SECRET_KEY`) and your Gemini API key:
 ```env
-FLASK_SECRET_KEY=change-this-to-a-random-secret-string
+FLASK_SECRET_KEY=<generated-64-char-hex-secret>
 GEMINI_API_KEY=AIzaSy...your-gemini-api-key-here
 ```
-> **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git.
+
+Generate a strong 32+ byte secret key with either command:
+```bash
+# Python
+python -c "import secrets; print(secrets.token_hex(32))"
+
+# OpenSSL
+openssl rand -hex 32
+```
+
+> **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git. In production (`FLASK_ENV=production`, `APP_ENV=production`, or `VERCEL=1`), the app refuses to start if `FLASK_SECRET_KEY`/`SECRET_KEY` is missing, a default/placeholder, or shorter than 32 characters; in development mode, a warning is logged instead.
 
 #### 6. Start the Application
 
@@ -1063,7 +1074,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 <div align='center'>
-  
+
 ### If you find this repo helpful, please consider giving it a ⭐ star on GitHub!
 
 </div>

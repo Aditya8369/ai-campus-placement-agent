@@ -1181,7 +1181,95 @@ def _fallback_text_check(text: str) -> Dict[str, Any]:
         "checks": checks,
     }
 
+ATS_LAYOUT_WARNING_MESSAGE = (
+    "Multi-column or table-based layout detected in extracted resume text "
+    "(e.g., interleaved columns or out-of-order section headings). "
+    "Many Applicant Tracking Systems (ATS) read left-to-right across columns and may scramble "
+    "your sections. Consider using a clean single-column layout for reliable parsing."
+)
 
+
+def detect_text_layout_anomalies(text: str) -> Dict[str, Any]:
+    """
+    Lightweight heuristic to detect multi-column or table-based layout artifacts
+    directly from extracted resume text (Issue #1802):
+    1. Multiple section headings on the same line (side-by-side columns).
+    2. Interleaved column rows (pipe dividers, tabs, or >= 4-space gutters).
+    3. Out-of-order section headings (e.g., Experience/Projects before Summary/Education).
+    """
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return {"detected": False, "reasons": [], "warning": ""}
+
+    lines = [line for line in cleaned.splitlines() if line.strip()]
+    reasons: List[str] = []
+
+    heading_words = (
+        "summary", "objective", "education", "experience", "work experience",
+        "skills", "technical skills", "projects", "certifications", "achievements", "contact"
+    )
+    same_line_headings = 0
+    for line in lines:
+        low = line.lower()
+        parts = [p.strip(" :-–—•|") for p in re.split(r"\s{3,}|\t|\|", low) if p.strip()]
+        if len(parts) >= 2:
+            matched_headers = [p for p in parts if p in heading_words]
+            if len(matched_headers) >= 2:
+                same_line_headings += 1
+
+    if same_line_headings >= 1:
+        reasons.append(f"{same_line_headings} line(s) contain multiple side-by-side section headings")
+
+    interleaved_rows = 0
+    date_suffix_re = re.compile(
+        r"^(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d{2,4}|\d{4}|present|current|\d{1,2}/\d{2,4}|[-–—\s/()]+)+$",
+        re.IGNORECASE,
+    )
+    for line in lines:
+        stripped = line.strip()
+        if "\t" in stripped and len([c for c in stripped.split("\t") if c.strip()]) >= 2:
+            interleaved_rows += 1
+            continue
+        if stripped.count("|") == 1:
+            left, right = [p.strip() for p in stripped.split("|", 1)]
+            if len(left) >= 12 and len(right) >= 12 and not date_suffix_re.match(right):
+                interleaved_rows += 1
+                continue
+        m_gap = re.search(r"^(.{12,}?)\s{4,}(.{12,})$", stripped)
+        if m_gap:
+            right_col = m_gap.group(2).strip()
+            if not date_suffix_re.match(right_col):
+                interleaved_rows += 1
+
+    if interleaved_rows >= 3:
+        reasons.append(f"{interleaved_rows} interleaved multi-column/tabular text lines detected")
+
+    section_rank_map = {
+        "summary": 1, "professional summary": 1, "objective": 1, "profile": 1,
+        "education": 2, "academic background": 2, "academics": 2,
+        "skills": 3, "technical skills": 3,
+        "experience": 4, "work experience": 4, "professional experience": 4, "internships": 4,
+        "projects": 5, "personal projects": 5, "academic projects": 5,
+    }
+    observed_sections: List[Tuple[str, int]] = []
+    for line in lines:
+        norm = line.strip().rstrip(":-–—").strip().lower()
+        if norm in section_rank_map:
+            observed_sections.append((norm, section_rank_map[norm]))
+
+    if len(observed_sections) >= 3:
+        ranks = [r for _, r in observed_sections]
+        if ranks[0] >= 4 and any(r <= 2 for r in ranks[1:]):
+            reasons.append(
+                f"Out-of-order section headings detected ('{observed_sections[0][0]}' appears before '{observed_sections[1][0]}')"
+            )
+
+    detected = len(reasons) > 0
+    return {
+        "detected": detected,
+        "reasons": reasons,
+        "warning": ATS_LAYOUT_WARNING_MESSAGE if detected else "",
+    }
 def get_or_compute_format_compatibility(analysis_record: Dict[str, Any]) -> Dict[str, Any]:
     """
     Retrieves stored format_compatibility or computes it dynamically if missing.

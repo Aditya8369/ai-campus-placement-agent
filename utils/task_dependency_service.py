@@ -137,7 +137,7 @@ def evaluate_task_dependency_states(
     for t in tasks:
         tid = t["id"]
         prereqs = t.get("prerequisites", [])
-        
+
         # Check unmet prerequisites
         unmet_prereqs = [p for p in prereqs if p not in completed_set]
         unmet_titles = [task_map[p]["title"] for p in unmet_prereqs if p in task_map]

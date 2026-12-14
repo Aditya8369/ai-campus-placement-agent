@@ -276,4 +276,3 @@ def test_run_analysis_pipeline_worker_error():
     assert task.status == "error"
     assert task.error_message is not None
     assert "Simulated API failure" in task.milestones[-1]["extra"]["error_details"]
-

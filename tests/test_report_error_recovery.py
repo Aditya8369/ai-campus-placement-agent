@@ -152,4 +152,3 @@ def test_emergency_minimal_pdf_on_catastrophic_failure(tmp_path):
             content = f.read()
             assert content.startswith(b"%PDF-1.4")
             assert b"%%EOF" in content
-

@@ -16,7 +16,7 @@ def import_config(tmp_path, **variables):
     source = tmp_path / "config.py"
     source.write_bytes(CONFIG_SOURCE.read_bytes())
     env = os.environ.copy()
-    for key in ("FLASK_SECRET_KEY", "SECRET_KEY", "DEFAULT_SECRET_KEY", "FLASK_ENV", "VERCEL"):
+    for key in ("FLASK_SECRET_KEY", "SECRET_KEY", "DEFAULT_SECRET_KEY", "FLASK_ENV", "APP_ENV", "VERCEL"):
         env.pop(key, None)
     env.update(variables)
     program = (
@@ -35,7 +35,7 @@ def import_config(tmp_path, **variables):
     )
 
 
-@pytest.mark.parametrize("production", [{"FLASK_ENV": "production"}, {"VERCEL": "1"}])
+@pytest.mark.parametrize("production", [{"FLASK_ENV": "production"}, {"APP_ENV": "production"}, {"VERCEL": "1"}])
 @pytest.mark.parametrize(
     "key",
     [
@@ -44,6 +44,7 @@ def import_config(tmp_path, **variables):
         "x" * 40,
         "replace_with_a_secure_random_flask_secret_key",
         "change-this-to-a-random-secret-string",
+        "dev-secret-key-change-in-production",
         " " * 40,
     ],
 )

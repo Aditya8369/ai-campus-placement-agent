@@ -136,7 +136,7 @@ def get_flagged_questions_summary(limit: int = 50) -> List[Dict[str, Any]]:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT 
+            SELECT
                 question_hash,
                 question_text,
                 COUNT(*) as flag_count,
@@ -208,4 +208,3 @@ def is_question_suppressed(question_text: str, flag_threshold: int = 3) -> bool:
         return count >= flag_threshold
     finally:
         conn.close()
-

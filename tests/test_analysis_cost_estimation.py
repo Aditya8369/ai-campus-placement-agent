@@ -27,7 +27,7 @@ class TestAnalysisCostEstimation(unittest.TestCase):
     def test_estimate_tokens_from_text(self):
         """Calculates approximate token counts accurately for text."""
         self.assertEqual(estimate_tokens_from_text(""), 0)
-        
+
         sample = "Python software engineer with 2 years of experience building web applications."
         tokens = estimate_tokens_from_text(sample)
         self.assertGreater(tokens, 5)

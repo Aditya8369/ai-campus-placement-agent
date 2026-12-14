@@ -97,4 +97,3 @@ class WorkflowHealthChecker:
                 "configuration": cfg_status
             }
         }
-

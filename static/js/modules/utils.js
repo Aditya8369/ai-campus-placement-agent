@@ -456,4 +456,3 @@ if (typeof window !== "undefined") {
   window.copyWithFeedback = copyWithFeedback;
   window.announceCopyStatus = announceCopyStatus;
 }
-

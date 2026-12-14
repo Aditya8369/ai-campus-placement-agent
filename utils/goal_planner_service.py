@@ -49,7 +49,7 @@ class PreparationGoalPlannerService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_prep_goal_student_status 
+            CREATE INDEX IF NOT EXISTS idx_prep_goal_student_status
             ON preparation_goals(student_id, status)
             """
         )
@@ -78,8 +78,8 @@ class PreparationGoalPlannerService:
         cursor.execute(
             """
             INSERT INTO preparation_goals
-            (student_id, goal_title, target_role, target_date, target_coding_problems, 
-             completed_coding_problems, target_mock_interviews, completed_mock_interviews, 
+            (student_id, goal_title, target_role, target_date, target_coding_problems,
+             completed_coding_problems, target_mock_interviews, completed_mock_interviews,
              resume_completed, status, notes, created_at)
             VALUES (?, ?, ?, ?, ?, 0, ?, 0, ?, 'ACTIVE', ?, ?)
             """,
@@ -156,8 +156,8 @@ class PreparationGoalPlannerService:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT id, student_id, goal_title, target_role, target_date, target_coding_problems, 
-                   completed_coding_problems, target_mock_interviews, completed_mock_interviews, 
+            SELECT id, student_id, goal_title, target_role, target_date, target_coding_problems,
+                   completed_coding_problems, target_mock_interviews, completed_mock_interviews,
                    resume_completed, status, notes, created_at
             FROM preparation_goals
             WHERE student_id = ?

@@ -758,35 +758,56 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body p-4">
-          <div class="mb-3">
-            <label for="editCompanyName" class="form-label small fw-semibold">Company Name *</label>
-            <input type="text" class="form-control rounded-3" id="editCompanyName" name="company_name" required>
+          <div class="alert alert-info border-0 rounded-3 small mb-3">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            Drafts are created for you to review and copy. <strong>Inputs are not stored beyond your session</strong> and notes are never sent automatically.
           </div>
-          <div class="mb-3">
-            <label for="editRoleTitle" class="form-label small fw-semibold">Role Title *</label>
-            <input type="text" class="form-control rounded-3" id="editRoleTitle" name="role_title" required>
-          </div>
-          <div class="row g-2 mb-3">
-            <div class="col-md-6">
-              <label for="editLocation" class="form-label small fw-semibold">Location</label>
-              <input type="text" class="form-control rounded-3" id="editLocation" name="location">
+
+          <form id="followUpNoteForm">
+            <input type="hidden" id="followUpAppId" value="">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="followUpCompany" class="form-label small fw-semibold text-dark">Company Name</label>
+                <input type="text" class="form-control rounded-pill" id="followUpCompany" placeholder="e.g., Google" required>
+              </div>
+              <div class="col-md-6">
+                <label for="followUpRole" class="form-label small fw-semibold text-dark">Role Title</label>
+                <input type="text" class="form-control rounded-pill" id="followUpRole" placeholder="e.g., Software Engineer" required>
+              </div>
             </div>
-            <div class="col-md-6">
-              <label for="editJobType" class="form-label small fw-semibold">Job Type</label>
-              <select class="form-select rounded-3" id="editJobType" name="job_type">
-                <option value="Full-Time">Full-Time</option>
-                <option value="Internship">Internship</option>
-                <option value="Contract">Contract</option>
-              </select>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="followUpInterviewerInput" class="form-label small fw-semibold text-dark">Interviewer Name</label>
+                <input type="text" class="form-control rounded-pill" id="followUpInterviewerInput" placeholder="e.g., Priya Sharma" maxlength="120" required>
+              </div>
+              <div class="col-md-3">
+                <label for="followUpToneSelect" class="form-label small fw-semibold text-dark">Tone</label>
+                <select class="form-select rounded-pill" id="followUpToneSelect">
+                  <option value="formal" selected>Formal</option>
+                  <option value="warm">Warm</option>
+                  <option value="concise">Concise</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label for="followUpTypeSelect" class="form-label small fw-semibold text-dark">Note Type</label>
+                <select class="form-select rounded-pill" id="followUpTypeSelect" required>
+                  <option value="thank_you">Thank-you (24h)</option>
+                  <option value="follow_up">Follow-up (1 wk)</option>
+                  <option value="offer_acknowledgement">Offer ack</option>
+                </select>
+              </div>
             </div>
-          </div>
-          <div class="row g-2 mb-3">
-            <div class="col-md-6">
-              <label for="editExpLevel" class="form-label small fw-semibold">Experience Level</label>
-              <select class="form-select rounded-3" id="editExpLevel" name="experience_level">
-                <option value="Entry-Level">Entry-Level (Fresher)</option>
-                <option value="Mid-Level">Mid-Level</option>
-              </select>
+
+            <div class="mb-3">
+              <label for="followUpDetailInput" class="form-label small fw-semibold text-dark">
+                One Topic Discussed
+              </label>
+              <input type="text" class="form-control rounded-pill" id="followUpDetailInput"
+                     placeholder="e.g., scaling your distributed caching pipeline" maxlength="250" required>
+              <div class="form-text small text-muted">
+                Used only for this draft in your current session; never saved to disk or database.
+              </div>
             </div>
             <div class="col-md-6">
               <label for="editStatus" class="form-label small fw-semibold">Current Stage</label>
@@ -1286,7 +1307,7 @@
             // Update table dropdown
             const dd = document.querySelector(`.status-dropdown[data-app-id="${appId}"]`);
             if (dd) dd.value = newStatus;
-            
+
             // Re-render kanban
             renderKanbanBoard();
             refreshStageStats();
@@ -1475,7 +1496,36 @@
             viewModal.show();
           }
         };
-      });
+      }
+
+      // Open Follow-up Note Modal (#847)
+      function openFollowUpModal(appId, companyName, roleTitle) {
+        let app = applications.find(a => String(a.id) === String(appId));
+        const finalCompany = (app ? app.company_name : companyName) || "Target Company";
+        const finalRole = (app ? app.role_title : roleTitle) || "";
+
+        const appIdInput = document.getElementById("followUpAppId");
+        if (appIdInput) appIdInput.value = appId || "";
+        const companyInput = document.getElementById("followUpCompany");
+        if (companyInput) companyInput.value = finalCompany;
+        const roleInput = document.getElementById("followUpRole");
+        if (roleInput) roleInput.value = finalRole;
+        const typeSelect = document.getElementById("followUpTypeSelect");
+        if (typeSelect) typeSelect.value = "thank_you";
+        const toneSelect = document.getElementById("followUpToneSelect");
+        if (toneSelect) toneSelect.value = "formal";
+        const interviewerInput = document.getElementById("followUpInterviewerInput");
+        if (interviewerInput) interviewerInput.value = "";
+        const detailInput = document.getElementById("followUpDetailInput");
+        if (detailInput) detailInput.value = "";
+
+        const draftSection = document.getElementById("followUpDraftSection");
+        if (draftSection) draftSection.classList.add("d-none");
+        const copyStatus = document.getElementById("copyStatusText");
+        if (copyStatus) copyStatus.style.display = "none";
+
+        if (followUpModal) followUpModal.show();
+      }
 
       // Edit application modal opener
       document.querySelectorAll(".btn-edit-app").forEach(btn => {
@@ -1483,7 +1533,45 @@
           const appId = btn.getAttribute("data-app-id");
           openEditModal(appId);
         };
-      });
+      }
+
+      // Live word count for editable draft textarea
+      const draftTextarea = document.getElementById("followUpDraftTextarea");
+      const wordCountBadge = document.getElementById("followUpWordCountBadge");
+      function updateDraftWordCount() {
+        if (!draftTextarea || !wordCountBadge) return;
+        const text = draftTextarea.value.trim();
+        const words = text ? text.split(/\s+/).length : 0;
+        wordCountBadge.textContent = `${words} / 150 words`;
+        if (words > 150) {
+          wordCountBadge.className = "badge bg-danger text-white rounded-pill";
+        } else {
+          wordCountBadge.className = "badge bg-secondary-subtle text-secondary rounded-pill";
+        }
+      }
+      if (draftTextarea) {
+        draftTextarea.addEventListener("input", updateDraftWordCount);
+      }
+
+      // Generate Draft button handler
+      const btnGenerateFollowUp = document.getElementById("btnGenerateFollowUp");
+      if (btnGenerateFollowUp) {
+        btnGenerateFollowUp.onclick = async () => {
+          const companyName = document.getElementById("followUpCompany")?.value.trim() || "";
+          const roleTitle = document.getElementById("followUpRole")?.value.trim() || "";
+          const interviewerName = document.getElementById("followUpInterviewerInput")?.value.trim() || "";
+          const tone = document.getElementById("followUpToneSelect")?.value || "formal";
+          const noteType = document.getElementById("followUpTypeSelect")?.value || "thank_you";
+          const detail = document.getElementById("followUpDetailInput")?.value.trim() || "";
+
+          if (!companyName || !roleTitle || !interviewerName || !detail) {
+            showFeedback("Please enter the company, role, interviewer name, and topic discussed.", false);
+            return;
+          }
+
+          btnGenerateFollowUp.disabled = true;
+          const originalBtnHtml = btnGenerateFollowUp.innerHTML;
+          btnGenerateFollowUp.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Generating...`;
 
       // Delete application
       document.querySelectorAll(".btn-delete-app").forEach(btn => {
@@ -1491,8 +1579,21 @@
           const appId = btn.getAttribute("data-app-id");
           if (!confirm("Are you sure you want to delete this application record?")) return;
           try {
-            const res = await fetch(`/api/applications/${appId}?student_id=${encodeURIComponent(studentId)}`, {
-              method: "DELETE"
+            const url = `/api/interview/follow-up`;
+
+            const payload = {
+              type: noteType,
+              tone: tone,
+              topic_discussed: detail,
+              company_name: companyName,
+              role_title: roleTitle,
+              interviewer_name: interviewerName
+            };
+
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
             });
             if (res.ok) {
               document.getElementById(`row-${appId}`)?.remove();

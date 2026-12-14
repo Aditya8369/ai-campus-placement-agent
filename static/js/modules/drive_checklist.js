@@ -128,7 +128,7 @@ function createItemRowElement(item, category) {
              id="check_${escapeHtml(item.id)}"
              ${item.completed ? "checked" : ""}
              aria-label="${escapeHtml(item.text)}">
-      
+
       <span class="item-text ms-1 fw-normal" id="itemTextSpan_${escapeHtml(item.id)}">
         ${escapeHtml(item.text)}
       </span>

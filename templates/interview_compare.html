@@ -118,11 +118,11 @@ async function triggerComparison() {
 
         const summary = data.comparison_summary;
         document.getElementById('comparison-results').style.display = 'block';
-        
+
         const deltaElem = document.getElementById('delta-overall');
         deltaElem.textContent = (summary.overall_score_delta >= 0 ? '+' : '') + summary.overall_score_delta + '%';
         deltaElem.className = summary.overall_score_delta >= 0 ? 'fw-bold mb-0 mt-2 text-success' : 'fw-bold mb-0 mt-2 text-danger';
-        
+
         document.getElementById('delta-trajectory').textContent = summary.overall_trajectory;
         document.getElementById('delta-tech').textContent = (summary.category_deltas.Technical >= 0 ? '+' : '') + summary.category_deltas.Technical + '%';
         document.getElementById('delta-hr').textContent = (summary.category_deltas.HR >= 0 ? '+' : '') + summary.category_deltas.HR + '%';

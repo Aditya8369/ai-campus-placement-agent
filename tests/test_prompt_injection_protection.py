@@ -394,4 +394,3 @@ class TestErrorSecretRedaction:
         err = Exception("Raw client failure with API key AIzaSyE123456789012345678901234567890D")
         formatted = format_ai_error_for_user(err)
         assert "AIzaSy" not in formatted
-

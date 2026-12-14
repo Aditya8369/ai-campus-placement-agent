@@ -12,6 +12,7 @@ import os
 import re
 import time
 from typing import List, Optional, Tuple, Union, Dict, Any
+from xml.etree import ElementTree as ET
 from PyPDF2 import PdfReader
 from PyPDF2.errors import PdfReadError
 
@@ -26,6 +27,11 @@ except ImportError:  # pragma: no cover
     _PyPDF2FileNotDecryptedError = ()
 
 import config
+from utils.malware_scanner import (
+    MalwareDetectedError,
+    MalwareScanError,
+    scan_upload_before_parsing,
+)
 from utils.format_checker import (
     check_pdf_format_compatibility,
     check_resume_format_compatibility,
@@ -73,6 +79,10 @@ UNLOCKED_PDF_MESSAGE = (
     "or save/export the PDF without password protection, then try again."
 )
 
+IMAGE_ONLY_PDF_MESSAGE = (
+    "This PDF looks like an image; please export a text-based PDF or paste the text."
+)
+
 
 def _is_pdf_encryption_error(exc: Exception, raw_bytes: Optional[bytes] = None) -> bool:
     """Return True if an exception indicates an encrypted or password-protected PDF."""
@@ -104,6 +114,13 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
         raise ResumeExtractionError(
             "The uploaded file is not a valid PDF document (missing %PDF- header). Please upload a genuine PDF resume (.pdf)."
         )
+    try:
+        scan_upload_before_parsing(file_bytes=file_bytes, filename="uploaded.pdf")
+    except MalwareDetectedError as exc:
+        raise ResumeExtractionError(str(exc), status_code=400) from exc
+    except MalwareScanError as exc:
+        raise ResumeExtractionError(str(exc), status_code=503) from exc
+
     try:
         reader = PdfReader(io.BytesIO(file_bytes))
         if getattr(reader, "is_encrypted", False):
@@ -137,8 +154,9 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
     min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
-            "The uploaded PDF appears to be scanned or image-based with no readable text. "
-            "Scanned images are not supported. Please upload a text-based PDF resume or paste your resume text directly."
+            f"{IMAGE_ONLY_PDF_MESSAGE} "
+            "(The uploaded PDF appears to be scanned or image-based with no readable text. "
+            "Scanned images are not supported. Please upload a text-based PDF resume or paste your resume text directly.)"
         )
     return extracted
 
@@ -148,50 +166,34 @@ def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
         DEFAULT_EXTRACTION_TIMEOUT_SECONDS,
         DEFAULT_MAX_EXTRACTED_CHARS,
         UploadSecurityError,
-        inspect_docx_security,
-        process_in_temp_dir,
+        extract_docx_text_safe,
         run_with_timeout,
     )
 
     try:
-        inspect_docx_security(file_bytes)
-    except UploadSecurityError as sec_err:
-        raise ResumeExtractionError(str(sec_err), status_code=400) from sec_err
-
-    def _parse_docx_in_sandbox(temp_path):
-        with zipfile.ZipFile(temp_path) as archive:
-            if "word/document.xml" not in archive.namelist():
-                raise ResumeExtractionError("Corrupted DOCX archive: missing document.xml.")
-            xml_bytes = archive.read("word/document.xml")
-
-        root = ET.fromstring(xml_bytes)
-        paragraphs = []
-        for para in root.iter():
-            if para.tag.endswith("}p"):
-                runs = [node.text for node in para.iter() if node.tag.endswith("}t") and node.text]
-                if runs:
-                    paragraphs.append("".join(runs))
-        return "\n".join(paragraphs).strip()
+        scan_upload_before_parsing(file_bytes=file_bytes, filename="uploaded.docx")
+    except MalwareDetectedError as exc:
+        raise ResumeExtractionError(str(exc), status_code=400) from exc
+    except MalwareScanError as exc:
+        raise ResumeExtractionError(str(exc), status_code=503) from exc
 
     try:
         extracted = run_with_timeout(
-            process_in_temp_dir,
+            extract_docx_text_safe,
             DEFAULT_EXTRACTION_TIMEOUT_SECONDS,
             file_bytes,
-            "resume.docx",
-            _parse_docx_in_sandbox,
+            max_chars=DEFAULT_MAX_EXTRACTED_CHARS,
         )
     except UploadSecurityError as sec_err:
         raise ResumeExtractionError(str(sec_err), status_code=400) from sec_err
-    except zipfile.BadZipFile as exc:
-        raise ResumeExtractionError("The uploaded DOCX file is corrupted.") from exc
+    except ET.ParseError as exc:
+        raise ResumeExtractionError("The uploaded DOCX file is corrupted or malformed.") from exc
 
     if len(extracted) > DEFAULT_MAX_EXTRACTED_CHARS:
         raise ResumeExtractionError(
             f"Extracted resume text exceeds the maximum allowed {DEFAULT_MAX_EXTRACTED_CHARS:,} characters."
         )
 
-    extracted = "\n".join(paragraphs).strip()
     min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
@@ -404,17 +406,19 @@ class ScannedPDFError(ValueError):
             user_message = message
         elif extracted_length == 0:
             user_message = (
-                "The uploaded PDF appears to be scanned or image-based with no readable text. "
+                f"{IMAGE_ONLY_PDF_MESSAGE} "
+                "(The uploaded PDF appears to be scanned or image-based with no readable text. "
                 "Scanned images are not supported. "
                 "PyPDF2 could not extract text from this document. "
-                "Please upload a text-based PDF resume or paste your resume text directly."
+                "Please upload a text-based PDF resume or paste your resume text directly.)"
             )
         else:
             user_message = (
-                f"The uploaded PDF appears to be scanned or image-based (found only {extracted_length} "
-                f"readable characters, minimum {min_required} required). "
+                f"{IMAGE_ONLY_PDF_MESSAGE} "
+                f"(The uploaded PDF appears to be scanned or image-based: found only {extracted_length} "
+                f"readable characters, minimum {min_required} required. "
                 "Scanned images are not supported. "
-                "Please upload a text-based PDF resume or paste your resume text directly."
+                "Please upload a text-based PDF resume or paste your resume text directly.)"
             )
         super().__init__(user_message)
         self.message = user_message
@@ -477,10 +481,11 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         logger.warning(f"PDF content validation failed for {pdf_path}: {type_err}")
         raise ValueError(type_err)
 
+    # Scan uploaded PDF with ClamAV before handing bytes to PyPDF2 (#1812)
+    scan_upload_before_parsing(file_path=pdf_path, filename=pdf_path)
+
     text_content = ""
     min_chars = getattr(config, "MIN_PDF_TEXT_CHARS", getattr(config, "MIN_PDF_EXTRACTED_CHARS", MIN_PDF_EXTRACTED_CHARS))
-    PdfReader = lazy_import("PyPDF2", "PdfReader")
-    PdfReadError = lazy_import("PyPDF2.errors", "PdfReadError")
     try:
         logger.info(f"Initiating text extraction from PDF: {pdf_path}")
         reader = PdfReader(pdf_path)
@@ -750,6 +755,15 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
     if isinstance(docx_source, str) and not os.path.exists(docx_source):
         logger.error(f"DOCX file not found: {docx_source}")
         raise FileNotFoundError(f"Resume file was not found at path: {docx_source}")
+
+    # Scan uploaded DOCX with ClamAV before parsing (#1812)
+    if isinstance(docx_source, str):
+        scan_upload_before_parsing(file_path=docx_source, filename=docx_source)
+    elif hasattr(docx_source, "read") and hasattr(docx_source, "seek"):
+        pos = docx_source.tell()
+        raw_docx = docx_source.read()
+        docx_source.seek(pos)
+        scan_upload_before_parsing(file_bytes=raw_docx, filename="uploaded.docx")
 
     try:
         doc = docx.Document(docx_source)

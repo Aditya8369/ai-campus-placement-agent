@@ -516,7 +516,7 @@ class FacultyInterventionService:
 
         # Priority ordering: high urgency first, then pending before in_progress, then newest
         query += """
-            ORDER BY 
+            ORDER BY
                 CASE urgency_level WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END ASC,
                 CASE status WHEN 'pending' THEN 1 WHEN 'in_progress' THEN 2 WHEN 'snoozed' THEN 3 ELSE 4 END ASC,
                 created_at DESC
@@ -556,7 +556,7 @@ class FacultyInterventionService:
         with get_connection(db_path) as conn:
             # Active items (pending or in_progress)
             active_row = conn.execute("""
-                SELECT 
+                SELECT
                     COUNT(*) as total_active,
                     SUM(CASE WHEN urgency_level = 'high' THEN 1 ELSE 0 END) as high_urgency,
                     SUM(CASE WHEN category = 'inactivity' THEN 1 ELSE 0 END) as inactivity,

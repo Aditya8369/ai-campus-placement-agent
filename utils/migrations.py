@@ -1,10 +1,17 @@
 import os
 import glob
 import logging
+import re
 import sqlite3
 from typing import List, Dict, Any, Optional
 import config
 from db.connection import create_connection, is_postgres_connection
+from db.migrations import (
+    MigrationError,
+    _parse_version_number,
+    _record_applied_migration,
+    ensure_migration_table as _ensure_migration_tables_cursor,
+)
 from utils.persistent_db import is_persistent_database_configured
 
 logger = logging.getLogger(__name__)
@@ -14,16 +21,10 @@ MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__
 
 def ensure_migration_table(conn: sqlite3.Connection) -> None:
     """
-    Creates the schema_migrations tracking table if it does not already exist.
+    Create schema_migrations and schema_version tracking tables if missing.
     """
     cursor = conn.cursor()
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS schema_migrations (
-            version TEXT PRIMARY KEY,
-            applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            description TEXT
-        )
-    """)
+    _ensure_migration_tables_cursor(cursor)
     conn.commit()
 
 
@@ -39,51 +40,99 @@ def get_applied_migrations(conn: sqlite3.Connection) -> List[str]:
 
 def get_available_migrations(migrations_directory: Optional[str] = None) -> List[Dict[str, str]]:
     """
-    Discovers all SQL migration files in the migrations directory in ascending numerical order.
+    Discover all SQL migration scripts in ascending numerical order.
     """
     target_dir = migrations_directory or MIGRATIONS_DIR
     if not os.path.exists(target_dir):
         return []
 
     pattern = os.path.join(target_dir, "*.sql")
-    files = sorted(glob.glob(pattern))
+    files = glob.glob(pattern)
     migrations = []
     for f in files:
         base = os.path.basename(f)
         version = os.path.splitext(base)[0]
+        num = _parse_version_number(version)
         migrations.append({
             "version": version,
+            "version_num": num if num is not None else float("inf"),
             "filename": base,
-            "filepath": f
+            "filepath": f,
         })
-    return migrations
+
+    migrations.sort(key=lambda m: (m["version_num"], m["filename"]))
+    return [
+        {"version": m["version"], "filename": m["filename"], "filepath": m["filepath"]}
+        for m in migrations
+    ]
+
+
+def _has_executable_sql(stmt: str) -> bool:
+    """Return True if a SQL fragment contains non-comment, non-whitespace SQL."""
+    without_block = re.sub(r"/\*.*?\*/", "", stmt, flags=re.DOTALL)
+    lines = [
+        line for line in without_block.splitlines() if not line.lstrip().startswith("--")
+    ]
+    return bool("".join(lines).strip())
+
+
+def _split_sql_statements(sql_content: str) -> List[str]:
+    """
+    Split SQL migration content into executable statements while preserving
+    string literals, comments, and triggers so multi-statement DDL runs inside
+    a single explicit transaction without executescript() implicit commits.
+    """
+    statements: List[str] = []
+    start = 0
+    length = len(sql_content)
+    idx = 0
+    while idx < length:
+        if sql_content[idx] == ";":
+            candidate = sql_content[start:idx + 1]
+            if sqlite3.complete_statement(candidate):
+                stripped = candidate.strip()
+                if stripped and _has_executable_sql(stripped):
+                    statements.append(stripped)
+                start = idx + 1
+        idx += 1
+
+    leftover = sql_content[start:].strip()
+    if leftover and _has_executable_sql(leftover):
+        statements.append(leftover)
+    return statements
 
 
 def apply_migration(conn: sqlite3.Connection, migration: Dict[str, str]) -> bool:
     """
-    Executes a single migration script inside a transaction and records its completion (#204).
+    Execute a single numbered migration script inside an atomic transaction
+    and record its completion in both schema_migrations and schema_version.
     """
     version = migration["version"]
     filepath = migration["filepath"]
     with open(filepath, "r", encoding="utf-8") as f:
         sql_content = f.read()
 
+    statements = _split_sql_statements(sql_content)
     cursor = conn.cursor()
     try:
         if not is_postgres_connection(conn):
-            cursor.execute("BEGIN TRANSACTION")
-        cursor.executescript(sql_content)
-        cursor.execute(
-            "INSERT INTO schema_migrations (version, description) VALUES (?, ?)",
-            (version, f"Applied from {migration['filename']}")
-        )
+            if getattr(conn, "in_transaction", False):
+                conn.commit()
+            cursor.execute("BEGIN")
+        for stmt in statements:
+            cursor.execute(stmt)
+        _record_applied_migration(cursor, version, f"Applied from {migration['filename']}")
         conn.commit()
         logger.info(f"Successfully applied database migration: {version}")
         return True
     except Exception as e:
-        conn.rollback()
-        logger.error(f"Failed to apply database migration {version}: {e}")
-        raise e
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        err_msg = f"Failed to apply database migration '{version}' (rolled back): {e}"
+        logger.error(err_msg)
+        raise MigrationError(err_msg) from e
 
 
 def _use_postgres_target(db_path: Optional[str]) -> bool:

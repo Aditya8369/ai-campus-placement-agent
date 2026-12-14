@@ -264,4 +264,3 @@ def generate_optimized_resume_pdf(
     logger.info(f"Generated optimized resume .pdf document at: {output_path}")
 
     return output_path
-

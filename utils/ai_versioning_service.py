@@ -66,7 +66,7 @@ class AIModelPromptVersioningService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_avm_analysis_id 
+            CREATE INDEX IF NOT EXISTS idx_avm_analysis_id
             ON analysis_version_metadata(analysis_id)
             """
         )
@@ -182,7 +182,7 @@ class AIModelPromptVersioningService:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT analysis_id, student_id, model_name, model_version, prompt_version, 
+            SELECT analysis_id, student_id, model_name, model_version, prompt_version,
                    prompt_fingerprint, execution_mode, created_at
             FROM analysis_version_metadata
             WHERE student_id = ?
@@ -215,7 +215,7 @@ class AIModelPromptVersioningService:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT analysis_id, student_id, model_name, model_version, prompt_version, 
+            SELECT analysis_id, student_id, model_name, model_version, prompt_version,
                    prompt_fingerprint, execution_mode, created_at
             FROM analysis_version_metadata
             WHERE analysis_id = ?

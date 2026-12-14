@@ -366,4 +366,3 @@ def test_cross_student_profile_isolation(client):
     bob_bms = [b["id"] for b in get_coding_bookmarks(student_bob)]
     assert "prob-alice-101" in alice_bms
     assert "prob-alice-101" not in bob_bms
-

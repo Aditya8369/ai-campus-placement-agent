@@ -3,7 +3,7 @@
 default_language_version:
   python: python3
 
-exclude: ^(node_modules|htmlcov|uploads|backups|\.zap)/
+exclude: ^(node_modules|htmlcov|uploads|backups|\.zap|tests/fixtures)/
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -17,6 +17,8 @@ repos:
         args: ['--maxkb=1500']
       - id: check-merge-conflict
       - id: debug-statements
+      - id: detect-private-key
+        exclude: ^tests/test_secret_and_static_security\.py$
 
   - repo: https://github.com/psf/black
     rev: 24.8.0
@@ -35,3 +37,9 @@ repos:
     hooks:
       - id: flake8
         additional_dependencies: []
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+        args: ["--config=.gitleaks.toml"]

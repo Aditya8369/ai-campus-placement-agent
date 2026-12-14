@@ -12,7 +12,7 @@ def client():
 
 def test_coding_practice_agent_recommendations():
     agent = CodingPracticeAgent()
-    
+
     # 1. Company matching
     res = agent.recommend_problems(
         skill_gaps=["Dynamic Programming", "Graphs"],

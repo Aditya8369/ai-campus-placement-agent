@@ -145,4 +145,3 @@ class Pagination:
             "end_index": self.end_index,
             "count": len(self.items),
         }
-
