@@ -1,0 +1,5 @@
+# URLs or glob patterns ignored by scripts/check_resource_links.py (#1799).
+# Blank lines and lines starting with '#' are skipped.
+# Supported patterns:
+#   - Exact URL:     https://example.com/path
+#   - Glob pattern:  https://*.example.com/*
