@@ -1,0 +1,13 @@
+{
+  "_instructions": "Copy an entry below into data/role_top_skills.json under 'roles'. Every role MUST include a valid YYYY-MM-DD 'last_updated' date and ranked skills (rank 1 = most requested). No Python code changes are needed.",
+  "role_id": "cloud_devops_engineer",
+  "role_name": "Cloud / DevOps Engineer",
+  "last_updated": "YYYY-MM-DD",
+  "skills": [
+    { "rank": 1, "skill": "Linux" },
+    { "rank": 2, "skill": "Docker" },
+    { "rank": 3, "skill": "Git" },
+    { "rank": 4, "skill": "CI/CD" },
+    { "rank": 5, "skill": "AWS" }
+  ]
+}

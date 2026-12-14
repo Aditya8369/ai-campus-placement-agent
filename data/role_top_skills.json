@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "guidance_disclaimer": "This list is curated guidance based on common campus and entry-level job descriptions and may be out of date. Always verify requirements against the specific company's current job posting.",
+  "roles": [
+    {
+      "role_id": "software_developer",
+      "role_name": "Software Developer",
+      "last_updated": "2026-09-01",
+      "skills": [
+        { "rank": 1, "skill": "Data Structures & Algorithms" },
+        { "rank": 2, "skill": "Python" },
+        { "rank": 3, "skill": "Java" },
+        { "rank": 4, "skill": "SQL" },
+        { "rank": 5, "skill": "Git" },
+        { "rank": 6, "skill": "REST APIs" },
+        { "rank": 7, "skill": "Docker" },
+        { "rank": 8, "skill": "Unit Testing" }
+      ]
+    },
+    {
+      "role_id": "backend_engineer",
+      "role_name": "Backend Engineer",
+      "last_updated": "2026-09-01",
+      "skills": [
+        { "rank": 1, "skill": "Python" },
+        { "rank": 2, "skill": "SQL" },
+        { "rank": 3, "skill": "PostgreSQL" },
+        { "rank": 4, "skill": "REST APIs" },
+        { "rank": 5, "skill": "Docker" },
+        { "rank": 6, "skill": "Redis" },
+        { "rank": 7, "skill": "Git" },
+        { "rank": 8, "skill": "CI/CD" }
+      ]
+    },
+    {
+      "role_id": "web_developer",
+      "role_name": "Web / Frontend Developer",
+      "last_updated": "2026-09-01",
+      "skills": [
+        { "rank": 1, "skill": "JavaScript" },
+        { "rank": 2, "skill": "HTML" },
+        { "rank": 3, "skill": "CSS" },
+        { "rank": 4, "skill": "React" },
+        { "rank": 5, "skill": "TypeScript" },
+        { "rank": 6, "skill": "Git" },
+        { "rank": 7, "skill": "REST APIs" },
+        { "rank": 8, "skill": "Tailwind CSS" }
+      ]
+    },
+    {
+      "role_id": "data_analyst",
+      "role_name": "Data Analyst",
+      "last_updated": "2026-09-01",
+      "skills": [
+        { "rank": 1, "skill": "SQL" },
+        { "rank": 2, "skill": "Python" },
+        { "rank": 3, "skill": "Excel" },
+        { "rank": 4, "skill": "Pandas" },
+        { "rank": 5, "skill": "Power BI" },
+        { "rank": 6, "skill": "Tableau" },
+        { "rank": 7, "skill": "Statistics" },
+        { "rank": 8, "skill": "Data Visualization" }
+      ]
+    },
+    {
+      "role_id": "ml_engineer",
+      "role_name": "Machine Learning Engineer",
+      "last_updated": "2026-09-01",
+      "skills": [
+        { "rank": 1, "skill": "Python" },
+        { "rank": 2, "skill": "Scikit-learn" },
+        { "rank": 3, "skill": "PyTorch" },
+        { "rank": 4, "skill": "SQL" },
+        { "rank": 5, "skill": "Pandas" },
+        { "rank": 6, "skill": "NumPy" },
+        { "rank": 7, "skill": "Docker" },
+        { "rank": 8, "skill": "FastAPI" }
+      ]
+    }
+  ]
+}

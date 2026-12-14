@@ -60,7 +60,7 @@
                         </div>
                         <div class="row g-2 mb-2">
                             <div class="col-6">
-                                <label class="form-label small fw-semibold mb-1">Joining Bonus (One-time)</label>
+                                <label class="form-label small fw-semibold mb-1">Bonus (Joining / Annual)</label>
                                 <input type="number" min="0" class="form-control form-control-sm bd-joining" placeholder="0">
                             </div>
                             <div class="col-6">
@@ -68,8 +68,18 @@
                                 <input type="number" min="0" class="form-control form-control-sm bd-benefits" placeholder="0">
                             </div>
                         </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Bond Months</label>
+                                <input type="number" min="0" class="form-control form-control-sm bd-bond-months" placeholder="0">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold mb-1">Bond Penalty</label>
+                                <input type="number" min="0" class="form-control form-control-sm bd-bond-penalty" placeholder="0">
+                            </div>
+                        </div>
                         <div class="mb-2">
-                            <label class="form-label small fw-semibold mb-1">Notice / Bond Terms</label>
+                            <label class="form-label small fw-semibold mb-1">Notice Terms</label>
                             <input type="text" class="form-control form-control-sm bd-notice" placeholder="e.g. 60 days notice, no bond">
                         </div>
                         <div class="row g-1">
@@ -130,7 +140,7 @@
                 <div id="offerComparisonDisclaimer" class="alert alert-warning small mb-3" role="note">
                     <i class="fas fa-circle-info me-1"></i>
                     <span id="offerComparisonDisclaimerText">
-                        Disclaimer: Totals and weighted scores use only the values you entered. This tool provides no tax, legal, or financial advice—please review your official offer letters and consult a qualified advisor before making a decision.
+                        Estimates only (not tax or legal advice): Normalised yearly totals, bond-risk highlights, and scores are estimates based solely on the values you entered. This tool provides no tax, legal, or financial advice—please review your official offer letters and consult a qualified advisor.
                     </span>
                 </div>
                 <div class="table-responsive">
@@ -374,20 +384,28 @@ function renderComparisonMatrix(matrix) {
             const cols = Array.from(document.querySelectorAll('.offer-input-col'))
                 .filter(c => !c.classList.contains('d-none'));
 
-            const offers = cols.map(c => ({
-                company: c.querySelector('.bd-company').value.trim(),
-                role: c.querySelector('.bd-role').value.trim(),
-                location: c.querySelector('.bd-location').value.trim(),
-                fixed_pay: c.querySelector('.bd-fixed').value,
-                variable_pay: c.querySelector('.bd-variable').value,
-                joining_bonus: c.querySelector('.bd-joining').value,
-                other_benefits: c.querySelector('.bd-benefits').value,
-                notice_or_bond_terms: c.querySelector('.bd-notice').value.trim(),
-                learning: c.querySelector('.bd-rate-learning').value,
-                location_score: c.querySelector('.bd-rate-location').value,
-                brand: c.querySelector('.bd-rate-brand').value,
-                growth: c.querySelector('.bd-rate-growth').value,
-            }));
+            const offers = cols.map(c => {
+                const bonusVal = c.querySelector('.bd-joining').value;
+                const noticeVal = c.querySelector('.bd-notice').value.trim();
+                return {
+                    company: c.querySelector('.bd-company').value.trim(),
+                    role: c.querySelector('.bd-role').value.trim(),
+                    location: c.querySelector('.bd-location').value.trim(),
+                    fixed_pay: c.querySelector('.bd-fixed').value,
+                    variable_pay: c.querySelector('.bd-variable').value,
+                    bonus: bonusVal,
+                    joining_bonus: bonusVal,
+                    other_benefits: c.querySelector('.bd-benefits').value,
+                    bond_months: c.querySelector('.bd-bond-months') ? c.querySelector('.bd-bond-months').value : 0,
+                    bond_penalty: c.querySelector('.bd-bond-penalty') ? c.querySelector('.bd-bond-penalty').value : 0,
+                    notice_terms: noticeVal,
+                    notice_or_bond_terms: noticeVal,
+                    learning: c.querySelector('.bd-rate-learning').value,
+                    location_score: c.querySelector('.bd-rate-location').value,
+                    brand: c.querySelector('.bd-rate-brand').value,
+                    growth: c.querySelector('.bd-rate-growth').value,
+                };
+            });
 
             const weights = {
                 learning: document.getElementById('wtLearning').value,
@@ -413,16 +431,26 @@ function renderComparisonMatrix(matrix) {
                     disclaimerText.textContent = data.disclaimer;
                 }
 
+                function bondRiskBadge(o) {
+                    const cls = o.bond_risk_level === 'high'
+                        ? 'bg-danger text-white'
+                        : (o.bond_risk_level === 'moderate'
+                            ? 'bg-warning text-dark'
+                            : (o.bond_risk_level === 'low' ? 'bg-info text-dark' : 'bg-success-subtle text-success border border-success-subtle'));
+                    return `<span class="badge ${cls}">${esc(o.bond_risk_label)}</span><br><small class="text-muted">${esc(o.bond_risk_summary)}</small>`;
+                }
+
                 const rows = [
                     { label: 'Company & Role', fn: o => `<strong>${esc(o.company)}</strong><br><small class="text-muted">${esc(o.role)}</small>` },
                     { label: 'Location', fn: o => esc(o.location) },
-                    { label: 'Guaranteed Fixed Pay', fn: o => `<strong>${o.guaranteed_pay.toLocaleString()}</strong>` },
-                    { label: 'Variable Pay (Not Guaranteed)', fn: o => o.variable_pay.toLocaleString() },
-                    { label: 'Joining Bonus (One-Time)', fn: o => o.joining_bonus.toLocaleString() },
-                    { label: 'Total Variable + One-Time', fn: o => o.variable_and_onetime_pay.toLocaleString() },
+                    { label: 'Normalised Yearly Fixed Pay (Est.)', fn: o => `<strong>${o.normalised_yearly_guaranteed.toLocaleString()}</strong>` },
+                    { label: 'Variable Pay (Est., Not Guaranteed)', fn: o => o.variable_pay.toLocaleString() },
+                    { label: 'Bonus Entered / Normalised Yearly (Est.)', fn: o => `${o.bonus.toLocaleString()} / <strong>${o.normalised_yearly_bonus.toLocaleString()}</strong>` },
                     { label: 'Other Benefits (Entered Value)', fn: o => o.other_benefits.toLocaleString() },
-                    { label: 'Total Entered Package (Year 1)', fn: o => `<strong>${o.total_entered_package.toLocaleString()}</strong>` },
-                    { label: 'Notice / Bond Terms', fn: o => esc(o.notice_or_bond_terms) },
+                    { label: 'Normalised Yearly Package (Est.)', fn: o => `<strong>${o.normalised_yearly_total.toLocaleString()}</strong>` },
+                    { label: 'Bond Duration / Penalty', fn: o => `${o.bond_months} mo / ${o.bond_penalty.toLocaleString()}` },
+                    { label: 'Bond Risk Highlight', fn: o => bondRiskBadge(o) },
+                    { label: 'Notice Terms', fn: o => esc(o.notice_terms) },
                     { label: 'Weighted Factor Score (1-10)', fn: o => `<span class="badge bg-primary">${o.weighted_score} / 10</span>` },
                 ];
 

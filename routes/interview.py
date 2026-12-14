@@ -38,6 +38,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.feature_flags import require_feature_flag
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -1565,6 +1566,7 @@ def api_send_interview_reminder():
 
 
 @interview_bp.route("/interview-experiences", methods=["GET", "POST"])
+@require_feature_flag("interview_experiences")
 def interview_experiences_view():
     """
     Company-Wise Interview Experiences View and Submission Handler (#189).

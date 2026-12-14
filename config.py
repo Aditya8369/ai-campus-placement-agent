@@ -1,4 +1,6 @@
+import logging
 import os
+from typing import Optional
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -27,6 +29,7 @@ class Config:
     MIN_PDF_TEXT_CHARS = int(os.getenv("MIN_PDF_TEXT_CHARS", "100"))
     MAX_PASTED_RESUME_CHARS = int(os.getenv("MAX_PASTED_RESUME_CHARS", "15000"))
     MIN_PASTED_RESUME_CHARS = int(os.getenv("MIN_PASTED_RESUME_CHARS", "100"))
+    MAX_RESUME_VERSIONS_PER_USER = max(1, int(os.getenv("MAX_RESUME_VERSIONS_PER_USER", "10")))
 
     # Structured Logging Configuration (DEBUG, INFO, WARNING, ERROR, CRITICAL)
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -126,20 +129,69 @@ LLM_API_KEY = os.getenv("LLM_API_KEY", OPENAI_API_KEY)
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", OPENAI_BASE_URL).strip()
 LLM_MODEL = os.getenv("LLM_MODEL", OPENAI_MODEL).strip()
 FLASK_SECRET_KEY = os.getenv("FLASK_SECRET_KEY") or os.getenv("SECRET_KEY")
-if IS_VERCEL or os.getenv("FLASK_ENV", "").strip().lower() == "production":
-    # A serverless deployment must never sign sessions with the shared local default.
-    secret_value = (FLASK_SECRET_KEY or "").strip()
-    if (
-        len(secret_value.encode("utf-8")) < 32
-        or len(set(secret_value)) < 2
-        or secret_value.lower().startswith(("replace_", "change-", "changeme", "your_", "your-"))
-    ):
+MIN_SECRET_KEY_BYTES = 32
+WEAK_SECRET_PREFIXES = (
+    "replace_",
+    "change-",
+    "changeme",
+    "your_",
+    "your-",
+    "dev-secret",
+    "default-secret",
+    "fallback-dev-secret",
+    "placeholder",
+    "example",
+)
+WEAK_EXACT_SECRETS = frozenset({
+    "secret",
+    "secret-key",
+    "secret_key",
+    "ai-campus-placement-agent",
+})
+
+
+def is_weak_secret_key(secret_value: Optional[str]) -> bool:
+    """Returns True when a session signing key is missing, default/placeholder, or < 32 bytes."""
+    cleaned = (secret_value or "").strip()
+    lowered = cleaned.lower()
+    return (
+        len(cleaned.encode("utf-8")) < MIN_SECRET_KEY_BYTES
+        or len(set(cleaned)) < 2
+        or lowered.startswith(WEAK_SECRET_PREFIXES)
+        or lowered in WEAK_EXACT_SECRETS
+    )
+
+
+def validate_secret_key(secret_value: Optional[str], is_production: bool, target_logger=None) -> None:
+    """Enforces strong SECRET_KEY in production and logs a warning in development."""
+    if not is_weak_secret_key(secret_value):
+        return
+    if is_production:
         raise RuntimeError(
             "Production requires FLASK_SECRET_KEY (or SECRET_KEY) with at least "
             "32 bytes of random secret material, not a default or placeholder."
         )
+    log = target_logger or logging.getLogger(__name__)
+    log.warning(
+        "Weak or default FLASK_SECRET_KEY / SECRET_KEY detected in development mode "
+        "(missing, placeholder, or shorter than 32 bytes). Generate a strong random key before production."
+    )
+
+
+_IS_SECRET_PROD_ENV = (
+    IS_VERCEL
+    or os.getenv("FLASK_ENV", "").strip().lower() == "production"
+    or os.getenv("APP_ENV", "").strip().lower() == "production"
+)
+
+if _IS_SECRET_PROD_ENV:
+    # A production deployment must never sign sessions with a missing, short, or default secret.
+    validate_secret_key(FLASK_SECRET_KEY, is_production=True)
 elif not FLASK_SECRET_KEY:
     FLASK_SECRET_KEY = os.getenv("DEFAULT_SECRET_KEY", "dev-secret-key-12345")
+
+if not _IS_SECRET_PROD_ENV:
+    validate_secret_key(FLASK_SECRET_KEY, is_production=False)
 
 ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
 REQUIRE_ADMIN_2FA = os.getenv("REQUIRE_ADMIN_2FA", "false").lower() == "true"
@@ -348,12 +400,49 @@ SECURITY_TXT_CANONICAL_URL = os.getenv("SECURITY_TXT_CANONICAL_URL", "").strip()
 SECURITY_TXT_ACKNOWLEDGMENTS_URL = os.getenv("SECURITY_TXT_ACKNOWLEDGMENTS_URL", "").strip()
 SECURITY_TXT_ENCRYPTION_KEY_URL = os.getenv("SECURITY_TXT_ENCRYPTION_KEY_URL", "").strip()
 
+
+def _configured_allowed_hosts(environ):
+    hosts = [environ.get("ALLOWED_HOSTS", "")]
+    if environ.get("VERCEL") == "1":
+        hosts.extend(
+            environ.get(name, "")
+            for name in (
+                "VERCEL_URL",
+                "VERCEL_BRANCH_URL",
+                "VERCEL_PROJECT_PRODUCTION_URL",
+            )
+        )
+    return ",".join(host for host in hosts if host.strip())
+
+
+ALLOWED_HOSTS = _configured_allowed_hosts(os.environ)
+
 # Trusted proxy hop counts default to zero so forwarded headers are ignored unless configured.
 TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
 TRUSTED_PROXY_FOR = os.getenv("TRUSTED_PROXY_FOR")
 TRUSTED_PROXY_PROTO = os.getenv("TRUSTED_PROXY_PROTO")
 TRUSTED_PROXY_HOST = int(os.getenv("TRUSTED_PROXY_HOST", "0"))
 TRUSTED_PROXY_PREFIX = int(os.getenv("TRUSTED_PROXY_PREFIX", "0"))
+
+# Optional ClamAV Malware Scanning for Uploaded Files (#1812)
+# Configure CLAMAV_HOST (and optional CLAMAV_PORT, default 3310) or CLAMAV_SOCKET to enable scanning.
+# Set CLAMAV_STRICT_MODE=true to fail closed on scanner timeouts or connection errors.
+CLAMAV_HOST = os.getenv("CLAMAV_HOST", "").strip()
+CLAMAV_PORT = int(os.getenv("CLAMAV_PORT", "3310") or "3310")
+CLAMAV_SOCKET = os.getenv("CLAMAV_SOCKET", "").strip()
+CLAMAV_ENABLED = os.getenv("CLAMAV_ENABLED", "").strip().lower()
+CLAMAV_TIMEOUT_SECONDS = float(
+    os.getenv("CLAMAV_TIMEOUT_SECONDS", os.getenv("CLAMAV_TIMEOUT", "5.0")) or "5.0"
+)
+CLAMAV_STRICT_MODE = (
+    os.getenv("CLAMAV_STRICT_MODE", os.getenv("CLAMAV_FAIL_CLOSED", "false"))
+    .strip()
+    .lower()
+    in ("true", "1", "yes", "strict")
+)
+
+
+MAX_RESUME_VERSIONS_PER_USER = max(1, int(os.getenv("MAX_RESUME_VERSIONS_PER_USER", "10")))
 
 
 # Question Bank Duplicate Similarity Threshold (#1800)
@@ -393,6 +482,7 @@ class Config:
     DEBUG = DEBUG
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
+    ALLOWED_HOSTS = ALLOWED_HOSTS
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH

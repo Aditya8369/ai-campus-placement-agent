@@ -140,3 +140,19 @@ def test_resume_diff_blueprint_routes(standalone_diff_app):
     comp_data = comp_resp.get_json()["comparison"]
     assert comp_data["metrics"]["score_delta"] == 14.0
     assert "kubernetes" in comp_data["metrics"]["gained_keywords"]
+    assert comp_data["metrics"]["higher_scoring_version_id"] == v2_id
+    assert len(comp_data["section_comparison"]) == 5
+
+    # Owner rename succeeds
+    rename_resp = client.patch(
+        f"/api/resume-versions/{v1_id}",
+        json={"version_label": "Draft 1 Renamed"},
+    )
+    assert rename_resp.status_code == 200
+    assert rename_resp.get_json()["version"]["version_label"] == "Draft 1 Renamed"
+
+    # Non-owner rename/delete fails with 403
+    with client.session_transaction() as sess:
+        sess["user_id"] = "intruder-user"
+    assert client.patch(f"/api/resume-versions/{v1_id}", json={"version_label": "Hacked"}).status_code == 403
+    assert client.delete(f"/api/resume-versions/{v1_id}").status_code == 403
