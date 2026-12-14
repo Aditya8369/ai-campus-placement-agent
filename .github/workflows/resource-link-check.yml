@@ -1,0 +1,44 @@
+name: External Resource Link Check
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  push:
+    branches: [ main ]
+    paths:
+      - "data/**/*.json"
+      - "scripts/check_resource_links.py"
+      - ".link-check-ignore"
+      - ".github/workflows/resource-link-check.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "data/**/*.json"
+      - "scripts/check_resource_links.py"
+      - ".link-check-ignore"
+      - ".github/workflows/resource-link-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resource-link-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-resource-links:
+    name: Check External Data Resource URLs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check external resource URLs (with retries)
+        run: |
+          python scripts/check_resource_links.py --retries 2 --timeout 10

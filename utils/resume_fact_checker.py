@@ -151,6 +151,9 @@ def run_resume_fact_check(resume_text: str) -> Dict[str, Any]:
     metric_issues = check_metrics_and_numbers(resume_text)
     profile_checks = check_contact_and_profiles(resume_text)
 
+    from utils.cgpa_scale_parser import analyze_cgpa_and_percentages
+    grade_scale_analysis = analyze_cgpa_and_percentages(resume_text)
+
     # Base score of 100, deducting for inconsistencies
     deductions = (len(timeline_issues) * 15) + (len(metric_issues) * 10)
     missing_profiles = sum(1 for p in profile_checks if not p["verified"])
@@ -188,4 +191,6 @@ def run_resume_fact_check(resume_text: str) -> Dict[str, Any]:
         "metric_issues": metric_issues,
         "profile_checks": profile_checks,
         "checklist": checklist,
+        "grade_scale_analysis": grade_scale_analysis,
+        "grade_warnings": grade_scale_analysis["warnings"],
     }

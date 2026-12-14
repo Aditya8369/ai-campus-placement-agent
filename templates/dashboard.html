@@ -613,6 +613,48 @@
     </div>
     {% endif %}
 
+    <!-- Unnecessary Personal Details Advisory Card (Non-blocking) -->
+    {% if personal_details_advice is defined and personal_details_advice.has_flags %}
+    <div class="card border border-info-subtle bg-info-subtle bg-opacity-10 rounded-4 shadow-sm mb-4 p-3 p-md-4"
+      id="personalDetailsAdviceCard" role="region" aria-label="Optional resume personal details advice">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+        <div>
+          <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-2 py-1 small mb-1">
+            Advice Only &bull; Never Blocks Analysis
+          </span>
+          <h6 class="fw-bold mb-0 text-dark">
+            <i class="fa-solid fa-user-shield text-info me-1"></i> Optional: Personal Details Detected
+          </h6>
+        </div>
+      </div>
+      <p class="small text-secondary mb-3" id="personalDetailsConventionsNote">
+        {{ personal_details_advice.conventions_note }}
+      </p>
+      <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="personalDetailsFlagsList">
+        {% for flag in personal_details_advice.flags %}
+        <li class="p-2 px-3 bg-white rounded-3 border d-flex justify-content-between align-items-start gap-2 personal-detail-flag-item"
+          data-flag-id="{{ flag.id }}">
+          <div class="small">
+            <div class="fw-bold text-dark">
+              {{ flag.label }}
+              <span class="badge bg-light text-secondary border rounded-pill ms-1">{{ flag.location }}</span>
+            </div>
+            <div class="text-muted font-monospace mt-1">Found: &ldquo;{{ flag.excerpt }}&rdquo;</div>
+            <div class="text-secondary mt-1">{{ flag.why_left_out }}</div>
+            {% if flag.suggestion %}
+            <div class="text-primary-emphasis mt-1"><strong>Suggestion:</strong> {{ flag.suggestion }}</div>
+            {% endif %}
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 flex-shrink-0 btn-dismiss-personal-flag"
+            data-flag-id="{{ flag.id }}" aria-label="Dismiss {{ flag.label }} flag">
+            Dismiss
+          </button>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
     <!-- Drive Day Checklist Reminder Banner (#651) -->
     {% if drive_reminder %}
     <div
@@ -2640,6 +2682,71 @@
         <p class="text-secondary small mb-3" id="summaryStatusText">
           {{ r_sum.status_summary }}
         </p>
+
+        <!-- Resume Top Summary Critique & 3 Grounded Alternatives -->
+        {% if summary_advisor is defined and summary_advisor %}
+        <div class="p-3 bg-white rounded-3 border mb-3" id="resumeSummaryAdvisorCard">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h6 class="fw-bold mb-0 text-dark">
+              <i class="fa-solid fa-pen-fancy text-primary me-1"></i> Resume Top Summary Critique &amp; Alternatives
+            </h6>
+            <span class="badge bg-light text-secondary border rounded-pill small">
+              Max {{ summary_advisor.max_words }} words &bull; Resume Facts Only
+            </span>
+          </div>
+
+          {% if not summary_advisor.has_summary %}
+          <div class="alert alert-info py-2 px-3 small rounded-3 mb-2" id="missingSummarySuggestion">
+            <i class="fa-solid fa-circle-info me-1"></i> {{ summary_advisor.missing_summary_suggestion }}
+          </div>
+          {% else %}
+          <div class="row g-2 mb-2 small" id="summaryCritiqueMetrics">
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light">
+                <strong>Length:</strong> {{ summary_advisor.critique.length_feedback }}
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light">
+                <strong>Specificity:</strong> {{ summary_advisor.critique.specificity_feedback }}
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light">
+                <strong>Role Relevance:</strong> {{ summary_advisor.critique.relevance_feedback }}
+              </div>
+            </div>
+          </div>
+          {% endif %}
+
+          {% if summary_advisor.cliche_warnings %}
+          <div class="alert alert-warning py-2 px-3 small rounded-3 mb-2" id="summaryClicheWarnings">
+            <div class="fw-bold mb-1"><i class="fa-solid fa-triangle-exclamation me-1"></i> Cliches Detected:</div>
+            <ul class="mb-0 ps-3">
+              {% for cw in summary_advisor.cliche_warnings %}
+              <li><strong>{{ cw.cliche }}:</strong> {{ cw.replacement }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+          <div class="small fw-semibold text-secondary mb-2">3 Grounded Alternatives (using only facts from your resume):</div>
+          <div class="d-flex flex-column gap-2" id="summaryAlternativesList">
+            {% for alt in summary_advisor.alternatives %}
+            <div class="p-2 px-3 rounded-3 bg-light border d-flex justify-content-between align-items-start gap-2">
+              <div class="small">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill me-1">{{ alt.style }}</span>
+                <span class="text-dark">{{ alt.text }}</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+                data-copy-text="{{ alt.text|e }}" aria-label="Copy {{ alt.style }} summary">
+                <i class="fa-regular fa-copy"></i>
+              </button>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
 
         <!-- Important Recommendations From Analysis -->
         <h6 class="fw-bold mb-2 text-dark pt-2 border-top">
@@ -6117,6 +6224,42 @@
               competencies.') }}
             </div>
           </div>
+
+          {% if role_top_skills is defined and role_top_skills.selected_role %}
+          <div class="col-12 mt-3">
+            <div class="p-3 rounded-4 bg-white border shadow-xs" id="roleTopSkillsGuidanceCard">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <div>
+                  <h6 class="fw-bold mb-0 text-dark">
+                    <i class="fa-solid fa-ranking-star text-primary me-1"></i>
+                    Most Requested Skills: <span id="topSkillsRoleTitle">{{ role_top_skills.selected_role.role_name }}</span>
+                  </h6>
+                  <small class="text-muted" id="topSkillsLastUpdated">
+                    Last updated: {{ role_top_skills.selected_role.last_updated }}
+                  </small>
+                </div>
+                <select id="topSkillsRoleSelect" class="form-select form-select-sm rounded-pill" style="width: auto;" aria-label="Select role for top requested skills">
+                  {% for r in role_top_skills.available_roles %}
+                  <option value="{{ r.role_id }}" {% if r.role_id == role_top_skills.selected_role.role_id %}selected{% endif %}>{{ r.role_name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="alert alert-warning py-2 px-3 small rounded-3 mb-2" id="topSkillsDisclaimer">
+                <i class="fa-solid fa-circle-info me-1"></i> {{ role_top_skills.guidance_disclaimer }}
+              </div>
+              <div class="d-flex flex-wrap gap-2" id="topSkillsChipsContainer">
+                {% for sk in role_top_skills.selected_role.skills %}
+                <span class="badge rounded-pill px-3 py-2 small {{ 'bg-success-subtle text-success border border-success-subtle' if sk.already_has else 'bg-light text-dark border' }}">
+                  #{{ sk.rank }} {{ sk.skill }}
+                  {% if sk.already_has %}
+                  <i class="fa-solid fa-check ms-1" aria-hidden="true"></i> (You have this)
+                  {% endif %}
+                </span>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+          {% endif %}
           <div class="col-lg-7 col-md-6">
             <div class="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
               <div class="text-center px-3 py-2 bg-white rounded-3 border shadow-xs">
@@ -9342,6 +9485,44 @@
   {% include "_reading_comfort_panel.html" %}
 <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
 <script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
+<script>
+  (function () {
+    const card = document.getElementById("personalDetailsAdviceCard");
+    if (!card) return;
+    const STORAGE_KEY = "dismissedPersonalDetailFlags_v1";
+    let dismissed = [];
+    try {
+      dismissed = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "[]");
+      if (!Array.isArray(dismissed)) dismissed = [];
+    } catch {
+      dismissed = [];
+    }
+
+    function refreshVisibility() {
+      const visible = card.querySelectorAll(".personal-detail-flag-item:not(.d-none)");
+      if (visible.length === 0) card.classList.add("d-none");
+    }
+
+    card.querySelectorAll(".personal-detail-flag-item").forEach((item) => {
+      const id = item.getAttribute("data-flag-id");
+      if (id && dismissed.includes(id)) item.classList.add("d-none");
+    });
+    refreshVisibility();
+
+    card.addEventListener("click", (e) => {
+      const btn = e.target.closest(".btn-dismiss-personal-flag");
+      if (!btn) return;
+      const id = btn.getAttribute("data-flag-id");
+      const row = btn.closest(".personal-detail-flag-item");
+      if (row) row.classList.add("d-none");
+      if (id && !dismissed.includes(id)) {
+        dismissed.push(id);
+        try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(dismissed)); } catch {}
+      }
+      refreshVisibility();
+    });
+  })();
+</script>
 </body>
 
 </html>

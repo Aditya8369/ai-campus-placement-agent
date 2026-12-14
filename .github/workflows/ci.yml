@@ -303,6 +303,42 @@ jobs:
           path: coverage.xml
           retention-days: 7
 
+      - name: Check Coverage Threshold & Build PR Summary
+        if: always() && matrix.python-version == '3.11'
+        run: |
+          python scripts/check_coverage.py --xml coverage.xml --pyproject pyproject.toml --summary-out coverage-summary.md
+
+      - name: Publish Coverage Summary on Pull Request
+        uses: actions/github-script@v9
+        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('coverage-summary.md')) return;
+            const body = fs.readFileSync('coverage-summary.md', 'utf8');
+            const marker = '### Test Coverage Summary';
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
   postgres-integration-tests:
     name: PostgreSQL Database & Migration Tests
     runs-on: ubuntu-latest

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Operating Systems Scheduling & Page-Replacement Simulator</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/os-simulator" class="btn btn-primary btn-sm">OS Algorithms Lab</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Operating Systems Scheduling & Page-Replacement Calculator</h1>
+            <p class="text-muted mb-0">
+                Generate proportional <strong>Gantt timelines</strong> and average waiting/turnaround times for
+                <strong>FCFS, SJF, and Round Robin</strong>, and compare <strong>FIFO, LRU, and Optimal</strong>
+                page-fault counts.
+            </p>
+        </div>
+
+        <div id="osAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Part 1: CPU Scheduling Simulator -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">1. CPU Process Scheduling & Gantt Timeline</h2>
+                <button type="button" id="btnAddProcessRow" class="btn btn-outline-primary btn-sm">+ Add
+                    Process</button>
+            </div>
+            <div class="card-body">
+                <form id="cpuScheduleForm">
+                    <div class="row g-3 align-items-end mb-3">
+                        <div class="col-md-5">
+                            <label for="cpuAlgoSelect" class="form-label small fw-semibold">Scheduling Algorithm</label>
+                            <select id="cpuAlgoSelect" name="algorithm" class="form-select form-select-sm">
+                                <option value="FCFS">First-Come, First-Served (FCFS)</option>
+                                <option value="SJF">Shortest Job First (Non-Preemptive SJF)</option>
+                                <option value="RR" selected>Round Robin (Preemptive RR)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="cpuQuantumInput" class="form-label small fw-semibold">RR Time Quantum</label>
+                            <input type="number" id="cpuQuantumInput" name="time_quantum" min="1" max="50" value="2"
+                                class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-4 d-grid">
+                            <button type="submit" id="btnRunCpuSchedule" class="btn btn-primary btn-sm">
+                                Compute Gantt & Waiting Times
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm table-bordered align-middle small mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Process ID</th>
+                                    <th>Arrival Time</th>
+                                    <th>Burst Time</th>
+                                    <th class="text-center">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="processInputTableBody">
+                                <tr>
+                                    <td><input type="text" class="form-control form-control-sm font-monospace proc-pid"
+                                            value="P1" aria-label="Process 1 ID" required></td>
+                                    <td><input type="number"
+                                            class="form-control form-control-sm font-monospace proc-arrival" value="0"
+                                            min="0" max="500" aria-label="Process 1 Arrival Time" required></td>
+                                    <td><input type="number"
+                                            class="form-control form-control-sm font-monospace proc-burst" value="5"
+                                            min="1" max="200" aria-label="Process 1 Burst Time" required></td>
+                                    <td class="text-center"><button type="button"
+                                            class="btn btn-outline-danger btn-sm py-0 btn-remove-proc">Remove</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><input type="text" class="form-control form-control-sm font-monospace proc-pid"
+                                            value="P2" aria-label="Process 2 ID" required></td>
+                                    <td><input type="number"
+                                            class="form-control form-control-sm font-monospace proc-arrival" value="1"
+                                            min="0" max="500" aria-label="Process 2 Arrival Time" required></td>
+                                    <td><input type="number"
+                                            class="form-control form-control-sm font-monospace proc-burst" value="3"
+                                            min="1" max="200" aria-label="Process 2 Burst Time" required></td>
+                                    <td class="text-center"><button type="button"
+                                            class="btn btn-outline-danger btn-sm py-0 btn-remove-proc">Remove</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><input type="text" class="form-control form-control-sm font-monospace proc-pid"
+                                            value="P3" aria-label="Process 3 ID" required></td>
+                                    <td><input type="number"
+                                            class="form-control form-control-sm font-monospace proc-arrival" value="2"
+                                            min="0" max="500" aria-label="Process 3 Arrival Time" required></td>
+                                    <td><input type="number"
+                                            class="form-control form-control-sm font-monospace proc-burst" value="4"
+                                            min="1" max="200" aria-label="Process 3 Burst Time" required></td>
+                                    <td class="text-center"><button type="button"
+                                            class="btn btn-outline-danger btn-sm py-0 btn-remove-proc">Remove</button>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><input type="text" class="form-control form-control-sm font-monospace proc-pid"
+                                            value="P4" aria-label="Process 4 ID" required></td>
+                                    <td><input type="number"
+                                            class="form-control form-control-sm font-monospace proc-arrival" value="4"
+                                            min="0" max="500" aria-label="Process 4 Arrival Time" required></td>
+                                    <td><input type="number"
+                                            class="form-control form-control-sm font-monospace proc-burst" value="2"
+                                            min="1" max="200" aria-label="Process 4 Burst Time" required></td>
+                                    <td class="text-center"><button type="button"
+                                            class="btn btn-outline-danger btn-sm py-0 btn-remove-proc">Remove</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </form>
+
+                <div id="cpuResultsArea" class="d-none vstack gap-3" aria-live="polite">
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <div class="card border-primary text-center p-2">
+                                <div class="small text-uppercase fw-bold text-primary">Avg Waiting Time</div>
+                                <div id="kpiAvgWaiting" class="h4 fw-bold text-primary font-monospace mb-0">0.00</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="card border-success text-center p-2">
+                                <div class="small text-uppercase fw-bold text-success">Avg Turnaround</div>
+                                <div id="kpiAvgTurnaround" class="h4 fw-bold text-success font-monospace mb-0">0.00
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="card border-info text-center p-2">
+                                <div class="small text-uppercase fw-bold text-info-emphasis">CPU Utilization</div>
+                                <div id="kpiCpuUtil" class="h4 fw-bold text-info-emphasis font-monospace mb-0">100%
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="small fw-semibold mb-1">Gantt Execution Timeline:</div>
+                        <div id="ganttTimelineBar"
+                            class="d-flex w-100 border rounded overflow-hidden font-monospace small"></div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped table-bordered align-middle small mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>PID</th>
+                                    <th class="text-end">Arrival</th>
+                                    <th class="text-end">Burst</th>
+                                    <th class="text-end">Completion</th>
+                                    <th class="text-end">Turnaround (TAT)</th>
+                                    <th class="text-end">Waiting (WT)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cpuMetricsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Part 2: Page Replacement Simulator -->
+        <section class="card shadow-sm">
+            <div class="card-header">
+                <h2 class="h5 mb-0">2. Virtual Memory Page-Replacement Fault Calculator (FIFO, LRU, Optimal)</h2>
+            </div>
+            <div class="card-body">
+                <form id="pageReplacementForm" class="row g-3 align-items-end mb-3">
+                    <div class="col-md-6">
+                        <label for="pageRefStringInput" class="form-label small fw-semibold">
+                            Page Reference String (Space or Comma Separated)
+                        </label>
+                        <input type="text" id="pageRefStringInput" name="reference_string"
+                            class="form-control form-control-sm font-monospace" value="7 0 1 2 0 3 0 4 2 3 0 3 2"
+                            required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="pageFrameCountInput" class="form-label small fw-semibold">Physical Frames
+                            (1–10)</label>
+                        <input type="number" id="pageFrameCountInput" name="frame_count" min="1" max="10" value="3"
+                            class="form-control form-control-sm font-monospace" required>
+                    </div>
+                    <div class="col-md-3 d-grid">
+                        <button type="submit" id="btnRunPageReplacement" class="btn btn-primary btn-sm">
+                            Compare FIFO / LRU / Optimal
+                        </button>
+                    </div>
+                </form>
+
+                <div id="pageResultsArea" class="d-none vstack gap-3" aria-live="polite">
+                    <div class="row g-3" id="pagePolicySummaryCards"></div>
+                    <div id="pageTraceTablesHost" class="vstack gap-3"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const alertBanner = document.getElementById("osAlertBanner");
+            const addProcBtn = document.getElementById("btnAddProcessRow");
+            const procTableBody = document.getElementById("processInputTableBody");
+            const cpuForm = document.getElementById("cpuScheduleForm");
+            const pageForm = document.getElementById("pageReplacementForm");
+
+            function getCsrfToken() {
+                const meta = document.querySelector('meta[name="csrf-token"]');
+                return meta ? meta.getAttribute("content") : "";
+            }
+
+            function escapeHtml(val) {
+                const div = document.createElement("div");
+                div.textContent = val == null ? "" : String(val);
+                return div.innerHTML;
+            }
+
+            function showBanner(type, message) {
+                alertBanner.className = `alert alert-${type}`;
+                alertBanner.textContent = message;
+            }
+
+            procTableBody.addEventListener("click", (e) => {
+                if (e.target.classList.contains("btn-remove-proc")) {
+                    if (procTableBody.querySelectorAll("tr").length > 1) {
+                        e.target.closest("tr").remove();
+                    }
+                }
+            });
+
+            addProcBtn.addEventListener("click", () => {
+                const nextIdx = procTableBody.querySelectorAll("tr").length + 1;
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+          <td><input type="text" class="form-control form-control-sm font-monospace proc-pid" value="P${nextIdx}" aria-label="Process ${nextIdx} ID" required></td>
+          <td><input type="number" class="form-control form-control-sm font-monospace proc-arrival" value="${nextIdx}" min="0" max="500" aria-label="Process ${nextIdx} Arrival Time" required></td>
+          <td><input type="number" class="form-control form-control-sm font-monospace proc-burst" value="3" min="1" max="200" aria-label="Process ${nextIdx} Burst Time" required></td>
+          <td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm py-0 btn-remove-proc">Remove</button></td>`;
+                procTableBody.appendChild(tr);
+            });
+
+            cpuForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const processes = Array.from(procTableBody.querySelectorAll("tr")).map((row) => ({
+                    pid: row.querySelector(".proc-pid").value.trim(),
+                    arrival_time: parseInt(row.querySelector(".proc-arrival").value || "0", 10),
+                    burst_time: parseInt(row.querySelector(".proc-burst").value || "1", 10),
+                }));
+
+                const payload = {
+                    algorithm: document.getElementById("cpuAlgoSelect").value,
+                    time_quantum: parseInt(document.getElementById("cpuQuantumInput").value || "2", 10),
+                    processes,
+                };
+
+                const resp = await fetch("/api/os-simulator/schedule", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    showBanner("danger", data.message || "Could not compute CPU schedule.");
+                    return;
+                }
+
+                alertBanner.classList.add("d-none");
+                const rep = data.report;
+                document.getElementById("cpuResultsArea").classList.remove("d-none");
+                document.getElementById("kpiAvgWaiting").textContent = String(rep.average_waiting_time);
+                document.getElementById("kpiAvgTurnaround").textContent = String(rep.average_turnaround_time);
+                document.getElementById("kpiCpuUtil").textContent = `${rep.cpu_utilization_pct}%`;
+
+                const palette = ["bg-primary text-white", "bg-success text-white", "bg-info text-dark", "bg-warning text-dark", "bg-dark text-white"];
+                const pidColors = {};
+                let colorCursor = 0;
+
+                document.getElementById("ganttTimelineBar").innerHTML = (rep.gantt || [])
+                    .map((blk) => {
+                        let cls = "bg-secondary-subtle text-muted";
+                        if (blk.pid !== "IDLE") {
+                            if (!pidColors[blk.pid]) {
+                                pidColors[blk.pid] = palette[colorCursor % palette.length];
+                                colorCursor += 1;
+                            }
+                            cls = pidColors[blk.pid];
+                        }
+                        return `
+              <div class="${cls} border-end text-center py-2 px-1" style="width: ${Math.max(blk.width_pct, 5)}%;">
+                <div class="fw-bold">${escapeHtml(blk.pid)}</div>
+                <div style="font-size: 0.72rem;">${blk.start}–${blk.end}</div>
+              </div>`;
+                    })
+                    .join("");
+
+                document.getElementById("cpuMetricsTableBody").innerHTML = (rep.processes || [])
+                    .map(
+                        (p) => `
+            <tr class="font-monospace">
+              <td class="fw-bold">${escapeHtml(p.pid)}</td>
+              <td class="text-end">${p.arrival_time}</td>
+              <td class="text-end">${p.burst_time}</td>
+              <td class="text-end">${p.completion_time}</td>
+              <td class="text-end text-success fw-bold">${p.turnaround_time}</td>
+              <td class="text-end text-primary fw-bold">${p.waiting_time}</td>
+            </tr>`
+                    )
+                    .join("");
+            });
+
+            pageForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const payload = {
+                    reference_string: document.getElementById("pageRefStringInput").value,
+                    frame_count: parseInt(document.getElementById("pageFrameCountInput").value || "3", 10),
+                    policy: "ALL",
+                };
+
+                const resp = await fetch("/api/os-simulator/page-replacement", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    showBanner("danger", data.message || "Could not run page replacement simulation.");
+                    return;
+                }
+
+                alertBanner.classList.add("d-none");
+                const rep = data.report;
+                document.getElementById("pageResultsArea").classList.remove("d-none");
+
+                const policies = ["FIFO", "LRU", "OPTIMAL"];
+                document.getElementById("pagePolicySummaryCards").innerHTML = policies
+                    .map((pol) => {
+                        const m = rep.policies[pol];
+                        const isBest = rep.best_policy === pol;
+                        return `
+              <div class="col-md-4">
+                <div class="card ${isBest ? "border-success" : ""} text-center p-2 h-100">
+                  <div class="small fw-bold text-uppercase">${pol} ${isBest ? '<span class="badge bg-success ms-1">Lowest Faults</span>' : ""}</div>
+                  <div class="h4 fw-bold text-danger font-monospace my-1">${m.page_faults} Faults</div>
+                  <div class="small text-muted font-monospace">Hits: ${m.page_hits}/${m.total_references} (${m.hit_ratio_pct}%)</div>
+                </div>
+              </div>`;
+                    })
+                    .join("");
+
+                document.getElementById("pageTraceTablesHost").innerHTML = policies
+                    .map((pol) => {
+                        const m = rep.policies[pol];
+                        const headerCells = (m.steps || [])
+                            .map((s) => `<th class="text-center font-monospace">${s.page}</th>`)
+                            .join("");
+                        const statusCells = (m.steps || [])
+                            .map(
+                                (s) =>
+                                    `<td class="text-center font-monospace fw-bold ${s.status === "FAULT" ? "text-danger" : "text-success"
+                                    }">${s.status === "FAULT" ? "F" : "H"}</td>`
+                            )
+                            .join("");
+
+                        return `
+              <div class="card border-light-subtle">
+                <div class="card-header py-1 small fw-bold">${pol} Reference Trace (F = Page Fault, H = Hit)</div>
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered mb-0 small">
+                    <thead class="table-light"><tr><th>Page Ref</th>${headerCells}</tr></thead>
+                    <tbody><tr><td class="fw-semibold">Outcome</td>${statusCells}</tr></tbody>
+                  </table>
+                </div>
+              </div>`;
+                    })
+                    .join("");
+            });
+        });
+    </script>
+</body>
+
+</html>

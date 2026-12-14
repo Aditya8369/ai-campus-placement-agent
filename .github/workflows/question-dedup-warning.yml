@@ -1,0 +1,46 @@
+name: Question Bank Duplicate Warning
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "data/*question*.json"
+      - "data/*quiz*.json"
+      - "data/sql_interview_challenges.json"
+      - "data/core_cs_flashcards.json"
+      - "scripts/check_duplicate_questions.py"
+      - ".github/workflows/question-dedup-warning.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "data/*question*.json"
+      - "data/*quiz*.json"
+      - "data/sql_interview_challenges.json"
+      - "data/core_cs_flashcards.json"
+      - "scripts/check_duplicate_questions.py"
+      - ".github/workflows/question-dedup-warning.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: question-dedup-warning-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-duplicate-questions:
+    name: Warn on Exact & Near-Duplicate Questions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check question files for exact and near duplicates
+        run: |
+          python scripts/check_duplicate_questions.py

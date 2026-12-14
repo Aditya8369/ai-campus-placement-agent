@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
-    <title>Multi-Offer Decision Matrix & Weighted Trade-Off Scorer</title>
+    <title>Multi-Offer Comparison & Weighted Decision Matrix</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
@@ -24,96 +24,372 @@
     <main class="container pb-5">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
-                <h1 class="h3 mb-1">Multi-Offer Decision Matrix & Weighted Trade-Off Scorer</h1>
+                <h1 class="h3 mb-1">Multi-Offer Comparison & Weighted Decision Matrix</h1>
                 <p class="text-muted mb-0">
-                    Customize criterion weights (<strong>1–5</strong>), score up to <strong>{{ max_offers }}
-                        offers</strong> side-by-side (<strong>1–10</strong>), compare normalized weighted totals, and
-                    export as Markdown or JSON.
+                    Compare up to <strong>4 competing job offers</strong> across fixed base compensation, career growth,
+                    tech stack fit, location, and bond/notice terms.
                 </p>
             </div>
-
             <div class="d-flex flex-wrap gap-2">
-                <button type="button" id="btnAddOfferColumn" class="btn btn-outline-primary btn-sm">
-                    + Add Offer (Max {{ max_offers }})
+                <button type="button" id="btnAddOfferSlot" class="btn btn-outline-secondary btn-sm">
+                    + Add Offer (Max 4)
                 </button>
-                <button type="button" id="btnExportMatrixMarkdown" class="btn btn-outline-secondary btn-sm">
-                    Export Markdown
-                </button>
-                <button type="button" id="btnExportMatrixJson" class="btn btn-outline-secondary btn-sm">
-                    Export JSON
+                <button type="button" id="btnExportOfferMatrixMd" class="btn btn-outline-primary btn-sm">
+                    Download Comparison (.md)
                 </button>
             </div>
         </div>
 
-        <div id="matrixAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+        <div id="offerMatrixAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
 
-        <!-- Top Winner Summary Banner -->
-        <section id="winnerSummaryCard" class="card border-success shadow-sm mb-4" aria-live="polite">
-            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div>
-                    <div class="small text-uppercase fw-bold text-success">Highest Weighted Fit</div>
-                    <h2 id="winnerTitleText" class="h5 mb-0">Offer A — Software Engineer</h2>
+        <form id="offerMatrixForm">
+            <!-- Criterion Weights Bar -->
+            <section class="card shadow-sm mb-4">
+                <div class="card-header">
+                    <h2 class="h6 mb-0 fw-bold">1. Priority Criterion Weights (Auto-Normalized to 100%)</h2>
                 </div>
-                <div class="text-end">
-                    <div class="small text-muted">Normalized Weighted Total</div>
-                    <div id="winnerScoreText" class="h3 fw-bold text-success mb-0">0.00 / 100</div>
+                <div class="card-body">
+                    <div class="row g-2">
+                        <div class="col-6 col-md">
+                            <label for="weightBaseComp" class="form-label small fw-semibold">Base Pay (%)</label>
+                            <input type="number" id="weightBaseComp" class="form-control form-control-sm font-monospace"
+                                min="0" max="100" value="{{ default_weights.base_compensation | int }}">
+                        </div>
+                        <div class="col-6 col-md">
+                            <label for="weightGrowth" class="form-label small fw-semibold">Growth (%)</label>
+                            <input type="number" id="weightGrowth" class="form-control form-control-sm font-monospace"
+                                min="0" max="100" value="{{ default_weights.growth | int }}">
+                        </div>
+                        <div class="col-6 col-md">
+                            <label for="weightTechStack" class="form-label small fw-semibold">Tech Stack (%)</label>
+                            <input type="number" id="weightTechStack"
+                                class="form-control form-control-sm font-monospace" min="0" max="100"
+                                value="{{ default_weights.tech_stack | int }}">
+                        </div>
+                        <div class="col-6 col-md">
+                            <label for="weightLocation" class="form-label small fw-semibold">Location (%)</label>
+                            <input type="number" id="weightLocation" class="form-control form-control-sm font-monospace"
+                                min="0" max="100" value="{{ default_weights.location | int }}">
+                        </div>
+                        <div class="col-12 col-md">
+                            <label for="weightBondTerms" class="form-label small fw-semibold">Bond Terms (%)</label>
+                            <input type="number" id="weightBondTerms"
+                                class="form-control form-control-sm font-monospace" min="0" max="100"
+                                value="{{ default_weights.bond_terms | int }}">
+                        </div>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <!-- Interactive Weighted Scoring Matrix -->
-        <section class="card shadow-sm">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h2 class="h5 mb-0">Weighted Trade-Off Scoring Table</h2>
-                <span class="small text-muted">Weights: 1 (Low) to 5 (Critical) • Scores: 1 to 10</span>
-            </div>
+            <!-- Competing Offers Grid (2 to 4 Columns) -->
+            <section class="mb-4">
+                <div class="row g-3" id="offerSlotsContainer"></div>
+            </section>
 
-            <div class="table-responsive">
-                <table class="table table-bordered align-middle mb-0" id="offerDecisionTable">
-                    <thead class="table-light">
-                        <tr id="offerHeaderRow">
-                            <th style="min-width: 240px;">Decision Criterion</th>
-                            <th style="width: 130px;" class="text-center">Weight (1–5)</th>
-                            <th style="width: 110px;" class="text-center">Norm. %</th>
-                            <!-- Dynamic Offer Columns Rendered by JS -->
-                        </tr>
-                    </thead>
-                    <tbody id="offerCriteriaBody">
-                        {% for crit in criteria %}
-                        <tr data-criterion-id="{{ crit.id }}">
-                            <td>
-                                <div class="fw-semibold">{{ crit.label }}</div>
-                                <small class="text-muted">{{ crit.description }}</small>
-                            </td>
-                            <td class="text-center">
-                                <label class="visually-hidden" for="weight-{{ crit.id }}">Weight for {{ crit.label
-                                    }}</label>
-                                <input type="number" min="1" max="5" step="1"
-                                    class="form-control form-control-sm text-center mx-auto criterion-weight-input"
-                                    style="max-width: 80px;" id="weight-{{ crit.id }}" data-criterion-id="{{ crit.id }}"
-                                    value="{{ crit.default_weight }}">
-                            </td>
-                            <td class="text-center small fw-semibold text-muted norm-weight-cell"
-                                data-criterion-id="{{ crit.id }}">
-                                0%
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                    <tfoot class="table-light">
-                        <tr id="offerTotalsRow">
-                            <th class="fw-bold">Normalized Weighted Total (0–100)</th>
-                            <th class="text-center" id="totalWeightUnitsCell">0</th>
-                            <th class="text-center">100%</th>
-                        </tr>
-                    </tfoot>
-                </table>
+            <div class="d-flex justify-content-end mb-4">
+                <button type="submit" id="btnCompareOffers" class="btn btn-primary">
+                    Rank Competing Offers
+                </button>
+            </div>
+        </form>
+
+        <!-- Ranked Verdict & Matrix Output -->
+        <section id="offerComparisonOutputSection" class="d-none vstack gap-3" aria-live="polite">
+            <div id="offerWinnerBanner" class="alert alert-success mb-0"></div>
+
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">2. Side-by-Side Ranked Offer Breakdown</h2>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered table-striped align-middle small mb-0">
+                            <thead class="table-light" id="offerComparisonTableHead"></thead>
+                            <tbody id="offerComparisonTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </section>
     </main>
 
-    <script id="offerMatrixCriteriaData" type="application/json">{{ criteria | tojson }}</script>
-    <script src="{{ url_for('static', filename='js/offer_matrix.js') }}"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const slotsHost = document.getElementById("offerSlotsContainer");
+            const addSlotBtn = document.getElementById("btnAddOfferSlot");
+            const form = document.getElementById("offerMatrixForm");
+            const exportBtn = document.getElementById("btnExportOfferMatrixMd");
+            const alertBanner = document.getElementById("offerMatrixAlertBanner");
+            const outputSec = document.getElementById("offerComparisonOutputSection");
+
+            const INITIAL_OFFERS = [
+                {
+                    company_name: "Product Unicorn A",
+                    role_title: "SDE-1 (Backend)",
+                    base_lpa: 18.0,
+                    total_ctc_lpa: 24.0,
+                    growth_rating: 8.8,
+                    tech_stack_rating: 9.0,
+                    tech_stack_summary: "Go, Python, Kubernetes, Postgres",
+                    location_city: "Bengaluru",
+                    work_mode: "Hybrid",
+                    location_rating: 8.2,
+                    bond_months: 0,
+                    bond_penalty_lpa: 0,
+                    notice_days: 30,
+                },
+                {
+                    company_name: "Global FinTech B",
+                    role_title: "Graduate Technology Analyst",
+                    base_lpa: 14.5,
+                    total_ctc_lpa: 17.0,
+                    growth_rating: 7.6,
+                    tech_stack_rating: 7.5,
+                    tech_stack_summary: "Java, Spring Boot, Kafka",
+                    location_city: "Pune",
+                    work_mode: "Hybrid",
+                    location_rating: 9.2,
+                    bond_months: 12,
+                    bond_penalty_lpa: 1.5,
+                    notice_days: 60,
+                },
+            ];
+
+            function getCsrfToken() {
+                const meta = document.querySelector('meta[name="csrf-token"]');
+                return meta ? meta.getAttribute("content") : "";
+            }
+
+            function escapeHtml(val) {
+                const div = document.createElement("div");
+                div.textContent = val == null ? "" : String(val);
+                return div.innerHTML;
+            }
+
+            function showBanner(type, message) {
+                alertBanner.className = `alert alert-${type}`;
+                alertBanner.textContent = message;
+            }
+
+            function createOfferCardHtml(offer, idx) {
+                const slotNo = idx + 1;
+                return `
+          <div class="col-md-6 col-xl-3 offer-slot-card" data-slot="${slotNo}">
+            <div class="card shadow-sm h-100">
+              <div class="card-header d-flex justify-content-between align-items-center py-2">
+                <strong class="small">Offer #${slotNo}</strong>
+                <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-remove-slot">Remove</button>
+              </div>
+              <div class="card-body small vstack gap-2">
+                <div>
+                  <label for="offCompany_${slotNo}" class="form-label mb-0 fw-semibold">Company Name</label>
+                  <input type="text" id="offCompany_${slotNo}" class="form-control form-control-sm off-company" value="${escapeHtml(offer.company_name)}" required>
+                </div>
+                <div>
+                  <label for="offRole_${slotNo}" class="form-label mb-0 fw-semibold">Role Title</label>
+                  <input type="text" id="offRole_${slotNo}" class="form-control form-control-sm off-role" value="${escapeHtml(offer.role_title)}" required>
+                </div>
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label for="offBase_${slotNo}" class="form-label mb-0 fw-semibold">Base (LPA)</label>
+                    <input type="number" step="0.1" min="0.5" id="offBase_${slotNo}" class="form-control form-control-sm font-monospace off-base" value="${offer.base_lpa}" required>
+                  </div>
+                  <div class="col-6">
+                    <label for="offCtc_${slotNo}" class="form-label mb-0 fw-semibold">Total CTC (LPA)</label>
+                    <input type="number" step="0.1" min="0.5" id="offCtc_${slotNo}" class="form-control form-control-sm font-monospace off-ctc" value="${offer.total_ctc_lpa}" required>
+                  </div>
+                </div>
+                <div class="row g-2">
+                  <div class="col-6">
+                    <label for="offGrowth_${slotNo}" class="form-label mb-0 fw-semibold">Growth (1–10)</label>
+                    <input type="number" step="0.1" min="1" max="10" id="offGrowth_${slotNo}" class="form-control form-control-sm font-monospace off-growth" value="${offer.growth_rating}" required>
+                  </div>
+                  <div class="col-6">
+                    <label for="offTech_${slotNo}" class="form-label mb-0 fw-semibold">Tech Fit (1–10)</label>
+                    <input type="number" step="0.1" min="1" max="10" id="offTech_${slotNo}" class="form-control form-control-sm font-monospace off-tech" value="${offer.tech_stack_rating}" required>
+                  </div>
+                </div>
+                <div>
+                  <label for="offStackTxt_${slotNo}" class="form-label mb-0 fw-semibold">Core Tech Stack</label>
+                  <input type="text" id="offStackTxt_${slotNo}" class="form-control form-control-sm off-stack-txt" value="${escapeHtml(offer.tech_stack_summary)}">
+                </div>
+                <div class="row g-2">
+                  <div class="col-7">
+                    <label for="offCity_${slotNo}" class="form-label mb-0 fw-semibold">City</label>
+                    <input type="text" id="offCity_${slotNo}" class="form-control form-control-sm off-city" value="${escapeHtml(offer.location_city)}">
+                  </div>
+                  <div class="col-5">
+                    <label for="offLocScore_${slotNo}" class="form-label mb-0 fw-semibold">Loc (1–10)</label>
+                    <input type="number" step="0.1" min="1" max="10" id="offLocScore_${slotNo}" class="form-control form-control-sm font-monospace off-loc-score" value="${offer.location_rating}" required>
+                  </div>
+                </div>
+                <div class="row g-2">
+                  <div class="col-4">
+                    <label for="offBondMo_${slotNo}" class="form-label mb-0 fw-semibold">Bond (Mo)</label>
+                    <input type="number" min="0" max="60" id="offBondMo_${slotNo}" class="form-control form-control-sm font-monospace off-bond-mo" value="${offer.bond_months}">
+                  </div>
+                  <div class="col-4">
+                    <label for="offBondFee_${slotNo}" class="form-label mb-0 fw-semibold">Fee (LPA)</label>
+                    <input type="number" step="0.1" min="0" max="50" id="offBondFee_${slotNo}" class="form-control form-control-sm font-monospace off-bond-fee" value="${offer.bond_penalty_lpa}">
+                  </div>
+                  <div class="col-4">
+                    <label for="offNotice_${slotNo}" class="form-label mb-0 fw-semibold">Notice (d)</label>
+                    <input type="number" min="0" max="180" id="offNotice_${slotNo}" class="form-control form-control-sm font-monospace off-notice" value="${offer.notice_days}">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+            }
+
+            function renderInitialSlots() {
+                slotsHost.innerHTML = INITIAL_OFFERS.map((off, idx) => createOfferCardHtml(off, idx)).join("");
+            }
+
+            renderInitialSlots();
+
+            addSlotBtn.addEventListener("click", () => {
+                const currentCount = slotsHost.querySelectorAll(".offer-slot-card").length;
+                if (currentCount >= 4) {
+                    showBanner("warning", "Maximum 4 competing offers can be compared side by side.");
+                    return;
+                }
+                alertBanner.classList.add("d-none");
+                const nextOffer = {
+                    company_name: `Company ${String.fromCharCode(65 + currentCount)}`,
+                    role_title: "Software Engineer",
+                    base_lpa: 12.0,
+                    total_ctc_lpa: 15.0,
+                    growth_rating: 8.0,
+                    tech_stack_rating: 8.0,
+                    tech_stack_summary: "Python, React, Cloud",
+                    location_city: "Remote / Hyderabad",
+                    work_mode: "Hybrid",
+                    location_rating: 8.0,
+                    bond_months: 0,
+                    bond_penalty_lpa: 0,
+                    notice_days: 30,
+                };
+                slotsHost.insertAdjacentHTML("beforeend", createOfferCardHtml(nextOffer, currentCount));
+            });
+
+            slotsHost.addEventListener("click", (e) => {
+                if (e.target.classList.contains("btn-remove-slot")) {
+                    const cards = slotsHost.querySelectorAll(".offer-slot-card");
+                    if (cards.length <= 2) {
+                        showBanner("warning", "At least 2 competing offers are required for comparison.");
+                        return;
+                    }
+                    e.target.closest(".offer-slot-card").remove();
+                }
+            });
+
+            function collectPayload() {
+                const offers = Array.from(slotsHost.querySelectorAll(".offer-slot-card")).map((card) => ({
+                    company_name: card.querySelector(".off-company").value,
+                    role_title: card.querySelector(".off-role").value,
+                    base_lpa: parseFloat(card.querySelector(".off-base").value || "0"),
+                    total_ctc_lpa: parseFloat(card.querySelector(".off-ctc").value || "0"),
+                    growth_rating: parseFloat(card.querySelector(".off-growth").value || "7"),
+                    tech_stack_rating: parseFloat(card.querySelector(".off-tech").value || "7"),
+                    tech_stack_summary: card.querySelector(".off-stack-txt").value,
+                    location_city: card.querySelector(".off-city").value,
+                    location_rating: parseFloat(card.querySelector(".off-loc-score").value || "7"),
+                    bond_months: parseInt(card.querySelector(".off-bond-mo").value || "0", 10),
+                    bond_penalty_lpa: parseFloat(card.querySelector(".off-bond-fee").value || "0"),
+                    notice_days: parseInt(card.querySelector(".off-notice").value || "30", 10),
+                }));
+
+                return {
+                    weights: {
+                        base_compensation: parseFloat(document.getElementById("weightBaseComp").value || "30"),
+                        growth: parseFloat(document.getElementById("weightGrowth").value || "25"),
+                        tech_stack: parseFloat(document.getElementById("weightTechStack").value || "20"),
+                        location: parseFloat(document.getElementById("weightLocation").value || "15"),
+                        bond_terms: parseFloat(document.getElementById("weightBondTerms").value || "10"),
+                    },
+                    offers,
+                };
+            }
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const resp = await fetch("/api/offer-matrix/compare", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(collectPayload()),
+                });
+                const data = await resp.json();
+
+                if (!resp.ok || !data.success) {
+                    showBanner("danger", data.message || "Unable to compare job offers.");
+                    return;
+                }
+
+                alertBanner.classList.add("d-none");
+                const rep = data.report;
+                const ranked = rep.offers_ranked || [];
+                outputSec.classList.remove("d-none");
+
+                document.getElementById("offerWinnerBanner").innerHTML = `
+          <strong>Recommended Top Offer: #1 ${escapeHtml(rep.winner.company_name)} (${escapeHtml(rep.winner.role_title)})</strong>
+          — Weighted Score: <strong>${rep.winner.weighted_score}/100</strong> (+${rep.winner.margin_over_second} pts ahead of #2).`;
+
+                const thCols = ranked
+                    .map(
+                        (o) =>
+                            `<th>#${o.rank} ${escapeHtml(o.company_name)}<div class="fw-normal text-muted">${escapeHtml(o.role_title)}</div></th>`
+                    )
+                    .join("");
+                document.getElementById("offerComparisonTableHead").innerHTML = `<tr><th>Dimension</th>${thCols}</tr>`;
+
+                const matrixRows = [
+                    ["Fixed Base (LPA)", ranked.map((o) => `<strong>${o.base_lpa} LPA</strong> (Score: ${o.criterion_scores.base_compensation})`)],
+                    ["Total CTC (LPA)", ranked.map((o) => `${o.total_ctc_lpa} LPA`)],
+                    ["Growth Rating", ranked.map((o) => `${o.growth_rating}/10 (Score: ${o.criterion_scores.growth})`)],
+                    ["Tech Stack", ranked.map((o) => `${escapeHtml(o.tech_stack_summary)} (${o.tech_stack_rating}/10)`)],
+                    ["Location", ranked.map((o) => `${escapeHtml(o.location_city)} (${o.location_rating}/10)`)],
+                    ["Bond & Notice", ranked.map((o) => `${escapeHtml(o.bond_label)} · ${o.notice_days}d notice (Score: ${o.criterion_scores.bond_terms})`)],
+                    ["<strong>Weighted Total</strong>", ranked.map((o) => `<span class="badge ${o.rank === 1 ? "bg-success" : "bg-primary"} fs-6">${o.weighted_score} / 100</span>`)],
+                ];
+
+                document.getElementById("offerComparisonTableBody").innerHTML = matrixRows
+                    .map(
+                        ([label, cells]) =>
+                            `<tr><td class="fw-semibold">${label}</td>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`
+                    )
+                    .join("");
+            });
+
+            exportBtn.addEventListener("click", async () => {
+                const resp = await fetch("/api/offer-matrix/export.md", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(collectPayload()),
+                });
+                if (!resp.ok) {
+                    const err = await resp.json().catch(() => ({}));
+                    showBanner("danger", err.message || "Fill in valid offer fields before exporting.");
+                    return;
+                }
+                const blob = await resp.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "Competing_Offers_Comparison.md";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            });
+        });
+    </script>
 </body>
 
 </html>
