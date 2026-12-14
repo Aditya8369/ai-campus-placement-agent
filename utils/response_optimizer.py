@@ -14,18 +14,27 @@ Key Capabilities:
 3. Privacy & Personal Data Cache Protection:
    - Authenticated sessions, HTML views, and user data routes receive 'private, no-cache, no-store, must-revalidate'
      to ensure private personal data is never cached by shared intermediate proxies or CDN caches.
-4. Gzip Response Compression:
-   - Text, CSS, JavaScript, JSON, SVG, and XML responses are dynamically compressed using gzip
-     when the client sends Accept-Encoding: gzip.
+4. Gzip / Brotli Response Compression:
+   - Text, CSS, JavaScript, JSON, SVG, and XML responses are compressed using brotli (when installed and accepted) or gzip
+     when the client sends Accept-Encoding: gzip or br.
    - Minimum size threshold (default 500 bytes) avoids compression overhead on tiny payloads.
-   - Sets 'Content-Encoding: gzip' and properly adds 'Vary: Accept-Encoding'.
+   - Sets 'Content-Encoding: br' or 'gzip' and properly adds 'Vary: Accept-Encoding'.
 """
 
 import gzip
 import hashlib
 import logging
+import re
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Set, Tuple
+
+try:
+    import brotli  # type: ignore[import-not-found]
+except ImportError:
+    try:
+        import brotlicffi as brotli  # type: ignore[import-not-found,no-redef]
+    except ImportError:
+        brotli = None  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +98,30 @@ def is_compressible_type(content_type: str) -> bool:
     return base_type in COMPRESSIBLE_MIMETYPES or base_type.startswith("text/")
 
 
+_HASHED_FILENAME_RE = re.compile(r"\.[0-9a-f]{8,}\.[a-z0-9]+$", re.IGNORECASE)
+
+
+def _parse_accepted_encodings(header_value: str) -> Set[str]:
+    """Parses HTTP Accept-Encoding tokens while ignoring explicitly disabled (q=0) encodings."""
+    accepted: Set[str] = set()
+    for part in (header_value or "").split(","):
+        segments = [seg.strip().lower() for seg in part.split(";") if seg.strip()]
+        if not segments:
+            continue
+        encoding = segments[0]
+        disabled = False
+        for param in segments[1:]:
+            if param.startswith("q="):
+                try:
+                    if float(param[2:]) <= 0.0:
+                        disabled = True
+                except ValueError:
+                    pass
+        if not disabled:
+            accepted.add(encoding)
+    return accepted
+
+
 def compress_response(
     response: Any,
     request: Any,
@@ -96,13 +129,13 @@ def compress_response(
     enabled: bool = True,
 ) -> Any:
     """
-    Gzip compresses HTTP response payload if supported by client and eligible.
+    Compresses HTTP response payload with Brotli (br) or Gzip when supported by client and eligible.
     """
     if not enabled:
         return response
 
     # Skip event streams
-    if response.mimetype == "text/event-stream":
+    if getattr(response, "mimetype", "") == "text/event-stream":
         return response
 
     # Werkzeug send_file responses set direct_passthrough; disable to read bytes for compression
@@ -119,8 +152,11 @@ def compress_response(
         return response
 
     # Check client Accept-Encoding
-    accept_encoding = request.headers.get("Accept-Encoding", "").lower() if request else ""
-    if "gzip" not in accept_encoding:
+    accept_header = request.headers.get("Accept-Encoding", "") if request else ""
+    accepted = _parse_accepted_encodings(accept_header)
+    wants_br = "br" in accepted and brotli is not None
+    wants_gzip = "gzip" in accepted
+    if not wants_br and not wants_gzip:
         return response
 
     # Check Content-Type eligibility
@@ -137,16 +173,27 @@ def compress_response(
     if not data or len(data) < min_size:
         return response
 
-    # Perform gzip compression
-    try:
-        compressed = gzip.compress(data, compresslevel=6)
-    except Exception as exc:
-        logger.warning("Gzip compression failed: %s; serving uncompressed response.", exc)
-        return response
+    chosen_encoding: Optional[str] = None
+    compressed: Optional[bytes] = None
+    if wants_br:
+        try:
+            compressed = brotli.compress(data, quality=4)
+            chosen_encoding = "br"
+        except Exception as exc:
+            logger.warning("Brotli compression failed: %s; falling back if possible.", exc)
+            compressed = None
 
-    if len(compressed) < len(data):
+    if compressed is None and wants_gzip:
+        try:
+            compressed = gzip.compress(data, compresslevel=6)
+            chosen_encoding = "gzip"
+        except Exception as exc:
+            logger.warning("Gzip compression failed: %s; serving uncompressed response.", exc)
+            return response
+
+    if compressed is not None and chosen_encoding and len(compressed) < len(data):
         response.set_data(compressed)
-        response.headers["Content-Encoding"] = "gzip"
+        response.headers["Content-Encoding"] = chosen_encoding
         response.headers["Content-Length"] = str(len(compressed))
 
     # Add Vary header for cache correctness
@@ -168,10 +215,11 @@ def apply_cache_headers(
 ) -> Any:
     """
     Applies caching directives:
-    - Long-lived immutable caching for versioned static assets.
+    - Long-lived immutable caching for versioned (?v=...) or content-hashed static assets.
     - Default caching for unversioned static assets.
     - Explicit 'no-cache, no-store' for service worker scripts.
-    - Strict 'private, no-cache, no-store' for authenticated sessions and personal/dynamic pages.
+    - Strict 'private, no-cache, no-store' for authenticated sessions, HTML pages, and API routes
+      so shared caches do not store HTML responses.
     """
     path = request.path if request else ""
 
@@ -183,14 +231,16 @@ def apply_cache_headers(
 
     # Static assets
     if path.startswith("/static/"):
-        if request and "v" in request.args:
+        args = getattr(request, "args", None) or {}
+        is_versioned = ("v" in args) or bool(_HASHED_FILENAME_RE.search(path))
+        if is_versioned:
             response.headers["Cache-Control"] = f"public, max-age={max_age_versioned}, immutable"
         else:
             response.headers["Cache-Control"] = f"public, max-age={max_age_default}"
         return response
 
     # Personal data, authenticated sessions, or dynamic HTML/API pages
-    content_type = response.headers.get("Content-Type", "")
+    content_type = response.headers.get("Content-Type", "").lower()
     if is_authenticated or "text/html" in content_type or path.startswith("/api/"):
         response.headers["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
