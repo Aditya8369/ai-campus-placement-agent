@@ -445,6 +445,14 @@ CLAMAV_STRICT_MODE = (
 MAX_RESUME_VERSIONS_PER_USER = max(1, int(os.getenv("MAX_RESUME_VERSIONS_PER_USER", "10")))
 
 
+# Question Bank Duplicate Similarity Threshold (#1800)
+try:
+    _q_thresh = float(os.getenv("QUESTION_SIMILARITY_THRESHOLD", "0.85"))
+except ValueError:
+    _q_thresh = 0.85
+QUESTION_SIMILARITY_THRESHOLD = _q_thresh if 0.0 < _q_thresh <= 1.0 else 0.85
+
+
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
     DATABASE_PATH = str(DATABASE_PATH)
@@ -489,7 +497,7 @@ class Config:
     ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
     ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
-    MAX_RESUME_VERSIONS_PER_USER = MAX_RESUME_VERSIONS_PER_USER
+    QUESTION_SIMILARITY_THRESHOLD = QUESTION_SIMILARITY_THRESHOLD
 
 
 
