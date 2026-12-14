@@ -27,7 +27,7 @@ def test_database_skill_self_assessment_crud(tmp_path):
     with patch.object(config, "DATABASE_PATH", str(test_db)):
         init_db()
         student_id = "test_student_skill_01"
-        
+
         # Verify catalog returns expected domains
         catalog = get_default_technical_skills_catalog()
         assert "Programming Languages" in catalog

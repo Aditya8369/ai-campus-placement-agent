@@ -280,5 +280,3 @@ You can host the Docker container for free on [Render](https://render.com/) for 
    - `FLASK_ENV`: `production`
 6. Under **Health Check Path**, set `/healthz`.
 7. Click **Create Web Service**. Once deployed, verify `https://<your-service>.onrender.com/healthz` returns HTTP `200`.
-
-

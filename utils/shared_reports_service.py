@@ -127,7 +127,7 @@ def create_shared_report_link(
         analysis_row = cursor.fetchone()
         if not analysis_row:
             raise KeyError("Analysis not found.")
-        
+
         row_dict = dict(analysis_row)
         if row_dict.get("student_id") != student_id:
             raise SharePermissionError("You do not have permission to share this analysis.")

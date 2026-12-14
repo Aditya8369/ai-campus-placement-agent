@@ -121,4 +121,3 @@ def test_theme_toggle_button_mobile_responsiveness():
     css = Path("static/css/style.css").read_text(encoding="utf-8")
     assert ".theme-toggle-btn" in css
     assert "@media (max-width: 575.98px)" in css
-

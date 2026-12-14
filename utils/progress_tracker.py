@@ -201,11 +201,11 @@ def build_longitudinal_series(versions: List[Dict[str, Any]]) -> Dict[str, Any]:
     for idx, v in enumerate(versions, start=1):
         v_num = v.get("version_number", idx)
         labels.append(f"v{v_num}")
-        
+
         # Clean date string
         created_at = str(v.get("created_at", ""))
         dates.append(created_at[:10] if len(created_at) >= 10 else f"Iter #{idx}")
-        
+
         results = v.get("results", {}) if isinstance(v.get("results"), dict) else {}
         resume = results.get("resume_analysis", {})
         job = results.get("job_match", {})
@@ -238,7 +238,7 @@ def generate_side_by_side_diff(
     suitable for the interactive modal diff view.
     """
     delta = calculate_version_delta(record_b, record_a)
-    
+
     results_a = record_a.get("results", {})
     results_b = record_b.get("results", {})
 
@@ -654,4 +654,3 @@ def compare_analysis_versions(
         "summary_bullets": summary_bullets,
         "message": f"Comparing v{curr_version} with v{prev_version} for {target_role} ({company_name}): ATS score {score_delta:+d} points."
     }
-

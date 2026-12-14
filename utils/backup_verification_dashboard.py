@@ -30,7 +30,7 @@ def get_backup_verification_summary() -> Dict[str, Any]:
     """
     backup_dir = get_backup_storage_directory()
     available_files = list_available_backups()
-    
+
     inspected_backups: List[Dict[str, Any]] = []
     total_size_bytes = 0
     valid_count = 0

@@ -55,7 +55,7 @@
           <span class="input-group-text bg-white border-end-0 rounded-start-pill text-muted px-3">
             <i class="fa-brands fa-github fs-4"></i>
           </span>
-          <input type="text" class="form-control border-start-0 px-2" id="githubUsername" name="github_username" 
+          <input type="text" class="form-control border-start-0 px-2" id="githubUsername" name="github_username"
             placeholder="e.g. torvalds or https://github.com/octocat" value="{{ query_username or '' }}" required>
           <button class="btn btn-primary rounded-end-pill px-4" type="submit" id="btnAnalyzeGithub">
             <i class="fa-solid fa-magnifying-glass me-1"></i> Audit Profile
@@ -71,7 +71,7 @@
     {% if analysis %}
       {% if analysis.success %}
         <div class="card glass-card p-4 border-0 mb-4" id="githubResultsSection">
-          
+
           <!-- Profile Header -->
           <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-4 border-bottom mb-4">
             <div class="d-flex align-items-center gap-3">

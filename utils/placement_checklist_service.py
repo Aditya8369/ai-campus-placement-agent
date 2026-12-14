@@ -136,7 +136,7 @@ class PlacementSetupChecklistService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_ssc_student_task 
+            CREATE INDEX IF NOT EXISTS idx_ssc_student_task
             ON student_setup_checklists(student_id, task_id)
             """
         )

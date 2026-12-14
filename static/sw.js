@@ -48,7 +48,7 @@ const PERSONAL_ROUTES = [
 
 /**
  * Checks if a URL points to personal data or an API endpoint.
- * @param {URL} url 
+ * @param {URL} url
  * @returns {boolean}
  */
 function isPersonalOrApiUrl(url) {

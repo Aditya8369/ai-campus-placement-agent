@@ -488,4 +488,3 @@ def test_api_send_upcoming_reminders(reminder_test_env):
         data = resp.get_json()
         assert data["status"] == "success"
         assert data["sent_count"] >= 1
-

@@ -48,7 +48,7 @@ class CodingSolutionsExportService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_scs_student_problem 
+            CREATE INDEX IF NOT EXISTS idx_scs_student_problem
             ON student_coding_submissions(student_id, problem_id)
             """
         )
@@ -106,7 +106,7 @@ class CodingSolutionsExportService:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT id, problem_id, problem_title, difficulty, programming_language, 
+            SELECT id, problem_id, problem_title, difficulty, programming_language,
                    solution_code, time_complexity, space_complexity, notes, is_passed, submitted_at
             FROM student_coding_submissions
             WHERE student_id = ?

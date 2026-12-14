@@ -327,28 +327,32 @@ def calculate_indian_ctc_breakdown(payload: Dict[str, Any]) -> Dict[str, Any]:
             ]
         )
 
-    return {
-        "inputs": {
-            "ctc_lpa": round(ctc_lpa, 2),
-            "basic_pct": round(basic_pct, 1),
-            "hra_pct_of_basic": round(hra_pct_of_basic, 1),
-            "variable_bonus_pct": round(variable_bonus_pct, 1),
-            "joining_bonus_lpa": round(joining_bonus_lpa, 2),
-            "monthly_prof_tax": round(monthly_prof_tax, 2),
-            "cap_pf_at_statutory": cap_pf_at_statutory,
-        },
-        "summary": {
-            "total_ctc_annual": round(total_ctc_annual, 2),
-            "fixed_ctc_annual": round(fixed_ctc_annual, 2),
-            "gross_fixed_monthly": round(gross_fixed_cash_monthly, 2),
-            "total_monthly_deductions": round(total_monthly_deductions, 2),
-            "monthly_in_hand": round(monthly_in_hand, 2),
-            "annual_fixed_in_hand": round(annual_fixed_in_hand, 2),
-            "variable_bonus_annual": round(variable_bonus_annual, 2),
-            "joining_bonus_annual": round(joining_bonus_annual, 2),
-            "in_hand_to_ctc_ratio_pct": in_hand_to_ctc_ratio_pct,
-        },
-        "tax_breakdown": tax_report,
-        "line_items": line_items,
-        "csv_export": csv_buf.getvalue(),
-    }
+    if clean_fmt == "csv":
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["Disclaimer", disclaimer])
+        writer.writerow(["Financial Year", breakdown["financial_year"]])
+        writer.writerow(["Company", company, "Headline CTC (INR)", s["total_ctc_inr"]])
+        writer.writerow([])
+        writer.writerow(["Component", "Category", "Annual_INR", "Monthly_INR"])
+        for item in breakdown["line_items"]:
+            writer.writerow(
+                [item["component"], item["category"], item["annual_inr"], item["monthly_inr"]]
+            )
+        writer.writerow([])
+        writer.writerow(["Summary Metric", "Amount_INR"])
+        writer.writerow(["Fixed Annual Gross", s["fixed_annual_gross_inr"]])
+        writer.writerow(["Employer PF (Annual)", s["employer_pf_annual_inr"]])
+        writer.writerow(["Statutory Gratuity (Annual)", s["gratuity_annual_inr"]])
+        writer.writerow(["Variable Bonus (Annual)", s["variable_bonus_annual_inr"]])
+        writer.writerow(["Standard Deduction (Annual)", s["standard_deduction_inr"]])
+        writer.writerow(["Estimated Monthly Pre-Tax Fixed", s["monthly_pre_tax_fixed_inr"]])
+        writer.writerow(["Estimated Monthly Post-Deduction In-Hand", s["monthly_post_deduction_in_hand_inr"]])
+
+        return (
+            output.getvalue(),
+            "text/csv; charset=utf-8",
+            "ctc_salary_breakdown.csv",
+        )
+
+    raise CTCCalculatorError("Export format must be either 'markdown' or 'csv'.")

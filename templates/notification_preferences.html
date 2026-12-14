@@ -85,7 +85,7 @@
                                 </div>
                                 <p class="text-muted small mb-0">{{ pref.description }}</p>
                             </div>
-                            
+
                             <div class="d-flex align-items-center gap-4 flex-wrap">
                                 <!-- Frequency Selection -->
                                 <div>
@@ -162,7 +162,7 @@ document.addEventListener("DOMContentLoaded", () => {
     saveBtn.addEventListener("click", async () => {
         saveBtn.disabled = true;
         saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
-        
+
         const rows = document.querySelectorAll(".preference-row");
         const preferences = [];
 

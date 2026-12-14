@@ -41,5 +41,5 @@ def api_export_offer_matrix_markdown():
                 "Content-Disposition": 'attachment; filename="Competing_Offers_Comparison.md"'
             },
         )
-    except OfferMatrixError as exc:
+    except OfferDecisionError as exc:
         return jsonify({"success": False, "message": exc.message}), exc.status_code

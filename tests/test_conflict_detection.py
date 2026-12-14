@@ -353,4 +353,3 @@ def test_coordinator_integration_preserves_keys_and_adds_conflicts(coordinator):
             assert conflict["severity"] == "high"
             assert conflict["recommended_action"]
             assert "evidence for Docker" in conflict["recommended_action"]
-

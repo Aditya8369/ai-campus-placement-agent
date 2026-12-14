@@ -462,4 +462,3 @@ def extract_job_filter_metadata(job: Dict[str, Any]) -> Dict[str, Any]:
         "deadline_specified": deadline_specified,
         "unspecified_fields": unspecified_fields
     }
-

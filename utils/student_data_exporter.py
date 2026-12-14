@@ -608,8 +608,8 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
                 zf.writestr(f"{extra_key}.json", json.dumps(manifest[extra_key], indent=2))
 
         summary_md = f"""# Personal Placement Preparation Data Export
-**Student ID:** `{student_id}`  
-**Export Date:** {manifest['metadata']['exported_at']}  
+**Student ID:** `{student_id}`
+**Export Date:** {manifest['metadata']['exported_at']}
 **Application:** AI Campus Placement Agent
 
 ---

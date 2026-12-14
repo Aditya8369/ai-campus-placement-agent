@@ -627,8 +627,3 @@ def api_csp_report_endpoint():
     except Exception:
         logger.exception("Unexpected error recording CSP violation report")
         return jsonify({"success": False, "error": "Failed to store CSP violation report."}), 500
-
-
-
-
-

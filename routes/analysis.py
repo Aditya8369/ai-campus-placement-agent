@@ -6644,22 +6644,3 @@ def api_clear_session_now():
 
     res = clear_session_data(flask_session)
     return jsonify({"success": True, **res}), 200
-
-
-@analysis_bp.route("/api/resume/personal-details-check", methods=["POST"])
-def api_check_personal_details():
-    """Return non-blocking, dismissible advice on unnecessary personal details."""
-    from utils.personal_details_advisor import detect_unnecessary_personal_details
-
-    payload = request.get_json(silent=True) or {}
-    resume_text = payload.get("resume_text") or ""
-    dismissed = payload.get("dismissed_flag_ids") or []
-    result = detect_unnecessary_personal_details(
-        resume_text,
-        dismissed_flag_ids=dismissed if isinstance(dismissed, list) else [],
-    )
-    return jsonify({"success": True, **result}), 200
-
-
-
-

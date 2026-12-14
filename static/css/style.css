@@ -917,7 +917,7 @@ html, body {
   .hero-section {
     padding: 40px 0 30px 0;
   }
-  
+
   .hero-title {
     font-size: 2.25rem;
     line-height: 1.25;
@@ -1063,7 +1063,7 @@ html, body {
   .hero-title {
     font-size: 1.6rem;
   }
-  
+
   .navbar-brand-custom {
     font-size: 1.1rem;
     gap: 4px;
@@ -1655,7 +1655,7 @@ html {
     min-height: 40px;
     font-size: 1rem;
   }
-  
+
   .btn-remove-bookmark {
     width: 38px;
     height: 38px;

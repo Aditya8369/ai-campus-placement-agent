@@ -50,7 +50,7 @@
     <!-- Request Form -->
     <form method="POST" action="{{ url_for('auth.request_email_change_view') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token else '' }}">
-      
+
       <div class="mb-3">
         <label for="new_email" class="form-label small fw-semibold">New Email Address *</label>
         <input type="email" class="form-control" id="new_email" name="new_email" placeholder="name@domain.edu" required>

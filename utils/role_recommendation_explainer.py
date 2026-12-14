@@ -387,4 +387,3 @@ def generate_all_roles_explanation_summary(
         "roles": all_explanations,
         "ranked_roles": ranked_roles
     }
-

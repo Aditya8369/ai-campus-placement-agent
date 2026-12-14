@@ -17,7 +17,7 @@ class ResumeAgent:
         validates its types and schemas, and returns a sanitized dictionary.
         """
         logger.info("ResumeAgent: Starting analysis block validation.")
-        
+
         if not isinstance(data, dict):
             logger.warning("ResumeAgent received malformed or empty data. Creating defaults.")
             data = {}
@@ -29,7 +29,7 @@ class ResumeAgent:
         except (ValueError, TypeError):
             logger.warning(f"ResumeAgent: Invalid ATS score '{raw_score}'. Defaulting to 0.")
             ats_score = 0
-            
+
         ats_score = max(0, min(100, ats_score))
 
         processed_data = {
@@ -44,7 +44,7 @@ class ResumeAgent:
             "missing_skills": self._sanitize_string_list(data.get("missing_skills")),
             "overall_recommendation": str(data.get("overall_recommendation", "Consider tailoring experience bullet points to matches."))
         }
-        
+
         logger.info("ResumeAgent: Resume analysis processing completed.")
         return processed_data
 

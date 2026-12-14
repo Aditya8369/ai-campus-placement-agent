@@ -88,7 +88,7 @@ def compare_interview_sessions(session_ids: List[str], student_id: str) -> Dict[
         cursor = conn.cursor()
         placeholders = ",".join("?" for _ in session_ids)
         query = f"""
-            SELECT 
+            SELECT
                 i.id,
                 i.analysis_id,
                 i.current_question_index,
@@ -104,7 +104,7 @@ def compare_interview_sessions(session_ids: List[str], student_id: str) -> Dict[
         """
         cursor.execute(query, session_ids)
         rows = cursor.fetchall()
-        
+
         if len(rows) < 2:
             raise KeyError("One or more specified interview sessions were not found.")
 

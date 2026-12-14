@@ -103,13 +103,13 @@ class AccountLockoutService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_failed_login_ident_time 
+            CREATE INDEX IF NOT EXISTS idx_failed_login_ident_time
             ON failed_login_attempts (identifier, attempted_at)
             """
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_failed_login_ip_time 
+            CREATE INDEX IF NOT EXISTS idx_failed_login_ip_time
             ON failed_login_attempts (ip_address, attempted_at)
             """
         )
@@ -125,7 +125,7 @@ class AccountLockoutService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_account_lockouts_until 
+            CREATE INDEX IF NOT EXISTS idx_account_lockouts_until
             ON account_lockouts (locked_until)
             """
         )

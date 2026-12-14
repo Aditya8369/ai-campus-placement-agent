@@ -204,4 +204,3 @@ def can_generate_report(student_id: str, custom_max_reports: Optional[int] = Non
             "Please delete older downloaded reports or prune previous analyses."
         )
     return True, None
-

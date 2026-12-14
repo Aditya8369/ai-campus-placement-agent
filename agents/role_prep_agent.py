@@ -910,7 +910,7 @@ class RolePreparationAgent:
         for t in role_data["technical_topics"]:
             topic_copy = dict(t)
             topic_skills = [s.lower() for s in topic_copy.get("skills", [])]
-            
+
             # Check gap connection
             connected_gaps = [g for g in skill_gaps if any(g.lower() in ts or ts in g.lower() for ts in topic_skills)]
             connected_strengths = [s for s in existing_skills if any(s.lower() in ts or ts in s.lower() for ts in topic_skills)]
@@ -1010,4 +1010,3 @@ class RolePreparationAgent:
 
 
 role_prep_agent = RolePreparationAgent()
-

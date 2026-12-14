@@ -81,7 +81,7 @@
         <!-- Category Filter Pills -->
         <div class="col-lg-8">
           <div class="d-flex flex-wrap gap-2" id="categoryFilterContainer">
-            <a href="/notes?category=All{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/notes?category=All{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-dark' if current_category == 'All' or not current_category else 'btn-outline-secondary' }}"
                data-category="All">
               <i class="fa-solid fa-layer-group me-1"></i> All Notes
@@ -90,7 +90,7 @@
               </span>
             </a>
 
-            <a href="/notes?category=Technical{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/notes?category=Technical{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-primary' if current_category == 'Technical' else 'btn-outline-primary' }}"
                data-category="Technical">
               <i class="fa-solid fa-laptop-code me-1"></i> Technical
@@ -99,7 +99,7 @@
               </span>
             </a>
 
-            <a href="/notes?category=HR{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/notes?category=HR{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-success' if current_category == 'HR' else 'btn-outline-success' }}"
                data-category="HR">
               <i class="fa-solid fa-users me-1"></i> HR &amp; STAR
@@ -108,7 +108,7 @@
               </span>
             </a>
 
-            <a href="/notes?category=DSA{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/notes?category=DSA{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-info text-white' if current_category == 'DSA' else 'btn-outline-info' }}"
                data-category="DSA">
               <i class="fa-solid fa-code me-1"></i> DSA
@@ -117,7 +117,7 @@
               </span>
             </a>
 
-            <a href="/notes?category=Company+Preparation{% if search_query %}&search={{ search_query }}{% endif %}" 
+            <a href="/notes?category=Company+Preparation{% if search_query %}&search={{ search_query }}{% endif %}"
                class="btn btn-sm rounded-pill px-3 filter-category-btn {{ 'btn-warning text-dark' if current_category == 'Company Preparation' else 'btn-outline-warning' }}"
                data-category="Company Preparation">
               <i class="fa-solid fa-building me-1"></i> Company Preparation
@@ -134,7 +134,7 @@
             <span class="input-group-text bg-white border-end-0 rounded-start-pill ps-3 text-muted">
               <i class="fa-solid fa-magnifying-glass"></i>
             </span>
-            <input type="text" class="form-control border-start-0 rounded-end-pill pe-3" id="noteSearchInput" 
+            <input type="text" class="form-control border-start-0 rounded-end-pill pe-3" id="noteSearchInput"
                    placeholder="Search title or content..." value="{{ search_query or '' }}"
                    aria-label="Search notes by title or content">
           </div>
@@ -157,7 +157,7 @@
     <!-- Notes Grid Container -->
     <div id="notesGrid" class="row g-4 {% if not notes or notes|length == 0 %}d-none{% endif %}">
       {% for note in notes %}
-      <div class="col-md-6 col-lg-4 note-item-col" 
+      <div class="col-md-6 col-lg-4 note-item-col"
            id="note-card-{{ note.id }}"
            data-note-id="{{ note.id }}"
            data-category="{{ note.category|e }}"
@@ -183,7 +183,7 @@
 
               <!-- Action buttons -->
               <div class="d-flex align-items-center gap-1">
-                <button type="button" 
+                <button type="button"
                         class="btn btn-sm btn-outline-secondary btn-edit-note rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
                         data-note-id="{{ note.id }}"
                         data-note-title="{{ note.title|e }}"
@@ -194,7 +194,7 @@
                         style="width: 34px; height: 34px;">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button type="button" 
+                <button type="button"
                         class="btn btn-sm btn-outline-danger btn-delete-note rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
                         data-note-id="{{ note.id }}"
                         data-note-title="{{ note.title|e }}"
@@ -247,7 +247,7 @@
             <div class="row g-3">
               <div class="col-md-8">
                 <label for="createNoteTitle" class="form-label fw-semibold">Note Title <span class="text-danger">*</span></label>
-                <input type="text" class="form-control rounded-3" id="createNoteTitle" name="title" required 
+                <input type="text" class="form-control rounded-3" id="createNoteTitle" name="title" required
                        placeholder="e.g. Amazon Leadership Principles &amp; Behavioral STAR Stories">
               </div>
               <div class="col-md-4">

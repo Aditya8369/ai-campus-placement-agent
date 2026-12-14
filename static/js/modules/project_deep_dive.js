@@ -118,7 +118,7 @@ export function initProjectDeepDive() {
 
       const updatedProj = { ...pendingThinProject };
       if (extraTech) updatedProj.tech_stack = extraTech;
-      
+
       const modalInstance = bootstrap.Modal.getInstance(thinProjectModalEl);
       if (modalInstance) modalInstance.hide();
 

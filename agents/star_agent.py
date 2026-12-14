@@ -247,7 +247,7 @@ class StarEvaluationAgent:
             calculated_wpm = round((word_count / duration_s) * 60, 1)
         else:
             calculated_wpm = 130.0
-        
+
         pacing_eval = "Optimal"
         if calculated_wpm < 85:
             pacing_eval = "Too Slow"
@@ -258,7 +258,7 @@ class StarEvaluationAgent:
         non_verbal = raw.get("non_verbal_composure", {})
         eye_ratio = float(client_metrics.get("eye_contact_ratio", 0.85))
         eye_score = self.parse_score(non_verbal.get("eye_contact_score", int(eye_ratio * 100)))
-        
+
         eye_status = "Good Center Focus" if eye_score >= 75 else ("Intermittent Eye Contact" if eye_score >= 50 else "Looking Away Frequently")
         composure_score = self.parse_score(client_metrics.get("composure_score", non_verbal.get("composure_score", 85)))
         composure_rating = "Confident & Composed" if composure_score >= 75 else ("Moderate Nervousness" if composure_score >= 50 else "High Anxiety / Restless")
@@ -362,7 +362,7 @@ class StarEvaluationAgent:
         Deterministic rule-based STAR analysis for test and offline environments.
         """
         sentences = [s.strip() for s in re.split(r"[.!?]+", answer) if s.strip()]
-        
+
         # Check presence of each STAR dimension accurately
         ans_lower = answer.lower()
         has_s = bool(SITUATION_REGEX.search(answer)) or any(

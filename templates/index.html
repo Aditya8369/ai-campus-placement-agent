@@ -31,7 +31,7 @@
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- Navigation -->
-  
+
 <!-- Redesigned Responsive Navigation -->
 <nav class="navbar navbar-expand-xxl app-navbar home-navbar sticky-top"
   aria-label="Main navigation">
@@ -1213,7 +1213,7 @@
                         <span id="jdQualityBadge" class="badge rounded-pill px-3 py-1 bg-secondary">Evaluating</span>
                       </div>
                       <p class="small text-secondary mb-2" id="jdQualityExplanation">Checking job description clarity and completeness...</p>
-                      
+
                       <div id="jdMissingWarningBox" class="alert alert-warning py-2 px-3 small rounded-3 mb-2 d-none">
                         <div class="d-flex align-items-start gap-2">
                           <i class="fa-solid fa-triangle-exclamation text-warning mt-1"></i>
@@ -1894,7 +1894,7 @@
         }
         if (roleTitle) roleTitle.textContent = selected.dataset.name || selected.text;
         if (roleDesc) roleDesc.textContent = selected.dataset.description || "";
-        
+
         const renderBadges = (target, text, cls) => {
           if (!target) return;
           target.innerHTML = "";
@@ -2115,7 +2115,7 @@
             if (jdScoreEl) jdScoreEl.textContent = r.quality_score;
             if (jdBadgeEl) {
               jdBadgeEl.textContent = r.quality_rating;
-              jdBadgeEl.className = "badge rounded-pill px-3 py-1 " + 
+              jdBadgeEl.className = "badge rounded-pill px-3 py-1 " +
                 (r.quality_score >= 75 ? "bg-success" : (r.quality_score >= 50 ? "bg-warning text-dark" : "bg-danger"));
             }
             if (jdExplEl) jdExplEl.textContent = r.plain_explanation;

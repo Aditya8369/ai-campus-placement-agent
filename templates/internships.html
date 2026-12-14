@@ -94,7 +94,7 @@
             <label for="searchQuery" class="form-label small fw-semibold text-secondary">
               <i class="fa-solid fa-magnifying-glass me-1"></i> Search Roles, Companies, or Keywords
             </label>
-            <input type="text" class="form-control rounded-pill" id="searchQuery" name="search" 
+            <input type="text" class="form-control rounded-pill" id="searchQuery" name="search"
                    placeholder="e.g. Software, Cloud, Google, Summer Intern..." value="{{ search_query }}">
           </div>
 
@@ -102,7 +102,7 @@
             <label for="skillsInput" class="form-label small fw-semibold text-secondary">
               <i class="fa-solid fa-code me-1"></i> Your Target Skills (comma-separated for match scoring)
             </label>
-            <input type="text" class="form-control rounded-pill" id="skillsInput" name="skills" 
+            <input type="text" class="form-control rounded-pill" id="skillsInput" name="skills"
                    value="{{ skills_str }}" placeholder="e.g. Python, SQL, React, Git, Java...">
           </div>
         </div>
@@ -292,7 +292,7 @@
     {% if data and data.success %}
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <h5 class="fw-bold mb-0 text-body">
-          <i class="fa-solid fa-sparkles text-primary me-2"></i> Matched Opportunities 
+          <i class="fa-solid fa-sparkles text-primary me-2"></i> Matched Opportunities
           <span class="badge bg-primary rounded-pill ms-1 fs-6">{{ data.total_found }}</span>
         </h5>
         <div class="small text-secondary">
@@ -405,7 +405,7 @@
 
               <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
                 <span class="small text-muted"><i class="fa-regular fa-calendar-check me-1"></i>{{ opp.posted_date }}</span>
-                <a href="{{ opp.apply_url }}" target="_blank" rel="noopener noreferrer" 
+                <a href="{{ opp.apply_url }}" target="_blank" rel="noopener noreferrer"
                    class="btn btn-sm btn-outline-primary rounded-pill px-3 apply-job-btn"
                    data-job-id="{{ opp.id or loop.index }}"
                    data-company="{{ opp.company }}"
@@ -464,7 +464,7 @@
                   <span class="badge bg-body-secondary text-primary border rounded-pill px-2 py-1 small fw-semibold">
                     <i class="fa-solid fa-building me-1"></i>{{ job.company_name }}
                   </span>
-                  <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none" 
+                  <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none"
                           title="Remove from history" aria-label="Remove job"
                           onclick="removeViewedJob('{{ job.job_id }}')">
                     <i class="fa-solid fa-xmark"></i>

@@ -199,4 +199,3 @@ def get_orphan_cleanup_summary_report() -> Dict[str, Any]:
         "upload_folder": str(upload_folder),
         "report_folder": str(report_folder)
     }
-

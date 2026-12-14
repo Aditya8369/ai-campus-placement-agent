@@ -37,5 +37,5 @@ def api_export_ctc_breakdown_csv():
                 "Content-Disposition": f'attachment; filename="CTC_InHand_Breakdown_{ctc_tag}_LPA.csv"'
             },
         )
-    except CtcBreakdownError as exc:
+    except CTCCalculatorError as exc:
         return jsonify({"success": False, "message": exc.message}), exc.status_code

@@ -1,7 +1,7 @@
 # CI Quality Gate & Local Pre-Push Parity Guide
 
-> **Workflow File:** `.github/workflows/standalone_modules_ci.yml`  
-> **Runtime:** Python `3.11` (`ubuntu-latest`) with `pip` dependency caching  
+> **Workflow File:** `.github/workflows/standalone_modules_ci.yml`
+> **Runtime:** Python `3.11` (`ubuntu-latest`) with `pip` dependency caching
 > **Purpose:** Guarantees that every pull request adding standalone Blueprints, engines, JSON datasets, scripts, or unit tests passes formatting, static linting, JSON schema validation, and hermetic `pytest` verification before merge.
 
 ---

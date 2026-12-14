@@ -2691,7 +2691,3 @@ def api_execute_account_merge():
     if not res.get("success"):
         return jsonify({"status": "error", "message": res.get("error")}), 400
     return jsonify({"status": "success", "result": res}), 200
-
-
-
-

@@ -40,7 +40,7 @@
 
   <!-- Main Container -->
   <main class="container py-4 py-md-5 fade-in">
-    
+
     <!-- Hero Banner Card -->
     <div class="card glass-card p-4 p-md-5 mb-4 border-0 shadow-sm">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -82,7 +82,7 @@
     <div class="card glass-card p-4 border-0 mb-4 shadow-sm">
       <form method="POST" action="/resume/session-compare" enctype="multipart/form-data" id="sessionCompareForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}"/>
-        
+
         <div class="row g-4">
           <!-- Column 1: Version 1 (Baseline) -->
           <div class="col-md-6">
@@ -96,7 +96,7 @@
                 {% endif %}
               </div>
               <p class="text-secondary small mb-3">Upload your initial resume, or leave blank to use your active session resume.</p>
-              
+
               <div class="mb-3">
                 <label for="resume_v1" class="form-label small fw-semibold text-muted">Upload PDF or DOCX</label>
                 <input class="form-control rounded-pill" type="file" id="resume_v1" name="resume_v1" accept=".pdf,.docx">
@@ -271,7 +271,7 @@
           <h5 class="fw-bold text-dark mb-3">
             <i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i> Detected Skills Comparison
           </h5>
-          
+
           <!-- Newly Added Skills Highlight -->
           <div class="mb-3">
             <span class="fw-semibold small text-success d-block mb-1">

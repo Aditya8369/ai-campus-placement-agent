@@ -27,7 +27,7 @@ def test_database_application_crud(tmp_path):
     with patch.object(config, "DATABASE_PATH", str(test_db)):
         init_db()
         app_id = str(uuid.uuid4())
-        
+
         # Test creation
         save_job_application(
             app_id=app_id,
@@ -40,27 +40,27 @@ def test_database_application_crud(tmp_path):
             job_description="Backend microservices",
             notes="Submitted referral link"
         )
-        
+
         # Test retrieval
         apps = get_job_applications("student_123")
         assert len(apps) == 1
         assert apps[0]["company_name"] == "Google"
         assert apps[0]["role_title"] == "Software Engineer Intern"
         assert apps[0]["status"] == "Applied"
-        
+
         # Test update stage
         updated = update_job_application_status(app_id, "student_123", "Interview")
         assert updated is True
-        
+
         apps_after_update = get_job_applications("student_123")
         assert apps_after_update[0]["status"] == "Interview"
-        
+
         # Test status filter
         interview_apps = get_job_applications("student_123", status_filter="Interview")
         assert len(interview_apps) == 1
         rejected_apps = get_job_applications("student_123", status_filter="Rejected")
         assert len(rejected_apps) == 0
-        
+
         # Test student data isolation
         other_apps = get_job_applications("student_other")
         assert len(other_apps) == 0

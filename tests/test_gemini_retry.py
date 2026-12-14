@@ -45,7 +45,7 @@ class MockGenaiClient:
             raise item
         if isinstance(item, type) and issubclass(item, Exception):
             raise item()
-        
+
         class MockResponse:
             def __init__(self, text):
                 self.text = text
@@ -237,7 +237,7 @@ def test_repeated_transient_failures_exhausts_retries_and_raises_friendly_error(
     assert mock_client.call_count == 4
     assert len(sleep_history) == 3
     assert sleep_history == [1.0, 2.0, 4.0]
-    
+
     # User friendly message must contain the friendly guidance
     err = excinfo.value
     assert "The AI service is busy, please try again in a minute" in err.user_friendly_message

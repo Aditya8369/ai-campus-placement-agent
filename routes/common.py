@@ -948,5 +948,3 @@ def _saved_job_description_fields(payload):
     if len(values["notes"]) > 5000:
         return None, "Notes must be 5,000 characters or fewer."
     return values, None
-
-

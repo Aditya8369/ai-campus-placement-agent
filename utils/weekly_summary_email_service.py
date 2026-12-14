@@ -157,7 +157,7 @@ class WeeklySummaryEmailService:
                 <h2 style="color: #1e293b; margin-top: 0;">Weekly Placement Preparation Digest</h2>
                 <p style="color: #64748b; font-size: 14px;">Summary for {summary['week_label']} &bull; Keep your placement momentum going!</p>
                 <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-                
+
                 <h3 style="color: #334155; font-size: 16px;">This Week's Activity:</h3>
                 <ul style="color: #475569; font-size: 14px; line-height: 1.6;">
                   <li><strong>Coding & DSA Problems Reviewed:</strong> {summary['problems_reviewed_count']}</li>

@@ -182,7 +182,7 @@
                   <td>
                     <div class="d-flex align-items-center gap-2">
                       <div class="progress flex-grow-1" style="height: 10px;">
-                        <div class="progress-bar {% if f.rollout_percentage == 100 %}bg-success{% elif f.rollout_percentage > 0 %}bg-info{% else %}bg-secondary{% endif %}" 
+                        <div class="progress-bar {% if f.rollout_percentage == 100 %}bg-success{% elif f.rollout_percentage > 0 %}bg-info{% else %}bg-secondary{% endif %}"
                              role="progressbar" style="width: {{ f.rollout_percentage }}%;"
                              id="progress-{{ f.key }}"></div>
                       </div>
@@ -415,7 +415,7 @@ def advanced_analysis():
           showAlert(data.message, 'success');
           const label = document.getElementById(`label-${flagKey}`);
           if (label) {
-            label.innerHTML = isEnabled 
+            label.innerHTML = isEnabled
               ? '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Enabled</span>'
               : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill">Disabled</span>';
           }
