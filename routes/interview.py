@@ -3752,3 +3752,20 @@ def online_interview_checklist_printable():
     resp.headers["Content-Type"] = "text/html; charset=utf-8"
     resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
     return resp
+
+
+@interview_bp.route("/interview/calm-routine", methods=["GET"])
+def pre_interview_routine_view():
+    """Render the 5-minute guided pre-interview calm routine and day-of checklist (#1945)."""
+    from utils.pre_interview_routine import get_pre_interview_routine_content
+
+    routine = get_pre_interview_routine_content()
+    return render_template("pre_interview_routine.html", routine=routine)
+
+
+@interview_bp.route("/api/interview/calm-routine", methods=["GET"])
+def api_pre_interview_routine():
+    """Return structured 5-minute pre-interview routine and campus support contacts (#1945)."""
+    from utils.pre_interview_routine import get_pre_interview_routine_content
+
+    return jsonify({"success": True, "routine": get_pre_interview_routine_content()}), 200

@@ -378,6 +378,8 @@ def create_app(config_override=None) -> Flask:
             "api_cancel_retry_record",
             "api_warmup_legacy",
             "api_warmup_v1",
+            "pre_interview_routine_view",
+            "api_pre_interview_routine",
             "api_coldstart_diagnostics_legacy",
             "api_coldstart_diagnostics_v1",
             "api_csp_report",
