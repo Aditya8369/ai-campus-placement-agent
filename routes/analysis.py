@@ -772,6 +772,11 @@ def analyze():
                 analysis_payload["contact_audit"] = audit_contact_details(extracted_resume_text)
             except Exception as contact_err:
                 logger.warning(f"Non-blocking contact audit error: {contact_err}")
+            try:
+                from utils.outdated_resume_sections import detect_outdated_resume_sections
+                analysis_payload["outdated_sections_audit"] = detect_outdated_resume_sections(extracted_resume_text)
+            except Exception as outdated_err:
+                logger.warning(f"Non-blocking outdated resume sections check error: {outdated_err}")
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -2148,6 +2153,26 @@ def dashboard(analysis_id: str) -> str:
             "conventions_note": "",
         }
 
+    outdated_sections_audit = None
+    if isinstance(analysis_record.get("results"), dict):
+        outdated_sections_audit = analysis_record["results"].get("outdated_sections_audit")
+    if not isinstance(outdated_sections_audit, dict):
+        try:
+            from utils.outdated_resume_sections import detect_outdated_resume_sections
+            outdated_sections_audit = detect_outdated_resume_sections(
+                (keyword_highlighter or {}).get("raw_resume_text", "") or raw_resume or ""
+            )
+        except Exception as outdated_err:
+            logger.warning(f"Error detecting outdated resume sections: {outdated_err}")
+            outdated_sections_audit = {
+                "has_findings": False,
+                "finding_count": 0,
+                "findings": [],
+                "estimated_lines_saved": 0,
+                "summary_message": "",
+                "advisory_only": True,
+            }
+
     try:
         from utils.role_top_skills_service import get_top_skills_for_role
         student_skill_list = extract_candidate_skills(analysis_record)
@@ -2410,6 +2435,7 @@ def dashboard(analysis_id: str) -> str:
         tailoring_checklist_json=json.dumps(tailoring_checklist),
         project_rubric_report=project_rubric_report,
         personal_details_advice=personal_details_advice,
+        outdated_sections_audit=outdated_sections_audit,
     )
 
     return jsonify({
