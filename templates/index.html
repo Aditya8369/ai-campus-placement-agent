@@ -122,6 +122,9 @@
             <li><a class="dropdown-item" href="/role-preparation">
               <i class="fa-solid fa-user-gear me-2"></i>Role Preparation
             </a></li>
+            <li><a class="dropdown-item" href="/core-branch-tracks">
+              <i class="fa-solid fa-gears me-2 text-primary"></i>Core Engineering Tracks
+            </a></li>
             <li><a class="dropdown-item" href="/interview-plan">
               <i class="fa-solid fa-calendar-check me-2 text-primary"></i>Short-Notice Interview Plan
             </a></li>
@@ -136,6 +139,9 @@
             </a></li>
             <li><a class="dropdown-item" href="/knowledge-base">
               <i class="fa-solid fa-book-open me-2 text-primary"></i>Placement Knowledge Base
+            </a></li>
+            <li><a class="dropdown-item" href="/public-sector-routes">
+              <i class="fa-solid fa-landmark me-2 text-primary"></i>Public-Sector Exam Routes
             </a></li>
             <li><a class="dropdown-item" href="/outreach-messages">
               <i class="fa-solid fa-paper-plane me-2 text-primary"></i>Alumni &amp; Recruiter Outreach
@@ -1108,9 +1114,27 @@
                       <div id="rolePreviewTools" class="d-inline-flex flex-wrap gap-1"></div>
                     </div>
                   </div>
-                  <div class="small text-muted px-1">
+                  <div class="small text-muted px-1 mb-2">
                     <i class="fa-solid fa-circle-info me-1 text-primary"></i> Don't have a job description? Benchmark your resume against campus role standards.
                   </div>
+                  {% if core_branch_tracks is defined and core_branch_tracks %}
+                  <div class="mt-2 pt-2 border-top">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <label for="branchTrackSelect" class="small fw-semibold text-secondary mb-0">
+                        Or Pick a Core Engineering Branch Track
+                      </label>
+                      <a href="/core-branch-tracks" class="small text-decoration-none">
+                        Explore core tracks <i class="fa-solid fa-arrow-right ms-1"></i>
+                      </a>
+                    </div>
+                    <select name="branch_track" id="branchTrackSelect" class="form-select form-select-sm" aria-label="Choose a core engineering branch track">
+                      <option value="">-- None (Keep Software Role / Custom JD) --</option>
+                      {% for track in core_branch_tracks %}
+                      <option value="{{ track.id }}">{{ track.short_label or track.name }} — {{ track.core_skills[:3] | join(', ') }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  {% endif %}
                 </div>
 
                 <!-- Mode 2: Custom Job Description Textarea & Saved Descriptions -->
