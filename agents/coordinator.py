@@ -498,6 +498,11 @@ Candidate Resume Text:
         }
         if pipeline_result.section_errors:
             combined_payload["section_errors"] = dict(pipeline_result.section_errors)
+        try:
+            from utils.template_phrase_detector import detect_overused_template_bullets
+            combined_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text or "")
+        except Exception as tpl_phrase_err:
+            logger.warning(f"Non-blocking template phrase check error in CoordinatorAgent: {tpl_phrase_err}")
 
         logger.info("CoordinatorAgent: Multi-agent processing complete.")
         return combined_payload

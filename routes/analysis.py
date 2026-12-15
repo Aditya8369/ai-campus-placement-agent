@@ -729,6 +729,11 @@ def analyze():
                 analysis_payload["contact_audit"] = audit_contact_details(extracted_resume_text)
             except Exception as contact_err:
                 logger.warning(f"Non-blocking contact audit error: {contact_err}")
+            try:
+                from utils.template_phrase_detector import detect_overused_template_bullets
+                analysis_payload["template_phrase_audit"] = detect_overused_template_bullets(extracted_resume_text)
+            except Exception as tpl_phrase_err:
+                logger.warning(f"Non-blocking template phrase check error: {tpl_phrase_err}")
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -2106,6 +2111,27 @@ def dashboard(analysis_id: str) -> str:
             "empty_message": "Resume bullet rewrites could not be generated."
         }
 
+    # Check for overused template phrases in resume bullets (#1944)
+    template_phrase_audit = None
+    if isinstance(analysis_record.get("results"), dict):
+        template_phrase_audit = analysis_record["results"].get("template_phrase_audit")
+    if not isinstance(template_phrase_audit, dict):
+        try:
+            from utils.template_phrase_detector import detect_overused_template_bullets
+            template_phrase_audit = detect_overused_template_bullets(
+                (keyword_highlighter or {}).get("raw_resume_text", "") or raw_resume or ""
+            )
+        except Exception as tpl_phrase_err:
+            logger.warning(f"Error running template phrase check: {tpl_phrase_err}")
+            template_phrase_audit = {
+                "has_flags": False,
+                "flagged_count": 0,
+                "total_bullets_checked": 0,
+                "findings": [],
+                "summary_message": "",
+                "advisory_only": True,
+            }
+
     # Prepare Role-Targeted Skill Gap Benchmark (#495)
     try:
         available_roles = get_available_roles()
@@ -2328,6 +2354,7 @@ def dashboard(analysis_id: str) -> str:
         tailoring_checklist_json=json.dumps(tailoring_checklist),
         project_rubric_report=project_rubric_report,
         personal_details_advice=personal_details_advice,
+        template_phrase_audit=template_phrase_audit,
     )
 
     return jsonify({

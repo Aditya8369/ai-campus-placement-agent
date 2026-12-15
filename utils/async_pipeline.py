@@ -518,6 +518,12 @@ def _run_analysis_pipeline(
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit and "pdf_link_audit" not in analysis_payload:
                 analysis_payload["pdf_link_audit"] = pdf_link_audit
+            if "template_phrase_audit" not in analysis_payload:
+                try:
+                    from utils.template_phrase_detector import detect_overused_template_bullets
+                    analysis_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text)
+                except Exception as tpl_phrase_err:
+                    logger.warning(f"Non-blocking template phrase check error: {tpl_phrase_err}")
 
         # Persist completed analysis to SQLite database
         try:
@@ -639,6 +645,11 @@ def _run_analysis_pipeline(
                     error_reason=friendly_error
                 )
                 basic_payload["extracted_resume_text"] = resume_text
+                try:
+                    from utils.template_phrase_detector import detect_overused_template_bullets
+                    basic_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text)
+                except Exception as tpl_phrase_err:
+                    logger.warning(f"Non-blocking template phrase fallback error: {tpl_phrase_err}")
                 save_analysis_func(
                     analysis_id=analysis_id,
                     resume_filename=resume_filename,
