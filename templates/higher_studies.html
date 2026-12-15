@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}Placements vs. MS, MBA &amp; GATE Path Explorer{% endblock %}
+
+{% block content %}
+<div class="container py-3" id="higherStudiesContainer">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Placements vs. Higher Studies (MS / MBA / GATE)</h1>
+      <p class="text-secondary mb-1">
+        Compare career horizons, examine high-level exam timelines, and send prep checklist items straight to your Weekly Study Planner.
+      </p>
+      <div class="small text-muted" id="higherStudiesLastReviewed">
+        Curated guidance &bull; Last reviewed: <strong>{{ dataset.last_reviewed }}</strong>
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/study-planner" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-calendar-week me-1"></i>Open Study Planner
+      </a>
+    </div>
+  </div>
+
+  <div class="alert alert-info small mb-4" role="note">
+    {{ dataset.review_note }}
+  </div>
+
+  <!-- Step 1: Short Goal Comparison Questionnaire -->
+  <section class="card shadow-sm border-0 mb-4" aria-labelledby="questionnaireHeading">
+    <div class="card-header bg-white py-3">
+      <h2 id="questionnaireHeading" class="h5 fw-bold mb-0">1. Quick Goal Comparison Questionnaire</h2>
+    </div>
+    <div class="card-body">
+      <form id="higherStudiesQuestionnaireForm" class="row g-3">
+        {% for q in dataset.questionnaire %}
+        <div class="col-md-6">
+          <label for="hs_q_{{ q.id }}" class="form-label small fw-semibold">{{ q.question }}</label>
+          <select class="form-select form-select-sm" id="hs_q_{{ q.id }}" name="{{ q.id }}">
+            {% for opt in q.options %}
+            <option value="{{ opt.value }}">{{ opt.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+        <div class="col-12 d-flex flex-wrap align-items-center gap-3">
+          <button type="submit" class="btn btn-primary btn-sm px-3" id="btnCompareQuestionnaire">
+            Recommend &amp; Highlight Paths
+          </button>
+          <div id="questionnaireResultBadge" class="small text-success fw-semibold d-none"></div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Step 2: Pick One or More Paths -->
+  <section class="card shadow-sm border-0 mb-4" aria-labelledby="pathPickerHeading">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h2 id="pathPickerHeading" class="h5 fw-bold mb-0">2. Pick One or More Paths to Compare</h2>
+      <span class="small text-muted">Toggle any combination of tracks</span>
+    </div>
+    <div class="card-body">
+      <div class="d-flex flex-wrap gap-3" id="pathSelectorGroup">
+        {% for p in all_paths %}
+        <div class="form-check border rounded-3 px-3 py-2 bg-light">
+          <input class="form-check-input hs-path-toggle" type="checkbox" value="{{ p.id }}"
+            id="pathToggle_{{ p.id }}" {% if p.id in selected_ids %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="pathToggle_{{ p.id }}">
+            {{ p.short_name }}
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+      <div id="noPathSelectedNotice" class="alert alert-warning mt-3 mb-0 small d-none">
+        Pick at least one path above to inspect timelines and checklists.
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 3: Side-by-Side Comparison Overview -->
+  <section class="card shadow-sm border-0 mb-4" id="comparisonOverviewSection">
+    <div class="card-header bg-white py-3">
+      <h2 class="h5 fw-bold mb-0">3. Side-by-Side Path Comparison</h2>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-middle mb-0" id="higherStudiesComparisonTable">
+        <thead class="table-light">
+          <tr id="comparisonHeadRow">
+            <th scope="col" style="min-width: 170px;">Factor</th>
+            {% for p in overview.selected_paths %}
+            <th scope="col" class="hs-col-{{ p.id }}">{{ p.short_name }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody id="comparisonBody">
+          {% for row in overview.comparison_rows %}
+          <tr>
+            <th scope="row" class="small text-secondary">{{ row.metric_label }}</th>
+            {% for p in overview.selected_paths %}
+            <td class="small hs-col-{{ p.id }}">{{ row.values[p.id] }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Step 4: Exam Timelines, Preparation Checklists & Study Planner Link -->
+  <div id="plannerSyncAlert" class="alert d-none mb-3" role="status" aria-live="polite"></div>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h5 fw-bold mb-0">4. High-Level Timelines &amp; Preparation Checklists</h2>
+    <button type="button" class="btn btn-success btn-sm" id="btnAddSelectedToStudyPlanner">
+      <i class="fa-solid fa-plus me-1"></i>Add Selected Prep Items to Study Planner
+    </button>
+  </div>
+
+  <div class="row g-4" id="selectedPathCards">
+    {% for p in all_paths %}
+    <div class="col-lg-6 hs-path-card {% if p.id not in selected_ids %}d-none{% endif %}" data-path-id="{{ p.id }}">
+      <div class="card h-100 shadow-sm border-0">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <h3 class="h6 fw-bold mb-1">{{ p.name }}</h3>
+            <p class="small text-secondary mb-0">{{ p.tagline }}</p>
+          </div>
+          <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill">
+            {{ p.timeline|length }} Phases
+          </span>
+        </div>
+        <div class="card-body">
+          <h4 class="small text-uppercase fw-bold text-muted mb-2">Exam &amp; Application Timeline</h4>
+          <ol class="ps-3 small mb-3">
+            {% for step in p.timeline %}
+            <li class="mb-2">
+              <strong>{{ step.phase }}</strong> <span class="text-muted">({{ step.window }})</span>:
+              {{ step.focus }}
+            </li>
+            {% endfor %}
+          </ol>
+
+          <h4 class="small text-uppercase fw-bold text-muted mb-2">Preparation Checklist</h4>
+          <ul class="list-unstyled small mb-3 d-flex flex-column gap-2">
+            {% for item in p.checklist %}
+            <li class="p-2 rounded border bg-light d-flex justify-content-between align-items-start gap-2">
+              <div class="form-check mb-0">
+                <input class="form-check-input hs-checklist-item" type="checkbox"
+                  id="chk_{{ item.id }}" data-path-id="{{ p.id }}" value="{{ item.id }}"
+                  {% if item.planner_linkable %}checked{% endif %}>
+                <label class="form-check-label" for="chk_{{ item.id }}">
+                  <span class="fw-semibold">{{ item.title }}</span>
+                  <span class="text-muted d-block">
+                    {{ item.category }} &bull; ~{{ item.effort_hours }}h
+                    {% if item.planner_linkable %}&bull; Planner track: {{ item.study_planner_track_label }}{% endif %}
+                  </span>
+                </label>
+              </div>
+            </li>
+            {% endfor %}
+          </ul>
+
+          {% if p.official_sources %}
+          <div class="small text-muted">
+            Official portals:
+            {% for src in p.official_sources %}
+            <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer" class="me-2">{{ src.label }}</a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<script>
+  (function () {
+    const csrfToken = "{{ csrf_token() if csrf_token is defined else '' }}";
+    const postHeaders = { "Content-Type": "application/json" };
+    if (csrfToken) { postHeaders["X-CSRFToken"] = csrfToken; }
+    const allPaths = {{ all_paths|tojson }};
+    const pathById = {};
+    allPaths.forEach(function (p) { pathById[p.id] = p; });
+
+    function getSelectedIds() {
+      return Array.from(document.querySelectorAll(".hs-path-toggle:checked")).map(function (el) { return el.value; });
+    }
+
+    function renderSelectedOverview(ids) {
+      const noNotice = document.getElementById("noPathSelectedNotice");
+      const compSec = document.getElementById("comparisonOverviewSection");
+      const headRow = document.getElementById("comparisonHeadRow");
+      const bodyEl = document.getElementById("comparisonBody");
+
+      document.querySelectorAll(".hs-path-card").forEach(function (card) {
+        const pid = card.getAttribute("data-path-id");
+        card.classList.toggle("d-none", ids.indexOf(pid) === -1);
+      });
+
+      if (!ids.length) {
+        noNotice.classList.remove("d-none");
+        compSec.classList.add("d-none");
+        return;
+      }
+      noNotice.classList.add("d-none");
+      compSec.classList.remove("d-none");
+
+      const metrics = [
+        ["typical_timeline", "Typical Timeline"],
+        ["primary_evaluation", "Primary Evaluation"],
+        ["financial_profile", "Cost & Funding"],
+        ["parallel_feasibility", "Pairing with Placements"],
+        ["best_fit_for", "Best Fit For"]
+      ];
+
+      headRow.innerHTML = '<th scope="col" style="min-width: 170px;">Factor</th>' +
+        ids.map(function (pid) {
+          return '<th scope="col">' + pathById[pid].short_name + '</th>';
+        }).join("");
+
+      bodyEl.innerHTML = metrics.map(function (pair) {
+        const key = pair[0], label = pair[1];
+        return '<tr><th scope="row" class="small text-secondary">' + label + '</th>' +
+          ids.map(function (pid) {
+            return '<td class="small">' + (pathById[pid].comparison_metrics[key] || "") + '</td>';
+          }).join("") + '</tr>';
+      }).join("");
+    }
+
+    document.querySelectorAll(".hs-path-toggle").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        renderSelectedOverview(getSelectedIds());
+      });
+    });
+
+    const form = document.getElementById("higherStudiesQuestionnaireForm");
+    if (form) {
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const formData = new FormData(form);
+        const answers = {};
+        formData.forEach(function (val, key) { answers[key] = val; });
+
+        const resp = await fetch("/api/higher-studies/questionnaire", {
+          method: "POST",
+          headers: postHeaders,
+          body: JSON.stringify({ answers: answers })
+        });
+        const data = await resp.json();
+        if (data.success && data.evaluation) {
+          const recIds = data.evaluation.recommended_paths || [];
+          document.querySelectorAll(".hs-path-toggle").forEach(function (cb) {
+            cb.checked = recIds.indexOf(cb.value) !== -1;
+          });
+          renderSelectedOverview(recIds);
+          const badge = document.getElementById("questionnaireResultBadge");
+          badge.textContent = "Recommended focus: " + recIds.map(function (id) {
+            return (pathById[id] && pathById[id].short_name) || id;
+          }).join(" + ");
+          badge.classList.remove("d-none");
+        }
+      });
+    }
+
+    const addBtn = document.getElementById("btnAddSelectedToStudyPlanner");
+    if (addBtn) {
+      addBtn.addEventListener("click", async function () {
+        const selectedPaths = getSelectedIds();
+        const checkedItems = Array.from(document.querySelectorAll(".hs-checklist-item:checked"))
+          .filter(function (el) { return selectedPaths.indexOf(el.getAttribute("data-path-id")) !== -1; })
+          .map(function (el) { return el.value; });
+
+        const alertEl = document.getElementById("plannerSyncAlert");
+        const resp = await fetch("/api/higher-studies/link-planner", {
+          method: "POST",
+          headers: postHeaders,
+          body: JSON.stringify({ paths: selectedPaths, item_ids: checkedItems })
+        });
+        const data = await resp.json();
+        if (data.success) {
+          alertEl.className = "alert alert-success small mb-3";
+          alertEl.innerHTML = 'Added <strong>' + data.added_count + '</strong> prep item(s) to your ' +
+            '<a href="' + data.study_planner_url + '" class="alert-link">Weekly Study Planner</a>.';
+        } else {
+          alertEl.className = "alert alert-warning small mb-3";
+          alertEl.textContent = data.message || "Could not add items to Study Planner.";
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

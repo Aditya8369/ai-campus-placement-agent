@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}{{ routine.title }} - AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="preInterviewRoutinePage"
+  data-breathing-config='{{ routine.breathing|tojson }}'>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+        {{ routine.total_duration_minutes }} Minutes &bull; Complete in &le; 5 Minutes
+      </span>
+      <h1 class="h3 fw-bold mb-1">{{ routine.title }}</h1>
+      <p class="text-secondary mb-0">{{ routine.subtitle }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/online-interview-checklist" class="btn btn-outline-secondary btn-sm">
+        Tech &amp; Setup Checklist
+      </a>
+      <a href="/interview/hr-answer-bank" class="btn btn-outline-primary btn-sm">
+        HR Answer Bank
+      </a>
+    </div>
+  </div>
+
+  <!-- Non-medical scope disclaimer -->
+  <div class="alert alert-light border small text-secondary mb-4" role="note" id="nonMedicalRoutineDisclaimer">
+    <strong>Preparation Note:</strong> {{ routine.non_medical_note }}
+  </div>
+
+  <div class="row g-4">
+    <!-- Step 1: Timed Breathing Reset -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm border-0 h-100" aria-labelledby="step1BreathingHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 id="step1BreathingHeading" class="h5 fw-bold mb-0">
+            1. Timed Breathing Reset
+          </h2>
+          <span class="badge bg-light text-secondary border" id="breathingPatternBadge">
+            {{ routine.breathing.pattern_name }} ({{ routine.breathing.default_total_seconds }}s)
+          </span>
+        </div>
+        <div class="card-body d-flex flex-column justify-content-between">
+          <div>
+            <p class="small text-secondary mb-3">
+              Follow four slow 4-second phases per cycle. Use <strong>Pause</strong> or <strong>Reset</strong> anytime by keyboard or click.
+            </p>
+
+            <div class="p-4 rounded-4 bg-light border text-center mb-3">
+              <div class="small text-uppercase fw-bold text-muted mb-1" id="breathingCycleStatus">
+                Cycle 1 of {{ routine.breathing.default_cycles }}
+              </div>
+              <div class="display-6 fw-bold text-primary mb-1" id="breathingPhaseLabel">Inhale</div>
+              <p class="small text-secondary mb-2" id="breathingPhaseInstruction">
+                Inhale slowly through your nose
+              </p>
+              <div class="d-flex justify-content-center gap-4 align-items-baseline">
+                <div>
+                  <span class="small text-muted d-block">Phase</span>
+                  <span class="h4 fw-bold mb-0" id="breathingPhaseCountdown">4s</span>
+                </div>
+                <div>
+                  <span class="small text-muted d-block">Total Left</span>
+                  <span class="h4 fw-bold mb-0" id="breathingTotalRemaining">1:04</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="progress mb-3" style="height: 10px;">
+              <div id="breathingProgressBar"
+                class="progress-bar bg-primary"
+                role="progressbar"
+                style="width: 0%;"
+                aria-label="Breathing routine progress"
+                aria-valuenow="0"
+                aria-valuemin="0"
+                aria-valuemax="100"></div>
+            </div>
+
+            <div id="breathingLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true">
+              Breathing timer ready. Four cycles of four-second inhale, hold, exhale, and rest.
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="btnBreathStart" class="btn btn-primary btn-sm px-3">
+              Start Breathing Timer
+            </button>
+            <button type="button" id="btnBreathPause" class="btn btn-outline-secondary btn-sm px-3" disabled>
+              Pause
+            </button>
+            <button type="button" id="btnBreathReset" class="btn btn-outline-danger btn-sm px-3">
+              Reset
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Step 2: Positive Self-Talk & Grounding Prompt -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm border-0 h-100" aria-labelledby="step2SelfTalkHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 id="step2SelfTalkHeading" class="h5 fw-bold mb-0">
+            2. Grounded Self-Talk Prompt
+          </h2>
+          <span class="badge bg-light text-secondary border">~1.5 min</span>
+        </div>
+        <div class="card-body">
+          <p class="small text-secondary mb-3">
+            Select a practical reminder below or type your own cue before the call begins:
+          </p>
+
+          <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Self-talk prompt options">
+            {% for prompt in routine.self_talk_prompts %}
+            <button type="button"
+              class="btn btn-sm {% if loop.first %}btn-primary{% else %}btn-outline-primary{% endif %} self-talk-option-btn"
+              data-prompt-text="{{ prompt.text }}"
+              aria-pressed="{{ 'true' if loop.first else 'false' }}">
+              {{ prompt.title }}
+            </button>
+            {% endfor %}
+          </div>
+
+          <blockquote class="p-3 rounded-3 bg-primary-subtle bg-opacity-25 border border-primary-subtle mb-3"
+            id="selectedSelfTalkDisplay" aria-live="polite">
+            {{ routine.self_talk_prompts[0].text }}
+          </blockquote>
+
+          <div>
+            <label for="customCalmCueInput" class="form-label small fw-semibold">
+              Optional personal reminder (stays only in this browser tab)
+            </label>
+            <input type="text" id="customCalmCueInput" class="form-control form-control-sm"
+              maxlength="140"
+              placeholder="e.g., Speak steadily, clarify inputs first, and pause if stuck.">
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Step 3: Posture & Desk Setup Reminder -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm border-0 h-100" aria-labelledby="step3PostureHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 id="step3PostureHeading" class="h5 fw-bold mb-0">
+            3. Quick Posture &amp; Setup Reminder
+          </h2>
+          <span class="badge bg-light text-secondary border">~1.5 min</span>
+        </div>
+        <div class="card-body">
+          <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
+            {% for rem in routine.posture_reminders %}
+            <li class="p-2 px-3 rounded-3 bg-light border">
+              <div class="fw-semibold small text-dark">{{ rem.label }}</div>
+              <div class="small text-secondary">{{ rem.detail }}</div>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- 5-Minute Day-Of Checklist -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm border-0 h-100" aria-labelledby="dayOfChecklistHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 id="dayOfChecklistHeading" class="h5 fw-bold mb-0">
+            5-Minute Day-Of Checklist
+          </h2>
+          <span class="small fw-semibold text-primary" id="dayOfChecklistProgress" aria-live="polite">
+            0 of {{ routine.day_of_checklist|length }} completed
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="d-flex flex-column gap-2 mb-3">
+            {% for item in routine.day_of_checklist %}
+            <div class="form-check p-2 px-3 rounded-3 bg-light border mb-0">
+              <input class="form-check-input calm-day-of-checkbox ms-0 me-2" type="checkbox"
+                id="calmChk_{{ item.id }}" value="{{ item.id }}">
+              <label class="form-check-label small" for="calmChk_{{ item.id }}">
+                <span class="fw-semibold">{{ item.title }}</span>
+                <span class="text-muted">({{ item.minutes }} min)</span>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+          <div id="dayOfChecklistReadyBadge" class="alert alert-success small mb-0 d-none" role="status">
+            All 5-minute day-of steps checked. Take one calm breath and join on time.
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Campus Counselling Services Note -->
+  <section class="card border-0 shadow-sm mt-4" aria-labelledby="campusCounsellingHeading" id="campusCounsellingSection">
+    <div class="card-body">
+      <h2 id="campusCounsellingHeading" class="h6 fw-bold mb-2">
+        Campus Counselling &amp; Student Support Services
+      </h2>
+      <p class="small text-secondary mb-3">
+        {{ routine.counselling_support.disclaimer }}
+      </p>
+      <div class="row g-3">
+        {% for contact in routine.counselling_support.contacts %}
+        <div class="col-md-4">
+          <div class="border rounded-3 p-3 h-100 bg-light small">
+            <div class="fw-bold text-dark">{{ contact.name }}</div>
+            <div class="text-secondary mb-1">{{ contact.role }}</div>
+            {% if contact.availability %}<div><strong>Hours:</strong> {{ contact.availability }}</div>{% endif %}
+            {% if contact.location %}<div><strong>Location:</strong> {{ contact.location }}</div>{% endif %}
+            {% if contact.email %}<div><strong>Email:</strong> {{ contact.email }}</div>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="{{ url_for('static', filename='js/pre_interview_routine.js') }}"></script>
+{% endblock %}

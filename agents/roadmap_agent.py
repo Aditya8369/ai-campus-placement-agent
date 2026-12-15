@@ -313,7 +313,8 @@ class RoadmapAgent:
         missing_skills: List[Any],
         weeks: int = 6,
         hours_per_week: int = 10,
-        target_role: Optional[str] = None
+        target_role: Optional[str] = None,
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Generates a customized week-by-week learning roadmap for missing skills (#536).
@@ -341,18 +342,27 @@ class RoadmapAgent:
 
         # 3. Acceptance Criterion: Zero missing skills
         if not normalized_skills:
+            congrats = (
+                "Great news. You have no missing skills for this role. "
+                "Your profile matches all required skills. "
+                "Practice mock interviews (practice Q&A tests) next. "
+                "Review system design (how big apps are built). "
+                "Also prepare STAR stories (Situation, Task, Action, Result) for behavior questions."
+                if simple_english
+                else (
+                    "🎉 Congratulations! You have zero missing skills for this target role. "
+                    "Your technical profile fully aligns with all evaluated competencies. "
+                    "We recommend focusing on mock technical interviews, system design practice, "
+                    "and refining your behavioral STAR responses!"
+                )
+            )
             return {
                 "success": True,
                 "weeks": weeks_int,
                 "hours_per_week": hours_int,
                 "target_role": target_role or "Target Role",
                 "is_zero_missing": True,
-                "congratulatory_message": (
-                    "🎉 Congratulations! You have zero missing skills for this target role. "
-                    "Your technical profile fully aligns with all evaluated competencies. "
-                    "We recommend focusing on mock technical interviews, system design practice, "
-                    "and refining your behavioral STAR responses!"
-                ),
+                "congratulatory_message": congrats,
                 "plan": [],
                 "deferred_skills": [],
                 "total_missing_skills": 0,
@@ -367,7 +377,7 @@ class RoadmapAgent:
         # Plan length MUST match chosen weeks. Each week covers 1 primary skill focus,
         # or spreads skills if fewer skills than weeks.
         scheduled_skills, deferred_skills = self._partition_skills_for_timeline(
-            ordered_skills, weeks_int, hours_int
+            ordered_skills, weeks_int, hours_int, simple_english=simple_english
         )
 
         # 6. Build Week-by-Week Plan matching exact weeks_int length
@@ -375,7 +385,8 @@ class RoadmapAgent:
             scheduled_skills=scheduled_skills,
             weeks=weeks_int,
             hours_per_week=hours_int,
-            target_role=target_role
+            target_role=target_role,
+            simple_english=simple_english,
         )
 
         return {
@@ -508,7 +519,8 @@ class RoadmapAgent:
         self,
         ordered_skills: List[Dict[str, Any]],
         weeks: int,
-        hours_per_week: int
+        hours_per_week: int,
+        simple_english: bool = False,
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         """
         Splits missing skills into those scheduled within the chosen weeks
@@ -525,14 +537,20 @@ class RoadmapAgent:
 
         deferred: List[Dict[str, Any]] = []
         for s in unassigned:
+            reason = (
+                f"Moved to later because your plan is {weeks} weeks ({hours_per_week} hrs/week). "
+                f"Learn the main skills first, then start this."
+                if simple_english
+                else (
+                    f"Deferred beyond your chosen {weeks}-week timeline ({hours_per_week} hrs/week). "
+                    f"Recommended for phase 2 after completing core prerequisites."
+                )
+            )
             deferred.append({
                 "skill": s["name"],
                 "importance": s["importance"],
                 "difficulty": s["difficulty"],
-                "reason": (
-                    f"Deferred beyond your chosen {weeks}-week timeline ({hours_per_week} hrs/week). "
-                    f"Recommended for phase 2 after completing core prerequisites."
-                )
+                "reason": reason,
             })
 
         return scheduled, deferred
@@ -545,7 +563,8 @@ class RoadmapAgent:
         scheduled_skills: List[Dict[str, Any]],
         weeks: int,
         hours_per_week: int,
-        target_role: Optional[str]
+        target_role: Optional[str],
+        simple_english: bool = False,
     ) -> List[Dict[str, Any]]:
         """
         Constructs a week-by-week plan where len(plan) == weeks exactly.
@@ -556,16 +575,26 @@ class RoadmapAgent:
         if not scheduled_skills:
             # Fallback if no scheduled skills
             for w in range(1, weeks + 1):
+                if simple_english:
+                    topics = [
+                        "Review data structures (ways to store data) and time complexity (how fast code runs).",
+                        "Solve coding problems with arrays (lists), strings (text), and hash maps (key-value pairs).",
+                        "Practice mock coding rounds with a timer.",
+                    ]
+                    practice_task = "Solve 5 coding problems and write unit tests (small checks for your code)."
+                else:
+                    topics = [
+                        "Review data structures, time complexity, and core programming paradigms",
+                        "Solve intermediate algorithmic problems on arrays, strings, and hash maps",
+                        "Conduct mock interview coding drills under timed constraints",
+                    ]
+                    practice_task = "Complete 5 intermediate algorithmic problems and write unit tests for each solution."
                 plan.append({
                     "week": f"Week {w}",
                     "week_number": w,
                     "skills": ["Core Engineering Fundamentals"],
-                    "topics": [
-                        "Review data structures, time complexity, and core programming paradigms",
-                        "Solve intermediate algorithmic problems on arrays, strings, and hash maps",
-                        "Conduct mock interview coding drills under timed constraints"
-                    ],
-                    "practice_task": f"Complete 5 intermediate algorithmic problems and write unit tests for each solution.",
+                    "topics": topics,
+                    "practice_task": practice_task,
                     "resource_types": [
                         "Official Language & Platform Documentation",
                         "Interactive Coding Katas (LeetCode / Exercism)",
@@ -599,7 +628,13 @@ class RoadmapAgent:
             norm_key = week_skills_objs[0]["key"]
 
             # Pull curriculum template or synthesize
-            curriculum = self._get_skill_curriculum(primary_skill, norm_key, week_num, weeks)
+            curriculum = self._get_skill_curriculum(
+                primary_skill,
+                norm_key,
+                week_num,
+                weeks,
+                simple_english=simple_english,
+            )
 
             # Match curated learning resources (#885)
             week_resources = []
@@ -634,7 +669,8 @@ class RoadmapAgent:
         skill_name: str,
         norm_key: str,
         week_num: int,
-        total_weeks: int
+        total_weeks: int,
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """Returns topics, one small practice task, and free resource types for a skill."""
         # 1. Check known curriculum
@@ -642,23 +678,38 @@ class RoadmapAgent:
             base = SKILL_CURRICULUM_DATA[norm_key]
             # Vary task slightly for later weeks if spanning multiple weeks
             practice_task = base["practice_task"]
-            if week_num > 1 and total_weeks > 2 and (week_num == total_weeks or week_num % 2 == 0):
+            topics = list(base["topics"])
+            if simple_english:
+                topics = [
+                    f"Learn the basics of {skill_name} using short guides.",
+                    f"Practice core {skill_name} terms and tools (such as key commands or APIs (ways apps connect)).",
+                    f"Build a small {skill_name} example and fix common bugs.",
+                ]
+                practice_task = f"Build a small {skill_name} project. Write unit tests (small checks for your code)."
+            elif week_num > 1 and total_weeks > 2 and (week_num == total_weeks or week_num % 2 == 0):
                 practice_task = f"Extend your {skill_name} implementation with error handling, test coverage, and documentation."
 
             return {
-                "topics": list(base["topics"]),
+                "topics": topics,
                 "practice_task": practice_task,
                 "resource_types": list(base["resource_types"])
             }
 
         # 2. Heuristic fallback for any custom or arbitrary technical skill
-        topics = [
-            f"{skill_name} core architecture, environment setup, and fundamental concepts",
-            f"Key syntax patterns, API conventions, and idiomatic workflows in {skill_name}",
-            f"Debugging, performance optimization, and testing practices with {skill_name}"
-        ]
-
-        practice_task = f"Build a focused proof-of-concept module or utility utilizing {skill_name} and verify its behavior with test assertions."
+        if simple_english:
+            topics = [
+                f"Learn the basics of {skill_name} and set up your tools.",
+                f"Practice common API (how code tools connect) patterns in {skill_name}.",
+                f"Fix bugs and write tests to check your {skill_name} code.",
+            ]
+            practice_task = f"Build a small sample app using {skill_name}. Add unit tests (small checks for your code)."
+        else:
+            topics = [
+                f"{skill_name} core architecture, environment setup, and fundamental concepts",
+                f"Key syntax patterns, API conventions, and idiomatic workflows in {skill_name}",
+                f"Debugging, performance optimization, and testing practices with {skill_name}"
+            ]
+            practice_task = f"Build a focused proof-of-concept module or utility utilizing {skill_name} and verify its behavior with test assertions."
 
         resource_types = [
             f"Official {skill_name} Documentation & Quickstart Guides",
@@ -692,12 +743,14 @@ def generate_learning_roadmap(
     missing_skills: List[Any],
     weeks: int = 6,
     hours_per_week: int = 10,
-    target_role: Optional[str] = None
+    target_role: Optional[str] = None,
+    simple_english: bool = False,
 ) -> Dict[str, Any]:
     """Module-level wrapper for RoadmapAgent().generate_learning_roadmap."""
     return roadmap_agent.generate_learning_roadmap(
         missing_skills=missing_skills,
         weeks=weeks,
         hours_per_week=hours_per_week,
-        target_role=target_role
+        target_role=target_role,
+        simple_english=simple_english,
     )
