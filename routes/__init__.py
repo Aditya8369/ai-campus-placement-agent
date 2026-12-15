@@ -650,6 +650,23 @@ def create_app(config_override=None) -> Flask:
 
 
     @app.context_processor
+    def inject_simple_english_setting():
+        """
+        Injects the active Simple English feedback preference into templates (#1955).
+        """
+        try:
+            from utils.simple_english_settings import get_simple_english_preference
+            student_id = flask_session.get("user_id") or flask_session.get("student_id")
+            enabled = get_simple_english_preference(
+                student_id=student_id,
+                session_store=flask_session,
+            )
+        except Exception:
+            enabled = False
+        return {"simple_english_enabled": enabled}
+
+
+    @app.context_processor
     def inject_captcha_config():
         """
         Injects CAPTCHA configuration flags and evaluation helper into all templates (#653).
