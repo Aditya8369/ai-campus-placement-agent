@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Interview Logical Puzzles - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fw-bold fs-5 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+        <a href="/aptitude" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-stopwatch me-1"></i> Aptitude
+        </a>
+        <a href="/interview-puzzles" class="btn btn-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-puzzle-piece me-1"></i> Interview Puzzles
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <!-- Header & Progress Summary -->
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+      <div>
+        <h1 class="h2 fw-bold text-dark mb-1">
+          <i class="fa-solid fa-puzzle-piece text-primary me-2" aria-hidden="true"></i>Interview Logical Puzzles
+        </h1>
+        <p class="text-muted mb-0">
+          Practise {{ state.summary.total_puzzles }} classic interview brainteasers across Easy, Medium, and Hard levels. Use progressive hints before revealing worked solutions.
+        </p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <span id="puzzleSolvedSummaryBadge" class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2 fs-6">
+          {{ state.summary.solved_count }}/{{ state.summary.total_puzzles }} solved
+        </span>
+      </div>
+    </div>
+
+    <!-- Difficulty Filters -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+      <div class="btn-group" role="group" aria-label="Filter puzzles by difficulty">
+        <a href="/interview-puzzles" class="btn btn-sm {% if active_difficulty == 'all' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+          All ({{ state.summary.total_puzzles }})
+        </a>
+        {% for level in ['Easy', 'Medium', 'Hard'] %}
+        <a href="/interview-puzzles?difficulty={{ level }}" class="btn btn-sm {% if active_difficulty|lower == level|lower %}btn-primary{% else %}btn-outline-primary{% endif %}">
+          {{ level }} ({{ state.summary.by_difficulty[level].solved }}/{{ state.summary.by_difficulty[level].total }})
+        </a>
+        {% endfor %}
+      </div>
+      <span class="small text-muted">Last reviewed: {{ state.last_reviewed }}</span>
+    </div>
+
+    <!-- Puzzle Cards (worked solutions intentionally omitted until explicitly revealed) -->
+    <div class="d-flex flex-column gap-4" id="puzzlesListContainer">
+      {% for puzzle in state.puzzles %}
+      <article class="card border-0 shadow-sm rounded-4 puzzle-card" id="puzzle-{{ puzzle.id }}" data-puzzle-id="{{ puzzle.id }}">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <span class="badge {% if puzzle.difficulty == 'Easy' %}bg-success-subtle text-success{% elif puzzle.difficulty == 'Medium' %}bg-warning-subtle text-warning-emphasis{% else %}bg-danger-subtle text-danger{% endif %} border me-2">
+              {{ puzzle.difficulty }}
+            </span>
+            <span class="badge bg-secondary-subtle text-secondary border me-2">{{ puzzle.category }}</span>
+            <h2 class="h5 fw-bold d-inline-block mb-0 align-middle">{{ puzzle.title }}</h2>
+          </div>
+          <button type="button"
+            class="btn {% if puzzle.solved %}btn-success{% else %}btn-outline-success{% endif %} btn-sm rounded-pill btn-toggle-puzzle-solved"
+            data-puzzle-id="{{ puzzle.id }}"
+            data-solved="{{ 'true' if puzzle.solved else 'false' }}">
+            {% if puzzle.solved %}Solved ✓{% else %}Mark as Solved{% endif %}
+          </button>
+        </div>
+
+        <div class="card-body p-4">
+          <p class="text-dark mb-3">{{ puzzle.prompt }}</p>
+
+          <!-- Attempt Scratchpad -->
+          <div class="mb-3">
+            <label for="puzzleAttempt-{{ puzzle.id }}" class="form-label small fw-semibold text-secondary">
+              Your Working Notes / Answer Attempt
+            </label>
+            <textarea id="puzzleAttempt-{{ puzzle.id }}" class="form-control form-control-sm" rows="2"
+              placeholder="Write your reasoning or answer before requesting a hint or revealing the solution...">{{ puzzle.last_attempt }}</textarea>
+          </div>
+
+          <!-- Progressive Hints & Reveal Solution Actions -->
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% set has_more = puzzle.hints_revealed < puzzle.hint_count %}
+            <button type="button" class="btn btn-outline-warning btn-sm rounded-pill btn-puzzle-hint"
+              data-puzzle-id="{{ puzzle.id }}"
+              data-next-hint="{{ puzzle.hints_revealed }}"
+              {% if not has_more %}disabled{% endif %}>
+              {% if has_more %}
+                Show Hint ({{ puzzle.hints_revealed + 1 }}/{{ puzzle.hint_count }})
+              {% else %}
+                All Hints Shown ({{ puzzle.hint_count }}/{{ puzzle.hint_count }})
+              {% endif %}
+            </button>
+
+            <button type="button" id="btn-reveal-{{ puzzle.id }}" class="btn btn-outline-primary btn-sm rounded-pill btn-reveal-solution"
+              data-puzzle-id="{{ puzzle.id }}">
+              Reveal Worked Solution
+            </button>
+          </div>
+
+          <!-- Revealed Hints Container -->
+          <div id="puzzleHintsList-{{ puzzle.id }}" class="{% if not puzzle.revealed_hints %}d-none{% endif %} mb-3">
+            {% for h in puzzle.revealed_hints %}
+            <div class="alert alert-warning py-2 px-3 small mb-1">
+              <strong>Hint {{ loop.index }}:</strong> {{ h }}
+            </div>
+            {% endfor %}
+          </div>
+
+          <!-- Hidden Solution Placeholder (populated via API only upon explicit Reveal) -->
+          <div id="puzzleSolutionBox-{{ puzzle.id }}" class="d-none"></div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/interview_puzzles.js') }}"></script>
+</body>
+
+</html>
