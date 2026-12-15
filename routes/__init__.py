@@ -168,6 +168,7 @@ def create_app(config_override=None) -> Flask:
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
     app.config["ALLOWED_HOSTS"] = getattr(config, "ALLOWED_HOSTS", "")
+    app.config["CORS_ALLOWED_ORIGINS"] = getattr(config, "CORS_ALLOWED_ORIGINS", "")
 
     # CAPTCHA Protection Settings (#653)
     app.config["CAPTCHA_PROVIDER"] = getattr(config, "CAPTCHA_PROVIDER", "")
@@ -254,6 +255,32 @@ def create_app(config_override=None) -> Flask:
                 }), 400
             return make_response("Invalid or disallowed Host header.", 400)
         return None
+
+    @app.before_request
+    def handle_api_cors_preflight():
+        """Handle CORS preflight OPTIONS requests for /api/* before login checks (#1947)."""
+        if request.method != "OPTIONS":
+            return None
+        from utils.cors_service import is_api_route, is_origin_allowed
+
+        if not is_api_route(request.path):
+            return None
+
+        origin = request.headers.get("Origin")
+        if origin:
+            allowed_origins = current_app.config.get(
+                "CORS_ALLOWED_ORIGINS",
+                getattr(config, "CORS_ALLOWED_ORIGINS", ""),
+            )
+            matched = is_origin_allowed(
+                origin,
+                allowed_origins=allowed_origins,
+                request_scheme=request.scheme,
+                request_host=request.host,
+            )
+            if not matched:
+                return make_response("", 403)
+        return make_response("", 204)
 
     @app.before_request
     def require_login():
@@ -383,6 +410,10 @@ def create_app(config_override=None) -> Flask:
             "api_coldstart_diagnostics_legacy",
             "api_coldstart_diagnostics_v1",
             "api_csp_report",
+            "pronunciation_practice_page",
+            "api_get_pronunciation_practice",
+            "api_add_custom_pronunciation_term",
+            "api_delete_custom_pronunciation_term",
         }
 
         user_id = flask_session.get("user_id")
@@ -649,6 +680,23 @@ def create_app(config_override=None) -> Flask:
             "is_authenticated": bool(flask_session.get("user_id")),
             "glossary_tooltip_terms": glossary_tooltip_terms,
         }
+
+
+    @app.context_processor
+    def inject_simple_english_setting():
+        """
+        Injects the active Simple English feedback preference into templates (#1955).
+        """
+        try:
+            from utils.simple_english_settings import get_simple_english_preference
+            student_id = flask_session.get("user_id") or flask_session.get("student_id")
+            enabled = get_simple_english_preference(
+                student_id=student_id,
+                session_store=flask_session,
+            )
+        except Exception:
+            enabled = False
+        return {"simple_english_enabled": enabled}
 
 
     @app.context_processor
@@ -1133,6 +1181,19 @@ def create_app(config_override=None) -> Flask:
             enabled=comp_enabled,
         )
 
+        # Apply explicit CORS headers only on /api/* for permitted origins (#1947)
+        from utils.cors_service import apply_cors_headers
+
+        cors_allowed_origins = current_app.config.get(
+            "CORS_ALLOWED_ORIGINS",
+            getattr(config, "CORS_ALLOWED_ORIGINS", ""),
+        )
+        response = apply_cors_headers(
+            response,
+            request,
+            allowed_origins=cors_allowed_origins,
+        )
+
         return response
 
 
@@ -1239,6 +1300,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(skill_confidence_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
+    from blueprints.higher_studies import higher_studies_bp
+    app.register_blueprint(higher_studies_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):

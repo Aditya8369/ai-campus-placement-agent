@@ -417,6 +417,9 @@ def _configured_allowed_hosts(environ):
 
 ALLOWED_HOSTS = _configured_allowed_hosts(os.environ)
 
+# Explicit CORS allowed origins for API routes (#1947); empty = same-origin only.
+CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+
 # Trusted proxy hop counts default to zero so forwarded headers are ignored unless configured.
 TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
 TRUSTED_PROXY_FOR = os.getenv("TRUSTED_PROXY_FOR")
@@ -487,6 +490,7 @@ class Config:
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
     ALLOWED_HOSTS = ALLOWED_HOSTS
+    CORS_ALLOWED_ORIGINS = CORS_ALLOWED_ORIGINS
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH
