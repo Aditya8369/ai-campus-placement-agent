@@ -233,6 +233,8 @@ from utils.pdf_metadata_service import (
     generate_suggested_filename,
 )
 
+from utils.simple_english_settings import resolve_request_simple_english
+
 logger = logging.getLogger(__name__)
 
 analysis_bp = Blueprint("analysis", __name__)
@@ -609,9 +611,12 @@ def analyze():
             if raw_comp:
                 batch_companies = [c.strip() for c in raw_comp.split(",") if c.strip()]
 
+        simple_english = resolve_request_simple_english(student_id)
+
         if request.form.get("batch_mode") == "true" or (batch_companies and len(batch_companies) > 1):
             if not batch_companies:
                 batch_companies = [selected_company] if selected_company != "General" else ["Google", "Microsoft", "Amazon", "TCS"]
+            batch_kwargs = {"simple_english": True} if simple_english else {}
             batch_payload = run_batch_company_comparison(
                 resume_text=extracted_resume_text,
                 companies=batch_companies,
@@ -619,7 +624,8 @@ def analyze():
                 resume_filename=resume_filename,
                 student_id=student_id,
                 coordinator_agent=coordinator_agent,
-                save_to_db=True
+                save_to_db=True,
+                **batch_kwargs,
             )
             redirect_url = url_for("view_batch_compare", batch_id=batch_payload["batch_id"])
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -642,7 +648,16 @@ def analyze():
             request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
-        input_hash = compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        input_hash = (
+            compute_analysis_hash(
+                extracted_resume_text,
+                job_description,
+                selected_company,
+                simple_english=True,
+            )
+            if simple_english
+            else compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        )
 
         if not force_rerun:
             cached_record = get_cached_analysis(input_hash, student_id=student_id)
@@ -666,6 +681,7 @@ def analyze():
             )
             stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
             stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
+            async_kwargs = {"simple_english": True} if simple_english else {}
             start_async_analysis(
                 task=task,
                 coordinator_agent=coordinator_agent,
@@ -678,7 +694,8 @@ def analyze():
                 student_id=student_id,
                 format_compatibility=format_compatibility,
                 pdf_metadata_hygiene=pdf_metadata_hygiene,
-                pdf_link_audit=pdf_link_audit
+                pdf_link_audit=pdf_link_audit,
+                **async_kwargs,
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
@@ -696,10 +713,12 @@ def analyze():
         # Synchronous execution fallback (preserves 100% test compatibility)
         is_basic_analysis = False
         try:
+            analyze_kwargs = {"simple_english": True} if simple_english else {}
             analysis_payload = coordinator_agent.analyze(
                 resume_text=extracted_resume_text,
                 job_description=job_description,
-                company_name=selected_company
+                company_name=selected_company,
+                **analyze_kwargs,
             )
         except (AIAnalysisError, Exception) as aie:
             friendly_err = format_ai_error_for_user(aie)
@@ -982,7 +1001,17 @@ def start_analysis_async():
             request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
-        input_hash = compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        simple_english = resolve_request_simple_english(student_id)
+        input_hash = (
+            compute_analysis_hash(
+                extracted_resume_text,
+                job_description,
+                selected_company,
+                simple_english=True,
+            )
+            if simple_english
+            else compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        )
 
         if not force_rerun:
             cached_record = get_cached_analysis(input_hash, student_id=student_id)
@@ -1005,6 +1034,7 @@ def start_analysis_async():
         stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
         stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
 
+        async_kwargs = {"simple_english": True} if simple_english else {}
         start_async_analysis(
             task=task,
             coordinator_agent=coordinator_agent,
@@ -1017,7 +1047,8 @@ def start_analysis_async():
             student_id=student_id,
             format_compatibility=format_compatibility,
             pdf_metadata_hygiene=pdf_metadata_hygiene,
-            pdf_link_audit=pdf_link_audit
+            pdf_link_audit=pdf_link_audit,
+            **async_kwargs,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
@@ -1220,11 +1251,14 @@ def rerun_analysis(analysis_id: str):
 
     try:
         is_basic = False
+        simple_english = resolve_request_simple_english(student_id)
         try:
+            analyze_kwargs = {"simple_english": True} if simple_english else {}
             analysis_payload = coordinator_agent.analyze(
                 resume_text=resume_text,
                 job_description=job_description,
-                company_name=company_name
+                company_name=company_name,
+                **analyze_kwargs,
             )
         except (AIAnalysisError, Exception) as aie:
             from utils.gemini import format_ai_error_for_user
@@ -1250,7 +1284,11 @@ def rerun_analysis(analysis_id: str):
 
         # Do not cache basic fallback analyses (#849)
         if not is_basic:
-            input_hash = compute_analysis_hash(resume_text, job_description, company_name)
+            input_hash = (
+                compute_analysis_hash(resume_text, job_description, company_name, simple_english=True)
+                if simple_english
+                else compute_analysis_hash(resume_text, job_description, company_name)
+            )
             set_cached_analysis(
                 input_hash=input_hash,
                 analysis_id=new_analysis_id,
@@ -1563,10 +1601,13 @@ def api_confirm_resume_analysis():
 
     # Trigger multi-agent placement analysis using the reviewed information
     try:
+        simple_english = resolve_request_simple_english(student_id)
+        analyze_kwargs = {"simple_english": True} if simple_english else {}
         analysis_payload = coordinator_agent.analyze(
             resume_text=reconstructed_resume_text,
             job_description=job_description,
-            company_name=target_company
+            company_name=target_company,
+            **analyze_kwargs,
         )
 
         save_analysis(
@@ -2155,11 +2196,14 @@ def dashboard(analysis_id: str) -> str:
 
     # Prepare Timeline-Driven Learning Roadmap for Missing Skills (#536)
     try:
+        simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+        roadmap_kwargs = {"simple_english": True} if simple_english else {}
         initial_timeline_roadmap = generate_learning_roadmap(
             missing_skills=clean_missing,
             weeks=6,
             hours_per_week=10,
-            target_role=analysis_record.get("target_role") or "Target Role"
+            target_role=analysis_record.get("target_role") or "Target Role",
+            **roadmap_kwargs,
         )
     except Exception as tl_err:
         logger.warning(f"Error generating initial timeline learning roadmap: {tl_err}")
@@ -2452,10 +2496,13 @@ def api_rematch_with_tailored_resume(analysis_id: str):
 
     is_basic = False
     try:
+        simple_english = resolve_request_simple_english(student_id)
+        analyze_kwargs = {"simple_english": True} if simple_english else {}
         analysis_payload = coordinator_agent.analyze(
             resume_text=resume_text,
             job_description=job_description,
             company_name=company_name,
+            **analyze_kwargs,
         )
     except (AIAnalysisError, Exception) as aie:
         logger.warning(f"AI unavailable during tailoring rematch for {analysis_id}: {scrub_api_key(str(aie))}. Using deterministic fallback.")
@@ -2781,11 +2828,14 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
 
     target_role = analysis_record.get("target_role") or "Target Role"
 
+    simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+    roadmap_kwargs = {"simple_english": True} if simple_english else {}
     roadmap_data = generate_learning_roadmap(
         missing_skills=missing_skills,
         weeks=weeks,
         hours_per_week=hours_per_week,
-        target_role=target_role
+        target_role=target_role,
+        **roadmap_kwargs,
     )
 
     # Attach user progress if logged in (#885)
