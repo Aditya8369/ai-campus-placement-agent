@@ -102,6 +102,9 @@
               <i class="fa-solid fa-stopwatch me-2 text-primary"></i>Aptitude Practice
             </a></li>
             {% endif %}
+            <li><a class="dropdown-item" href="/interview-puzzles">
+              <i class="fa-solid fa-puzzle-piece me-2 text-primary"></i>Interview Logical Puzzles
+            </a></li>
             {% if is_feature_enabled('coding_practice') %}
             <li><a class="dropdown-item" href="/coding-practice">
               <i class="fa-solid fa-code me-2 text-primary"></i>Practice DSA
@@ -121,6 +124,9 @@
             </a></li>
             <li><a class="dropdown-item" href="/role-preparation">
               <i class="fa-solid fa-user-gear me-2"></i>Role Preparation
+            </a></li>
+            <li><a class="dropdown-item" href="/core-branch-tracks">
+              <i class="fa-solid fa-gears me-2 text-primary"></i>Core Engineering Tracks
             </a></li>
             <li><a class="dropdown-item" href="/interview-plan">
               <i class="fa-solid fa-calendar-check me-2 text-primary"></i>Short-Notice Interview Plan
@@ -143,6 +149,9 @@
             <li><a class="dropdown-item" href="/outreach-messages">
               <i class="fa-solid fa-paper-plane me-2 text-primary"></i>Alumni &amp; Recruiter Outreach
             </a></li>
+            <li><a class="dropdown-item" href="/reference-letter">
+              <i class="fa-solid fa-envelope-open-text me-2 text-primary"></i>Reference Letter Helper
+            </a></li>
           </ul>
         </li>
 
@@ -158,6 +167,9 @@
               <i class="fa-solid fa-clipboard-list me-2 text-primary"></i>Application Tracker
             </a></li>
             {% endif %}
+            <li><a class="dropdown-item" href="/city-savings">
+              <i class="fa-solid fa-city me-2 text-primary"></i>City Cost &amp; Savings Estimator
+            </a></li>
             <li><a class="dropdown-item" href="/drive-day-checklist">
               <i class="fa-solid fa-clipboard-check me-2 text-success"></i>Drive Day Checklist
             </a></li>
@@ -1108,9 +1120,27 @@
                       <div id="rolePreviewTools" class="d-inline-flex flex-wrap gap-1"></div>
                     </div>
                   </div>
-                  <div class="small text-muted px-1">
+                  <div class="small text-muted px-1 mb-2">
                     <i class="fa-solid fa-circle-info me-1 text-primary"></i> Don't have a job description? Benchmark your resume against campus role standards.
                   </div>
+                  {% if core_branch_tracks is defined and core_branch_tracks %}
+                  <div class="mt-2 pt-2 border-top">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <label for="branchTrackSelect" class="small fw-semibold text-secondary mb-0">
+                        Or Pick a Core Engineering Branch Track
+                      </label>
+                      <a href="/core-branch-tracks" class="small text-decoration-none">
+                        Explore core tracks <i class="fa-solid fa-arrow-right ms-1"></i>
+                      </a>
+                    </div>
+                    <select name="branch_track" id="branchTrackSelect" class="form-select form-select-sm" aria-label="Choose a core engineering branch track">
+                      <option value="">-- None (Keep Software Role / Custom JD) --</option>
+                      {% for track in core_branch_tracks %}
+                      <option value="{{ track.id }}">{{ track.short_label or track.name }} — {{ track.core_skills[:3] | join(', ') }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  {% endif %}
                 </div>
 
                 <!-- Mode 2: Custom Job Description Textarea & Saved Descriptions -->
