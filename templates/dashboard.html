@@ -661,6 +661,44 @@
     </div>
     {% endif %}
 
+    <!-- Outdated / Space-Wasting Resume Sections Advisory Card (#1948) -->
+    {% set outdated_audit = outdated_sections_audit if outdated_sections_audit is defined and outdated_sections_audit else (analysis.results.outdated_sections_audit if analysis and analysis.results and analysis.results.outdated_sections_audit is defined else none) %}
+    {% if outdated_audit and outdated_audit.has_findings %}
+    <div class="card border border-warning-subtle bg-warning-subtle bg-opacity-10 rounded-4 shadow-sm mb-4 p-3 p-md-4"
+      id="outdatedSectionsCard" role="region" aria-label="Optional space-saving resume section advice">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+        <div>
+          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1 small mb-1">
+            Space-Saving Tip &bull; Optional Sections
+          </span>
+          <h6 class="fw-bold mb-0 text-dark">
+            <i class="fa-solid fa-scissors text-warning me-1"></i> Outdated or Space-Wasting Resume Sections Detected
+          </h6>
+        </div>
+        <span class="badge bg-warning text-dark rounded-pill px-3 py-1" id="outdatedLinesSavedBadge">
+          Est. {{ outdated_audit.estimated_lines_saved }} line(s) saved
+        </span>
+      </div>
+      <p class="small text-secondary mb-3" id="outdatedSectionsSummary">
+        {{ outdated_audit.summary_message }}
+      </p>
+      <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="outdatedSectionsFindingsList">
+        {% for item in outdated_audit.findings %}
+        <li class="p-2 px-3 bg-white rounded-3 border outdated-section-item" data-section-type="{{ item.type }}">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+            <span class="fw-bold text-dark">{{ item.label }}</span>
+            <span class="badge bg-light text-secondary border rounded-pill">
+              ~{{ item.estimated_lines_saved }} line(s) saved
+            </span>
+          </div>
+          <div class="text-muted font-monospace small mt-1">Found: &ldquo;{{ item.matched_text }}&rdquo;</div>
+          <div class="text-secondary small mt-1">{{ item.explanation }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
     <!-- Drive Day Checklist Reminder Banner (#651) -->
     {% if drive_reminder %}
     <div

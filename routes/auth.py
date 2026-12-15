@@ -1163,6 +1163,13 @@ def profile_view():
     except Exception:
         badge_summary = {"earned_count": 0, "total_badges": 0, "public_count": 0, "badges": []}
 
+    from utils.simple_english_settings import get_simple_english_preference
+
+    simple_english_enabled = get_simple_english_preference(
+        student_id=student_id,
+        session_store=flask_session,
+    )
+
     return render_template(
         "profile.html",
         completion=completion_info,
@@ -1178,6 +1185,7 @@ def profile_view():
         grade_scales=SUPPORTED_SCALES,
         default_cgpa_multiplier=DEFAULT_CGPA_MULTIPLIER,
         badge_summary=badge_summary,
+        simple_english_enabled=simple_english_enabled,
     )
 
 
@@ -1988,6 +1996,15 @@ def notification_settings_view():
         except Exception as pref_err:
             logger.debug(f"Could not update student deadline preferences: {pref_err}")
 
+        if "simple_english" in request.form or "simple_english_field_present" in request.form:
+            from utils.simple_english_settings import set_simple_english_preference
+            simple_english_flag = request.form.get("simple_english") in ("on", "true", "1", "yes")
+            set_simple_english_preference(
+                simple_english_flag,
+                student_id=student_id,
+                session_store=flask_session,
+            )
+
         if output_language_fallback:
             flash(
                 "The selected output language is not supported. Generated reports and summaries will use English.",
@@ -1997,11 +2014,16 @@ def notification_settings_view():
             flash("Email notification preferences updated successfully!", "success")
         return redirect(url_for("notification_settings_view", student_id=student_id))
 
+    from utils.simple_english_settings import get_simple_english_preference
     prefs = get_email_notification_preferences(student_id)
+    simple_english_enabled = get_simple_english_preference(
+        student_id=student_id,
+        session_store=flask_session,
+    )
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
-            "preferences": prefs
+            "preferences": {**prefs, "simple_english": simple_english_enabled},
         }), 200
 
     return render_template(
@@ -2010,6 +2032,7 @@ def notification_settings_view():
         student_id=student_id,
         output_locale_names=OUTPUT_LOCALE_NAMES,
         supported_output_locales=SUPPORTED_OUTPUT_LOCALES,
+        simple_english_enabled=simple_english_enabled,
     )
 
 
@@ -2691,3 +2714,58 @@ def api_execute_account_merge():
     if not res.get("success"):
         return jsonify({"status": "error", "message": res.get("error")}), 400
     return jsonify({"status": "success", "result": res}), 200
+
+
+@auth_bp.route("/api/settings/simple-english", methods=["GET", "POST", "PUT", "PATCH"])
+@auth_bp.route("/api/preferences/simple-english", methods=["GET", "POST", "PUT", "PATCH"])
+def api_simple_english_setting():
+    """
+    Get or update the student's Simple English AI feedback toggle (#1955).
+    Persists to SQLite for signed-in accounts (or explicit student_id) and syncs
+    to the Flask session store.
+    """
+    from utils.simple_english_settings import (
+        get_simple_english_preference,
+        set_simple_english_preference,
+    )
+
+    session_user_id = flask_session.get("user_id") or flask_session.get("student_id")
+
+    if request.method == "GET":
+        target_id = session_user_id or request.args.get("student_id")
+        enabled = get_simple_english_preference(
+            student_id=target_id,
+            session_store=flask_session,
+        )
+        return jsonify({
+            "success": True,
+            "simple_english": enabled,
+            "authenticated": bool(session_user_id),
+        }), 200
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    if "simple_english" in payload:
+        raw_enabled = payload.get("simple_english")
+    elif "enabled" in payload:
+        raw_enabled = payload.get("enabled")
+    else:
+        return jsonify({
+            "success": False,
+            "error": "Request must include 'simple_english' (boolean).",
+        }), 400
+
+    target_id = session_user_id or payload.get("student_id")
+    saved = set_simple_english_preference(
+        raw_enabled,
+        student_id=target_id,
+        session_store=flask_session,
+    )
+    return jsonify({
+        "success": True,
+        "simple_english": saved["simple_english"],
+        "persisted_to_db": saved["persisted_to_db"],
+        "authenticated": bool(session_user_id),
+    }), 200

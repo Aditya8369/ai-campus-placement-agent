@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>City Cost-of-Living &amp; Monthly Savings Estimator - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fw-bold fs-5 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+        <a href="/ctc-calculator" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-indian-rupee-sign me-1"></i> CTC Calculator
+        </a>
+        <a href="/city-savings" class="btn btn-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-city me-1"></i> City Savings Estimator
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+      <div>
+        <h1 class="h2 fw-bold text-dark mb-1">
+          <i class="fa-solid fa-city text-primary me-2" aria-hidden="true"></i>City Cost-of-Living &amp; Monthly Savings Estimator
+        </h1>
+        <p class="text-muted mb-0">
+          Compare how far the same monthly in-hand salary goes across major Indian placement cities after approximate rent and living expenses.
+        </p>
+      </div>
+      <div class="d-flex flex-column align-items-md-end gap-2">
+        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-2">
+          Approximate Estimates Only
+        </span>
+        <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-3 py-2">
+          Last reviewed: {{ catalog.last_reviewed }}
+        </span>
+      </div>
+    </div>
+
+    <div class="alert alert-info border-info-subtle rounded-4 shadow-sm mb-4" id="citySavingsApproxNotice" role="note">
+      <strong>Approximate Figures Notice:</strong> {{ catalog.approximate_notice }}
+    </div>
+
+    <div class="row g-4">
+      <!-- Left: City & Salary Form -->
+      <div class="col-lg-4">
+        <form id="citySavingsForm" class="card border-0 shadow-sm rounded-4">
+          <div class="card-header bg-white border-bottom py-3 px-4">
+            <h2 class="h5 fw-bold mb-0">1. Select City &amp; Salary</h2>
+          </div>
+          <div class="card-body p-4 vstack gap-3">
+            <div>
+              <label for="citySavingsSelect" class="form-label small fw-semibold">Job Location City</label>
+              <select id="citySavingsSelect" name="city" class="form-select">
+                {% for city in cities %}
+                <option value="{{ city.id }}">{{ city.name }} ({{ city.state }}) — ~₹{{ "{:,}".format(city.estimated_total_monthly_cost_inr) }}/mo</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div>
+              <label for="customCityInput" class="form-label small fw-semibold">Or Look Up Another City (Optional)</label>
+              <input type="text" id="customCityInput" class="form-control form-control-sm" placeholder="Leave blank to use dropdown above">
+            </div>
+
+            <div>
+              <label for="monthlyInHandInput" class="form-label small fw-semibold">Monthly In-Hand Salary (INR) <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text">₹</span>
+                <input type="number" id="monthlyInHandInput" name="monthly_in_hand" class="form-control" min="1000" step="500" value="{{ prefill_in_hand }}" required>
+              </div>
+              <div class="form-text">
+                Use your <a href="/ctc-calculator">CTC Breakdown</a> monthly in-hand figure here.
+              </div>
+            </div>
+
+            <button type="submit" id="btnEstimateCitySavings" class="btn btn-primary rounded-pill">
+              Estimate Approximate Savings
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right: Breakdown + Multi-City Comparison -->
+      <div class="col-lg-8">
+        <div id="citySavingsAlert" class="alert alert-warning rounded-4 d-none" role="alert"></div>
+
+        <div id="citySavingsResultCard" class="card border-0 shadow-sm rounded-4 d-none">
+          <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h2 class="h5 fw-bold mb-0" id="resCityName">City Estimate (Approximate)</h2>
+              <span class="small text-muted" id="resLastReviewed">Last reviewed: {{ catalog.last_reviewed }}</span>
+            </div>
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3">
+              Approximate Breakdown
+            </span>
+          </div>
+
+          <div class="card-body p-4">
+            <div class="p-3 rounded-4 bg-light border mb-4">
+              <div class="small text-secondary fw-semibold">Estimated Monthly Savings (Approximate)</div>
+              <div class="h3 fw-bold mb-1 text-success" id="resMonthlySavings">₹0 / month</div>
+              <div class="small text-muted" id="resAnnualSavings"></div>
+            </div>
+
+            <div class="row g-2 mb-4 small">
+              <div class="col-sm-6 col-md-4">
+                <div class="border rounded-3 p-2 bg-white">
+                  <div class="text-muted">Monthly In-Hand</div>
+                  <div class="fw-bold" id="resInHandDisplay">₹0</div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-md-4">
+                <div class="border rounded-3 p-2 bg-white">
+                  <div class="text-muted">Approx. Rent</div>
+                  <div class="fw-bold" id="resRentDisplay">~₹0</div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-md-4">
+                <div class="border rounded-3 p-2 bg-white">
+                  <div class="text-muted">Approx. Food &amp; Groceries</div>
+                  <div class="fw-bold" id="resFoodDisplay">~₹0</div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-md-4">
+                <div class="border rounded-3 p-2 bg-white">
+                  <div class="text-muted">Approx. Commute &amp; Utilities</div>
+                  <div class="fw-bold" id="resCommuteDisplay">~₹0</div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-md-4">
+                <div class="border rounded-3 p-2 bg-white">
+                  <div class="text-muted">Approx. Miscellaneous</div>
+                  <div class="fw-bold" id="resMiscDisplay">~₹0</div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-md-4">
+                <div class="border rounded-3 p-2 bg-white">
+                  <div class="text-muted">Approx. Total Living Cost</div>
+                  <div class="fw-bold text-primary" id="resTotalCostDisplay">~₹0</div>
+                </div>
+              </div>
+            </div>
+            <p class="small text-muted mb-4" id="resCityNotes"></p>
+
+            <h3 class="h6 fw-bold text-uppercase text-secondary mb-2">Approximate City-by-City Comparison</h3>
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>City</th>
+                    <th>Approx. Rent</th>
+                    <th>Approx. Total Cost</th>
+                    <th>Approx. Monthly Savings</th>
+                  </tr>
+                </thead>
+                <tbody id="cityComparisonTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/city_savings.js') }}"></script>
+</body>
+
+</html>

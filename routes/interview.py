@@ -169,6 +169,8 @@ from utils.logger_config import (
     clear_sensitive_texts,
 )
 
+from utils.simple_english_settings import resolve_request_simple_english
+
 logger = logging.getLogger(__name__)
 
 interview_bp = Blueprint("interview", __name__)
@@ -218,6 +220,25 @@ def video_readiness_check() -> str:
     no media or audio leaves the device.
     """
     return render_template("video_readiness.html")
+
+
+@interview_bp.route("/interview/async-rehearsal", methods=["GET"])
+def async_rehearsal_view() -> str:
+    """Render the browser-only async recorded interview rehearsal workspace (#1942)."""
+    from utils.async_video_rehearsal import get_async_rehearsal_config
+
+    return render_template(
+        "async_video_rehearsal.html",
+        rehearsal=get_async_rehearsal_config(),
+    )
+
+
+@interview_bp.route("/api/interview/async-rehearsal/config", methods=["GET"])
+def api_async_rehearsal_config():
+    """Return fixed 30s/90s rehearsal timer settings, prompts, and self-review checklist (#1942)."""
+    from utils.async_video_rehearsal import get_async_rehearsal_config
+
+    return jsonify({"success": True, "rehearsal": get_async_rehearsal_config()}), 200
 
 
 @interview_bp.route("/interview/<analysis_id>")
@@ -514,6 +535,9 @@ def submit_interview_answer(analysis_id: str):
             or "friendly"
         )
 
+        simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+        simple_kwargs = {"simple_english": True} if simple_english else {}
+
         # Call InterviewAgent to dynamically evaluate response accuracy, metrics, and suggestions
         evaluation_results = live_interview_agent.evaluate_answer(
             question_type=q_type,
@@ -521,6 +545,7 @@ def submit_interview_answer(analysis_id: str):
             answer=candidate_response,
             is_behavioral=is_behav,
             interviewer_style=target_style,
+            **simple_kwargs,
         )
 
         # Attach response-grounded feedback explanation
@@ -529,6 +554,7 @@ def submit_interview_answer(analysis_id: str):
             answer=candidate_response,
             question_type=q_type,
             evaluation_results=evaluation_results,
+            **simple_kwargs,
         )
 
         # Enhance behavioral answers with deep STAR evaluation and speech telemetry;
@@ -539,7 +565,8 @@ def submit_interview_answer(analysis_id: str):
                 question=target_question["question"],
                 answer=candidate_response,
                 question_type=target_question["type"],
-                speech_metrics=speech_telemetry
+                speech_metrics=speech_telemetry,
+                **simple_kwargs,
             )
             evaluation_results["star_evaluation"] = star_eval
             if star_eval.get("star_score") is not None:
@@ -951,11 +978,14 @@ def api_evaluate_star():
                 "message": "Answer text is required for STAR story evaluation."
             }), 400
 
+        simple_english = resolve_request_simple_english()
+        simple_kwargs = {"simple_english": True} if simple_english else {}
         star_results = star_evaluation_agent.evaluate_star(
             question=question,
             answer=answer,
             question_type=question_type,
-            speech_metrics=speech_metrics
+            speech_metrics=speech_metrics,
+            **simple_kwargs,
         )
 
         return jsonify({
@@ -1333,10 +1363,13 @@ def api_evaluate_project_deep_dive_answer(analysis_id: str):
     if not question:
         return jsonify({"success": False, "error": "Question prompt is required for evaluation."}), 400
 
+    simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+    simple_kwargs = {"simple_english": True} if simple_english else {}
     evaluation = project_deep_dive_agent.evaluate_answer(
         project=project,
         question=question,
         answer=answer,
+        **simple_kwargs,
     )
 
     return jsonify({
@@ -3752,3 +3785,20 @@ def online_interview_checklist_printable():
     resp.headers["Content-Type"] = "text/html; charset=utf-8"
     resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
     return resp
+
+
+@interview_bp.route("/interview/calm-routine", methods=["GET"])
+def pre_interview_routine_view():
+    """Render the 5-minute guided pre-interview calm routine and day-of checklist (#1945)."""
+    from utils.pre_interview_routine import get_pre_interview_routine_content
+
+    routine = get_pre_interview_routine_content()
+    return render_template("pre_interview_routine.html", routine=routine)
+
+
+@interview_bp.route("/api/interview/calm-routine", methods=["GET"])
+def api_pre_interview_routine():
+    """Return structured 5-minute pre-interview routine and campus support contacts (#1945)."""
+    from utils.pre_interview_routine import get_pre_interview_routine_content
+
+    return jsonify({"success": True, "routine": get_pre_interview_routine_content()}), 200
