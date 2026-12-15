@@ -169,6 +169,8 @@ from utils.logger_config import (
     clear_sensitive_texts,
 )
 
+from utils.simple_english_settings import resolve_request_simple_english
+
 logger = logging.getLogger(__name__)
 
 interview_bp = Blueprint("interview", __name__)
@@ -514,6 +516,9 @@ def submit_interview_answer(analysis_id: str):
             or "friendly"
         )
 
+        simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+        simple_kwargs = {"simple_english": True} if simple_english else {}
+
         # Call InterviewAgent to dynamically evaluate response accuracy, metrics, and suggestions
         evaluation_results = live_interview_agent.evaluate_answer(
             question_type=q_type,
@@ -521,6 +526,7 @@ def submit_interview_answer(analysis_id: str):
             answer=candidate_response,
             is_behavioral=is_behav,
             interviewer_style=target_style,
+            **simple_kwargs,
         )
 
         # Attach response-grounded feedback explanation
@@ -529,6 +535,7 @@ def submit_interview_answer(analysis_id: str):
             answer=candidate_response,
             question_type=q_type,
             evaluation_results=evaluation_results,
+            **simple_kwargs,
         )
 
         # Enhance behavioral answers with deep STAR evaluation and speech telemetry;
@@ -539,7 +546,8 @@ def submit_interview_answer(analysis_id: str):
                 question=target_question["question"],
                 answer=candidate_response,
                 question_type=target_question["type"],
-                speech_metrics=speech_telemetry
+                speech_metrics=speech_telemetry,
+                **simple_kwargs,
             )
             evaluation_results["star_evaluation"] = star_eval
             if star_eval.get("star_score") is not None:
@@ -951,11 +959,14 @@ def api_evaluate_star():
                 "message": "Answer text is required for STAR story evaluation."
             }), 400
 
+        simple_english = resolve_request_simple_english()
+        simple_kwargs = {"simple_english": True} if simple_english else {}
         star_results = star_evaluation_agent.evaluate_star(
             question=question,
             answer=answer,
             question_type=question_type,
-            speech_metrics=speech_metrics
+            speech_metrics=speech_metrics,
+            **simple_kwargs,
         )
 
         return jsonify({
@@ -1333,10 +1344,13 @@ def api_evaluate_project_deep_dive_answer(analysis_id: str):
     if not question:
         return jsonify({"success": False, "error": "Question prompt is required for evaluation."}), 400
 
+    simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+    simple_kwargs = {"simple_english": True} if simple_english else {}
     evaluation = project_deep_dive_agent.evaluate_answer(
         project=project,
         question=question,
         answer=answer,
+        **simple_kwargs,
     )
 
     return jsonify({

@@ -327,6 +327,7 @@ class ProjectDeepDiveAgent:
         project: Dict[str, Any],
         question: str,
         answer: str,
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Scores a candidate's answer on clarity, depth, and consistency with the resume,
@@ -367,10 +368,12 @@ class ProjectDeepDiveAgent:
         )
 
         try:
+            sys_inst = build_secure_system_instruction(rendered_eval.system_instruction)
+            if simple_english:
+                from utils.simple_english_settings import apply_simple_english_instruction
+                sys_inst = apply_simple_english_instruction(sys_inst, True)
             res = generate_json_response(
-                system_instruction=build_secure_system_instruction(
-                    rendered_eval.system_instruction
-                ),
+                system_instruction=sys_inst,
                 prompt=rendered_eval.user_prompt,
                 feature="interview",
             )
