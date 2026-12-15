@@ -1235,8 +1235,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(pwa_bp)
     app.register_blueprint(situational_judgement_bp)
     app.register_blueprint(skill_confidence_bp)
-    from blueprints.resume_diff import resume_diff_bp
-    app.register_blueprint(resume_diff_bp)
+    from blueprints.open_source_starter import open_source_starter_bp
+    app.register_blueprint(open_source_starter_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):
