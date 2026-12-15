@@ -1,0 +1,96 @@
+{
+  "version": "1.0",
+  "currency": "INR",
+  "last_reviewed": "2026-12-15",
+  "approximate_notice": "All rent, living cost, and monthly savings figures are approximate estimates for an early-career graduate in typical shared/1BHK accommodation. Actual costs vary by neighbourhood, lifestyle, and commute.",
+  "cities": [
+    {
+      "id": "bengaluru",
+      "name": "Bengaluru",
+      "state": "Karnataka",
+      "aliases": ["bangalore", "blr"],
+      "estimated_rent_inr": 18000,
+      "food_and_groceries_inr": 7500,
+      "commute_and_utilities_inr": 5500,
+      "miscellaneous_inr": 4000,
+      "notes": "Approximate shared 2BHK/studio rent in tech corridors (Bellandur, HSR, Whitefield, Indiranagar outskirts)."
+    },
+    {
+      "id": "mumbai",
+      "name": "Mumbai",
+      "state": "Maharashtra",
+      "aliases": ["bom", "navi mumbai", "thane"],
+      "estimated_rent_inr": 24000,
+      "food_and_groceries_inr": 8000,
+      "commute_and_utilities_inr": 5500,
+      "miscellaneous_inr": 4500,
+      "notes": "Approximate suburban shared flat/PG rent (Andheri, Powai outskirts, Thane, Navi Mumbai) and local transit."
+    },
+    {
+      "id": "hyderabad",
+      "name": "Hyderabad",
+      "state": "Telangana",
+      "aliases": ["hyd"],
+      "estimated_rent_inr": 15000,
+      "food_and_groceries_inr": 6500,
+      "commute_and_utilities_inr": 4500,
+      "miscellaneous_inr": 3500,
+      "notes": "Approximate shared flat/PG cost near HITEC City, Gachibowli, and Kondapur."
+    },
+    {
+      "id": "pune",
+      "name": "Pune",
+      "state": "Maharashtra",
+      "aliases": ["pnq"],
+      "estimated_rent_inr": 15000,
+      "food_and_groceries_inr": 6500,
+      "commute_and_utilities_inr": 4500,
+      "miscellaneous_inr": 3500,
+      "notes": "Approximate shared housing near Hinjewadi, Baner, Kharadi, or Viman Nagar."
+    },
+    {
+      "id": "delhi_ncr",
+      "name": "Delhi NCR (Gurugram / Noida)",
+      "state": "NCR",
+      "aliases": ["delhi", "gurugram", "gurgaon", "noida", "ncr"],
+      "estimated_rent_inr": 17000,
+      "food_and_groceries_inr": 7000,
+      "commute_and_utilities_inr": 5000,
+      "miscellaneous_inr": 4000,
+      "notes": "Approximate shared accommodation across Gurugram Sector/DLF outskirts or Noida Sector hubs plus metro commute."
+    },
+    {
+      "id": "chennai",
+      "name": "Chennai",
+      "state": "Tamil Nadu",
+      "aliases": ["maa"],
+      "estimated_rent_inr": 13500,
+      "food_and_groceries_inr": 6000,
+      "commute_and_utilities_inr": 4000,
+      "miscellaneous_inr": 3500,
+      "notes": "Approximate shared housing along OMR, Velachery, and Sholinganallur."
+    },
+    {
+      "id": "kolkata",
+      "name": "Kolkata",
+      "state": "West Bengal",
+      "aliases": ["ccu", "salt lake", "new town"],
+      "estimated_rent_inr": 11500,
+      "food_and_groceries_inr": 5500,
+      "commute_and_utilities_inr": 3500,
+      "miscellaneous_inr": 3000,
+      "notes": "Approximate shared flat/PG near Salt Lake Sector V or New Town IT hubs."
+    },
+    {
+      "id": "ahmedabad",
+      "name": "Ahmedabad",
+      "state": "Gujarat",
+      "aliases": ["amd", "gandhinagar"],
+      "estimated_rent_inr": 11000,
+      "food_and_groceries_inr": 5500,
+      "commute_and_utilities_inr": 3500,
+      "miscellaneous_inr": 3000,
+      "notes": "Approximate shared housing near SG Highway, Prahlad Nagar, or GIFT City corridor."
+    }
+  ]
+}

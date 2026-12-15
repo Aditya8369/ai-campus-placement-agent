@@ -1,0 +1,426 @@
+{
+  "version": "1.0",
+  "last_reviewed": "2026-12-15",
+  "puzzles": [
+    {
+      "id": "three-bulbs-three-switches",
+      "title": "3 Switches, 1 Room Entry",
+      "difficulty": "Easy",
+      "category": "Lateral Reasoning",
+      "prompt": "You stand outside a closed room with 3 switches, all initially OFF. Inside the room are 3 incandescent bulbs (each connected to one switch). You may toggle switches as you like outside, then enter the room once. How do you identify which switch controls which bulb?",
+      "hints": [
+        "Incandescent bulbs emit something besides light when kept ON for a few minutes.",
+        "Turn Switch 1 ON for 5 minutes then turn it OFF; turn Switch 2 ON and enter immediately."
+      ],
+      "solution": {
+        "short_answer": "Use both light and residual heat: ON->OFF (warm), ON (lit), OFF (cold).",
+        "explanation": "Turn Switch 1 ON for 5 minutes, then turn it OFF. Turn Switch 2 ON, leave Switch 3 OFF, and walk inside. The lit bulb is Switch 2, the unlit warm bulb is Switch 1, and the unlit cold bulb is Switch 3."
+      }
+    },
+    {
+      "id": "measure-4-litres-3-5",
+      "title": "Measure 4 Litres Using 3L and 5L Jugs",
+      "difficulty": "Easy",
+      "category": "Logic & Measurement",
+      "prompt": "You have an unlimited water supply, an unmarked 3-litre jug, and an unmarked 5-litre jug. How do you measure exactly 4 litres?",
+      "hints": [
+        "Notice that 5 - 3 = 2 litres, and pouring 2 litres into a 5L jug leaves space for 3.",
+        "Fill the 5L jug, pour into the 3L jug to isolate 2L, move those 2L into the empty 3L jug, and top up."
+      ],
+      "solution": {
+        "short_answer": "Fill 5L -> fill 3L (leaving 2L) -> empty 3L -> move 2L to 3L -> refill 5L and top up 3L.",
+        "explanation": "1) Fill the 5L jug and pour into the 3L jug, leaving 2L in the 5L jug. 2) Empty the 3L jug and pour the 2L into it. 3) Fill the 5L jug again and pour 1L into the 3L jug until it is full, leaving exactly 4L in the 5L jug."
+      }
+    },
+    {
+      "id": "45-minutes-two-ropes",
+      "title": "Measure 45 Minutes with Two Non-Uniform Ropes",
+      "difficulty": "Easy",
+      "category": "Timing & Scheduling",
+      "prompt": "You have two ropes that each take exactly 60 minutes to burn end-to-end, but neither burns at a uniform rate. Using a lighter, how do you measure 45 minutes?",
+      "hints": [
+        "Lighting a rope from both ends halves its total burn time regardless of non-uniformity.",
+        "Light Rope A from both ends AND Rope B from one end at t=0."
+      ],
+      "solution": {
+        "short_answer": "Light Rope A at both ends and Rope B at one end; when A finishes (30m), light B's other end.",
+        "explanation": "At t=0, light both ends of Rope A and one end of Rope B. Rope A finishes in exactly 30 minutes, leaving 30 minutes of burn time on Rope B. Immediately light the other end of Rope B; it finishes 15 minutes later (30 + 15 = 45 minutes)."
+      }
+    },
+    {
+      "id": "heavier-coin-8-coins",
+      "title": "8 Coins, 1 Heavy Counterfeit in 2 Weighings",
+      "difficulty": "Easy",
+      "category": "Logic & Measurement",
+      "prompt": "You have 8 identical-looking coins, one of which is slightly heavier. Using a two-pan balance scale, how can you find the heavier coin in at most 2 weighings?",
+      "hints": [
+        "Splitting 4 vs 4 wastes information; a balance scale has 3 outcomes (left, right, equal).",
+        "First weigh 3 coins against 3 coins, leaving 2 coins aside."
+      ],
+      "solution": {
+        "short_answer": "Weigh 3 vs 3 first; then 1 vs 1 on the suspected group.",
+        "explanation": "Weigh 3 vs 3. If they balance, the heavy coin is among the remaining 2 (weigh 1 vs 1 in weighing #2). If one side of 3 is heavier, take 2 coins from that group and weigh 1 vs 1; if equal, the 3rd coin is heaviest."
+      }
+    },
+    {
+      "id": "mislabeled-3-jars",
+      "title": "Fix Three Mislabeled Fruit Jars",
+      "difficulty": "Easy",
+      "category": "Lateral Reasoning",
+      "prompt": "Three jars are labeled 'Apples', 'Oranges', and 'Mixed', and ALL THREE labels are guaranteed to be wrong. Reaching in to pick just 1 fruit from 1 jar without looking inside, how do you relabel every jar correctly?",
+      "hints": [
+        "Since every label is wrong, which jar gives the most certainty when it reveals one fruit?",
+        "Pick from the jar labeled 'Mixed'—it cannot contain a mix."
+      ],
+      "solution": {
+        "short_answer": "Pick 1 fruit from the 'Mixed' jar; deduce the remaining two by elimination.",
+        "explanation": "Suppose you draw an Apple from the jar labeled 'Mixed'. Because its label is wrong, it must be 'Apples'. Now the jar labeled 'Oranges' cannot be 'Oranges' or 'Apples', so it must be 'Mixed', and the jar labeled 'Apples' must be 'Oranges'."
+      }
+    },
+    {
+      "id": "monty-hall-3-doors",
+      "title": "Three Doors & Monty Hall Switch",
+      "difficulty": "Easy",
+      "category": "Probability & Strategy",
+      "prompt": "A prize is behind 1 of 3 doors and goats behind the other 2. You pick Door 1. The host (who knows where the prize is) opens Door 3 showing a goat and asks if you want to switch to Door 2. Should you switch?",
+      "hints": [
+        "Your initial pick had a 1/3 chance of hiding the prize and a 2/3 chance the prize was elsewhere.",
+        "The host never opens the prize door, concentrating that 2/3 probability onto the single remaining door."
+      ],
+      "solution": {
+        "short_answer": "Yes, switch to Door 2 to double your win probability from 1/3 to 2/3.",
+        "explanation": "Originally P(Door 1 has prize) = 1/3 and P(Door 2 or 3 has prize) = 2/3. Opening a guaranteed goat door among {2, 3} does not change the 2/3 weight outside Door 1, so Door 2 now carries probability 2/3."
+      }
+    },
+    {
+      "id": "ants-on-triangle",
+      "title": "Ants Walking on Triangle Corners",
+      "difficulty": "Easy",
+      "category": "Probability & Strategy",
+      "prompt": "Three ants sit at the three vertices of a triangle. Each independently picks a direction (clockwise or counter-clockwise) at random and walks along an edge at the same speed. What is the probability that no ants collide?",
+      "hints": [
+        "Each ant has 2 choices, so there are 2^3 = 8 equally likely combinations.",
+        "Which combinations prevent any two ants from walking toward each other?"
+      ],
+      "solution": {
+        "short_answer": "1/4 (25%).",
+        "explanation": "No collision happens only when all 3 ants choose clockwise or all 3 choose counter-clockwise. That is 2 out of 8 total outcomes, giving probability 2/8 = 1/4."
+      }
+    },
+    {
+      "id": "snail-30ft-well",
+      "title": "Snail Climbing a 30-Foot Well",
+      "difficulty": "Easy",
+      "category": "Timing & Scheduling",
+      "prompt": "A snail starts at the bottom of a 30-foot well. Each day it climbs up 3 feet, and each night it slips down 2 feet. On which day does it reach the top?",
+      "hints": [
+        "Once it touches 30 feet during the day, it escapes and does not slip back that night.",
+        "Check its height at the end of Night 27."
+      ],
+      "solution": {
+        "short_answer": "Day 28.",
+        "explanation": "Net gain is 1 ft per full day-night cycle. After 27 cycles (end of Night 27), the snail is at 27 feet. During Day 28, it climbs 3 feet from 27 to 30 feet and exits the well before night."
+      }
+    },
+    {
+      "id": "clock-hands-angle-315",
+      "title": "Angle Between Clock Hands at 3:15",
+      "difficulty": "Easy",
+      "category": "Timing & Scheduling",
+      "prompt": "What is the exact smaller angle between the hour hand and the minute hand of an analog clock at 3:15?",
+      "hints": [
+        "The answer is not 0 degrees because the hour hand keeps moving past 3 as the minutes pass.",
+        "The hour hand moves 30 degrees per hour, or 0.5 degrees per minute."
+      ],
+      "solution": {
+        "short_answer": "7.5 degrees.",
+        "explanation": "At 3:15, the minute hand is at 15 * 6 = 90 degrees. The hour hand starts at 3 * 30 = 90 degrees and advances 15 * 0.5 = 7.5 degrees to 97.5 degrees. The difference is 7.5 degrees."
+      }
+    },
+    {
+      "id": "cake-cut-rectangular-hole",
+      "title": "Half a Cake Missing a Rectangular Piece",
+      "difficulty": "Easy",
+      "category": "Grid & Symmetry",
+      "prompt": "Someone cut a smaller rectangular piece out of a large rectangular cake at an arbitrary position and angle. How can you divide the remaining cake into two equal halves with a single straight knife cut?",
+      "hints": [
+        "Any straight line passing through the geometric center of a rectangle bisects its area.",
+        "Can one line pass through the center of two different rectangles?"
+      ],
+      "solution": {
+        "short_answer": "Cut straight along the line joining the center of the whole cake and the center of the missing rectangle.",
+        "explanation": "A line passing through a rectangle's diagonal intersection cuts it into two equal areas. Joining the center of the outer cake and the center of the removed hole simultaneously halves both, so remaining halves are equal (if centers coincide, any line through that center works)."
+      }
+    },
+    {
+      "id": "bridge-and-torch-night",
+      "title": "Bridge & Torch Crossing in 17 Minutes",
+      "difficulty": "Medium",
+      "category": "Timing & Scheduling",
+      "prompt": "Four people must cross a narrow bridge at night with 1 torch. At most 2 people cross at once, walking at the slower person's pace. Their speeds are 1, 2, 5, and 10 minutes. How do all four cross in 17 minutes?",
+      "hints": [
+        "Having the 1-minute runner escort everyone takes 10 + 1 + 5 + 1 + 2 = 19 minutes—too slow.",
+        "Pair the two slowest people (5 and 10) together on one trip so 10 doesn't overlap with 5 separately."
+      ],
+      "solution": {
+        "short_answer": "1&2 cross (2m) -> 1 returns (1m) -> 5&10 cross (10m) -> 2 returns (2m) -> 1&2 cross (2m) = 17 min.",
+        "explanation": "Step 1: 1 & 2 cross (2 min). Step 2: 1 returns (1 min). Step 3: 5 & 10 cross together (10 min). Step 4: 2 returns from the far side (2 min). Step 5: 1 & 2 cross again (2 min). Total = 2 + 1 + 10 + 2 + 2 = 17 minutes."
+      }
+    },
+    {
+      "id": "heavy-pill-bottle-10",
+      "title": "10 Pill Bottles, 1 Electronic Scale Reading",
+      "difficulty": "Medium",
+      "category": "Logic & Measurement",
+      "prompt": "You have 10 bottles filled with pills. Nine bottles contain normal 1.0g pills, while one bottle contains 1.1g pills. Using a digital scale only once, how do you identify the heavy bottle?",
+      "hints": [
+        "Unlike a balance scale, a digital scale gives an exact numeric weight.",
+        "Take a distinct number of pills from each bottle numbered 1 through 10."
+      ],
+      "solution": {
+        "short_answer": "Weigh 1 pill from bottle #1, 2 from #2, ..., 10 from #10 (55 pills total); bottle = (weight - 55.0) / 0.1.",
+        "explanation": "Take i pills from bottle i for i = 1..10, totaling 55 pills. If all were 1.0g, weight would be 55.0g. Because bottle k adds 0.1g per pill, the extra weight (W - 55.0) / 0.1 equals the exact bottle index k."
+      }
+    },
+    {
+      "id": "25-horses-top-3",
+      "title": "Fastest 3 of 25 Horses Without a Stopwatch",
+      "difficulty": "Medium",
+      "category": "Timing & Scheduling",
+      "prompt": "You have 25 horses and a 5-lane track (no timer). What is the minimum number of races needed to guarantee finding the fastest 3 horses?",
+      "hints": [
+        "First race 5 groups of 5 (5 races), then race the 5 group winners (Race #6).",
+        "Eliminate any horse that already has at least 3 faster horses ahead of it; only 5 candidate horses remain for Race #7."
+      ],
+      "solution": {
+        "short_answer": "7 races.",
+        "explanation": "Races 1–5 rank each group of 5 (say A1>A2>A3, winners A1>B1>C1>D1>E1 in Race 6). A1 is #1 overall. Candidates for #2 and #3 can only be A2, A3, B1, B2, and C1—exactly 5 horses. Race those 5 in Race 7 to crown #2 and #3."
+      }
+    },
+    {
+      "id": "100-doors-toggled",
+      "title": "100 Lockers Toggled in Passes",
+      "difficulty": "Medium",
+      "category": "Grid & Symmetry",
+      "prompt": "100 closed lockers are numbered 1 to 100. Pass 1 toggles every locker; Pass 2 toggles every 2nd locker; ...; Pass 100 toggles locker 100. Which lockers remain open at the end?",
+      "hints": [
+        "Locker k is toggled once for each divisor of k.",
+        "Most divisors pair up (d and k/d), giving an even count—when does a number have an odd count of divisors?"
+      ],
+      "solution": {
+        "short_answer": "The 10 perfect-square lockers: 1, 4, 9, 16, 25, 36, 49, 64, 81, 100.",
+        "explanation": "A locker ends open iff it is toggled an odd number of times, meaning k has an odd number of positive divisors. Divisors pair up except when d = k/d, which occurs strictly for perfect squares (1^2 through 10^2)."
+      }
+    },
+    {
+      "id": "blindfolded-10-heads-split",
+      "title": "Split 100 Coins with 10 Heads While Blindfolded",
+      "difficulty": "Medium",
+      "category": "Logic & Measurement",
+      "prompt": "On a table in total darkness lie 100 coins: 10 are Heads and 90 are Tails (you cannot feel which is which). Divide them into two piles with the exact same number of Heads.",
+      "hints": [
+        "The two piles do NOT need to have 50 coins each.",
+        "Take any 10 coins as Pile A. Suppose k of them are Heads; how many Heads are in Pile B (90 coins)?"
+      ],
+      "solution": {
+        "short_answer": "Separate any 10 coins into Pile A and flip every coin in Pile A.",
+        "explanation": "Let Pile A have any 10 coins and Pile B the remaining 90. If Pile A contains k Heads, Pile B contains (10 - k) Heads, and Pile A contains (10 - k) Tails. Flipping all 10 coins in Pile A turns those (10 - k) Tails into (10 - k) Heads—matching Pile B."
+      }
+    },
+    {
+      "id": "gold-bar-7-days-2-cuts",
+      "title": "Pay 1/7 Gold Bar Daily with Only 2 Cuts",
+      "difficulty": "Medium",
+      "category": "Logic & Measurement",
+      "prompt": "You hire a worker for 7 days and must pay 1/7 of a 7-unit gold bar at the end of every single day (no debt or prepayment). Using at most 2 straight cuts on the gold bar, how do you pay each day?",
+      "hints": [
+        "The worker can give previously earned pieces back as change!",
+        "Think binary powers: pieces of size 1, 2, and 4 sum to every integer from 1 to 7."
+      ],
+      "solution": {
+        "short_answer": "Cut the 7-unit bar into 1, 2, and 4 units (2 cuts) and make change daily.",
+        "explanation": "Day 1: give 1 (has 1). Day 2: give 2, take back 1 (has 2). Day 3: give 1 (has 3). Day 4: give 4, take back 1+2 (has 4). Day 5: give 1 (5). Day 6: give 2, take back 1 (6). Day 7: give 1 (7)."
+      }
+    },
+    {
+      "id": "biased-coin-fair-flip",
+      "title": "Fair 50/50 Outcome from a Biased Coin",
+      "difficulty": "Medium",
+      "category": "Probability & Strategy",
+      "prompt": "You have a coin with an unknown bias p (e.g. P(Heads) = p, 0 < p < 1). How can you simulate a completely fair 50/50 coin toss using it?",
+      "hints": [
+        "Single flips depend on p, so look at pairs of independent flips.",
+        "Compare the probability of (Heads, Tails) against (Tails, Heads)."
+      ],
+      "solution": {
+        "short_answer": "Flip twice: map HT -> Heads, TH -> Tails, and retry on HH or TT.",
+        "explanation": "Since flips are independent, P(HT) = p(1 - p) and P(TH) = (1 - p)p are strictly equal. Ignore HH and TT pairs and repeat until HT or TH occurs (Von Neumann extractor)."
+      }
+    },
+    {
+      "id": "ants-on-1m-stick",
+      "title": "50 Ants Colliding on a 1-Metre Stick",
+      "difficulty": "Medium",
+      "category": "Lateral Reasoning",
+      "prompt": "Fifty ants are dropped at random positions and orientations on a 1-metre narrow rod. Each walks at 1 m/s; whenever two collide, both instantly reverse direction. What is the maximum time until all ants fall off?",
+      "hints": [
+        "Does it matter which individual ant reaches the end, or just how long until ALL ants are gone?",
+        "When two identical ants collide and bounce, swap their nametags: it looks identical to them passing right through each other."
+      ],
+      "solution": {
+        "short_answer": "1 second.",
+        "explanation": "Treating colliding ants as passing straight through each other leaves the set of occupied positions and times unchanged. Because each ant walks at 1 m/s on a 1m rod, every path exits within at most 1 second."
+      }
+    },
+    {
+      "id": "8x8-chessboard-removed-corners",
+      "title": "Tiling an 8x8 Chessboard Missing Opposite Corners",
+      "difficulty": "Medium",
+      "category": "Grid & Symmetry",
+      "prompt": "Remove two diagonally opposite corners from a standard 8x8 chessboard, leaving 62 squares. Can you tile the remaining board completely using 31 dominoes (each 2x1)?",
+      "hints": [
+        "Look at the colors of the two diagonally opposite corners of a chessboard.",
+        "Every 2x1 domino must cover exactly 1 white square and 1 black square."
+      ],
+      "solution": {
+        "short_answer": "No, it is impossible.",
+        "explanation": "Two diagonally opposite corners have the same color (say both white). Removing them leaves 32 black and 30 white squares. Since every domino covers 1 black and 1 white square, 31 dominoes require 31 of each color—contradiction."
+      }
+    },
+    {
+      "id": "sandglass-7-11-for-15",
+      "title": "Measure 15 Minutes with 7-Min and 11-Min Hourglasses",
+      "difficulty": "Medium",
+      "category": "Timing & Scheduling",
+      "prompt": "You have only a 7-minute hourglass and an 11-minute hourglass. How do you accurately time 15 minutes (including starting a timer cleanly)?",
+      "hints": [
+        "Notice 11 - 7 = 4 minutes, and 11 + 4 = 15 minutes (or run both concurrently to isolate a 4-minute remainder).",
+        "Start both at t=0; when the 7-min glass ends, 4 minutes remain in the 11-min glass—start your 15-min interval right then (or flip properly)."
+      ],
+      "solution": {
+        "short_answer": "Start both together -> at t=7 start cooking while 4 min run out on the 11-glass -> flip 11-glass once for 4 + 11 = 15 minutes.",
+        "explanation": "Flip both 7 and 11 at t=0. When 7 finishes, 4 minutes remain in the 11-min glass; begin your 15-minute measurement right then. When the remaining 4 minutes empty, flip the 11-min glass once more: 4 + 11 = 15 minutes (zero waste option: start both at t=0, flip 7 at t=7 -> 11 empties at 11 leaving 3m elapsed on 7, flip 7 immediately for 11 + 4? Flipping 7 again at 11 runs its 4 already-fallen minutes -> 11 + 4 = 15 from t=0!)."
+      }
+    },
+    {
+      "id": "locker-room-hat-strategy",
+      "title": "10 Prisoners Hat-Color Parity Lineup",
+      "difficulty": "Medium",
+      "category": "Probability & Strategy",
+      "prompt": "Ten prisoners stand in a single-file line looking forward; each wears either a Black or White hat seen only by everyone behind them. Starting from the back, each guesses their own hat color aloud. Maximize the number guaranteed to survive.",
+      "hints": [
+        "The backmost prisoner sees all 9 hats ahead and has one bit of information to communicate via their own guess.",
+        "Agree beforehand that the back prisoner counts whether the number of Black hats ahead is odd or even."
+      ],
+      "solution": {
+        "short_answer": "9 prisoners survive with 100% guarantee (50% for the backmost prisoner) using parity.",
+        "explanation": "Agree: Black = odd count of Black hats ahead, White = even. The backmost prisoner announces Black or White according to the 9 hats ahead (50% chance). The next prisoner counts Black hats ahead of them and compares parity with the announced parity to deduce their own color exactly, and every prisoner down the line updates the running parity similarly."
+      }
+    },
+    {
+      "id": "two-eggs-100-floors",
+      "title": "Two Eggs and a 100-Floor Building",
+      "difficulty": "Hard",
+      "category": "Logic & Measurement",
+      "prompt": "You have 2 identical eggs and access to a 100-floor building. Find the highest floor from which an egg can drop without breaking using the minimum possible number of drops in the worst case.",
+      "hints": [
+        "If the 1st egg breaks, you must linearly check every skipped floor below with the 2nd egg.",
+        "Keep (drops so far + remaining linear drops) constant by decreasing the step size by 1 after each safe drop: n + (n-1) + ... + 1 >= 100."
+      ],
+      "solution": {
+        "short_answer": "14 drops in the worst case.",
+        "explanation": "Drop Egg 1 with decreasing steps starting at floor n: n + (n-1) + ... + 1 = n(n+1)/2 >= 100 gives n = 14. Drop at floors 14, 27, 39, 50, 60, 69, 77, 84, 90, 95, 99, 100. Whether Egg 1 breaks early or late, worst-case total drops never exceed 14."
+      }
+    },
+    {
+      "id": "poisoned-wine-1000-bottles",
+      "title": "1,000 Wine Bottles & 10 Tasters in 1 Round",
+      "difficulty": "Hard",
+      "category": "Probability & Strategy",
+      "prompt": "A cellar has 1,000 wine bottles, one of which contains a poison that takes effect in 24 hours. You have 10 tasters and must identify the poisoned bottle within 24 hours. How?",
+      "hints": [
+        "Notice 2^10 = 1,024 > 1,000, and each taster has two final states (affected vs unaffected).",
+        "Number the bottles 0..999 in 10-bit binary and map each bit position to one taster."
+      ],
+      "solution": {
+        "short_answer": "Assign 10-bit binary IDs (0–999) to bottles; taster i drinks from bottles whose i-th bit is 1.",
+        "explanation": "Number bottles 0 to 999 in binary using 10 bits. Have taster i taste a drop from every bottle where bit i is 1. After 24 hours, reading the affected tasters as 1s and unaffected as 0s directly yields the 10-bit index of the poisoned bottle."
+      }
+    },
+    {
+      "id": "pirates-100-gold-coins",
+      "title": "5 Pirates Dividing 100 Gold Coins",
+      "difficulty": "Hard",
+      "category": "Probability & Strategy",
+      "prompt": "Five rational, greedy pirates (P5 senior down to P1 junior) divide 100 gold coins. Senior proposes a split; if at least 50% (including proposer) vote YES, it passes; otherwise the proposer is thrown overboard and the next takes over. Pirates prefer survival > gold > throwing someone overboard. What does P5 propose?",
+      "hints": [
+        "Solve from the end (backward induction): start with just P2 and P1 remaining.",
+        "P2 keeps all 100 (1 of 2 = 50% passes!). Use that to find P3, P4, and P5's cheapest bribes."
+      ],
+      "solution": {
+        "short_answer": "P5: 98, P4: 0, P3: 1, P2: 0, P1: 1.",
+        "explanation": "Working backward: 2 pirates (P2,P1) -> P2 takes (100, 0). 3 pirates -> P3 needs 2 votes so bribes P1 with 1: (99, 0, 1). 4 pirates -> P4 needs 2 votes so bribes P2 (who gets 0 under P3) with 1: (99, 0, 1, 0). 5 pirates -> P5 needs 3 votes so bribes P3 and P1 (both get 0 under P4) with 1 coin each: (98, 0, 1, 0, 1)."
+      }
+    },
+    {
+      "id": "100-prisoners-lightbulb",
+      "title": "100 Prisoners & 1 Lightbulb Protocol",
+      "difficulty": "Hard",
+      "category": "Logic & Measurement",
+      "prompt": "100 prisoners are kept isolated and brought one at a time in random order into a room with 1 lightbulb (initial state unknown). Any prisoner may declare 'All 100 have visited'—right frees all, wrong fails all. How do they guarantee freedom?",
+      "hints": [
+        "Designate ONE prisoner as the Counter and give all other 99 a strict once-only rule.",
+        "If initial bulb state is unknown, require each non-counter prisoner to turn the bulb ON *twice*."
+      ],
+      "solution": {
+        "short_answer": "One Counter turns ON->OFF and counts up to 198; every other prisoner turns OFF->ON at most twice.",
+        "explanation": "If the bulb is guaranteed initially OFF, each non-counter turns it ON once and Counter stops at 99. Since initial state is unknown, have each of the 99 non-counters turn OFF->ON at most twice, while only Counter flips ON->OFF and increments. Because initial ON accounts for at most 1 extra flip, reaching count = 198 (or 2*99) proves every single one of the 99 others turned it ON at least once."
+      }
+    },
+    {
+      "id": "chameleons-13-15-17",
+      "title": "13 Red, 15 Green, 17 Blue Chameleons",
+      "difficulty": "Hard",
+      "category": "Grid & Symmetry",
+      "prompt": "An island has 13 red, 15 green, and 17 blue chameleons. Whenever two chameleons of different colors meet, both change to the third color. Can all 45 chameleons ever become the same color?",
+      "hints": [
+        "Track how the difference between two color counts changes after a meeting.",
+        "Look at (R - G) mod 3, (G - B) mod 3, and (B - R) mod 3."
+      ],
+      "solution": {
+        "short_answer": "No, it is impossible.",
+        "explanation": "When two different colors meet (say R and G become two B), R decreases by 1, G decreases by 1, and B increases by 2. Thus (R - G) changes by 0, while (G - B) changes by -3, keeping every pairwise difference modulo 3 invariant. Initially (13, 15, 17) mod 3 is (1, 0, 2)—all distinct—so two colors can never both equal 0 (needed for all 45 to match one color)."
+      }
+    },
+    {
+      "id": "12-coins-one-counterfeit",
+      "title": "12 Coins, Unknown Heavier or Lighter in 3 Weighings",
+      "difficulty": "Hard",
+      "category": "Logic & Measurement",
+      "prompt": "You have 12 coins; 11 are equal weight and 1 is counterfeit (either heavier or lighter, unknown). Find the odd coin AND whether it is heavier or lighter in 3 balance weighings.",
+      "hints": [
+        "Three weighings yield 3^3 = 27 outcomes, enough for 24 possibilities (12 coins * {heavy, light}).",
+        "Start by weighing 4 coins vs 4 coins (1,2,3,4 vs 5,6,7,8)."
+      ],
+      "solution": {
+        "short_answer": "Weigh 4 vs 4 first, then carefully track heavy-suspects (H), light-suspects (L), and genuine coins (G).",
+        "explanation": "Weigh {1,2,3,4} vs {5,6,7,8}. Case A (equal): odd is in {9,10,11,12}; weigh {9,10,11} vs {1,2,3} (genuine) then {9} vs {10} or check 12 vs 1. Case B (unequal, say {1..4} heavier): coins {1..4} are H-suspects, {5..8} are L-suspects, {9..12} are genuine. In weighing 2, compare {1,2,5} vs {3,6,9}: each of the 3 outcomes isolates at most 3 directed suspects, resolved in weighing 3."
+      }
+    },
+    {
+      "id": "blue-eyed-islanders",
+      "title": "Blue-Eyed Islanders Common Knowledge Puzzle",
+      "difficulty": "Hard",
+      "category": "Lateral Reasoning",
+      "prompt": "On an island of perfect logicians with 100 blue-eyed and 100 brown-eyed people (no mirrors; nobody knows their own eye color), anyone who deduces their eyes are blue must leave at midnight. A visitor announces publicly: 'At least one of you has blue eyes.' What happens?",
+      "hints": [
+        "Solve the smaller base cases carefully: k = 1 blue-eyed person, then k = 2, then k = 3.",
+        "With k = 1, seeing zero others makes them leave Night 1. With k = 2, seeing one other wait past Night 1 proves both have blue eyes on Night 2."
+      ],
+      "solution": {
+        "short_answer": "On the 100th midnight, all 100 blue-eyed islanders leave simultaneously.",
+        "explanation": "By induction on k blue-eyed people: if k=1, they see 0 blue eyes and leave Night 1. If k=2, each sees 1 blue-eyed person; when nobody leaves Night 1, both deduce k>1 so they must have blue eyes and leave Night 2. Extending to k=100, nobody leaves for 99 nights until all 100 blue-eyed islanders deduce their eye color and depart on Night 100."
+      }
+    }
+  ]
+}

@@ -334,6 +334,7 @@ class InterviewAgent:
         answer: str,
         is_behavioral: Any = None,
         interviewer_style: str = "friendly",
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Performs a dynamic API evaluation call to score a single answer response,
@@ -357,16 +358,25 @@ class InterviewAgent:
         if not answer or not answer.strip():
             star_analysis = None
             if is_behavioral:
+                star_tip = (
+                    "Write your answer with STAR (Situation, Task, Action, Result). Tell us the goal and what you did."
+                    if simple_english
+                    else "Provide a descriptive answer detailing the Situation, Task, Action, and Result."
+                )
                 star_analysis = {
                     "situation": "missing",
                     "task": "missing",
                     "action": "missing",
                     "result": "missing",
-                    "tip": "Provide a descriptive answer detailing the Situation, Task, Action, and Result."
+                    "tip": star_tip,
                 }
             probing_follow_up = None
             if style_cfg.get("probing_follow_up"):
-                probing_follow_up = "Follow-up Challenge: What are the primary trade-offs, edge cases, and worst-case Big-O complexities of this approach?"
+                probing_follow_up = (
+                    "Follow-up: What are the trade-offs, edge cases (unusual inputs), and Big-O (speed and memory use)?"
+                    if simple_english
+                    else "Follow-up Challenge: What are the primary trade-offs, edge cases, and worst-case Big-O complexities of this approach?"
+                )
             return {
                 "confidence_score": 0,
                 "communication_score": 0,
@@ -374,20 +384,27 @@ class InterviewAgent:
                 "verbal_clarity_score": 0,
                 "filler_words_detected": [],
                 "filler_word_count": 0,
-                "clarity": "No response provided. Speech clarity and articulation could not be evaluated.",
-                "structure": "No answer structure detected. Structure your answer using logical steps or the STAR framework.",
-                "relevance": "No response provided to address the question prompt.",
-                "tip": "Begin by directly addressing the question with a high-level summary, followed by a concrete example.",
+                "clarity": "You did not enter an answer. Please type or speak your reply." if simple_english else "No response provided. Speech clarity and articulation could not be evaluated.",
+                "structure": "Your answer is empty. Use clear steps or STAR (Situation, Task, Action, Result)." if simple_english else "No answer structure detected. Structure your answer using logical steps or the STAR framework.",
+                "relevance": "No answer was found for this question." if simple_english else "No response provided to address the question prompt.",
+                "tip": "Start with a short main point. Then share one real example." if simple_english else "Begin by directly addressing the question with a high-level summary, followed by a concrete example.",
                 "star_method_analysis": {
                     "used_star": False,
-                    "feedback": "No answer provided to analyze structure."
+                    "feedback": "No answer was given to check STAR (Situation, Task, Action, Result)." if simple_english else "No answer provided to analyze structure."
                 },
                 "star_analysis": star_analysis,
-                "suggestions": [
-                    "Answer field was submitted empty.",
-                    "Please formulate a response of at least 2-3 sentences."
-                ],
-                "feedback": "The candidate did not provide an answer. Prompt evaluation requires written or spoken input.",
+                "suggestions": (
+                    [
+                        "Your answer box was empty.",
+                        "Write 2 or 3 short sentences to explain your idea.",
+                    ]
+                    if simple_english
+                    else [
+                        "Answer field was submitted empty.",
+                        "Please formulate a response of at least 2-3 sentences.",
+                    ]
+                ),
+                "feedback": "No answer was sent. Please write or speak your answer to get feedback." if simple_english else "The candidate did not provide an answer. Prompt evaluation requires written or spoken input.",
                 "interviewer_style": style_cfg["id"],
                 "interviewer_style_name": style_cfg["name"],
                 "interviewer_style_badge": style_cfg["badge_class"],
@@ -413,6 +430,9 @@ class InterviewAgent:
         system_instruction = rendered.system_instruction
         if style_cfg.get("system_instruction_addon"):
             system_instruction += f"\n\n{style_cfg['system_instruction_addon']}"
+        if simple_english:
+            from utils.simple_english_settings import apply_simple_english_instruction
+            system_instruction = apply_simple_english_instruction(system_instruction, True)
 
         try:
             # Query Gemini for the answer evaluation with hardened security instructions
