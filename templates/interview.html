@@ -251,6 +251,29 @@
               </div>
             </div>
 
+            <nav aria-label="Interview role track selection" class="d-flex flex-wrap gap-2 p-2 bg-white rounded-pill border shadow-sm mb-2" id="interviewTrackSelector">
+              <span class="small fw-bold text-muted align-self-center ps-2 me-1">Track:</span>
+              <a href="/interview/{{ analysis_id }}?track=general{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if (selected_track is not defined or selected_track != 'data_ml') else 'btn-outline-secondary border-0' }}">
+                <i class="fa-solid fa-laptop-code me-1"></i> General Software
+              </a>
+              <a href="/interview/{{ analysis_id }}?track=data_ml{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if (selected_track is defined and selected_track == 'data_ml') else 'btn-outline-secondary border-0' }}" id="btnSelectDataMlTrack">
+                <i class="fa-solid fa-chart-simple me-1"></i> Data / ML / Analytics ({{ data_ml_summary.total_questions if data_ml_summary is defined and data_ml_summary else 45 }} Qs)
+              </a>
+            </nav>
+
+            {% if selected_track is defined and selected_track == 'data_ml' and data_ml_summary is defined and data_ml_summary %}
+            <nav aria-label="Data and ML topic filter" class="d-flex flex-wrap gap-2 p-2 bg-light rounded-pill border mb-2" id="dataMlTopicFilter">
+              <span class="small fw-bold text-muted align-self-center ps-2 me-1">Topic:</span>
+              <a href="/interview/{{ analysis_id }}?track=data_ml{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if not selected_topic else 'btn-outline-secondary border-0' }}">
+                All Topics
+              </a>
+              {% for t in data_ml_summary.topics %}
+              <a href="/interview/{{ analysis_id }}?track=data_ml&topic={{ t.id }}{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if selected_topic == t.id else 'btn-outline-secondary border-0' }}">
+                {{ t.label }} ({{ t.count }})
+              </a>
+              {% endfor %}
+            </nav>
+            {% else %}
             <nav aria-label="Interview round selection" class="d-flex flex-wrap gap-2 p-2 bg-light rounded-pill border">
               <span class="small fw-bold text-muted align-self-center ps-2 me-1">Round:</span>
               <a href="/interview/{{ analysis_id }}{% if selected_difficulty and selected_difficulty != 'Intermediate' %}?difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if (active_round is not defined or active_round == 'All') else 'btn-outline-secondary border-0' }}">
@@ -266,6 +289,7 @@
                 <i class="fa-solid fa-people-arrows me-1"></i> Behavioral Round (5 Qs)
               </a>
             </nav>
+            {% endif %}
             <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
               {% if selected_difficulty == 'Beginner' %}
                 <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
@@ -283,13 +307,13 @@
             <!-- Difficulty Tier Selector (#266) -->
             <nav aria-label="Interview difficulty selection" class="d-flex flex-wrap gap-2 p-2 bg-white rounded-pill border shadow-sm">
               <span class="small fw-bold text-muted align-self-center ps-2 me-1">Difficulty:</span>
-              <a href="/interview/{{ analysis_id }}?difficulty=Beginner{% if active_round and active_round != 'All' %}&round={{ active_round }}{% endif %}{% if current_style and current_style != 'friendly' %}&style={{ current_style }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-success text-white' if selected_difficulty == 'Beginner' else 'btn-outline-success border-0' }}">
+              <a href="/interview/{{ analysis_id }}?difficulty=Beginner{% if selected_track is defined and selected_track == 'data_ml' %}&track=data_ml{% if selected_topic %}&topic={{ selected_topic }}{% endif %}{% elif active_round and active_round != 'All' %}&round={{ active_round }}{% endif %}{% if current_style and current_style != 'friendly' %}&style={{ current_style }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-success text-white' if selected_difficulty == 'Beginner' else 'btn-outline-success border-0' }}">
                 <i class="fa-solid fa-seedling me-1"></i> Beginner
               </a>
-              <a href="/interview/{{ analysis_id }}?difficulty=Intermediate{% if active_round and active_round != 'All' %}&round={{ active_round }}{% endif %}{% if current_style and current_style != 'friendly' %}&style={{ current_style }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary text-white' if (not selected_difficulty or selected_difficulty == 'Intermediate') else 'btn-outline-primary border-0' }}">
+              <a href="/interview/{{ analysis_id }}?difficulty=Intermediate{% if selected_track is defined and selected_track == 'data_ml' %}&track=data_ml{% if selected_topic %}&topic={{ selected_topic }}{% endif %}{% elif active_round and active_round != 'All' %}&round={{ active_round }}{% endif %}{% if current_style and current_style != 'friendly' %}&style={{ current_style }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary text-white' if (not selected_difficulty or selected_difficulty == 'Intermediate') else 'btn-outline-primary border-0' }}">
                 <i class="fa-solid fa-chart-line me-1"></i> Intermediate
               </a>
-              <a href="/interview/{{ analysis_id }}?difficulty=Advanced{% if active_round and active_round != 'All' %}&round={{ active_round }}{% endif %}{% if current_style and current_style != 'friendly' %}&style={{ current_style }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-danger text-white' if selected_difficulty == 'Advanced' else 'btn-outline-danger border-0' }}">
+              <a href="/interview/{{ analysis_id }}?difficulty=Advanced{% if selected_track is defined and selected_track == 'data_ml' %}&track=data_ml{% if selected_topic %}&topic={{ selected_topic }}{% endif %}{% elif active_round and active_round != 'All' %}&round={{ active_round }}{% endif %}{% if current_style and current_style != 'friendly' %}&style={{ current_style }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-danger text-white' if selected_difficulty == 'Advanced' else 'btn-outline-danger border-0' }}">
                 <i class="fa-solid fa-fire me-1"></i> Advanced
               </a>
               <span class="ms-auto pe-2 align-self-center">

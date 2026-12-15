@@ -296,6 +296,31 @@ def interview(analysis_id: str) -> str:
         normalize_style_id,
         apply_interviewer_style_to_questions,
     )
+    from utils.data_ml_interview_service import (
+        TRACK_DATA_ML,
+        TRACK_GENERAL,
+        build_data_ml_session_questions,
+        get_data_ml_track_summary,
+        normalize_data_ml_topic,
+        normalize_interview_track,
+    )
+
+    has_explicit_track = "track" in request.args
+    raw_track = (
+        request.args.get("track")
+        if has_explicit_track
+        else ("" if reset_requested else saved_filters.get("track", ""))
+    )
+    selected_track = normalize_interview_track(raw_track)
+    selected_topic = normalize_data_ml_topic(
+        request.args.get("topic") if "topic" in request.args else saved_filters.get("topic", "")
+    ) if selected_track == TRACK_DATA_ML else ""
+    data_ml_summary = get_data_ml_track_summary()
+
+    if not reset_requested:
+        saved_filters_map[analysis_id]["track"] = selected_track
+        saved_filters_map[analysis_id]["topic"] = selected_topic
+        flask_session["interview_filters"] = saved_filters_map
     req_style = request.args.get("style") or flask_session.get("interviewer_style") or "friendly"
     selected_style = normalize_style_id(req_style)
     flask_session["interviewer_style"] = selected_style
@@ -309,7 +334,11 @@ def interview(analysis_id: str) -> str:
     else:
         diff_slug = selected_difficulty.lower()
         session_id_parts = [analysis_id]
-        if active_round in round_map.values():
+        if selected_track == TRACK_DATA_ML:
+            session_id_parts.append(TRACK_DATA_ML)
+            if selected_topic:
+                session_id_parts.append(selected_topic)
+        elif active_round in round_map.values():
             session_id_parts.append(raw_round)
         if diff_slug != "intermediate":
             session_id_parts.append(diff_slug)
@@ -321,8 +350,14 @@ def interview(analysis_id: str) -> str:
     interview_session = get_interview_session(session_id)
 
     if not interview_session:
-        # Check if questions should be generated from difficulty catalog
-        if diff_slug != "intermediate":
+        # Check if Data/ML track or difficulty catalog should supply questions (#1940, #266)
+        if selected_track == TRACK_DATA_ML:
+            flat_questions_list = build_data_ml_session_questions(
+                difficulty=selected_difficulty,
+                topic=selected_topic or None,
+                count=10,
+            )
+        elif diff_slug != "intermediate":
             flat_questions_list = generate_difficulty_interview_questions(
                 difficulty=selected_difficulty,
                 target_company=analysis_record.get("company_name", "General"),
@@ -357,13 +392,14 @@ def interview(analysis_id: str) -> str:
                     q_idx += 1
 
         # Ensure session contains at least 5 questions (#496)
-        flat_questions_list = live_interview_agent.ensure_minimum_session_questions(
-            flat_questions_list,
-            round_type=active_round,
-            target_role=analysis_record.get("job_title", "Software Engineer"),
-            target_company=analysis_record.get("company_name", "General"),
-            min_count=5
-        )
+        if selected_track != TRACK_DATA_ML:
+            flat_questions_list = live_interview_agent.ensure_minimum_session_questions(
+                flat_questions_list,
+                round_type=active_round,
+                target_role=analysis_record.get("job_title", "Software Engineer"),
+                target_company=analysis_record.get("company_name", "General"),
+                min_count=5
+            )
 
         # Apply interviewer style formatting & metadata (#686)
         flat_questions_list = apply_interviewer_style_to_questions(flat_questions_list, selected_style)
@@ -450,7 +486,30 @@ def interview(analysis_id: str) -> str:
         company_name=analysis_record.get("company_name", "General"),
         filters_restored=filters_restored,
         filters_reset=reset_requested,
+        selected_track=selected_track,
+        selected_topic=selected_topic,
+        data_ml_summary=data_ml_summary,
     )
+
+
+@interview_bp.route("/api/interview/data-ml-questions", methods=["GET"])
+def api_data_ml_interview_questions():
+    """Return curated Data/ML mock interview bank filtered optionally by topic/difficulty (#1940)."""
+    from utils.data_ml_interview_service import (
+        filter_data_ml_questions,
+        get_data_ml_track_summary,
+    )
+
+    topic = request.args.get("topic")
+    difficulty = request.args.get("difficulty")
+    questions = filter_data_ml_questions(topic=topic, difficulty=difficulty)
+    return jsonify(
+        {
+            "success": True,
+            "summary": get_data_ml_track_summary(),
+            "questions": questions,
+        }
+    ), 200
 
 
 @interview_bp.route("/interview/<analysis_id>/submit", methods=["POST"])
