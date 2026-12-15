@@ -220,6 +220,25 @@ def video_readiness_check() -> str:
     return render_template("video_readiness.html")
 
 
+@interview_bp.route("/interview/async-rehearsal", methods=["GET"])
+def async_rehearsal_view() -> str:
+    """Render the browser-only async recorded interview rehearsal workspace (#1942)."""
+    from utils.async_video_rehearsal import get_async_rehearsal_config
+
+    return render_template(
+        "async_video_rehearsal.html",
+        rehearsal=get_async_rehearsal_config(),
+    )
+
+
+@interview_bp.route("/api/interview/async-rehearsal/config", methods=["GET"])
+def api_async_rehearsal_config():
+    """Return fixed 30s/90s rehearsal timer settings, prompts, and self-review checklist (#1942)."""
+    from utils.async_video_rehearsal import get_async_rehearsal_config
+
+    return jsonify({"success": True, "rehearsal": get_async_rehearsal_config()}), 200
+
+
 @interview_bp.route("/interview/<analysis_id>")
 def interview(analysis_id: str) -> str:
     """
