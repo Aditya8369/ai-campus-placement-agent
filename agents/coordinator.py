@@ -65,13 +65,15 @@ class CoordinatorAgent:
         self,
         resume_text: str,
         selected_options: Dict[str, Any],
+        simple_english: bool = False,
     ) -> str:
         company_name = selected_options.get("company_name") or "General Tech Company"
         target_role = selected_options.get("target_role") or "Software Development Engineer"
         job_description = selected_options.get("job_description") or "Not provided"
         prompt_version = getattr(Config, "PROMPT_VERSION", "2026.12.1")
+        use_simple = bool(simple_english or selected_options.get("simple_english"))
 
-        return f"""
+        prompt_body = f"""
 [PromptVersion: {prompt_version}]
 You are the CoordinatorAgent for the AI Campus Placement Agent.
 Analyze the candidate's resume against the target role and company, and return a single structured JSON response.
@@ -84,6 +86,13 @@ Job Description:
 Candidate Resume Text:
 {resume_text[:8000]}
 """.strip()
+        if use_simple:
+            from utils.simple_english_settings import get_simple_english_instruction
+            directive = get_simple_english_instruction(True)
+            if directive:
+                prompt_body = f"{prompt_body}\n\n{directive}"
+        return prompt_body
+
     def run(
         self,
         user_id: str,
@@ -91,6 +100,7 @@ Candidate Resume Text:
         selected_options: Optional[Dict[str, Any]] = None,
         bypass_cache: bool = False,
         analysis_id: Optional[str] = None,
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Executes the multi-agent evaluation:
@@ -125,7 +135,15 @@ Candidate Resume Text:
             user_id,
         )
 
-        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        use_simple = bool(simple_english or options.get("simple_english"))
+        if use_simple:
+            prompt = self._build_coordinator_prompt(
+                resume_text=resume_text,
+                selected_options=options,
+                simple_english=True,
+            )
+        else:
+            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
         raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
 
         if not isinstance(raw_result, dict):
@@ -149,6 +167,7 @@ Candidate Resume Text:
         company_name: str = "General",
         on_progress: Optional[Any] = None,
         response_language: str = "en",
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Runs the placement preparation analysis workflow using a single Gemini model call.
@@ -228,6 +247,9 @@ Candidate Resume Text:
                 secure_system_instruction = secure_system_instruction + "\n" + lang_directive
         except Exception:
             pass
+        if simple_english:
+            from utils.simple_english_settings import apply_simple_english_instruction
+            secure_system_instruction = apply_simple_english_instruction(secure_system_instruction, True)
 
         # 5. Call the Gemini API with structured JSON configs, with one-time retry for format failures
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
@@ -498,6 +520,11 @@ Candidate Resume Text:
         }
         if pipeline_result.section_errors:
             combined_payload["section_errors"] = dict(pipeline_result.section_errors)
+        try:
+            from utils.outdated_resume_sections import detect_outdated_resume_sections
+            combined_payload["outdated_sections_audit"] = detect_outdated_resume_sections(resume_text or "")
+        except Exception as outdated_err:
+            logger.warning(f"Non-blocking outdated sections check error in CoordinatorAgent: {outdated_err}")
 
         logger.info("CoordinatorAgent: Multi-agent processing complete.")
         return combined_payload
@@ -599,7 +626,15 @@ Candidate Resume Text:
                 return cached_result
 
         logger.info("Executing CoordinatorAgent LLM pipeline model=%s", self.model_name)
-        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        use_simple = bool(simple_english or options.get("simple_english"))
+        if use_simple:
+            prompt = self._build_coordinator_prompt(
+                resume_text=resume_text,
+                selected_options=options,
+                simple_english=True,
+            )
+        else:
+            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
         raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
 
         if not isinstance(raw_result, dict):

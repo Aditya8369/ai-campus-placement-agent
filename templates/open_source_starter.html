@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Open-Source Starter Path - AI Campus Placement{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="openSourceStarterPage">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h2 fw-bold mb-1">
+        <i class="fa-solid fa-code-branch text-primary me-2"></i>Open-Source Starter Path
+      </h1>
+      <p class="text-secondary mb-0">
+        A beginner-friendly guide to picking a project, landing your first PR, and showcasing contributions on your resume.
+      </p>
+    </div>
+    <div class="text-end">
+      <span id="ossProgressBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fs-6">
+        {{ guide.completed_count }} / {{ guide.total_count }} Completed ({{ guide.progress_percent }}%)
+      </span>
+      <div class="small text-muted mt-1" id="ossLastReviewed">
+        Programme list last reviewed: <strong>{{ guide.last_reviewed }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="progress mb-4" style="height: 10px;" role="progressbar" aria-label="Open-source checklist progress" aria-valuenow="{{ guide.progress_percent }}" aria-valuemin="0" aria-valuemax="100">
+    <div id="ossProgressBar" class="progress-bar" style="width: {{ guide.progress_percent }}%;"></div>
+  </div>
+
+  <!-- 1. Step-by-Step Starter Path & Tick-Off Checklist -->
+  <section class="mb-5" aria-label="Step-by-step open-source starter path">
+    <h2 class="h4 fw-bold mb-3">1. Four-Step Contribution Path</h2>
+    <div class="row g-3">
+      {% for step in guide.steps %}
+      <div class="col-md-6">
+        <div class="card shadow-sm border h-100 rounded-4">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="badge bg-primary rounded-pill">Step {{ step.order }}</span>
+              <span class="small text-muted step-progress-count" data-step-id="{{ step.id }}">
+                {{ step.completed_count }}/{{ step.total_count }}
+              </span>
+            </div>
+            <h3 class="h5 fw-bold mb-1">{{ step.title }}</h3>
+            <p class="small text-secondary mb-3">{{ step.summary }}</p>
+
+            <ul class="list-group list-group-flush">
+              {% for item in step.checklist %}
+              <li class="list-group-item px-0 border-0 py-1">
+                <label class="form-check d-flex align-items-start gap-2 mb-0" style="cursor: pointer;">
+                  <input
+                    class="form-check-input oss-checklist-checkbox mt-1 flex-shrink-0"
+                    type="checkbox"
+                    data-item-id="{{ item.id }}"
+                    {% if item.completed %}checked{% endif %}
+                  >
+                  <span class="small {% if item.completed %}text-decoration-line-through text-muted{% endif %}">
+                    {{ item.text }}
+                  </span>
+                </label>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 2. Copyable Resume Contribution Templates -->
+  <section class="mb-5" aria-label="Resume templates for open-source contributions">
+    <h2 class="h4 fw-bold mb-3">2. Resume Templates for Listing Contributions</h2>
+    <div class="row g-3">
+      {% for tmpl in guide.resume_templates %}
+      <div class="col-lg-4">
+        <div class="card shadow-sm border h-100 rounded-4">
+          <div class="card-body p-4 d-flex flex-column justify-content-between">
+            <div>
+              <h3 class="h6 fw-bold mb-2">{{ tmpl.title }}</h3>
+              <pre class="bg-light p-3 rounded-3 small text-dark mb-3 oss-template-text" id="tmpl_{{ tmpl.id }}" style="white-space: pre-wrap; font-family: inherit;">{{ tmpl.template }}</pre>
+            </div>
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm rounded-pill align-self-start btn-copy-oss-template"
+              data-target-id="tmpl_{{ tmpl.id }}"
+            >
+              <i class="fa-regular fa-copy me-1"></i> Copy Template
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 3. Curated Open-Source Programmes -->
+  <section class="mb-4" aria-label="Well-known open-source programmes">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h2 class="h4 fw-bold mb-0">3. Well-Known Open-Source Programmes</h2>
+      <span class="badge bg-light text-secondary border">Last reviewed: {{ guide.last_reviewed }}</span>
+    </div>
+    <div class="row g-3">
+      {% for prog in guide.programs %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm border h-100 rounded-4">
+          <div class="card-body p-4 d-flex flex-column justify-content-between">
+            <div>
+              <h3 class="h6 fw-bold mb-1">{{ prog.name }}</h3>
+              <p class="small text-secondary mb-2">{{ prog.tagline }}</p>
+              <div class="small text-muted mb-3">
+                <div><strong>Cycle:</strong> {{ prog.cycle }}</div>
+                <div><strong>Focus:</strong> {{ prog.focus }}</div>
+              </div>
+            </div>
+            <a
+              href="{{ prog.url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-outline-secondary btn-sm rounded-pill align-self-start oss-program-link"
+            >
+              Visit Programme <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<script src="{{ url_for('static', filename='js/open_source_starter.js') }}"></script>
+{% endblock %}
