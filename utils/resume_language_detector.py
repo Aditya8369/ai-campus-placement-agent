@@ -16,6 +16,8 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
+logger = logging.getLogger(__name__)
+
 # Language common stop-word corpora and resume markers
 LANGUAGE_PROFILES = {
     "en": {
@@ -382,8 +384,8 @@ class ResumeLanguageDetector:
                 "message": "Resume language verified as English. Ready for full evaluation.",
                 "recommendation": "All placement assessment agents fully support this language.",
             }
-        logger.info("Resume language check: detected_code=%s", result["detected_code"])
-        return result
+            logger.info("Resume language check: detected_code=%s", result["detected_code"])
+            return result
 
         # Non-English Latin language detected; compute share vs English keywords
         en_occ = occurrence_scores.get("en", 0)

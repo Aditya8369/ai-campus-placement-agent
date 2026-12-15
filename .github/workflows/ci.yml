@@ -36,12 +36,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
-          pip install pytest pytest-cov hypothesis
+          pip install pytest pytest-cov hypothesis flake8
 
-          - name: Run Linting Checks
+      - name: Run Linting Checks
         run: |
-          flake8 .
-          black --check .
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
 
       - name: Run Automated Accessibility Regression Tests
         env:
@@ -76,6 +75,42 @@ jobs:
       - name: Verify Route Contract & Frontend URLs
         run: |
           python utils/route_contract.py
+
+  pre-commit:
+    name: Pre-Commit Hooks (Format, Lint, Whitespace & Secret Scan)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install pre-commit
+        run: |
+          python -m pip install --upgrade pip
+          pip install pre-commit
+
+      - name: Run repository hygiene & secret-scanning hooks
+        run: |
+          pre-commit run trailing-whitespace --all-files --show-diff-on-failure
+          pre-commit run end-of-file-fixer --all-files --show-diff-on-failure
+          pre-commit run check-yaml --all-files --show-diff-on-failure
+          pre-commit run check-added-large-files --all-files --show-diff-on-failure
+          pre-commit run check-merge-conflict --all-files --show-diff-on-failure
+          pre-commit run debug-statements --all-files --show-diff-on-failure
+          pre-commit run detect-private-key --all-files --show-diff-on-failure
+          pre-commit run gitleaks --all-files --show-diff-on-failure
+
+      - name: Run formatter & linter hooks on changed PR files
+        if: github.event_name == 'pull_request'
+        run: |
+          pre-commit run --from-ref ${{ github.event.pull_request.base.sha }} --to-ref ${{ github.event.pull_request.head.sha }} --show-diff-on-failure
 
   lint:
     name: Code Linting & Style Enforcement
@@ -303,6 +338,42 @@ jobs:
           path: coverage.xml
           retention-days: 7
 
+      - name: Check Coverage Threshold & Build PR Summary
+        if: always() && matrix.python-version == '3.11'
+        run: |
+          python scripts/check_coverage.py --xml coverage.xml --pyproject pyproject.toml --summary-out coverage-summary.md
+
+      - name: Publish Coverage Summary on Pull Request
+        uses: actions/github-script@v9
+        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('coverage-summary.md')) return;
+            const body = fs.readFileSync('coverage-summary.md', 'utf8');
+            const marker = '### Test Coverage Summary';
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
   postgres-integration-tests:
     name: PostgreSQL Database & Migration Tests
     runs-on: ubuntu-latest
@@ -521,5 +592,3 @@ jobs:
       - name: Verify Dead Code Checker Fails on New Findings
         run: |
           pytest tests/test_dead_code_and_dependencies.py -v --no-cov
-
-

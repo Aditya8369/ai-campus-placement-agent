@@ -6,7 +6,56 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from config import Config
+try:
+    from config import Config
+except Exception:
+    class Config:  # type: ignore[no-redef]
+        DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
+        MAX_RESUME_VERSIONS_PER_USER = max(1, int(os.getenv("MAX_RESUME_VERSIONS_PER_USER", "10")))
+
+DEFAULT_MAX_RESUME_VERSIONS = 10
+
+SECTION_DEFINITIONS: List[Dict[str, Any]] = [
+    {
+        "key": "summary",
+        "label": "Summary",
+        "heading_re": re.compile(r"^(?:summary|professional\s+summary|objective|career\s+objective|profile)\b[:\- ]*$", re.IGNORECASE),
+        "inline_re": re.compile(r"^\s*(?:summary|objective|profile)\b", re.IGNORECASE),
+    },
+    {
+        "key": "skills",
+        "label": "Skills",
+        "heading_re": re.compile(r"^(?:skills|technical\s+skills|core\s+competencies|tech\s+stack|technologies)\b[:\- ]*$", re.IGNORECASE),
+        "inline_re": re.compile(r"^\s*(?:skills|technical\s+skills|technologies)\b", re.IGNORECASE),
+    },
+    {
+        "key": "experience",
+        "label": "Experience",
+        "heading_re": re.compile(r"^(?:experience|work\s+experience|professional\s+experience|internships?|employment)\b[:\- ]*$", re.IGNORECASE),
+        "inline_re": re.compile(r"^\s*(?:experience|work\s+experience|internships?)\b", re.IGNORECASE),
+    },
+    {
+        "key": "projects",
+        "label": "Projects",
+        "heading_re": re.compile(r"^(?:projects|academic\s+projects|personal\s+projects|key\s+projects)\b[:\- ]*$", re.IGNORECASE),
+        "inline_re": re.compile(r"^\s*(?:projects|academic\s+projects|personal\s+projects)\b", re.IGNORECASE),
+    },
+    {
+        "key": "education",
+        "label": "Education",
+        "heading_re": re.compile(r"^(?:education|academics|academic\s+background|qualifications)\b[:\- ]*$", re.IGNORECASE),
+        "inline_re": re.compile(r"^\s*(?:education|academics|qualifications)\b", re.IGNORECASE),
+    },
+]
+
+EXPERIENCE_ACTION_VERBS_RE = re.compile(
+    r"\b(?:built|developed|designed|architected|implemented|optimized|engineered|scaled|reduced|increased|launched|deployed|led|automated)\b",
+    re.IGNORECASE,
+)
+EDUCATION_SIGNALS_RE = re.compile(
+    r"\b(?:b\.?tech|b\.?e|bachelor|master|m\.?tech|mca|bca|bsc|msc|university|college|institute|cgpa|gpa|20\d{2})\b",
+    re.IGNORECASE,
+)
 
 TRACKED_RESUME_KEYWORDS = frozenset(
     {
@@ -148,18 +197,159 @@ def compute_heuristic_resume_score(resume_text: str) -> float:
     return round(min(100.0, section_pts + kw_pts + metric_pts + length_pts), 1)
 
 
+def get_max_resume_versions(max_versions: Optional[int] = None) -> int:
+    """Returns the configured maximum number of saved resume versions per account."""
+    if max_versions is not None:
+        return max(1, int(max_versions))
+    configured = getattr(Config, "MAX_RESUME_VERSIONS_PER_USER", DEFAULT_MAX_RESUME_VERSIONS)
+    try:
+        return max(1, int(configured))
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_RESUME_VERSIONS
+
+
+def _extract_section_blocks(resume_text: str) -> Dict[str, str]:
+    """Splits resume text into section blocks keyed by canonical section key."""
+    blocks: Dict[str, List[str]] = {cfg["key"]: [] for cfg in SECTION_DEFINITIONS}
+    current_key: Optional[str] = None
+
+    for raw_line in (resume_text or "").splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+
+        matched_key = None
+        for cfg in SECTION_DEFINITIONS:
+            if cfg["heading_re"].match(stripped):
+                matched_key = cfg["key"]
+                break
+        if matched_key is None:
+            for cfg in SECTION_DEFINITIONS:
+                if cfg["inline_re"].match(stripped) and len(stripped.split()) <= 5:
+                    matched_key = cfg["key"]
+                    break
+
+        if matched_key is not None:
+            current_key = matched_key
+            continue
+
+        if current_key is not None:
+            blocks[current_key].append(stripped)
+
+    return {k: "\n".join(lines).strip() for k, lines in blocks.items()}
+
+
+def compute_section_scores(resume_text: str) -> Dict[str, float]:
+    """Computes deterministic 0-100 section scores for core resume sections."""
+    text = (resume_text or "").strip()
+    if not text:
+        return {cfg["key"]: 0.0 for cfg in SECTION_DEFINITIONS}
+
+    blocks = _extract_section_blocks(text)
+    scores: Dict[str, float] = {}
+
+    for cfg in SECTION_DEFINITIONS:
+        key = cfg["key"]
+        block = blocks.get(key, "")
+        has_heading = bool(block) or bool(re.search(rf"(?mi)^\s*{key}\b", text))
+        if not has_heading:
+            scores[key] = 0.0
+            continue
+
+        words = block.split()
+        word_count = len(words)
+        section_score = 35.0  # Section heading present
+
+        if key == "summary":
+            section_score += min(45.0, word_count * 2.5)
+            if extract_resume_keywords(block):
+                section_score += 20.0
+        elif key == "skills":
+            kw_count = len(extract_resume_keywords(block or text))
+            section_score += min(45.0, kw_count * 7.5)
+            section_score += min(20.0, word_count * 1.5)
+        elif key in ("experience", "projects"):
+            kw_count = len(extract_resume_keywords(block))
+            verbs = len(EXPERIENCE_ACTION_VERBS_RE.findall(block))
+            metrics = len(QUANTIFIED_IMPACT_RE.findall(block))
+            section_score += min(25.0, word_count * 0.8)
+            section_score += min(15.0, kw_count * 5.0)
+            section_score += min(15.0, verbs * 5.0)
+            section_score += min(10.0, metrics * 5.0)
+        elif key == "education":
+            edu_hits = len(EDUCATION_SIGNALS_RE.findall(block))
+            section_score += min(35.0, edu_hits * 12.0)
+            section_score += min(30.0, word_count * 2.5)
+
+        scores[key] = round(min(100.0, section_score), 1)
+
+    return scores
+
+
 def _serialize_version_row(row: sqlite3.Row) -> Dict[str, Any]:
     item = dict(row)
-    item["keywords"] = extract_resume_keywords(item.get("resume_text") or "")
-    item["keyword_count"] = len(item["keywords"])
+    text = item.get("resume_text") or ""
+    keywords = extract_resume_keywords(text)
+    item["keywords"] = keywords
+    item["detected_keywords"] = list(keywords)
+    item["keyword_count"] = len(keywords)
+    item["section_scores"] = compute_section_scores(text)
     return item
+
+
+def _fetch_owned_version(
+    conn: sqlite3.Connection,
+    user_id: str,
+    version_id: str,
+    action: str = "access",
+) -> sqlite3.Row:
+    """Fetches a resume version row and strictly verifies owner user_id."""
+    clean_user = str(user_id or "").strip()
+    clean_id = str(version_id or "").strip()
+    if not clean_user:
+        raise ResumeDiffError("User account ID is required.", status_code=401)
+
+    row = conn.execute(
+        "SELECT * FROM resume_versions WHERE id = ?",
+        (clean_id,),
+    ).fetchone()
+    if not row:
+        raise ResumeDiffError("Resume revision not found.", status_code=404)
+    if str(row["user_id"]) != clean_user:
+        raise ResumeDiffError(
+            f"Access denied: only the owner can {action} this resume version.",
+            status_code=403,
+        )
+    return row
+
+
+def count_resume_versions(
+    user_id: str,
+    db_path: Optional[str] = None,
+) -> int:
+    clean_user = str(user_id or "").strip()
+    if not clean_user:
+        return 0
+    conn = get_resume_versions_db_connection(db_path)
+    try:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM resume_versions WHERE user_id = ?",
+            (clean_user,),
+        ).fetchone()
+        return int(row[0]) if row else 0
+    finally:
+        conn.close()
 
 
 def save_resume_version(
     user_id: str,
     payload: Dict[str, Any],
     db_path: Optional[str] = None,
+    max_versions: Optional[int] = None,
 ) -> Dict[str, Any]:
+    clean_user = str(user_id or "").strip()
+    if not clean_user:
+        raise ResumeDiffError("User account ID is required.", status_code=401)
     if not isinstance(payload, dict):
         raise ResumeDiffError("Invalid resume version payload.")
 
@@ -170,6 +360,14 @@ def save_resume_version(
     resume_text = str(payload.get("resume_text") or "").replace("\r\n", "\n").strip()
     if len(resume_text) < 30:
         raise ResumeDiffError("Resume text must contain at least 30 characters.")
+
+    limit = get_max_resume_versions(max_versions)
+    if count_resume_versions(clean_user, db_path=db_path) >= limit:
+        raise ResumeDiffError(
+            f"Resume version limit reached (maximum {limit} versions per account). "
+            "Rename or delete an existing version before saving another.",
+            status_code=400,
+        )
 
     raw_score = payload.get("ats_score")
     if raw_score is not None and str(raw_score).strip() != "":
@@ -242,16 +440,57 @@ def list_resume_versions(
         conn.close()
 
 
+def rename_resume_version(
+    user_id: str,
+    version_id: str,
+    new_label: str,
+    db_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Renames a saved resume version after enforcing strict owner-only access."""
+    clean_label = str(new_label or "").strip()
+    if not clean_label:
+        raise ResumeDiffError("Version label is required.", status_code=400)
+
+    conn = get_resume_versions_db_connection(db_path)
+    try:
+        _fetch_owned_version(conn, user_id, version_id, action="rename")
+        conn.execute(
+            "UPDATE resume_versions SET version_label = ? WHERE id = ? AND user_id = ?",
+            (clean_label[:120], str(version_id).strip(), str(user_id).strip()),
+        )
+        conn.commit()
+        updated_row = _fetch_owned_version(conn, user_id, version_id, action="read")
+        return _serialize_version_row(updated_row)
+    finally:
+        conn.close()
+
+
 def delete_resume_version(
     user_id: str,
     version_id: str,
     db_path: Optional[str] = None,
 ) -> bool:
+    clean_user = str(user_id or "").strip()
+    clean_id = str(version_id or "").strip()
+    if not clean_user:
+        raise ResumeDiffError("User account ID is required.", status_code=401)
+
     conn = get_resume_versions_db_connection(db_path)
     try:
+        row = conn.execute(
+            "SELECT user_id FROM resume_versions WHERE id = ?",
+            (clean_id,),
+        ).fetchone()
+        if not row:
+            return False
+        if str(row["user_id"]) != clean_user:
+            raise ResumeDiffError(
+                "Access denied: only the owner can delete this resume version.",
+                status_code=403,
+            )
         cursor = conn.execute(
             "DELETE FROM resume_versions WHERE id = ? AND user_id = ?",
-            (version_id, user_id),
+            (clean_id, clean_user),
         )
         conn.commit()
         return cursor.rowcount > 0
@@ -270,9 +509,9 @@ def compare_resume_versions(
     and computes:
       - Side-by-side line diff rows (`equal`, `added`, `removed`, `modified`)
       - Added & removed line counts
-      - Newly gained keywords and dropped keywords
-      - Word-count delta
-      - ATS / readiness score delta
+      - Per-section score comparison and higher-scoring version indicator
+      - Detected keywords (`shared_keywords`, `gained_keywords`, `lost_keywords`)
+      - Word-count delta and ATS / readiness score delta
     """
     clean_base_id = (base_version_id or "").strip()
     clean_target_id = (target_version_id or "").strip()
@@ -281,21 +520,20 @@ def compare_resume_versions(
 
     conn = get_resume_versions_db_connection(db_path)
     try:
-        base_row = conn.execute(
-            "SELECT * FROM resume_versions WHERE id = ? AND user_id = ?",
-            (clean_base_id, user_id),
-        ).fetchone()
-        target_row = conn.execute(
-            "SELECT * FROM resume_versions WHERE id = ? AND user_id = ?",
-            (clean_target_id, user_id),
-        ).fetchone()
+        try:
+            base_row = _fetch_owned_version(conn, user_id, clean_base_id, action="compare")
+        except ResumeDiffError as exc:
+            if exc.status_code == 404:
+                raise ResumeDiffError("Base resume revision not found.", status_code=404) from exc
+            raise
+        try:
+            target_row = _fetch_owned_version(conn, user_id, clean_target_id, action="compare")
+        except ResumeDiffError as exc:
+            if exc.status_code == 404:
+                raise ResumeDiffError("Target resume revision not found.", status_code=404) from exc
+            raise
     finally:
         conn.close()
-
-    if not base_row:
-        raise ResumeDiffError("Base resume revision not found.", status_code=404)
-    if not target_row:
-        raise ResumeDiffError("Target resume revision not found.", status_code=404)
 
     base = _serialize_version_row(base_row)
     target = _serialize_version_row(target_row)
@@ -367,9 +605,45 @@ def compare_resume_versions(
     target_kw_set = set(target["keywords"])
     gained_keywords = sorted(target_kw_set - base_kw_set)
     lost_keywords = sorted(base_kw_set - target_kw_set)
+    shared_keywords = sorted(base_kw_set & target_kw_set)
+
+    base_sections = base["section_scores"]
+    target_sections = target["section_scores"]
+    section_comparison: List[Dict[str, Any]] = []
+    section_score_deltas: Dict[str, float] = {}
+    for cfg in SECTION_DEFINITIONS:
+        sec_key = cfg["key"]
+        b_score = float(base_sections.get(sec_key, 0.0))
+        t_score = float(target_sections.get(sec_key, 0.0))
+        s_delta = round(t_score - b_score, 1)
+        section_score_deltas[sec_key] = s_delta
+        section_comparison.append(
+            {
+                "section": sec_key,
+                "label": cfg["label"],
+                "base_score": b_score,
+                "target_score": t_score,
+                "delta": s_delta,
+                "delta_formatted": f"{s_delta:+.1f}",
+                "better": "target" if s_delta > 0 else ("base" if s_delta < 0 else "tie"),
+            }
+        )
 
     word_count_delta = int(target["word_count"]) - int(base["word_count"])
     score_delta = round(float(target["ats_score"]) - float(base["ats_score"]), 1)
+
+    if score_delta > 0:
+        winner = "target"
+        higher_id = target["id"]
+        higher_label = target["version_label"]
+    elif score_delta < 0:
+        winner = "base"
+        higher_id = base["id"]
+        higher_label = base["version_label"]
+    else:
+        winner = "tie"
+        higher_id = target["id"]
+        higher_label = "Tie"
 
     return {
         "base_version": {
@@ -379,6 +653,9 @@ def compare_resume_versions(
             "target_role": base["target_role"],
             "word_count": base["word_count"],
             "ats_score": base["ats_score"],
+            "section_scores": base_sections,
+            "keywords": base["keywords"],
+            "detected_keywords": base["detected_keywords"],
             "created_at": base["created_at"],
         },
         "target_version": {
@@ -388,17 +665,28 @@ def compare_resume_versions(
             "target_role": target["target_role"],
             "word_count": target["word_count"],
             "ats_score": target["ats_score"],
+            "section_scores": target_sections,
+            "keywords": target["keywords"],
+            "detected_keywords": target["detected_keywords"],
             "created_at": target["created_at"],
         },
+        "section_comparison": section_comparison,
         "metrics": {
             "score_delta": score_delta,
             "score_delta_formatted": f"{score_delta:+.1f}",
+            "winner": winner,
+            "higher_scoring_version_id": higher_id,
+            "higher_scoring_version_label": higher_label,
             "word_count_delta": word_count_delta,
             "word_count_delta_formatted": f"{word_count_delta:+d}",
             "added_lines": added_lines_count,
             "removed_lines": removed_lines_count,
+            "base_keywords": base["keywords"],
+            "target_keywords": target["keywords"],
+            "shared_keywords": shared_keywords,
             "gained_keywords": gained_keywords,
             "lost_keywords": lost_keywords,
+            "section_score_deltas": section_score_deltas,
         },
         "split_diff_rows": split_rows,
     }

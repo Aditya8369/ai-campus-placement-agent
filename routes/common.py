@@ -52,6 +52,7 @@ from utils.pdf_reader import (
     ALLOWED_RESUME_EXTENSIONS,
 )
 from utils.logger_config import register_sensitive_text, clear_sensitive_texts
+from utils.malware_scanner import MalwareDetectedError, MalwareScanError
 from utils.resume_info_extractor import extract_resume_information
 
 logger = logging.getLogger(__name__)
@@ -544,6 +545,14 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
                 except Exception as del_err:
                     logger.warning(f"Could not remove uploaded file {saved_file_path}: {del_err}")
             return extracted_resume_text, resume_filename, file_uuid, None
+        except (MalwareDetectedError, MalwareScanError) as av_err:
+            logger.warning("Upload rejected by malware scanner: %s", av_err)
+            if os.path.exists(saved_file_path):
+                try:
+                    os.remove(saved_file_path)
+                except Exception:
+                    pass
+            return None, None, None, str(av_err)
         except ScannedPDFError as spe:
             logger.warning(f"Scanned or image-only PDF rejected: {spe}")
             if not keep_files and os.path.exists(saved_file_path):
@@ -939,5 +948,3 @@ def _saved_job_description_fields(payload):
     if len(values["notes"]) > 5000:
         return None, "Notes must be 5,000 characters or fewer."
     return values, None
-
-

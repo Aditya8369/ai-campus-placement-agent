@@ -85,6 +85,9 @@ class GeminiHostedProvider(BaseLLMProvider):
         prompt: str,
         request_timeout: Optional[float] = None,
     ) -> str:
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise LLMProviderError("Cannot send an empty prompt to Gemini.")
+
         from google import genai
         from google.genai import types
 

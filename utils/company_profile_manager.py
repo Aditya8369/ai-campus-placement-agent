@@ -242,9 +242,9 @@ def seed_default_company_profiles() -> int:
                             wf.append(comp_info.get("hr_rounds")[:120])
                         if not wf:
                             wf = ["Online Assessment", "Technical Interview", "HR Discussion"]
-                        
+
                         tech_skills = comp_info.get("required_skills", []) or comp_info.get("frequent_topics", [])
-                        
+
                         cursor.execute("""
                             INSERT INTO company_profiles (
                                 id, company_name, industry, website_url, careers_url, overview,
@@ -1092,5 +1092,3 @@ def get_suggestion_stats() -> Dict[str, int]:
             "rejected": rejected,
             "total": pending + approved + rejected,
         }
-
-

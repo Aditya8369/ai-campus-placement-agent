@@ -134,5 +134,3 @@ def test_can_generate_report_blocked_when_limit_reached(monkeypatch):
     allowed, err = can_generate_report("test-user-full", custom_max_reports=20)
     assert allowed is False
     assert "report generation limit reached" in err
-
-

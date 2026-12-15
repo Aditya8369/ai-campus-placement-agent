@@ -167,7 +167,7 @@ def extract_contextual_snippet(text: str, skill: str, max_chars: int = 150) -> s
     """
     if not text:
         return ""
-    
+
     pattern = _build_skill_regex(skill)
     lines = text.splitlines()
     for line in lines:
@@ -219,7 +219,7 @@ def detect_skills_in_resume(
     # 2. Extract from Technical Skills section if parsed
     if not sections:
         sections = _safe_standardize_sections(resume_text)
-    
+
     if extract_skills_list is not None:
         extracted_from_skills_sec = extract_skills_list(sections.get("skills", ""), resume_text)
     else:
@@ -248,7 +248,7 @@ def generate_skill_guidance(skill_name: str) -> Tuple[str, str, List[str]]:
     for an unsupported or weakly supported skill.
     """
     clean_name = skill_name.strip()
-    
+
     # Check exact or partial match in guidance library
     matched_guidance = None
     for k, v in SKILL_PRACTICAL_GUIDANCE.items():
@@ -606,4 +606,3 @@ def _fallback_extract_skills(skills_text: str) -> List[str]:
         return []
     cleaned = re.sub(r"^(?:skills|technical\s+skills)\s*:\s*", "", skills_text.strip(), flags=re.IGNORECASE)
     return [part.strip(" \t\r\n-*•–") for part in re.split(r"[,;\n|]+", cleaned) if part.strip(" \t\r\n-*•–")]
-

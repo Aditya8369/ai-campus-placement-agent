@@ -570,7 +570,7 @@
             const url = analysisId
               ? `/api/role-prep/${analysisId}?role=${encodeURIComponent(selectedRole)}`
               : `/api/role-prep/generate`;
-            
+
             let res;
             if (analysisId) {
               res = await fetch(url);
@@ -835,4 +835,3 @@
   </script>
 </body>
 </html>
-

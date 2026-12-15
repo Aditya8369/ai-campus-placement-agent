@@ -45,9 +45,50 @@ class TestPersonalDetailsAdvisor(unittest.TestCase):
 
         for flag in res["flags"]:
             self.assertTrue(flag["why_left_out"])
+            self.assertTrue(flag["explanation"])
+            self.assertIn("remove", flag["suggestion"].lower())
             self.assertTrue(flag["excerpt"])
             self.assertTrue(flag["dismissible"])
             self.assertTrue(flag["advisory_only"])
+
+    def test_variants_dismissal_and_no_false_positives_on_similar_words(self):
+        # Similar technical / normal resume words must NOT trigger bias-field flags
+        similar_words_resume = (
+            "SUMMARY\n"
+            "UI Developer skilled in Adobe Photoshop, Photography Club coordinator, and Photogrammetry.\n"
+            "Built Single Sign-On (SSO) and Single-page React apps using Single Responsibility Principle.\n"
+            "Community: Open Source Maintainer at Mozilla & GDSC Lead.\n"
+            "Projects Section: Demand Forecast engine with faithful metric logging.\n"
+            "Reborn Analytics | 2024 - Present\n"
+        )
+        clean_res = detect_unnecessary_personal_details(similar_words_resume)
+        self.assertFalse(clean_res["has_flags"], f"Unexpected false positives: {clean_res['flags']}")
+        self.assertEqual(clean_res["flags"], [])
+
+        # Variant patterns for DOB, status: single, religion/faith, and photo
+        variants_resume = (
+            "DOB: 05/08/2002\n"
+            "Status: Single\n"
+            "Faith: Hindu\n"
+            "Photo: attached\n"
+        )
+        res = detect_unnecessary_personal_details(variants_resume)
+        cats = {f["category"] for f in res["flags"]}
+        self.assertEqual(cats, {"date_of_birth", "marital_status", "religion", "photo"})
+        for flag in res["flags"]:
+            self.assertTrue(flag["explanation"])
+            self.assertIn("remove", flag["suggestion"].lower())
+
+        # Dismissing one flag marks it dismissed while staying advisory
+        first_id = res["flags"][0]["id"]
+        dismissed_res = detect_unnecessary_personal_details(
+            variants_resume,
+            dismissed_flag_ids=[first_id],
+        )
+        self.assertEqual(dismissed_res["flag_count"], 4)
+        self.assertEqual(dismissed_res["active_flag_count"], 3)
+        self.assertEqual(dismissed_res["dismissed_flag_count"], 1)
+        self.assertTrue(dismissed_res["has_active_flags"])
 
     def test_embedded_photo_flag_triggered_when_present(self):
         res = detect_unnecessary_personal_details(

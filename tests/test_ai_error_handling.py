@@ -154,7 +154,7 @@ def test_generate_json_response_handles_api_error_service_unavailable(monkeypatc
 def test_create_safe_fallback_analysis_payload_structure():
     """Verify that create_safe_fallback_analysis_payload returns full schema matching all agents."""
     fallback = create_safe_fallback_analysis_payload(company_name="Amazon", error_reason="Rate limit")
-    
+
     assert "resume_analysis" in fallback
     assert fallback["resume_analysis"]["ats_score"] > 0
     assert len(fallback["resume_analysis"]["strengths"]) > 0
@@ -181,7 +181,7 @@ def test_analyze_route_flashes_friendly_error_on_ai_failure(monkeypatch):
     from agents.coordinator import CoordinatorAgent
     def mock_analyze_fail(*args, **kwargs):
         raise AIRateLimitError("Resource has been exhausted.")
-    
+
     monkeypatch.setattr(CoordinatorAgent, "analyze", mock_analyze_fail)
 
     app.config["TESTING"] = True

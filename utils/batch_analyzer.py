@@ -351,4 +351,3 @@ def run_batch_company_comparison(
             logger.error(f"Error persisting batch comparison {batch_id}: {e}")
 
     return batch_payload
-

@@ -267,7 +267,7 @@ def get_student_interview_sessions_with_status(student_id: str) -> List[Dict[str
     try:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT 
+            SELECT
                 i.id AS session_id,
                 i.analysis_id,
                 i.current_question_index,
@@ -284,7 +284,7 @@ def get_student_interview_sessions_with_status(student_id: str) -> List[Dict[str
             WHERE (a.student_id = ? OR a.student_id = 'default_student' OR ? = 'default_student')
             ORDER BY COALESCE(s.updated_at, a.created_at) DESC
         """, (str(student_id), str(student_id)))
-        
+
         results = []
         for row in cursor.fetchall():
             results.append({

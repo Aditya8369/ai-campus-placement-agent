@@ -76,7 +76,11 @@ from utils.text_sanitizer import (
     break_long_words,
 )
 from utils.image_optimizer import get_responsive_image_info
-from utils.proxy_security import configure_proxy_fix, validate_request_host
+from utils.proxy_security import (
+    configure_proxy_fix,
+    validate_request_host,
+)
+from utils.malware_scanner import log_clamav_startup_status
 import config
 
 from .common import (
@@ -119,6 +123,13 @@ def create_app(config_override=None) -> Flask:
 
     configure_logging(app=app)
     app.secret_key = config.FLASK_SECRET_KEY
+    is_prod_mode = (
+        getattr(config, "IS_VERCEL", False)
+        or os.getenv("FLASK_ENV", "").strip().lower() == "production"
+        or os.getenv("APP_ENV", "").strip().lower() == "production"
+    )
+    if hasattr(config, "validate_secret_key"):
+        config.validate_secret_key(app.secret_key, is_production=is_prod_mode, target_logger=app.logger)
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_CONTENT_LENGTH
     app.config["DEBUG"] = getattr(config, "DEBUG", False)
 
@@ -156,6 +167,7 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
+    app.config["ALLOWED_HOSTS"] = getattr(config, "ALLOWED_HOSTS", "")
 
     # CAPTCHA Protection Settings (#653)
     app.config["CAPTCHA_PROVIDER"] = getattr(config, "CAPTCHA_PROVIDER", "")
@@ -178,6 +190,9 @@ def create_app(config_override=None) -> Flask:
     if config_override:
         app.config.update(config_override)
 
+    # Log optional ClamAV upload-scanning status / configuration hint (#1812)
+    log_clamav_startup_status(app, cfg=app.config)
+
     # Apply explicit ProxyFix middleware only when trusted proxy hops are configured (#1142)
     configure_proxy_fix(app)
 
@@ -187,7 +202,26 @@ def create_app(config_override=None) -> Flask:
         seconds=app.config["SESSION_TIMEOUT_SECONDS"]
     )
 
-    initialize_database(app.config.get("DATABASE_PATH", config.DATABASE_PATH))
+    db_target = app.config.get("DATABASE_PATH", config.DATABASE_PATH)
+    migrations_dir = app.config.get("MIGRATIONS_DIR")
+    try:
+        initialize_database(db_target)
+        if migrations_dir:
+            from utils.migrations import run_database_migrations
+            run_database_migrations(db_path=str(db_target), migrations_directory=str(migrations_dir))
+    except Exception as exc:
+        startup_err = (
+            f"Startup aborted: database migration failed and was rolled back: {exc}"
+        )
+        logger.critical(startup_err)
+        raise RuntimeError(startup_err) from exc
+
+    # Log effective feature flag states at startup (#1808)
+    try:
+        from utils.feature_flags import log_feature_flags_startup_status
+        log_feature_flags_startup_status()
+    except Exception as ff_err:
+        logger.warning(f"Could not log feature flags at startup: {ff_err}")
 
     # Initialize performance monitoring & latency breakdown service (#task-performance-monitoring)
     try:
@@ -249,9 +283,17 @@ def create_app(config_override=None) -> Flask:
                     flask_session["last_activity"] = now
                 return None
             student_param = request.args.get("student_id")
-            if student_param and (
-                "user_id" not in flask_session
-                or flask_session.get("user_id") in (None, "", "default_student")
+            if (
+                student_param
+                and endpoint_name not in {
+                    "api_account_export_manifest",
+                    "api_student_data_export_manifest",
+                    "api_student_data_export_download",
+                }
+                and (
+                    "user_id" not in flask_session
+                    or flask_session.get("user_id") in (None, "", "default_student")
+                )
             ):
                 flask_session["user_id"] = student_param
                 flask_session["user_name"] = student_param
@@ -1233,4 +1275,3 @@ def create_app(config_override=None) -> Flask:
     register_api_versioning(app)
 
     return app
-

@@ -138,7 +138,7 @@ def test_status_lifecycle_and_statistics():
         category="poor_learning_roadmap",
         claim_detail="Roadmap suggests basic Python syntax when candidate is already senior.",
     )
-    
+
     # Update status to under_review
     up1 = update_feedback_report_status(report["report_id"], "under_review", admin_notes="Investigating prompt logic")
     assert up1["status"] == "under_review"

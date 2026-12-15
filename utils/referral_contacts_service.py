@@ -612,4 +612,3 @@ def sync_contact_followup_reminders(
         )
     conn.commit()
     return upserted
-

@@ -40,7 +40,7 @@ def test_cheat_sheet_pdf_generation_every_company_fits_on_one_page():
     with tempfile.TemporaryDirectory() as tmp_dir:
         for company_name, c_data in companies_data.items():
             out_pdf = os.path.join(tmp_dir, f"{company_name}_cheat_sheet.pdf")
-            
+
             # Test without skill gaps
             result_path = generate_company_cheat_sheet_pdf(
                 company_name=company_name,
@@ -109,7 +109,7 @@ def test_cheat_sheet_special_characters_render_correctly():
         assert os.path.exists(result_path)
         reader = PdfReader(result_path)
         assert len(reader.pages) == 1
-        
+
         # Verify text extracted contains escaped characters rendered readable
         extracted_text = reader.pages[0].extract_text()
         assert "C++" in extracted_text
@@ -122,7 +122,7 @@ def test_cheat_sheet_skill_gap_section_skipped_gracefully_when_no_analysis(clien
     - The skill-gap section is skipped gracefully when the student has no analysis.
     """
     student_id = "student_without_any_analysis_xyz_123"
-    
+
     # Database helper check
     gaps = get_student_top_skill_gaps_for_company(student_id, "Google")
     assert gaps == []

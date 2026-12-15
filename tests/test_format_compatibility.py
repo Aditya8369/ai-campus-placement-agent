@@ -703,4 +703,3 @@ def test_dashboard_renders_format_summary_banner_and_problems_breakdown(client):
     assert "How to fix:" in html
     assert "Rename 'Arsenal' to standard ATS heading 'Technical Skills'." in html
     assert "Line 22: glyph '➔'" in html
-

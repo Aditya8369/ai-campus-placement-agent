@@ -279,7 +279,7 @@ def generate_pdf_report(
         light_grey_bg = colors.HexColor("#f8f9fa")
         border_grey = colors.HexColor("#dadce0")
         warning_amber = colors.HexColor("#d93025")
-        
+
         title_style = ParagraphStyle(
             "ReportTitle",
             parent=styles["Heading1"],
@@ -483,7 +483,7 @@ def generate_pdf_report(
             else:
                 b_story.append(Paragraph(t("no_weaknesses"), body_style))
             b_story.append(Spacer(1, 10))
-            
+
             b_story.append(Paragraph(t("grammar_formatting"), h2_style))
             all_suggs = resume_analysis.get("grammar_suggestions", []) + resume_analysis.get("formatting_suggestions", [])
             if all_suggs:
@@ -536,7 +536,7 @@ def generate_pdf_report(
                         Paragraph(description_str, table_body_style),
                         Paragraph(escape_xml(gap.get("priority", "N/A")), table_body_style)
                     ])
-                    
+
                 gap_table = Table(gap_table_data, colWidths=[90, 65, 65, 220, 64])
                 gap_table.setStyle(
                     TableStyle(
@@ -583,7 +583,7 @@ def generate_pdf_report(
             b_story.append(Paragraph(t("learning_roadmap"), h1_style))
             b_story.append(Paragraph(t("learning_roadmap_intro"), body_style))
             b_story.append(Spacer(1, 10))
-            
+
             roadmap_list = analysis_data.get("results", {}).get("learning_roadmap", [])
             for w in roadmap_list:
                 week_title = escape_xml(w.get('week', 'Week X'))
@@ -592,7 +592,7 @@ def generate_pdf_report(
                 coding = ", ".join(escape_xml(c) for c in w.get('coding_practice', [])) or t("none")
                 projects = ", ".join(escape_xml(p) for p in w.get('mini_projects', [])) or t("none")
                 revision = ", ".join(escape_xml(r) for r in w.get('revision_tasks', [])) or t("none")
-                
+
                 w_story = [
                     Paragraph(f"<b>{week_title}</b> ({hours} Hours)", h2_style),
                     Paragraph(f"<b>{t('topics')}:</b> {topics}", body_style),
@@ -604,7 +604,7 @@ def generate_pdf_report(
                     w_story.append(Paragraph(f"  &bull; {escape_xml(iq)}", bullet_style))
                 w_story.append(Paragraph(f"<b>{t('revision_tasks')}:</b> {revision}", body_style))
                 w_story.append(Spacer(1, 12))
-                
+
                 b_story.append(KeepTogether(w_story))
             return b_story
 

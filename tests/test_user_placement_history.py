@@ -25,7 +25,7 @@ def test_database_user_placement_history(tmp_path):
     test_db = tmp_path / "test_history_crud.db"
     with patch.object(config, "DATABASE_PATH", str(test_db)):
         init_db()
-        
+
         # Save analysis 1
         id_1 = str(uuid.uuid4())
         save_analysis(

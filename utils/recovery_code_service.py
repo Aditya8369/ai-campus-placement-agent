@@ -57,7 +57,7 @@ class AccountRecoveryCodeService:
         )
         cursor.execute(
             """
-            CREATE INDEX IF NOT EXISTS idx_arc_user_batch 
+            CREATE INDEX IF NOT EXISTS idx_arc_user_batch
             ON account_recovery_codes(user_id, generation_batch_id, is_consumed)
             """
         )
@@ -159,7 +159,7 @@ class AccountRecoveryCodeService:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT 
+            SELECT
                 COUNT(*) as total_count,
                 SUM(CASE WHEN is_consumed = 0 THEN 1 ELSE 0 END) as remaining_count,
                 SUM(CASE WHEN is_consumed = 1 THEN 1 ELSE 0 END) as consumed_count,

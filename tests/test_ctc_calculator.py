@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from flask import Flask
 
 from blueprints.ctc_calculator import ctc_calculator_bp

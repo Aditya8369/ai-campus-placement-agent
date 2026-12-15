@@ -160,6 +160,10 @@
                   <td class="ps-4">
                     <div class="fw-bold font-monospace text-primary fs-6">{{ f.key }}</div>
                     <div class="small text-muted">{{ f.description }}</div>
+                    <div class="small text-body-secondary font-monospace mt-1">
+                      Env: <code>{{ f.env_var or ('FEATURE_' ~ f.key|upper) }}</code>
+                      &middot; Default: <span>{{ 'Enabled' if f.default_enabled else 'Disabled' }}</span>
+                    </div>
                   </td>
                   <td>
                     <div class="form-check form-switch fs-5">
@@ -178,7 +182,7 @@
                   <td>
                     <div class="d-flex align-items-center gap-2">
                       <div class="progress flex-grow-1" style="height: 10px;">
-                        <div class="progress-bar {% if f.rollout_percentage == 100 %}bg-success{% elif f.rollout_percentage > 0 %}bg-info{% else %}bg-secondary{% endif %}" 
+                        <div class="progress-bar {% if f.rollout_percentage == 100 %}bg-success{% elif f.rollout_percentage > 0 %}bg-info{% else %}bg-secondary{% endif %}"
                              role="progressbar" style="width: {{ f.rollout_percentage }}%;"
                              id="progress-{{ f.key }}"></div>
                       </div>
@@ -411,7 +415,7 @@ def advanced_analysis():
           showAlert(data.message, 'success');
           const label = document.getElementById(`label-${flagKey}`);
           if (label) {
-            label.innerHTML = isEnabled 
+            label.innerHTML = isEnabled
               ? '<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Enabled</span>'
               : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill">Disabled</span>';
           }

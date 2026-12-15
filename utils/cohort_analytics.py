@@ -80,7 +80,7 @@ class CohortAnalyticsService:
         """
         if not identifier:
             identifier = "student"
-        
+
         digest = hashlib.md5(identifier.encode("utf-8")).hexdigest()
         p_idx = int(digest[0:4], 16) % len(HANDLE_PREFIXES)
         s_idx = int(digest[4:8], 16) % len(HANDLE_SUFFIXES)
@@ -386,4 +386,3 @@ class CohortAnalyticsService:
             "leaderboard": enhanced,
             "current_analysis_id": current_analysis_id
         }
-

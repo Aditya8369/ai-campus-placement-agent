@@ -24,20 +24,20 @@ def sample_docx_bytes():
     doc = Document()
     doc.add_heading("Jane Doe - Software Engineer Resume", level=1)
     doc.add_paragraph("Email: jane.doe@example.com | Phone: +1 555-0199 | Location: San Francisco, CA")
-    
+
     doc.add_heading("Summary", level=2)
     doc.add_paragraph(
         "Dedicated Computer Science graduate specializing in Python, Flask, Distributed Systems, "
         "and Machine Learning applications with comprehensive campus placement readiness."
     )
-    
+
     doc.add_heading("Education", level=2)
     table = doc.add_table(rows=1, cols=3)
     hdr_cells = table.rows[0].cells
     hdr_cells[0].text = "Degree"
     hdr_cells[1].text = "Institution"
     hdr_cells[2].text = "CGPA"
-    
+
     row_cells = table.add_row().cells
     row_cells[0].text = "B.Tech in Computer Engineering"
     row_cells[1].text = "National Institute of Technology"

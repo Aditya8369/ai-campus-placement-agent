@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+    <title>Big-O Time & Space Complexity Reference & Quiz</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar navbar-expand-lg border-bottom mb-4">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
+                <a href="/big-o-workbench" class="btn btn-primary btn-sm">Big-O Complexity Lab</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Big-O Time & Space Complexity Reference & Quiz</h1>
+            <p class="text-muted mb-0">
+                Search best, average, worst-case time and auxiliary space bounds across <strong>Sorting, Graph, Tree,
+                    and Dynamic Programming</strong> algorithms, then test your recall with a timed complexity quiz.
+            </p>
+        </div>
+
+        <div id="bigOAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+        <!-- Section 1: Searchable Complexity Matrix -->
+        <section class="card shadow-sm mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">1. Searchable Complexity Reference Matrix</h2>
+                <span id="bigOCatalogCountBadge" class="badge bg-primary">{{ algorithms | length }} Algorithms</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-7">
+                        <label for="bigOSearchInput" class="form-label small fw-semibold">
+                            Search Algorithm, Complexity, or Interview Use Case
+                        </label>
+                        <input type="text" id="bigOSearchInput" class="form-control form-control-sm"
+                            placeholder="e.g., Dijkstra, O(n log n), negative weights, binary lifting, O(1)...">
+                    </div>
+                    <div class="col-md-5">
+                        <label for="bigOCategorySelect" class="form-label small fw-semibold">Algorithm Family</label>
+                        <select id="bigOCategorySelect" class="form-select form-select-sm">
+                            <option value="ALL" selected>All Families (Sorting, Graph, Tree, DP)</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped table-hover align-middle small mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Algorithm</th>
+                                <th>Category</th>
+                                <th>Best Time</th>
+                                <th>Average Time</th>
+                                <th>Worst Time</th>
+                                <th>Aux Space</th>
+                                <th>Interview Decision Cue</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bigOCatalogTableBody" aria-live="polite">
+                            {% for item in algorithms %}
+                            <tr>
+                                <td class="fw-semibold">{{ item.name }}</td>
+                                <td><span class="badge bg-secondary">{{ item.category }}</span></td>
+                                <td class="font-monospace text-success">{{ item.best_time }}</td>
+                                <td class="font-monospace">{{ item.avg_time }}</td>
+                                <td class="font-monospace fw-bold text-danger">{{ item.worst_time }}</td>
+                                <td class="font-monospace text-primary">{{ item.space }}</td>
+                                <td class="text-muted">{{ item.interview_cue }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Interactive Complexity Quiz -->
+        <section class="card shadow-sm">
+            <div class="card-header">
+                <h2 class="h5 mb-0">2. Interactive Big-O Complexity Recall Quiz</h2>
+            </div>
+            <div class="card-body">
+                <form id="bigOQuizConfigForm" class="row g-2 align-items-end mb-3">
+                    <div class="col-md-5">
+                        <label for="quizCategorySelect" class="form-label small fw-semibold">Quiz Topic Focus</label>
+                        <select id="quizCategorySelect" name="category" class="form-select form-select-sm">
+                            <option value="ALL" selected>Mixed (All 4 Families)</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="quizCountInput" class="form-label small fw-semibold">Questions (1–12)</label>
+                        <input type="number" id="quizCountInput" name="count" min="1" max="12" value="5"
+                            class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4 d-grid">
+                        <button type="submit" id="btnGenerateBigOQuiz" class="btn btn-primary btn-sm">
+                            Start / Refresh Quiz
+                        </button>
+                    </div>
+                </form>
+
+                <form id="bigOQuizSubmitForm" class="d-none vstack gap-3">
+                    <div id="bigOQuizQuestionsHost" class="vstack gap-3"></div>
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" id="btnSubmitBigOQuiz" class="btn btn-success">
+                            Grade Complexity Quiz
+                        </button>
+                    </div>
+                </form>
+
+                <div id="bigOQuizResultsHost" class="d-none mt-4 vstack gap-2" aria-live="polite"></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const searchInput = document.getElementById("bigOSearchInput");
+            const categorySelect = document.getElementById("bigOCategorySelect");
+            const tableBody = document.getElementById("bigOCatalogTableBody");
+            const countBadge = document.getElementById("bigOCatalogCountBadge");
+            const alertBanner = document.getElementById("bigOAlertBanner");
+
+            const quizConfigForm = document.getElementById("bigOQuizConfigForm");
+            const quizSubmitForm = document.getElementById("bigOQuizSubmitForm");
+            const quizHost = document.getElementById("bigOQuizQuestionsHost");
+            const resultsHost = document.getElementById("bigOQuizResultsHost");
+
+            let debounceTimer = null;
+            let activeController = null;
+            let currentQuestions = [];
+
+            function getCsrfToken() {
+                const meta = document.querySelector('meta[name="csrf-token"]');
+                return meta ? meta.getAttribute("content") : "";
+            }
+
+            function escapeHtml(val) {
+                const div = document.createElement("div");
+                div.textContent = val == null ? "" : String(val);
+                return div.innerHTML;
+            }
+
+            function showBanner(type, message) {
+                alertBanner.className = `alert alert-${type}`;
+                alertBanner.textContent = message;
+            }
+
+            async function fetchFilteredCatalog() {
+                if (activeController) activeController.abort();
+                activeController = new AbortController();
+
+                const params = new URLSearchParams({
+                    category: categorySelect.value || "ALL",
+                    q: searchInput.value || "",
+                });
+
+                try {
+                    const resp = await fetch(`/api/big-o/catalog?${params.toString()}`, {
+                        signal: activeController.signal,
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok || !data.success) return;
+
+                    countBadge.textContent = `${data.count} Algorithms`;
+                    if (!data.items.length) {
+                        tableBody.innerHTML =
+                            '<tr><td colspan="7" class="text-center text-muted py-3">No algorithms match your filter criteria.</td></tr>';
+                        return;
+                    }
+
+                    tableBody.innerHTML = data.items
+                        .map(
+                            (item) => `
+              <tr>
+                <td class="fw-semibold">${escapeHtml(item.name)}</td>
+                <td><span class="badge bg-secondary">${escapeHtml(item.category)}</span></td>
+                <td class="font-monospace text-success">${escapeHtml(item.best_time)}</td>
+                <td class="font-monospace">${escapeHtml(item.avg_time)}</td>
+                <td class="font-monospace fw-bold text-danger">${escapeHtml(item.worst_time)}</td>
+                <td class="font-monospace text-primary">${escapeHtml(item.space)}</td>
+                <td class="text-muted">${escapeHtml(item.interview_cue)}</td>
+              </tr>`
+                        )
+                        .join("");
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                }
+            }
+
+            searchInput.addEventListener("input", () => {
+                if (debounceTimer) clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(fetchFilteredCatalog, 180);
+            });
+            categorySelect.addEventListener("change", fetchFilteredCatalog);
+
+            quizConfigForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const payload = Object.fromEntries(new FormData(quizConfigForm).entries());
+                const resp = await fetch("/api/big-o/quiz/generate", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    showBanner("danger", data.message || "Unable to generate complexity quiz.");
+                    return;
+                }
+
+                alertBanner.classList.add("d-none");
+                resultsHost.classList.add("d-none");
+                currentQuestions = data.questions || [];
+                quizSubmitForm.classList.remove("d-none");
+
+                quizHost.innerHTML = currentQuestions
+                    .map((q) => {
+                        const optsHtml = (q.options || [])
+                            .map(
+                                (opt, oIdx) => `
+                <div class="form-check">
+                  <input
+                    class="form-check-input"
+                    type="radio"
+                    name="q_${escapeHtml(q.algorithm_id)}"
+                    id="opt_${escapeHtml(q.algorithm_id)}_${oIdx}"
+                    value="${escapeHtml(opt)}"
+                    required>
+                  <label class="form-check-label font-monospace small" for="opt_${escapeHtml(q.algorithm_id)}_${oIdx}">
+                    ${escapeHtml(opt)}
+                  </label>
+                </div>`
+                            )
+                            .join("");
+
+                        return `
+              <div class="card border-light-subtle">
+                <div class="card-body small">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <strong>Q${q.question_no}. ${escapeHtml(q.algorithm_name)}</strong>
+                    <span class="badge bg-info text-dark">${escapeHtml(q.category)}</span>
+                  </div>
+                  <p class="mb-2">${escapeHtml(q.prompt)}</p>
+                  <div class="vstack gap-1">${optsHtml}</div>
+                </div>
+              </div>`;
+                    })
+                    .join("");
+            });
+
+            quizSubmitForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const formData = new FormData(quizSubmitForm);
+                const answers = currentQuestions.map((q) => ({
+                    algorithm_id: q.algorithm_id,
+                    selected_option: formData.get(`q_${q.algorithm_id}`) || "",
+                }));
+
+                const resp = await fetch("/api/big-o/quiz/submit", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+                    },
+                    body: JSON.stringify({ answers }),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    showBanner("danger", data.message || "Unable to grade complexity quiz.");
+                    return;
+                }
+
+                const rep = data.report;
+                resultsHost.classList.remove("d-none");
+                const headerBadge = rep.accuracy_pct >= 80 ? "alert-success" : "alert-warning";
+
+                const rowsHtml = (rep.results || [])
+                    .map(
+                        (r) => `
+            <div class="border-start border-3 ${r.is_correct ? "border-success" : "border-danger"} ps-2 small">
+              <strong>Q${r.question_no} (${escapeHtml(r.algorithm_name)}):</strong>
+              Your answer: <code>${escapeHtml(r.selected_option)}</code> |
+              Correct: <code>${escapeHtml(r.correct_option)}</code> (Space: <code>${escapeHtml(r.space_complexity)}</code>)
+              <div class="text-muted">${escapeHtml(r.explanation)}</div>
+            </div>`
+                    )
+                    .join("");
+
+                resultsHost.innerHTML = `
+          <div class="alert ${headerBadge} mb-1">
+            <strong>Quiz Score: ${rep.correct_count} / ${rep.total_questions} (${rep.accuracy_pct}%)</strong>
+          </div>
+          ${rowsHtml}`;
+            });
+        });
+    </script>
+</body>
+
+</html>

@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
-  <title>In-Hand Take-Home Salary & CTC Breakdown Calculator (India)</title>
+  <title>Indian Campus CTC vs. Monthly In-Hand Salary Calculator</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
@@ -16,231 +16,318 @@
       <a class="navbar-brand fw-bold" href="/">AI Campus Placement Agent</a>
       <div class="d-flex flex-wrap gap-2">
         <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
-        <a href="/ctc-calculator" class="btn btn-primary btn-sm">CTC & In-Hand Calculator</a>
+        <a href="/ctc-calculator" class="btn btn-primary btn-sm">CTC In-Hand Calculator</a>
       </div>
     </div>
   </nav>
 
   <main class="container pb-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
       <div>
-        <h1 class="h3 mb-1">In-Hand Take-Home Salary & CTC Breakdown Calculator (India)</h1>
+        <h1 class="h3 mb-1">Indian Campus CTC vs. Take-Home Salary Breakdown</h1>
         <p class="text-muted mb-0">
-          Separate <strong>Fixed Gross</strong>, <strong>Employer PF</strong>, <strong>Gratuity</strong>,
-          <strong>Variable Bonus</strong>, and <strong>₹75,000 Standard Deduction</strong> to estimate monthly pre-tax
-          and post-deduction take-home pay.
+          Decompose annual campus CTC into <strong>Basic, HRA, Special Allowance, EPF, Gratuity, Variable
+            Bonus</strong>, and <strong>New Tax Regime</strong> slabs to estimate monthly net pay.
         </p>
       </div>
-      <div class="d-flex flex-wrap gap-2">
-        <button type="button" id="btnExportCtcMarkdown" class="btn btn-outline-primary btn-sm">
-          Export Markdown (.md)
-        </button>
-        <button type="button" id="btnExportCtcCsv" class="btn btn-outline-secondary btn-sm">
-          Export CSV (.csv)
-        </button>
-      </div>
-    </div>
-
-    <!-- Explicit Educational Estimate Disclaimer -->
-    <div class="alert alert-info border-info mb-4" role="note" id="ctcDisclaimerBanner">
-      <strong>Disclaimer:</strong> {{ disclaimer }}
+      <button type="button" id="btnExportCtcCsv" class="btn btn-outline-primary btn-sm text-nowrap">
+        Download Breakdown (.csv)
+      </button>
     </div>
 
     <div id="ctcAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
 
-    <!-- Monthly & Annual Take-Home KPI Cards -->
-    <div class="row g-3 mb-4" aria-live="polite">
-      <div class="col-6 col-md-3">
-        <div class="card border-success shadow-sm h-100">
-          <div class="card-body">
-            <div class="small text-uppercase fw-bold text-success">Est. Monthly In-Hand</div>
-            <div id="kpiMonthlyInHand" class="h4 fw-bold text-success mb-0">
-              ₹{{ "{:,.0f}".format(breakdown.summary.monthly_post_deduction_in_hand_inr) }}
-            </div>
-            <small class="text-muted">Post EPF, PT & est. TDS</small>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-6 col-md-3">
-        <div class="card border-primary shadow-sm h-100">
-          <div class="card-body">
-            <div class="small text-uppercase fw-bold text-primary">Monthly Pre-Tax Fixed</div>
-            <div id="kpiMonthlyPreTax" class="h4 fw-bold text-primary mb-0">
-              ₹{{ "{:,.0f}".format(breakdown.summary.monthly_pre_tax_fixed_inr) }}
-            </div>
-            <small class="text-muted">Before monthly deductions</small>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-6 col-md-3">
-        <div class="card shadow-sm h-100">
-          <div class="card-body">
-            <div class="small text-uppercase fw-bold text-muted">Fixed Annual Gross</div>
-            <div id="kpiFixedAnnualGross" class="h4 fw-bold mb-0">
-              ₹{{ "{:,.0f}".format(breakdown.summary.fixed_annual_gross_inr) }}
-            </div>
-            <small id="kpiFixedSharePct" class="text-muted">{{ breakdown.summary.fixed_share_of_ctc_pct }}% of headline
-              CTC</small>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-6 col-md-3">
-        <div class="card border-warning shadow-sm h-100">
-          <div class="card-body">
-            <div class="small text-uppercase fw-bold text-warning-emphasis">Monthly Deductions</div>
-            <div id="kpiMonthlyDeductions" class="h4 fw-bold text-warning-emphasis mb-0">
-              ₹{{ "{:,.0f}".format(breakdown.summary.monthly_total_deductions_inr) }}
-            </div>
-            <small class="text-muted">Employee PF + PT + Tax</small>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div class="row g-4">
-      <!-- Left Column: Offer Parameters -->
+      <!-- Left Column: Package Inputs -->
       <div class="col-lg-5">
         <form id="ctcCalculatorForm" class="card shadow-sm">
           <div class="card-header">
-            <h2 class="h5 mb-0">1. Offer CTC Parameters</h2>
+            <h2 class="h5 mb-0">1. Configure Campus Offer CTC</h2>
           </div>
           <div class="card-body vstack gap-3">
             <div>
-              <label for="ctcFinancialYear" class="form-label small fw-semibold">Financial Year</label>
-              <select class="form-select form-select-sm" id="ctcFinancialYear" name="financial_year">
-                <option value="FY 2024-25" {% if selected_financial_year == "FY 2024-25" %}selected{% endif %}>FY 2024-25</option>
-                <option value="FY 2025-26" {% if selected_financial_year == "FY 2025-26" %}selected{% endif %}>FY 2025-26</option>
-              </select>
-              <div class="form-text">Tax slabs, rebate limits and standard deduction follow the selected year.</div>
-            </div>
-
-            <div>
-              <label for="ctcCompanyName" class="form-label small fw-semibold">Offer / Company Label</label>
-              <input type="text" class="form-control form-control-sm" id="ctcCompanyName" name="company_name"
-                value="Product Tech Offer">
+              <span class="form-label small fw-semibold d-block mb-1">Quick Campus Package Presets</span>
+              <div class="d-flex flex-wrap gap-1">
+                {% for p in presets %}
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-ctc-preset"
+                  data-ctc="{{ p.ctc_lpa }}" data-basic="{{ p.basic_pct }}" data-hra="{{ p.hra_pct_of_basic }}"
+                  data-var="{{ p.variable_bonus_pct }}" data-join="{{ p.joining_bonus_lpa }}"
+                  data-cap="{{ 'true' if p.cap_pf_at_statutory else 'false' }}">
+                  {{ p.label }}
+                </button>
+                {% endfor %}
+              </div>
             </div>
 
             <div class="row g-2">
-              <div class="col-md-6">
-                <label for="ctcTotalLpa" class="form-label small fw-semibold">Headline CTC (LPA) <span
+              <div class="col-6">
+                <label for="ctcLpaInput" class="form-label small fw-semibold">Total Annual CTC (LPA) <span
                     class="text-danger">*</span></label>
-                <input type="number" step="0.1" min="1" max="500" class="form-control form-control-sm" id="ctcTotalLpa"
-                  name="ctc_lpa" value="12.0" required>
+                <input type="number" step="0.1" min="1" max="500" id="ctcLpaInput" name="ctc_lpa"
+                  class="form-control form-control-sm font-monospace" value="14.5" required>
               </div>
-              <div class="col-md-6">
-                <label for="ctcJoiningBonusLpa" class="form-label small fw-semibold">One-Time Joining Bonus
+              <div class="col-6">
+                <label for="ctcJoiningBonusInput" class="form-label small fw-semibold">Joining Bonus / ESOP
                   (LPA)</label>
-                <input type="number" step="0.1" min="0" max="100" class="form-control form-control-sm"
-                  id="ctcJoiningBonusLpa" name="joining_bonus_lpa" value="1.0">
+                <input type="number" step="0.1" min="0" max="100" id="ctcJoiningBonusInput" name="joining_bonus_lpa"
+                  class="form-control form-control-sm font-monospace" value="1.0">
               </div>
             </div>
 
             <div class="row g-2">
-              <div class="col-md-6">
-                <label for="ctcVariablePct" class="form-label small fw-semibold">Variable Bonus (% of CTC)</label>
-                <input type="number" step="1" min="0" max="50" class="form-control form-control-sm" id="ctcVariablePct"
-                  name="variable_pct" value="10">
+              <div class="col-6">
+                <label for="ctcBasicPctInput" class="form-label small fw-semibold">Basic (% of Fixed CTC)</label>
+                <input type="number" step="1" min="25" max="75" id="ctcBasicPctInput" name="basic_pct"
+                  class="form-control form-control-sm font-monospace" value="45" required>
               </div>
-              <div class="col-md-6">
-                <label for="ctcBasicPct" class="form-label small fw-semibold">Basic (% of Fixed Gross)</label>
-                <input type="number" step="1" min="30" max="70" class="form-control form-control-sm" id="ctcBasicPct"
-                  name="basic_pct" value="50">
+              <div class="col-6">
+                <label for="ctcHraPctInput" class="form-label small fw-semibold">HRA (% of Basic)</label>
+                <input type="number" step="1" min="0" max="60" id="ctcHraPctInput" name="hra_pct_of_basic"
+                  class="form-control form-control-sm font-monospace" value="50" required>
               </div>
             </div>
 
             <div class="row g-2">
-              <div class="col-md-7">
-                <label for="ctcPfMode" class="form-label small fw-semibold">EPF Contribution Rule</label>
-                <select id="ctcPfMode" name="pf_mode" class="form-select form-select-sm">
-                  <option value="twelve_pct_basic" selected>12% of Basic Salary (Full)</option>
-                  <option value="statutory_cap">Statutory Ceiling (₹1,800/mo)</option>
-                </select>
+              <div class="col-6">
+                <label for="ctcVarPctInput" class="form-label small fw-semibold">Variable Bonus (% of CTC)</label>
+                <input type="number" step="1" min="0" max="50" id="ctcVarPctInput" name="variable_bonus_pct"
+                  class="form-control form-control-sm font-monospace" value="10">
               </div>
-              <div class="col-md-5">
-                <label for="ctcProfTax" class="form-label small fw-semibold">Prof. Tax (₹/mo)</label>
-                <input type="number" step="50" min="0" max="1000" class="form-control form-control-sm" id="ctcProfTax"
-                  name="professional_tax_monthly" value="200">
+              <div class="col-6">
+                <label for="ctcProfTaxInput" class="form-label small fw-semibold">Prof. Tax (₹ / Month)</label>
+                <input type="number" step="10" min="0" max="500" id="ctcProfTaxInput" name="monthly_prof_tax"
+                  class="form-control form-control-sm font-monospace" value="200">
               </div>
             </div>
 
-            <div class="d-flex justify-content-end">
-              <button type="submit" id="btnRecalculateCtc" class="btn btn-primary btn-sm">
-                Calculate Take-Home Breakdown
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="ctcCapPfCheckbox" name="cap_pf_at_statutory" checked>
+              <label class="form-check-label small" for="ctcCapPfCheckbox">
+                Cap EPF at statutory ₹15,000 basic ceiling (₹1,800/mo each)
+              </label>
+            </div>
+
+            <div class="d-grid">
+              <button type="submit" id="btnCalculateCtc" class="btn btn-primary">
+                Calculate Monthly In-Hand Pay
               </button>
             </div>
           </div>
         </form>
       </div>
 
-      <!-- Right Column: Detailed CTC Annexure & Tax Table -->
-      <div class="col-lg-7">
+      <!-- Right Column: Breakdown Tables -->
+      <div class="col-lg-7 vstack gap-3" aria-live="polite">
+        <div class="row g-2">
+          <div class="col-6 col-md-3">
+            <div class="card border-success text-center p-2 h-100">
+              <div class="small text-uppercase fw-bold text-success">Monthly In-Hand</div>
+              <div id="kpiMonthlyInHand" class="h5 fw-bold text-success font-monospace mt-1 mb-0">₹0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card border-primary text-center p-2 h-100">
+              <div class="small text-uppercase fw-bold text-primary">Monthly Gross</div>
+              <div id="kpiMonthlyGross" class="h5 fw-bold text-primary font-monospace mt-1 mb-0">₹0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card border-danger text-center p-2 h-100">
+              <div class="small text-uppercase fw-bold text-danger">Monthly Deductions</div>
+              <div id="kpiMonthlyDeductions" class="h5 fw-bold text-danger font-monospace mt-1 mb-0">₹0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="card border-info text-center p-2 h-100">
+              <div class="small text-uppercase fw-bold text-info-emphasis">Cash / CTC Ratio</div>
+              <div id="kpiCashRatio" class="h5 fw-bold text-info-emphasis font-monospace mt-1 mb-0">0%</div>
+            </div>
+          </div>
+        </div>
+
         <section class="card shadow-sm">
           <div class="card-header">
-            <h2 class="h5 mb-0">2. Salary Structure Annexure & Monthly Deductions</h2>
+            <h2 class="h5 mb-0">2. Annual & Monthly Salary Component Schedule</h2>
           </div>
-          <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Salary Component</th>
-                  <th>Classification</th>
-                  <th class="text-end">Annual (₹)</th>
-                  <th class="text-end">Monthly (₹)</th>
-                </tr>
-              </thead>
-              <tbody id="ctcLineItemsBody">
-                {% for item in breakdown.line_items %}
-                <tr>
-                  <td class="small fw-semibold">{{ item.component }}</td>
-                  <td><span class="badge bg-light text-dark border">{{ item.category }}</span></td>
-                  <td class="text-end font-monospace small">{{ "{:,.2f}".format(item.annual_inr) }}</td>
-                  <td class="text-end font-monospace small">{{ "{:,.2f}".format(item.monthly_inr) }}</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          <div class="card-body border-top bg-body-tertiary small" id="ctcFinancialYearSummary">
-            <strong>Tax assumptions for <span id="ctcFinancialYearLabel">{{ breakdown.financial_year }}</span></strong>
-            <div class="mt-2">
-              Standard deduction:
-              <strong id="ctcStandardDeduction">&#8377;{{ "{:,.0f}".format(breakdown.tax_assumptions.standard_deduction_inr) }}</strong>
-              <span class="mx-1">&bull;</span>
-              Section 87A rebate threshold:
-              <strong id="ctcRebateLimit">&#8377;{{ "{:,.0f}".format(breakdown.tax_assumptions.rebate_limit_inr) }}</strong>
-              <span class="mx-1">&bull;</span>
-              Maximum rebate:
-              <strong id="ctcMaximumRebate">&#8377;{{ "{:,.0f}".format(breakdown.tax_assumptions.maximum_rebate_inr) }}</strong>
-            </div>
-            <div class="mt-1">
-              Applicable tax slabs and rates:
-              <span id="ctcTaxSlabBoundaries">
-                {% for limit in breakdown.tax_assumptions.slab_boundaries_inr %}
-                  &#8377;{{ "{:,.0f}".format(limit) }}{% if not loop.last %}, {% endif %}
-                {% endfor %}
-                and above
-              </span>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-sm table-striped table-bordered align-middle small mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Component</th>
+                    <th>Type</th>
+                    <th class="text-end">Annual (₹)</th>
+                    <th class="text-end">Monthly (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="ctcComponentsTableBody" class="font-monospace"></tbody>
+              </table>
             </div>
           </div>
+        </section>
 
-          <div class="card-footer bg-body-tertiary small" id="ctcDeductionsFooter">
-            <strong>Deduction & Tax Notes:</strong>
-            Standard Deduction (New Regime): <strong>₹{{ "{:,.0f}".format(breakdown.summary.standard_deduction_inr)
-              }}</strong> •
-            Employee PF: <strong>₹{{ "{:,.0f}".format(breakdown.summary.monthly_employee_pf_inr) }}/mo</strong> •
-            Professional Tax: <strong>₹{{ "{:,.0f}".format(breakdown.summary.monthly_professional_tax_inr)
-              }}/mo</strong> •
-            Est. Income Tax: <strong>₹{{ "{:,.0f}".format(breakdown.summary.monthly_income_tax_inr) }}/mo</strong>
+        <section class="card shadow-sm">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <h2 class="h6 mb-0 fw-bold">3. New Tax Regime Slab Calculation (After ₹75,000 Std Deduction)</h2>
+            <span id="ctcRebateBadge" class="badge bg-secondary font-monospace">-</span>
+          </div>
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle small mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Income Slab</th>
+                    <th class="text-end">Rate</th>
+                    <th class="text-end">Taxed Amount (₹)</th>
+                    <th class="text-end">Slab Tax (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="ctcTaxSlabsTableBody" class="font-monospace"></tbody>
+              </table>
+            </div>
           </div>
         </section>
       </div>
     </div>
   </main>
 
-  <script src="{{ url_for('static', filename='js/ctc_calculator.js') }}"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("ctcCalculatorForm");
+      const alertBanner = document.getElementById("ctcAlertBanner");
+      const exportBtn = document.getElementById("btnExportCtcCsv");
+
+      function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute("content") : "";
+      }
+
+      function escapeHtml(val) {
+        const div = document.createElement("div");
+        div.textContent = val == null ? "" : String(val);
+        return div.innerHTML;
+      }
+
+      function formatInr(amount) {
+        return "₹" + Math.round(Number(amount) || 0).toLocaleString("en-IN");
+      }
+
+      function showBanner(type, message) {
+        alertBanner.className = `alert alert-${type}`;
+        alertBanner.textContent = message;
+      }
+
+      document.querySelectorAll(".btn-ctc-preset").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("ctcLpaInput").value = btn.getAttribute("data-ctc");
+          document.getElementById("ctcBasicPctInput").value = btn.getAttribute("data-basic");
+          document.getElementById("ctcHraPctInput").value = btn.getAttribute("data-hra");
+          document.getElementById("ctcVarPctInput").value = btn.getAttribute("data-var");
+          document.getElementById("ctcJoiningBonusInput").value = btn.getAttribute("data-join");
+          document.getElementById("ctcCapPfCheckbox").checked = btn.getAttribute("data-cap") === "true";
+          form.dispatchEvent(new Event("submit"));
+        });
+      });
+
+      function collectPayload() {
+        return {
+          ctc_lpa: parseFloat(document.getElementById("ctcLpaInput").value || "14.5"),
+          joining_bonus_lpa: parseFloat(document.getElementById("ctcJoiningBonusInput").value || "0"),
+          basic_pct: parseFloat(document.getElementById("ctcBasicPctInput").value || "45"),
+          hra_pct_of_basic: parseFloat(document.getElementById("ctcHraPctInput").value || "50"),
+          variable_bonus_pct: parseFloat(document.getElementById("ctcVarPctInput").value || "10"),
+          monthly_prof_tax: parseFloat(document.getElementById("ctcProfTaxInput").value || "200"),
+          cap_pf_at_statutory: document.getElementById("ctcCapPfCheckbox").checked,
+        };
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const resp = await fetch("/api/ctc/calculate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          body: JSON.stringify(collectPayload()),
+        });
+        const data = await resp.json();
+
+        if (!resp.ok || !data.success) {
+          showBanner("danger", data.message || "Invalid CTC configuration.");
+          return;
+        }
+
+        alertBanner.classList.add("d-none");
+        const rep = data.report;
+        const s = rep.summary;
+        const tax = rep.tax_breakdown;
+
+        document.getElementById("kpiMonthlyInHand").textContent = formatInr(s.monthly_in_hand);
+        document.getElementById("kpiMonthlyGross").textContent = formatInr(s.gross_fixed_monthly);
+        document.getElementById("kpiMonthlyDeductions").textContent = formatInr(s.total_monthly_deductions);
+        document.getElementById("kpiCashRatio").textContent = `${s.in_hand_to_ctc_ratio_pct}%`;
+
+        document.getElementById("ctcComponentsTableBody").innerHTML = (rep.line_items || [])
+          .map((row) => {
+            const isHighlight = row.category === "Net Take-Home" || row.category === "Subtotal";
+            const rowCls = row.category === "Net Take-Home" ? "table-success fw-bold" : isHighlight ? "fw-bold" : "";
+            return `
+              <tr class="${rowCls}">
+                <td>${escapeHtml(row.component)}</td>
+                <td><span class="badge bg-light text-dark border">${escapeHtml(row.category)}</span></td>
+                <td class="text-end">${formatInr(row.annual_inr)}</td>
+                <td class="text-end">${row.monthly_inr > 0 ? formatInr(row.monthly_inr) : "—"}</td>
+              </tr>`;
+          })
+          .join("");
+
+        document.getElementById("ctcRebateBadge").textContent =
+          tax.rebate_87a_annual > 0
+            ? `Sec 87A Rebate: ₹${Math.round(tax.rebate_87a_annual).toLocaleString("en-IN")}`
+            : `Annual Tax + 4% Cess: ${formatInr(tax.total_tax_annual)}`;
+
+        document.getElementById("ctcTaxSlabsTableBody").innerHTML = (tax.slabs || [])
+          .map(
+            (sl) => `
+            <tr>
+              <td>${escapeHtml(sl.slab_label)}</td>
+              <td class="text-end">${sl.rate_pct}%</td>
+              <td class="text-end">${formatInr(sl.taxable_in_slab)}</td>
+              <td class="text-end">${formatInr(sl.tax_amount)}</td>
+            </tr>`
+          )
+          .join("");
+      });
+
+      exportBtn.addEventListener("click", async () => {
+        const resp = await fetch("/api/ctc/export.csv", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
+          },
+          body: JSON.stringify(collectPayload()),
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          showBanner("danger", err.message || "Enter valid CTC figures before exporting CSV.");
+          return;
+        }
+        const blob = await resp.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "CTC_InHand_Breakdown.csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      });
+
+      form.dispatchEvent(new Event("submit"));
+    });
+  </script>
 </body>
 
 </html>

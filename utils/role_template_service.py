@@ -82,7 +82,7 @@ def normalize_skill(skill: str) -> str:
 def validate_role_template_schema(data: Any) -> Tuple[bool, List[str]]:
     """
     Validates the role templates data against strict schema rules.
-    
+
     Rules:
     1. Data must be a non-empty list of dictionaries.
     2. Each dictionary must contain all required keys:
@@ -92,7 +92,7 @@ def validate_role_template_schema(data: Any) -> Tuple[bool, List[str]]:
     5. 'name' and 'description' must be non-empty strings.
     6. 'core_skills' must be a non-empty list of non-empty strings.
     7. 'good_to_have_skills' and 'typical_tools' must be lists of non-empty strings.
-    
+
     Returns:
         (is_valid, errors_list)
     """
@@ -189,7 +189,7 @@ def load_role_templates(
 ) -> List[Dict[str, Any]]:
     """
     Loads predefined role templates from `data/role_templates.json`.
-    
+
     If validate=True, verifies schema compliance and raises ValueError on any violation.
     """
     target_path = Path(file_path) if file_path else DEFAULT_ROLE_TEMPLATES_FILE
@@ -230,7 +230,7 @@ def get_role_template_by_id(
 def format_role_template_as_job_description(template: Dict[str, Any]) -> str:
     """
     Formats a role template into a standardized, rich job description string.
-    
+
     This text is seamlessly processed by the existing analysis coordinator,
     maintaining 100% compatibility with ATS scoring, skill extraction,
     and preparation roadmaps.
@@ -264,7 +264,7 @@ def build_role_template_skill_gap(
     """
     Computes a deterministic skill gap analysis for a candidate's skills
     against a given role template.
-    
+
     Weights: Core Skills (70%), Good-to-have Skills (30%).
     """
     if not template:

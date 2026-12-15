@@ -254,4 +254,3 @@ def test_interview_view_contains_coding_sandbox(client, monkeypatch):
         assert "btnRunCode" in html
         assert "codingResultsPanel" in html
         assert "monaco-editor" in html
-

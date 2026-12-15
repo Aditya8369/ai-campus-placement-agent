@@ -417,7 +417,7 @@ export function initCircularProgress() {
       const radius = circle.r.baseVal.value;
       const circumference = 2 * Math.PI * radius;
       const offset = circumference - (score / 100) * circumference;
-      
+
       // Animate circular transition
       setTimeout(() => {
         circle.style.strokeDasharray = `${circumference} ${circumference}`;

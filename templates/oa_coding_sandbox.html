@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timed OA Coding Sandbox - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-bs-theme", savedTheme);
+    })();
+  </script>
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-body-tertiary min-vh-100 d-flex flex-column text-body">
+  <nav class="navbar navbar-expand-lg bg-body border-bottom py-2 py-md-3 sticky-top">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand navbar-brand-custom fs-5 fs-md-4 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/coding-practice" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-code me-1"></i> Practice DSA
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5 flex-grow-1" id="main-content" tabindex="-1">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+      <div>
+        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+          <i class="fa-solid fa-shield-halved me-1"></i> Browser Web Worker Sandbox ({{ oa_data.language|upper }}) &bull; Zero Server Execution
+        </span>
+        <h1 class="h2 fw-bold mb-1">Timed Online Assessment (OA) Sandbox</h1>
+        <p class="text-secondary mb-0">
+          Practice timed coding problems in an isolated browser sandbox with per-run timeout protection and visible + hidden test cases.
+        </p>
+      </div>
+      <div class="card bg-body border shadow-sm rounded-4 px-3 py-2 text-center">
+        <div class="small text-muted">Assessment Timer</div>
+        <div class="h4 fw-bold font-monospace mb-0 text-primary" id="oaCountdownTimer">15:00</div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Left: Problem Selector & Statement -->
+      <div class="col-lg-5">
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-3 p-md-4 h-100">
+          <label for="oaProblemSelect" class="form-label small fw-semibold">Select Starter Problem</label>
+          <select id="oaProblemSelect" class="form-select rounded-pill mb-3"></select>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge bg-primary-subtle text-primary rounded-pill" id="oaDifficultyBadge">Easy</span>
+            <span class="badge bg-light text-secondary border rounded-pill" id="oaTimeLimitBadge">Limit: 1500 ms</span>
+          </div>
+          <h2 class="h5 fw-bold" id="oaProblemTitle"></h2>
+          <p class="small text-secondary mb-3" id="oaProblemDesc"></p>
+          <h3 class="h6 fw-bold mb-2">Visible Sample Cases</h3>
+          <ul class="list-unstyled small mb-0 d-flex flex-column gap-2" id="oaSampleCasesList"></ul>
+        </div>
+      </div>
+
+      <!-- Right: Editor & Test Results -->
+      <div class="col-lg-7">
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <label for="oaCodeEditor" class="form-label small fw-bold mb-0">JavaScript Solution Editor</label>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" id="btnResetStarterCode">
+              Reset Starter Code
+            </button>
+          </div>
+          <textarea id="oaCodeEditor" class="form-control font-monospace small rounded-3 mb-3" rows="11" spellcheck="false"></textarea>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary rounded-pill px-3" id="btnRunVisibleTests">
+              <i class="fa-solid fa-play me-1"></i> Run Visible Tests
+            </button>
+            <button type="button" class="btn btn-success rounded-pill px-4" id="btnSubmitAllTests">
+              <i class="fa-solid fa-check-double me-1"></i> Submit (Visible + Hidden)
+            </button>
+          </div>
+        </div>
+
+        <!-- Results Card -->
+        <div class="card bg-body border-0 shadow-sm rounded-4 p-3 p-md-4" id="oaResultsCard">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h2 class="h6 fw-bold mb-0">Test Results</h2>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge bg-light text-secondary border rounded-pill" id="oaTimeTaken">Time: —</span>
+              <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-1" id="oaScoreBadge">Score: —</span>
+            </div>
+          </div>
+          <div id="oaErrorBanner" class="alert alert-danger small rounded-3 d-none mb-3"></div>
+          <ul class="list-unstyled mb-0 d-flex flex-column gap-2 small" id="oaResultsList">
+            <li class="text-muted">Click "Run Visible Tests" or "Submit" to execute your solution in the browser sandbox.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/oa_sandbox_runner.js') }}"></script>
+  <script>
+    (function () {
+      const problems = {{ oa_data.problems|tojson }};
+      const defaultLimit = {{ oa_data.default_time_limit_ms|int }};
+      const selectEl = document.getElementById("oaProblemSelect");
+      const titleEl = document.getElementById("oaProblemTitle");
+      const descEl = document.getElementById("oaProblemDesc");
+      const diffEl = document.getElementById("oaDifficultyBadge");
+      const limitEl = document.getElementById("oaTimeLimitBadge");
+      const samplesEl = document.getElementById("oaSampleCasesList");
+      const editorEl = document.getElementById("oaCodeEditor");
+      const timerEl = document.getElementById("oaCountdownTimer");
+      const resultsListEl = document.getElementById("oaResultsList");
+      const errorBanner = document.getElementById("oaErrorBanner");
+      const scoreBadge = document.getElementById("oaScoreBadge");
+      const timeTakenEl = document.getElementById("oaTimeTaken");
+
+      let currentProblem = problems[0];
+      let remainingSeconds = (currentProblem?.recommended_minutes || 15) * 60;
+      let timerInterval = null;
+
+      function startCountdown(minutes) {
+        clearInterval(timerInterval);
+        remainingSeconds = (minutes || 15) * 60;
+        const render = () => {
+          const m = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
+          const s = String(remainingSeconds % 60).padStart(2, "0");
+          timerEl.textContent = `${m}:${s}`;
+          if (remainingSeconds > 0) remainingSeconds -= 1;
+        };
+        render();
+        timerInterval = setInterval(render, 1000);
+      }
+
+      function loadProblem(problem) {
+        currentProblem = problem;
+        titleEl.textContent = problem.title;
+        descEl.textContent = problem.description;
+        diffEl.textContent = problem.difficulty;
+        limitEl.textContent = `Limit: ${problem.time_limit_ms || defaultLimit} ms`;
+        editorEl.value = problem.starter_code || "";
+        samplesEl.innerHTML = "";
+        (problem.visible_tests || []).forEach((tc, idx) => {
+          const li = document.createElement("li");
+          li.className = "p-2 bg-light rounded-3 border font-monospace";
+          li.textContent = `Case ${idx + 1}: args=${JSON.stringify(tc.args)} -> expected=${JSON.stringify(tc.expected)}`;
+          samplesEl.appendChild(li);
+        });
+        errorBanner.classList.add("d-none");
+        resultsListEl.innerHTML = '<li class="text-muted">Ready to run.</li>';
+        scoreBadge.textContent = "Score: —";
+        timeTakenEl.textContent = "Time: —";
+        startCountdown(problem.recommended_minutes || 15);
+      }
+
+      problems.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = `${p.title} (${p.difficulty})`;
+        selectEl.appendChild(opt);
+      });
+
+      selectEl.addEventListener("change", () => {
+        const found = problems.find((p) => p.id === selectEl.value);
+        if (found) loadProblem(found);
+      });
+
+      document.getElementById("btnResetStarterCode").addEventListener("click", () => {
+        if (currentProblem) editorEl.value = currentProblem.starter_code || "";
+      });
+
+      async function executeTests(includeHidden) {
+        if (!currentProblem || !window.OASandboxRunner) return;
+        errorBanner.classList.add("d-none");
+        const visible = (currentProblem.visible_tests || []).map((t) => ({ ...t, hidden: false }));
+        const hidden = includeHidden
+          ? (currentProblem.hidden_tests || []).map((t) => ({ ...t, hidden: true }))
+          : [];
+        const suite = visible.concat(hidden);
+        const limitMs = currentProblem.time_limit_ms || defaultLimit;
+
+        const outcome = await window.OASandboxRunner.runInSandboxWorker(
+          editorEl.value,
+          currentProblem.function_name,
+          suite,
+          limitMs
+        );
+
+        timeTakenEl.textContent = `Time: ${Math.round(outcome.elapsedMs || 0)} ms`;
+        resultsListEl.innerHTML = "";
+
+        if (outcome.error) {
+          errorBanner.textContent = outcome.error;
+          errorBanner.classList.remove("d-none");
+          scoreBadge.textContent = `Score: 0/${suite.length} (0%)`;
+          return;
+        }
+
+        const results = outcome.results || [];
+        let passedCount = 0;
+        results.forEach((r) => {
+          if (r.passed) passedCount += 1;
+          const li = document.createElement("li");
+          li.className = `p-2 rounded-3 border ${r.passed ? "bg-success-subtle border-success-subtle" : "bg-danger-subtle border-danger-subtle"}`;
+          const status = r.passed ? "PASS" : "FAIL";
+          if (r.hidden) {
+            li.textContent = `Hidden Test #${r.index}: ${status}`;
+          } else {
+            li.textContent = `Visible Test #${r.index}: ${status} | args=${JSON.stringify(r.args)} | expected=${JSON.stringify(r.expected)} | actual=${JSON.stringify(r.actual)}${r.error ? " | err=" + r.error : ""}`;
+          }
+          resultsListEl.appendChild(li);
+        });
+
+        const pct = suite.length ? Math.round((passedCount / suite.length) * 100) : 0;
+        scoreBadge.textContent = `Score: ${passedCount}/${suite.length} (${pct}%)`;
+      }
+
+      document.getElementById("btnRunVisibleTests").addEventListener("click", () => executeTests(false));
+      document.getElementById("btnSubmitAllTests").addEventListener("click", () => executeTests(true));
+
+      if (currentProblem) loadProblem(currentProblem);
+    })();
+  </script>
+</body>
+
+</html>

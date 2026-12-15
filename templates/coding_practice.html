@@ -155,7 +155,7 @@
                   </span>
                   <span class="badge bg-secondary-subtle text-secondary rounded-pill">{{ prob.topic or 'DSA' }}</span>
                 </div>
-                <button type="button" 
+                <button type="button"
                         class="btn btn-sm btn-outline-danger btn-remove-bookmark rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
                         data-problem-id="{{ prob.id }}"
                         data-problem-title="{{ prob.title }}"
@@ -229,7 +229,7 @@
                 <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill">
                   Match Score: {{ prob.relevance_score }}
                 </span>
-                <button type="button" 
+                <button type="button"
                         class="btn btn-sm btn-bookmark-question {{ 'btn-warning text-dark active' if prob.id in bookmarked_ids else 'btn-outline-secondary' }} rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
                         data-problem-id="{{ prob.id }}"
                         data-problem-title="{{ prob.title }}"

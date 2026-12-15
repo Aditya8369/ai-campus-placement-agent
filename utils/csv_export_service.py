@@ -128,7 +128,7 @@ def export_mock_interviews_to_csv(student_id: str) -> str:
             interview_id = r["id"]
             company = r["company_name"] or "General Mock"
             completed = "Yes" if r["completed"] else "In Progress"
-            
+
             try:
                 questions = json.loads(r["questions_json"] or "[]")
             except Exception:
@@ -142,7 +142,7 @@ def export_mock_interviews_to_csv(student_id: str) -> str:
             for idx, q in enumerate(questions):
                 q_text = q if isinstance(q, str) else q.get("question", "")
                 q_type = q.get("type", "Technical") if isinstance(q, dict) else "Technical"
-                
+
                 ans_data = answers[idx] if idx < len(answers) else {}
                 ans_text = ans_data.get("answer", "") if isinstance(ans_data, dict) else ""
                 eval_data = ans_data.get("evaluation", {}) if isinstance(ans_data, dict) else {}
@@ -278,7 +278,7 @@ def get_csv_export(data_type: str, student_id: str) -> Tuple[str, str]:
     normalized_type = str(data_type).strip().lower()
     if normalized_type not in SUPPORTED_EXPORT_TYPES:
         raise ValueError(f"Unsupported export type '{data_type}'. Supported: {list(SUPPORTED_EXPORT_TYPES.keys())}")
-    
+
     exporter_fn, filename = SUPPORTED_EXPORT_TYPES[normalized_type]
     csv_content = exporter_fn(student_id)
     return csv_content, f"{student_id}_{filename}"

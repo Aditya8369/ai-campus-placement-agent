@@ -88,7 +88,7 @@ def test_style_css_defines_mobile_media_queries():
     """Verify that style.css declares media queries for small screens and overflow prevention."""
     css_path = os.path.join(os.path.dirname(__file__), "..", "static", "css", "style.css")
     assert os.path.exists(css_path)
-    
+
     with open(css_path, "r", encoding="utf-8") as f:
         css = f.read()
 
@@ -180,5 +180,3 @@ def test_key_placement_views_render_with_viewport_and_css():
                 html = res.data.decode("utf-8")
                 assert "viewport" in html
                 assert "style.css" in html
-
-

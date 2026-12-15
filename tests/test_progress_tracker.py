@@ -51,7 +51,7 @@ def test_db(monkeypatch):
 def test_database_version_indexing_auto_increment(test_db):
     """Test that saving multiple analyses for the same student increments version numbers."""
     student = "student_alex_01"
-    
+
     # Save version 1
     save_analysis(
         analysis_id="aid-v1",
@@ -341,4 +341,3 @@ def test_dashboard_renders_progress_tracker_and_diff_modal(client, test_db):
     assert "Iteration Versions" in html
     assert "+16" in html  # 84 - 68 ATS delta
     assert "Newly Matched Keywords" in html
-

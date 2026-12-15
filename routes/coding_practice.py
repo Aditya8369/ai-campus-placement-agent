@@ -38,6 +38,7 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.feature_flags import require_feature_flag
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -243,6 +244,7 @@ def api_evaluate_code(analysis_id: str = None):
 
 @coding_practice_bp.route("/practice", methods=["GET", "POST"])
 @coding_practice_bp.route("/coding-practice", methods=["GET", "POST"])
+@require_feature_flag("coding_practice")
 def coding_practice_view():
     """
     Personalized Coding Practice Recommendation View and Endpoint (#147).
@@ -410,6 +412,7 @@ def api_toggle_coding_bookmark():
 
 
 @coding_practice_bp.route("/coding-submissions")
+@require_feature_flag("coding_practice")
 def coding_submissions_view():
     """
     Coding Assessment Submission History View (#194).
@@ -773,6 +776,15 @@ def api_restore_dsa_topics_progress():
     }), 200
 
 
+@coding_practice_bp.route("/coding-practice/oa-sandbox", methods=["GET"])
+def oa_coding_sandbox_view():
+    """Render in-browser OA coding sandbox (zero server-side code execution)."""
+    from utils.oa_sandbox_loader import load_oa_problems
+
+    oa_data = load_oa_problems()
+    return render_template("oa_coding_sandbox.html", oa_data=oa_data)
+
+
 @coding_practice_bp.route("/coding-practice/output-prediction", methods=["GET"])
 def output_prediction_view():
     """Render Code Reading & Output Prediction Practice page (#1224)."""
@@ -895,9 +907,3 @@ def api_output_prediction_stats():
     student_id = _get_current_student_id()
     stats = get_topic_accuracy_stats(student_id)
     return jsonify({"success": True, **stats}), 200
-
-
-
-
-
-

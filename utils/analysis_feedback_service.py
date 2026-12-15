@@ -126,7 +126,7 @@ def submit_analysis_feedback(
         row = cursor.fetchone()
         if not row:
             raise KeyError(f"Analysis '{analysis_id}' not found")
-        
+
         owner_id = str(row["student_id"])
         # Check authorization (match or allow default_student in dev)
         if owner_id and owner_id != str(student_id) and owner_id != "default_student":

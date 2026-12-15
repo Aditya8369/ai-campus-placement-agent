@@ -37,7 +37,7 @@ def test_evaluate_task_dependency_states():
     eval_res = evaluate_task_dependency_states(DEFAULT_TASK_DEPENDENCY_GRAPH, completed_task_ids=[])
     assert eval_res["status"] == "success"
     task_map = {t["id"]: t for t in eval_res["tasks"]}
-    
+
     assert task_map["task_arrays"]["status"] == "available"
     assert task_map["task_sql_basics"]["status"] == "available"
     assert task_map["task_linked_lists"]["status"] == "locked"

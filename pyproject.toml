@@ -311,3 +311,26 @@ DEP004 = [
     "vulture",
     "deptry",
 ]
+
+
+[tool.coverage.run]
+branch = true
+source = ["agents", "utils"]
+omit = [
+    "tests/*",
+    "scripts/*",
+    "htmlcov/*",
+    "backups/*",
+    "uploads/*",
+    "docs/*",
+    "*/__pycache__/*",
+    "api/index.py",
+    "wsgi.py",
+]
+
+[tool.coverage.report]
+# Single source of truth for the minimum coverage percentage enforced in CI.
+# Update this value after baseline coverage improves.
+fail_under = 65
+show_missing = true
+skip_covered = false

@@ -39,7 +39,11 @@ from agents.roadmap_agent import RoadmapAgent
 from agents.interview_agent import InterviewAgent
 from analyzers.pipeline import AnalyzerPipeline
 from analyzers.registry import AnalyzerRegistry
-from utils.pdf_reader import standardize_resume_sections, format_standardized_resume
+from utils.pdf_reader import (
+    IMAGE_ONLY_PDF_MESSAGE,
+    format_standardized_resume,
+    standardize_resume_sections,
+)
 from utils.skill_evidence_mapper import map_skill_evidence
 
 logger = logging.getLogger(__name__)
@@ -95,6 +99,8 @@ Candidate Resume Text:
            tagged with the active `Config.PROMPT_VERSION` and TTL expiry.
         """
         options = dict(selected_options or {})
+        if not isinstance(resume_text, str) or not resume_text.strip():
+            raise ValueError(IMAGE_ONLY_PDF_MESSAGE)
         register_sensitive_text(resume_text)
         register_sensitive_text(options.get("job_description"))
         bind_log_context(
@@ -131,7 +137,7 @@ Candidate Resume Text:
             selected_options=options,
             result_payload=raw_result,
         )
-        return stored_result        
+        return stored_result
 
     def __init__(self, model_name: Optional[str] = None):
         self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
@@ -148,6 +154,8 @@ Candidate Resume Text:
         Runs the placement preparation analysis workflow using a single Gemini model call.
         Optionally emits progress milestones via on_progress callback if supplied.
         """
+        if not isinstance(resume_text, str) or not resume_text.strip():
+            raise ValueError(IMAGE_ONLY_PDF_MESSAGE)
         register_sensitive_text(resume_text)
         register_sensitive_text(job_description)
         bind_log_context(request_id=get_current_request_id())
@@ -411,6 +419,36 @@ Candidate Resume Text:
                 "flags": [],
                 "timeline_items": []
             }
+            # 10a. Run non-blocking ATS layout warning check on extracted resume text (#1802)
+        layout_warning = ""
+        format_compatibility = None
+        try:
+            from utils.format_checker import check_resume_format_compatibility
+            format_compatibility = check_resume_format_compatibility(resume_text or sanitized_resume)
+            if format_compatibility.get("overall_status") in ("warn", "fail"):
+                for prob in format_compatibility.get("problems", []):
+                    if prob.get("category") in ("multi_column", "tables"):
+                        layout_warning = prob.get("problem", "")
+                        break
+                if layout_warning and layout_warning not in processed_resume.get("formatting_suggestions", []):
+                    processed_resume.setdefault("formatting_suggestions", []).insert(0, layout_warning)
+        except Exception as layout_err:
+            logger.warning(f"CoordinatorAgent: Non-blocking layout check skipped: {layout_err}")
+            # 10a. Run non-blocking ATS layout warning check on extracted resume text (#1802)
+        layout_warning = ""
+        format_compatibility = None
+        try:
+            from utils.format_checker import check_resume_format_compatibility
+            format_compatibility = check_resume_format_compatibility(resume_text or sanitized_resume)
+            if format_compatibility.get("overall_status") in ("warn", "fail"):
+                for prob in format_compatibility.get("problems", []):
+                    if prob.get("category") in ("multi_column", "tables"):
+                        layout_warning = prob.get("problem", "")
+                        break
+                if layout_warning and layout_warning not in processed_resume.get("formatting_suggestions", []):
+                    processed_resume.setdefault("formatting_suggestions", []).insert(0, layout_warning)
+        except Exception as layout_err:
+            logger.warning(f"CoordinatorAgent: Non-blocking layout check skipped: {layout_err}")
 
         # 10b. Run deterministic grounding check on summary outputs (#982)
         overall_summary_block, grounding_audit = self._apply_summary_grounding(
@@ -452,7 +490,10 @@ Candidate Resume Text:
                 "warning_message": security_warning,
                 "resume_threat": resume_threat,
                 "job_description_threat": jd_threat,
-                "safety_flags": security_flags
+                "safety_flags": security_flags,
+                "format_compatibility": format_compatibility,
+                "layout_warning": layout_warning,
+
             }
         }
         if pipeline_result.section_errors:

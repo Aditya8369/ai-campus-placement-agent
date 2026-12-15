@@ -244,4 +244,3 @@ def validate_and_recover_quiz_questions(raw_response: Any, topic: str = "General
         }]
 
     return valid_questions
-

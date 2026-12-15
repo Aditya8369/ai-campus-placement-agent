@@ -61,7 +61,7 @@ When asking for help, follow these guidelines:
 ### API Key Issues
 
 **Problem**: "Invalid API Key" error
-- **Solution**: 
+- **Solution**:
   1. Check your `.env` file has the correct `GEMINI_API_KEY`
   2. Get a free API key from [Google AI Studio](https://ai.google.dev/)
   3. Ensure the key has no extra spaces or quotes

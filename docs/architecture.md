@@ -155,9 +155,9 @@ Mock interviews allow students to test their readiness against company-tailored 
 ```mermaid
 stateDiagram-v2
     [*] --> Initialized: Start / Resume Interview (/interview/<analysis_id>)
-    
+
     Initialized --> InProgress: Load Questions & Set Timer
-    
+
     state InProgress {
         [*] --> Answering: Display Question & Record Audio/Text
         Answering --> CheckpointSaved: Auto-save draft (/api/interview/recovery/checkpoint)
@@ -221,7 +221,7 @@ erDiagram
     users ||--o{ job_applications : "tracks job pipeline"
     users ||--o{ student_profiles : "maintains academic profile"
     users ||--o{ student_streaks : "accumulates prep streak"
-    
+
     analyses ||--o| interviews : "generates mock interview"
     analyses ||--o{ analysis_annotations : "receives annotations"
     analyses ||--o{ cohort_benchmarks : "benchmarks peer score"

@@ -40,7 +40,7 @@ def test_simulate_resume_improvements_logic():
             "job_match": {"match_percentage": 50}
         }
     }
-    
+
     # Test with suggestions and skills
     result = simulate_resume_improvements(
         analysis_record=analysis_record,
@@ -48,7 +48,7 @@ def test_simulate_resume_improvements_logic():
         simulated_projects=["High Scale Microservices"],
         selected_suggestion_ids=["add_cloud_devops"]
     )
-    
+
     assert result["is_estimate"] is True
     assert result["base_metrics"]["ats_score"] == 60
     assert result["estimated_metrics"]["ats_score"] > 60

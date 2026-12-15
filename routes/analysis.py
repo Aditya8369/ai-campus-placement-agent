@@ -40,6 +40,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
+from utils.feature_flags import require_feature_flag
 from utils.proxy_security import get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
 import config
@@ -116,6 +117,11 @@ from utils.pdf_reader import (
 from utils.gemini import (
     AIAnalysisError,
     scrub_api_key,
+)
+from utils.malware_scanner import (
+    MalwareDetectedError,
+    MalwareScanError,
+    scan_upload_before_parsing,
 )
 from utils.async_pipeline import (
     cancel_analysis_task,
@@ -1277,6 +1283,7 @@ def rerun_analysis(analysis_id: str):
 
 @analysis_bp.route("/api/analysis/batch-compare", methods=["POST"])
 @analysis_bp.route("/batch-compare", methods=["POST"])
+@require_feature_flag("batch_comparison_v2")
 @rate_limit(scope="batch_compare", is_api=True)
 def api_batch_compare():
     """
@@ -2062,6 +2069,17 @@ def dashboard(analysis_id: str) -> str:
             "conventions_note": "",
         }
 
+    try:
+        from utils.role_top_skills_service import get_top_skills_for_role
+        student_skill_list = extract_candidate_skills(analysis_record)
+        role_top_skills = get_top_skills_for_role(
+            role_query=selected_role_id or analysis_record.get("company_name"),
+            student_skills=student_skill_list,
+        )
+    except Exception as rts_err:
+        logger.warning(f"Error loading role top skills guidance: {rts_err}")
+        role_top_skills = {"guidance_disclaimer": "", "selected_role": None, "available_roles": []}
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
@@ -2309,6 +2327,7 @@ def dashboard(analysis_id: str) -> str:
         tailoring_checklist=tailoring_checklist,
         tailoring_checklist_json=json.dumps(tailoring_checklist),
         project_rubric_report=project_rubric_report,
+        personal_details_advice=personal_details_advice,
     )
 
     return jsonify({
@@ -3299,9 +3318,16 @@ def api_get_analysis_timeline(analysis_id: str):
         or results.get("resume_text")
         or ""
     )
-    from utils.resume_timeline_service import analyze_resume_timeline
+    from utils.resume_timeline_service import (
+        analyze_resume_timeline,
+        get_default_gap_threshold_months,
+    )
     dismissed_ids = flask_session.get(f"dismissed_timeline_flags_{analysis_id}", [])
-    gap_threshold = request.args.get("gap_threshold", default=6, type=int)
+    gap_threshold = request.args.get(
+        "gap_threshold",
+        default=get_default_gap_threshold_months(),
+        type=int,
+    )
 
     timeline_data = analyze_resume_timeline(
         raw_resume,
@@ -3396,9 +3422,16 @@ def api_check_resume_timeline():
     try:
         data = request.get_json(silent=True) or {}
         resume_text = data.get("resume_text", "")
-        gap_threshold = int(data.get("gap_threshold_months", 6))
-
-        from utils.resume_timeline_service import analyze_resume_timeline
+        from utils.resume_timeline_service import (
+            analyze_resume_timeline,
+            get_default_gap_threshold_months,
+        )
+        raw_gap = data.get("gap_threshold_months")
+        gap_threshold = (
+            int(raw_gap)
+            if raw_gap is not None
+            else get_default_gap_threshold_months()
+        )
         timeline_result = analyze_resume_timeline(resume_text, gap_threshold_months=gap_threshold)
         return jsonify({
             "status": "success",
@@ -3548,6 +3581,12 @@ def api_evaluate_resume_format_compatibility():
         uploaded_file = request.files.get("resume")
         if uploaded_file and uploaded_file.filename != "":
             raw_bytes = uploaded_file.read()
+            try:
+                scan_upload_before_parsing(file_bytes=raw_bytes, filename=uploaded_file.filename)
+            except MalwareDetectedError as av_err:
+                return jsonify({"status": "error", "success": False, "error": str(av_err)}), 400
+            except MalwareScanError as scan_err:
+                return jsonify({"status": "error", "success": False, "error": str(scan_err)}), 503
             ext = os.path.splitext(uploaded_file.filename)[1].lower()
             if ext == ".pdf":
                 is_valid_pdf, pdf_err = validate_pdf_content(raw_bytes)
@@ -4933,14 +4972,28 @@ def api_session_resume_compare():
 
     try:
         if file_v1 and file_v1.filename:
-            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_api_v1_")
+            name_v1 = secure_filename(file_v1.filename)
+            temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
+            file_v1.save(temp_v1)
+            try:
+                text_v1 = extract_text_from_file(temp_v1)
+            finally:
+                if os.path.exists(temp_v1):
+                    os.remove(temp_v1)
 
         if not text_v1 and flask_session.get("active_resume_text"):
             text_v1 = flask_session["active_resume_text"]
             name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
         if file_v2 and file_v2.filename:
-            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_api_v2_")
+            name_v2 = secure_filename(file_v2.filename)
+            temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
+            file_v2.save(temp_v2)
+            try:
+                text_v2 = extract_text_from_file(temp_v2)
+            finally:
+                if os.path.exists(temp_v2):
+                    os.remove(temp_v2)
     except (ValueError, ScannedPDFError) as ve:
         return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
 
@@ -6591,6 +6644,17 @@ def api_clear_session_now():
 
     res = clear_session_data(flask_session)
     return jsonify({"success": True, **res}), 200
+
+
+@analysis_bp.route("/api/resume/header-contact-check", methods=["POST"])
+def api_check_header_contacts():
+    """Locally checks resume header email, phone, LinkedIn, and GitHub links without logging PII (#1794)."""
+    from utils.header_contact_checker import check_header_contacts
+
+    payload = request.get_json(silent=True) or {}
+    resume_text = payload.get("resume_text") or ""
+    result = check_header_contacts(resume_text)
+    return jsonify({"success": True, **result}), 200
 
 
 

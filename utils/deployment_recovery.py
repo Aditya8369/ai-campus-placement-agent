@@ -35,7 +35,7 @@ def get_recovery_status() -> Dict[str, Any]:
         with get_connection() as conn:
             conn.execute("SELECT 1").fetchone()
             db_ready = True
-        
+
         # Check migrations if DB is responsive
         try:
             from utils.migrations import get_migration_status

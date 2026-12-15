@@ -262,4 +262,3 @@ def test_interview_template_has_star_and_video_elements():
     assert 'id="pillAction"' in html
     assert 'id="pillResult"' in html
     assert 'id="starModelRewriteText"' in html
-

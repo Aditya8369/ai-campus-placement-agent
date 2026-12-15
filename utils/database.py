@@ -129,7 +129,7 @@ def update_analysis_section(
         conn.commit()
         return payload
     finally:
-        conn.close()    
+        conn.close()
 
 def init_db() -> None:
     """
@@ -139,7 +139,7 @@ def init_db() -> None:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        
+
         # Table 1: Store placement analysis findings with candidate profile & version indexing
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS analyses (
@@ -154,7 +154,7 @@ def init_db() -> None:
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        
+
         # Table 2: Store mock interview progress & evaluations
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS interviews (
@@ -603,7 +603,7 @@ def init_db() -> None:
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_ai_metrics_success ON ai_call_metrics (success)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_ai_metrics_error ON ai_call_metrics (error_type)")
 
-        
+
         # Schema migration: check if student_id, version_number and target_role exist in analyses
         cursor.execute("PRAGMA table_info(analyses)")
         existing_cols = [col[1] for col in cursor.fetchall()]
@@ -769,7 +769,7 @@ def init_db() -> None:
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_auth_sessions_active ON auth_sessions (user_id, revoked_at, last_seen_at DESC)")
 
         # Seed initial cohort peers if table is currently empty
-        
+
         # Recently viewed jobs table
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS recently_viewed_jobs (
@@ -1092,7 +1092,7 @@ def init_db() -> None:
         cursor.execute("SELECT COUNT(*) FROM cohort_benchmarks")
         if cursor.fetchone()[0] == 0:
             _seed_cohort_benchmarks(cursor)
-        
+
         # Initialize interview spaced-repetition flashcard tables (#919)
         try:
             from utils.interview_flashcard_service import init_flashcard_tables
@@ -1257,7 +1257,7 @@ def save_analysis(
             )
         except Exception as bench_err:
             logger.warning(f"Failed to record cohort benchmark on save_analysis: {bench_err}")
-    
+
         # Record preparation activity for candidate streak tracking (#236)
         try:
             record_preparation_activity(
@@ -1326,7 +1326,7 @@ def get_student_versions(student_id: str, company_name: Optional[str] = None) ->
         _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
-        
+
         if company_name:
             cursor.execute("""
                 SELECT * FROM analyses
@@ -2486,7 +2486,7 @@ def _seed_cohort_benchmarks(cursor: sqlite3.Cursor) -> None:
         ("peer-24", "VeloceBytes_41", "Civil Engineering", 2026, 58, 55, 56.3, "General", 2, "Bronze"),
     ]
     cursor.executemany("""
-        INSERT INTO cohort_benchmarks 
+        INSERT INTO cohort_benchmarks
         (id, student_handle, department, grad_year, ats_score, job_match_score, overall_score, target_company, skills_count, tier)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (id) DO NOTHING
@@ -2562,7 +2562,7 @@ def record_or_update_cohort_benchmark(
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        
+
         # Calculate composite score (45% ATS, 55% Job Match)
         if overall_score is None:
             overall_score = round((ats_score * 0.45) + (job_match_score * 0.55), 1)
@@ -2680,7 +2680,7 @@ def get_cohort_benchmarks(
 
         cursor.execute(query, params)
         rows = cursor.fetchall()
-        
+
         benchmarks = []
         for idx, row in enumerate(rows):
             rec = dict(row)
@@ -2725,7 +2725,7 @@ def get_cohort_stats(
         where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
         cursor.execute(f"""
-            SELECT 
+            SELECT
                 COUNT(*) as total_students,
                 COALESCE(AVG(cb.ats_score), 0) as avg_ats,
                 COALESCE(AVG(cb.job_match_score), 0) as avg_match,
@@ -2898,7 +2898,7 @@ def get_student_interview_history(student_id: str = "default_student") -> List[D
     try:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT 
+            SELECT
                 i.id AS session_id,
                 i.analysis_id,
                 i.current_question_index,
@@ -4047,7 +4047,7 @@ def save_coding_submission(
         conn.commit()
         logger.info(f"Saved coding submission {sub_id} for student {effective_student_id}")
         return sub_id
-    
+
         # Record preparation activity for candidate streak tracking (#236)
         try:
             record_preparation_activity(
@@ -4286,7 +4286,7 @@ def get_feedback_metrics_summary() -> Dict[str, Any]:
     try:
         cursor = conn.cursor()
         cursor.execute("""
-            SELECT 
+            SELECT
                 COUNT(*) as total_feedback,
                 COALESCE(AVG(rating), 0) as avg_rating,
                 COALESCE(SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END), 0) as five_star_count,
@@ -5087,7 +5087,7 @@ def create_preparation_note(
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         note_id = f"note-{uuid.uuid4().hex[:12]}"
-        
+
         valid_categories = ["Technical", "HR", "DSA", "Company Preparation"]
         clean_category = category.strip() if category and category.strip() in valid_categories else "Technical"
         clean_title = (title or "Untitled Note").strip()
@@ -7092,7 +7092,7 @@ def get_analysis_section_feedback_summary(
 
         # Section-by-section aggregation
         cursor.execute("""
-            SELECT 
+            SELECT
                 section,
                 COUNT(*) as total_count,
                 SUM(CASE WHEN rating = 'up' THEN 1 ELSE 0 END) as up_count,
