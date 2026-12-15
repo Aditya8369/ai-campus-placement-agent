@@ -168,6 +168,7 @@ def create_app(config_override=None) -> Flask:
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
     app.config["ALLOWED_HOSTS"] = getattr(config, "ALLOWED_HOSTS", "")
+    app.config["CORS_ALLOWED_ORIGINS"] = getattr(config, "CORS_ALLOWED_ORIGINS", "")
 
     # CAPTCHA Protection Settings (#653)
     app.config["CAPTCHA_PROVIDER"] = getattr(config, "CAPTCHA_PROVIDER", "")
@@ -254,6 +255,32 @@ def create_app(config_override=None) -> Flask:
                 }), 400
             return make_response("Invalid or disallowed Host header.", 400)
         return None
+
+    @app.before_request
+    def handle_api_cors_preflight():
+        """Handle CORS preflight OPTIONS requests for /api/* before login checks (#1947)."""
+        if request.method != "OPTIONS":
+            return None
+        from utils.cors_service import is_api_route, is_origin_allowed
+
+        if not is_api_route(request.path):
+            return None
+
+        origin = request.headers.get("Origin")
+        if origin:
+            allowed_origins = current_app.config.get(
+                "CORS_ALLOWED_ORIGINS",
+                getattr(config, "CORS_ALLOWED_ORIGINS", ""),
+            )
+            matched = is_origin_allowed(
+                origin,
+                allowed_origins=allowed_origins,
+                request_scheme=request.scheme,
+                request_host=request.host,
+            )
+            if not matched:
+                return make_response("", 403)
+        return make_response("", 204)
 
     @app.before_request
     def require_login():
@@ -1129,6 +1156,19 @@ def create_app(config_override=None) -> Flask:
             request,
             min_size=comp_min_size,
             enabled=comp_enabled,
+        )
+
+        # Apply explicit CORS headers only on /api/* for permitted origins (#1947)
+        from utils.cors_service import apply_cors_headers
+
+        cors_allowed_origins = current_app.config.get(
+            "CORS_ALLOWED_ORIGINS",
+            getattr(config, "CORS_ALLOWED_ORIGINS", ""),
+        )
+        response = apply_cors_headers(
+            response,
+            request,
+            allowed_origins=cors_allowed_origins,
         )
 
         return response
