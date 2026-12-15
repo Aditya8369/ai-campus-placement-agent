@@ -24,6 +24,7 @@
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
   <script>
@@ -68,6 +69,11 @@
           data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel"
           title="Reading Comfort Settings" aria-label="Open reading comfort settings">
           <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i>Aa
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3 lite-mode-toggle-btn"
+          id="dashboardLiteModeBtn" aria-pressed="false"
+          title="Enable Lite mode for slow networks" aria-label="Toggle Lite mode">
+          <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i><span class="lite-mode-btn-label">Lite</span>
         </button>
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3">
           <i class="fa-solid fa-arrow-left me-1"></i> <span class="d-none d-sm-inline">New</span> Analysis
@@ -649,6 +655,44 @@
             data-flag-id="{{ flag.id }}" aria-label="Dismiss {{ flag.label }} flag">
             Dismiss
           </button>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <!-- Outdated / Space-Wasting Resume Sections Advisory Card (#1948) -->
+    {% set outdated_audit = outdated_sections_audit if outdated_sections_audit is defined and outdated_sections_audit else (analysis.results.outdated_sections_audit if analysis and analysis.results and analysis.results.outdated_sections_audit is defined else none) %}
+    {% if outdated_audit and outdated_audit.has_findings %}
+    <div class="card border border-warning-subtle bg-warning-subtle bg-opacity-10 rounded-4 shadow-sm mb-4 p-3 p-md-4"
+      id="outdatedSectionsCard" role="region" aria-label="Optional space-saving resume section advice">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+        <div>
+          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1 small mb-1">
+            Space-Saving Tip &bull; Optional Sections
+          </span>
+          <h6 class="fw-bold mb-0 text-dark">
+            <i class="fa-solid fa-scissors text-warning me-1"></i> Outdated or Space-Wasting Resume Sections Detected
+          </h6>
+        </div>
+        <span class="badge bg-warning text-dark rounded-pill px-3 py-1" id="outdatedLinesSavedBadge">
+          Est. {{ outdated_audit.estimated_lines_saved }} line(s) saved
+        </span>
+      </div>
+      <p class="small text-secondary mb-3" id="outdatedSectionsSummary">
+        {{ outdated_audit.summary_message }}
+      </p>
+      <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="outdatedSectionsFindingsList">
+        {% for item in outdated_audit.findings %}
+        <li class="p-2 px-3 bg-white rounded-3 border outdated-section-item" data-section-type="{{ item.type }}">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+            <span class="fw-bold text-dark">{{ item.label }}</span>
+            <span class="badge bg-light text-secondary border rounded-pill">
+              ~{{ item.estimated_lines_saved }} line(s) saved
+            </span>
+          </div>
+          <div class="text-muted font-monospace small mt-1">Found: &ldquo;{{ item.matched_text }}&rdquo;</div>
+          <div class="text-secondary small mt-1">{{ item.explanation }}</div>
         </li>
         {% endfor %}
       </ul>
@@ -9510,10 +9554,20 @@
       });
     }
   </script>
-  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
 <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
-<script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
+<script>
+  if (!window.__LITE_MODE__) {
+    [
+      "{{ url_for('static', filename='js/sw_update.js') }}",
+      "{{ url_for('static', filename='js/glossary_tooltips.js') }}"
+    ].forEach(function (src) {
+      var s = document.createElement("script");
+      s.src = src;
+      document.body.appendChild(s);
+    });
+  }
+</script>
 <script>
   (function () {
     const card = document.getElementById("personalDetailsAdviceCard");
