@@ -5261,6 +5261,35 @@
         where you should plug in your real metrics and tools without ever guessing or inventing them.
       </p>
 
+      {% set tpa = template_phrase_audit if template_phrase_audit is defined and template_phrase_audit else (analysis.results.template_phrase_audit if analysis and analysis.results and analysis.results.template_phrase_audit is defined else none) %}
+      {% if tpa and tpa.has_flags %}
+      <div class="alert alert-warning border border-warning-subtle rounded-4 mb-4 p-3" id="templatePhraseAuditCard" role="region" aria-label="Overused template phrase bullets">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <h6 class="fw-bold mb-0 text-dark">
+            <i class="fa-solid fa-copy text-warning me-1"></i> Overused Template Phrases Detected
+          </h6>
+          <span class="badge bg-warning text-dark rounded-pill px-3 py-1" id="templatePhraseFlaggedCountBadge">
+            {{ tpa.flagged_count }} Flagged Bullet(s)
+          </span>
+        </div>
+        <p class="small text-secondary mb-3">{{ tpa.summary_message }}</p>
+        <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="templatePhraseFindingsList">
+          {% for f in tpa.findings %}
+          <li class="p-2 px-3 bg-white rounded-3 border small">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill">
+                Phrase: &ldquo;{{ f.matched_phrase }}&rdquo;
+              </span>
+              <span class="text-muted">Line {{ f.line_number }}</span>
+            </div>
+            <div class="text-dark fw-semibold mb-1">&ldquo;{{ f.bullet_text }}&rdquo;</div>
+            <div class="text-primary-emphasis"><strong>Suggestion:</strong> {{ f.suggestion }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
       {% if br and br.has_bullets %}
       <div class="row g-4" id="bulletRewritesList">
         {% for b in br.bullets %}
