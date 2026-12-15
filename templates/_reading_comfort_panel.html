@@ -53,41 +53,12 @@
     </div>
 
     <div class="form-check form-switch mb-4 p-3 rounded-3 border bg-body-tertiary">
-      <input class="form-check-input simple-english-toggle ms-0 me-2" type="checkbox" role="switch" id="rcPanelSimpleEnglishToggle" {% if simple_english_enabled %}checked{% endif %}>
-      <label class="form-check-label fw-semibold small" for="rcPanelSimpleEnglishToggle">
-        Explain AI feedback in Simple English
+      <input class="form-check-input lite-mode-switch ms-0 me-2" type="checkbox" role="switch" id="liteModeSwitch">
+      <label class="form-check-label fw-semibold small" for="liteModeSwitch">
+        Lite mode (Low bandwidth &amp; faster loading)
       </label>
-      <div class="small text-muted mt-1">Uses short sentences and everyday words across resume, interview, and roadmap feedback, while explaining technical terms briefly.</div>
+      <div class="small text-muted mt-1">Disables blur effects, decorative animations, and optional enhancement scripts.</div>
     </div>
-    <script>
-      (function () {
-        var panelToggle = document.getElementById("rcPanelSimpleEnglishToggle");
-        if (!panelToggle) return;
-        panelToggle.addEventListener("change", async function () {
-          var enabled = !!this.checked;
-          var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-          var headers = { "Content-Type": "application/json" };
-          if (csrfMeta) headers["X-CSRFToken"] = csrfMeta.getAttribute("content") || "";
-          try {
-            var res = await fetch("/api/settings/simple-english", {
-              method: "POST",
-              headers: headers,
-              body: JSON.stringify({ simple_english: enabled })
-            });
-            var data = await res.json();
-            if (data && data.success) {
-              document.querySelectorAll(".simple-english-toggle").forEach(function (el) {
-                el.checked = !!data.simple_english;
-              });
-            } else {
-              this.checked = !enabled;
-            }
-          } catch (err) {
-            this.checked = !enabled;
-          }
-        });
-      })();
-    </script>
 
     <div class="p-3 rounded-3 border bg-light mb-3">
       <div class="small fw-semibold text-secondary mb-1">Live Preview</div>

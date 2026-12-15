@@ -24,6 +24,7 @@
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
   <script>
@@ -68,6 +69,11 @@
           data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel"
           title="Reading Comfort Settings" aria-label="Open reading comfort settings">
           <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i>Aa
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3 lite-mode-toggle-btn"
+          id="dashboardLiteModeBtn" aria-pressed="false"
+          title="Enable Lite mode for slow networks" aria-label="Toggle Lite mode">
+          <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i><span class="lite-mode-btn-label">Lite</span>
         </button>
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3">
           <i class="fa-solid fa-arrow-left me-1"></i> <span class="d-none d-sm-inline">New</span> Analysis
@@ -9519,10 +9525,20 @@
       });
     }
   </script>
-  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
 <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
-<script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
+<script>
+  if (!window.__LITE_MODE__) {
+    [
+      "{{ url_for('static', filename='js/sw_update.js') }}",
+      "{{ url_for('static', filename='js/glossary_tooltips.js') }}"
+    ].forEach(function (src) {
+      var s = document.createElement("script");
+      s.src = src;
+      document.body.appendChild(s);
+    });
+  }
+</script>
 <script>
   (function () {
     const card = document.getElementById("personalDetailsAdviceCard");
