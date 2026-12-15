@@ -1,0 +1,232 @@
+{
+  "last_reviewed": "2026-12-15",
+  "source_of_truth_notice": "Official recruitment notifications published by the conducting authority or PSU are the single source of truth for dates, vacancies, age limits, reservations, and syllabus rules. Always verify details on the official portal before applying.",
+  "routes": [
+    {
+      "id": "psu-gate",
+      "name": "PSU Recruitment (GATE-Based)",
+      "short_label": "PSU (GATE)",
+      "conducting_bodies": [
+        "GATE Organising Institute (IITs / IISc)",
+        "Participating CPSEs / PSUs (e.g., ONGC, NTPC, IOCL, BHEL, PGCIL, GAIL)"
+      ],
+      "overview": "Public Sector Undertakings (PSUs) recruit engineering graduates into executive trainee and engineer roles primarily using valid GATE scores, followed by group tasks and personal interviews.",
+      "stages": [
+        {
+          "stage": "Stage 1: GATE Examination",
+          "details": "Appear for the Graduate Aptitude Test in Engineering (GATE) in your eligible engineering paper and obtain a valid score."
+        },
+        {
+          "stage": "Stage 2: Individual PSU Applications",
+          "details": "Apply separately on each target PSU's recruitment portal using your GATE registration number within its notification window."
+        },
+        {
+          "stage": "Stage 3: Shortlisting",
+          "details": "PSUs shortlist candidates discipline-wise and category-wise based on normalized GATE marks or All India Rank."
+        },
+        {
+          "stage": "Stage 4: GD / Group Task & Personal Interview",
+          "details": "Attend Group Discussion / Group Task (where applicable) and technical/HR Personal Interview, followed by document verification and medical examination."
+        }
+      ],
+      "eligibility": {
+        "degree": "Full-time B.E. / B.Tech. (or equivalent recognized degree in the notified branch; M.Sc. / MCA for select roles).",
+        "minimum_marks": "Commonly 60%–65% aggregate (relaxations apply as per Government/PSU norms and specific notifications).",
+        "age_limit": "Typically 26–28 years upper age limit for General category (varies by PSU and category relaxation rules).",
+        "notification_note": "Allowed GATE paper codes, final-year eligibility, and exact cut-offs vary per PSU notification."
+      },
+      "subjects": [
+        "Core Engineering Discipline Subjects (major GATE weightage, ~72%)",
+        "Engineering Mathematics (~13% in GATE)",
+        "General Aptitude: Verbal & Numerical Ability (~15% in GATE)",
+        "B.Tech. Projects & Applied Domain Fundamentals (for Personal Interview)"
+      ],
+      "checklist": [
+        {
+          "id": "psu-1",
+          "label": "Confirm your engineering branch matches the eligible GATE paper codes in past PSU notifications"
+        },
+        {
+          "id": "psu-2",
+          "label": "Complete core engineering subjects and solve at least 10 years of previous GATE papers"
+        },
+        {
+          "id": "psu-3",
+          "label": "Practice Engineering Mathematics and General Aptitude daily for high scoring accuracy"
+        },
+        {
+          "id": "psu-4",
+          "label": "Monitor official PSU career portals for application openings and GATE score cut-offs"
+        },
+        {
+          "id": "psu-5",
+          "label": "Prepare concise technical summaries of your academic projects and core subjects for interviews"
+        }
+      ],
+      "official_sources": [
+        {
+          "title": "Department of Public Enterprises (CPSE Portal)",
+          "url": "https://dpe.gov.in/"
+        },
+        {
+          "title": "GATE Official Examination Portal",
+          "url": "https://gate2026.iitg.ac.in/"
+        },
+        {
+          "title": "National Career Service (Govt. of India)",
+          "url": "https://www.ncs.gov.in/"
+        }
+      ]
+    },
+    {
+      "id": "ssc",
+      "name": "SSC Recruitment (CGL, CHSL & JE)",
+      "short_label": "SSC Exams",
+      "conducting_bodies": [
+        "Staff Selection Commission (SSC)"
+      ],
+      "overview": "The Staff Selection Commission conducts national competitive exams for Group B (non-gazetted) and Group C posts across central ministries, audit offices, and engineering departments (CGL, CHSL, and JE).",
+      "stages": [
+        {
+          "stage": "Stage 1: Tier I (Computer-Based Exam)",
+          "details": "Objective online test covering General Intelligence, General Awareness, Quantitative Aptitude, and English Comprehension."
+        },
+        {
+          "stage": "Stage 2: Tier II (Computer-Based Exam / Paper II)",
+          "details": "Advanced multi-section online exam (Mathematics, Reasoning, English, General Awareness, Computer Knowledge) or Engineering Paper II for SSC JE."
+        },
+        {
+          "stage": "Stage 3: Skill Test / Typing Test (Post-Specific)",
+          "details": "Data Entry Speed Test (DEST) or typing evaluation where mandated by the target post."
+        },
+        {
+          "stage": "Stage 4: Document Verification & Final Allocation",
+          "details": "Verification of academic certificates, identity proof, and category records before department allocation."
+        }
+      ],
+      "eligibility": {
+        "degree": "Bachelor's degree for SSC CGL; 10+2 pass for SSC CHSL; Engineering Diploma or Degree in Civil/Electrical/Mechanical for SSC JE.",
+        "minimum_marks": "Recognized passing qualification by the cut-off date stated in the SSC notification.",
+        "age_limit": "Commonly 18–27, 20–30, or up to 32 years depending on the specific post group and SSC exam cycle.",
+        "notification_note": "Crucial dates for degree completion, age reckoning, and physical standards (for specific inspector posts) are defined strictly in each official SSC notification."
+      },
+      "subjects": [
+        "General Intelligence & Logical Reasoning",
+        "Quantitative Aptitude / Mathematical Abilities",
+        "English Language & Reading Comprehension",
+        "General Awareness (Polity, History, Geography, Economy, General Science, Current Affairs)",
+        "Computer Knowledge Basics (and Core Engineering for SSC JE)"
+      ],
+      "checklist": [
+        {
+          "id": "ssc-1",
+          "label": "Check the latest SSC notification for age cut-off dates, negative marking, and post preferences"
+        },
+        {
+          "id": "ssc-2",
+          "label": "Practice timed Quantitative Aptitude and Reasoning sets to improve calculation speed"
+        },
+        {
+          "id": "ssc-3",
+          "label": "Revise English grammar rules, idioms, vocabulary, and comprehension passages regularly"
+        },
+        {
+          "id": "ssc-4",
+          "label": "Build short revision notes for NCERT-level Science, Polity, and Static GK + Current Affairs"
+        },
+        {
+          "id": "ssc-5",
+          "label": "Practice typing speed and basic computer concepts if targeting DEST / CPT posts"
+        }
+      ],
+      "official_sources": [
+        {
+          "title": "Staff Selection Commission (SSC) Official Website",
+          "url": "https://ssc.gov.in/"
+        },
+        {
+          "title": "SSC Official Notice Board",
+          "url": "https://ssc.gov.in/home/notice-board"
+        }
+      ]
+    },
+    {
+      "id": "bank-exams",
+      "name": "Bank Exam Routes (IBPS, SBI & RBI)",
+      "short_label": "Bank Exams",
+      "conducting_bodies": [
+        "Institute of Banking Personnel Selection (IBPS)",
+        "State Bank of India (SBI)",
+        "Reserve Bank of India (RBI)"
+      ],
+      "overview": "Public-sector banks and the RBI hire graduates and specialist engineers (IT Officers) for Probationary Officer (PO), Clerk/Junior Associate, Specialist Officer (SO), and RBI Assistant / Grade B roles.",
+      "stages": [
+        {
+          "stage": "Stage 1: Preliminary Exam (CBT)",
+          "details": "Sectionally timed objective test (English, Quantitative Aptitude, Reasoning Ability) used to shortlist candidates for Mains."
+        },
+        {
+          "stage": "Stage 2: Main Exam (Objective + Descriptive)",
+          "details": "Covers Reasoning & Computer Aptitude, Data Analysis & Interpretation, General/Banking Awareness, English, plus descriptive Essay & Letter writing (for PO/RBI)."
+        },
+        {
+          "stage": "Stage 3: Interview / Group Exercise or Language Test",
+          "details": "Personal Interview (and Group Exercise for SBI PO / RBI); Local Language Proficiency Test (LPT) for clerical cadres."
+        },
+        {
+          "stage": "Stage 4: Final Merit & Provisional Allotment",
+          "details": "Provisional allocation based on Mains and Interview score weightage (or Mains merit for Clerk) and document verification."
+        }
+      ],
+      "eligibility": {
+        "degree": "Graduation in any discipline for PO/Clerk; B.E./B.Tech. (CS/IT/ECE) or MCA for IT Specialist Officer posts.",
+        "minimum_marks": "Passing degree marks for most IBPS/SBI PO & Clerk posts; specific minimum percentages apply for RBI Grade B and certain SO roles.",
+        "age_limit": "Typically 20–30 years for PO/SO and 20–28 years for Clerical posts (with government relaxation rules).",
+        "notification_note": "Credit history requirements, local language criteria, and sectional cut-off rules must be verified in the active IBPS, SBI, or RBI notification."
+      },
+      "subjects": [
+        "Quantitative Aptitude & Data Interpretation (DI)",
+        "Reasoning Ability (Puzzles, Seating Arrangement, Critical Reasoning)",
+        "English Language & Descriptive Writing (Essays & Formal Letters)",
+        "Banking, Financial & Economic Awareness + Current Affairs",
+        "Computer Aptitude & IT Professional Knowledge (for Specialist Officer roles)"
+      ],
+      "checklist": [
+        {
+          "id": "bank-1",
+          "label": "Read the official IBPS / SBI / RBI notification for sectional timings and local language rules"
+        },
+        {
+          "id": "bank-2",
+          "label": "Practice 20-minute sectional mock drills for Prelims speed and accuracy"
+        },
+        {
+          "id": "bank-3",
+          "label": "Solve Mains-level Puzzles and Data Interpretation sets daily"
+        },
+        {
+          "id": "bank-4",
+          "label": "Follow RBI circulars, banking terms, and financial current affairs for Mains and Interview"
+        },
+        {
+          "id": "bank-5",
+          "label": "Practice typing concise essays and letters within 30 minutes for PO descriptive sections"
+        }
+      ],
+      "official_sources": [
+        {
+          "title": "IBPS Official Website",
+          "url": "https://www.ibps.in/"
+        },
+        {
+          "title": "SBI Careers Official Portal",
+          "url": "https://sbi.co.in/web/careers"
+        },
+        {
+          "title": "RBI Opportunities Portal",
+          "url": "https://opportunities.rbi.org.in/"
+        }
+      ]
+    }
+  ]
+}
