@@ -518,6 +518,12 @@ def _run_analysis_pipeline(
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit and "pdf_link_audit" not in analysis_payload:
                 analysis_payload["pdf_link_audit"] = pdf_link_audit
+            if "outdated_sections_audit" not in analysis_payload:
+                try:
+                    from utils.outdated_resume_sections import detect_outdated_resume_sections
+                    analysis_payload["outdated_sections_audit"] = detect_outdated_resume_sections(resume_text)
+                except Exception as outdated_err:
+                    logger.warning(f"Non-blocking outdated resume sections check error: {outdated_err}")
 
         # Persist completed analysis to SQLite database
         try:
@@ -639,6 +645,11 @@ def _run_analysis_pipeline(
                     error_reason=friendly_error
                 )
                 basic_payload["extracted_resume_text"] = resume_text
+                try:
+                    from utils.outdated_resume_sections import detect_outdated_resume_sections
+                    basic_payload["outdated_sections_audit"] = detect_outdated_resume_sections(resume_text)
+                except Exception as outdated_err:
+                    logger.warning(f"Non-blocking outdated resume sections fallback check error: {outdated_err}")
                 save_analysis_func(
                     analysis_id=analysis_id,
                     resume_filename=resume_filename,

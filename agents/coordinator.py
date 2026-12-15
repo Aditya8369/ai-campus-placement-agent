@@ -498,6 +498,11 @@ Candidate Resume Text:
         }
         if pipeline_result.section_errors:
             combined_payload["section_errors"] = dict(pipeline_result.section_errors)
+        try:
+            from utils.outdated_resume_sections import detect_outdated_resume_sections
+            combined_payload["outdated_sections_audit"] = detect_outdated_resume_sections(resume_text or "")
+        except Exception as outdated_err:
+            logger.warning(f"Non-blocking outdated sections check error in CoordinatorAgent: {outdated_err}")
 
         logger.info("CoordinatorAgent: Multi-agent processing complete.")
         return combined_payload
