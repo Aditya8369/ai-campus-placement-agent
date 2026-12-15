@@ -381,9 +381,12 @@ def create_app(config_override=None) -> Flask:
             "api_coldstart_diagnostics_legacy",
             "api_coldstart_diagnostics_v1",
             "api_csp_report",
-            "public_sector_routes_page",
-            "api_get_public_sector_routes",
-            "api_toggle_public_sector_checklist",
+            "core_branch_tracks_page",
+            "api_list_core_branch_tracks",
+            "api_get_core_branch_track",
+            "api_select_core_branch_track",
+            "api_core_branch_track_skill_gap",
+            "api_core_branch_track_roadmap",
         }
 
         user_id = flask_session.get("user_id")
@@ -1257,8 +1260,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(skill_confidence_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
-    from blueprints.public_sector_routes import public_sector_routes_bp
-    app.register_blueprint(public_sector_routes_bp)
+    from blueprints.core_branch_tracks import core_branch_tracks_bp
+    app.register_blueprint(core_branch_tracks_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):

@@ -201,6 +201,11 @@ from utils.role_template_service import (
     get_role_template_by_id,
     format_role_template_as_job_description,
 )
+from utils.core_branch_tracks import (
+    format_branch_track_as_job_description,
+    get_branch_track_by_id,
+    list_branch_tracks,
+)
 from utils.resume_generator import (
     get_available_templates,
     generate_resume_docx,
@@ -343,6 +348,10 @@ def index() -> str:
     companies_list = get_available_companies()
     student_id = flask_session.get("user_id")
     role_templates = load_role_templates()
+    try:
+        core_branch_tracks = list_branch_tracks()
+    except Exception:
+        core_branch_tracks = []
 
     stored_resumes = []
     if student_id:
@@ -356,6 +365,7 @@ def index() -> str:
         "index.html",
         companies=companies_list,
         role_templates=role_templates,
+        core_branch_tracks=core_branch_tracks,
         saved_job_descriptions=get_saved_job_descriptions(student_id) if student_id else [],
         stored_resumes=stored_resumes,
         jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
@@ -520,6 +530,20 @@ def analyze():
                     or request.form.get("analysis_mode") == "role"
                 ):
                     job_description = format_role_template_as_job_description(role_template)
+
+        # Optional core engineering branch track selection (#1953) without altering software-role flows
+        selected_branch_track_id = (
+            request.form.get("branch_track")
+            or request.form.get("branch_track_id")
+            or ""
+        ).strip()
+        if selected_branch_track_id and not selected_role_id:
+            branch_track = get_branch_track_by_id(selected_branch_track_id)
+            if branch_track:
+                flask_session["active_core_branch_track"] = branch_track["id"]
+                flask_session["active_target_role"] = f"{branch_track['name']} (Core Track)"
+                if not job_description:
+                    job_description = format_branch_track_as_job_description(branch_track)
 
         jd_info = resolve_submitted_job_description(
             job_description,
@@ -906,6 +930,20 @@ def start_analysis_async():
                     or request.form.get("analysis_mode") == "role"
                 ):
                     job_description = format_role_template_as_job_description(role_template)
+
+        # Optional core engineering branch track selection (#1953) without altering software-role flows
+        selected_branch_track_id = (
+            request.form.get("branch_track")
+            or request.form.get("branch_track_id")
+            or ""
+        ).strip()
+        if selected_branch_track_id and not selected_role_id:
+            branch_track = get_branch_track_by_id(selected_branch_track_id)
+            if branch_track:
+                flask_session["active_core_branch_track"] = branch_track["id"]
+                flask_session["active_target_role"] = f"{branch_track['name']} (Core Track)"
+                if not job_description:
+                    job_description = format_branch_track_as_job_description(branch_track)
 
         jd_info = resolve_submitted_job_description(
             job_description,
