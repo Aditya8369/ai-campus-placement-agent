@@ -15,6 +15,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
   <script>
     (function () {
@@ -50,6 +51,11 @@
         <a href="/peer-groups" class="btn btn-outline-success btn-sm rounded-pill px-3 py-1" title="Peer Goal Accountability Groups">
           <i class="fa-solid fa-users-viewfinder me-1"></i> Peer Groups
         </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 lite-mode-toggle-btn"
+          id="profileLiteModeBtn" aria-pressed="false"
+          title="Enable Lite mode for slow networks" aria-label="Toggle Lite mode">
+          <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i><span class="small lite-mode-btn-label">Lite</span>
+        </button>
         <!-- Motion Preference Dropdown (#task-reduced-motion) -->
         <div class="dropdown d-inline-block">
           <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 motion-toggle-btn dropdown-toggle"

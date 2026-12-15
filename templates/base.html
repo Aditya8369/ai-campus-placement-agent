@@ -20,6 +20,7 @@
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
 </head>
 <body class="app-body">
   <nav class="navbar navbar-expand-lg app-navbar sticky-top" aria-label="Main navigation">
@@ -45,6 +46,9 @@
         <a href="/search" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1"></i>Search</a>
         <button type="button" class="btn btn-sm btn-outline-secondary rc-open-panel-btn" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel" title="Reading Comfort Settings" aria-label="Open reading comfort settings">
           <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i>Aa
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary lite-mode-toggle-btn" id="navLiteModeBtn" aria-pressed="false" title="Enable Lite mode for slow networks" aria-label="Toggle Lite mode">
+          <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i><span class="lite-mode-btn-label">Lite</span>
         </button>
         <button type="button" id="btnReportProblem" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-bug me-1"></i>Report a problem</button>
         <button type="button" id="btnClearMyDataNow" class="btn btn-sm btn-outline-danger">Clear my data now</button>
@@ -175,8 +179,18 @@
       });
     }
   </script>
-  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
-  <script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
+  <script>
+    if (!window.__LITE_MODE__) {
+      [
+        "{{ url_for('static', filename='js/sw_update.js') }}",
+        "{{ url_for('static', filename='js/glossary_tooltips.js') }}"
+      ].forEach(function (src) {
+        var s = document.createElement("script");
+        s.src = src;
+        document.body.appendChild(s);
+      });
+    }
+  </script>
 </body>
 </html>
