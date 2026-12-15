@@ -192,7 +192,8 @@ class BulletOptimizerAgent:
         original_bullet: str,
         company_name: str = "General",
         role_target: str = "Software Engineer",
-        context: str = ""
+        context: str = "",
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Rewrites a resume bullet point into 3 distinct recruiter-grade flavors.
@@ -222,8 +223,13 @@ class BulletOptimizerAgent:
                     context=redact_pii(context or "Technical college project or internship experience."),
                 )
 
+                sys_inst = build_secure_system_instruction(rendered.system_instruction)
+                if simple_english:
+                    from utils.simple_english_settings import apply_simple_english_instruction
+                    sys_inst = apply_simple_english_instruction(sys_inst, True)
+
                 response_json = generate_json_response(
-                    system_instruction=build_secure_system_instruction(rendered.system_instruction),
+                    system_instruction=sys_inst,
                     prompt=rendered.user_prompt,
                     feature="analysis",
                 )
