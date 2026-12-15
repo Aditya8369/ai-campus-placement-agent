@@ -381,6 +381,9 @@ def create_app(config_override=None) -> Flask:
             "api_coldstart_diagnostics_legacy",
             "api_coldstart_diagnostics_v1",
             "api_csp_report",
+            "reference_letter_page",
+            "api_get_reference_letter_templates",
+            "api_compose_reference_letter",
         }
 
         user_id = flask_session.get("user_id")
@@ -1237,6 +1240,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(skill_confidence_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
+    from blueprints.reference_letter import reference_letter_bp
+    app.register_blueprint(reference_letter_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):
