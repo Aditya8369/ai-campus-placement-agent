@@ -405,6 +405,10 @@ def create_app(config_override=None) -> Flask:
             "api_cancel_retry_record",
             "api_warmup_legacy",
             "api_warmup_v1",
+            "higher_studies_page",
+            "api_higher_studies_paths",
+            "api_higher_studies_questionnaire",
+            "api_higher_studies_link_planner",
             "api_coldstart_diagnostics_legacy",
             "api_coldstart_diagnostics_v1",
             "api_csp_report",
@@ -1298,8 +1302,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(skill_confidence_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
-    from blueprints.pronunciation_practice import pronunciation_practice_bp
-    app.register_blueprint(pronunciation_practice_bp)
+    from blueprints.higher_studies import higher_studies_bp
+    app.register_blueprint(higher_studies_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
     def url_build_error_handler(error, endpoint, values):
