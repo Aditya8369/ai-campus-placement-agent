@@ -329,7 +329,8 @@ def start_async_analysis(
     pdf_metadata_hygiene: Optional[Dict[str, Any]] = None,
     stored_resume_id: Optional[str] = None,
     stored_resume_label: Optional[str] = None,
-    pdf_link_audit: Optional[Dict[str, Any]] = None
+    pdf_link_audit: Optional[Dict[str, Any]] = None,
+    simple_english: bool = False,
 ) -> None:
     """
     Dispatches the multi-agent analysis to the background ThreadPoolExecutor.
@@ -354,7 +355,8 @@ def start_async_analysis(
         pdf_metadata_hygiene,
         stored_resume_id,
         stored_resume_label,
-        pdf_link_audit
+        pdf_link_audit,
+        simple_english,
     )
 
 
@@ -372,7 +374,8 @@ def _run_analysis_pipeline(
     pdf_metadata_hygiene: Optional[Dict[str, Any]] = None,
     stored_resume_id: Optional[str] = None,
     stored_resume_label: Optional[str] = None,
-    pdf_link_audit: Optional[Dict[str, Any]] = None
+    pdf_link_audit: Optional[Dict[str, Any]] = None,
+    simple_english: bool = False,
 ) -> None:
     """
     Worker thread routine running the sequential multi-agent analysis pipeline.
@@ -430,21 +433,27 @@ def _run_analysis_pipeline(
                 use_stream = hasattr(coordinator_agent, "analyze_stream")
 
             if use_stream:
-                analysis_payload = coordinator_agent.analyze_stream(
-                    resume_text=resume_text,
-                    job_description=job_description,
-                    company_name=company_name,
-                    on_section=on_section_complete,
-                    is_cancelled=lambda: task.is_cancelled,
-                    use_fallback_on_failure=True
-                )
+                stream_kwargs = {
+                    "resume_text": resume_text,
+                    "job_description": job_description,
+                    "company_name": company_name,
+                    "on_section": on_section_complete,
+                    "is_cancelled": lambda: task.is_cancelled,
+                    "use_fallback_on_failure": True,
+                }
+                if simple_english:
+                    stream_kwargs["simple_english"] = True
+                analysis_payload = coordinator_agent.analyze_stream(**stream_kwargs)
             else:
-                analysis_payload = coordinator_agent.analyze(
-                    resume_text=resume_text,
-                    job_description=job_description,
-                    company_name=company_name,
-                    on_progress=on_agent_progress
-                )
+                analyze_kwargs = {
+                    "resume_text": resume_text,
+                    "job_description": job_description,
+                    "company_name": company_name,
+                    "on_progress": on_agent_progress,
+                }
+                if simple_english:
+                    analyze_kwargs["simple_english"] = True
+                analysis_payload = coordinator_agent.analyze(**analyze_kwargs)
         except TypeError:
             if task.is_cancelled:
                 _cleanup_cancelled_analysis(analysis_id)
@@ -543,10 +552,19 @@ def _run_analysis_pipeline(
         # Cache completed analysis result by input hash (#296)
         try:
             from utils.analysis_cache import compute_analysis_hash, set_cached_analysis
-            input_hash = compute_analysis_hash(
-                resume_text=resume_text,
-                job_description=job_description,
-                company_name=company_name
+            input_hash = (
+                compute_analysis_hash(
+                    resume_text=resume_text,
+                    job_description=job_description,
+                    company_name=company_name,
+                    simple_english=True,
+                )
+                if simple_english
+                else compute_analysis_hash(
+                    resume_text=resume_text,
+                    job_description=job_description,
+                    company_name=company_name,
+                )
             )
             set_cached_analysis(
                 input_hash=input_hash,
