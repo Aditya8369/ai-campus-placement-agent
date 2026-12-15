@@ -1,0 +1,64 @@
+{
+  "version": "1.0",
+  "last_reviewed": "2026-12-15",
+  "recipient_types": {
+    "professor": {
+      "id": "professor",
+      "label": "Professor / Faculty Advisor",
+      "default_salutation": "Dear Professor {recipient_name},",
+      "fallback_name": "",
+      "fallback_salutation": "Dear Professor,",
+      "context_label": "Course(s) Taken / Semester / Academic Work",
+      "context_placeholder": "e.g., Data Structures & Algorithms (Fall 2025, Grade A) and DBMS Lab",
+      "relationship_sentence": "I really enjoyed learning in your {context_detail} and appreciated your guidance during class discussions and coursework.",
+      "value_sentence_job": "Your perspective on my analytical foundation, academic consistency, and classroom engagement would be very helpful for my {target_role} application.",
+      "value_sentence_higher_studies": "Your perspective on my academic readiness, research curiosity, and analytical depth would be invaluable for my application to {target_role}."
+    },
+    "internship_manager": {
+      "id": "internship_manager",
+      "label": "Internship Manager / Supervisor",
+      "default_salutation": "Dear {recipient_name},",
+      "fallback_name": "",
+      "fallback_salutation": "Dear Manager,",
+      "context_label": "Internship Role, Team & Key Deliverable",
+      "context_placeholder": "e.g., Summer Backend Intern on the Payments API team (reduced query latency by 25%)",
+      "relationship_sentence": "Working under your supervision during my {context_detail} was a great learning experience, and I valued your feedback on my engineering work.",
+      "value_sentence_job": "A brief reference speaking to my ownership, code quality, and teamwork during the internship would strongly support my application for {target_role}.",
+      "value_sentence_higher_studies": "Your perspective on my applied engineering skills, problem-solving, and collaboration in an industry setting would strongly support my application to {target_role}."
+    },
+    "project_guide": {
+      "id": "project_guide",
+      "label": "Project Guide / Capstone Mentor",
+      "default_salutation": "Dear {recipient_name},",
+      "fallback_name": "",
+      "fallback_salutation": "Dear Project Mentor,",
+      "context_label": "Capstone / Project Title & Your Contribution",
+      "context_placeholder": "e.g., Smart Campus Placement Tracker (capstone project where I led backend design & testing)",
+      "relationship_sentence": "Thank you for mentoring me on {context_detail}; your reviews helped me sharpen my system design and execution.",
+      "value_sentence_job": "Since you closely observed how I scoped tasks, debugged issues, and delivered results, a reference from you would mean a lot for my {target_role} application.",
+      "value_sentence_higher_studies": "Since you closely supervised my project design, experimentation, and technical writing, your recommendation would strongly support my {target_role} application."
+    }
+  },
+  "attachment_checklist": [
+    {
+      "id": "attach_resume",
+      "label": "Updated Resume / CV (PDF)",
+      "detail": "Attach your latest resume so the recommender can quickly recall your grades, internships, and skills."
+    },
+    {
+      "id": "clear_deadline",
+      "label": "Submission Deadline & Portal Instructions",
+      "detail": "State the exact due date clearly and explain whether the reference is submitted via an online link, email, or PDF letterhead."
+    },
+    {
+      "id": "target_role",
+      "label": "Target Role or Program Details",
+      "detail": "Include the job title/company or university program name (plus your Statement of Purpose draft for higher studies)."
+    },
+    {
+      "id": "work_highlights",
+      "label": "Short Reminder of Projects / Coursework",
+      "detail": "Add 3–4 bullet points summarizing what you built, grades achieved, or metrics delivered under their guidance."
+    }
+  ]
+}
