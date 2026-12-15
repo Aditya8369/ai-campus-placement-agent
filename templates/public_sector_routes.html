@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Public-Sector Exam Routes (PSU, SSC &amp; Bank) - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fw-bold fs-5 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+        <a href="/aptitude" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-stopwatch me-1"></i> Aptitude Practice
+        </a>
+        <a href="/public-sector-routes" class="btn btn-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-landmark me-1"></i> Public Sector Routes
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+      <div>
+        <h1 class="h2 fw-bold text-dark mb-1">
+          <i class="fa-solid fa-landmark text-primary me-2" aria-hidden="true"></i>Public-Sector Recruitment Routes
+        </h1>
+        <p class="text-muted mb-0">
+          Curated overview of PSU (GATE-based), SSC, and Bank exam pathways with selection stages, eligibility, subjects, and simple preparation checklists.
+        </p>
+      </div>
+      <div class="d-flex flex-column align-items-md-end gap-2">
+        <span class="badge bg-secondary-subtle text-secondary border rounded-pill px-3 py-2">
+          <i class="fa-regular fa-calendar-check me-1" aria-hidden="true"></i>Last reviewed: {{ guide.last_reviewed }}
+        </span>
+        <span id="psOverallProgressBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2">
+          {{ guide.summary.completed_count }}/{{ guide.summary.total_count }} completed
+        </span>
+      </div>
+    </div>
+
+    <!-- Official Notification Source of Truth Notice -->
+    <div class="alert alert-info border-info-subtle rounded-4 shadow-sm mb-4" id="officialSourceTruthNotice" role="note">
+      <div class="d-flex align-items-start gap-2">
+        <i class="fa-solid fa-circle-info text-info-emphasis mt-1" aria-hidden="true"></i>
+        <div>
+          <strong>Source of Truth:</strong> {{ guide.source_of_truth_notice }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Route Navigation -->
+    <div class="d-flex flex-wrap gap-2 mb-4">
+      {% for route in guide.routes %}
+      <a href="#route-{{ route.id }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        {{ route.short_label or route.name }}
+      </a>
+      {% endfor %}
+    </div>
+
+    <!-- Route Cards -->
+    <div class="d-flex flex-column gap-4">
+      {% for route in guide.routes %}
+      <section class="card border-0 shadow-sm rounded-4 ps-route-card" id="route-{{ route.id }}" data-route-id="{{ route.id }}">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h4 fw-bold text-primary mb-1">{{ route.name }}</h2>
+            <div class="small text-muted">
+              Conducting bodies: {{ route.conducting_bodies | join(' · ') }}
+            </div>
+          </div>
+          <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2" data-route-progress="{{ route.id }}">
+            {{ route.completed_count }}/{{ route.total_count }} completed
+          </span>
+        </div>
+
+        <div class="card-body p-4">
+          <p class="text-secondary mb-4">{{ route.overview }}</p>
+
+          <div class="row g-4">
+            <!-- Stages -->
+            <div class="col-lg-6">
+              <h3 class="h6 fw-bold text-uppercase text-secondary mb-3">
+                <i class="fa-solid fa-diagram-project me-2 text-primary" aria-hidden="true"></i>Selection Stages
+              </h3>
+              <ol class="list-group list-group-numbered list-group-flush border rounded-3">
+                {% for st in route.stages %}
+                <li class="list-group-item">
+                  <div class="fw-semibold">{{ st.stage }}</div>
+                  <div class="small text-muted mt-1">{{ st.details }}</div>
+                </li>
+                {% endfor %}
+              </ol>
+            </div>
+
+            <!-- Eligibility & Subjects -->
+            <div class="col-lg-6 d-flex flex-column gap-4">
+              <div>
+                <h3 class="h6 fw-bold text-uppercase text-secondary mb-3">
+                  <i class="fa-solid fa-user-check me-2 text-success" aria-hidden="true"></i>Eligibility Overview
+                </h3>
+                <div class="border rounded-3 p-3 bg-light">
+                  <div class="small mb-2"><strong>Degree:</strong> {{ route.eligibility.degree }}</div>
+                  <div class="small mb-2"><strong>Minimum Marks:</strong> {{ route.eligibility.minimum_marks }}</div>
+                  <div class="small mb-2"><strong>Age Limit:</strong> {{ route.eligibility.age_limit }}</div>
+                  <div class="small text-muted mb-0">
+                    <i class="fa-solid fa-file-circle-exclamation me-1" aria-hidden="true"></i>{{ route.eligibility.notification_note }}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="h6 fw-bold text-uppercase text-secondary mb-3">
+                  <i class="fa-solid fa-book me-2 text-info" aria-hidden="true"></i>Typical Subjects
+                </h3>
+                <ul class="list-group list-group-flush border rounded-3">
+                  {% for subj in route.subjects %}
+                  <li class="list-group-item small">{{ subj }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <hr class="my-4">
+
+          <div class="row g-4 align-items-start">
+            <!-- Preparation Checklist -->
+            <div class="col-lg-7">
+              <h3 class="h6 fw-bold text-uppercase text-secondary mb-3">
+                <i class="fa-solid fa-list-check me-2 text-primary" aria-hidden="true"></i>Simple Preparation Checklist
+              </h3>
+              <div class="list-group">
+                {% for item in route.checklist %}
+                <label class="list-group-item list-group-item-action d-flex align-items-start gap-2">
+                  <input class="form-check-input mt-1 flex-shrink-0 ps-checklist-checkbox" type="checkbox"
+                    data-item-id="{{ item.id }}" data-route-id="{{ route.id }}"
+                    {% if item.completed %}checked{% endif %}>
+                  <span class="small">{{ item.label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <!-- Official Sources -->
+            <div class="col-lg-5">
+              <h3 class="h6 fw-bold text-uppercase text-secondary mb-3">
+                <i class="fa-solid fa-arrow-up-right-from-square me-2 text-primary" aria-hidden="true"></i>Official Sources
+              </h3>
+              <div class="d-flex flex-column gap-2">
+                {% for src in route.official_sources %}
+                <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer"
+                  class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center ps-official-link">
+                  <span>{{ src.title }}</span>
+                  <i class="fa-solid fa-up-right-from-square small ms-2" aria-hidden="true"></i>
+                </a>
+                {% endfor %}
+              </div>
+              <div class="small text-muted mt-2">
+                Refer strictly to official recruitment notifications published on these portals before applying.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/public_sector_routes.js') }}"></script>
+</body>
+
+</html>
