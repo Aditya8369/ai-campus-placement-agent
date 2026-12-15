@@ -1163,12 +1163,28 @@ def profile_view():
     except Exception:
         badge_summary = {"earned_count": 0, "total_badges": 0, "public_count": 0, "badges": []}
 
-    from utils.simple_english_settings import get_simple_english_preference
-
-    simple_english_enabled = get_simple_english_preference(
-        student_id=student_id,
-        session_store=flask_session,
-    )
+    try:
+        from utils.coding_profile_service import (
+            build_coding_profile_snapshot,
+            get_student_coding_handles,
+        )
+        coding_handles = get_student_coding_handles(student_id)
+        force_coding_refresh = request.args.get("refresh_coding", "").strip() in ("1", "true", "yes")
+        coding_profile_snapshot = build_coding_profile_snapshot(
+            coding_handles,
+            force_refresh=force_coding_refresh,
+        )
+    except Exception:
+        coding_handles = {"leetcode": "", "codeforces": ""}
+        coding_profile_snapshot = {
+            "configured": False,
+            "has_valid_profiles": False,
+            "total_solved": 0,
+            "difficulty_split": {"easy": 0, "medium": 0, "hard": 0},
+            "platforms": [],
+            "errors": [],
+            "public_data_only": True,
+        }
 
     return render_template(
         "profile.html",
@@ -1185,8 +1201,66 @@ def profile_view():
         grade_scales=SUPPORTED_SCALES,
         default_cgpa_multiplier=DEFAULT_CGPA_MULTIPLIER,
         badge_summary=badge_summary,
-        simple_english_enabled=simple_english_enabled,
+        coding_handles=coding_handles,
+        coding_profile_snapshot=coding_profile_snapshot,
     )
+
+
+@auth_bp.route("/profile/coding-handles", methods=["POST"])
+def profile_save_coding_handles_view():
+    """Save public coding platform usernames for the signed-in student (#1941)."""
+    from utils.coding_profile_service import save_student_coding_handles
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+    lc_user = request.form.get("leetcode_username", "").strip()
+    cf_user = request.form.get("codeforces_username", "").strip()
+    save_student_coding_handles(
+        student_id,
+        leetcode_username=lc_user,
+        codeforces_username=cf_user,
+    )
+    flash("Public coding profile usernames updated.", "success")
+    return redirect("/profile?refresh_coding=1")
+
+
+@auth_bp.route("/api/coding-profile/snapshot", methods=["GET", "POST"])
+def api_coding_profile_snapshot():
+    """Return cached public coding profile snapshot for LeetCode and Codeforces (#1941)."""
+    from utils.coding_profile_service import (
+        build_coding_profile_snapshot,
+        get_student_coding_handles,
+        save_student_coding_handles,
+    )
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        handles = save_student_coding_handles(
+            student_id,
+            leetcode_username=payload.get("leetcode_username"),
+            codeforces_username=payload.get("codeforces_username"),
+        )
+        force_refresh = bool(payload.get("force_refresh", True))
+    else:
+        handles = get_student_coding_handles(student_id)
+        if request.args.get("leetcode"):
+            handles["leetcode"] = request.args.get("leetcode", "").strip()
+        if request.args.get("codeforces"):
+            handles["codeforces"] = request.args.get("codeforces", "").strip()
+        force_refresh = request.args.get("refresh", "").strip().lower() in ("1", "true", "yes")
+
+    snapshot = build_coding_profile_snapshot(handles, force_refresh=force_refresh)
+    return jsonify({"success": True, "handles": handles, "snapshot": snapshot}), 200
 
 
 @auth_bp.route("/api/profile/completion", methods=["GET"])
