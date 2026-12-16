@@ -63,10 +63,11 @@ def load_calculator_assumptions() -> Dict[str, Any]:
     """
     if os.path.exists(ASSUMPTIONS_FILE_PATH):
         try:
-            with open(ASSUMPTIONS_FILE_PATH, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict) and "tax_slabs" in data:
-                    return data
+            from utils.dataset_cache_manager import load_cached_json
+
+            data = load_cached_json(ASSUMPTIONS_FILE_PATH, copy_result=True)
+            if isinstance(data, dict) and "tax_slabs" in data:
+                return data
         except Exception as e:
             logger.warning(f"Failed to read assumptions file from {ASSUMPTIONS_FILE_PATH}: {e}")
 

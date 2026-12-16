@@ -2039,3 +2039,38 @@ def api_admin_company_import_audit_logs():
     limit = request.args.get("limit", 50, type=int)
     logs = get_company_import_audit_logs(limit=limit)
     return jsonify({"success": True, "audit_logs": logs}), 200
+
+
+@admin_bp.route("/api/admin/cache/status", methods=["GET"])
+def api_admin_cache_status():
+    """Return in-memory JSON data cache telemetry and startup validation summary (#2000)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from flask import current_app
+    from utils.dataset_cache_manager import get_json_cache_info
+
+    return jsonify(
+        {
+            "success": True,
+            "cache": get_json_cache_info(),
+            "startup_check": current_app.config.get("DATA_FILES_STARTUP_CHECK"),
+        }
+    ), 200
+
+
+@admin_bp.route("/api/admin/cache/reload-data", methods=["POST"])
+def api_admin_reload_json_data_caches():
+    """Admin action to clear and reload all cached static JSON data files (#2000)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from flask import current_app
+    from utils.dataset_cache_manager import reload_json_data_caches
+
+    data_dir = current_app.config.get("DATA_DIR")
+    report = reload_json_data_caches(data_dir=data_dir)
+    validation = report.get("validation") or {}
+    current_app.config["DATA_FILES_STARTUP_CHECK"] = validation
+    status_code = 200 if validation.get("valid", True) else 500
+    return jsonify({"success": validation.get("valid", True), **report}), status_code
