@@ -5568,10 +5568,16 @@
                 <div class="d-flex flex-wrap gap-2 mt-2" id="matchedSkillsBadgeContainer">
                   {% for skill in sc.matched_skills %}
                   {% set matched_verified = get_verified_badge(skill) if get_verified_badge is defined else None %}
+                  {% set matched_form = sc.matched_forms.get(skill) if sc.matched_forms is defined and sc.matched_forms is mapping else none %}
                   <span
                     class="badge bg-white text-success border border-success-subtle py-2 px-3 rounded-pill d-inline-flex align-items-center gap-1 shadow-xs skill-badge-pill">
                     <i class="fa-solid fa-check small"></i>
                     <span>{{ skill }}</span>
+                    {% if matched_form and matched_form|lower != skill|lower %}
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill ms-1 matched-synonym-form" style="font-size: 0.7rem;">
+                      matched: {{ matched_form }}
+                    </span>
+                    {% endif %}
                     {% if matched_verified %}
                     <span class="badge bg-success text-white rounded-pill ms-1 skill-verified-badge"
                       style="font-size: 0.65rem;"
