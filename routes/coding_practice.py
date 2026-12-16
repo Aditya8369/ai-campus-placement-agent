@@ -907,3 +907,41 @@ def api_output_prediction_stats():
     student_id = _get_current_student_id()
     stats = get_topic_accuracy_stats(student_id)
     return jsonify({"success": True, **stats}), 200
+
+
+@coding_practice_bp.route("/coding-practice/clarifying-questions", methods=["GET"])
+def clarifying_questions_view():
+    """Render clarifying-questions drill without exposing model answers prior to submit (#1938)."""
+    from utils.clarifying_questions_service import get_public_problems_list
+
+    return render_template(
+        "clarifying_questions.html",
+        problems=get_public_problems_list(),
+    )
+
+
+@coding_practice_bp.route("/api/coding-practice/clarifying-questions", methods=["GET"])
+def api_get_clarifying_problems():
+    """Return sample ambiguous problems without revealing model clarifying questions (#1938)."""
+    from utils.clarifying_questions_service import get_public_problems_list
+
+    problems = get_public_problems_list()
+    return jsonify({"success": True, "count": len(problems), "problems": problems}), 200
+
+
+@coding_practice_bp.route("/api/coding-practice/clarifying-questions/evaluate", methods=["POST"])
+def api_evaluate_clarifying_questions():
+    """Evaluate student clarifying questions and reveal covered, missed, and model list (#1938)."""
+    from utils.clarifying_questions_service import evaluate_clarifying_questions
+
+    payload = request.get_json(silent=True) or request.form or {}
+    problem_id = str(payload.get("problem_id") or "").strip()
+    submitted = payload.get("submitted_questions")
+
+    try:
+        result = evaluate_clarifying_questions(problem_id=problem_id, submitted_questions=submitted)
+        return jsonify({"success": True, **result}), 200
+    except KeyError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400

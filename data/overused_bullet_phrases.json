@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0",
+  "contributor_note": "Add overused resume template or website cliché phrases below. Keep phrases specific enough to avoid false positives on concrete engineering bullets.",
+  "phrases": [
+    {
+      "id": "responsible-day-to-day",
+      "phrase": "responsible for handling day-to-day activities",
+      "category": "generic_responsibility",
+      "suggestion": "Name the exact system, bug queue, or workflow you owned and quantify its throughput or impact."
+    },
+    {
+      "id": "duties-included",
+      "phrase": "duties included but not limited to",
+      "category": "generic_responsibility",
+      "suggestion": "List 2-3 specific engineering deliverables you completed instead of a generic job-description opener."
+    },
+    {
+      "id": "worked-various-projects",
+      "phrase": "worked on various projects",
+      "category": "vague_project_template",
+      "suggestion": "Pick 1-2 named projects, mention the stack used, and include a concrete outcome or metric."
+    },
+    {
+      "id": "worked-on-a-team-to-develop",
+      "phrase": "worked on a team to develop",
+      "category": "vague_project_template",
+      "suggestion": "Specify the exact module or API you personally implemented and how you verified it."
+    },
+    {
+      "id": "assisted-in-development-of",
+      "phrase": "assisted in the development of",
+      "category": "generic_responsibility",
+      "suggestion": "Use a specific action verb (Built, Implemented, Migrated) for the part you directly delivered."
+    },
+    {
+      "id": "contributed-success-project",
+      "phrase": "contributed to the success of the project",
+      "category": "vague_project_template",
+      "suggestion": "Explain what changed because of your work (e.g., latency cut by X ms, X bugs fixed, or X users served)."
+    },
+    {
+      "id": "user-friendly-web-app",
+      "phrase": "developed a user-friendly web application",
+      "category": "vague_project_template",
+      "suggestion": "State what problem the web app solved, key technologies used, and any usage or performance metric."
+    },
+    {
+      "id": "responsive-user-friendly",
+      "phrase": "responsive and user-friendly interface",
+      "category": "vague_project_template",
+      "suggestion": "Replace with specific UI engineering details (accessibility, load-time score, or user task flow improved)."
+    },
+    {
+      "id": "cutting-edge-technologies",
+      "phrase": "utilized cutting-edge technologies",
+      "category": "buzzword_filler",
+      "suggestion": "Name the exact frameworks/tools you used and why you chose them for this project."
+    },
+    {
+      "id": "proven-track-record",
+      "phrase": "proven track record of success",
+      "category": "buzzword_filler",
+      "suggestion": "Demonstrate success with an actual metric, award, shipped release, or benchmark result."
+    },
+    {
+      "id": "results-driven-team-player",
+      "phrase": "results-driven team player",
+      "category": "buzzword_filler",
+      "suggestion": "Show teamwork through a specific cross-module integration, code review impact, or hackathon milestone."
+    },
+    {
+      "id": "detail-oriented-self-starter",
+      "phrase": "detail-oriented self-starter",
+      "category": "buzzword_filler",
+      "suggestion": "Prove attention to detail by citing test coverage, schema validation, or production incidents caught early."
+    },
+    {
+      "id": "fast-learner-hard-worker",
+      "phrase": "fast learner and hard worker",
+      "category": "buzzword_filler",
+      "suggestion": "Give an example of ramping up on a new tool or language to ship a specific deliverable under a deadline."
+    },
+    {
+      "id": "quick-learner-communication",
+      "phrase": "quick learner with strong communication skills",
+      "category": "buzzword_filler",
+      "suggestion": "Point to technical documentation, demos, mentorship, or stakeholder presentations you delivered."
+    },
+    {
+      "id": "think-outside-the-box",
+      "phrase": "think outside the box",
+      "category": "buzzword_filler",
+      "suggestion": "Describe the concrete design trade-off or workaround you engineered and its measurable payoff."
+    },
+    {
+      "id": "participated-team-meetings",
+      "phrase": "participated in team meetings",
+      "category": "generic_responsibility",
+      "suggestion": "Replace meeting attendance with technical outputs such as design docs authored or sprint features shipped."
+    },
+    {
+      "id": "handled-all-aspects",
+      "phrase": "handled all aspects of",
+      "category": "vague_project_template",
+      "suggestion": "Break down the concrete architecture, backend, or deployment steps you built and any reliability numbers."
+    },
+    {
+      "id": "synergized-cross-functional",
+      "phrase": "synergized cross-functional teams",
+      "category": "buzzword_filler",
+      "suggestion": "State which teams you collaborated with and the specific integration or release delivered together."
+    },
+    {
+      "id": "challenging-position-reputed",
+      "phrase": "seeking a challenging position in a reputed organization",
+      "category": "buzzword_filler",
+      "suggestion": "Replace boilerplate career-objective filler with target roles and your concrete engineering strengths."
+    },
+    {
+      "id": "gained-hands-on-experience",
+      "phrase": "gained hands-on experience in",
+      "category": "generic_responsibility",
+      "suggestion": "Show what you actually built or debugged using that technology, plus scale or test results."
+    }
+  ]
+}
