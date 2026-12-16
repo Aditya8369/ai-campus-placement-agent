@@ -72,7 +72,13 @@ def sanitize_report_data(raw_data: Any) -> dict:
     data["company_name"] = str(data.get("company_name") or "General Placement Preparation").strip()
     data["resume_filename"] = str(data.get("resume_filename") or "Candidate Resume").strip()
     data["analysis_id"] = str(data.get("analysis_id") or data.get("id") or "analysis_summary").strip()
-    data["created_at"] = str(data.get("created_at") or "N/A").strip()
+
+    from utils.analysis_provenance import extract_result_provenance
+
+    provenance = extract_result_provenance(data)
+    data["generated_at"] = provenance["generated_at"]
+    data["model_name"] = provenance["model_name"]
+    data["created_at"] = provenance["generated_at"]
 
     # Normalize nested results structure
     results = data.get("results")
@@ -374,6 +380,15 @@ def generate_pdf_report(
             story.append(Paragraph(f"<b>Candidate:</b> {escape_xml(custom_cfg['student_name'])}", subtitle_style))
         if custom_cfg.get("target_role"):
             story.append(Paragraph(f"<b>Target Role:</b> {escape_xml(custom_cfg['target_role'])}", subtitle_style))
+
+        prov_date = escape_xml(analysis_data.get("generated_at") or analysis_data.get("created_at") or "Unknown")
+        prov_model = escape_xml(analysis_data.get("model_name") or "Unknown")
+        story.append(
+            Paragraph(
+                f"<b>Generated Date:</b> {prov_date} &bull; <b>Model:</b> {prov_model}",
+                subtitle_style,
+            )
+        )
 
         # Preserve original contact details from local storage in the local PDF report body (#1507)
         if not custom_cfg.get("redact_pii"):
@@ -917,10 +932,11 @@ def generate_skills_gap_pdf(
         # Header Title
         story.append(Paragraph(f"<b>{t('skill_gap')}</b>", title_style))
         company = escape_xml(analysis_data.get("company_name", "Target Company"))
-        created_at = escape_xml(analysis_data.get("created_at", "N/A"))
+        created_at = escape_xml(analysis_data.get("generated_at") or analysis_data.get("created_at") or "Unknown")
+        model_label = escape_xml(analysis_data.get("model_name") or "Unknown")
         language_note = t("language_fallback") if used_fallback else t("language_notice")
         story.append(Paragraph(
-            f"{t('target_company')}: <b>{company}</b> &bull; {created_at} &bull; {language_note}",
+            f"{t('target_company')}: <b>{company}</b> &bull; Generated: {created_at} &bull; Model: {model_label} &bull; {language_note}",
             subtitle_style,
         ))
 

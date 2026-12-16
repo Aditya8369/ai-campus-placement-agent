@@ -2,7 +2,11 @@ import logging
 import os
 from typing import Optional
 from pathlib import Path
-from dotenv import load_dotenv
+try:
+    from dotenv import load_dotenv
+except ImportError:  # pragma: no cover - optional in lightweight CLI/test environments
+    def load_dotenv(*args, **kwargs):
+        return False
 
 # Project version
 __version__ = "1.0.0"

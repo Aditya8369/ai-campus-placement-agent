@@ -2264,8 +2264,13 @@ def dashboard(analysis_id: str) -> str:
         matched_count=len(_matched_skills) if isinstance(_matched_skills, list) else None,
     )
 
+    from utils.analysis_provenance import extract_result_provenance
+
+    result_provenance = extract_result_provenance(analysis_record)
+
     return render_template(
         "dashboard.html",
+        result_provenance=result_provenance,
         comparison_state=comparison_state,
         verified_skill_lookup=verified_skill_lookup,
         get_verified_badge=get_verified_badge,

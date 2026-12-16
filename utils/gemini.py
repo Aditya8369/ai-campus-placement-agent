@@ -41,6 +41,7 @@ from utils.llm.service import (
     extract_json_string as _extract_json_string,
     generate_json as _llm_generate_json,
     generate_text as _llm_generate_text,
+    get_last_used_model,
     is_ai_configured,
     stream_json_sections as _llm_stream_json_sections,
 )
@@ -381,6 +382,7 @@ __all__ = [
     "generate_structured_json",
     "generate_text_response",
     "get_gemini_client",
+    "get_last_used_model",
     "is_ai_configured",
     "is_transient_error",
     "scrub_api_key",
