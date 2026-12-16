@@ -1682,12 +1682,13 @@ def company_checklist_view():
     try:
         companies_file = Path(config.BASE_DIR) / "data" / "companies.json"
         if companies_file.exists():
-            with open(companies_file, "r", encoding="utf-8") as f:
-                comp_data = json.load(f)
-                if target_company in comp_data:
-                    company_guide = enrich_company_hiring_guide(target_company, comp_data[target_company])
-                else:
-                    company_guide = enrich_company_hiring_guide(target_company, {})
+            from utils.dataset_cache_manager import load_cached_json
+
+            comp_data = load_cached_json(companies_file)
+            if target_company in comp_data:
+                company_guide = enrich_company_hiring_guide(target_company, comp_data[target_company])
+            else:
+                company_guide = enrich_company_hiring_guide(target_company, {})
     except Exception as e:
         logger.warning(f"Error loading company guide for checklist: {e}")
         company_guide = enrich_company_hiring_guide(target_company, {})

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "scenario": "blocked",
+  "description": "Recorded sanitized google-genai GenerateContentResponse shape when safety filters block output generation.",
+  "sdk": "google-genai",
+  "model": "gemini-2.5-flash",
+  "response": {
+    "model_version": "gemini-2.5-flash",
+    "response_id": "rec_blocked_sanitized_001",
+    "text_access_raises": "Cannot get the response text because response candidates were blocked by SAFETY.",
+    "prompt_feedback": {
+      "block_reason": "SAFETY",
+      "safety_ratings": [
+        {
+          "category": "HARM_CATEGORY_HARASSMENT",
+          "probability": "HIGH",
+          "blocked": true
+        }
+      ]
+    },
+    "candidates": [],
+    "usage_metadata": {
+      "prompt_token_count": 128,
+      "candidates_token_count": 0,
+      "total_token_count": 128
+    }
+  }
+}

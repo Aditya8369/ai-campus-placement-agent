@@ -197,15 +197,16 @@ class SelfIntroductionAgent:
         try:
             companies_file = config.BASE_DIR / "data" / "companies.json"
             if companies_file.exists():
-                with open(companies_file, "r", encoding="utf-8") as f:
-                    comp_data = json.load(f)
-                    c_info = comp_data.get(company, {})
-                    if c_info:
-                        company_details_str = json.dumps({
-                            "overview": c_info.get("overview", ""),
-                            "required_skills": c_info.get("required_skills", []),
-                            "hiring_process": c_info.get("hiring_process", ""),
-                        })
+                from utils.dataset_cache_manager import load_cached_json
+
+                comp_data = load_cached_json(companies_file)
+                c_info = comp_data.get(company, {})
+                if c_info:
+                    company_details_str = json.dumps({
+                        "overview": c_info.get("overview", ""),
+                        "required_skills": c_info.get("required_skills", []),
+                        "hiring_process": c_info.get("hiring_process", ""),
+                    })
         except Exception as e:
             logger.warning("Could not read company details for self intro: %s", e)
 

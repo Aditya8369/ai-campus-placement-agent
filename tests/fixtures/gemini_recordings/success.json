@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "scenario": "success",
+  "description": "Recorded sanitized google-genai GenerateContentResponse shape for a successful structured resume analysis.",
+  "sdk": "google-genai",
+  "model": "gemini-2.5-flash",
+  "response": {
+    "model_version": "gemini-2.5-flash",
+    "response_id": "rec_success_sanitized_001",
+    "prompt_feedback": {
+      "block_reason": null,
+      "safety_ratings": [
+        {
+          "category": "HARM_CATEGORY_HATE_SPEECH",
+          "probability": "NEGLIGIBLE",
+          "blocked": false
+        }
+      ]
+    },
+    "candidates": [
+      {
+        "index": 0,
+        "finish_reason": "STOP",
+        "safety_ratings": [
+          {
+            "category": "HARM_CATEGORY_HARASSMENT",
+            "probability": "NEGLIGIBLE",
+            "blocked": false
+          },
+          {
+            "category": "HARM_CATEGORY_DANGEROUS_CONTENT",
+            "probability": "NEGLIGIBLE",
+            "blocked": false
+          }
+        ],
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\"resume_analysis\": {\"ats_score\": 86, \"summary\": \"Strong backend engineering background in Python, Flask, and PostgreSQL.\", \"strengths\": [\"Python\", \"Flask\", \"PostgreSQL\"], \"weaknesses\": [\"Kubernetes\"], \"missing_skills\": [\"Kubernetes\"], \"overall_recommendation\": \"Highlight container orchestration experience.\"}, \"job_match\": {\"match_percentage\": 82, \"matched_skills\": [\"Python\", \"Flask\", \"PostgreSQL\", \"Docker\"], \"missing_skills\": [\"Kubernetes\"]}}"
+            }
+          ]
+        }
+      }
+    ],
+    "usage_metadata": {
+      "prompt_token_count": 312,
+      "candidates_token_count": 94,
+      "total_token_count": 406
+    }
+  }
+}

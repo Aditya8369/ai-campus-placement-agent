@@ -1,5 +1,8 @@
 /* Tells the user when a newer service worker has replaced the one that loaded this page (#931). */
 (function () {
+  if (typeof window !== "undefined" && window.__LITE_MODE__) {
+    return;
+  }
   if (!('serviceWorker' in navigator)) {
     return;
   }

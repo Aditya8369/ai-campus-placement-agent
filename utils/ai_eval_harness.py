@@ -562,6 +562,7 @@ def invoke_real_model(
         raise ValueError("A dedicated Gemini API key is required for live AI evaluation.")
 
     from google import genai
+    import config
     from google.genai import types
 
     resolved_model = model_name or os.getenv("AI_EVAL_MODEL") or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
@@ -572,7 +573,8 @@ def invoke_real_model(
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
             response_mime_type="application/json",
-            temperature=0.1,
+            temperature=float(getattr(config, "AI_TEMPERATURE", 0.0)),
+            top_p=float(getattr(config, "AI_TOP_P", 0.1)),
         ),
     )
     raw_text = getattr(resp, "text", "") or ""

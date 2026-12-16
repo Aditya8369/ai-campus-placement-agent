@@ -1,11 +1,15 @@
 import copy
 import json
+import logging
 import os
 import threading
 import time
 from collections import OrderedDict
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 
 class DatasetCacheError(Exception):
@@ -200,7 +204,154 @@ class MtimeAwareLRUDatasetCache:
             }
 
 
-_DEFAULT_DATASET_CACHE = MtimeAwareLRUDatasetCache(max_entries=32, return_deep_copy=True)
+_DEFAULT_DATASET_CACHE = MtimeAwareLRUDatasetCache(max_entries=128, return_deep_copy=True)
+_CACHE_RELOAD_CALLBACKS: List[Callable[[], Any]] = []
+
+
+@lru_cache(maxsize=128)
+def _load_json_once_cached(resolved_path: str) -> Any:
+    """Read and parse a JSON data file once per cache lifecycle using lru_cache (#2000)."""
+    target = Path(resolved_path)
+    if not target.exists() or not target.is_file():
+        raise DatasetCacheError(
+            f"Dataset file not found at '{target.name}' ({target}).",
+            status_code=404,
+        )
+    try:
+        with open(resolved_path, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise DatasetCacheError(
+            f"Invalid JSON in data file '{target.name}': {exc}",
+            status_code=400,
+        ) from exc
+
+
+def load_cached_json(file_path: str | Path, *, copy_result: bool = False) -> Any:
+    """
+    Return parsed contents of a static JSON data file using `functools.lru_cache` (#2000).
+    Repeated calls reuse the cached object without re-reading or re-parsing disk files
+    until `reload_json_data_caches()` is invoked.
+    """
+    resolved_str = str(Path(file_path).resolve())
+    data = _load_json_once_cached(resolved_str)
+    return copy.deepcopy(data) if copy_result else data
+
+
+def register_cache_clear_callback(callback: Callable[[], Any]) -> None:
+    """Register an auxiliary cache-clearing hook invoked by `reload_json_data_caches()`."""
+    if callable(callback) and callback not in _CACHE_RELOAD_CALLBACKS:
+        _CACHE_RELOAD_CALLBACKS.append(callback)
+
+
+def get_json_cache_info() -> Dict[str, Any]:
+    """Return combined `lru_cache` and `MtimeAwareLRUDatasetCache` statistics."""
+    info = _load_json_once_cached.cache_info()
+    return {
+        "lru_cache": {
+            "hits": info.hits,
+            "misses": info.misses,
+            "maxsize": info.maxsize,
+            "currsize": info.currsize,
+        },
+        "mtime_cache": _DEFAULT_DATASET_CACHE.get_stats(),
+    }
+
+
+def validate_json_data_files(
+    data_dir: Optional[str | Path] = None,
+    *,
+    raise_on_error: bool = False,
+) -> Dict[str, Any]:
+    """
+    Validate and warm-load all JSON data files under `data/` at startup (#2000).
+    Reports invalid JSON files with exact file names in logs and return summary.
+    """
+    if data_dir is not None:
+        base_dir = Path(data_dir)
+    else:
+        default_local = Path(__file__).resolve().parent.parent / "data"
+        base_dir = default_local if default_local.exists() else Path("data")
+
+    if not base_dir.exists() or not base_dir.is_dir():
+        return {
+            "valid": True,
+            "data_dir": str(base_dir),
+            "checked_count": 0,
+            "valid_count": 0,
+            "invalid_files": [],
+        }
+
+    json_files = sorted(p for p in base_dir.rglob("*.json") if p.is_file())
+    invalid_files: List[Dict[str, str]] = []
+    valid_count = 0
+
+    for fpath in json_files:
+        try:
+            load_cached_json(fpath)
+            valid_count += 1
+        except Exception as exc:
+            rel_name = str(fpath.relative_to(base_dir))
+            logger.error("Invalid JSON data file '%s': %s", rel_name, exc)
+            invalid_files.append(
+                {
+                    "file_name": fpath.name,
+                    "relative_path": rel_name,
+                    "path": str(fpath),
+                    "error": str(exc),
+                }
+            )
+
+    summary = {
+        "valid": len(invalid_files) == 0,
+        "data_dir": str(base_dir),
+        "checked_count": len(json_files),
+        "valid_count": valid_count,
+        "invalid_files": invalid_files,
+    }
+    if raise_on_error and invalid_files:
+        bad_names = ", ".join(item["file_name"] for item in invalid_files)
+        raise DatasetCacheError(
+            f"Invalid JSON data file(s) detected: {bad_names}",
+            status_code=500,
+        )
+    return summary
+
+
+def reload_json_data_caches(data_dir: Optional[str | Path] = None) -> Dict[str, Any]:
+    """
+    Clear all in-memory JSON data caches and re-validate data files (#2000).
+    Exposed via admin action (`POST /api/admin/cache/reload-data`).
+    """
+    before = _load_json_once_cached.cache_info()
+    _load_json_once_cached.cache_clear()
+    _DEFAULT_DATASET_CACHE.clear()
+    _DEFAULT_DATASET_CACHE.reset_telemetry()
+
+    cleared_callbacks: List[str] = []
+    for cb in list(_CACHE_RELOAD_CALLBACKS):
+        try:
+            cb()
+            cleared_callbacks.append(getattr(cb, "__name__", str(cb)))
+        except Exception as exc:
+            logger.warning("Auxiliary cache reload callback failed: %s", exc)
+
+    try:
+        from utils.skill_alias_service import reload_skill_aliases
+
+        reload_skill_aliases()
+        cleared_callbacks.append("reload_skill_aliases")
+    except Exception:
+        pass
+
+    validation = validate_json_data_files(data_dir=data_dir, raise_on_error=False)
+    return {
+        "reloaded": True,
+        "previous_lru_entries": before.currsize,
+        "cleared_callbacks": cleared_callbacks,
+        "validation": validation,
+        "cache_info": get_json_cache_info(),
+    }
 
 
 def get_default_dataset_cache() -> MtimeAwareLRUDatasetCache:

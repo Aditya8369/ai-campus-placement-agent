@@ -30,13 +30,14 @@ CIRCUITAL_BRANCH_TOKENS = [
 
 
 def load_company_data(company_name: str) -> Optional[Dict[str, Any]]:
-    """Loads company profile data from data/companies.json."""
+    """Loads company profile data from data/companies.json using the shared JSON cache."""
     if not DEFAULT_COMPANIES_FILE.exists():
         return None
     try:
-        with open(DEFAULT_COMPANIES_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data.get(company_name)
+        from utils.dataset_cache_manager import load_cached_json
+
+        data = load_cached_json(DEFAULT_COMPANIES_FILE)
+        return data.get(company_name) if isinstance(data, dict) else None
     except Exception:
         return None
 
