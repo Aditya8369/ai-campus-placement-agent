@@ -163,10 +163,22 @@ class OpenAICompatibleProvider(LLMProvider):
             else float(getattr(config, "AI_REQUEST_TIMEOUT", 30.0))
         )
 
+        effective_temp = (
+            float(request.temperature)
+            if request.temperature is not None
+            else float(getattr(config, "AI_TEMPERATURE", getattr(config, "GEMINI_TEMPERATURE", 0.0)))
+        )
+        effective_top_p = (
+            float(request.top_p)
+            if request.top_p is not None
+            else float(getattr(config, "AI_TOP_P", getattr(config, "GEMINI_TOP_P", 0.1)))
+        )
+
         payload: Dict[str, Any] = {
             "model": model,
             "messages": self._build_messages(request, json_mode=json_mode),
-            "temperature": request.temperature,
+            "temperature": effective_temp,
+            "top_p": effective_top_p,
         }
         if json_mode:
             if isinstance(request.schema_hint, dict) and (

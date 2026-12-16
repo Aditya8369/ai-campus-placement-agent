@@ -209,6 +209,7 @@ class FakeLLMProvider(LLMProvider):
                 "system_instruction": request.system_instruction,
                 "schema_hint": request.schema_hint,
                 "temperature": request.temperature,
+                "top_p": request.top_p,
                 "timeout": request.timeout,
                 "model": request.model or self.default_model,
                 "feature": request.feature,

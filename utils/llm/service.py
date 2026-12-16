@@ -395,33 +395,33 @@ def _provider_display_label(provider: LLMProvider) -> str:
 # Shared Retry / Timeout / Error-Mapping Execution Entry Points
 # ==============================================================================
 
-_COMPACT_RETRY_NOTE = "\n[Concise mode: keep responses brief to avoid token truncation.]"
-
-
-def _build_smaller_prompt_for_truncation_retry(prompt_text: str) -> str:
-    """
-    Build a strictly smaller/more concise prompt when a model response hit the
-    output token limit (#2001). Preserves head + tail context when trimming long text.
-    """
-    raw = str(prompt_text or "").strip()
-    collapsed = re.sub(r"[ \t]{2,}", " ", raw)
-    collapsed = re.sub(r"\n{3,}", "\n\n", collapsed)
-    orig_len = len(raw)
-
-    if orig_len <= 80:
-        return collapsed[: max(1, orig_len - 1)] if len(collapsed) >= orig_len else collapsed
-
-    budget = max(80, int(orig_len * 0.6) - len(_COMPACT_RETRY_NOTE))
-    if len(collapsed) > budget:
-        head_len = max(40, int(budget * 0.65))
-        tail_len = max(20, budget - head_len - 8)
-        compacted = f"{collapsed[:head_len]}\n...\n{collapsed[-tail_len:]}{_COMPACT_RETRY_NOTE}"
+def _resolve_generation_settings(
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
+) -> Tuple[float, float]:
+    """Resolves explicit generation sampling settings from overrides or centralized config (#2003)."""
+    if temperature is not None:
+        eff_temp = max(0.0, min(2.0, float(temperature)))
     else:
-        compacted = f"{collapsed}{_COMPACT_RETRY_NOTE}"
-        if len(compacted) >= orig_len:
-            keep = max(40, orig_len - len(_COMPACT_RETRY_NOTE) - 1)
-            compacted = f"{collapsed[:keep]}{_COMPACT_RETRY_NOTE}"
-    return compacted
+        eff_temp = max(
+            0.0,
+            min(
+                2.0,
+                float(getattr(config, "AI_TEMPERATURE", getattr(config, "GEMINI_TEMPERATURE", 0.0))),
+            ),
+        )
+
+    if top_p is not None:
+        eff_top_p = max(0.01, min(1.0, float(top_p)))
+    else:
+        eff_top_p = max(
+            0.01,
+            min(
+                1.0,
+                float(getattr(config, "AI_TOP_P", getattr(config, "GEMINI_TOP_P", 0.1))),
+            ),
+        )
+    return eff_temp, eff_top_p
 
 
 def _execute_with_retry(
@@ -432,7 +432,8 @@ def _execute_with_retry(
     endpoint_label: str,
     schema_hint: Optional[Dict[str, Any]] = None,
     model: Optional[str] = None,
-    temperature: float = 0.2,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
     max_retries: Optional[int] = None,
     max_attempts: Optional[int] = None,
     initial_delay: Optional[float] = None,
@@ -492,11 +493,13 @@ def _execute_with_retry(
 
     total_attempts = max(1, retries + 1)
     effective_model = model or active_provider.default_model
+    effective_temp, effective_top_p = _resolve_generation_settings(temperature, top_p)
 
     req = LLMRequest(
         prompt=effective_prompt,
         system_instruction=system_instruction,
-        temperature=temperature,
+        temperature=effective_temp,
+        top_p=effective_top_p,
         timeout=effective_timeout,
         model=effective_model,
         schema_hint=schema_hint,
@@ -668,7 +671,8 @@ def generate_text(
     prompt: str,
     *,
     model: Optional[str] = None,
-    temperature: float = 0.2,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
     max_retries: Optional[int] = None,
     max_attempts: Optional[int] = None,
     initial_delay: Optional[float] = None,
@@ -693,6 +697,7 @@ def generate_text(
         endpoint_label="generate_text",
         model=model,
         temperature=temperature,
+        top_p=top_p,
         max_retries=max_retries,
         max_attempts=max_attempts,
         initial_delay=initial_delay,
@@ -728,7 +733,8 @@ def generate_json(
     *,
     schema_hint: Optional[Dict[str, Any]] = None,
     model: Optional[str] = None,
-    temperature: float = 0.2,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
     max_retries: Optional[int] = None,
     max_attempts: Optional[int] = None,
     initial_delay: Optional[float] = None,
@@ -754,6 +760,7 @@ def generate_json(
         schema_hint=schema_hint,
         model=model,
         temperature=temperature,
+        top_p=top_p,
         max_retries=max_retries,
         max_attempts=max_attempts,
         initial_delay=initial_delay,
@@ -908,6 +915,8 @@ def stream_json_sections(
     feature: Optional[str] = "analysis",
     schema_hint: Optional[Dict[str, Any]] = None,
     provider: Optional[LLMProvider] = None,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
 ) -> Generator[Tuple[str, Any], None, None]:
     """
     Streams structured JSON sections from the active `LLMProvider` (#764, #983).
@@ -936,12 +945,12 @@ def stream_json_sections(
     )
 
     try:
-        stream_model = active_provider.default_model
-        _last_used_model_var.set(stream_model)
+        effective_temp, effective_top_p = _resolve_generation_settings(temperature, top_p)
         req = LLMRequest(
             prompt=effective_prompt,
             system_instruction=system_instruction,
-            temperature=0.2,
+            temperature=effective_temp,
+            top_p=effective_top_p,
             timeout=effective_timeout,
             model=stream_model,
             schema_hint=schema_hint,
