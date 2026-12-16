@@ -97,10 +97,13 @@ class GeminiHostedProvider(BaseLLMProvider):
             )
 
         client = genai.Client(api_key=self.api_key)
+        import config
+
         cfg_kwargs: Dict[str, Any] = {
             "system_instruction": system_instruction,
             "response_mime_type": "application/json",
-            "temperature": 0.2,
+            "temperature": float(getattr(config, "GEMINI_TEMPERATURE", 0.0)),
+            "top_p": float(getattr(config, "GEMINI_TOP_P", 0.1)),
         }
         if request_timeout:
             try:
@@ -139,6 +142,8 @@ class OllamaLocalProvider(BaseLLMProvider):
         prompt: str,
         request_timeout: Optional[float] = None,
     ) -> str:
+        import config
+
         endpoint = f"{self.base_url}/api/chat"
         payload = {
             "model": self.model_name,
@@ -148,7 +153,10 @@ class OllamaLocalProvider(BaseLLMProvider):
                 {"role": "system", "content": system_instruction},
                 {"role": "user", "content": prompt},
             ],
-            "options": {"temperature": 0.2},
+            "options": {
+                "temperature": float(getattr(config, "AI_TEMPERATURE", 0.0)),
+                "top_p": float(getattr(config, "AI_TOP_P", 0.1)),
+            },
         }
         body = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(

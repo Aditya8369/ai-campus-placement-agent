@@ -40,7 +40,8 @@ class LLMRequest:
 
     prompt: str
     system_instruction: str = ""
-    temperature: float = 0.2
+    temperature: float = 0.0
+    top_p: float = 0.1
     timeout: Optional[float] = None
     model: Optional[str] = None
     schema_hint: Optional[Dict[str, Any]] = None

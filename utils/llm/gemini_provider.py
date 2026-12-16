@@ -109,9 +109,21 @@ class GeminiProvider(LLMProvider):
         )
         timeout_ms = int(timeout_sec * 1000) if timeout_sec else None
 
+        effective_temp = (
+            float(request.temperature)
+            if request.temperature is not None
+            else float(getattr(config, "AI_TEMPERATURE", getattr(config, "GEMINI_TEMPERATURE", 0.0)))
+        )
+        effective_top_p = (
+            float(request.top_p)
+            if request.top_p is not None
+            else float(getattr(config, "AI_TOP_P", getattr(config, "GEMINI_TOP_P", 0.1)))
+        )
+
         cfg_kwargs: Dict[str, Any] = {
             "system_instruction": request.system_instruction,
-            "temperature": request.temperature,
+            "temperature": effective_temp,
+            "top_p": effective_top_p,
         }
         if json_mode:
             cfg_kwargs["response_mime_type"] = "application/json"

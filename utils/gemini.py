@@ -258,7 +258,8 @@ def generate_text_response(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
     model: Optional[str] = None,
-    temperature: float = 0.2,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> LLMResponse:
     """Generates plain text (plus normalized `TokenUsage`) using the configured LLM provider."""
@@ -268,6 +269,7 @@ def generate_text_response(
         prompt=prompt,
         model=model,
         temperature=temperature,
+        top_p=top_p,
         max_retries=max_retries,
         max_attempts=max_attempts,
         initial_delay=initial_delay,
@@ -294,6 +296,8 @@ def generate_json_response(
     _sleep_fn: Callable[[float], None] = time.sleep,
     schema_hint: Optional[Dict[str, Any]] = None,
     model: Optional[str] = None,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
 ) -> dict:
     """
     Sends a structured JSON generation request through the active LLM provider
@@ -306,6 +310,8 @@ def generate_json_response(
         prompt=prompt,
         schema_hint=schema_hint,
         model=model,
+        temperature=temperature,
+        top_p=top_p,
         max_retries=max_retries,
         max_attempts=max_attempts,
         initial_delay=initial_delay,
@@ -343,6 +349,8 @@ def stream_json_response_sections(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = "analysis",
     schema_hint: Optional[Dict[str, Any]] = None,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
 ) -> Generator[Tuple[str, Any], None, None]:
     """
     Streams structured JSON sections from the configured LLM provider (#764, #983).
@@ -356,6 +364,8 @@ def stream_json_response_sections(
         request_timeout=request_timeout,
         feature=feature,
         schema_hint=schema_hint,
+        temperature=temperature,
+        top_p=top_p,
     )
 
 
