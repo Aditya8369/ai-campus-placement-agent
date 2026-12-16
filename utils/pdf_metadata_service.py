@@ -68,20 +68,106 @@ TEMPLATE_AUTHOR_HINTS = [
 ]
 
 
+_INFO_KEYS: Tuple[str, ...] = (
+    "Author",
+    "Title",
+    "Subject",
+    "Keywords",
+    "Creator",
+    "Producer",
+    "CreationDate",
+    "ModDate",
+)
+
+_KEY_TO_DICT_FIELD = {
+    "Author": "author",
+    "Title": "title",
+    "Subject": "subject",
+    "Keywords": "keywords",
+    "Creator": "creator",
+    "Producer": "producer",
+    "CreationDate": "creation_date",
+    "ModDate": "mod_date",
+}
+
+
+def _read_raw_pdf_bytes(file_input: Union[str, bytes, bytearray, io.BytesIO]) -> bytes:
+    if isinstance(file_input, (bytes, bytearray)):
+        return bytes(file_input)
+    if isinstance(file_input, io.BytesIO):
+        pos = file_input.tell()
+        file_input.seek(0)
+        data = file_input.read()
+        file_input.seek(pos)
+        return data
+    if isinstance(file_input, str):
+        with open(file_input, "rb") as fh:
+            return fh.read()
+    raise ValueError("Unsupported file_input type for PDF metadata operation.")
+
+
+def _parse_pdf_literal_value(pdf_bytes: bytes, key: str) -> Optional[str]:
+    """Fallback parser extracting parenthesized `/Key (...)` values from raw PDF bytes."""
+    marker = f"/{key}".encode("ascii")
+    idx = pdf_bytes.find(marker)
+    if idx == -1:
+        return None
+    pos = idx + len(marker)
+    while pos < len(pdf_bytes) and pdf_bytes[pos] in b" \t\r\n":
+        pos += 1
+    if pos >= len(pdf_bytes) or pdf_bytes[pos:pos + 1] != b"(":
+        return None
+    pos += 1
+    out = bytearray()
+    depth = 1
+    escaped = False
+    while pos < len(pdf_bytes) and depth > 0:
+        b = pdf_bytes[pos]
+        if escaped:
+            out.append(b)
+            escaped = False
+        elif b == ord("\\"):
+            escaped = True
+        elif b == ord("("):
+            depth += 1
+            out.append(b)
+        elif b == ord(")"):
+            depth -= 1
+            if depth > 0:
+                out.append(b)
+        else:
+            out.append(b)
+        pos += 1
+    decoded = out.decode("latin-1", errors="replace").strip()
+    return decoded or None
+
+
 def read_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> Dict[str, Optional[str]]:
     """
-    Safely extract standard PDF metadata (author, title, creator, producer, creation_date).
+    Safely extract standard PDF metadata (author, title, subject, keywords, creator,
+    producer, creation_date, mod_date).
     Does not crash on corrupt, empty, or non-PDF files.
     """
     metadata: Dict[str, Optional[str]] = {
         "author": None,
         "title": None,
+        "subject": None,
+        "keywords": None,
         "creator": None,
         "producer": None,
         "creation_date": None,
+        "mod_date": None,
     }
 
     if PdfReader is None:
+        try:
+            raw = _read_raw_pdf_bytes(file_input)
+            if not raw or not raw.lstrip().startswith(b"%PDF-"):
+                return metadata
+            for pdf_key, field_name in _KEY_TO_DICT_FIELD.items():
+                metadata[field_name] = _parse_pdf_literal_value(raw, pdf_key)
+        except Exception as exc:
+            logger.debug("Fallback PDF metadata parse failed: %s", exc)
         return metadata
 
     try:
@@ -90,10 +176,10 @@ def read_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> Dict[str, Op
             if not os.path.exists(file_input) or os.path.getsize(file_input) == 0:
                 return metadata
             reader = PdfReader(file_input)
-        elif isinstance(file_input, bytes):
+        elif isinstance(file_input, (bytes, bytearray)):
             if len(file_input) == 0:
                 return metadata
-            reader = PdfReader(io.BytesIO(file_input))
+            reader = PdfReader(io.BytesIO(bytes(file_input)))
         elif isinstance(file_input, io.BytesIO):
             pos = file_input.tell()
             file_input.seek(0)
@@ -104,6 +190,8 @@ def read_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> Dict[str, Op
             meta = reader.metadata
             metadata["author"] = str(meta.author).strip() if getattr(meta, "author", None) else None
             metadata["title"] = str(meta.title).strip() if getattr(meta, "title", None) else None
+            metadata["subject"] = str(meta.subject).strip() if getattr(meta, "subject", None) else None
+            metadata["keywords"] = str(meta.get("/Keywords")).strip() if hasattr(meta, "get") and meta.get("/Keywords") else None
             metadata["creator"] = str(meta.creator).strip() if getattr(meta, "creator", None) else None
             metadata["producer"] = str(meta.producer).strip() if getattr(meta, "producer", None) else None
 
@@ -111,6 +199,11 @@ def read_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> Dict[str, Op
             if not creation_date and hasattr(meta, "get"):
                 creation_date = meta.get("/CreationDate")
             metadata["creation_date"] = str(creation_date).strip() if creation_date else None
+
+            mod_date = getattr(meta, "modification_date", None)
+            if not mod_date and hasattr(meta, "get"):
+                mod_date = meta.get("/ModDate")
+            metadata["mod_date"] = str(mod_date).strip() if mod_date else None
 
     except Exception as e:
         logger.debug(f"Error reading PDF metadata: {e}")
@@ -264,20 +357,73 @@ def analyze_pdf_metadata_hygiene(
     }
 
 
-def strip_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> io.BytesIO:
+def _blank_pdf_info_bytes_in_place(raw_bytes: bytes) -> bytes:
     """
-    Creates a new PDF copy in memory with all metadata stripped (author, title, creator, producer, etc.).
-    Returns an in-memory BytesIO object.
-    Acceptance criterion: The cleaned copy contains no author or title metadata.
+    Blank `/Author`, `/Title`, `/Subject`, `/Keywords`, `/Creator`, `/Producer`,
+    `/CreationDate`, and `/ModDate` literals in-place while preserving exact byte
+    offsets so xref tables and page text streams remain completely intact.
+    """
+    if not raw_bytes or not raw_bytes.lstrip().startswith(b"%PDF-"):
+        raise ValueError("Input is not a valid PDF header.")
+
+    buf = bytearray(raw_bytes)
+    for key in _INFO_KEYS:
+        marker = f"/{key}".encode("ascii")
+        search_from = 0
+        while True:
+            idx = buf.find(marker, search_from)
+            if idx == -1:
+                break
+            pos = idx + len(marker)
+            while pos < len(buf) and buf[pos] in b" \t\r\n":
+                pos += 1
+            if pos < len(buf) and buf[pos:pos + 1] == b"(":
+                open_paren = pos
+                cur = open_paren + 1
+                depth = 1
+                escaped = False
+                while cur < len(buf) and depth > 0:
+                    b = buf[cur]
+                    if escaped:
+                        escaped = False
+                    elif b == ord("\\"):
+                        escaped = True
+                    elif b == ord("("):
+                        depth += 1
+                    elif b == ord(")"):
+                        depth -= 1
+                    cur += 1
+                if depth == 0:
+                    close_paren = cur - 1
+                    span_len = close_paren - open_paren + 1
+                    if span_len >= 2:
+                        buf[open_paren] = ord("(")
+                        buf[open_paren + 1] = ord(")")
+                        for fill_idx in range(open_paren + 2, close_paren + 1):
+                            buf[fill_idx] = ord(" ")
+            search_from = pos + 1
+
+    return bytes(buf)
+
+
+def strip_pdf_metadata(file_input: Union[str, bytes, bytearray, io.BytesIO]) -> io.BytesIO:
+    """
+    Create a new PDF copy in memory with all identifying /Info and XMP metadata
+    removed or blanked (author, title, subject, keywords, creator, producer,
+    creation/mod dates, and software/file paths) while keeping page text intact (#1996).
     """
     if PdfReader is None or PdfWriter is None:
-        raise RuntimeError("PDF library is not available.")
+        raw_bytes = _read_raw_pdf_bytes(file_input)
+        cleaned_bytes = _blank_pdf_info_bytes_in_place(raw_bytes)
+        out_stream = io.BytesIO(cleaned_bytes)
+        out_stream.seek(0)
+        return out_stream
 
     reader = None
     if isinstance(file_input, str):
         reader = PdfReader(file_input)
-    elif isinstance(file_input, bytes):
-        reader = PdfReader(io.BytesIO(file_input))
+    elif isinstance(file_input, (bytes, bytearray)):
+        reader = PdfReader(io.BytesIO(bytes(file_input)))
     elif isinstance(file_input, io.BytesIO):
         pos = file_input.tell()
         file_input.seek(0)
@@ -288,10 +434,26 @@ def strip_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> io.BytesIO:
 
     writer = PdfWriter()
     for page in reader.pages:
+        try:
+            # Remove page-level XMP /Metadata if copied from the original page object
+            if hasattr(page, "get") and "/Metadata" in page:
+                del page["/Metadata"]
+        except Exception:
+            pass
         writer.add_page(page)
 
-    # Empty metadata ensures author, title, creator, and producer are completely stripped
+    # Clear both /Info metadata and root XMP /Metadata streams
     writer.add_metadata({})
+    try:
+        if hasattr(writer, "xmp_metadata"):
+            writer.xmp_metadata = None
+    except Exception:
+        pass
+    try:
+        if hasattr(writer, "_root_object") and "/Metadata" in writer._root_object:
+            del writer._root_object["/Metadata"]
+    except Exception:
+        pass
     try:
         # Clear default library injection (e.g. {'/Producer': 'PyPDF2'})
         if hasattr(writer, "_info") and writer._info:
@@ -305,6 +467,69 @@ def strip_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> io.BytesIO:
     writer.write(out_stream)
     out_stream.seek(0)
     return out_stream
+
+
+def has_any_pdf_metadata(metadata: Dict[str, Optional[str]]) -> bool:
+    """Return True if any non-empty metadata field exists in `read_pdf_metadata` output."""
+    if not isinstance(metadata, dict):
+        return False
+    return any(bool(v and str(v).strip()) for v in metadata.values())
+
+
+def store_cleaned_pdf_copy(
+    raw_pdf_input: Union[str, bytes, bytearray, io.BytesIO],
+    dest_path: str,
+) -> Dict[str, Any]:
+    """
+    Strip metadata from an uploaded PDF in memory BEFORE storing `dest_path` (#1996).
+
+    If cleaning or verification fails for any reason, refuses to store `dest_path`
+    (removing any existing uncleaned file at `dest_path`) and returns `stored=False`
+    so callers can continue analysis strictly from memory.
+    """
+    abs_dest = os.path.abspath(dest_path)
+    try:
+        cleaned_stream = strip_pdf_metadata(raw_pdf_input)
+        cleaned_bytes = cleaned_stream.getvalue()
+        if not cleaned_bytes or not cleaned_bytes.lstrip().startswith(b"%PDF-"):
+            raise ValueError("Cleaned PDF stream failed PDF signature verification.")
+
+        post_meta = read_pdf_metadata(cleaned_bytes)
+        if has_any_pdf_metadata(post_meta):
+            raise ValueError(
+                f"Residual PDF metadata remained after cleaning: { {k: v for k, v in post_meta.items() if v} }"
+            )
+
+        os.makedirs(os.path.dirname(abs_dest), exist_ok=True)
+        tmp_path = f"{abs_dest}.tmp.{os.getpid()}"
+        with open(tmp_path, "wb") as out_fh:
+            out_fh.write(cleaned_bytes)
+        os.replace(tmp_path, abs_dest)
+        return {
+            "stored": True,
+            "cleaned": True,
+            "path": abs_dest,
+            "metadata_after": post_meta,
+            "error": None,
+        }
+    except Exception as exc:
+        logger.warning(
+            "PDF metadata cleaning failed (%s); refusing to store file on disk — analysis continues from memory.",
+            exc,
+        )
+        for p in (abs_dest, f"{abs_dest}.tmp.{os.getpid()}"):
+            if os.path.exists(p):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+        return {
+            "stored": False,
+            "cleaned": False,
+            "path": None,
+            "metadata_after": None,
+            "error": str(exc),
+        }
 
 
 def get_or_compute_pdf_metadata_hygiene(analysis_record: Dict[str, Any]) -> Dict[str, Any]:

@@ -457,38 +457,56 @@ def validate_resume_text(text: str) -> Tuple[bool, str]:
     return True, ""
 
 
-def extract_text_from_pdf(pdf_path: str) -> str:
+def extract_text_from_pdf(pdf_source: Union[str, bytes, bytearray, io.BytesIO]) -> str:
     """
-    Extracts and returns text content from a PDF file using PyPDF2.
+    Extracts and returns text content from a PDF file path or in-memory bytes/BytesIO.
     Enforces file size limits, verifies genuine PDF content signature, enforces maximum page limits,
     verifies encryption status, and validates extracted text.
-    Enforces maximum page limits, verifies encryption status, detects scanned or image-based PDFs,
-    and validates extracted text.
     """
-    if not os.path.exists(pdf_path):
-        logger.error(f"File not found: {pdf_path}")
-        raise FileNotFoundError(f"Resume file was not found at path: {pdf_path}")
+    is_path = isinstance(pdf_source, str)
+    if is_path and not os.path.exists(pdf_source):
+        logger.error(f"File not found: {pdf_source}")
+        raise FileNotFoundError(f"Resume file was not found at path: {pdf_source}")
+
+    if isinstance(pdf_source, (bytes, bytearray)):
+        pdf_stream: Union[str, io.BytesIO] = io.BytesIO(bytes(pdf_source))
+        source_label = "<memory_pdf>"
+    elif isinstance(pdf_source, io.BytesIO):
+        pdf_source.seek(0)
+        pdf_stream = pdf_source
+        source_label = "<memory_pdf>"
+    else:
+        pdf_stream = pdf_source
+        source_label = str(pdf_source)
 
     # Enforce file size limit before parsing
-    is_valid_size, size_err = validate_file_size(pdf_path)
+    is_valid_size, size_err = validate_file_size(pdf_stream)
     if not is_valid_size:
-        logger.warning(f"PDF size validation failed for {pdf_path}: {size_err}")
+        logger.warning(f"PDF size validation failed for {source_label}: {size_err}")
         raise ValueError(size_err)
 
     # Enforce genuine PDF content signature (magic bytes) before parsing
-    is_valid_type, type_err = validate_pdf_content(pdf_path)
+    is_valid_type, type_err = validate_pdf_content(pdf_stream)
     if not is_valid_type:
-        logger.warning(f"PDF content validation failed for {pdf_path}: {type_err}")
+        logger.warning(f"PDF content validation failed for {source_label}: {type_err}")
         raise ValueError(type_err)
 
     # Scan uploaded PDF with ClamAV before handing bytes to PyPDF2 (#1812)
-    scan_upload_before_parsing(file_path=pdf_path, filename=pdf_path)
+    if is_path:
+        scan_upload_before_parsing(file_path=pdf_source, filename=pdf_source)
+    else:
+        pos = pdf_stream.tell()
+        pdf_stream.seek(0)
+        scan_upload_before_parsing(file_bytes=pdf_stream.read(), filename="uploaded.pdf")
+        pdf_stream.seek(pos)
 
     text_content = ""
     min_chars = getattr(config, "MIN_PDF_TEXT_CHARS", getattr(config, "MIN_PDF_EXTRACTED_CHARS", MIN_PDF_EXTRACTED_CHARS))
     try:
-        logger.info(f"Initiating text extraction from PDF: {pdf_path}")
-        reader = PdfReader(pdf_path)
+        logger.info(f"Initiating text extraction from PDF: {source_label}")
+        if isinstance(pdf_stream, io.BytesIO):
+            pdf_stream.seek(0)
+        reader = PdfReader(pdf_stream)
 
         if getattr(reader, "is_encrypted", False):
             raise PasswordProtectedPDFError()
@@ -523,7 +541,7 @@ def extract_text_from_pdf(pdf_path: str) -> str:
             text_content,
             pages_text=pages_text if len(pages_text) > 1 else None,
             store_raw=True,
-            text_id=pdf_path,
+            text_id=source_label,
         )
 
         # Detect empty or scanned/image-only PDFs (< min_chars characters)
@@ -534,10 +552,10 @@ def extract_text_from_pdf(pdf_path: str) -> str:
             )
 
             # Check if local OCR fallback is explicitly enabled in configuration
-            if getattr(config, "ENABLE_OCR_FALLBACK", False):
+            if getattr(config, "ENABLE_OCR_FALLBACK", False) and is_path:
                 logger.info("Attempting local OCR fallback as ENABLE_OCR_FALLBACK is enabled...")
                 try:
-                    ocr_candidate = extract_text_with_ocr_fallback(pdf_path)
+                    ocr_candidate = extract_text_with_ocr_fallback(pdf_source)
                     if len(ocr_candidate.strip()) >= min_chars:
                         cleaned_text = ocr_candidate.strip()
                         logger.info(f"Local OCR fallback succeeded ({len(cleaned_text)} characters extracted).")
@@ -549,7 +567,7 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         # If still below threshold after optional OCR fallback, halt analysis with ScannedPDFError
         if len(cleaned_text) < min_chars:
             logger.warning(
-                f"Halting analysis: PDF '{pdf_path}' appears to be scanned or image-based "
+                f"Halting analysis: PDF '{source_label}' appears to be scanned or image-based "
                 f"({len(cleaned_text)} chars extracted, minimum {min_chars} required)."
             )
             raise ScannedPDFError(extracted_length=len(cleaned_text), min_required=min_chars)
@@ -573,8 +591,8 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         return cleaned_text
 
     except FileNotFoundError:
-        logger.error(f"File not found: {pdf_path}")
-        raise FileNotFoundError(f"Resume file was not found at path: {pdf_path}")
+        logger.error(f"File not found: {source_label}")
+        raise FileNotFoundError(f"Resume file was not found at path: {source_label}")
     except PasswordProtectedPDFError:
         logger.warning("Rejected password-protected PDF upload.")
         raise
@@ -1028,35 +1046,28 @@ def format_standardized_resume(sections: Dict[str, str]) -> str:
     return "\n\n".join(parts).strip()
 
 
-def extract_text_from_file(file_path: str, standardize: bool = True) -> str:
+def extract_text_from_file(
+    file_source: Union[str, bytes, bytearray, io.BytesIO],
+    standardize: bool = True,
+    filename: str = "",
+) -> str:
     """
-    Unified resume text extractor that routes automatically based on file extension (.pdf or .docx).
-    When standardize=True, structures sections into canonical blocks for clean downstream agent consumption.
-
-    Parameters:
-        file_path: Filesystem path to the resume file.
-        standardize: Whether to standardize and format canonical sections (default True).
-
-    Returns:
-        Validated text extracted from the document.
-
-    Raises:
-        ValueError: If file extension is unsupported or content fails validation.
-        FileNotFoundError: If the file does not exist.
-        RuntimeError: For parsing failures.
+    Unified resume text extractor supporting file paths or in-memory PDF/DOCX streams (#1996).
     """
-    # Pre-validate file type, size, and content signature before any parsing occurs
-    is_valid_file, file_err = validate_resume_file(file_path, filename=file_path)
+    is_valid_file, file_err = validate_resume_file(
+        file_source,
+        filename=filename or (file_source if isinstance(file_source, str) else ""),
+    )
     if not is_valid_file:
         raise ValueError(file_err)
 
     start_extraction_time = time.perf_counter()
     try:
-        lower_path = file_path.lower()
-        if lower_path.endswith(".pdf"):
-            raw_text = extract_text_from_pdf(file_path)
-        elif lower_path.endswith(".docx"):
-            raw_text = extract_text_from_docx(file_path)
+        name_hint = (filename or (file_source if isinstance(file_source, str) else "")).lower()
+        if name_hint.endswith(".pdf") or (not name_hint and validate_pdf_content(file_source)[0]):
+            raw_text = extract_text_from_pdf(file_source)
+        elif name_hint.endswith(".docx") or (not name_hint and validate_docx_content(file_source)[0]):
+            raw_text = extract_text_from_docx(file_source)
         else:
             raise ValueError(
                 "Unsupported file format. Only PDF (.pdf) and Word documents (.docx) are supported."
