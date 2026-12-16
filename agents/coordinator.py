@@ -12,12 +12,14 @@ from utils.logger import bind_log_context, get_logger
 from utils.logger_config import get_current_request_id, register_sensitive_text
 from utils.gemini import (
     generate_json_response,
+    get_last_used_model,
     stream_json_response_sections,
     create_safe_fallback_analysis_payload,
     AIOutputTruncatedError,
     AIResponseFormatError,
     scrub_api_key,
 )
+from utils.analysis_provenance import stamp_result_provenance
 from agents.coordinator_schema import (
     validate_coordinator_payload,
     validate_coordinator_payload_with_errors,
@@ -149,6 +151,11 @@ Candidate Resume Text:
 
         if not isinstance(raw_result, dict):
             raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
+
+        stamp_result_provenance(
+            raw_result,
+            model_name=get_last_used_model() or self.model_name,
+        )
 
         stored_result = set_cached_analysis(
             user_id=user_id,
@@ -530,6 +537,11 @@ Candidate Resume Text:
         except Exception as tpl_phrase_err:
             logger.warning(f"Non-blocking template phrase check error in CoordinatorAgent: {tpl_phrase_err}")
 
+        stamp_result_provenance(
+            combined_payload,
+            model_name=get_last_used_model() or self.model_name,
+        )
+
         logger.info("CoordinatorAgent: Multi-agent processing complete.")
         return combined_payload
 
@@ -733,6 +745,11 @@ Candidate Resume Text:
 
         if is_cancelled and is_cancelled():
             result_payload["is_cancelled"] = True
+
+        stamp_result_provenance(
+            result_payload,
+            model_name=get_last_used_model() or self.model_name,
+        )
 
         return result_payload
 

@@ -215,10 +215,11 @@ def build_analysis_export_payload(
         or "Candidate_Resume.pdf"
     ).strip()
 
-    created_at = str(
-        analysis_record.get("created_at")
-        or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    ).strip()
+    from utils.analysis_provenance import extract_result_provenance
+
+    provenance = extract_result_provenance(analysis_record)
+    created_at = provenance["generated_at"]
+    model_name = provenance["model_name"]
 
     results = analysis_record.get("results")
     if not isinstance(results, dict):
@@ -411,6 +412,8 @@ def build_analysis_export_payload(
             "target_role": target_role,
             "resume_filename": resume_filename,
             "created_at": created_at,
+            "generated_at": created_at,
+            "model_name": model_name,
             "exported_at": datetime.now(timezone.utc).isoformat(),
         },
         "score": ats_score,  # Top-level score for immediate access
@@ -510,6 +513,8 @@ def export_analysis_to_markdown(
     lines.append(f"- **Target Role:** {meta['target_role']}")
     lines.append(f"- **Candidate Resume:** `{meta['resume_filename']}`")
     lines.append(f"- **Evaluation Date:** {meta['created_at']}")
+    lines.append(f"- **Generated Date:** {meta['generated_at']}")
+    lines.append(f"- **Model:** `{meta['model_name']}`")
     lines.append(f"- **Exported On:** {meta['exported_at']}")
     lines.append(f"- **Analysis ID:** `{meta['analysis_id']}`")
     lines.append("")

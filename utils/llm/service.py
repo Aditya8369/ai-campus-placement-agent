@@ -60,6 +60,15 @@ _active_provider_override: contextvars.ContextVar[Optional[LLMProvider]] = conte
     default=None,
 )
 _global_provider_override: Optional[LLMProvider] = None
+_last_used_model_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "last_used_llm_model",
+    default=None,
+)
+
+
+def get_last_used_model() -> Optional[str]:
+    """Return the model identifier used by the most recent LLM invocation (#1999)."""
+    return _last_used_model_var.get()
 
 STANDARD_ANALYSIS_SECTIONS: List[str] = [
     "resume_analysis",
@@ -570,6 +579,7 @@ def _execute_with_retry(
                 output_text=raw_text,
             )
             used_model = response.model or effective_model
+            _last_used_model_var.set(used_model)
             _record_success_telemetry(
                 endpoint=endpoint_label,
                 feature=effective_feature,
@@ -926,12 +936,14 @@ def stream_json_sections(
     )
 
     try:
+        stream_model = active_provider.default_model
+        _last_used_model_var.set(stream_model)
         req = LLMRequest(
             prompt=effective_prompt,
             system_instruction=system_instruction,
             temperature=0.2,
             timeout=effective_timeout,
-            model=active_provider.default_model,
+            model=stream_model,
             schema_hint=schema_hint,
             feature=feature or "analysis",
         )

@@ -314,9 +314,12 @@
       <div class="dashboard-overview-copy">
         <span class="dashboard-eyebrow">Analysis report</span>
         <h1 id="dashboardPageTitle">Placement analysis</h1>
+        {% set prov_model = (result_provenance.model_name if result_provenance is defined and result_provenance else (analysis.model_name if analysis.model_name is defined and analysis.model_name else 'Unknown')) %}
+        {% set prov_date = (analysis.created_at | format_datetime_ist) if analysis.created_at else (result_provenance.generated_at if result_provenance is defined and result_provenance else (analysis.generated_at if analysis.generated_at is defined and analysis.generated_at else 'Unknown')) %}
         <p>Results for <strong>{{ analysis.company_name }}</strong>
           <span aria-hidden="true">&middot;</span> {{ analysis.resume_filename }}
-          <span aria-hidden="true">&middot;</span> {{ analysis.created_at | format_datetime_ist }}
+          <span aria-hidden="true">&middot;</span> Generated: <span id="resultGeneratedDate">{{ prov_date }}</span>
+          <span aria-hidden="true">&middot;</span> Model: <span class="badge bg-light text-secondary border rounded-pill" id="resultModelBadge">{{ prov_model }}</span>
         </p>
         <div class="dashboard-overview-actions">
           <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">
@@ -1233,8 +1236,7 @@
           </div>
           <h2 class="fw-bold mt-1 mb-1">Placement Readiness Summary: {{ analysis.company_name }}</h2>
           <p class="text-secondary small mb-0">
-            Uploaded Resume: <b>{{ analysis.resume_filename }}</b> &bull; Evaluated: {{ analysis.created_at |
-            format_datetime_ist }}
+            Uploaded Resume: <b>{{ analysis.resume_filename }}</b> &bull; Generated: {{ prov_date }} &bull; Model: <b>{{ prov_model }}</b>
           </p>
         </div>
         <div class="d-flex gap-2 align-items-center flex-wrap">
