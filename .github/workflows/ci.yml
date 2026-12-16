@@ -76,6 +76,10 @@ jobs:
         run: |
           python utils/route_contract.py
 
+      - name: Verify Offline Gemini Recording Contracts (#2002)
+        run: |
+          python scripts/refresh_gemini_recordings.py --verify-only
+
   pre-commit:
     name: Pre-Commit Hooks (Format, Lint, Whitespace & Secret Scan)
     runs-on: ubuntu-latest
