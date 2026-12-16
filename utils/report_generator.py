@@ -376,6 +376,11 @@ def generate_pdf_report(
         story.append(Spacer(1, 10))
         target_company = escape_xml(analysis_data.get('company_name', 'Target Company'))
         story.append(Paragraph(f"{t('report_subtitle')} {target_company}", subtitle_style))
+        raw_pkg = analysis_data.get("typical_ctc_range") or (analysis_data.get("results") or {}).get("typical_ctc_range")
+        if raw_pkg:
+            from utils.formatters import format_package_range
+
+            story.append(Paragraph(f"<b>Typical CTC:</b> {escape_xml(format_package_range(raw_pkg))}", subtitle_style))
         if custom_cfg.get("student_name"):
             story.append(Paragraph(f"<b>Candidate:</b> {escape_xml(custom_cfg['student_name'])}", subtitle_style))
         if custom_cfg.get("target_role"):

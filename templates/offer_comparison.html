@@ -440,15 +440,33 @@ function renderComparisonMatrix(matrix) {
                     return `<span class="badge ${cls}">${esc(o.bond_risk_label)}</span><br><small class="text-muted">${esc(o.bond_risk_summary)}</small>`;
                 }
 
+                function formatIndianPackage(val, withLpa) {
+                    const num = Number(val || 0);
+                    const neg = num < 0 ? '-' : '';
+                    const abs = Math.abs(num);
+                    const rounded = Math.round(abs).toString();
+                    let inr = rounded;
+                    if (rounded.length > 3) {
+                        const lastThree = rounded.slice(-3);
+                        const rest = rounded.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+                        inr = `${rest},${lastThree}`;
+                    }
+                    const base = `${neg}₹${inr}`;
+                    if (!withLpa) return base;
+                    const lakhs = abs / 100000;
+                    const lpaNum = lakhs === 0 ? '0' : (lakhs < 0.01 ? lakhs.toFixed(4) : lakhs.toFixed(2)).replace(/\.?0+$/, '');
+                    return `${base} (${neg}${lpaNum} LPA)`;
+                }
+
                 const rows = [
                     { label: 'Company & Role', fn: o => `<strong>${esc(o.company)}</strong><br><small class="text-muted">${esc(o.role)}</small>` },
                     { label: 'Location', fn: o => esc(o.location) },
-                    { label: 'Normalised Yearly Fixed Pay (Est.)', fn: o => `<strong>${o.normalised_yearly_guaranteed.toLocaleString()}</strong>` },
-                    { label: 'Variable Pay (Est., Not Guaranteed)', fn: o => o.variable_pay.toLocaleString() },
-                    { label: 'Bonus Entered / Normalised Yearly (Est.)', fn: o => `${o.bonus.toLocaleString()} / <strong>${o.normalised_yearly_bonus.toLocaleString()}</strong>` },
-                    { label: 'Other Benefits (Entered Value)', fn: o => o.other_benefits.toLocaleString() },
-                    { label: 'Normalised Yearly Package (Est.)', fn: o => `<strong>${o.normalised_yearly_total.toLocaleString()}</strong>` },
-                    { label: 'Bond Duration / Penalty', fn: o => `${o.bond_months} mo / ${o.bond_penalty.toLocaleString()}` },
+                    { label: 'Normalised Yearly Fixed Pay (Est.)', fn: o => `<strong>${esc(o.normalised_yearly_guaranteed_formatted || formatIndianPackage(o.normalised_yearly_guaranteed, true))}</strong>` },
+                    { label: 'Variable Pay (Est., Not Guaranteed)', fn: o => esc(o.variable_pay_formatted || formatIndianPackage(o.variable_pay, true)) },
+                    { label: 'Bonus Entered / Normalised Yearly (Est.)', fn: o => `${esc(o.bonus_formatted || formatIndianPackage(o.bonus, false))} / <strong>${esc(o.normalised_yearly_bonus_formatted || formatIndianPackage(o.normalised_yearly_bonus, false))}</strong>` },
+                    { label: 'Other Benefits (Entered Value)', fn: o => esc(o.other_benefits_formatted || formatIndianPackage(o.other_benefits, false)) },
+                    { label: 'Normalised Yearly Package (Est.)', fn: o => `<strong>${esc(o.normalised_yearly_total_formatted || formatIndianPackage(o.normalised_yearly_total, true))}</strong>` },
+                    { label: 'Bond Duration / Penalty', fn: o => `${o.bond_months} mo / ${esc(o.bond_penalty_formatted || formatIndianPackage(o.bond_penalty, false))}` },
                     { label: 'Bond Risk Highlight', fn: o => bondRiskBadge(o) },
                     { label: 'Notice Terms', fn: o => esc(o.notice_terms) },
                     { label: 'Weighted Factor Score (1-10)', fn: o => `<span class="badge bg-primary">${o.weighted_score} / 10</span>` },

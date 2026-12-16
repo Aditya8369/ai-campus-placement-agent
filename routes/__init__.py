@@ -67,6 +67,8 @@ from utils.formatters import (
     format_crore,
     format_inr_words,
     format_indian_number,
+    format_package,
+    format_package_range,
     get_display_timezone,
 )
 from utils.text_sanitizer import (
@@ -157,6 +159,9 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["format_lpa"] = format_lpa
     app.jinja_env.filters["format_crore"] = format_crore
     app.jinja_env.filters["format_inr_words"] = format_inr_words
+    app.jinja_env.filters["format_indian_number"] = format_indian_number
+    app.jinja_env.filters["format_package"] = format_package
+    app.jinja_env.filters["format_package_range"] = format_package_range
 
     # Register safe long-text and URL sanitization filters
     app.jinja_env.filters["safe_notes"] = render_safe_notes
