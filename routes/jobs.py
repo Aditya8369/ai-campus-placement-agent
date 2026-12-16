@@ -1590,3 +1590,58 @@ def api_audit_routes_templates():
     from utils.route_template_health_checker import audit_routes_and_templates
     res = audit_routes_and_templates(app=current_app)
     return jsonify(res), 200
+
+
+@jobs_bp.route("/job-scam-checker", methods=["GET", "POST"])
+def job_scam_checker_view():
+    """Render rule-based job offer scam checker without storing unrequested inputs (#1939)."""
+    from utils.job_scam_checker import (
+        SAFE_REPORTING_GUIDANCE,
+        analyze_job_scam_risk,
+        list_saved_scam_checks,
+        save_scam_check_result,
+    )
+
+    student_id = flask_session.get("user_id") or "default_student"
+    message_text = ""
+    result = None
+
+    if request.method == "POST":
+        message_text = request.form.get("message_text", "")
+        result = analyze_job_scam_risk(message_text)
+        wants_save = request.form.get("save_result", "").strip().lower() in ("1", "true", "yes", "on")
+        if result.get("ok") and wants_save:
+            rec_id = save_scam_check_result(student_id, message_text, result)
+            result["stored"] = True
+            result["record_id"] = rec_id
+
+    saved_checks = list_saved_scam_checks(student_id)
+    return render_template(
+        "job_scam_checker.html",
+        message_text=message_text,
+        result=result,
+        safe_reporting=SAFE_REPORTING_GUIDANCE,
+        saved_checks=saved_checks,
+    )
+
+
+@jobs_bp.route("/api/job-scam-checker/analyze", methods=["POST"])
+def api_job_scam_analyze():
+    """Analyze pasted job offer text offline; never stores pasted text unless save=true (#1939)."""
+    from utils.job_scam_checker import analyze_job_scam_risk, save_scam_check_result
+
+    payload = request.get_json(silent=True) or {}
+    message_text = str(payload.get("message_text") or "")
+    wants_save = bool(payload.get("save", False))
+
+    result = analyze_job_scam_risk(message_text)
+    if not result.get("ok"):
+        return jsonify({"success": False, **result}), 400
+
+    if wants_save:
+        student_id = flask_session.get("user_id") or "default_student"
+        rec_id = save_scam_check_result(student_id, message_text, result)
+        result["stored"] = True
+        result["record_id"] = rec_id
+
+    return jsonify({"success": True, **result}), 200
