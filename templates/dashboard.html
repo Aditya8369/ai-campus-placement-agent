@@ -240,10 +240,12 @@
             <span class="badge bg-warning text-dark rounded-pill px-2 py-1 small fw-bold">Job Description Truncated</span>
             <strong class="text-dark">Long Job Description Trimmed Before Analysis</strong>
           </div>
+          {% set jd_used_pct = jd_trunc.used_percentage if (jd_trunc.used_percentage is defined and jd_trunc.used_percentage) else ((jd_trunc.final_length / jd_trunc.original_length * 100) | round(1) if jd_trunc.original_length else 100.0) %}
           <p class="text-muted small mb-0 mt-1" id="jdTruncationNoticeText">
-            Your pasted job description was <strong>{{ jd_trunc.original_length }}</strong> characters, exceeding the <strong>{{ jd_trunc.limit }}</strong>-character limit.
+            Used <strong>{{ jd_trunc.final_length }}</strong> of <strong>{{ jd_trunc.original_length }}</strong> characters
+            (<strong>{{ jd_used_pct }}%</strong>; limit: <strong>{{ jd_trunc.limit }}</strong> chars).
             <strong>{{ jd_trunc.ignored_chars }}</strong> characters were ignored
-            ({% if jd_trunc.strategy == 'head_tail' %}kept first &amp; last sections{% else %}kept leading section{% endif %}),
+            ({% if jd_trunc.strategy == 'head_tail' %}kept first &amp; last sections{% else %}kept leading section{% endif %}{% if jd_trunc.sentence_boundary %}, trimmed at sentence boundary{% endif %}),
             so match scores and skill gaps reflect the analysed {{ jd_trunc.final_length }} characters only.
           </p>
         </div>
