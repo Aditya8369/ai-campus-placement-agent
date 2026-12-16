@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "scenario": "truncated",
+  "description": "Recorded sanitized google-genai GenerateContentResponse shape when generation stops early with finish_reason MAX_TOKENS mid-JSON.",
+  "sdk": "google-genai",
+  "model": "gemini-2.5-flash",
+  "response": {
+    "model_version": "gemini-2.5-flash",
+    "response_id": "rec_truncated_sanitized_001",
+    "prompt_feedback": {
+      "block_reason": null,
+      "safety_ratings": []
+    },
+    "candidates": [
+      {
+        "index": 0,
+        "finish_reason": "MAX_TOKENS",
+        "safety_ratings": [
+          {
+            "category": "HARM_CATEGORY_HATE_SPEECH",
+            "probability": "NEGLIGIBLE",
+            "blocked": false
+          }
+        ],
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "{\"resume_analysis\": {\"ats_score\": 84, \"summary\": \"Candidate demonstrates solid experience with Python and Flask"
+            }
+          ]
+        }
+      }
+    ],
+    "usage_metadata": {
+      "prompt_token_count": 290,
+      "candidates_token_count": 24,
+      "total_token_count": 314
+    }
+  }
+}
