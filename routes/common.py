@@ -356,10 +356,11 @@ def get_available_companies() -> list:
     ]
     try:
         if companies_file.exists():
-            with open(companies_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict) and data:
-                    return sorted(list(data.keys()))
+            from utils.dataset_cache_manager import load_cached_json
+
+            data = load_cached_json(companies_file)
+            if isinstance(data, dict) and data:
+                return sorted(list(data.keys()))
     except Exception as e:
         logger.warning(f"Could not load dynamic companies from {companies_file}: {e}")
     return default_companies

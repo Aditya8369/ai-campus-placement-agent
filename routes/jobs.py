@@ -135,18 +135,19 @@ def get_company_profile(company_name: str):
     try:
         faqs = get_frequently_asked_questions(company_name)
         if companies_file.exists():
-            with open(companies_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if company_name in data:
-                    raw_details = data[company_name]
-                    enriched_details = enrich_company_hiring_guide(company_name, raw_details)
-                    enriched_details["frequently_asked_questions"] = faqs
-                    return jsonify({
-                        "success": True,
-                        "company": company_name,
-                        "details": enriched_details,
-                        "frequently_asked_questions": faqs,
-                    })
+            from utils.dataset_cache_manager import load_cached_json
+
+            data = load_cached_json(companies_file)
+            if company_name in data:
+                raw_details = data[company_name]
+                enriched_details = enrich_company_hiring_guide(company_name, raw_details)
+                enriched_details["frequently_asked_questions"] = faqs
+                return jsonify({
+                    "success": True,
+                    "company": company_name,
+                    "details": enriched_details,
+                    "frequently_asked_questions": faqs,
+                })
     except Exception as e:
         logger.error(f"Error fetching company details for {company_name}: {e}")
     return jsonify({"success": False, "error": f"Profile for '{company_name}' not found."}), 404
@@ -248,17 +249,18 @@ def download_company_cheat_sheet(company_name: str):
         company_data = None
 
         if companies_file.exists():
-            with open(companies_file, "r", encoding="utf-8") as f:
-                all_companies = json.load(f)
-                # Exact match first, then case-insensitive lookup
-                if clean_company in all_companies:
-                    company_data = all_companies[clean_company]
-                else:
-                    for c_key, c_val in all_companies.items():
-                        if c_key.lower() == clean_company.lower():
-                            company_data = c_val
-                            clean_company = c_key
-                            break
+            from utils.dataset_cache_manager import load_cached_json
+
+            all_companies = load_cached_json(companies_file)
+            # Exact match first, then case-insensitive lookup
+            if clean_company in all_companies:
+                company_data = all_companies[clean_company]
+            else:
+                for c_key, c_val in all_companies.items():
+                    if c_key.lower() == clean_company.lower():
+                        company_data = c_val
+                        clean_company = c_key
+                        break
 
         if not company_data:
             flash(f"Company profile for '{company_name}' was not found.", "error")

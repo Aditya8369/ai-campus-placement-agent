@@ -224,6 +224,23 @@ def create_app(config_override=None) -> Flask:
     except Exception as ff_err:
         logger.warning(f"Could not log feature flags at startup: {ff_err}")
 
+    # Validate & warm static JSON data caches at startup (#2000)
+    try:
+        from utils.dataset_cache_manager import validate_json_data_files
+
+        data_dir_target = app.config.get("DATA_DIR") or (Path(root_path) / "data")
+        data_check = validate_json_data_files(data_dir=data_dir_target, raise_on_error=False)
+        app.config["DATA_FILES_STARTUP_CHECK"] = data_check
+        if not data_check.get("valid", True):
+            for bad_entry in data_check.get("invalid_files", []):
+                app.logger.error(
+                    "Invalid JSON data file detected at startup: %s (%s)",
+                    bad_entry.get("file_name"),
+                    bad_entry.get("error"),
+                )
+    except Exception as data_err:
+        logger.error("Failed startup JSON data validation: %s", data_err)
+
     # Initialize performance monitoring & latency breakdown service (#task-performance-monitoring)
     try:
         from utils.performance_monitor import init_performance_table, init_performance_monitoring

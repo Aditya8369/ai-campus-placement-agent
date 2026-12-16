@@ -41,3 +41,21 @@ def configure_tuned_sqlite_connection(db_path: str) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute("PRAGMA mmap_size = 67108864;")
     return conn
+```
+
+---
+
+## 3. Static JSON Data Caching, Startup Checks & Admin Reload (#2000)
+
+Static JSON datasets under `data/` (such as `data/companies.json`, `data/salary_calculator_assumptions.json`, `data/role_templates.json`, `data/dsa_topics.json`, and `data/skill_aliases.json`) are loaded once into memory via `load_cached_json()` in `utils/dataset_cache_manager.py` (backed by `functools.lru_cache`) and reused across requests without repeated disk reads.
+
+### Startup Validation
+During application startup (`routes/__init__.py` -> `create_app()`), `validate_json_data_files()` scans `data/**/*.json` to warm the cache and report any malformed or unreadable JSON file by exact filename in application error logs (`app.config["DATA_FILES_STARTUP_CHECK"]`).
+
+### Reloading the Cache
+After editing JSON data files on disk, refresh in-memory caches using either:
+1. **Application restart** (restarts worker processes with fresh `lru_cache` state), or
+2. **Admin API action**:
+   - Inspect cache status (`lru_cache` hits/misses & startup check): `GET /api/admin/cache/status`
+   - Clear and reload all JSON data caches without restarting: `POST /api/admin/cache/reload-data` (requires admin authorization)
+   - Programmatic reload helper: `from utils.dataset_cache_manager import reload_json_data_caches; reload_json_data_caches()`
