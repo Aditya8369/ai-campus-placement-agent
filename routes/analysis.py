@@ -1204,17 +1204,21 @@ def rerun_analysis(analysis_id: str):
 
     new_analysis_id = str(uuid.uuid4())
 
-    # Copy any associated resume files to the new analysis ID
+    # Copy any associated resume files to the new analysis ID (strip PDF metadata on any copy #1996)
     if os.path.exists(config.UPLOAD_FOLDER):
         for fname in os.listdir(config.UPLOAD_FOLDER):
             if fname.startswith(f"{analysis_id}"):
                 suffix = fname[len(analysis_id):]
                 new_fname = f"{new_analysis_id}{suffix}"
+                src_p = os.path.join(config.UPLOAD_FOLDER, fname)
+                dst_p = os.path.join(config.UPLOAD_FOLDER, new_fname)
                 try:
-                    shutil.copyfile(
-                        os.path.join(config.UPLOAD_FOLDER, fname),
-                        os.path.join(config.UPLOAD_FOLDER, new_fname)
-                    )
+                    if fname.lower().endswith(".pdf"):
+                        from utils.pdf_metadata_service import store_cleaned_pdf_copy
+
+                        store_cleaned_pdf_copy(src_p, dst_p)
+                    else:
+                        shutil.copyfile(src_p, dst_p)
                 except Exception as e:
                     logger.warning(f"Could not copy file {fname} for re-run: {e}")
 
@@ -4972,28 +4976,38 @@ def api_session_resume_compare():
 
     try:
         if file_v1 and file_v1.filename:
+            import io
+
             name_v1 = secure_filename(file_v1.filename)
-            temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
-            file_v1.save(temp_v1)
-            try:
-                text_v1 = extract_text_from_file(temp_v1)
-            finally:
-                if os.path.exists(temp_v1):
-                    os.remove(temp_v1)
+            if name_v1.lower().endswith(".pdf"):
+                text_v1 = extract_text_from_file(io.BytesIO(file_v1.read()), filename=name_v1)
+            else:
+                temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
+                file_v1.save(temp_v1)
+                try:
+                    text_v1 = extract_text_from_file(temp_v1)
+                finally:
+                    if os.path.exists(temp_v1):
+                        os.remove(temp_v1)
 
         if not text_v1 and flask_session.get("active_resume_text"):
             text_v1 = flask_session["active_resume_text"]
             name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
         if file_v2 and file_v2.filename:
+            import io
+
             name_v2 = secure_filename(file_v2.filename)
-            temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
-            file_v2.save(temp_v2)
-            try:
-                text_v2 = extract_text_from_file(temp_v2)
-            finally:
-                if os.path.exists(temp_v2):
-                    os.remove(temp_v2)
+            if name_v2.lower().endswith(".pdf"):
+                text_v2 = extract_text_from_file(io.BytesIO(file_v2.read()), filename=name_v2)
+            else:
+                temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
+                file_v2.save(temp_v2)
+                try:
+                    text_v2 = extract_text_from_file(temp_v2)
+                finally:
+                    if os.path.exists(temp_v2):
+                        os.remove(temp_v2)
     except (ValueError, ScannedPDFError) as ve:
         return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
 

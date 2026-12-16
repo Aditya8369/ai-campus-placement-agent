@@ -522,16 +522,57 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
         resume_filename = uploaded_file.filename
         safe_name = secure_filename(f"{file_uuid}_{uploaded_file.filename}")
         target_dir = upload_folder or config.UPLOAD_FOLDER
-        os.makedirs(target_dir, exist_ok=True)
         saved_file_path = os.path.join(target_dir, safe_name)
-        uploaded_file.save(saved_file_path)
-        if upload_folder is None:
-            logger.info(f"Uploaded resume saved locally at: {saved_file_path}")
 
         # Check whether uploaded files should be kept for debugging in development (#922)
         app_env = getattr(config, "APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
         is_dev = app_env in ("development", "dev", "test", "testing") or getattr(config, "DEBUG", False)
         keep_files = getattr(config, "KEEP_UPLOAD_FILES", False) and is_dev
+
+        raw_bytes = None
+        if ext == ".pdf":
+            # Extract PDF text cleanly from memory first so analysis works even if disk
+            # cleaning/storage fails, and never persist an uncleaned PDF to disk (#1996).
+            uploaded_file.seek(0)
+            raw_bytes = uploaded_file.read()
+            uploaded_file.seek(0)
+            try:
+                extracted_resume_text = extract_text_from_file(
+                    io.BytesIO(raw_bytes),
+                    filename=resume_filename,
+                )
+                if upload_folder is None:
+                    register_sensitive_text(extracted_resume_text)
+                if keep_files or upload_folder is not None:
+                    from utils.pdf_metadata_service import store_cleaned_pdf_copy
+
+                    store_res = store_cleaned_pdf_copy(raw_bytes, saved_file_path)
+                    if store_res.get("stored") and upload_folder is None:
+                        logger.info(f"Stored metadata-stripped resume PDF at: {saved_file_path}")
+                return extracted_resume_text, resume_filename, file_uuid, None
+            except (MalwareDetectedError, MalwareScanError) as av_err:
+                logger.warning("Upload rejected by malware scanner: %s", av_err)
+                return None, None, None, str(av_err)
+            except ScannedPDFError as spe:
+                logger.warning(f"Scanned or image-only PDF rejected: {spe}")
+                return None, None, None, str(spe)
+            except PasswordProtectedPDFError as ppe:
+                logger.warning("Password-protected PDF rejected without logging credentials.")
+                return None, None, None, str(ppe)
+            except ValueError as ve:
+                logger.warning(f"Validation error reading resume file: {ve}")
+                return None, None, None, str(ve)
+            except Exception as err:
+                if _is_pdf_encryption_error(err, raw_bytes[:65536] if raw_bytes else None):
+                    logger.warning("Password-protected PDF rejected after unexpected parser error.")
+                    return None, None, None, UNLOCKED_PDF_MESSAGE
+                logger.error(f"Unexpected error reading PDF resume in memory: {err}")
+                return None, None, None, "Could not process the uploaded file. Please check the document or upload an unlocked copy and try again."
+
+        os.makedirs(target_dir, exist_ok=True)
+        uploaded_file.save(saved_file_path)
+        if upload_folder is None:
+            logger.info(f"Uploaded resume saved locally at: {saved_file_path}")
 
         try:
             extracted_resume_text = extract_text_from_file(saved_file_path)
@@ -609,8 +650,8 @@ def extract_validated_temp_resume_text(
     temp_prefix: str = "temp_",
 ) -> Tuple[str, str]:
     """
-    Validate file extension, size, and header bytes (%PDF- / DOCX) BEFORE writing
-    any temporary file to config.UPLOAD_FOLDER, then extract text and clean up.
+    Validate file extension, size, and header bytes (%PDF- / DOCX) BEFORE parsing.
+    For PDFs, extracts directly in memory without storing raw metadata-bearing files on disk (#1996).
     """
     safe_name = secure_filename(uploaded_file.filename or "") or "resume"
     is_valid, err_msg = validate_resume_file(uploaded_file, filename=uploaded_file.filename)
@@ -619,9 +660,17 @@ def extract_validated_temp_resume_text(
     if not is_valid:
         raise ValueError(err_msg)
 
+    raw_bytes = uploaded_file.read() if hasattr(uploaded_file, "read") else None
+    if raw_bytes is not None and safe_name.lower().endswith(".pdf"):
+        return extract_text_from_file(io.BytesIO(raw_bytes), filename=safe_name), safe_name
+
     os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
     temp_path = os.path.join(config.UPLOAD_FOLDER, f"{temp_prefix}{uuid.uuid4().hex}_{safe_name}")
-    uploaded_file.save(temp_path)
+    if raw_bytes is not None:
+        with open(temp_path, "wb") as tmp_fh:
+            tmp_fh.write(raw_bytes)
+    else:
+        uploaded_file.save(temp_path)
     try:
         return extract_text_from_file(temp_path), safe_name
     finally:
