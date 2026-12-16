@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0",
+  "last_reviewed": "2026-12-15",
+  "description": "Curated beginner open-source starter path, resume contribution templates, and well-known programmes (#1956).",
+  "steps": [
+    {
+      "id": "pick-project",
+      "order": 1,
+      "title": "Pick a Project",
+      "summary": "Choose an active repository built with a language or framework you already use.",
+      "checklist": [
+        {
+          "id": "oss-pick-1",
+          "text": "Pick 1-2 repositories matching your primary stack (e.g., Python, JavaScript, Java, Go)."
+        },
+        {
+          "id": "oss-pick-2",
+          "text": "Verify recent commits within the last 30 days and active maintainer replies on PRs."
+        }
+      ]
+    },
+    {
+      "id": "read-guide",
+      "order": 2,
+      "title": "Read the Guide",
+      "summary": "Review repository conventions, local setup instructions, and community guidelines before coding.",
+      "checklist": [
+        {
+          "id": "oss-guide-1",
+          "text": "Read README.md, CONTRIBUTING.md, and CODE_OF_CONDUCT.md completely."
+        },
+        {
+          "id": "oss-guide-2",
+          "text": "Clone locally, install dependencies, and confirm existing tests pass on your machine."
+        }
+      ]
+    },
+    {
+      "id": "find-beginner-issue",
+      "order": 3,
+      "title": "Find a Beginner Issue",
+      "summary": "Start with small, clearly scoped issues tagged for newcomers such as good first issue or documentation.",
+      "checklist": [
+        {
+          "id": "oss-issue-1",
+          "text": "Filter issues by 'good first issue' or 'help wanted' without an open PR linked."
+        },
+        {
+          "id": "oss-issue-2",
+          "text": "Post a brief, polite comment confirming the issue is unassigned and outlining your plan."
+        }
+      ]
+    },
+    {
+      "id": "make-pr",
+      "order": 4,
+      "title": "Make a PR",
+      "summary": "Keep your branch focused, add unit tests, link the issue, and iterate politely on code review feedback.",
+      "checklist": [
+        {
+          "id": "oss-pr-1",
+          "text": "Create a dedicated feature branch, run tests and linters, and verify zero unrelated edits."
+        },
+        {
+          "id": "oss-pr-2",
+          "text": "Open the Pull Request referencing '#<issue-id>', summarize changes, and address review notes."
+        }
+      ]
+    }
+  ],
+  "resume_templates": [
+    {
+      "id": "tmpl-feature-pr",
+      "title": "Feature or Bugfix Pull Request",
+      "template": "Open-Source Contributor — [Project Name] ([Tech Stack]) | Merged PR #[PR-Number]: Resolved [specific bug or feature], adding [N] unit tests and improving [latency / reliability / accessibility metric] across [affected module]."
+    },
+    {
+      "id": "tmpl-docs-tests",
+      "title": "Documentation, Tooling, or Test Coverage",
+      "template": "Open-Source Contributor — [Project Name] | Contributed [PR Link/Number] adding [validation checks / test suite / contributor guide], catching [edge case] in CI and documenting setup for new contributors."
+    },
+    {
+      "id": "tmpl-summary-section",
+      "title": "Multi-PR Resume Section Header + Bullets",
+      "template": "OPEN-SOURCE CONTRIBUTIONS\n[Project Name] ([GitHub Repository Link]) — [Month Year – Present]\n- Implemented [feature/fix] in PR #[Number], reviewed and merged by core maintainers.\n- Added automated tests covering [boundary/error cases] using [pytest / unittest]."
+    }
+  ],
+  "programs": [
+    {
+      "id": "gsoc",
+      "name": "Google Summer of Code (GSoC)",
+      "tagline": "Global paid mentorship programme introducing university students to open-source organizations.",
+      "cycle": "Annual (Applications typically Mar–Apr)",
+      "focus": "Mentored coding projects with 150+ OSS orgs",
+      "url": "https://summerofcode.withgoogle.com/"
+    },
+    {
+      "id": "outreachy",
+      "name": "Outreachy",
+      "tagline": "Paid remote internships supporting people subject to systemic bias and underrepresentation in tech.",
+      "cycle": "Twice yearly (May & December cohorts)",
+      "focus": "Software engineering, docs, UX, and data science",
+      "url": "https://www.outreachy.org/"
+    },
+    {
+      "id": "lfx-mentorship",
+      "name": "LFX Mentorship (Linux Foundation)",
+      "tagline": "Stipend-backed mentorships across Kubernetes, CNCF, Hyperledger, and Linux kernel ecosystems.",
+      "cycle": "Spring, Summer, and Fall terms",
+      "focus": "Cloud-native infrastructure and systems tooling",
+      "url": "https://mentorship.lfx.linuxfoundation.org/"
+    },
+    {
+      "id": "mlh-fellowship",
+      "name": "MLH Fellowship",
+      "tagline": "Remote software engineering fellowship pairing fellows with open-source maintainers.",
+      "cycle": "Rolling Spring, Summer, and Fall batches",
+      "focus": "Production open-source & software engineering tracks",
+      "url": "https://fellowship.mlh.io/"
+    },
+    {
+      "id": "hacktoberfest",
+      "name": "Hacktoberfest",
+      "tagline": "Annual October celebration encouraging meaningful first pull requests across public repositories.",
+      "cycle": "Annual (October)",
+      "focus": "Beginner-friendly issues and maintainer-reviewed PRs",
+      "url": "https://hacktoberfest.com/"
+    },
+    {
+      "id": "good-first-issues-org",
+      "name": "Good First Issues",
+      "tagline": "Curated aggregator of beginner-friendly open-source issues filtered by programming language.",
+      "cycle": "Year-round",
+      "focus": "Finding active beginner issues",
+      "url": "https://goodfirstissues.com/"
+    }
+  ]
+}

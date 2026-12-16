@@ -1,0 +1,162 @@
+{
+  "version": "1.0",
+  "last_reviewed": "2026-12-15",
+  "terms": [
+    {
+      "id": "kubernetes",
+      "term": "Kubernetes",
+      "phonetic": "koo-ber-NET-eez",
+      "spoken_text": "Kubernetes",
+      "category": "Cloud & DevOps",
+      "common_mistake": "Avoid pronouncing it 'Kyoo-ber-nayts'. Stress the third syllable: NET."
+    },
+    {
+      "id": "kubectl",
+      "term": "kubectl",
+      "phonetic": "koob-control / koob-C-T-L",
+      "spoken_text": "koob control",
+      "category": "Cloud & DevOps",
+      "common_mistake": "Commonly spoken as 'koob-control' or 'koob-C-T-L', not 'kyoo-bektl'."
+    },
+    {
+      "id": "nginx",
+      "term": "NGINX",
+      "phonetic": "EN-jin-eks",
+      "spoken_text": "Engine X",
+      "category": "Web & Infrastructure",
+      "common_mistake": "Pronounced 'Engine X', not 'En-jinks'."
+    },
+    {
+      "id": "postgresql",
+      "term": "PostgreSQL",
+      "phonetic": "POST-gres-kyoo-el",
+      "spoken_text": "Postgres Q L",
+      "category": "Databases",
+      "common_mistake": "Say 'Postgres' or 'Postgres-Q-L', avoiding 'Post-gree-sequel'."
+    },
+    {
+      "id": "sql",
+      "term": "SQL",
+      "phonetic": "ess-kyoo-el / SEE-kwəl",
+      "spoken_text": "S Q L",
+      "category": "Databases",
+      "common_mistake": "Both 'S-Q-L' and 'Sequel' are accepted in interviews; stay consistent."
+    },
+    {
+      "id": "oauth",
+      "term": "OAuth",
+      "phonetic": "OH-awth",
+      "spoken_text": "Oh Auth",
+      "category": "Security & Auth",
+      "common_mistake": "Two clear sounds: 'Oh-Auth', not 'Oh-oh-th'."
+    },
+    {
+      "id": "jwt",
+      "term": "JWT",
+      "phonetic": "J-W-T / jot",
+      "spoken_text": "J W T",
+      "category": "Security & Auth",
+      "common_mistake": "Speak out the letters 'J-W-T' or say 'jot' (RFC 7519)."
+    },
+    {
+      "id": "cache",
+      "term": "Cache",
+      "phonetic": "kash",
+      "spoken_text": "cash",
+      "category": "Systems & Memory",
+      "common_mistake": "Pronounced like 'cash', never 'ka-shay'."
+    },
+    {
+      "id": "daemon",
+      "term": "Daemon",
+      "phonetic": "DEE-mən",
+      "spoken_text": "dee mon",
+      "category": "Operating Systems",
+      "common_mistake": "Pronounced 'DEE-mun' (background process), not 'DAY-mun'."
+    },
+    {
+      "id": "tuple",
+      "term": "Tuple",
+      "phonetic": "TUH-pəl / TOO-pəl",
+      "spoken_text": "tuple",
+      "category": "Python & CS Basics",
+      "common_mistake": "Rhymes with 'couple' (TUH-pul) or 'double' / 'TOO-pul'."
+    },
+    {
+      "id": "deque",
+      "term": "Deque",
+      "phonetic": "dek",
+      "spoken_text": "deck",
+      "category": "Data Structures",
+      "common_mistake": "Double-ended queue is pronounced 'deck', not 'dee-kyoo'."
+    },
+    {
+      "id": "trie",
+      "term": "Trie",
+      "phonetic": "try",
+      "spoken_text": "try",
+      "category": "Data Structures",
+      "common_mistake": "Usually pronounced 'try' (from reTRIEval) to distinguish from 'tree'."
+    },
+    {
+      "id": "sudo",
+      "term": "sudo",
+      "phonetic": "SOO-doo",
+      "spoken_text": "soo doo",
+      "category": "Linux & CLI",
+      "common_mistake": "Stands for 'superuser do', pronounced 'soo-doo', not 'soo-doh'."
+    },
+    {
+      "id": "linux",
+      "term": "Linux",
+      "phonetic": "LIN-əks",
+      "spoken_text": "Linux",
+      "category": "Operating Systems",
+      "common_mistake": "Short 'i' sound: 'LIN-uks', not 'LYE-nuks'."
+    },
+    {
+      "id": "azure",
+      "term": "Azure",
+      "phonetic": "AZH-ər",
+      "spoken_text": "Azure",
+      "category": "Cloud & DevOps",
+      "common_mistake": "Soft 'zh' sound like measure: 'AZH-er', not 'uh-ZYOOR'."
+    },
+    {
+      "id": "regex",
+      "term": "Regex",
+      "phonetic": "REJ-eks",
+      "spoken_text": "rej ex",
+      "category": "Programming",
+      "common_mistake": "Short for regular expression; say 'REJ-ex' with a soft 'j' or 'REG-ex'."
+    },
+    {
+      "id": "gui",
+      "term": "GUI",
+      "phonetic": "GOO-ee",
+      "spoken_text": "gooey",
+      "category": "Interfaces",
+      "common_mistake": "Often spoken 'GOO-ee' or spelled out as 'G-U-I'."
+    },
+    {
+      "id": "json",
+      "term": "JSON",
+      "phonetic": "JAY-sawn / JAY-sən",
+      "spoken_text": "Jason",
+      "category": "Web & APIs",
+      "common_mistake": "Pronounced smoothly like the name 'Jason'."
+    }
+  ],
+  "self_intro_prompts": [
+    {
+      "id": "intro-tech",
+      "title": "20-Second Campus Technical Opener",
+      "text": "Hello, I am a final-year computer science student focusing on backend APIs, SQL databases, and containerized deployment with Docker and Kubernetes."
+    },
+    {
+      "id": "intro-core",
+      "title": "20-Second Core & Internship Opener",
+      "text": "Good morning. I am completing my engineering degree this year, and during my internship I built automated test workflows that reduced manual verification time."
+    }
+  ]
+}
