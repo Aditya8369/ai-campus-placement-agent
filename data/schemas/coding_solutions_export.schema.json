@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ai-campus-placement-agent.local/schemas/coding_solutions_export.schema.json",
+  "title": "CodingSolutionsExport",
+  "description": "JSON Schema describing exported coding solutions from utils/coding_export_service.py (#2006).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "student_id",
+    "export_timestamp",
+    "total_solutions",
+    "solutions"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0",
+      "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+    },
+    "student_id": { "type": "string" },
+    "export_timestamp": { "type": "string" },
+    "total_solutions": { "type": "integer", "minimum": 0 },
+    "solutions": { "type": "array" }
+  }
+}

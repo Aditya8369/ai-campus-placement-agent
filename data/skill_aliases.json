@@ -211,6 +211,74 @@
       "unix",
       "ubuntu",
       "bash scripting"
+    ],
+    "Machine Learning": [
+      "ml",
+      "machine learning",
+      "ml engineering",
+      "supervised learning",
+      "unsupervised learning"
+    ],
+    "Deep Learning": [
+      "dl",
+      "deep learning",
+      "neural networks",
+      "dnn"
+    ],
+    "Natural Language Processing": [
+      "nlp",
+      "natural language processing",
+      "text mining"
+    ],
+    "Artificial Intelligence": [
+      "ai",
+      "artificial intelligence",
+      "gen ai",
+      "genai",
+      "generative ai"
+    ],
+    "Data Science": [
+      "ds",
+      "data science",
+      "data analytics"
+    ],
+    "Object-Oriented Programming": [
+      "oop",
+      "oops",
+      "object-oriented programming",
+      "object oriented programming"
+    ],
+    "DBMS": [
+      "dbms",
+      "database management system",
+      "database management systems",
+      "rdbms"
+    ],
+    "TensorFlow": [
+      "tensorflow",
+      "tf",
+      "tensor flow"
+    ],
+    "PyTorch": [
+      "pytorch",
+      "py torch",
+      "torch"
+    ],
+    "Scikit-Learn": [
+      "scikit-learn",
+      "sklearn",
+      "scikit learn"
+    ],
+    "C": [
+      "c",
+      "c language",
+      "ansi c",
+      "c programming"
+    ],
+    "R": [
+      "r",
+      "r programming",
+      "r language"
     ]
   }
 }

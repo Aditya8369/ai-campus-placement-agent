@@ -17,7 +17,14 @@ import urllib.request
 from typing import Any, Callable, Dict, Optional
 
 import config
-from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from utils.llm.base import (
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    TokenUsage,
+    is_truncated_finish_reason,
+    normalize_finish_reason,
+)
 from utils.llm.errors import AIAuthError, AIResponseFormatError
 
 logger = logging.getLogger(__name__)
@@ -230,6 +237,7 @@ class OpenAICompatibleProvider(LLMProvider):
             raise AIResponseFormatError("OpenAI-compatible response contained no choices.")
 
         message = choices[0].get("message") or {}
+        finish_reason = normalize_finish_reason(choices[0].get("finish_reason"))
         content = message.get("content", "")
         if isinstance(content, list):
             # Support multi-part content blocks returned by some gateways
@@ -253,6 +261,8 @@ class OpenAICompatibleProvider(LLMProvider):
             model=str(data.get("model") or model),
             provider=self.provider_name,
             raw_response=data,
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish_reason(finish_reason),
         )
 
     def generate_text(self, request: LLMRequest) -> LLMResponse:

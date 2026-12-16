@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, Iterator, Optional
 
 import config
 from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
-from utils.llm.errors import AIAuthError, scrub_api_key
+from utils.llm.errors import AIAuthError, AIBadRequestError, scrub_api_key
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +149,110 @@ class GeminiProvider(LLMProvider):
             cfg_kwargs.pop("response_json_schema", None)
             return cfg_kwargs
 
+    _BLOCKED_REASONS = frozenset(
+        {
+            "SAFETY",
+            "RECITATION",
+            "BLOCKLIST",
+            "PROHIBITED_CONTENT",
+            "SPII",
+            "OTHER",
+            "IMAGE_SAFETY",
+            "IMAGE_PROHIBITED_CONTENT",
+        }
+    )
+
+    @staticmethod
+    def _normalize_reason(raw_reason: Any) -> str:
+        if raw_reason is None:
+            return ""
+        name = getattr(raw_reason, "name", None)
+        value = str(name if name is not None else raw_reason).strip().upper()
+        if "." in value:
+            value = value.rsplit(".", 1)[-1]
+        return value
+
+    @classmethod
+    def _extract_response_text(cls, response: Any) -> str:
+        """
+        Safely extract text from a Gemini GenerateContentResponse, detecting
+        prompt/candidate safety blocks before falling back to partial parts.
+        """
+        prompt_feedback = getattr(response, "prompt_feedback", None)
+        block_reason = cls._normalize_reason(getattr(prompt_feedback, "block_reason", None))
+        if block_reason and block_reason not in ("NONE", "BLOCK_REASON_UNSPECIFIED"):
+            raise AIBadRequestError(
+                f"Gemini response blocked before generation (block_reason={block_reason}).",
+                user_friendly_message=(
+                    "The AI model blocked this request due to content safety filters. "
+                    "Please review your text and try again."
+                ),
+            )
+
+        candidates = getattr(response, "candidates", None) or []
+        first_candidate = candidates[0] if candidates else None
+        finish_reason = cls._normalize_reason(getattr(first_candidate, "finish_reason", None))
+
+        if finish_reason in cls._BLOCKED_REASONS:
+            raise AIBadRequestError(
+                f"Gemini response blocked by policy (finish_reason={finish_reason}).",
+                user_friendly_message=(
+                    "The AI model blocked part of the generated output due to safety filters. "
+                    "Please adjust the input and try again."
+                ),
+            )
+
+        try:
+            direct_text = getattr(response, "text", None)
+            if isinstance(direct_text, str) and direct_text:
+                return direct_text
+        except ValueError as val_err:
+            raise AIBadRequestError(
+                f"Gemini response text blocked/unavailable: {val_err}",
+                user_friendly_message="The AI model blocked this response due to safety filters.",
+            ) from val_err
+
+        if first_candidate is not None:
+            content = getattr(first_candidate, "content", None)
+            parts = getattr(content, "parts", None) or []
+            collected = []
+            for part in parts:
+                part_text = getattr(part, "text", None)
+                if isinstance(part_text, str) and part_text:
+                    collected.append(part_text)
+            if collected:
+                return "".join(collected)
+
+        return ""
+
+    @staticmethod
+    def _extract_finish_reason(response: Any) -> str:
+        """Extract normalized finish_reason from a Gemini response/chunk (#2001)."""
+        candidates = getattr(response, "candidates", None) or []
+        if not candidates:
+            return ""
+        return normalize_finish_reason(getattr(candidates[0], "finish_reason", None))
+
+    @classmethod
+    def _check_safety_blocks(cls, response: Any) -> None:
+        prompt_feedback = getattr(response, "prompt_feedback", None)
+        block_reason = normalize_finish_reason(getattr(prompt_feedback, "block_reason", None))
+        if block_reason and block_reason not in ("NONE", "BLOCK_REASON_UNSPECIFIED"):
+            raise AIBadRequestError(
+                f"Gemini response blocked before generation (block_reason={block_reason}).",
+                user_friendly_message=(
+                    "The AI model blocked this request due to content safety filters."
+                ),
+            )
+        finish_reason = cls._extract_finish_reason(response)
+        if finish_reason in ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"):
+            raise AIBadRequestError(
+                f"Gemini response blocked by policy (finish_reason={finish_reason}).",
+                user_friendly_message=(
+                    "The AI model blocked this response due to content safety filters."
+                ),
+            )
+
     @staticmethod
     def _extract_usage(response: Any) -> TokenUsage:
         prompt_tokens = 0
@@ -194,13 +298,15 @@ class GeminiProvider(LLMProvider):
             contents=request.prompt,
             config=cfg,
         )
-        raw_text = getattr(response, "text", "") or ""
+        raw_text = self._extract_response_text(response)
         return LLMResponse(
             text=raw_text,
             usage=self._extract_usage(response),
             model=model,
             provider=self.provider_name,
             raw_response=response,
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish_reason(finish_reason),
         )
 
     def generate_json(self, request: LLMRequest) -> LLMResponse:
@@ -213,13 +319,15 @@ class GeminiProvider(LLMProvider):
             contents=effective_prompt,
             config=cfg,
         )
-        raw_text = getattr(response, "text", "") or ""
+        raw_text = self._extract_response_text(response)
         return LLMResponse(
             text=raw_text,
             usage=self._extract_usage(response),
             model=model,
             provider=self.provider_name,
             raw_response=response,
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish_reason(finish_reason),
         )
 
     def stream_text(self, request: LLMRequest) -> Iterator[str]:
@@ -231,10 +339,20 @@ class GeminiProvider(LLMProvider):
             contents=request.prompt,
             config=cfg,
         )
+        last_finish_reason = ""
         for chunk in stream:
+            self._check_safety_blocks(chunk)
+            chunk_reason = self._extract_finish_reason(chunk)
+            if chunk_reason:
+                last_finish_reason = chunk_reason
             chunk_text = getattr(chunk, "text", "") or ""
             if chunk_text:
                 yield chunk_text
+        if is_truncated_finish_reason(last_finish_reason):
+            raise AIOutputTruncatedError(
+                f"Gemini streaming response hit output token limit (finish_reason={last_finish_reason}).",
+                finish_reason=last_finish_reason,
+            )
 
     def health_check(self, timeout: Optional[float] = None) -> Dict[str, Any]:
         model_name = self.default_model

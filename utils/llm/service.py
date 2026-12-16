@@ -24,10 +24,18 @@ import time
 from typing import Any, Callable, Dict, Generator, Iterator, List, Optional, Set, Tuple, Union
 
 import config
-from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from utils.llm.base import (
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    TokenUsage,
+    is_truncated_finish_reason,
+    normalize_finish_reason,
+)
 from utils.llm.errors import (
     AIAnalysisError,
     AIBadRequestError,
+    AIOutputTruncatedError,
     AIResponseFormatError,
     _AISecretScrubFilter,
     classify_provider_error,
@@ -52,6 +60,15 @@ _active_provider_override: contextvars.ContextVar[Optional[LLMProvider]] = conte
     default=None,
 )
 _global_provider_override: Optional[LLMProvider] = None
+_last_used_model_var: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "last_used_llm_model",
+    default=None,
+)
+
+
+def get_last_used_model() -> Optional[str]:
+    """Return the model identifier used by the most recent LLM invocation (#1999)."""
+    return _last_used_model_var.get()
 
 STANDARD_ANALYSIS_SECTIONS: List[str] = [
     "resume_analysis",
@@ -223,6 +240,32 @@ def extract_json_string(text: str) -> str:
     return cleaned
 
 
+def _resolve_effective_agent(agent_name: Optional[str], effective_feature: str) -> str:
+    """Resolve logical agent name explicitly, from ContextVar, stack frame, or feature."""
+    clean = (agent_name or "").strip().lower()
+    if clean:
+        return clean
+    try:
+        from utils.ai_metrics import get_current_ai_agent
+
+        ctx_agent = get_current_ai_agent()
+        if ctx_agent:
+            return ctx_agent
+    except Exception:
+        pass
+    try:
+        import inspect
+
+        for frame_info in inspect.stack()[2:12]:
+            mod = inspect.getmodule(frame_info.frame)
+            mod_name = getattr(mod, "__name__", "") or ""
+            if mod_name.startswith("agents."):
+                return mod_name.split(".", 1)[1].lower()
+    except Exception:
+        pass
+    return effective_feature or "general"
+
+
 def _resolve_effective_feature(feature: Optional[str]) -> str:
     effective_feature = (feature or "").strip().lower()
     if not effective_feature:
@@ -253,6 +296,7 @@ def _record_success_telemetry(
     model_name: str,
     latency_ms: int,
     usage: TokenUsage,
+    agent_name: Optional[str] = None,
 ) -> None:
     try:
         from utils.database import log_gemini_api_call
@@ -270,16 +314,18 @@ def _record_success_telemetry(
         logger.debug("Non-fatal LLM usage log error: %s", log_err)
 
     try:
-        from utils.ai_metrics import record_ai_call_metric
+        from utils.ai_metrics import OUTCOME_SUCCESS, record_ai_call_metric
 
         record_ai_call_metric(
             feature=feature,
+            agent_name=agent_name or feature,
             model=model_name,
             latency_ms=latency_ms,
             token_count=usage.total_tokens,
             prompt_tokens=usage.prompt_tokens,
             candidate_tokens=usage.completion_tokens,
             success=True,
+            outcome=OUTCOME_SUCCESS,
             error_type=None,
         )
     except Exception as metric_err:
@@ -295,19 +341,23 @@ def _record_failure_telemetry(
     error_type: str,
     clean_err: str = "",
     log_db: bool = True,
+    agent_name: Optional[str] = None,
 ) -> None:
     est_prompt_tokens = max(1, len(prompt or "") // 4)
     try:
-        from utils.ai_metrics import record_ai_call_metric
+        from utils.ai_metrics import normalize_ai_outcome, record_ai_call_metric
 
+        norm_outcome = normalize_ai_outcome(success=False, error_type=error_type)
         record_ai_call_metric(
             feature=feature,
+            agent_name=agent_name or feature,
             model=model_name,
             latency_ms=latency_ms,
             token_count=est_prompt_tokens,
             prompt_tokens=est_prompt_tokens,
             candidate_tokens=0,
             success=False,
+            outcome=norm_outcome,
             error_type=error_type,
         )
     except Exception as metric_err:
@@ -392,7 +442,9 @@ def _execute_with_retry(
     jitter: Optional[bool] = None,
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
+    agent_name: Optional[str] = None,
     provider: Optional[LLMProvider] = None,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Tuple[LLMResponse, TokenUsage, LLMProvider]:
     """
@@ -401,6 +453,7 @@ def _execute_with_retry(
     """
     active_provider = provider or get_provider()
     display_label = _provider_display_label(active_provider)
+    resolved_agent = _resolve_effective_agent(agent_name, _resolve_effective_feature(feature))
 
     if max_attempts is not None:
         total_attempts = max(1, min(int(max_attempts), 3))
@@ -453,7 +506,11 @@ def _execute_with_retry(
         feature=effective_feature,
     )
 
-    for attempt in range(1, total_attempts + 1):
+    truncation_compacted = False
+    allow_truncation_retry = bool(retry_on_truncation and max_attempts != 1)
+    max_loop_attempts = total_attempts + (1 if allow_truncation_retry else 0)
+
+    for attempt in range(1, max_loop_attempts + 1):
         start_time = time.time()
         try:
             logger.info(
@@ -470,6 +527,50 @@ def _execute_with_retry(
             )
             latency_ms = int((time.time() - start_time) * 1000)
             raw_text = getattr(response, "text", "") or ""
+            finish_reason = normalize_finish_reason(getattr(response, "finish_reason", ""))
+            was_truncated = bool(getattr(response, "truncated", False)) or is_truncated_finish_reason(
+                finish_reason
+            )
+            logger.debug(
+                "%s call completed with finish_reason=%s truncated=%s",
+                display_label,
+                finish_reason or "UNSPECIFIED",
+                was_truncated,
+            )
+
+            if was_truncated:
+                reason_label = finish_reason or "MAX_TOKENS"
+                logger.warning(
+                    "%s response hit output token limit (finish_reason=%s) on attempt %d.",
+                    display_label,
+                    reason_label,
+                    attempt,
+                )
+                if allow_truncation_retry and not truncation_compacted:
+                    truncation_compacted = True
+                    req = LLMRequest(
+                        prompt=_build_smaller_prompt_for_truncation_retry(req.prompt),
+                        system_instruction=req.system_instruction,
+                        temperature=req.temperature,
+                        timeout=req.timeout,
+                        model=req.model,
+                        schema_hint=req.schema_hint,
+                        feature=req.feature,
+                        metadata={**req.metadata, "truncation_retry": True},
+                    )
+                    logger.info(
+                        "Retrying %s request with compacted prompt (new_chars=%d) after %s.",
+                        display_label,
+                        len(req.prompt),
+                        reason_label,
+                    )
+                    continue
+
+                raise AIOutputTruncatedError(
+                    f"{display_label} response was truncated at the output token limit (finish_reason={reason_label}).",
+                    finish_reason=reason_label,
+                )
+
             if not raw_text or not raw_text.strip():
                 logger.error("%s returned an empty or null text response.", display_label)
                 raise AIResponseFormatError(
@@ -481,16 +582,18 @@ def _execute_with_retry(
                 output_text=raw_text,
             )
             used_model = response.model or effective_model
+            _last_used_model_var.set(used_model)
             _record_success_telemetry(
                 endpoint=endpoint_label,
                 feature=effective_feature,
                 model_name=used_model,
                 latency_ms=latency_ms,
                 usage=resolved_usage,
+                agent_name=resolved_agent,
             )
             return response, resolved_usage, active_provider
 
-        except AIResponseFormatError:
+        except AIResponseFormatError as fmt_exc:
             latency_ms = int((time.time() - start_time) * 1000)
             _record_failure_telemetry(
                 endpoint=endpoint_label,
@@ -498,8 +601,9 @@ def _execute_with_retry(
                 model_name=effective_model,
                 latency_ms=latency_ms,
                 prompt=prompt,
-                error_type="AIResponseFormatError",
+                error_type=fmt_exc.__class__.__name__,
                 log_db=False,
+                agent_name=resolved_agent,
             )
             raise
 
@@ -517,6 +621,7 @@ def _execute_with_retry(
                 error_type=classified.__class__.__name__,
                 clean_err=clean_err,
                 log_db=True,
+                agent_name=resolved_agent,
             )
 
             if classified.retryable and attempt < total_attempts:
@@ -576,7 +681,9 @@ def generate_text(
     jitter: Optional[bool] = None,
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
+    agent_name: Optional[str] = None,
     provider: Optional[LLMProvider] = None,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> LLMResponse:
     """
@@ -599,7 +706,9 @@ def generate_text(
         jitter=jitter,
         request_timeout=request_timeout,
         feature=feature,
+        agent_name=agent_name,
         provider=provider,
+        retry_on_truncation=retry_on_truncation,
         _sleep_fn=_sleep_fn,
     )
     try:
@@ -634,7 +743,9 @@ def generate_json(
     jitter: Optional[bool] = None,
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
+    agent_name: Optional[str] = None,
     provider: Optional[LLMProvider] = None,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Union[Dict[str, Any], List[Any]]:
     """
@@ -658,11 +769,20 @@ def generate_json(
         jitter=jitter,
         request_timeout=request_timeout,
         feature=feature,
+        agent_name=agent_name,
         provider=provider,
+        retry_on_truncation=retry_on_truncation,
         _sleep_fn=_sleep_fn,
     )
 
     display_label = _provider_display_label(active_provider)
+    finish_reason = normalize_finish_reason(getattr(response, "finish_reason", ""))
+    if bool(getattr(response, "truncated", False)) or is_truncated_finish_reason(finish_reason):
+        raise AIOutputTruncatedError(
+            f"{display_label} output was truncated (finish_reason={finish_reason or 'MAX_TOKENS'}); refusing partial JSON.",
+            finish_reason=finish_reason or "MAX_TOKENS",
+        )
+
     raw_text = response.text
 
     try:
@@ -832,7 +952,7 @@ def stream_json_sections(
             temperature=effective_temp,
             top_p=effective_top_p,
             timeout=effective_timeout,
-            model=active_provider.default_model,
+            model=stream_model,
             schema_hint=schema_hint,
             feature=feature or "analysis",
         )
@@ -861,6 +981,34 @@ def stream_json_sections(
         ):
             logger.info("Streamed final section complete: '%s'", sec_name)
             yield (sec_name, sec_data)
+
+        if buffer.strip():
+            try:
+                json.loads(extract_json_string(buffer))
+            except Exception as incomplete_err:
+                raise AIOutputTruncatedError(
+                    f"{display_label} stream ended with incomplete JSON ({incomplete_err}).",
+                    finish_reason="MAX_TOKENS",
+                ) from incomplete_err
+
+    except AIOutputTruncatedError as trunc_err:
+        logger.warning(
+            "Truncated %s stream discarded before completion: %s (completed_sections=%s)",
+            display_label,
+            trunc_err,
+            list(completed_sections),
+        )
+        yield (
+            "_stream_error",
+            {
+                "error": trunc_err.user_friendly_message,
+                "error_details": scrub_api_key(str(trunc_err)),
+                "truncated": True,
+                "finish_reason": trunc_err.finish_reason,
+                "partial_discarded": True,
+                "completed_sections": list(completed_sections),
+            },
+        )
 
     except Exception as stream_err:
         classified = classify_provider_error(stream_err, provider_name=f"{display_label} API")

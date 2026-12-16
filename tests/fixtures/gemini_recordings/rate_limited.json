@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "scenario": "rate_limited",
+  "description": "Recorded sanitized Google Generative Language API HTTP 429 RESOURCE_EXHAUSTED error shape.",
+  "sdk": "google-genai",
+  "model": "gemini-2.5-flash",
+  "error": {
+    "code": 429,
+    "status": "RESOURCE_EXHAUSTED",
+    "message": "You exceeded your current quota, please check your plan and billing details.",
+    "raw_string": "429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details.', 'status': 'RESOURCE_EXHAUSTED'}}",
+    "payload": {
+      "error": {
+        "code": 429,
+        "message": "You exceeded your current quota, please check your plan and billing details.",
+        "status": "RESOURCE_EXHAUSTED",
+        "details": [
+          {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            "violations": [
+              {
+                "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

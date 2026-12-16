@@ -461,6 +461,9 @@ def _configured_allowed_hosts(environ):
 
 ALLOWED_HOSTS = _configured_allowed_hosts(os.environ)
 
+# Explicit CORS allowed origins for API routes (#1947); empty = same-origin only.
+CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+
 # Trusted proxy hop counts default to zero so forwarded headers are ignored unless configured.
 TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
 TRUSTED_PROXY_FOR = os.getenv("TRUSTED_PROXY_FOR")
@@ -500,6 +503,12 @@ QUESTION_SIMILARITY_THRESHOLD = _q_thresh if 0.0 < _q_thresh <= 1.0 else 0.85
 # Configurable Timeline Gap Notification Threshold (#1803)
 TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
 
+# Public Coding Profile Snapshot Cache & Timeout Settings (#1941)
+CODING_PROFILE_CACHE_TTL_SECONDS = max(0, int(os.getenv("CODING_PROFILE_CACHE_TTL_SECONDS", "3600")))
+CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(
+    1.0, float(os.getenv("CODING_PROFILE_REQUEST_TIMEOUT_SECONDS", "5.0"))
+)
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -536,6 +545,7 @@ class Config:
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
     ALLOWED_HOSTS = ALLOWED_HOSTS
+    CORS_ALLOWED_ORIGINS = CORS_ALLOWED_ORIGINS
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH
@@ -549,4 +559,6 @@ class Config:
     ANALYSIS_CACHE_ENABLED = ANALYSIS_CACHE_ENABLED
     ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
     ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
+    CODING_PROFILE_CACHE_TTL_SECONDS = CODING_PROFILE_CACHE_TTL_SECONDS
+    CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = CODING_PROFILE_REQUEST_TIMEOUT_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
