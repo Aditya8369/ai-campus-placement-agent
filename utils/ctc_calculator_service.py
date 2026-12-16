@@ -75,30 +75,17 @@ def load_calculator_assumptions() -> Dict[str, Any]:
 
 def format_inr_currency(amount: Union[int, float]) -> str:
     """
-    Formats a numeric amount into Indian Currency representation (e.g. ₹12,50,000).
+    Formats a numeric amount into Indian Currency representation (e.g. ₹12,50,000)
+    by delegating to the shared `utils.formatters.format_inr` helper (#1997).
     """
+    from utils.formatters import format_inr
+
     try:
         val = round(float(amount))
     except (ValueError, TypeError):
         return "₹0"
 
-    is_negative = val < 0
-    val_str = str(abs(val))
-
-    if len(val_str) <= 3:
-        formatted = val_str
-    else:
-        last_three = val_str[-3:]
-        remaining = val_str[:-3]
-        groups = []
-        while len(remaining) > 2:
-            groups.insert(0, remaining[-2:])
-            remaining = remaining[:-2]
-        if remaining:
-            groups.insert(0, remaining)
-        formatted = ",".join(groups) + "," + last_three
-
-    return f"-₹{formatted}" if is_negative else f"₹{formatted}"
+    return format_inr(val, symbol=True, decimals=0, default="₹0")
 
 
 def parse_and_validate_component(

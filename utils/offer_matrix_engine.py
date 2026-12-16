@@ -274,12 +274,14 @@ def compare_job_offers(payload: Dict[str, Any]) -> Dict[str, Any]:
     highest_base_offer = max(evaluated, key=lambda o: o["base_lpa"])
     best_growth_offer = max(evaluated, key=lambda o: o["growth_rating"])
 
+    from utils.formatters import format_package
+
     md_lines: List[str] = [
         "# Multi-Offer Weighted Decision Matrix Comparison",
         "",
         f"- **Generated At:** {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
         f"- **Top Ranked Offer:** **{winner['company_name']} — {winner['role_title']}** (`{winner['weighted_score']}/100`, +{margin} pts over {runner_up['company_name']})",
-        f"- **Highest Fixed Base:** {highest_base_offer['company_name']} (`{highest_base_offer['base_lpa']} LPA`)",
+        f"- **Highest Fixed Base:** {highest_base_offer['company_name']} (`{format_package(highest_base_offer['base_lpa'], assume_lpa=True)}`)",
         f"- **Highest Growth Score:** {best_growth_offer['company_name']} (`{best_growth_offer['growth_rating']}/10`)",
         f"- **Normalized Weights:** Base `{weights['base_compensation']}%` | Growth `{weights['growth']}%` | Tech Stack `{weights['tech_stack']}%` | Location `{weights['location']}%` | Bond Terms `{weights['bond_terms']}%`",
         "",
@@ -297,9 +299,9 @@ def compare_job_offers(payload: Dict[str, Any]) -> Dict[str, Any]:
         ("Role Title", [_escape_md(o["role_title"]) for o in ranked]),
         (
             f"Fixed Base ({weights['base_compensation']}%)",
-            [f"**{o['base_lpa']} LPA** (Score: {o['criterion_scores']['base_compensation']})" for o in ranked],
+            [f"**{format_package(o['base_lpa'], assume_lpa=True)}** (Score: {o['criterion_scores']['base_compensation']})" for o in ranked],
         ),
-        ("Total CTC", [f"{o['total_ctc_lpa']} LPA" for o in ranked]),
+        ("Total CTC", [f"{format_package(o['total_ctc_lpa'], assume_lpa=True)}" for o in ranked]),
         (
             f"Growth ({weights['growth']}%)",
             [f"{o['growth_rating']}/10 (Score: {o['criterion_scores']['growth']})" for o in ranked],

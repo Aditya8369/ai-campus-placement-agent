@@ -400,6 +400,11 @@ def build_analysis_export_payload(
                     "rule_description": str(c.get("rule_description") or "Contradiction flagged in automated analysis.").strip(),
                 })
 
+    from utils.formatters import format_package_range
+
+    raw_ctc_range = analysis_record.get("typical_ctc_range") or company_info.get("typical_ctc_range")
+    formatted_ctc_range = format_package_range(raw_ctc_range) if raw_ctc_range else ""
+
     # Construct the final schema
     payload = {
         "schema_version": CURRENT_EXPORT_VERSION,
@@ -426,6 +431,8 @@ def build_analysis_export_payload(
 
     if custom_cfg["student_name"]:
         payload["metadata"]["candidate_name"] = custom_cfg["student_name"]
+    if formatted_ctc_range:
+        payload["metadata"]["typical_ctc_range"] = formatted_ctc_range
 
     if custom_cfg["is_customized"]:
         payload["metadata"]["customization"] = {
@@ -508,6 +515,8 @@ def export_analysis_to_markdown(
         lines.append("")
 
     lines.append(f"- **Target Role:** {meta['target_role']}")
+    if meta.get("typical_ctc_range"):
+        lines.append(f"- **Typical CTC Range:** {meta['typical_ctc_range']}")
     lines.append(f"- **Candidate Resume:** `{meta['resume_filename']}`")
     lines.append(f"- **Evaluation Date:** {meta['created_at']}")
     lines.append(f"- **Exported On:** {meta['exported_at']}")

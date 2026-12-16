@@ -263,7 +263,7 @@
             </span>
             {% if company.typical_ctc_range %}
             <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">
-              <i class="fa-solid fa-indian-rupee-sign me-1"></i> {{ company.typical_ctc_range }}
+              <i class="fa-solid fa-indian-rupee-sign me-1"></i> {{ company.typical_ctc_range | format_package_range }}
             </span>
             {% endif %}
             <!-- Eligibility Status Badge (#844) -->
@@ -441,7 +441,7 @@
                     </div>
                     <div class="col-sm-6">
                       <span class="text-muted d-block">Typical CTC Range:</span>
-                      <strong class="text-dark">{{ company.typical_ctc_range or "Industry Competitive" }}</strong>
+                      <strong class="text-dark">{{ (company.typical_ctc_range | format_package_range) or "Industry Competitive" }}</strong>
                     </div>
                   </div>
                 </div>

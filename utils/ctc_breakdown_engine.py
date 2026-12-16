@@ -118,12 +118,14 @@ def compute_new_regime_income_tax(annual_taxable_income: float) -> Dict[str, Any
         else:
             taxed_amount = min(taxable, upper) - lower
 
+        from utils.formatters import format_inr
+
         slab_tax = taxed_amount * rate
         gross_slab_tax += slab_tax
-        upper_label = "Above ₹24,00,000" if upper == float("inf") else f"₹{int(upper):,}"
+        upper_label = "Above ₹24,00,000" if upper == float("inf") else format_inr(int(upper), symbol=True)
         slab_rows.append(
             {
-                "slab_label": f"₹{int(lower):,} – {upper_label}",
+                "slab_label": f"{format_inr(int(lower), symbol=True)} – {upper_label}",
                 "rate_pct": round(rate * 100.0, 1),
                 "taxable_in_slab": round(taxed_amount, 2),
                 "tax_amount": round(slab_tax, 2),
