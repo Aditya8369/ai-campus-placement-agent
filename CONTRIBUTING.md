@@ -29,7 +29,7 @@ Before submitting code changes or exploring new features, contributors are stron
 
 ## Prompt Engineering & Versioning
 
-All AI prompt templates live in `prompts/*.txt`. Before editing an existing prompt or adding a new one, read the [AI Prompt Catalog & Maintenance Guide](docs/PROMPT_CATALOG.md) for every prompt's input fields, expected output schema, known failure modes, the version-bump + regression-test rules, and the new-prompt documentation template.
+All AI prompt templates live in `prompts/*.txt`. Before editing an existing prompt or adding a new one, read the [Central Prompt Reference & Safe Modification Guide](docs/prompts.md) (and the companion [AI Prompt Catalog & Maintenance Guide](docs/PROMPT_CATALOG.md)) for every prompt's purpose, input variables, expected output format, known limitations, source links, safe-editing rules, and regression tests to run.
 
 ## Getting Started
 
