@@ -5,6 +5,9 @@
  * Supports mouse hover, keyboard Tab/Enter/Space/Escape, and screen readers.
  */
 (function () {
+  if (typeof window !== "undefined" && window.__LITE_MODE__) {
+    return;
+  }
   const SKIP_TAGS = new Set([
     "SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "INPUT", "SELECT", "OPTION",
     "CODE", "PRE", "A", "BUTTON", "ABBR", "SVG", "CANVAS", "H1",

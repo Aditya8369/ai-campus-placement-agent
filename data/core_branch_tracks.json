@@ -1,0 +1,452 @@
+{
+  "version": "1.0",
+  "last_reviewed": "2026-12-15",
+  "description": "Contributor-extensible catalog of core engineering branch tracks with skills, role profiles, common core-company recruitment steps, and sample interview questions (#1953).",
+  "tracks": [
+    {
+      "id": "mech",
+      "branch_code": "MECH",
+      "name": "Mechanical Engineering",
+      "short_label": "Mechanical (MECH)",
+      "overview": "Covers core design, thermal, manufacturing, automotive, heavy machinery, and plant operations roles for Mechanical Engineering graduates.",
+      "core_skills": [
+        "Thermodynamics",
+        "Fluid Mechanics",
+        "Strength of Materials",
+        "Theory of Machines",
+        "Manufacturing Processes",
+        "AutoCAD",
+        "SolidWorks",
+        "GD&T"
+      ],
+      "good_to_have_skills": [
+        "ANSYS",
+        "CATIA",
+        "MATLAB",
+        "Lean Six Sigma",
+        "PLC Basics",
+        "Quality Control"
+      ],
+      "typical_tools": [
+        "AutoCAD",
+        "SolidWorks",
+        "ANSYS",
+        "CATIA",
+        "MATLAB"
+      ],
+      "role_profiles": [
+        {
+          "title": "Graduate Engineer Trainee (GET) — Production & Operations",
+          "focus": "Shop-floor manufacturing, preventive maintenance, production planning, quality inspection, and plant safety.",
+          "typical_employers": ["L&T", "Tata Motors", "Mahindra & Mahindra", "Bosch", "BHEL", "Ashok Leyland"]
+        },
+        {
+          "title": "CAD / Product Design Engineer",
+          "focus": "3D parametric modeling, 2D drafting, tolerance stack-up (GD&T), and FEA structural/thermal validation.",
+          "typical_employers": ["Siemens", "Caterpillar", "Cummins", "John Deere", "Cyient"]
+        },
+        {
+          "title": "Quality Assurance & Reliability Engineer",
+          "focus": "Root cause analysis, FMEA, statistical process control, vendor audits, and ISO quality standards.",
+          "typical_employers": ["Maruti Suzuki", "Bosch", "Saint-Gobain", "TVS Motor"]
+        }
+      ],
+      "recruitment_steps": [
+        {
+          "step": "Step 1: Online Aptitude & Core Mechanical Test",
+          "details": "Quantitative aptitude, logical reasoning, and MCQs covering Thermodynamics, SOM, TOM, Fluid Mechanics, and Production Engineering."
+        },
+        {
+          "step": "Step 2: Core Technical Interview",
+          "details": "Engineering drawing interpretation, fits and tolerances, heat engine cycles, machining operations, and deep-dive into final-year/internship projects."
+        },
+        {
+          "step": "Step 3: Group Discussion / Plant Case Round",
+          "details": "Structured group discussion or shop-floor safety/efficiency case problem (common at automotive and EPC firms)."
+        },
+        {
+          "step": "Step 4: HR Interview & Plant Medical Clearance",
+          "details": "Evaluates willingness for plant locations, shift rotations, safety discipline, and pre-employment medical fitness."
+        }
+      ],
+      "sample_interview_questions": [
+        {
+          "category": "Thermodynamics",
+          "question": "Why does a diesel engine achieve higher thermal efficiency than a petrol engine at the same compression ratio limit in practice?",
+          "hint": "Compare Otto vs Diesel cycle compression ratios (typically 16–22 vs 8–11), self-ignition limits (knocking), and cutoff ratio impact."
+        },
+        {
+          "category": "Strength of Materials",
+          "question": "For a cantilever beam with a point load at the free end, where do maximum bending moment and shear force occur, and how do you select the cross-section?",
+          "hint": "Maximum bending moment is at the fixed support (M = P*L); mention I-section efficiency using section modulus and neutral axis distance."
+        },
+        {
+          "category": "Design & GD&T",
+          "question": "Explain the difference between clearance, transition, and interference fits, and give one real assembly example for each.",
+          "hint": "Use shaft-hole tolerance zones (H7/g6 clearance for sliding pulley, H7/k6 transition for coupling, H7/p6 interference for press-fit bearing)."
+        },
+        {
+          "category": "Manufacturing",
+          "question": "What causes blowholes and shrinkage cavities in sand casting, and how do risers and venting prevent them?",
+          "hint": "Gas entrapment vs volumetric solidification contraction; directional solidification toward the riser and permeable mold venting."
+        }
+      ]
+    },
+    {
+      "id": "eee",
+      "branch_code": "EEE",
+      "name": "Electrical & Electronics Engineering",
+      "short_label": "Electrical (EEE)",
+      "overview": "Targets power systems, switchgear, industrial automation (PLC/SCADA), EV powertrains, and core electrical utilities/EPC firms.",
+      "core_skills": [
+        "Power Systems",
+        "Electrical Machines",
+        "Control Systems",
+        "Power Electronics",
+        "Circuit Analysis",
+        "Switchgear & Protection",
+        "PLC & SCADA",
+        "Single-Line Diagrams"
+      ],
+      "good_to_have_skills": [
+        "MATLAB / Simulink",
+        "ETAP",
+        "AutoCAD Electrical",
+        "Embedded C",
+        "EV Battery Systems",
+        "Substation Engineering"
+      ],
+      "typical_tools": [
+        "MATLAB / Simulink",
+        "ETAP",
+        "PSIM",
+        "AutoCAD Electrical",
+        "Multisim"
+      ],
+      "role_profiles": [
+        {
+          "title": "Graduate Engineer Trainee — Power & Substations",
+          "focus": "Transformer commissioning, feeder protection coordination, load flow checks, and grid reliability maintenance.",
+          "typical_employers": ["NTPC", "PGCIL", "Tata Power", "ABB", "Schneider Electric", "L&T"]
+        },
+        {
+          "title": "Industrial Automation Engineer (PLC / SCADA)",
+          "focus": "Ladder logic programming, HMI/SCADA dashboards, VFD motor drives, and control panel wiring schematics.",
+          "typical_employers": ["Siemens", "Rockwell Automation", "Honeywell", "Yokogawa"]
+        },
+        {
+          "title": "Power Electronics & EV Drive Engineer",
+          "focus": "DC-DC converters, three-phase inverters, PWM switching control, and traction motor drive testing.",
+          "typical_employers": ["Bosch", "Ather Energy", "Ola Electric", "Delta Electronics"]
+        }
+      ],
+      "recruitment_steps": [
+        {
+          "step": "Step 1: Written Aptitude & Core Electrical Test",
+          "details": "Circuit networks, Electrical Machines, Power Systems, Control Systems, and Power Electronics problem solving plus numerical aptitude."
+        },
+        {
+          "step": "Step 2: Technical Interview",
+          "details": "Covers transformer testing, induction motor starting methods, relay protection, power factor improvement, and lab/capstone hardware projects."
+        },
+        {
+          "step": "Step 3: Group Discussion / Technical Case",
+          "details": "Practical fault-finding, plant safety scenarios, or renewable/energy transition discussions."
+        },
+        {
+          "step": "Step 4: HR Interview & Field Safety Clearance",
+          "details": "Checks readiness for site/substation postings, teamwork, and pre-employment medical/color-vision clearance."
+        }
+      ],
+      "sample_interview_questions": [
+        {
+          "category": "Electrical Machines",
+          "question": "Why is a star-delta starter used for a 3-phase squirrel-cage induction motor, and what happens to starting torque and current?",
+          "hint": "Line voltage across each phase drops by 1/sqrt(3) in star, reducing starting line current and torque to 1/3 compared to direct-on-line delta."
+        },
+        {
+          "category": "Power Systems",
+          "question": "What is the purpose of a Buchholz relay in a power transformer, and where is it physically mounted?",
+          "hint": "Gas-actuated protection against internal incipient faults; mounted in the pipe connecting the main tank to the conservator tank."
+        },
+        {
+          "category": "Power Electronics",
+          "question": "How does a buck converter step down DC voltage, and what determines inductor current ripple?",
+          "hint": "Explain switch ON/OFF intervals, duty cycle Vout = D * Vin in continuous conduction mode, switching frequency, and inductance value."
+        },
+        {
+          "category": "Control Systems",
+          "question": "How do Proportional, Integral, and Derivative (PID) terms affect steady-state error, rise time, and overshoot?",
+          "hint": "P speeds response, I eliminates steady-state error, D dampens overshoot and improves phase margin."
+        }
+      ]
+    },
+    {
+      "id": "ece",
+      "branch_code": "ECE",
+      "name": "Electronics & Communication Engineering",
+      "short_label": "Electronics (ECE)",
+      "overview": "Focuses on semiconductor/VLSI design, embedded firmware, IoT hardware, PCB design, and telecommunications engineering roles.",
+      "core_skills": [
+        "Digital Electronics",
+        "Analog Circuits",
+        "Signals & Systems",
+        "Embedded C",
+        "Microcontrollers",
+        "Verilog / HDL",
+        "Communication Systems",
+        "UART / SPI / I2C"
+      ],
+      "good_to_have_skills": [
+        "VLSI Design",
+        "RTOS",
+        "PCB Design",
+        "FPGA Prototyping",
+        "Linux Device Drivers",
+        "Static Timing Analysis"
+      ],
+      "typical_tools": [
+        "Xilinx Vivado",
+        "Cadence Virtuoso",
+        "STM32CubeIDE",
+        "KiCad",
+        "LTspice"
+      ],
+      "role_profiles": [
+        {
+          "title": "VLSI Design / Verification Trainee",
+          "focus": "RTL coding in Verilog/SystemVerilog, Finite State Machines (FSMs), static timing closure, and testbench verification.",
+          "typical_employers": ["Qualcomm", "Intel", "Texas Instruments", "NXP", "AMD", "Synopsys"]
+        },
+        {
+          "title": "Embedded Systems & Firmware Engineer",
+          "focus": "Bare-metal C/RTOS firmware, peripheral interfaces (SPI, I2C, UART, CAN), interrupts, and board bring-up debugging.",
+          "typical_employers": ["Bosch", "Continental", "Samsung R&D", "Honeywell", "KPIT"]
+        },
+        {
+          "title": "Telecom & RF Network Engineer",
+          "focus": "Wireless modulation, link budget calculations, 4G/5G RAN architecture, and RF/antenna validation.",
+          "typical_employers": ["Ericsson", "Nokia", "Jio", "Tejas Networks"]
+        }
+      ],
+      "recruitment_steps": [
+        {
+          "step": "Step 1: Online Technical Screening Test",
+          "details": "Boolean logic, flip-flops, setup/hold timing puzzles, Op-Amp/RC circuits, and Embedded C bit-manipulation or pointer questions."
+        },
+        {
+          "step": "Step 2: Deep Technical Round 1 (Digital/Embedded)",
+          "details": "Whiteboard FSM design, Verilog coding, interrupt latency, or memory-mapped register debugging."
+        },
+        {
+          "step": "Step 3: Technical Round 2 (Architecture & Projects)",
+          "details": "Hardware-software trade-offs from your microcontroller/FPGA/PCB project, debugging with oscilloscope/logic analyzer."
+        },
+        {
+          "step": "Step 4: HR / Managerial Fit Round",
+          "details": "Assesses lab collaboration, documentation discipline, and role alignment."
+        }
+      ],
+      "sample_interview_questions": [
+        {
+          "category": "VLSI & Timing",
+          "question": "Define setup time and hold time in a flip-flop. How can you fix a hold-time violation on silicon vs pre-synthesis?",
+          "hint": "Hold is independent of clock period; fix by adding delay buffers in the data path or adjusting clock skew carefully."
+        },
+        {
+          "category": "Embedded Protocols",
+          "question": "Compare UART, SPI, and I2C on wires required, speed, addressing, and clock synchronization.",
+          "hint": "UART (2-wire async), SPI (4-wire full-duplex, SS per slave, fastest), I2C (2-wire open-drain SDA/SCL, 7/10-bit addresses, pull-ups)."
+        },
+        {
+          "category": "Digital Design",
+          "question": "When should you use blocking (=) vs non-blocking (<=) assignments in Verilog?",
+          "hint": "Blocking inside combinational always @(*) blocks; non-blocking inside sequential always @(posedge clk) blocks to avoid race conditions."
+        },
+        {
+          "category": "Embedded C",
+          "question": "Why is the 'volatile' keyword critical when reading a hardware status register or a variable updated by an ISR?",
+          "hint": "Prevents the compiler from caching the value in a CPU register or optimizing away repeated memory reads."
+        }
+      ]
+    },
+    {
+      "id": "civil",
+      "branch_code": "CIVIL",
+      "name": "Civil Engineering",
+      "short_label": "Civil (CIVIL)",
+      "overview": "Prepares Civil Engineering students for construction execution, structural design, geotechnical, highways, and quantity surveying roles.",
+      "core_skills": [
+        "Structural Analysis",
+        "Reinforced Concrete Design (RCC)",
+        "Geotechnical Engineering",
+        "Surveying & Levelling",
+        "Estimation & Costing (BOQ)",
+        "Construction Management",
+        "AutoCAD Drafting",
+        "Concrete Technology"
+      ],
+      "good_to_have_skills": [
+        "STAAD.Pro",
+        "ETABS",
+        "Revit BIM",
+        "Primavera P6",
+        "IS 456 / IS Codes",
+        "Quantity Surveying"
+      ],
+      "typical_tools": [
+        "AutoCAD",
+        "STAAD.Pro",
+        "ETABS",
+        "Revit",
+        "MS Project"
+      ],
+      "role_profiles": [
+        {
+          "title": "Site / Execution Engineer (GET)",
+          "focus": "Supervising reinforcement placement, concrete pouring, curing schedules, bar bending schedules (BBS), and daily site progress.",
+          "typical_employers": ["L&T Construction", "Tata Projects", "Shapoorji Pallonji", "Afcons", "Dilip Buildcon"]
+        },
+        {
+          "title": "Structural Design Engineer",
+          "focus": "Load modeling, RCC/steel member sizing under IS codes, foundation design, and drawing coordination.",
+          "typical_employers": ["AECOM", "WSP", "Jacobs", "AtkinsRealis", "Dar Al-Handasah"]
+        },
+        {
+          "title": "Planning & Quantity Surveying (QS) Engineer",
+          "focus": "BOQ preparation, rate analysis, subcontractor billing, project scheduling (CPM/PERT), and cost variance tracking.",
+          "typical_employers": ["CBRE", "JLL", "L&T", "Sobha"]
+        }
+      ],
+      "recruitment_steps": [
+        {
+          "step": "Step 1: Aptitude & Core Civil Written Test",
+          "details": "Strength of Materials, RCC (IS 456), Soil Mechanics, Surveying, Building Materials, and quantitative/analytical aptitude."
+        },
+        {
+          "step": "Step 2: Technical Interview",
+          "details": "Tests field concrete checks, curing periods, slab/footing behavior, BBS calculations, and internship/survey camp experience."
+        },
+        {
+          "step": "Step 3: Group Discussion / Site Scenario",
+          "details": "Site safety, material quality disputes, or infrastructure execution delay case studies."
+        },
+        {
+          "step": "Step 4: HR Interview & Site Mobility Check",
+          "details": "Evaluates adaptability to project sites across regions and pre-joining medical fitness."
+        }
+      ],
+      "sample_interview_questions": [
+        {
+          "category": "Concrete Technology",
+          "question": "How does water-cement ratio affect concrete compressive strength and workability, and how is slump test used on site?",
+          "hint": "Lower w/c increases strength up to compaction limits; Abram's law; slump cone (300mm height) checks batch consistency on site."
+        },
+        {
+          "category": "RCC Design",
+          "question": "How do you distinguish between a one-way slab and a two-way slab, and where is main reinforcement placed?",
+          "hint": "Aspect ratio Ly/Lx >= 2 is one-way (bends along shorter span); Ly/Lx < 2 is two-way (reinforcement along both directions, shorter span bottom-most)."
+        },
+        {
+          "category": "Geotechnical",
+          "question": "What factors determine whether to select a shallow isolated footing, a raft foundation, or a pile foundation?",
+          "hint": "Safe bearing capacity (SBC) of soil, column load intensity, differential settlement risk, and water table depth."
+        },
+        {
+          "category": "Construction Site",
+          "question": "What checks should a site engineer perform before concreting an RCC beam-column junction?",
+          "hint": "Formwork plumb/level, bar diameter/spacing/lap length per BBS, cover blocks, stirrup spacing near support, and clean shuttering."
+        }
+      ]
+    },
+    {
+      "id": "che",
+      "branch_code": "CHE",
+      "name": "Chemical Engineering",
+      "short_label": "Chemical (CHE)",
+      "overview": "Covers process operations, petrochemical refining, specialty chemicals, pharma manufacturing, and process design roles.",
+      "core_skills": [
+        "Mass & Energy Balances",
+        "Chemical Reaction Engineering",
+        "Chemical Engineering Thermodynamics",
+        "Heat Transfer",
+        "Mass Transfer & Distillation",
+        "Fluid Flow Operations",
+        "Process Control",
+        "Process Safety (HAZOP)"
+      ],
+      "good_to_have_skills": [
+        "Aspen Plus / HYSYS",
+        "P&ID Reading",
+        "MATLAB",
+        "Pump Sizing (NPSH)",
+        "Six Sigma",
+        "Effluent Treatment"
+      ],
+      "typical_tools": [
+        "Aspen Plus",
+        "Aspen HYSYS",
+        "MATLAB",
+        "AutoCAD P&ID",
+        "DWSIM"
+      ],
+      "role_profiles": [
+        {
+          "title": "Process / Production Engineer (Plant Operations)",
+          "focus": "Monitoring reactors, distillation columns, heat exchangers, troubleshooting off-spec yields, and safe shift handovers.",
+          "typical_employers": ["Reliance Industries", "IOCL", "BPCL", "UPL", "Tata Chemicals", "Vedanta"]
+        },
+        {
+          "title": "Process Design & Simulation Engineer",
+          "focus": "Flowsheet simulation, PFD/P&ID development, equipment sizing, and pinch/energy optimization.",
+          "typical_employers": ["Technip Energies", "Fluor", "Worley", "Honeywell UOP", "Linde"]
+        },
+        {
+          "title": "Process Safety & Quality Engineer",
+          "focus": "HAZOP studies, relief valve sizing checks, environmental compliance, and batch consistency audits.",
+          "typical_employers": ["Dr. Reddy's", "Sun Pharma", "BASF", "Dow"]
+        }
+      ],
+      "recruitment_steps": [
+        {
+          "step": "Step 1: Online Aptitude & Chemical Core Exam",
+          "details": "Material/energy balances, fluid flow, heat/mass transfer, reaction kinetics, and quantitative aptitude."
+        },
+        {
+          "step": "Step 2: Core Technical Interview",
+          "details": "Unit operations, distillation column troubleshooting, pump cavitation (NPSH), P&ID symbols, and plant training projects."
+        },
+        {
+          "step": "Step 3: Group Discussion",
+          "details": "Industrial safety, decarbonization, or operational teamwork topics."
+        },
+        {
+          "step": "Step 4: HR Interview & Plant Medical Clearance",
+          "details": "Shift readiness for continuous 24x7 process plants and medical clearance."
+        }
+      ],
+      "sample_interview_questions": [
+        {
+          "category": "Fluid Flow",
+          "question": "What is cavitation in a centrifugal pump, and how do NPSHa and NPSHr prevent it?",
+          "hint": "Vapor bubble formation when suction pressure drops below liquid vapor pressure; maintain NPSHa > NPSHr by raising tank level or lowering suction friction."
+        },
+        {
+          "category": "Mass Transfer",
+          "question": "In a binary distillation column, what happens to the number of stages and condenser/reboiler duty if you increase the reflux ratio?",
+          "hint": "Fewer theoretical stages are needed, but vapor traffic and condenser/reboiler energy duties increase."
+        },
+        {
+          "category": "Reaction Engineering",
+          "question": "For a positive-order irreversible isothermal reaction, why does a PFR usually require a smaller volume than a single CSTR for the same conversion?",
+          "hint": "PFR maintains higher average reactant concentration along its length, whereas CSTR operates immediately at the low exit concentration."
+        },
+        {
+          "category": "Process Safety",
+          "question": "Explain the difference between a Process Flow Diagram (PFD) and a Piping & Instrumentation Diagram (P&ID).",
+          "hint": "PFD shows major equipment and stream mass/energy flows; P&ID adds piping specs, valves, control loops, and safety interlocks."
+        }
+      ]
+    }
+  ]
+}

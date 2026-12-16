@@ -5861,3 +5861,50 @@ html.reduced-motion .progress-bar-animated {
   background-color: #f8fafc;
   color: #0f172a;
 }
+
+/* ============================================================================
+   Lite Mode (#1943): Disable blur effects, decorative animations & shadows
+   ============================================================================ */
+:root[data-lite-mode="true"],
+html.lite-mode {
+  scroll-behavior: auto !important;
+}
+
+:root[data-lite-mode="true"] *,
+:root[data-lite-mode="true"] *::before,
+:root[data-lite-mode="true"] *::after,
+html.lite-mode *,
+html.lite-mode *::before,
+html.lite-mode *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: none !important;
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition: none !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-lite-mode="true"] .glass-card,
+:root[data-lite-mode="true"] .copy-toast,
+:root[data-lite-mode="true"] .progress-overlay,
+html.lite-mode .glass-card,
+html.lite-mode .copy-toast,
+html.lite-mode .progress-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
+}
+
+:root[data-lite-mode="true"] .fade-in,
+:root[data-lite-mode="true"] .progress-bar-animated,
+:root[data-lite-mode="true"] .pulse-warning,
+html.lite-mode .fade-in,
+html.lite-mode .progress-bar-animated,
+html.lite-mode .pulse-warning {
+  animation: none !important;
+  filter: none !important;
+  opacity: 1 !important;
+}
