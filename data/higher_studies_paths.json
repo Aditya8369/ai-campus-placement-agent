@@ -1,0 +1,409 @@
+{
+  "last_reviewed": "2026-12-15",
+  "review_note": "High-level timelines and exam windows are advisory guidelines. Always confirm exact registration dates, eligibility, and syllabus updates on official exam portals.",
+  "questionnaire": [
+    {
+      "id": "primary_horizon",
+      "question": "What outcome matters most in the next 1-3 years?",
+      "options": [
+        {
+          "value": "immediate_career",
+          "label": "Start earning full-time immediately after graduation"
+        },
+        {
+          "value": "technical_depth",
+          "label": "Deepen technical specialization / research in engineering"
+        },
+        {
+          "value": "global_degree",
+          "label": "Earn an international MS degree & global industry exposure"
+        },
+        {
+          "value": "business_leadership",
+          "label": "Pivot toward product, consulting, finance, or management roles"
+        }
+      ]
+    },
+    {
+      "id": "prep_style",
+      "question": "Which preparation format suits your strengths best?",
+      "options": [
+        {
+          "value": "coding_projects",
+          "label": "DSA problem solving, system projects & technical interviews"
+        },
+        {
+          "value": "core_engineering_theory",
+          "label": "Core undergraduate theory, numericals & standardized engineering exams"
+        },
+        {
+          "value": "profile_sop_essays",
+          "label": "Profile building, SOP/LOR essays, GPA & aptitude tests"
+        },
+        {
+          "value": "quant_verbal_cases",
+          "label": "Timed quant, data interpretation, reading comprehension & GD/PI"
+        }
+      ]
+    },
+    {
+      "id": "financial_preference",
+      "question": "What is your preferred financial approach for the next 2 years?",
+      "options": [
+        {
+          "value": "earn_first",
+          "label": "Zero tuition debt; prefer salary immediately"
+        },
+        {
+          "value": "low_cost_stipend",
+          "label": "Low domestic tuition with possible M.Tech/PhD stipend"
+        },
+        {
+          "value": "education_loan_roi",
+          "label": "Willing to invest or take an education loan for long-term ROI"
+        }
+      ]
+    },
+    {
+      "id": "parallel_backup",
+      "question": "Are you planning a parallel placement backup alongside exam prep?",
+      "options": [
+        {
+          "value": "parallel_yes",
+          "label": "Yes — I want placement readiness alongside higher-studies prep"
+        },
+        {
+          "value": "single_focus",
+          "label": "No — I want to focus primarily on one path"
+        }
+      ]
+    }
+  ],
+  "paths": [
+    {
+      "id": "placement",
+      "name": "Campus Placements",
+      "short_name": "Placements",
+      "is_higher_studies": false,
+      "tagline": "Immediate full-time software or engineering roles via campus and off-campus drives.",
+      "target_outcomes": [
+        "Software Engineer / Analyst / Core Engineer roles right after graduation",
+        "Work experience before optionally applying to MS or MBA later"
+      ],
+      "comparison_metrics": {
+        "typical_timeline": "Final year (Jul - Feb campus drives)",
+        "primary_evaluation": "DSA, Online Assessments, Projects, CS Fundamentals & Interviews",
+        "financial_profile": "Immediate salary; zero additional exam/tuition cost",
+        "parallel_feasibility": "Core baseline; combines well with GATE CS/IT or MS Fall intake with early prep",
+        "best_fit_for": "Students wanting early industry income, hands-on engineering growth, or deferred MBA experience"
+      },
+      "timeline": [
+        {
+          "phase": "Foundation",
+          "window": "Apr - Jun (Pre-final Summer)",
+          "focus": "Core DSA patterns, 1-2 strong full-stack/domain projects, and ATS-ready resume."
+        },
+        {
+          "phase": "OA & Mock Sprint",
+          "window": "Jul - Aug",
+          "focus": "Timed coding assessments, OS/DBMS/CN revision, and behavioral STAR stories."
+        },
+        {
+          "phase": "Drive Season",
+          "window": "Aug - Feb",
+          "focus": "Campus shortlists, technical rounds, HR interviews, and offer evaluation."
+        }
+      ],
+      "checklist": [
+        {
+          "id": "placement-dsa-patterns",
+          "title": "Practice core DSA patterns & timed OA problems",
+          "category": "Technical Prep",
+          "effort_hours": 30,
+          "planner_linkable": true,
+          "study_planner_track": "dsa",
+          "suggested_topic": "[Placement] Sliding Window, Trees & Graphs OA Drill"
+        },
+        {
+          "id": "placement-core-cs",
+          "title": "Revise OS, DBMS, and Computer Networks fundamentals",
+          "category": "Core CS",
+          "effort_hours": 12,
+          "planner_linkable": true,
+          "study_planner_track": "core_cs",
+          "suggested_topic": "[Placement] OS, DBMS Indexing & CN Interview Revision"
+        },
+        {
+          "id": "placement-mock-star",
+          "title": "Prepare STAR behavioral stories and resume project deep-dives",
+          "category": "Interviews",
+          "effort_hours": 8,
+          "planner_linkable": true,
+          "study_planner_track": "mock_interview",
+          "suggested_topic": "[Placement] STAR Stories & Resume Project Walkthrough"
+        }
+      ],
+      "official_sources": []
+    },
+    {
+      "id": "gate",
+      "name": "GATE (M.Tech & PSU Track)",
+      "short_name": "GATE",
+      "is_higher_studies": true,
+      "tagline": "Graduate Aptitude Test in Engineering for IIT/NIT M.Tech programs, research, and PSU recruitment.",
+      "target_outcomes": [
+        "M.Tech / MS (Research) at IITs, IISc, NITs, IIITs (often with monthly stipend)",
+        "PSU engineering officer shortlists using valid GATE scores"
+      ],
+      "comparison_metrics": {
+        "typical_timeline": "Aug/Sep registration -> Feb exam -> Mar/Jun COAP & CCMT counselling",
+        "primary_evaluation": "Engineering Mathematics, General Aptitude & deep Core Branch theory",
+        "financial_profile": "Low domestic fee (~Rs 1.5k-2k exam) with stipend support at M.Tech institutes",
+        "parallel_feasibility": "High overlap with core CS/engineering placement interviews if planned early",
+        "best_fit_for": "Students with strong core engineering interest aiming for IITs/IISc or PSU technical roles"
+      },
+      "timeline": [
+        {
+          "phase": "Syllabus & Notes",
+          "window": "May - Sep",
+          "focus": "Complete core branch subjects and Engineering Mathematics with concise formula notes."
+        },
+        {
+          "phase": "Registration Window",
+          "window": "Aug - Oct",
+          "focus": "Submit GATE application on official GOAPS portal and verify paper/category details."
+        },
+        {
+          "phase": "PYQs & Full Mock Tests",
+          "window": "Oct - Jan",
+          "focus": "Solve 15+ years of previous GATE papers and weekly full-length CBT test series."
+        },
+        {
+          "phase": "Exam & Counselling",
+          "window": "Feb - Jun",
+          "focus": "Write GATE exam in February; apply to COAP/CCMT M.Tech and PSU notifications."
+        }
+      ],
+      "checklist": [
+        {
+          "id": "gate-core-subjects",
+          "title": "Complete core engineering theory & previous-year GATE problems",
+          "category": "Core Syllabus",
+          "effort_hours": 60,
+          "planner_linkable": true,
+          "study_planner_track": "core_cs",
+          "suggested_topic": "[GATE] Core Engineering Theory & PYQ Problem Set"
+        },
+        {
+          "id": "gate-aptitude-math",
+          "title": "Drill GATE General Aptitude (15 marks) & Engineering Mathematics",
+          "category": "Quant & Aptitude",
+          "effort_hours": 20,
+          "planner_linkable": true,
+          "study_planner_track": "aptitude",
+          "suggested_topic": "[GATE] General Aptitude & Engineering Math Timed Drill"
+        },
+        {
+          "id": "gate-algo-ds",
+          "title": "Practice Algorithms, Data Structures & complexity proofs for GATE",
+          "category": "Algorithms",
+          "effort_hours": 25,
+          "planner_linkable": true,
+          "study_planner_track": "dsa",
+          "suggested_topic": "[GATE] Algorithms, Recurrences & Graph Theory PYQs"
+        },
+        {
+          "id": "gate-coap-counselling",
+          "title": "Track GOAPS admit card, COAP/CCMT registration deadlines & interview prep",
+          "category": "Admissions",
+          "effort_hours": 4,
+          "planner_linkable": false,
+          "study_planner_track": null,
+          "suggested_topic": ""
+        }
+      ],
+      "official_sources": [
+        {
+          "label": "GATE Official Portal (IIT Conducting Institute)",
+          "url": "https://gate2026.iitg.ac.in/"
+        }
+      ]
+    },
+    {
+      "id": "ms",
+      "name": "MS Abroad (US / Europe / Global)",
+      "short_name": "MS Abroad",
+      "is_higher_studies": true,
+      "tagline": "Graduate Master's degrees abroad combining standardized tests, research/projects, SOPs, and university applications.",
+      "target_outcomes": [
+        "Specialized MS in CS, Data Science, AI, or Core Engineering abroad",
+        "Global internship pipelines, lab assistantships, and international engineering roles"
+      ],
+      "comparison_metrics": {
+        "typical_timeline": "Apr-Sep tests -> Oct-Jan Fall deadlines -> Mar-Jul decisions & visa",
+        "primary_evaluation": "CGPA, Statement of Purpose (SOP), Letters of Recommendation (LORs), Projects/Papers, GRE/TOEFL/IELTS",
+        "financial_profile": "High application + tuition investment; scholarships/TA/RA or education loan needed",
+        "parallel_feasibility": "Moderate; campus work/projects strengthen both placements and MS applications",
+        "best_fit_for": "Students with steady CGPA, strong projects or research, and readiness for 1.5-2 years of global study"
+      },
+      "timeline": [
+        {
+          "phase": "Profile & Standardized Tests",
+          "window": "Apr - Aug (Year before intake)",
+          "focus": "Take GRE (where required) and TOEFL/IELTS; finalize major projects or research papers."
+        },
+        {
+          "phase": "Shortlist & LOR Outreach",
+          "window": "Aug - Oct",
+          "focus": "Select 6-10 Ambitious/Target/Safe universities and confirm 3 LOR recommenders early."
+        },
+        {
+          "phase": "SOP & Deadlines",
+          "window": "Nov - Jan",
+          "focus": "Tailor Statement of Purpose per university, submit transcripts, and complete priority deadlines."
+        },
+        {
+          "phase": "Admits, Funding & Visa",
+          "window": "Feb - Jul",
+          "focus": "Compare offers/assistantships, arrange finances, complete I-20/visa interviews."
+        }
+      ],
+      "checklist": [
+        {
+          "id": "ms-gre-quant-verbal",
+          "title": "Build GRE Quant speed & Verbal reading accuracy",
+          "category": "Standardized Tests",
+          "effort_hours": 35,
+          "planner_linkable": true,
+          "study_planner_track": "aptitude",
+          "suggested_topic": "[MS] GRE Quantitative Reasoning & Data Interpretation Practice"
+        },
+        {
+          "id": "ms-sop-project-story",
+          "title": "Draft Statement of Purpose connecting academic projects & career goals",
+          "category": "Application Essays",
+          "effort_hours": 16,
+          "planner_linkable": true,
+          "study_planner_track": "mock_interview",
+          "suggested_topic": "[MS] SOP Storytelling & Technical Project Narrative Review"
+        },
+        {
+          "id": "ms-technical-portfolio",
+          "title": "Polish open-source/research codebase and technical portfolio documentation",
+          "category": "Profile Strength",
+          "effort_hours": 20,
+          "planner_linkable": true,
+          "study_planner_track": "core_cs",
+          "suggested_topic": "[MS] Research Project Architecture & Technical CV Polish"
+        },
+        {
+          "id": "ms-lor-transcripts",
+          "title": "Confirm 3 recommenders (professors/managers) and official transcripts",
+          "category": "Documents",
+          "effort_hours": 5,
+          "planner_linkable": false,
+          "study_planner_track": null,
+          "suggested_topic": ""
+        }
+      ],
+      "official_sources": [
+        {
+          "label": "ETS GRE Official Information",
+          "url": "https://www.ets.org/gre.html"
+        },
+        {
+          "label": "ETS TOEFL Official Information",
+          "url": "https://www.ets.org/toefl.html"
+        }
+      ]
+    },
+    {
+      "id": "mba",
+      "name": "MBA (CAT / XAT / GMAT Track)",
+      "short_name": "MBA",
+      "is_higher_studies": true,
+      "tagline": "Postgraduate management education via CAT, XAT, or GMAT leading to consulting, product, and finance roles.",
+      "target_outcomes": [
+        "PGP / MBA at IIMs, XLRI, FMS, ISB, or global business schools",
+        "Product Management, Strategy Consulting, General Management, or Finance roles"
+      ],
+      "comparison_metrics": {
+        "typical_timeline": "Aug/Sep CAT registration -> Nov/Jan exams -> Feb-Apr WAT/GD/PI rounds",
+        "primary_evaluation": "CAT/XAT/GMAT percentile (VARC, DILR, QA), past academics, work-ex & PI",
+        "financial_profile": "Exam fees + B-school tuition (education loans widely available)",
+        "parallel_feasibility": "Placement aptitude and GD/PI preparation reinforce CAT/MBA interview readiness",
+        "best_fit_for": "Students aiming for business, product management, consulting, or leadership tracks"
+      },
+      "timeline": [
+        {
+          "phase": "Concept Foundation",
+          "window": "Apr - Jul",
+          "focus": "Master Arithmetic/Algebra fundamentals, daily RC reading habit, and logical puzzle sets."
+        },
+        {
+          "phase": "Forms & Sectional Tests",
+          "window": "Aug - Sep",
+          "focus": "Complete CAT, XAT, SNAP/NMAT registrations and switch to timed sectional mocks."
+        },
+        {
+          "phase": "Full Mocks & Exam Sprint",
+          "window": "Oct - Jan",
+          "focus": "Take 20+ proctored CAT/XAT mocks, analyze accuracy vs speed, and appear for exams."
+        },
+        {
+          "phase": "WAT, GD & Personal Interviews",
+          "window": "Feb - Apr",
+          "focus": "Practice current affairs essays (WAT), group discussions, and behavioral/goal PIs."
+        }
+      ],
+      "checklist": [
+        {
+          "id": "mba-qa-dilr",
+          "title": "Practice CAT Quantitative Ability, DILR sets & timed mock analysis",
+          "category": "Aptitude & Speed",
+          "effort_hours": 45,
+          "planner_linkable": true,
+          "study_planner_track": "aptitude",
+          "suggested_topic": "[MBA] CAT QA Arithmetic & DILR Puzzle Set Sprint"
+        },
+        {
+          "id": "mba-gdpi-story",
+          "title": "Prepare 'Why MBA?', leadership STAR stories & WAT/PI mock answers",
+          "category": "WAT / GD / PI",
+          "effort_hours": 15,
+          "planner_linkable": true,
+          "study_planner_track": "mock_interview",
+          "suggested_topic": "[MBA] 'Why MBA' Goals, Current Affairs & PI Mock Prep"
+        },
+        {
+          "id": "mba-varc-reading",
+          "title": "Maintain daily VARC reading comprehension & editorial summary practice",
+          "category": "Verbal Ability",
+          "effort_hours": 20,
+          "planner_linkable": true,
+          "study_planner_track": "aptitude",
+          "suggested_topic": "[MBA] VARC Reading Comprehension & Para-Jumbles Drill"
+        },
+        {
+          "id": "mba-b-school-forms",
+          "title": "Track non-CAT forms (FMS, MDI, SPJIMR, XLRI) separate deadlines",
+          "category": "Applications",
+          "effort_hours": 4,
+          "planner_linkable": false,
+          "study_planner_track": null,
+          "suggested_topic": ""
+        }
+      ],
+      "official_sources": [
+        {
+          "label": "IIM CAT Official Portal",
+          "url": "https://iimcat.ac.in/"
+        },
+        {
+          "label": "GMAC GMAT Official Portal",
+          "url": "https://www.mba.com/exams/gmat-exam"
+        }
+      ]
+    }
+  ]
+}

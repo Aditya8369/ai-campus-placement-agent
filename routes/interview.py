@@ -169,6 +169,8 @@ from utils.logger_config import (
     clear_sensitive_texts,
 )
 
+from utils.simple_english_settings import resolve_request_simple_english
+
 logger = logging.getLogger(__name__)
 
 interview_bp = Blueprint("interview", __name__)
@@ -218,6 +220,25 @@ def video_readiness_check() -> str:
     no media or audio leaves the device.
     """
     return render_template("video_readiness.html")
+
+
+@interview_bp.route("/interview/async-rehearsal", methods=["GET"])
+def async_rehearsal_view() -> str:
+    """Render the browser-only async recorded interview rehearsal workspace (#1942)."""
+    from utils.async_video_rehearsal import get_async_rehearsal_config
+
+    return render_template(
+        "async_video_rehearsal.html",
+        rehearsal=get_async_rehearsal_config(),
+    )
+
+
+@interview_bp.route("/api/interview/async-rehearsal/config", methods=["GET"])
+def api_async_rehearsal_config():
+    """Return fixed 30s/90s rehearsal timer settings, prompts, and self-review checklist (#1942)."""
+    from utils.async_video_rehearsal import get_async_rehearsal_config
+
+    return jsonify({"success": True, "rehearsal": get_async_rehearsal_config()}), 200
 
 
 @interview_bp.route("/interview/<analysis_id>")
@@ -296,6 +317,31 @@ def interview(analysis_id: str) -> str:
         normalize_style_id,
         apply_interviewer_style_to_questions,
     )
+    from utils.data_ml_interview_service import (
+        TRACK_DATA_ML,
+        TRACK_GENERAL,
+        build_data_ml_session_questions,
+        get_data_ml_track_summary,
+        normalize_data_ml_topic,
+        normalize_interview_track,
+    )
+
+    has_explicit_track = "track" in request.args
+    raw_track = (
+        request.args.get("track")
+        if has_explicit_track
+        else ("" if reset_requested else saved_filters.get("track", ""))
+    )
+    selected_track = normalize_interview_track(raw_track)
+    selected_topic = normalize_data_ml_topic(
+        request.args.get("topic") if "topic" in request.args else saved_filters.get("topic", "")
+    ) if selected_track == TRACK_DATA_ML else ""
+    data_ml_summary = get_data_ml_track_summary()
+
+    if not reset_requested:
+        saved_filters_map[analysis_id]["track"] = selected_track
+        saved_filters_map[analysis_id]["topic"] = selected_topic
+        flask_session["interview_filters"] = saved_filters_map
     req_style = request.args.get("style") or flask_session.get("interviewer_style") or "friendly"
     selected_style = normalize_style_id(req_style)
     flask_session["interviewer_style"] = selected_style
@@ -309,7 +355,11 @@ def interview(analysis_id: str) -> str:
     else:
         diff_slug = selected_difficulty.lower()
         session_id_parts = [analysis_id]
-        if active_round in round_map.values():
+        if selected_track == TRACK_DATA_ML:
+            session_id_parts.append(TRACK_DATA_ML)
+            if selected_topic:
+                session_id_parts.append(selected_topic)
+        elif active_round in round_map.values():
             session_id_parts.append(raw_round)
         if diff_slug != "intermediate":
             session_id_parts.append(diff_slug)
@@ -321,8 +371,14 @@ def interview(analysis_id: str) -> str:
     interview_session = get_interview_session(session_id)
 
     if not interview_session:
-        # Check if questions should be generated from difficulty catalog
-        if diff_slug != "intermediate":
+        # Check if Data/ML track or difficulty catalog should supply questions (#1940, #266)
+        if selected_track == TRACK_DATA_ML:
+            flat_questions_list = build_data_ml_session_questions(
+                difficulty=selected_difficulty,
+                topic=selected_topic or None,
+                count=10,
+            )
+        elif diff_slug != "intermediate":
             flat_questions_list = generate_difficulty_interview_questions(
                 difficulty=selected_difficulty,
                 target_company=analysis_record.get("company_name", "General"),
@@ -357,13 +413,14 @@ def interview(analysis_id: str) -> str:
                     q_idx += 1
 
         # Ensure session contains at least 5 questions (#496)
-        flat_questions_list = live_interview_agent.ensure_minimum_session_questions(
-            flat_questions_list,
-            round_type=active_round,
-            target_role=analysis_record.get("job_title", "Software Engineer"),
-            target_company=analysis_record.get("company_name", "General"),
-            min_count=5
-        )
+        if selected_track != TRACK_DATA_ML:
+            flat_questions_list = live_interview_agent.ensure_minimum_session_questions(
+                flat_questions_list,
+                round_type=active_round,
+                target_role=analysis_record.get("job_title", "Software Engineer"),
+                target_company=analysis_record.get("company_name", "General"),
+                min_count=5
+            )
 
         # Apply interviewer style formatting & metadata (#686)
         flat_questions_list = apply_interviewer_style_to_questions(flat_questions_list, selected_style)
@@ -450,7 +507,30 @@ def interview(analysis_id: str) -> str:
         company_name=analysis_record.get("company_name", "General"),
         filters_restored=filters_restored,
         filters_reset=reset_requested,
+        selected_track=selected_track,
+        selected_topic=selected_topic,
+        data_ml_summary=data_ml_summary,
     )
+
+
+@interview_bp.route("/api/interview/data-ml-questions", methods=["GET"])
+def api_data_ml_interview_questions():
+    """Return curated Data/ML mock interview bank filtered optionally by topic/difficulty (#1940)."""
+    from utils.data_ml_interview_service import (
+        filter_data_ml_questions,
+        get_data_ml_track_summary,
+    )
+
+    topic = request.args.get("topic")
+    difficulty = request.args.get("difficulty")
+    questions = filter_data_ml_questions(topic=topic, difficulty=difficulty)
+    return jsonify(
+        {
+            "success": True,
+            "summary": get_data_ml_track_summary(),
+            "questions": questions,
+        }
+    ), 200
 
 
 @interview_bp.route("/interview/<analysis_id>/submit", methods=["POST"])
@@ -514,6 +594,9 @@ def submit_interview_answer(analysis_id: str):
             or "friendly"
         )
 
+        simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+        simple_kwargs = {"simple_english": True} if simple_english else {}
+
         # Call InterviewAgent to dynamically evaluate response accuracy, metrics, and suggestions
         evaluation_results = live_interview_agent.evaluate_answer(
             question_type=q_type,
@@ -521,6 +604,7 @@ def submit_interview_answer(analysis_id: str):
             answer=candidate_response,
             is_behavioral=is_behav,
             interviewer_style=target_style,
+            **simple_kwargs,
         )
 
         # Attach response-grounded feedback explanation
@@ -529,6 +613,7 @@ def submit_interview_answer(analysis_id: str):
             answer=candidate_response,
             question_type=q_type,
             evaluation_results=evaluation_results,
+            **simple_kwargs,
         )
 
         # Enhance behavioral answers with deep STAR evaluation and speech telemetry;
@@ -539,7 +624,8 @@ def submit_interview_answer(analysis_id: str):
                 question=target_question["question"],
                 answer=candidate_response,
                 question_type=target_question["type"],
-                speech_metrics=speech_telemetry
+                speech_metrics=speech_telemetry,
+                **simple_kwargs,
             )
             evaluation_results["star_evaluation"] = star_eval
             if star_eval.get("star_score") is not None:
@@ -951,11 +1037,14 @@ def api_evaluate_star():
                 "message": "Answer text is required for STAR story evaluation."
             }), 400
 
+        simple_english = resolve_request_simple_english()
+        simple_kwargs = {"simple_english": True} if simple_english else {}
         star_results = star_evaluation_agent.evaluate_star(
             question=question,
             answer=answer,
             question_type=question_type,
-            speech_metrics=speech_metrics
+            speech_metrics=speech_metrics,
+            **simple_kwargs,
         )
 
         return jsonify({
@@ -1333,10 +1422,13 @@ def api_evaluate_project_deep_dive_answer(analysis_id: str):
     if not question:
         return jsonify({"success": False, "error": "Question prompt is required for evaluation."}), 400
 
+    simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+    simple_kwargs = {"simple_english": True} if simple_english else {}
     evaluation = project_deep_dive_agent.evaluate_answer(
         project=project,
         question=question,
         answer=answer,
+        **simple_kwargs,
     )
 
     return jsonify({
@@ -1375,6 +1467,7 @@ def export_interview_json(analysis_id: str):
     session_summary = live_interview_agent.calculate_session_summary(answers_recorded) if answers_recorded else {}
 
     export_data = {
+        "schema_version": "1.0",
         "analysis_id": analysis_id,
         "company_name": company_name,
         "completed": bool(session.get("completed", 0)),
@@ -3752,3 +3845,20 @@ def online_interview_checklist_printable():
     resp.headers["Content-Type"] = "text/html; charset=utf-8"
     resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
     return resp
+
+
+@interview_bp.route("/interview/calm-routine", methods=["GET"])
+def pre_interview_routine_view():
+    """Render the 5-minute guided pre-interview calm routine and day-of checklist (#1945)."""
+    from utils.pre_interview_routine import get_pre_interview_routine_content
+
+    routine = get_pre_interview_routine_content()
+    return render_template("pre_interview_routine.html", routine=routine)
+
+
+@interview_bp.route("/api/interview/calm-routine", methods=["GET"])
+def api_pre_interview_routine():
+    """Return structured 5-minute pre-interview routine and campus support contacts (#1945)."""
+    from utils.pre_interview_routine import get_pre_interview_routine_content
+
+    return jsonify({"success": True, "routine": get_pre_interview_routine_content()}), 200

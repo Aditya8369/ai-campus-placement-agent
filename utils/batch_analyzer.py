@@ -154,7 +154,8 @@ def run_batch_company_comparison(
     resume_filename: str = "resume.pdf",
     student_id: str = "default_student",
     coordinator_agent: Optional[CoordinatorAgent] = None,
-    save_to_db: bool = True
+    save_to_db: bool = True,
+    simple_english: bool = False,
 ) -> Dict[str, Any]:
     """
     Executes concurrent evaluations across the requested company list using a background
@@ -185,11 +186,19 @@ def run_batch_company_comparison(
     def evaluate_company(company: str) -> Dict[str, Any]:
         analysis_id = f"{batch_id}_{company.lower()}"
         try:
-            results = coordinator_agent.analyze(
-                resume_text=resume_text,
-                job_description=job_description,
-                company_name=company
-            )
+            if simple_english:
+                results = coordinator_agent.analyze(
+                    resume_text=resume_text,
+                    job_description=job_description,
+                    company_name=company,
+                    simple_english=True,
+                )
+            else:
+                results = coordinator_agent.analyze(
+                    resume_text=resume_text,
+                    job_description=job_description,
+                    company_name=company,
+                )
         except Exception as err:
             logger.error(f"Coordinator error analyzing {company}: {err}")
             results = {

@@ -214,6 +214,34 @@ class GeminiProvider(LLMProvider):
         return ""
 
     @staticmethod
+    def _extract_finish_reason(response: Any) -> str:
+        """Extract normalized finish_reason from a Gemini response/chunk (#2001)."""
+        candidates = getattr(response, "candidates", None) or []
+        if not candidates:
+            return ""
+        return normalize_finish_reason(getattr(candidates[0], "finish_reason", None))
+
+    @classmethod
+    def _check_safety_blocks(cls, response: Any) -> None:
+        prompt_feedback = getattr(response, "prompt_feedback", None)
+        block_reason = normalize_finish_reason(getattr(prompt_feedback, "block_reason", None))
+        if block_reason and block_reason not in ("NONE", "BLOCK_REASON_UNSPECIFIED"):
+            raise AIBadRequestError(
+                f"Gemini response blocked before generation (block_reason={block_reason}).",
+                user_friendly_message=(
+                    "The AI model blocked this request due to content safety filters."
+                ),
+            )
+        finish_reason = cls._extract_finish_reason(response)
+        if finish_reason in ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"):
+            raise AIBadRequestError(
+                f"Gemini response blocked by policy (finish_reason={finish_reason}).",
+                user_friendly_message=(
+                    "The AI model blocked this response due to content safety filters."
+                ),
+            )
+
+    @staticmethod
     def _extract_usage(response: Any) -> TokenUsage:
         prompt_tokens = 0
         candidate_tokens = 0
@@ -265,6 +293,8 @@ class GeminiProvider(LLMProvider):
             model=model,
             provider=self.provider_name,
             raw_response=response,
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish_reason(finish_reason),
         )
 
     def generate_json(self, request: LLMRequest) -> LLMResponse:
@@ -284,6 +314,8 @@ class GeminiProvider(LLMProvider):
             model=model,
             provider=self.provider_name,
             raw_response=response,
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish_reason(finish_reason),
         )
 
     def stream_text(self, request: LLMRequest) -> Iterator[str]:
@@ -295,10 +327,20 @@ class GeminiProvider(LLMProvider):
             contents=request.prompt,
             config=cfg,
         )
+        last_finish_reason = ""
         for chunk in stream:
+            self._check_safety_blocks(chunk)
+            chunk_reason = self._extract_finish_reason(chunk)
+            if chunk_reason:
+                last_finish_reason = chunk_reason
             chunk_text = getattr(chunk, "text", "") or ""
             if chunk_text:
                 yield chunk_text
+        if is_truncated_finish_reason(last_finish_reason):
+            raise AIOutputTruncatedError(
+                f"Gemini streaming response hit output token limit (finish_reason={last_finish_reason}).",
+                finish_reason=last_finish_reason,
+            )
 
     def health_check(self, timeout: Optional[float] = None) -> Dict[str, Any]:
         model_name = self.default_model

@@ -12,11 +12,14 @@ from utils.logger import bind_log_context, get_logger
 from utils.logger_config import get_current_request_id, register_sensitive_text
 from utils.gemini import (
     generate_json_response,
+    get_last_used_model,
     stream_json_response_sections,
     create_safe_fallback_analysis_payload,
+    AIOutputTruncatedError,
     AIResponseFormatError,
     scrub_api_key,
 )
+from utils.analysis_provenance import stamp_result_provenance
 from agents.coordinator_schema import (
     validate_coordinator_payload,
     validate_coordinator_payload_with_errors,
@@ -65,13 +68,15 @@ class CoordinatorAgent:
         self,
         resume_text: str,
         selected_options: Dict[str, Any],
+        simple_english: bool = False,
     ) -> str:
         company_name = selected_options.get("company_name") or "General Tech Company"
         target_role = selected_options.get("target_role") or "Software Development Engineer"
         job_description = selected_options.get("job_description") or "Not provided"
         prompt_version = getattr(Config, "PROMPT_VERSION", "2026.12.1")
+        use_simple = bool(simple_english or selected_options.get("simple_english"))
 
-        return f"""
+        prompt_body = f"""
 [PromptVersion: {prompt_version}]
 You are the CoordinatorAgent for the AI Campus Placement Agent.
 Analyze the candidate's resume against the target role and company, and return a single structured JSON response.
@@ -84,6 +89,13 @@ Job Description:
 Candidate Resume Text:
 {resume_text[:8000]}
 """.strip()
+        if use_simple:
+            from utils.simple_english_settings import get_simple_english_instruction
+            directive = get_simple_english_instruction(True)
+            if directive:
+                prompt_body = f"{prompt_body}\n\n{directive}"
+        return prompt_body
+
     def run(
         self,
         user_id: str,
@@ -91,6 +103,7 @@ Candidate Resume Text:
         selected_options: Optional[Dict[str, Any]] = None,
         bypass_cache: bool = False,
         analysis_id: Optional[str] = None,
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Executes the multi-agent evaluation:
@@ -125,11 +138,24 @@ Candidate Resume Text:
             user_id,
         )
 
-        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        use_simple = bool(simple_english or options.get("simple_english"))
+        if use_simple:
+            prompt = self._build_coordinator_prompt(
+                resume_text=resume_text,
+                selected_options=options,
+                simple_english=True,
+            )
+        else:
+            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
         raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
 
         if not isinstance(raw_result, dict):
             raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
+
+        stamp_result_provenance(
+            raw_result,
+            model_name=get_last_used_model() or self.model_name,
+        )
 
         stored_result = set_cached_analysis(
             user_id=user_id,
@@ -149,6 +175,7 @@ Candidate Resume Text:
         company_name: str = "General",
         on_progress: Optional[Any] = None,
         response_language: str = "en",
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Runs the placement preparation analysis workflow using a single Gemini model call.
@@ -228,6 +255,9 @@ Candidate Resume Text:
                 secure_system_instruction = secure_system_instruction + "\n" + lang_directive
         except Exception:
             pass
+        if simple_english:
+            from utils.simple_english_settings import apply_simple_english_instruction
+            secure_system_instruction = apply_simple_english_instruction(secure_system_instruction, True)
 
         # 5. Call the Gemini API with structured JSON configs, with one-time retry for format failures
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
@@ -238,6 +268,9 @@ Candidate Resume Text:
                 prompt=user_prompt,
                 feature="analysis"
             )
+        except AIOutputTruncatedError:
+            logger.error("CoordinatorAgent: Output remained truncated at token limit after compacted retry.")
+            raise
         except AIResponseFormatError as fmt_err:
             logger.warning(
                 f"CoordinatorAgent: Primary AI JSON generation failed ({fmt_err}). "
@@ -498,6 +531,16 @@ Candidate Resume Text:
         }
         if pipeline_result.section_errors:
             combined_payload["section_errors"] = dict(pipeline_result.section_errors)
+        try:
+            from utils.template_phrase_detector import detect_overused_template_bullets
+            combined_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text or "")
+        except Exception as tpl_phrase_err:
+            logger.warning(f"Non-blocking template phrase check error in CoordinatorAgent: {tpl_phrase_err}")
+
+        stamp_result_provenance(
+            combined_payload,
+            model_name=get_last_used_model() or self.model_name,
+        )
 
         logger.info("CoordinatorAgent: Multi-agent processing complete.")
         return combined_payload
@@ -599,7 +642,15 @@ Candidate Resume Text:
                 return cached_result
 
         logger.info("Executing CoordinatorAgent LLM pipeline model=%s", self.model_name)
-        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        use_simple = bool(simple_english or options.get("simple_english"))
+        if use_simple:
+            prompt = self._build_coordinator_prompt(
+                resume_text=resume_text,
+                selected_options=options,
+                simple_english=True,
+            )
+        else:
+            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
         raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
 
         if not isinstance(raw_result, dict):
@@ -694,6 +745,11 @@ Candidate Resume Text:
 
         if is_cancelled and is_cancelled():
             result_payload["is_cancelled"] = True
+
+        stamp_result_provenance(
+            result_payload,
+            model_name=get_last_used_model() or self.model_name,
+        )
 
         return result_payload
 

@@ -24,6 +24,7 @@
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
   <script>
@@ -68,6 +69,11 @@
           data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel"
           title="Reading Comfort Settings" aria-label="Open reading comfort settings">
           <i class="fa-solid fa-text-height me-1" aria-hidden="true"></i>Aa
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3 lite-mode-toggle-btn"
+          id="dashboardLiteModeBtn" aria-pressed="false"
+          title="Enable Lite mode for slow networks" aria-label="Toggle Lite mode">
+          <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i><span class="lite-mode-btn-label">Lite</span>
         </button>
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3">
           <i class="fa-solid fa-arrow-left me-1"></i> <span class="d-none d-sm-inline">New</span> Analysis
@@ -308,9 +314,12 @@
       <div class="dashboard-overview-copy">
         <span class="dashboard-eyebrow">Analysis report</span>
         <h1 id="dashboardPageTitle">Placement analysis</h1>
+        {% set prov_model = (result_provenance.model_name if result_provenance is defined and result_provenance else (analysis.model_name if analysis.model_name is defined and analysis.model_name else 'Unknown')) %}
+        {% set prov_date = (analysis.created_at | format_datetime_ist) if analysis.created_at else (result_provenance.generated_at if result_provenance is defined and result_provenance else (analysis.generated_at if analysis.generated_at is defined and analysis.generated_at else 'Unknown')) %}
         <p>Results for <strong>{{ analysis.company_name }}</strong>
           <span aria-hidden="true">&middot;</span> {{ analysis.resume_filename }}
-          <span aria-hidden="true">&middot;</span> {{ analysis.created_at | format_datetime_ist }}
+          <span aria-hidden="true">&middot;</span> Generated: <span id="resultGeneratedDate">{{ prov_date }}</span>
+          <span aria-hidden="true">&middot;</span> Model: <span class="badge bg-light text-secondary border rounded-pill" id="resultModelBadge">{{ prov_model }}</span>
         </p>
         <div class="dashboard-overview-actions">
           <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">
@@ -649,6 +658,44 @@
             data-flag-id="{{ flag.id }}" aria-label="Dismiss {{ flag.label }} flag">
             Dismiss
           </button>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <!-- Outdated / Space-Wasting Resume Sections Advisory Card (#1948) -->
+    {% set outdated_audit = outdated_sections_audit if outdated_sections_audit is defined and outdated_sections_audit else (analysis.results.outdated_sections_audit if analysis and analysis.results and analysis.results.outdated_sections_audit is defined else none) %}
+    {% if outdated_audit and outdated_audit.has_findings %}
+    <div class="card border border-warning-subtle bg-warning-subtle bg-opacity-10 rounded-4 shadow-sm mb-4 p-3 p-md-4"
+      id="outdatedSectionsCard" role="region" aria-label="Optional space-saving resume section advice">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+        <div>
+          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1 small mb-1">
+            Space-Saving Tip &bull; Optional Sections
+          </span>
+          <h6 class="fw-bold mb-0 text-dark">
+            <i class="fa-solid fa-scissors text-warning me-1"></i> Outdated or Space-Wasting Resume Sections Detected
+          </h6>
+        </div>
+        <span class="badge bg-warning text-dark rounded-pill px-3 py-1" id="outdatedLinesSavedBadge">
+          Est. {{ outdated_audit.estimated_lines_saved }} line(s) saved
+        </span>
+      </div>
+      <p class="small text-secondary mb-3" id="outdatedSectionsSummary">
+        {{ outdated_audit.summary_message }}
+      </p>
+      <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="outdatedSectionsFindingsList">
+        {% for item in outdated_audit.findings %}
+        <li class="p-2 px-3 bg-white rounded-3 border outdated-section-item" data-section-type="{{ item.type }}">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+            <span class="fw-bold text-dark">{{ item.label }}</span>
+            <span class="badge bg-light text-secondary border rounded-pill">
+              ~{{ item.estimated_lines_saved }} line(s) saved
+            </span>
+          </div>
+          <div class="text-muted font-monospace small mt-1">Found: &ldquo;{{ item.matched_text }}&rdquo;</div>
+          <div class="text-secondary small mt-1">{{ item.explanation }}</div>
         </li>
         {% endfor %}
       </ul>
@@ -1189,8 +1236,7 @@
           </div>
           <h2 class="fw-bold mt-1 mb-1">Placement Readiness Summary: {{ analysis.company_name }}</h2>
           <p class="text-secondary small mb-0">
-            Uploaded Resume: <b>{{ analysis.resume_filename }}</b> &bull; Evaluated: {{ analysis.created_at |
-            format_datetime_ist }}
+            Uploaded Resume: <b>{{ analysis.resume_filename }}</b> &bull; Generated: {{ prov_date }} &bull; Model: <b>{{ prov_model }}</b>
           </p>
         </div>
         <div class="d-flex gap-2 align-items-center flex-wrap">
@@ -3000,6 +3046,11 @@
               class="btn btn-outline-primary py-2 px-3 rounded-pill"
               title="Practice defending projects from your resume">
               <i class="fa-solid fa-diagram-project me-1"></i> Project Deep-Dive
+            </a>
+            <a href="/interview/{{ analysis_id }}?track=data_ml"
+              class="btn btn-outline-secondary py-2 px-3 rounded-pill"
+              title="Practice Data Science, ML fundamentals, and Analytics Case interviews">
+              <i class="fa-solid fa-chart-simple me-1"></i> Data / ML Track
             </a>
           </div>
         </div>
@@ -5217,6 +5268,35 @@
         where you should plug in your real metrics and tools without ever guessing or inventing them.
       </p>
 
+      {% set tpa = template_phrase_audit if template_phrase_audit is defined and template_phrase_audit else (analysis.results.template_phrase_audit if analysis and analysis.results and analysis.results.template_phrase_audit is defined else none) %}
+      {% if tpa and tpa.has_flags %}
+      <div class="alert alert-warning border border-warning-subtle rounded-4 mb-4 p-3" id="templatePhraseAuditCard" role="region" aria-label="Overused template phrase bullets">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <h6 class="fw-bold mb-0 text-dark">
+            <i class="fa-solid fa-copy text-warning me-1"></i> Overused Template Phrases Detected
+          </h6>
+          <span class="badge bg-warning text-dark rounded-pill px-3 py-1" id="templatePhraseFlaggedCountBadge">
+            {{ tpa.flagged_count }} Flagged Bullet(s)
+          </span>
+        </div>
+        <p class="small text-secondary mb-3">{{ tpa.summary_message }}</p>
+        <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="templatePhraseFindingsList">
+          {% for f in tpa.findings %}
+          <li class="p-2 px-3 bg-white rounded-3 border small">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill">
+                Phrase: &ldquo;{{ f.matched_phrase }}&rdquo;
+              </span>
+              <span class="text-muted">Line {{ f.line_number }}</span>
+            </div>
+            <div class="text-dark fw-semibold mb-1">&ldquo;{{ f.bullet_text }}&rdquo;</div>
+            <div class="text-primary-emphasis"><strong>Suggestion:</strong> {{ f.suggestion }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
       {% if br and br.has_bullets %}
       <div class="row g-4" id="bulletRewritesList">
         {% for b in br.bullets %}
@@ -5568,10 +5648,16 @@
                 <div class="d-flex flex-wrap gap-2 mt-2" id="matchedSkillsBadgeContainer">
                   {% for skill in sc.matched_skills %}
                   {% set matched_verified = get_verified_badge(skill) if get_verified_badge is defined else None %}
+                  {% set matched_form = sc.matched_forms.get(skill) if sc.matched_forms is defined and sc.matched_forms is mapping else none %}
                   <span
                     class="badge bg-white text-success border border-success-subtle py-2 px-3 rounded-pill d-inline-flex align-items-center gap-1 shadow-xs skill-badge-pill">
                     <i class="fa-solid fa-check small"></i>
                     <span>{{ skill }}</span>
+                    {% if matched_form and matched_form|lower != skill|lower %}
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill ms-1 matched-synonym-form" style="font-size: 0.7rem;">
+                      matched: {{ matched_form }}
+                    </span>
+                    {% endif %}
                     {% if matched_verified %}
                     <span class="badge bg-success text-white rounded-pill ms-1 skill-verified-badge"
                       style="font-size: 0.65rem;"
@@ -9481,10 +9567,20 @@
       });
     }
   </script>
-  <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
 <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
-<script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
+<script>
+  if (!window.__LITE_MODE__) {
+    [
+      "{{ url_for('static', filename='js/sw_update.js') }}",
+      "{{ url_for('static', filename='js/glossary_tooltips.js') }}"
+    ].forEach(function (src) {
+      var s = document.createElement("script");
+      s.src = src;
+      document.body.appendChild(s);
+    });
+  }
+</script>
 <script>
   (function () {
     const card = document.getElementById("personalDetailsAdviceCard");

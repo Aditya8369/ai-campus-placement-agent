@@ -15,6 +15,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
   <script>
     (function () {
@@ -50,6 +51,11 @@
         <a href="/peer-groups" class="btn btn-outline-success btn-sm rounded-pill px-3 py-1" title="Peer Goal Accountability Groups">
           <i class="fa-solid fa-users-viewfinder me-1"></i> Peer Groups
         </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 lite-mode-toggle-btn"
+          id="profileLiteModeBtn" aria-pressed="false"
+          title="Enable Lite mode for slow networks" aria-label="Toggle Lite mode">
+          <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i><span class="small lite-mode-btn-label">Lite</span>
+        </button>
         <!-- Motion Preference Dropdown (#task-reduced-motion) -->
         <div class="dropdown d-inline-block">
           <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 motion-toggle-btn dropdown-toggle"
@@ -427,6 +433,90 @@
           </div>
         </div>
 
+        <!-- Public Coding Profile Snapshot Card (#1941) -->
+        {% set cps = coding_profile_snapshot if coding_profile_snapshot is defined else none %}
+        {% set chandles = coding_handles if coding_handles is defined else {'leetcode': '', 'codeforces': ''} %}
+        <div class="card border-0 shadow-sm mb-4" id="codingProfileSnapshotCard">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+              <h5 class="card-title fw-bold mb-0">
+                <i class="fa-solid fa-code text-primary me-2"></i>Public Coding Profile Snapshot
+              </h5>
+              <small class="text-muted">Public usernames only &mdash; no passwords or API tokens collected</small>
+            </div>
+            {% if cps and cps.configured %}
+            <a href="/profile?refresh_coding=1" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" id="btnRefreshCodingSnapshot">
+              <i class="fa-solid fa-rotate me-1"></i>Refresh
+            </a>
+            {% endif %}
+          </div>
+          <div class="card-body">
+            <form action="/profile/coding-handles" method="POST" class="row g-2 mb-3" id="codingHandlesForm">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <div class="col-sm-6">
+                <label for="inputLeetcodeUsername" class="form-label small fw-semibold mb-1">LeetCode Username</label>
+                <input type="text" id="inputLeetcodeUsername" name="leetcode_username" class="form-control form-control-sm"
+                  value="{{ chandles.leetcode or '' }}" placeholder="e.g. tourist_lc">
+              </div>
+              <div class="col-sm-6">
+                <label for="inputCodeforcesUsername" class="form-label small fw-semibold mb-1">Codeforces Handle</label>
+                <input type="text" id="inputCodeforcesUsername" name="codeforces_username" class="form-control form-control-sm"
+                  value="{{ chandles.codeforces or '' }}" placeholder="e.g. tourist">
+              </div>
+              <div class="col-12 mt-2">
+                <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3" id="btnSaveCodingHandles">
+                  Save &amp; Fetch Snapshot
+                </button>
+              </div>
+            </form>
+
+            {% if cps and cps.has_valid_profiles %}
+            <div class="p-3 rounded-3 bg-light border mb-3" id="codingSnapshotTotals">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                  <span class="small text-muted d-block">Total Public Solved</span>
+                  <span class="h4 fw-bold text-primary mb-0" id="codingTotalSolved">{{ cps.total_solved }}</span>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                  <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Easy: {{ cps.difficulty_split.easy }}</span>
+                  <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Medium: {{ cps.difficulty_split.medium }}</span>
+                  <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">Hard: {{ cps.difficulty_split.hard }}</span>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
+            {% if cps and cps.platforms %}
+            <div class="d-flex flex-column gap-2" id="codingPlatformCards">
+              {% for p in cps.platforms %}
+                {% if p.ok %}
+                <div class="p-2 px-3 rounded-3 border bg-white small">
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
+                    <strong>{{ p.platform_label }}</strong>
+                    <span class="badge bg-light text-secondary border">{{ 'Cached' if p.cached else 'Live' }}</span>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span>
+                      <a href="{{ p.profile_url }}" target="_blank" rel="noopener noreferrer">@{{ p.username }}</a>
+                      &bull; Solved: <strong>{{ p.total_solved }}</strong>
+                      &bull; Rating: <strong>{{ p.rating if p.rating is not none else 'Unrated' }}</strong>
+                    </span>
+                    <span class="text-muted">
+                      E {{ p.difficulty_split.easy }} / M {{ p.difficulty_split.medium }} / H {{ p.difficulty_split.hard }}
+                    </span>
+                  </div>
+                </div>
+                {% else %}
+                <div class="alert alert-warning small py-2 px-3 mb-0" role="status">
+                  <strong>{{ p.platform_label }}:</strong> {{ p.error }}
+                </div>
+                {% endif %}
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
         <!-- Download My Data & Privacy Card (#469) -->
         <div class="card border-0 shadow-sm mb-4">
           <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
@@ -615,6 +705,81 @@
           </button>
         </div>
       </div>
+    </div>
+
+    <!-- Simple English AI Feedback Section (#1955) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white" id="simpleEnglishSettingsSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-title fw-bold text-dark mb-0">
+            <i class="fa-solid fa-language text-primary me-2" aria-hidden="true"></i>AI Feedback Language Style
+          </h5>
+          <p class="text-muted small mb-0">
+            Use shorter sentences and common words across resume, interview, and roadmap feedback.
+          </p>
+        </div>
+        <span id="simpleEnglishStatusBadge" class="badge {% if simple_english_enabled %}bg-success-subtle text-success border-success-subtle{% else %}bg-secondary-subtle text-secondary{% endif %} border px-3 py-1 rounded-pill fw-semibold">
+          {% if simple_english_enabled %}Simple English On{% else %}Standard English{% endif %}
+        </span>
+      </div>
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 rounded-3 border bg-light">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input simple-english-toggle" type="checkbox" role="switch"
+              id="simpleEnglishProfileToggle" name="simple_english"
+              {% if simple_english_enabled %}checked{% endif %}>
+            <label class="form-check-label fw-semibold" for="simpleEnglishProfileToggle">
+              Explain AI feedback in Simple English
+            </label>
+            <div class="text-muted small mt-1">
+              Keeps technical terms (such as ATS, REST API, SQL, Docker, STAR) and adds a short plain-English explanation.
+            </div>
+          </div>
+          <small id="simpleEnglishSaveStatus" class="text-muted" role="status" aria-live="polite"></small>
+        </div>
+      </div>
+      <script>
+        (function () {
+          var toggle = document.getElementById("simpleEnglishProfileToggle");
+          if (!toggle) return;
+          toggle.addEventListener("change", async function () {
+            var enabled = !!this.checked;
+            var badge = document.getElementById("simpleEnglishStatusBadge");
+            var statusEl = document.getElementById("simpleEnglishSaveStatus");
+            var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            var headers = { "Content-Type": "application/json" };
+            if (csrfMeta) headers["X-CSRFToken"] = csrfMeta.getAttribute("content") || "";
+            this.disabled = true;
+            try {
+              var res = await fetch("/api/settings/simple-english", {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify({ simple_english: enabled })
+              });
+              var data = await res.json();
+              if (data && data.success) {
+                var active = !!data.simple_english;
+                document.querySelectorAll(".simple-english-toggle").forEach(function (el) {
+                  el.checked = active;
+                });
+                if (badge) {
+                  badge.textContent = active ? "Simple English On" : "Standard English";
+                  badge.className = "badge border px-3 py-1 rounded-pill fw-semibold " + (active ? "bg-success-subtle text-success border-success-subtle" : "bg-secondary-subtle text-secondary");
+                }
+                if (statusEl) statusEl.textContent = "Saved";
+              } else {
+                this.checked = !enabled;
+                if (statusEl) statusEl.textContent = "Could not save";
+              }
+            } catch (err) {
+              this.checked = !enabled;
+              if (statusEl) statusEl.textContent = "Network error";
+            } finally {
+              this.disabled = false;
+            }
+          });
+        })();
+      </script>
     </div>
 
     <!-- Active Sessions Section (#473) -->
