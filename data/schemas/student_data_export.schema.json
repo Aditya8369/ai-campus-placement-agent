@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ai-campus-placement-agent.local/schemas/student_data_export.schema.json",
+  "title": "StudentPersonalDataExport",
+  "description": "JSON Schema describing full personal data exports from utils/student_data_exporter.py (#2006).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "metadata",
+    "profile",
+    "placement_analyses",
+    "job_applications",
+    "preparation_notes",
+    "mock_interviews",
+    "coding_bookmarks",
+    "calendar_events",
+    "summary_counts"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["schema_version", "export_version", "exported_at", "student_id", "data_controller"],
+      "properties": {
+        "schema_version": { "type": "string", "const": "1.0.0" },
+        "export_version": { "type": "string" },
+        "exported_at": { "type": "string" },
+        "student_id": { "type": "string" },
+        "data_controller": { "type": "string" }
+      }
+    },
+    "profile": { "type": "object" },
+    "placement_analyses": { "type": "array" },
+    "job_applications": { "type": "array" },
+    "preparation_notes": { "type": "array" },
+    "mock_interviews": { "type": "array" },
+    "coding_bookmarks": { "type": "array" },
+    "interview_bookmarks": { "type": "array" },
+    "analysis_annotations": { "type": "array" },
+    "calendar_events": { "type": "array" },
+    "batch_comparisons": { "type": "array" },
+    "coding_submissions": { "type": "array" },
+    "aptitude_attempts": { "type": "array" },
+    "gd_practice_attempts": { "type": "array" },
+    "summary_counts": {
+      "type": "object",
+      "required": [
+        "analyses_count",
+        "job_applications_count",
+        "notes_count",
+        "interviews_count",
+        "bookmarks_count",
+        "calendar_events_count"
+      ]
+    }
+  }
+}

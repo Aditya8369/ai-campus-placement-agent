@@ -1467,6 +1467,7 @@ def export_interview_json(analysis_id: str):
     session_summary = live_interview_agent.calculate_session_summary(answers_recorded) if answers_recorded else {}
 
     export_data = {
+        "schema_version": "1.0",
         "analysis_id": analysis_id,
         "company_name": company_name,
         "completed": bool(session.get("completed", 0)),

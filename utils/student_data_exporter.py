@@ -485,9 +485,13 @@ def _build_summary_counts(counts: Dict[str, int]) -> Dict[str, int]:
     }
 
 
+STUDENT_EXPORT_SCHEMA_VERSION = "1.0.0"
+
+
 def _metadata_payload(sid: str) -> Dict[str, Any]:
     return {
-        "export_version": "1.0.0",
+        "schema_version": STUDENT_EXPORT_SCHEMA_VERSION,
+        "export_version": STUDENT_EXPORT_SCHEMA_VERSION,
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "student_id": sid,
         "data_controller": "AI Campus Placement Agent",
@@ -505,6 +509,7 @@ def build_student_data_export_manifest(student_id: str) -> Dict[str, Any]:
 
     with get_db_connection() as conn:
         manifest: Dict[str, Any] = {
+            "schema_version": STUDENT_EXPORT_SCHEMA_VERSION,
             "metadata": _metadata_payload(sid),
             "profile": _fetch_profile_section(conn, sid),
         }
@@ -543,7 +548,8 @@ def stream_student_data_json_chunks(
     with get_db_connection() as conn:
         metadata_json = json.dumps(_metadata_payload(sid), ensure_ascii=False)
         profile_json = json.dumps(_fetch_profile_section(conn, sid), ensure_ascii=False)
-        yield f'{{\n  "metadata": {metadata_json},\n  "profile": {profile_json}'
+        schema_ver_json = json.dumps(STUDENT_EXPORT_SCHEMA_VERSION)
+        yield f'{{\n  "schema_version": {schema_ver_json},\n  "metadata": {metadata_json},\n  "profile": {profile_json}'
 
         for section_key, table_name, query_builder, transform_fn in _EXPORT_SECTIONS:
             buffer: List[str] = [f',\n  "{section_key}": [']
