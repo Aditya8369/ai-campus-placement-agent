@@ -76,7 +76,15 @@ class CoordinatorAgent:
         prompt_version = getattr(Config, "PROMPT_VERSION", "2026.12.1")
         use_simple = bool(simple_english or selected_options.get("simple_english"))
 
-        prompt_body = f"""
+        from utils.job_description_limits import (
+            JOB_DESCRIPTION_MAX_CHARS,
+            build_jd_truncation_metadata,
+            prepare_job_description,
+        )
+
+        jd_prep_prompt = prepare_job_description(job_description, max_chars=JOB_DESCRIPTION_MAX_CHARS)
+
+        return f"""
 [PromptVersion: {prompt_version}]
 You are the CoordinatorAgent for the AI Campus Placement Agent.
 Analyze the candidate's resume against the target role and company, and return a single structured JSON response.
@@ -84,7 +92,7 @@ Analyze the candidate's resume against the target role and company, and return a
 Target Company: {company_name}
 Target Role: {target_role}
 Job Description:
-{job_description[:4000]}
+{jd_prep_prompt['text'] or 'Not provided'}
 
 Candidate Resume Text:
 {resume_text[:8000]}
@@ -205,8 +213,16 @@ Candidate Resume Text:
         jd_threat = detect_prompt_injection(job_description or redacted_jd)
 
         # Treat uploaded resume and pasted job descriptions as untrusted inputs
+        from utils.job_description_limits import (
+            JOB_DESCRIPTION_MAX_CHARS,
+            build_jd_truncation_metadata,
+            prepare_job_description,
+        )
+
+        jd_prepared = prepare_job_description(redacted_jd, max_chars=JOB_DESCRIPTION_MAX_CHARS)
         sanitized_resume = sanitize_untrusted_text(redacted_resume, max_length=25000)
-        sanitized_jd = sanitize_untrusted_text(redacted_jd, max_length=15000)
+        sanitized_jd = sanitize_untrusted_text(jd_prepared["text"], max_length=JOB_DESCRIPTION_MAX_CHARS)
+        coordinator_jd_truncation = build_jd_truncation_metadata(jd_prepared)
 
         # If sanitized text revealed further threats (e.g. decoded entities)
         if not resume_threat["is_suspicious"]:
@@ -529,6 +545,8 @@ Candidate Resume Text:
 
             }
         }
+        if coordinator_jd_truncation:
+            combined_payload["jd_truncation"] = coordinator_jd_truncation
         if pipeline_result.section_errors:
             combined_payload["section_errors"] = dict(pipeline_result.section_errors)
         try:
