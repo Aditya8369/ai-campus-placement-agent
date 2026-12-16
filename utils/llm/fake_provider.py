@@ -11,7 +11,14 @@ import json
 import os
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union
 
-from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from utils.llm.base import (
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    TokenUsage,
+    is_truncated_finish_reason,
+    normalize_finish_reason,
+)
 
 FakeResponder = Callable[[LLMRequest], Union[str, Dict[str, Any], List[Any], LLMResponse]]
 
@@ -229,6 +236,10 @@ class FakeLLMProvider(LLMProvider):
         if isinstance(item, Exception):
             raise item
         if isinstance(item, LLMResponse):
+            if not item.finish_reason:
+                item.finish_reason = "STOP"
+            if is_truncated_finish_reason(item.finish_reason):
+                item.truncated = True
             return item
 
         text = json.dumps(item) if isinstance(item, (dict, list)) else str(item)
@@ -244,6 +255,8 @@ class FakeLLMProvider(LLMProvider):
             model=request.model or self.default_model,
             provider=self.provider_name,
             raw_response=item,
+            finish_reason="STOP",
+            truncated=False,
         )
 
     def generate_text(self, request: LLMRequest) -> LLMResponse:

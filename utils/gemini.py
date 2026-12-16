@@ -15,13 +15,14 @@ from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
 
 import config
 
-from utils.llm.base import LLMResponse
+from utils.llm.base import LLMResponse, is_truncated_finish_reason, normalize_finish_reason
 from utils.llm.errors import (
     RETRYABLE_HTTP_STATUS_CODES,
     AIAnalysisError,
     AIAuthError,
     AIBadRequestError,
     AINetworkError,
+    AIOutputTruncatedError,
     AIRateLimitError,
     AIResponseFormatError,
     AIServiceUnavailableError,
@@ -259,6 +260,7 @@ def generate_text_response(
     feature: Optional[str] = None,
     model: Optional[str] = None,
     temperature: float = 0.2,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> LLMResponse:
     """Generates plain text (plus normalized `TokenUsage`) using the configured LLM provider."""
@@ -276,6 +278,7 @@ def generate_text_response(
         jitter=jitter,
         request_timeout=request_timeout,
         feature=feature,
+        retry_on_truncation=retry_on_truncation,
         _sleep_fn=_sleep_fn,
     )
 
@@ -294,6 +297,7 @@ def generate_json_response(
     _sleep_fn: Callable[[float], None] = time.sleep,
     schema_hint: Optional[Dict[str, Any]] = None,
     model: Optional[str] = None,
+    retry_on_truncation: bool = True,
 ) -> dict:
     """
     Sends a structured JSON generation request through the active LLM provider
@@ -314,6 +318,7 @@ def generate_json_response(
         jitter=jitter,
         request_timeout=request_timeout,
         feature=feature,
+        retry_on_truncation=retry_on_truncation,
         _sleep_fn=_sleep_fn,
     )
 
@@ -364,10 +369,13 @@ __all__ = [
     "AIAuthError",
     "AIBadRequestError",
     "AINetworkError",
+    "AIOutputTruncatedError",
     "AIRateLimitError",
     "AIResponseFormatError",
     "AIServiceUnavailableError",
     "AITimeoutError",
+    "is_truncated_finish_reason",
+    "normalize_finish_reason",
     "STANDARD_ANALYSIS_SECTIONS",
     "_extract_json_string",
     "_GeminiLoggingScrubFilter",
