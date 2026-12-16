@@ -1998,9 +1998,16 @@ def dashboard(analysis_id: str) -> str:
     elif not isinstance(raw_missing, list):
         raw_missing = []
 
-    # Normalize skill synonyms and aliases before matching (#843)
-    from utils.skill_alias_service import reconcile_matched_and_missing_skills
-    clean_matched, clean_missing = reconcile_matched_and_missing_skills(raw_matched, raw_missing)
+    # Normalize skill synonyms and aliases before matching (#843, #2004)
+    from utils.skill_alias_service import reconcile_skills_with_matched_forms
+    reconciled = reconcile_skills_with_matched_forms(
+        raw_matched,
+        raw_missing,
+        resume_text=raw_resume or "",
+    )
+    clean_matched = reconciled["matched_skills"]
+    clean_missing = reconciled["missing_skills"]
+    matched_forms_map = reconciled["matched_forms"]
 
     matched_count = len(clean_matched)
     missing_count = len(clean_missing)
@@ -2021,6 +2028,7 @@ def dashboard(analysis_id: str) -> str:
     skills_comparison = {
         "matched_skills": clean_matched,
         "missing_skills": clean_missing,
+        "matched_forms": matched_forms_map,
         "matched_count": matched_count,
         "missing_count": missing_count,
         "total_skills": total_skills,
