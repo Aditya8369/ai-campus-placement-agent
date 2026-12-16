@@ -14,6 +14,7 @@ from utils.gemini import (
     generate_json_response,
     stream_json_response_sections,
     create_safe_fallback_analysis_payload,
+    AIOutputTruncatedError,
     AIResponseFormatError,
     scrub_api_key,
 )
@@ -260,6 +261,9 @@ Candidate Resume Text:
                 prompt=user_prompt,
                 feature="analysis"
             )
+        except AIOutputTruncatedError:
+            logger.error("CoordinatorAgent: Output remained truncated at token limit after compacted retry.")
+            raise
         except AIResponseFormatError as fmt_err:
             logger.warning(
                 f"CoordinatorAgent: Primary AI JSON generation failed ({fmt_err}). "

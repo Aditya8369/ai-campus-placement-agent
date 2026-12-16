@@ -48,6 +48,32 @@ class LLMRequest:
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
+TRUNCATED_FINISH_REASONS = frozenset(
+    {
+        "MAX_TOKENS",
+        "LENGTH",
+        "FINISH_REASON_MAX_TOKENS",
+        "MODEL_LENGTH",
+    }
+)
+
+
+def normalize_finish_reason(raw_reason: Any) -> str:
+    """Normalize provider/SDK enum or string finish reasons to uppercase token names."""
+    if raw_reason is None:
+        return ""
+    name = getattr(raw_reason, "name", None)
+    value = str(name if name is not None else raw_reason).strip().upper()
+    if "." in value:
+        value = value.rsplit(".", 1)[-1]
+    return value
+
+
+def is_truncated_finish_reason(raw_reason: Any) -> bool:
+    """Return True when the model stopped because it reached the output token limit."""
+    return normalize_finish_reason(raw_reason) in TRUNCATED_FINISH_REASONS
+
+
 @dataclass
 class LLMResponse:
     """Normalized response returned by an LLMProvider."""
@@ -57,6 +83,8 @@ class LLMResponse:
     model: str = ""
     provider: str = ""
     raw_response: Any = None
+    finish_reason: str = ""
+    truncated: bool = False
 
 
 class LLMProvider(ABC):

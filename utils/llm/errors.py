@@ -231,6 +231,27 @@ class AIResponseFormatError(AIAnalysisError):
         )
 
 
+class AIOutputTruncatedError(AIResponseFormatError):
+    """Raised when model output hits the max token limit (finish_reason=MAX_TOKENS/length)."""
+
+    def __init__(
+        self,
+        message: str = "AI output was truncated at the token limit",
+        user_friendly_message: Optional[str] = None,
+        finish_reason: str = "MAX_TOKENS",
+    ):
+        self.finish_reason = finish_reason or "MAX_TOKENS"
+        self.was_truncated = True
+        super().__init__(
+            message=message,
+            user_friendly_message=user_friendly_message
+            or (
+                "The AI response hit the output token limit and was cut off before finishing. "
+                "Partial output was discarded; please try again with a shorter resume or job description."
+            ),
+        )
+
+
 class AIServiceUnavailableError(AIAnalysisError):
     """Raised when the AI provider returns 500, 503, or overload errors."""
 

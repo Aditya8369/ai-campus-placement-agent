@@ -24,10 +24,18 @@ import time
 from typing import Any, Callable, Dict, Generator, Iterator, List, Optional, Set, Tuple, Union
 
 import config
-from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from utils.llm.base import (
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    TokenUsage,
+    is_truncated_finish_reason,
+    normalize_finish_reason,
+)
 from utils.llm.errors import (
     AIAnalysisError,
     AIBadRequestError,
+    AIOutputTruncatedError,
     AIResponseFormatError,
     _AISecretScrubFilter,
     classify_provider_error,
@@ -345,6 +353,35 @@ def _provider_display_label(provider: LLMProvider) -> str:
 # Shared Retry / Timeout / Error-Mapping Execution Entry Points
 # ==============================================================================
 
+_COMPACT_RETRY_NOTE = "\n[Concise mode: keep responses brief to avoid token truncation.]"
+
+
+def _build_smaller_prompt_for_truncation_retry(prompt_text: str) -> str:
+    """
+    Build a strictly smaller/more concise prompt when a model response hit the
+    output token limit (#2001). Preserves head + tail context when trimming long text.
+    """
+    raw = str(prompt_text or "").strip()
+    collapsed = re.sub(r"[ \t]{2,}", " ", raw)
+    collapsed = re.sub(r"\n{3,}", "\n\n", collapsed)
+    orig_len = len(raw)
+
+    if orig_len <= 80:
+        return collapsed[: max(1, orig_len - 1)] if len(collapsed) >= orig_len else collapsed
+
+    budget = max(80, int(orig_len * 0.6) - len(_COMPACT_RETRY_NOTE))
+    if len(collapsed) > budget:
+        head_len = max(40, int(budget * 0.65))
+        tail_len = max(20, budget - head_len - 8)
+        compacted = f"{collapsed[:head_len]}\n...\n{collapsed[-tail_len:]}{_COMPACT_RETRY_NOTE}"
+    else:
+        compacted = f"{collapsed}{_COMPACT_RETRY_NOTE}"
+        if len(compacted) >= orig_len:
+            keep = max(40, orig_len - len(_COMPACT_RETRY_NOTE) - 1)
+            compacted = f"{collapsed[:keep]}{_COMPACT_RETRY_NOTE}"
+    return compacted
+
+
 def _execute_with_retry(
     *,
     system_instruction: str,
@@ -363,6 +400,7 @@ def _execute_with_retry(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
     provider: Optional[LLMProvider] = None,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Tuple[LLMResponse, TokenUsage, LLMProvider]:
     """
@@ -421,7 +459,11 @@ def _execute_with_retry(
         feature=effective_feature,
     )
 
-    for attempt in range(1, total_attempts + 1):
+    truncation_compacted = False
+    allow_truncation_retry = bool(retry_on_truncation and max_attempts != 1)
+    max_loop_attempts = total_attempts + (1 if allow_truncation_retry else 0)
+
+    for attempt in range(1, max_loop_attempts + 1):
         start_time = time.time()
         try:
             logger.info(
@@ -438,6 +480,50 @@ def _execute_with_retry(
             )
             latency_ms = int((time.time() - start_time) * 1000)
             raw_text = getattr(response, "text", "") or ""
+            finish_reason = normalize_finish_reason(getattr(response, "finish_reason", ""))
+            was_truncated = bool(getattr(response, "truncated", False)) or is_truncated_finish_reason(
+                finish_reason
+            )
+            logger.debug(
+                "%s call completed with finish_reason=%s truncated=%s",
+                display_label,
+                finish_reason or "UNSPECIFIED",
+                was_truncated,
+            )
+
+            if was_truncated:
+                reason_label = finish_reason or "MAX_TOKENS"
+                logger.warning(
+                    "%s response hit output token limit (finish_reason=%s) on attempt %d.",
+                    display_label,
+                    reason_label,
+                    attempt,
+                )
+                if allow_truncation_retry and not truncation_compacted:
+                    truncation_compacted = True
+                    req = LLMRequest(
+                        prompt=_build_smaller_prompt_for_truncation_retry(req.prompt),
+                        system_instruction=req.system_instruction,
+                        temperature=req.temperature,
+                        timeout=req.timeout,
+                        model=req.model,
+                        schema_hint=req.schema_hint,
+                        feature=req.feature,
+                        metadata={**req.metadata, "truncation_retry": True},
+                    )
+                    logger.info(
+                        "Retrying %s request with compacted prompt (new_chars=%d) after %s.",
+                        display_label,
+                        len(req.prompt),
+                        reason_label,
+                    )
+                    continue
+
+                raise AIOutputTruncatedError(
+                    f"{display_label} response was truncated at the output token limit (finish_reason={reason_label}).",
+                    finish_reason=reason_label,
+                )
+
             if not raw_text or not raw_text.strip():
                 logger.error("%s returned an empty or null text response.", display_label)
                 raise AIResponseFormatError(
@@ -458,7 +544,7 @@ def _execute_with_retry(
             )
             return response, resolved_usage, active_provider
 
-        except AIResponseFormatError:
+        except AIResponseFormatError as fmt_exc:
             latency_ms = int((time.time() - start_time) * 1000)
             _record_failure_telemetry(
                 endpoint=endpoint_label,
@@ -466,7 +552,7 @@ def _execute_with_retry(
                 model_name=effective_model,
                 latency_ms=latency_ms,
                 prompt=prompt,
-                error_type="AIResponseFormatError",
+                error_type=fmt_exc.__class__.__name__,
                 log_db=False,
             )
             raise
@@ -544,6 +630,7 @@ def generate_text(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
     provider: Optional[LLMProvider] = None,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> LLMResponse:
     """
@@ -566,6 +653,7 @@ def generate_text(
         request_timeout=request_timeout,
         feature=feature,
         provider=provider,
+        retry_on_truncation=retry_on_truncation,
         _sleep_fn=_sleep_fn,
     )
     try:
@@ -600,6 +688,7 @@ def generate_json(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
     provider: Optional[LLMProvider] = None,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> Union[Dict[str, Any], List[Any]]:
     """
@@ -623,10 +712,18 @@ def generate_json(
         request_timeout=request_timeout,
         feature=feature,
         provider=provider,
+        retry_on_truncation=retry_on_truncation,
         _sleep_fn=_sleep_fn,
     )
 
     display_label = _provider_display_label(active_provider)
+    finish_reason = normalize_finish_reason(getattr(response, "finish_reason", ""))
+    if bool(getattr(response, "truncated", False)) or is_truncated_finish_reason(finish_reason):
+        raise AIOutputTruncatedError(
+            f"{display_label} output was truncated (finish_reason={finish_reason or 'MAX_TOKENS'}); refusing partial JSON.",
+            finish_reason=finish_reason or "MAX_TOKENS",
+        )
+
     raw_text = response.text
 
     try:
@@ -821,6 +918,34 @@ def stream_json_sections(
         ):
             logger.info("Streamed final section complete: '%s'", sec_name)
             yield (sec_name, sec_data)
+
+        if buffer.strip():
+            try:
+                json.loads(extract_json_string(buffer))
+            except Exception as incomplete_err:
+                raise AIOutputTruncatedError(
+                    f"{display_label} stream ended with incomplete JSON ({incomplete_err}).",
+                    finish_reason="MAX_TOKENS",
+                ) from incomplete_err
+
+    except AIOutputTruncatedError as trunc_err:
+        logger.warning(
+            "Truncated %s stream discarded before completion: %s (completed_sections=%s)",
+            display_label,
+            trunc_err,
+            list(completed_sections),
+        )
+        yield (
+            "_stream_error",
+            {
+                "error": trunc_err.user_friendly_message,
+                "error_details": scrub_api_key(str(trunc_err)),
+                "truncated": True,
+                "finish_reason": trunc_err.finish_reason,
+                "partial_discarded": True,
+                "completed_sections": list(completed_sections),
+            },
+        )
 
     except Exception as stream_err:
         classified = classify_provider_error(stream_err, provider_name=f"{display_label} API")
