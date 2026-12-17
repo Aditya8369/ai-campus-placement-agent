@@ -1,0 +1,53 @@
+Taylor Mock
+taylor.mock@example.org | (555) 550-0505 | linkedin.com/in/taylor-mock | github.com/taylor-mock
+
+Professional Summary
+Full-stack and platform engineer with broad academic research, internship history, open-source tooling contributions, and production web engineering experience across Python, TypeScript, cloud infrastructure, and relational databases.
+
+Education
+Master of Technology in Computer Science and Engineering
+Westbrook Technical University
+2023 - 2025 | CGPA: 9.2/10
+Coursework: Distributed Systems, Compiler Design, Database Internals, Machine Learning, Computer Networks
+
+Bachelor of Technology in Information Technology
+Silverpine Engineering College
+2019 - 2023 | CGPA: 8.8/10
+
+Technical Skills
+Languages: Python, TypeScript, JavaScript, Go, Java, C++, SQL
+Frameworks: Flask, FastAPI, Django, React, Next.js, Node.js, Express.js
+Databases & Storage: PostgreSQL, MySQL, SQLite, Redis, MongoDB
+DevOps & Testing: Docker, Kubernetes, AWS, Linux, Git, GitHub Actions, PyTest, Jest, CI/CD
+
+Work Experience
+Software Engineer at Bluecrest Systems
+Jun 2025 - Present
+- Engineered multi-region webhook delivery workers in Python and Redis handling 8M+ daily callbacks.
+- Standardized OpenAPI schemas and CI contract tests across 14 backend microservices.
+- Automated PostgreSQL backup verification drills and cut recovery time objective by 40%.
+
+Backend Engineering Intern at Riverbend Analytics
+May 2024 - Aug 2024
+- Built streaming ETL jobs with Python, FastAPI, and PostgreSQL for campus telemetry dashboards.
+- Reduced API cold-start latency by 33% via lazy model initialization and connection pooling.
+
+Teaching Assistant (Algorithms & Systems) at Westbrook Technical University
+Sep 2023 - Apr 2024
+- Led weekly lab sections for 90 undergraduate students on graph algorithms and SQL indexing.
+- Built automated grading harnesses in PyTest and Docker for 12 programming assignments.
+
+Projects
+1. Distributed Log Compactor | Go, Docker, SQLite
+- Implemented segmented write-ahead log compaction and deterministic snapshot recovery benchmarks.
+2. Campus Interview Sandbox | Python, Flask, React, PostgreSQL
+- Built timed mock interview workflows, rubric evaluation cards, and printable PDF reports.
+3. Static Route Contract Checker | Python, AST, PyTest
+- Authored static analyzer verifying frontend links against registered backend URL rules.
+4. Query Plan Regression Harness | SQLite, Python, GitHub Actions
+- Created automated EXPLAIN QUERY PLAN checks detecting unintended full-table scans in PRs.
+
+Certifications & Publications
+- AWS Certified Developer - Associate (2025)
+- Publication: "Deterministic Testing for Multi-Agent Placement Workflows", Synthetic Systems Workshop, 2025
+- Winner, Example University National Systems Hackathon (2024)
