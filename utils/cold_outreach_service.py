@@ -234,9 +234,11 @@ def _polish_with_ai(prompt: str, api_key: str) -> str:
     """Isolated Gemini call wrapper so tests can cleanly mock AI polishing."""
     import google.genai as genai  # type: ignore
 
+    from utils.llm.gemini_provider import extract_gemini_response_text
+
     client = genai.Client(api_key=api_key)
     resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-    return (getattr(resp, "text", "") or "").strip()
+    return extract_gemini_response_text(resp, provider_label="Cold Outreach Gemini").strip()
 
 
 def _build_deterministic_message(

@@ -695,6 +695,7 @@ def analyze():
 
         # Synchronous execution fallback (preserves 100% test compatibility)
         is_basic_analysis = False
+        fallback_notice = None
         try:
             analysis_payload = coordinator_agent.analyze(
                 resume_text=extracted_resume_text,
@@ -712,6 +713,7 @@ def analyze():
                 error_reason=scrub_api_key(friendly_err)
             )
             is_basic_analysis = True
+            fallback_notice = friendly_err
 
         stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
         stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
@@ -756,7 +758,11 @@ def analyze():
             )
 
         if is_basic_analysis:
-            flash("AI services are temporarily unavailable. Displaying basic rule-based analysis.", "info")
+            flash(
+                fallback_notice
+                or "AI services are temporarily unavailable. Displaying basic rule-based analysis.",
+                "warning" if fallback_notice else "info",
+            )
 
         if isinstance(analysis_payload, dict) and analysis_payload.get("security_warning"):
             flash(analysis_payload["security_warning"], "warning")
@@ -1220,6 +1226,7 @@ def rerun_analysis(analysis_id: str):
 
     try:
         is_basic = False
+        fallback_notice = None
         try:
             analysis_payload = coordinator_agent.analyze(
                 resume_text=resume_text,
@@ -1238,6 +1245,7 @@ def rerun_analysis(analysis_id: str):
                 error_reason=scrub_api_key(friendly_err)
             )
             is_basic = True
+            fallback_notice = friendly_err
 
         save_analysis(
             analysis_id=new_analysis_id,
@@ -1258,7 +1266,11 @@ def rerun_analysis(analysis_id: str):
             )
 
         if is_basic:
-            flash("AI services are still unavailable. Displaying basic rule-based analysis.", "info")
+            flash(
+                fallback_notice
+                or "AI services are still unavailable. Displaying basic rule-based analysis.",
+                "warning" if fallback_notice else "info",
+            )
         else:
             flash("Analysis re-run complete! Fresh evaluation generated.", "success")
 

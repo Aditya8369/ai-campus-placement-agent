@@ -688,6 +688,8 @@ def generate_optional_wording_suggestion(
     try:
         import google.genai as genai  # type: ignore
 
+        from utils.llm.gemini_provider import extract_gemini_response_text
+
         client = genai.Client(api_key=api_key)
         prompt = (
             f"Give ONE concise resume bullet wording suggestion (max 28 words, no preamble) for:\n"
@@ -695,7 +697,7 @@ def generate_optional_wording_suggestion(
             f"Role context: {(job_description or company_name)[:400]}"
         )
         resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-        text = (getattr(resp, "text", "") or "").strip()
+        text = extract_gemini_response_text(resp, provider_label="Tailoring Checklist Gemini").strip()
         if text:
             return {"source": "ai", "suggestion": text[:300]}
     except Exception as exc:

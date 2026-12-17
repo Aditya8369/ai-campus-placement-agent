@@ -28,6 +28,8 @@ from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
 from utils.llm.errors import (
     AIAnalysisError,
     AIBadRequestError,
+    AIBlockedResponseError,
+    AIEmptyResponseError,
     AIResponseFormatError,
     _AISecretScrubFilter,
     classify_provider_error,
@@ -439,9 +441,10 @@ def _execute_with_retry(
             latency_ms = int((time.time() - start_time) * 1000)
             raw_text = getattr(response, "text", "") or ""
             if not raw_text or not raw_text.strip():
-                logger.error("%s returned an empty or null text response.", display_label)
-                raise AIResponseFormatError(
-                    f"{display_label} returned an empty response. The model may have truncated output."
+                logger.warning("%s returned an empty or null text response.", display_label)
+                raise AIEmptyResponseError(
+                    reason="blank text response",
+                    provider_label=f"{display_label} API",
                 )
 
             resolved_usage = response.usage.resolved(
@@ -458,15 +461,21 @@ def _execute_with_retry(
             )
             return response, resolved_usage, active_provider
 
-        except AIResponseFormatError:
+        except AIResponseFormatError as fmt_err:
             latency_ms = int((time.time() - start_time) * 1000)
+            logger.warning(
+                "%s response rejected (%s): %s",
+                display_label,
+                fmt_err.__class__.__name__,
+                scrub_api_key(str(fmt_err)),
+            )
             _record_failure_telemetry(
                 endpoint=endpoint_label,
                 feature=effective_feature,
                 model_name=effective_model,
                 latency_ms=latency_ms,
                 prompt=prompt,
-                error_type="AIResponseFormatError",
+                error_type=fmt_err.__class__.__name__,
                 log_db=False,
             )
             raise
@@ -821,6 +830,13 @@ def stream_json_sections(
         ):
             logger.info("Streamed final section complete: '%s'", sec_name)
             yield (sec_name, sec_data)
+
+        if not buffer.strip():
+            logger.warning("%s streaming response was empty (no content chunks received).", display_label)
+            raise AIEmptyResponseError(
+                reason="empty stream response",
+                provider_label=f"{display_label} API",
+            )
 
     except Exception as stream_err:
         classified = classify_provider_error(stream_err, provider_name=f"{display_label} API")

@@ -14,6 +14,7 @@ from utils.gemini import (
     generate_json_response,
     stream_json_response_sections,
     create_safe_fallback_analysis_payload,
+    AIBlockedResponseError,
     AIResponseFormatError,
     scrub_api_key,
 )
@@ -238,6 +239,12 @@ Candidate Resume Text:
                 prompt=user_prompt,
                 feature="analysis"
             )
+        except AIBlockedResponseError as blocked_err:
+            logger.warning(
+                "CoordinatorAgent: AI response blocked (%s); aborting without retrying raw prompt.",
+                blocked_err.block_reason,
+            )
+            raise
         except AIResponseFormatError as fmt_err:
             logger.warning(
                 f"CoordinatorAgent: Primary AI JSON generation failed ({fmt_err}). "

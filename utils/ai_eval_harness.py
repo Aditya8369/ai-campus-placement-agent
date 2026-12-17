@@ -564,6 +564,8 @@ def invoke_real_model(
     from google import genai
     from google.genai import types
 
+    from utils.llm.gemini_provider import extract_gemini_response_text
+
     resolved_model = model_name or os.getenv("AI_EVAL_MODEL") or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
     client = genai.Client(api_key=api_key.strip())
     resp = client.models.generate_content(
@@ -575,7 +577,7 @@ def invoke_real_model(
             temperature=0.1,
         ),
     )
-    raw_text = getattr(resp, "text", "") or ""
+    raw_text = extract_gemini_response_text(resp, provider_label="AI Eval Harness")
     cleaned = _strip_json_fences(raw_text)
     if not cleaned:
         return {}
