@@ -196,6 +196,7 @@ class CodingSolutionsExportService:
             solutions = [s for s in solutions if s["problem_id"] == problem_id]
 
         return {
+            "schema_version": "1.0",
             "student_id": student_id,
             "export_timestamp": datetime.now(timezone.utc).isoformat(),
             "total_solutions": len(solutions),

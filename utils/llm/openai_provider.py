@@ -17,7 +17,14 @@ import urllib.request
 from typing import Any, Callable, Dict, Optional
 
 import config
-from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
+from utils.llm.base import (
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    TokenUsage,
+    is_truncated_finish_reason,
+    normalize_finish_reason,
+)
 from utils.llm.errors import AIAuthError, AIResponseFormatError
 
 logger = logging.getLogger(__name__)
@@ -156,10 +163,22 @@ class OpenAICompatibleProvider(LLMProvider):
             else float(getattr(config, "AI_REQUEST_TIMEOUT", 30.0))
         )
 
+        effective_temp = (
+            float(request.temperature)
+            if request.temperature is not None
+            else float(getattr(config, "AI_TEMPERATURE", getattr(config, "GEMINI_TEMPERATURE", 0.0)))
+        )
+        effective_top_p = (
+            float(request.top_p)
+            if request.top_p is not None
+            else float(getattr(config, "AI_TOP_P", getattr(config, "GEMINI_TOP_P", 0.1)))
+        )
+
         payload: Dict[str, Any] = {
             "model": model,
             "messages": self._build_messages(request, json_mode=json_mode),
-            "temperature": request.temperature,
+            "temperature": effective_temp,
+            "top_p": effective_top_p,
         }
         if json_mode:
             if isinstance(request.schema_hint, dict) and (
@@ -218,6 +237,7 @@ class OpenAICompatibleProvider(LLMProvider):
             raise AIResponseFormatError("OpenAI-compatible response contained no choices.")
 
         message = choices[0].get("message") or {}
+        finish_reason = normalize_finish_reason(choices[0].get("finish_reason"))
         content = message.get("content", "")
         if isinstance(content, list):
             # Support multi-part content blocks returned by some gateways
@@ -241,6 +261,8 @@ class OpenAICompatibleProvider(LLMProvider):
             model=str(data.get("model") or model),
             provider=self.provider_name,
             raw_response=data,
+            finish_reason=finish_reason,
+            truncated=is_truncated_finish_reason(finish_reason),
         )
 
     def generate_text(self, request: LLMRequest) -> LLMResponse:

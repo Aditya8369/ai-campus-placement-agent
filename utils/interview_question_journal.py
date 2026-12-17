@@ -256,6 +256,7 @@ def convert_entry_to_practice_items(
 def export_journal_json(state: Dict[str, Any]) -> str:
     """Export the journal entries and practice items as formatted JSON."""
     payload = {
+        "schema_version": "1.0",
         "version": 1,
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "entries": state.get("entries", []),

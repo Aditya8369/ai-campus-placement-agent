@@ -282,7 +282,9 @@
       <p class="meta">
         Preparation analysis and learning roadmap for <strong>{{ report_data.company_name }}</strong>.
         {% if customization and customization.target_role %}Target Role: <strong>{{ customization.target_role }}</strong>. {% endif %}
-        Resume: {{ report_data.resume_filename }}. Evaluated: {{ report_data.created_at }}.
+        Resume: {{ report_data.resume_filename }}.
+        Generated: <span id="reportGeneratedDate">{{ report_data.generated_at if report_data.generated_at is defined and report_data.generated_at else (report_data.created_at if report_data.created_at else 'Unknown') }}</span>.
+        Model: <span id="reportModelName">{{ report_data.model_name if report_data.model_name is defined and report_data.model_name else 'Unknown' }}</span>.
       </p>
       <nav class="actions" aria-label="Report actions">
         <button type="button" class="button" id="btnOpenCustomizeModal" onclick="document.getElementById('customizeDialog').showModal()">

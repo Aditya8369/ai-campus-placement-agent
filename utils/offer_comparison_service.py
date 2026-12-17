@@ -134,9 +134,12 @@ def get_student_offers(student_id: str) -> List[Dict[str, Any]]:
         rows = cursor.fetchall()
         offers = []
         for r in rows:
+            from utils.formatters import format_package
+
             rec = dict(r)
             total_comp = round(rec["base_salary"] + rec["bonus"] + rec["equity_annual"], 2)
             rec["total_compensation"] = total_comp
+            rec["total_compensation_formatted"] = format_package(total_comp, default="₹0 (0 LPA)")
             offers.append(rec)
         return offers
     finally:
@@ -361,17 +364,24 @@ def compare_offer_breakdowns(
         else:
             weighted_score = round(sum(ratings.values()) / len(ratings), 2)
 
+        from utils.formatters import format_inr, format_package
+
         normalized_offers.append({
             "company": company,
             "role": role,
             "location": location,
             "fixed_pay": fixed_pay,
+            "fixed_pay_formatted": format_package(fixed_pay, default="₹0 (0 LPA)"),
             "variable_pay": variable_pay,
+            "variable_pay_formatted": format_package(variable_pay, default="₹0 (0 LPA)"),
             "bonus": bonus,
+            "bonus_formatted": format_inr(bonus, symbol=True, default="₹0"),
             "joining_bonus": bonus,
             "other_benefits": other_benefits,
+            "other_benefits_formatted": format_inr(other_benefits, symbol=True, default="₹0"),
             "bond_months": bond_months,
             "bond_penalty": bond_penalty,
+            "bond_penalty_formatted": format_inr(bond_penalty, symbol=True, default="₹0"),
             "notice_terms": notice_terms,
             "notice_or_bond_terms": notice_terms,
             "guaranteed_pay": guaranteed_pay,
@@ -379,9 +389,12 @@ def compare_offer_breakdowns(
             "recurring_package": recurring_package,
             "total_entered_package": total_entered_ctc,
             "normalised_yearly_guaranteed": guaranteed_pay,
+            "normalised_yearly_guaranteed_formatted": format_package(guaranteed_pay, default="₹0 (0 LPA)"),
             "normalised_yearly_bonus": normalised_yearly_bonus,
+            "normalised_yearly_bonus_formatted": format_inr(normalised_yearly_bonus, symbol=True, default="₹0"),
             "normalised_yearly_cash": normalised_yearly_cash,
             "normalised_yearly_total": normalised_yearly_total,
+            "normalised_yearly_total_formatted": format_package(normalised_yearly_total, default="₹0 (0 LPA)"),
             "normalised_yearly_after_bond": normalised_yearly_after_bond,
             "monthly_fixed_gross": monthly_fixed_gross,
             "is_estimate": True,

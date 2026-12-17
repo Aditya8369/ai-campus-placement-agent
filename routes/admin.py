@@ -134,20 +134,27 @@ def api_gemini_usage_summary():
     })
 
 
-@admin_bp.route("/admin/ai-metrics", methods=["GET"])
-def admin_ai_metrics_view():
-    """
-    Admin-only dashboard displaying daily call counts, average and 95th percentile
-    latency, failure rate, and a table of the most common error types (#434).
-    Requires administrator session, X-Admin-Key header, or admin_key query param.
-    """
+def _is_admin_request_authorized() -> bool:
+    """Verify administrator role via session, X-Admin-Key header, or admin_key query param."""
     admin_session = flask_session.get("is_admin") or (flask_session.get("user", {}).get("role") == "admin")
     admin_header = request.headers.get("X-Admin-Key")
     admin_param = request.args.get("admin_key")
     configured_key = getattr(config, "ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
+    return bool(
+        admin_session
+        or (admin_header and admin_header == configured_key)
+        or (admin_param and admin_param == configured_key)
+    )
 
-    is_admin = bool(admin_session or (admin_header and admin_header == configured_key) or (admin_param and admin_param == configured_key))
-    if not is_admin:
+
+@admin_bp.route("/admin/ai-metrics", methods=["GET"])
+def admin_ai_metrics_view():
+    """
+    Admin-only dashboard displaying daily call counts, average and 95th percentile
+    latency, failure rate, and a table of the most common error types (#434, #2005).
+    Requires administrator session, X-Admin-Key header, or admin_key query param.
+    """
+    if not _is_admin_request_authorized():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
     start_date = request.args.get("start_date")
@@ -169,13 +176,7 @@ def admin_ai_metrics_export_csv():
     Admin-only CSV export of AI call telemetry (#434).
     Requires administrator session, X-Admin-Key header, or admin_key query param.
     """
-    admin_session = flask_session.get("is_admin") or (flask_session.get("user", {}).get("role") == "admin")
-    admin_header = request.headers.get("X-Admin-Key")
-    admin_param = request.args.get("admin_key")
-    configured_key = getattr(config, "ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
-
-    is_admin = bool(admin_session or (admin_header and admin_header == configured_key) or (admin_param and admin_param == configured_key))
-    if not is_admin:
+    if not _is_admin_request_authorized():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
     start_date = request.args.get("start_date")
@@ -195,15 +196,9 @@ def admin_ai_metrics_export_csv():
 @admin_bp.route("/api/admin/ai-metrics", methods=["GET"])
 def api_admin_ai_metrics():
     """
-    Admin-only JSON API exposing AI call telemetry summary metrics (#434).
+    Admin-only JSON API exposing AI call telemetry summary metrics (#434, #2005).
     """
-    admin_session = flask_session.get("is_admin") or (flask_session.get("user", {}).get("role") == "admin")
-    admin_header = request.headers.get("X-Admin-Key")
-    admin_param = request.args.get("admin_key")
-    configured_key = getattr(config, "ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
-
-    is_admin = bool(admin_session or (admin_header and admin_header == configured_key) or (admin_param and admin_param == configured_key))
-    if not is_admin:
+    if not _is_admin_request_authorized():
         return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
 
     start_date = request.args.get("start_date")
@@ -217,6 +212,26 @@ def api_admin_ai_metrics():
         "status": "success",
         "data": summary
     })
+
+
+@admin_bp.route("/api/admin/ai-metrics/last-24h", methods=["GET"])
+def api_admin_ai_metrics_last_24h():
+    """
+    Admin-only JSON endpoint returning per-agent average latency, p95 latency,
+    and outcome/error counts over the last 24 hours (#2005).
+    """
+    if not _is_admin_request_authorized():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.ai_metrics import get_last_24h_agent_telemetry
+
+    try:
+        hours = max(1, min(168, int(request.args.get("hours", 24))))
+    except (TypeError, ValueError):
+        hours = 24
+
+    telemetry = get_last_24h_agent_telemetry(hours=hours)
+    return jsonify({"status": "success", "data": telemetry}), 200
 
 
 @admin_bp.route("/admin/performance", methods=["GET"])
@@ -2039,3 +2054,38 @@ def api_admin_company_import_audit_logs():
     limit = request.args.get("limit", 50, type=int)
     logs = get_company_import_audit_logs(limit=limit)
     return jsonify({"success": True, "audit_logs": logs}), 200
+
+
+@admin_bp.route("/api/admin/cache/status", methods=["GET"])
+def api_admin_cache_status():
+    """Return in-memory JSON data cache telemetry and startup validation summary (#2000)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from flask import current_app
+    from utils.dataset_cache_manager import get_json_cache_info
+
+    return jsonify(
+        {
+            "success": True,
+            "cache": get_json_cache_info(),
+            "startup_check": current_app.config.get("DATA_FILES_STARTUP_CHECK"),
+        }
+    ), 200
+
+
+@admin_bp.route("/api/admin/cache/reload-data", methods=["POST"])
+def api_admin_reload_json_data_caches():
+    """Admin action to clear and reload all cached static JSON data files (#2000)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from flask import current_app
+    from utils.dataset_cache_manager import reload_json_data_caches
+
+    data_dir = current_app.config.get("DATA_DIR")
+    report = reload_json_data_caches(data_dir=data_dir)
+    validation = report.get("validation") or {}
+    current_app.config["DATA_FILES_STARTUP_CHECK"] = validation
+    status_code = 200 if validation.get("valid", True) else 500
+    return jsonify({"success": validation.get("valid", True), **report}), status_code
