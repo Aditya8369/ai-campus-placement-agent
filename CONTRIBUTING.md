@@ -249,7 +249,14 @@ interrogate agents blueprints db routes utils --config pyproject.toml
 pdoc --docformat google -o docs/api agents blueprints db routes utils
 ```
 
-### Database Schema Migrations & Upgrade Snapshots
+### Database Schema, Data Dictionary & Upgrade Snapshots
+
+All tables, columns, SQL types, constraints, foreign keys, indexes, and sensitive (`PII`) column markings are documented in the [Database Data Dictionary](docs/data-dictionary.md). Whenever you add or alter a table or column, regenerate the dictionary and verify CI freshness:
+
+```bash
+python scripts/generate_data_dictionary.py
+python scripts/generate_data_dictionary.py --check
+```
 
 All schema changes are registered sequentially in `db/migrations.py` (`MIGRATIONS`). To ensure upgrading existing populated databases never breaks or drops data (#1143), SQL schema snapshots with sample rows live under `tests/fixtures/schema_snapshots/` and are verified in CI via `tests/test_migration_upgrade_snapshots.py`.
 
