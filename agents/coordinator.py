@@ -15,7 +15,7 @@ from utils.gemini import (
     get_last_used_model,
     stream_json_response_sections,
     create_safe_fallback_analysis_payload,
-    AIOutputTruncatedError,
+    AIBlockedResponseError,
     AIResponseFormatError,
     scrub_api_key,
 )
@@ -284,8 +284,11 @@ Candidate Resume Text:
                 prompt=user_prompt,
                 feature="analysis"
             )
-        except AIOutputTruncatedError:
-            logger.error("CoordinatorAgent: Output remained truncated at token limit after compacted retry.")
+        except AIBlockedResponseError as blocked_err:
+            logger.warning(
+                "CoordinatorAgent: AI response blocked (%s); aborting without retrying raw prompt.",
+                blocked_err.block_reason,
+            )
             raise
         except AIResponseFormatError as fmt_err:
             logger.warning(

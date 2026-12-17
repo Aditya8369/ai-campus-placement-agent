@@ -110,12 +110,14 @@ class GeminiHostedProvider(BaseLLMProvider):
                 cfg_kwargs["http_options"] = types.HttpOptions(timeout=int(request_timeout * 1000))
             except Exception:
                 pass
+        from utils.llm.gemini_provider import extract_gemini_response_text
+
         response = client.models.generate_content(
             model=self.model_name,
             contents=prompt,
             config=types.GenerateContentConfig(**cfg_kwargs),
         )
-        return getattr(response, "text", "") or ""
+        return extract_gemini_response_text(response, provider_label=f"GeminiProvider ({self.model_name})")
 
 
 class OllamaLocalProvider(BaseLLMProvider):

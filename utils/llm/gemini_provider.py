@@ -14,11 +14,216 @@ from typing import Any, Callable, Dict, Iterator, Optional
 
 import config
 from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
-from utils.llm.errors import AIAuthError, AIBadRequestError, scrub_api_key
+from utils.llm.errors import (
+    AIAuthError,
+    AIBlockedResponseError,
+    AIEmptyResponseError,
+    scrub_api_key,
+)
 
 logger = logging.getLogger(__name__)
 
 _PLACEHOLDER_KEY = "YOUR_GEMINI_API_KEY_HERE"
+_MISSING = object()
+_UNSPECIFIED_REASONS = {
+    "",
+    "NONE",
+    "UNSPECIFIED",
+    "BLOCK_REASON_UNSPECIFIED",
+    "FINISH_REASON_UNSPECIFIED",
+    "0",
+}
+_BLOCKED_FINISH_REASONS = {
+    "SAFETY",
+    "RECITATION",
+    "PROHIBITED_CONTENT",
+    "BLOCKLIST",
+    "SPII",
+    "IMAGE_SAFETY",
+    "IMAGE_PROHIBITED_CONTENT",
+    "MALFORMED_FUNCTION_CALL",
+}
+
+
+def _normalize_reason(value: Any) -> str:
+    if value is None:
+        return ""
+    raw = getattr(value, "name", None)
+    if not raw:
+        raw = getattr(value, "value", value)
+    text = str(raw).strip()
+    if "." in text:
+        text = text.split(".")[-1].strip()
+    return text.upper()
+
+
+def inspect_gemini_response(response: Any) -> Dict[str, Any]:
+    """
+    Inspects candidate and safety-feedback metadata BEFORE reading `response.text` (#1987).
+    Returns a metadata dict with `status` in {'ok', 'blocked', 'empty', 'check_text'}.
+    """
+    if response is None:
+        return {"status": "empty", "reason": "no response object", "candidate_count": 0, "parts_text": ""}
+
+    candidates_attr = getattr(response, "candidates", _MISSING)
+    cand_count: Optional[int] = (
+        len(candidates_attr)
+        if candidates_attr is not _MISSING and candidates_attr is not None
+        else (0 if candidates_attr is None else None)
+    )
+
+    # 1. Check prompt_feedback block reason first
+    prompt_feedback = getattr(response, "prompt_feedback", None)
+    if prompt_feedback is not None:
+        block_reason = _normalize_reason(getattr(prompt_feedback, "block_reason", None))
+        if block_reason and block_reason not in _UNSPECIFIED_REASONS:
+            return {
+                "status": "blocked",
+                "reason": f"prompt block_reason={block_reason}",
+                "candidate_count": cand_count,
+                "parts_text": "",
+            }
+
+    # 2. Check candidates list before reading .text
+    if candidates_attr is not _MISSING:
+        if candidates_attr is None or len(candidates_attr) == 0:
+            return {
+                "status": "empty",
+                "reason": "no candidates returned",
+                "candidate_count": 0,
+                "parts_text": "",
+            }
+
+        first_candidate = candidates_attr[0]
+        finish_reason = _normalize_reason(getattr(first_candidate, "finish_reason", None))
+        if finish_reason and (
+            finish_reason in _BLOCKED_FINISH_REASONS
+            or any(tok in finish_reason for tok in ("SAFETY", "BLOCK", "PROHIBITED", "RECITATION", "SPII"))
+        ):
+            return {
+                "status": "blocked",
+                "reason": f"candidate finish_reason={finish_reason}",
+                "candidate_count": len(candidates_attr),
+                "parts_text": "",
+            }
+
+        content = getattr(first_candidate, "content", _MISSING)
+        if content is None:
+            return {
+                "status": "empty",
+                "reason": f"empty candidate content (finish_reason={finish_reason or 'UNSPECIFIED'})",
+                "candidate_count": len(candidates_attr),
+                "parts_text": "",
+            }
+
+        if content is not _MISSING:
+            parts = getattr(content, "parts", _MISSING)
+            if parts is not _MISSING:
+                if parts is None or len(parts) == 0:
+                    return {
+                        "status": "empty",
+                        "reason": f"candidate content has no parts (finish_reason={finish_reason or 'UNSPECIFIED'})",
+                        "candidate_count": len(candidates_attr),
+                        "parts_text": "",
+                    }
+                collected = [
+                    str(getattr(part, "text"))
+                    for part in parts
+                    if getattr(part, "text", None) is not None
+                ]
+                joined = "".join(collected)
+                if not joined.strip():
+                    return {
+                        "status": "empty",
+                        "reason": "candidate content parts contain empty text",
+                        "candidate_count": len(candidates_attr),
+                        "parts_text": "",
+                    }
+                return {
+                    "status": "ok",
+                    "reason": "ok",
+                    "candidate_count": len(candidates_attr),
+                    "parts_text": joined,
+                }
+
+    return {
+        "status": "check_text",
+        "reason": "fallback_text_attribute",
+        "candidate_count": cand_count,
+        "parts_text": "",
+    }
+
+
+def extract_gemini_response_text(
+    response: Any,
+    *,
+    allow_empty_chunk: bool = False,
+    provider_label: str = "Gemini API",
+) -> str:
+    """
+    Safely validates and extracts text from a Gemini response without raising uncaught
+    exceptions when responses are blocked by safety filters or empty (#1987).
+    Logs only status/reason metadata (never prompt or resume text).
+    """
+    info = inspect_gemini_response(response)
+    status = info["status"]
+
+    if status == "blocked":
+        logger.warning(
+            "%s response blocked (%s; candidates=%s).",
+            provider_label,
+            info["reason"],
+            info["candidate_count"],
+        )
+        raise AIBlockedResponseError(
+            block_reason=info["reason"],
+            provider_label=provider_label,
+        )
+
+    if status == "empty":
+        if allow_empty_chunk:
+            return ""
+        logger.warning(
+            "%s returned an empty response (%s; candidates=%s).",
+            provider_label,
+            info["reason"],
+            info["candidate_count"],
+        )
+        raise AIEmptyResponseError(
+            reason=info["reason"],
+            provider_label=provider_label,
+        )
+
+    if status == "ok":
+        return str(info["parts_text"])
+
+    try:
+        raw_text = getattr(response, "text", None)
+    except ValueError as val_err:
+        err_msg = scrub_api_key(str(val_err))
+        err_lower = err_msg.lower()
+        if any(tok in err_lower for tok in ("safety", "block", "prohibited", "recitation")):
+            logger.warning("%s response blocked when accessing text: %s", provider_label, err_msg)
+            raise AIBlockedResponseError(
+                block_reason=err_msg,
+                provider_label=provider_label,
+            ) from val_err
+        logger.warning("%s returned an empty response when accessing text: %s", provider_label, err_msg)
+        raise AIEmptyResponseError(
+            reason=err_msg,
+            provider_label=provider_label,
+        ) from val_err
+
+    if raw_text is None or not str(raw_text).strip():
+        if allow_empty_chunk:
+            return ""
+        logger.warning("%s returned an empty text payload.", provider_label)
+        raise AIEmptyResponseError(
+            reason="blank text",
+            provider_label=provider_label,
+        )
+
+    return str(raw_text)
 
 
 def build_gemini_client(timeout: Optional[float] = None) -> Any:
@@ -298,7 +503,7 @@ class GeminiProvider(LLMProvider):
             contents=request.prompt,
             config=cfg,
         )
-        raw_text = self._extract_response_text(response)
+        raw_text = extract_gemini_response_text(response, provider_label="Gemini API")
         return LLMResponse(
             text=raw_text,
             usage=self._extract_usage(response),
@@ -319,7 +524,7 @@ class GeminiProvider(LLMProvider):
             contents=effective_prompt,
             config=cfg,
         )
-        raw_text = self._extract_response_text(response)
+        raw_text = extract_gemini_response_text(response, provider_label="Gemini API")
         return LLMResponse(
             text=raw_text,
             usage=self._extract_usage(response),
@@ -341,11 +546,11 @@ class GeminiProvider(LLMProvider):
         )
         last_finish_reason = ""
         for chunk in stream:
-            self._check_safety_blocks(chunk)
-            chunk_reason = self._extract_finish_reason(chunk)
-            if chunk_reason:
-                last_finish_reason = chunk_reason
-            chunk_text = getattr(chunk, "text", "") or ""
+            chunk_text = extract_gemini_response_text(
+                chunk,
+                allow_empty_chunk=True,
+                provider_label="Gemini API",
+            )
             if chunk_text:
                 yield chunk_text
         if is_truncated_finish_reason(last_finish_reason):

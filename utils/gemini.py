@@ -21,6 +21,8 @@ from utils.llm.errors import (
     AIAnalysisError,
     AIAuthError,
     AIBadRequestError,
+    AIBlockedResponseError,
+    AIEmptyResponseError,
     AINetworkError,
     AIOutputTruncatedError,
     AIRateLimitError,
@@ -34,7 +36,11 @@ from utils.llm.errors import (
     is_transient_error,
     scrub_api_key,
 )
-from utils.llm.gemini_provider import build_gemini_client
+from utils.llm.gemini_provider import (
+    build_gemini_client,
+    extract_gemini_response_text,
+    inspect_gemini_response,
+)
 from utils.llm.service import (
     STANDARD_ANALYSIS_SECTIONS,
     calculate_backoff_delay,
@@ -377,6 +383,8 @@ __all__ = [
     "AIAnalysisError",
     "AIAuthError",
     "AIBadRequestError",
+    "AIBlockedResponseError",
+    "AIEmptyResponseError",
     "AINetworkError",
     "AIOutputTruncatedError",
     "AIRateLimitError",
@@ -393,12 +401,13 @@ __all__ = [
     "classify_provider_error",
     "create_safe_fallback_analysis_payload",
     "extract_completed_sections_from_buffer",
+    "extract_gemini_response_text",
     "format_ai_error_for_user",
     "generate_json_response",
     "generate_structured_json",
     "generate_text_response",
     "get_gemini_client",
-    "get_last_used_model",
+    "inspect_gemini_response",
     "is_ai_configured",
     "is_transient_error",
     "scrub_api_key",

@@ -231,23 +231,42 @@ class AIResponseFormatError(AIAnalysisError):
         )
 
 
-class AIOutputTruncatedError(AIResponseFormatError):
-    """Raised when model output hits the max token limit (finish_reason=MAX_TOKENS/length)."""
+class AIBlockedResponseError(AIResponseFormatError):
+    """Raised when Gemini blocks or withholds candidates under safety/content policies (#1987)."""
 
     def __init__(
         self,
-        message: str = "AI output was truncated at the token limit",
+        block_reason: str = "safety policy",
+        provider_label: str = "Gemini API",
         user_friendly_message: Optional[str] = None,
-        finish_reason: str = "MAX_TOKENS",
     ):
-        self.finish_reason = finish_reason or "MAX_TOKENS"
-        self.was_truncated = True
+        self.block_reason = scrub_api_key(str(block_reason or "safety policy"))
         super().__init__(
-            message=message,
+            message=f"{provider_label} returned no usable text because the response was blocked ({self.block_reason}).",
             user_friendly_message=user_friendly_message
             or (
-                "The AI response hit the output token limit and was cut off before finishing. "
-                "Partial output was discarded; please try again with a shorter resume or job description."
+                "The analysis could not be completed because the AI service blocked the response under its "
+                "safety or content policy. Please edit your resume or job description text and try again."
+            ),
+        )
+
+
+class AIEmptyResponseError(AIResponseFormatError):
+    """Raised when Gemini returns zero candidates or empty response text (#1987)."""
+
+    def __init__(
+        self,
+        reason: str = "no candidates returned",
+        provider_label: str = "Gemini API",
+        user_friendly_message: Optional[str] = None,
+    ):
+        self.empty_reason = scrub_api_key(str(reason or "empty response"))
+        super().__init__(
+            message=f"{provider_label} returned an empty response ({self.empty_reason}).",
+            user_friendly_message=user_friendly_message
+            or (
+                "The analysis could not be completed because the AI service returned an empty response. "
+                "Please retry in a moment, or review and edit your resume or job description input."
             ),
         )
 
@@ -311,6 +330,22 @@ def format_ai_error_for_user(exc: Exception) -> str:
         )
     elif "503" in err_str or "500" in err_str or "unavailable" in err_str or "overloaded" in err_str:
         msg = "The AI service is busy, please try again in a minute."
+    elif (
+        "blocked" in err_str
+        or "safety" in err_str
+        or "prohibited" in err_str
+        or "recitation" in err_str
+        or "block_reason" in err_str
+    ):
+        msg = (
+            "The analysis could not be completed because the AI service blocked the response under its "
+            "safety or content policy. Please edit your resume or job description text and try again."
+        )
+    elif "no candidates" in err_str or "empty response" in err_str or "blank text" in err_str:
+        msg = (
+            "The analysis could not be completed because the AI service returned an empty response. "
+            "Please retry in a moment, or review and edit your resume or job description input."
+        )
     elif "timeout" in err_str or "connection" in err_str or "timed out" in err_str or "network" in err_str or "deadline" in err_str:
         msg = (
             "The AI service is busy, please try again in a minute. "

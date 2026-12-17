@@ -35,7 +35,8 @@ from utils.llm.base import (
 from utils.llm.errors import (
     AIAnalysisError,
     AIBadRequestError,
-    AIOutputTruncatedError,
+    AIBlockedResponseError,
+    AIEmptyResponseError,
     AIResponseFormatError,
     _AISecretScrubFilter,
     classify_provider_error,
@@ -572,9 +573,10 @@ def _execute_with_retry(
                 )
 
             if not raw_text or not raw_text.strip():
-                logger.error("%s returned an empty or null text response.", display_label)
-                raise AIResponseFormatError(
-                    f"{display_label} returned an empty response. The model may have truncated output."
+                logger.warning("%s returned an empty or null text response.", display_label)
+                raise AIEmptyResponseError(
+                    reason="blank text response",
+                    provider_label=f"{display_label} API",
                 )
 
             resolved_usage = response.usage.resolved(
@@ -593,15 +595,21 @@ def _execute_with_retry(
             )
             return response, resolved_usage, active_provider
 
-        except AIResponseFormatError as fmt_exc:
+        except AIResponseFormatError as fmt_err:
             latency_ms = int((time.time() - start_time) * 1000)
+            logger.warning(
+                "%s response rejected (%s): %s",
+                display_label,
+                fmt_err.__class__.__name__,
+                scrub_api_key(str(fmt_err)),
+            )
             _record_failure_telemetry(
                 endpoint=endpoint_label,
                 feature=effective_feature,
                 model_name=effective_model,
                 latency_ms=latency_ms,
                 prompt=prompt,
-                error_type=fmt_exc.__class__.__name__,
+                error_type=fmt_err.__class__.__name__,
                 log_db=False,
                 agent_name=resolved_agent,
             )
@@ -982,33 +990,12 @@ def stream_json_sections(
             logger.info("Streamed final section complete: '%s'", sec_name)
             yield (sec_name, sec_data)
 
-        if buffer.strip():
-            try:
-                json.loads(extract_json_string(buffer))
-            except Exception as incomplete_err:
-                raise AIOutputTruncatedError(
-                    f"{display_label} stream ended with incomplete JSON ({incomplete_err}).",
-                    finish_reason="MAX_TOKENS",
-                ) from incomplete_err
-
-    except AIOutputTruncatedError as trunc_err:
-        logger.warning(
-            "Truncated %s stream discarded before completion: %s (completed_sections=%s)",
-            display_label,
-            trunc_err,
-            list(completed_sections),
-        )
-        yield (
-            "_stream_error",
-            {
-                "error": trunc_err.user_friendly_message,
-                "error_details": scrub_api_key(str(trunc_err)),
-                "truncated": True,
-                "finish_reason": trunc_err.finish_reason,
-                "partial_discarded": True,
-                "completed_sections": list(completed_sections),
-            },
-        )
+        if not buffer.strip():
+            logger.warning("%s streaming response was empty (no content chunks received).", display_label)
+            raise AIEmptyResponseError(
+                reason="empty stream response",
+                provider_label=f"{display_label} API",
+            )
 
     except Exception as stream_err:
         classified = classify_provider_error(stream_err, provider_name=f"{display_label} API")
