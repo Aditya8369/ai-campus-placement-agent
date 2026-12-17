@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Placement Readiness Report - {{ report_data.company_name }}</title>
+  <title>Placement Readiness Report{% if report_data is defined and report_data and report_data.company_name %} ({{ report_data.company_name }}){% endif %} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <style>
     :root {
