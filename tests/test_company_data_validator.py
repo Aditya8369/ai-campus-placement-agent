@@ -56,6 +56,7 @@ def test_duplicate_keys_in_json_object_detected(tmp_path):
             "prep_tips": "Tips 1",
             "eligibility": "70%",
             "last_updated": "2026-11-20",
+            "source": "Careers (https://example.com/careers)",
             "source_name": "Careers",
             "source_url": "https://example.com/careers"
         },
@@ -69,6 +70,7 @@ def test_duplicate_keys_in_json_object_detected(tmp_path):
             "prep_tips": "Tips 2",
             "eligibility": "70%",
             "last_updated": "2026-11-20",
+            "source": "Careers (https://example.com/careers)",
             "source_name": "Careers",
             "source_url": "https://example.com/careers"
         }
@@ -97,6 +99,7 @@ def test_case_insensitive_duplicate_company_names_detected(tmp_path):
             "prep_tips": "Practice LeetCode medium",
             "eligibility": "60% aggregate",
             "last_updated": "2026-11-20",
+            "source": "Microsoft Careers (https://careers.microsoft.com)",
             "source_name": "Microsoft Careers",
             "source_url": "https://careers.microsoft.com",
         },
@@ -110,6 +113,7 @@ def test_case_insensitive_duplicate_company_names_detected(tmp_path):
             "prep_tips": "Tips",
             "eligibility": "60%",
             "last_updated": "2026-11-20",
+            "source": "Source (https://careers.microsoft.com)",
             "source_name": "Source",
             "source_url": "https://careers.microsoft.com",
         },
@@ -138,6 +142,7 @@ def test_missing_required_fields_reported_with_field_and_company_names(tmp_path)
             "prep_tips": "Study well",
             "eligibility": "7.0 CGPA",
             "last_updated": "2026-11-20",
+            "source": "Official Careers",
             "source_name": "Official Careers",
             # missing source_url
         }
@@ -201,6 +206,7 @@ def test_broken_urls_in_company_data_reported_with_field_name(tmp_path):
             "prep_tips": "Valid tips",
             "eligibility": "60%",
             "last_updated": "2026-11-20",
+            "source": "Careers (https://example.com/careers)",
             "source_name": "Careers",
             "source_url": "ftp://not-http-url.com",  # Bad scheme
         }
@@ -251,6 +257,7 @@ def test_unsupported_format_empty_strings_and_empty_lists(tmp_path):
             "prep_tips": "Valid",
             "eligibility": "Valid",
             "last_updated": "2026-11-20",
+            "source": "Careers (https://example.com/careers)",
             "source_name": "Careers",
             "source_url": "https://example.com/careers",
         }
@@ -314,6 +321,7 @@ def test_cli_runner_and_json_output(tmp_path, capsys):
             "prep_tips": "Review placement preparation notes",
             "eligibility": "60% aggregate without standing backlogs",
             "last_updated": "2026-11-20",
+            "source": "ValidCorp Careers (https://validcorp.example.com/careers)",
             "source_name": "ValidCorp Careers",
             "source_url": "https://validcorp.example.com/careers",
         }

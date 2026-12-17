@@ -21,6 +21,7 @@
         "prep_tips",
         "eligibility",
         "last_updated",
+        "source",
         "source_name",
         "source_url"
       ],
@@ -77,6 +78,11 @@
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "description": "Last revision date in ISO 8601 YYYY-MM-DD format"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 2,
+          "description": "Attribution summary of the official source or verified reference"
         },
         "source_name": {
           "type": "string",

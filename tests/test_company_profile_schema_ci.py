@@ -30,6 +30,7 @@ def _sample_valid_profile() -> dict:
         "prep_tips": "Practice medium coding problems and articulate trade-offs clearly.",
         "eligibility": "Minimum 6.5 CGPA with zero active backlogs.",
         "last_updated": "2026-12-01",
+        "source": "ExampleCorp Careers (https://careers.examplecorp.com/students)",
         "source_name": "ExampleCorp Careers",
         "source_url": "https://careers.examplecorp.com/students",
         "min_cgpa": 6.5,
@@ -55,6 +56,7 @@ class TestCompanyProfileSchemaCI1497(unittest.TestCase):
             "prep_tips",
             "eligibility",
             "last_updated",
+            "source",
             "source_name",
             "source_url",
         ):

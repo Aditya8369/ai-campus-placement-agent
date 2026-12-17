@@ -540,7 +540,7 @@ Company data is stored as JSON in the `data/` directory:
 Follow these steps to add a company profile safely to `data/companies.json`:
 
 1. **Choose a unique canonical company name** (names are checked case-insensitively across `data/companies.json`, so `"Stripe"` and `"stripe"` will collide and fail CI).
-2. **Add an entry in alphabetical order** to [`data/companies.json`](data/companies.json) using this template (all 11 required fields must be present and non-empty, and unknown/misspelled keys are rejected because [`data/schemas/company.schema.json`](data/schemas/company.schema.json) enforces `"additionalProperties": false`):
+2. **Add an entry in alphabetical order** to [`data/companies.json`](data/companies.json) using this template (all 12 required fields must be present and non-empty, and unknown/misspelled keys are rejected because [`data/schemas/company.schema.json`](data/schemas/company.schema.json) enforces `"additionalProperties": false`):
 
 ```json
   "ExampleCorp": {
@@ -561,6 +561,7 @@ Follow these steps to add a company profile safely to `data/companies.json`:
     "prep_tips": "Practice medium coding problems, review SQL joins, and walk through trade-offs clearly.",
     "eligibility": "Minimum 6.5 CGPA with no active backlogs; open to CS, IT, and ECE graduates.",
     "last_updated": "2026-12-01",
+    "source": "ExampleCorp Careers Portal (https://careers.examplecorp.com/students)",
     "source_name": "ExampleCorp Careers Portal",
     "source_url": "https://careers.examplecorp.com/students",
     "min_cgpa": 6.5,
@@ -593,6 +594,7 @@ When contributing or updating a company entry, make sure all required fields are
 - `prep_tips` (`string`, required): Actionable advice for students preparing for this company's hiring drive.
 - `eligibility` (`string`, required): CGPA cutoffs, allowed backlogs, and eligible academic branches.
 - `last_updated` (`string`, required): Revision date in strict ISO 8601 calendar format (`YYYY-MM-DD`, e.g. `2026-11-20`).
+- `source` (`string`, required): Attribution summary of the reference source or careers portal (e.g. `Google Careers (https://careers.google.com)`).
 - `source_name` (`string`, required): Name of the reference source or careers portal (e.g. `Google Careers`).
 - `source_url` (`string`, required): Canonical URL starting with `http://` or `https://` with a valid domain.
 - `min_cgpa` (`number | null`, optional): Minimum CGPA threshold (`0` to `10`, e.g. `6.5` or `7.0`).
@@ -611,6 +613,7 @@ When contributing or updating a company entry, make sure all required fields are
 - `commonly_tested_topics` (`list` of non-empty `string`s): Key technical domains tested.
 - `preparation_tips` (`list` of non-empty `string`s): Specific tips for candidates.
 - `last_updated` (`string`): Revision date in strict ISO 8601 calendar format (`YYYY-MM-DD`).
+- `source` (`string`): Attribution summary of the official careers portal or campus interview reports.
 
 ### Running the Schema & Company Data Validator
 

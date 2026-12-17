@@ -65,6 +65,7 @@ def test_validation_fails_on_missing_required_field():
             "prep_tips": "Practice problems",
             "eligibility": "60% aggregate",
             "last_updated": "2026-11-20",
+            "source": "TestCorp Careers (https://testcorp.com/careers)",
             "source_name": "TestCorp Careers",
             "source_url": "https://testcorp.com/careers",
         }
@@ -96,6 +97,7 @@ def test_validation_fails_on_duplicate_company_names_case_insensitive():
             "prep_tips": "Practice",
             "eligibility": "70%",
             "last_updated": "2026-11-20",
+            "source": "Google Careers (https://careers.google.com)",
             "source_name": "Google Careers",
             "source_url": "https://careers.google.com",
         },
@@ -109,6 +111,7 @@ def test_validation_fails_on_duplicate_company_names_case_insensitive():
             "prep_tips": "Tips",
             "eligibility": "65%",
             "last_updated": "2026-11-20",
+            "source": "Careers",
             "source_name": "Careers",
             "source_url": "https://careers.google.com",
         },
@@ -137,6 +140,7 @@ def test_validation_fails_on_duplicate_json_keys():
             "prep_tips": "Tips",
             "eligibility": "60%",
             "last_updated": "2026-11-20",
+            "source": "Source (https://example.com)",
             "source_name": "Source",
             "source_url": "https://example.com"
         }
@@ -163,6 +167,7 @@ def test_validation_fails_on_empty_lists():
             "prep_tips": "Prep tips",
             "eligibility": "60%",
             "last_updated": "2026-11-20",
+            "source": "Careers",
             "source_name": "Careers",
             "source_url": "https://example.com",
         }
@@ -189,6 +194,7 @@ def test_validation_fails_on_invalid_url_and_date():
             "prep_tips": "Prep tips",
             "eligibility": "60%",
             "last_updated": "20-11-2026",  # DD-MM-YYYY instead of YYYY-MM-DD
+            "source": "Careers",
             "source_name": "Careers",
             "source_url": "not-a-valid-url",  # Missing scheme and domain
         }
@@ -225,6 +231,7 @@ def test_schema_accepts_assessment_with_unknown_nulls():
             "prep_tips": "Solve timed coding problems.",
             "eligibility": "6.5 CGPA",
             "last_updated": "2026-10-20",
+            "source": "PatternCorp Careers (https://patterncorp.example.com/careers)",
             "source_name": "PatternCorp Careers",
             "source_url": "https://patterncorp.example.com/careers",
             "assessment": {
@@ -260,6 +267,7 @@ def test_validation_rejects_malformed_assessment_entries():
         "prep_tips": "Practice algorithms.",
         "eligibility": "6.5 CGPA",
         "last_updated": "2026-10-20",
+        "source": "BadAssessCorp Careers (https://badassess.example.com/careers)",
         "source_name": "BadAssessCorp Careers",
         "source_url": "https://badassess.example.com/careers",
     }
