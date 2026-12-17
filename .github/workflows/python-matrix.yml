@@ -8,26 +8,45 @@ on:
 
 jobs:
   test:
+    name: Pytest Suite (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        # Supported versions per pyproject.toml (requires-python = ">=3.11"):
+        # - 3.9 / 3.10 excluded: requires-python >=3.11, stdlib tomllib/type features,
+        #   and Vercel / requirements-lock.txt pins target Python 3.11+.
+        # - 3.13+ excluded: pending full lockfile wheel verification and Vercel runtime promotion.
         python-version: ["3.11", "3.12"]
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python ${{ matrix.python-version }} (cached per Python version)
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
-          pip install pytest
+          pip install pytest pytest-cov hypothesis
+
+      - name: Verify Python runtime & CI diagnostics
+        run: |
+          python utils/lockfile_validator.py
+          python utils/ci_pipeline_validator.py
 
       - name: Run unit tests
+        env:
+          FLASK_SECRET_KEY: ci-matrix-secret-key-2026
+          TESTING: "true"
+          RATE_LIMIT_ENABLED: "false"
         run: |
           pytest -q
