@@ -179,6 +179,11 @@ def validate_company_prep_entry(entry: Any) -> Tuple[bool, List[str]]:
         except ValueError:
             errors.append(f"Invalid 'last_updated' date format '{last_updated}'. Expected YYYY-MM-DD.")
 
+    # Validate source
+    source = entry.get("source")
+    if not source or not isinstance(source, str) or not source.strip():
+        errors.append("Entry is missing 'source' attribution string.")
+
     # Validate typical_rounds
     typical_rounds = entry.get("typical_rounds")
     if not isinstance(typical_rounds, list) or len(typical_rounds) == 0:

@@ -347,6 +347,21 @@
           </div>
           {% endif %}
 
+          <!-- Freshness & Source Summary (#1989) -->
+          {% if company.enriched or company.last_updated or company.source %}
+          <div class="mb-3 pt-2 border-top small text-muted" data-company-freshness-summary>
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <span><i class="fa-regular fa-clock me-1"></i>Updated: <strong class="text-dark">{{ (company.enriched.last_updated_display if company.enriched and company.enriched.last_updated_display else (company.enriched.last_updated if company.enriched else company.last_updated)) or 'Date unconfirmed' }}</strong></span>
+              {% if company.enriched and company.enriched.is_outdated %}
+              <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill" data-stale-badge>May be outdated</span>
+              {% endif %}
+            </div>
+            <div class="text-truncate mt-1" title="{{ (company.enriched.source if company.enriched and company.enriched.source else (company.enriched.source_name if company.enriched else company.source_name)) or 'Campus Placement Archives' }}">
+              <i class="fa-solid fa-book-open me-1"></i>Source: <span class="text-secondary">{{ (company.enriched.source if company.enriched and company.enriched.source else (company.enriched.source_name if company.enriched else company.source_name)) or 'Campus Placement Archives' }}</span>
+            </div>
+          </div>
+          {% endif %}
+
           <!-- Card Actions Footer -->
           <div class="d-flex gap-2 pt-3 border-top mt-auto align-items-center">
             <button
@@ -623,12 +638,24 @@
                 </div>
                 {% endif %}
 
-                <!-- Verification Source & Season Status -->
+                <!-- Verification Source, Last Updated & Stale Data Notice (#1989) -->
                 {% if company.enriched %}
-                <div class="p-3 border rounded-3 bg-light mb-2">
-                  <div class="d-flex align-items-center justify-content-between small">
-                    <span class="text-muted">Information Source:</span>
-                    <span class="fw-semibold text-dark">{{ company.enriched.source_name }}</span>
+                <div class="p-3 border rounded-3 bg-light mb-2" data-company-freshness-panel>
+                  <div class="d-flex align-items-center justify-content-between gap-2 small">
+                    <span class="text-muted">Source:</span>
+                    <span class="fw-semibold text-dark text-end">
+                      {% if company.enriched.source_url %}
+                      <a href="{{ company.enriched.source_url|safe_url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
+                        {{ company.enriched.source or company.enriched.source_name }} <i class="fa-solid fa-arrow-up-right-from-square fa-xs ms-1"></i>
+                      </a>
+                      {% else %}
+                      {{ company.enriched.source or company.enriched.source_name }}
+                      {% endif %}
+                    </span>
+                  </div>
+                  <div class="d-flex align-items-center justify-content-between small mt-1">
+                    <span class="text-muted">Last Updated:</span>
+                    <span class="fw-semibold text-dark">{{ company.enriched.last_updated_display or company.enriched.last_updated or 'Date unconfirmed' }}</span>
                   </div>
                   <div class="d-flex align-items-center justify-content-between small mt-1">
                     <span class="text-muted">Season Status:</span>
@@ -636,6 +663,12 @@
                       {{ company.enriched.freshness_label }}
                     </span>
                   </div>
+                  {% if company.enriched.outdated_warning %}
+                  <div class="alert alert-warning d-flex align-items-start gap-2 small mt-2 mb-0 py-2 px-3" role="alert" data-stale-notice>
+                    <i class="fa-solid fa-triangle-exclamation mt-1"></i>
+                    <span>{{ company.enriched.outdated_warning }}</span>
+                  </div>
+                  {% endif %}
                 </div>
                 {% endif %}
               </div>

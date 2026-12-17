@@ -503,11 +503,8 @@ QUESTION_SIMILARITY_THRESHOLD = _q_thresh if 0.0 < _q_thresh <= 1.0 else 0.85
 # Configurable Timeline Gap Notification Threshold (#1803)
 TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
 
-# Public Coding Profile Snapshot Cache & Timeout Settings (#1941)
-CODING_PROFILE_CACHE_TTL_SECONDS = max(0, int(os.getenv("CODING_PROFILE_CACHE_TTL_SECONDS", "3600")))
-CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(
-    1.0, float(os.getenv("CODING_PROFILE_REQUEST_TIMEOUT_SECONDS", "5.0"))
-)
+# Configurable Company Profile Freshness Threshold (#1989)
+COMPANY_DATA_STALE_MONTHS = max(1, int(os.getenv("COMPANY_DATA_STALE_MONTHS", "12")))
 
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
@@ -562,3 +559,4 @@ class Config:
     CODING_PROFILE_CACHE_TTL_SECONDS = CODING_PROFILE_CACHE_TTL_SECONDS
     CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = CODING_PROFILE_REQUEST_TIMEOUT_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
+    COMPANY_DATA_STALE_MONTHS = COMPANY_DATA_STALE_MONTHS
