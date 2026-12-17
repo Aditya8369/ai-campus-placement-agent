@@ -1,0 +1,30 @@
+Avery Synthetic
+avery.synthetic@example.com | (555) 110-0101 | linkedin.com/in/avery-synthetic | github.com/avery-synthetic
+
+Professional Summary
+Final-year Computer Science undergraduate with hands-on internship experience building REST APIs and automated test suites.
+
+Education
+Bachelor of Technology in Computer Science
+Northbridge Institute of Technology
+2022 - 2026 | CGPA: 8.7/10
+
+Technical Skills
+Python, Java, Flask, SQL, PostgreSQL, Docker, Git, HTML, CSS, PyTest
+
+Work Experience
+Software Engineering Intern at Meridian Cloud Systems
+May 2025 - Jul 2025
+- Built internal REST endpoints with Python and Flask serving 12,000 daily requests.
+- Added automated PyTest regression checks reducing release defects by 25%.
+
+Projects
+Campus Study Planner | Python, Flask, SQLite
+- Created a weekly milestone scheduler with SQLite persistence and CSV export.
+- Implemented input validation and automated unit tests for deadline reminders.
+
+Placement Quiz Engine | Java, PostgreSQL
+- Built a timed MCQ practice module with topic-level accuracy summaries.
+
+Certifications
+AWS Certified Cloud Practitioner (2025)

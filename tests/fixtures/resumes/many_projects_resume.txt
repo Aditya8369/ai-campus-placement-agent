@@ -1,0 +1,32 @@
+Casey Prototype
+casey.prototype@example.com | (555) 660-0606 | github.com/casey-prototype
+
+Professional Summary
+Computer Science student with a deep portfolio of self-initiated systems, ML, and web engineering projects.
+
+Education
+B.Tech in Computer Science and Engineering
+Crescent Valley Institute
+2022 - 2026 | CGPA: 8.6/10
+
+Technical Skills
+Python, TypeScript, React, Flask, FastAPI, PostgreSQL, Redis, Docker, PyTorch, Scikit-Learn, Git, Linux
+
+Projects
+1. Automated Resume Diff Tool | Python, Flask, SQLite
+- Built section-by-section version diffing and keyword coverage comparisons across tailored resumes.
+2. Real-Time Code Judge Sandbox | Docker, Go, Redis
+- Isolated untrusted student submissions in ephemeral containers with memory and CPU cgroup limits.
+3. Placement Readiness Timeline | TypeScript, React, PostgreSQL
+- Designed interactive readiness charts aggregating mock interview scores and coding streaks.
+4. Lecture Transcript Search Engine | Python, PyTorch, FastAPI
+- Indexed 1,200 synthetic lecture transcripts using hybrid BM25 and dense vector retrieval.
+5. Collaborative Study Room Scheduler | Node.js, Express.js, MongoDB
+- Built timezone-aware calendar booking with automatic conflict warnings and iCalendar export.
+6. CLI Log Anonymizer | Python, PyTest
+- Implemented streaming regex and entropy-based PII masking for application diagnostics logs.
+
+Work Experience
+Open Source Contributor (Volunteer) at Example Dev Collective
+Jan 2025 - Present
+- Submitted 14 pull requests adding unit tests, documentation checks, and accessibility fixes.

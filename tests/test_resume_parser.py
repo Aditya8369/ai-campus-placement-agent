@@ -47,15 +47,15 @@ from utils.resume_info_extractor import (
     extract_projects_entries
 )
 from utils.resume_section_validator import ResumeSectionValidator
+from tests.resume_fixtures import (
+    RESUMES_FIXTURES_DIR,
+    SYNTHETIC_RESUME_FIXTURES,
+    audit_fixture_privacy,
+    list_resume_fixtures,
+    load_resume_fixture as load_fixture,
+)
 
-FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures", "resumes")
-
-
-def load_fixture(filename: str) -> str:
-    """Helper to load resume fixture text from file."""
-    path = os.path.join(FIXTURES_DIR, filename)
-    with open(path, "r", encoding="utf-8") as f:
-        return f.read()
+FIXTURES_DIR = str(RESUMES_FIXTURES_DIR)
 
 
 # ============================================================================
@@ -63,12 +63,13 @@ def load_fixture(filename: str) -> str:
 # ============================================================================
 
 def test_fixtures_exist():
-    """Verify all four layout fixture files are present in tests/fixtures/resumes."""
+    """Verify layout and synthetic resume fixture files are present in tests/fixtures/resumes."""
     expected_files = [
         "single_column_resume.txt",
         "two_column_resume.txt",
         "table_resume.txt",
-        "no_headings_resume.txt"
+        "no_headings_resume.txt",
+        *SYNTHETIC_RESUME_FIXTURES.keys(),
     ]
     for filename in expected_files:
         filepath = os.path.join(FIXTURES_DIR, filename)
@@ -81,24 +82,24 @@ def test_fixtures_contain_no_real_personal_data():
     Acceptance criterion: Fixtures contain no real personal data.
     Ensures all emails use RFC 2606 example domains and phone numbers use 555 fictitious exchanges.
     """
-    for filename in os.listdir(FIXTURES_DIR):
-        if not filename.endswith(".txt"):
-            continue
+    for filename in list_resume_fixtures():
         content = load_fixture(filename)
+        violations = audit_fixture_privacy(content, filename=filename)
+        assert violations == [], f"Privacy audit failed for {filename}: {violations}"
 
-        # Check emails: must use @example.com, @example.org, @example.net, or @test
-        emails = re.findall(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+", content)
-        assert len(emails) >= 1, f"Fixture {filename} should contain at least one fictional email."
-        for email in emails:
-            domain = email.split("@")[1].lower()
-            assert any(domain.startswith(allowed) for allowed in ["example.", "test."]), (
-                f"Found non-fictional email domain '{domain}' in {filename}"
-            )
 
-        # Check phones: must contain 555 exchange
-        phones = re.findall(r"(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}", content)
-        for phone in phones:
-            assert "555" in phone, f"Found phone number without fictional 555 exchange: {phone} in {filename}"
+@pytest.mark.parametrize("fixture_name", sorted(SYNTHETIC_RESUME_FIXTURES))
+def test_synthetic_corpus_extracts_contact_and_sections(fixture_name: str):
+    """Parse each synthetic profile fixture through extract_resume_information."""
+    text = load_fixture(fixture_name)
+    info = extract_resume_information(text, filename=fixture_name)
+    assert info["candidate_name"] and info["candidate_name"] != "Candidate"
+    assert "@example." in info["email"]
+    assert "555" in info["phone"]
+    if fixture_name == "missing_sections_resume.txt":
+        assert len(info["education"]) >= 1
+    else:
+        assert len(info["skills"]) >= 3 or len(info["projects"]) >= 1
 
 
 # ============================================================================

@@ -1,0 +1,30 @@
+Skyler Benchmark
+skyler.benchmark@example.org | +1-555-880-0808 | linkedin.com/in/skyler-benchmark
+
+Professional Summary
+Electronics and Communication Engineering undergraduate focusing on embedded firmware, RTOS scheduling, and low-power sensor telemetry.
+
+Education
+Bachelor of Engineering in Electronics and Communication
+Pinehurst Institute of Technology
+2022 - 2026 | CGPA: 8.5/10
+
+Technical Skills
+C, C++, Python, Embedded Linux, FreeRTOS, Verilog, MQTT, UART, SPI, I2C, Git, Oscilloscope Debugging
+
+Work Experience
+Embedded Firmware Intern at SignalPath Instrumentation
+May 2025 - Jul 2025
+- Wrote interrupt-driven SPI sensor drivers in C for STM32 microcontrollers reducing polling overhead by 35%.
+- Built Python serial telemetry parsers for automated thermal chamber soak testing.
+
+Projects
+Smart Substation Sensor Node | C, FreeRTOS, MQTT
+- Implemented low-power sleep scheduling and reliable MQTT packet buffering over intermittent Wi-Fi.
+- Validated 72-hour continuous telemetry stability under synthetic fault injection tests.
+
+RISC-V Pipelined ALU Prototype | Verilog, Linux
+- Designed and simulated a 5-stage arithmetic pipeline with hazard detection testbenches.
+
+Certifications
+NPTEL Embedded Systems Design Certificate (2024)
