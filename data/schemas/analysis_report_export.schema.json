@@ -1,0 +1,146 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ai-campus-placement-agent.local/schemas/analysis_report_export.schema.json",
+  "title": "AnalysisReportExport",
+  "description": "JSON Schema describing exported Placement Readiness Reports from utils/analysis_export_service.py (#2006).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "schema_id",
+    "version",
+    "metadata"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0",
+      "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$",
+      "description": "Export schema version; breaking changes require a major version bump and CHANGELOG entry."
+    },
+    "schema_id": {
+      "type": "string",
+      "const": "ai-campus-placement-agent/analysis-report/v1"
+    },
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "analysis_id",
+        "company_name",
+        "target_role",
+        "resume_filename",
+        "created_at",
+        "exported_at"
+      ],
+      "properties": {
+        "analysis_id": { "type": "string" },
+        "company_name": { "type": "string" },
+        "target_role": { "type": "string" },
+        "resume_filename": { "type": "string" },
+        "created_at": { "type": "string" },
+        "exported_at": { "type": "string" },
+        "candidate_name": { "type": "string" },
+        "customization": {
+          "type": "object",
+          "properties": {
+            "included_sections": { "type": "array", "items": { "type": "string" } },
+            "section_order": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "scores": {
+      "type": "object",
+      "required": ["ats_score", "job_match_score", "readiness_verdict", "breakdown"],
+      "properties": {
+        "ats_score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "job_match_score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "readiness_verdict": { "type": "string" },
+        "breakdown": { "type": "object" }
+      }
+    },
+    "summary": { "type": "string" },
+    "overall_recommendation": { "type": "string" },
+    "suggestions": {
+      "type": "object",
+      "required": [
+        "strengths",
+        "weaknesses",
+        "grammar_suggestions",
+        "formatting_suggestions",
+        "resume_changes",
+        "general_recommendations"
+      ],
+      "properties": {
+        "strengths": { "type": "array", "items": { "type": "string" } },
+        "weaknesses": { "type": "array", "items": { "type": "string" } },
+        "grammar_suggestions": { "type": "array", "items": { "type": "string" } },
+        "formatting_suggestions": { "type": "array", "items": { "type": "string" } },
+        "resume_changes": { "type": "array", "items": { "type": "string" } },
+        "general_recommendations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "skill_gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["skill", "importance", "learning_time", "priority"],
+        "properties": {
+          "skill": { "type": "string" },
+          "importance": { "type": "string" },
+          "learning_time": { "type": "string" },
+          "priority": { "type": "string" },
+          "learning_resource": { "type": "string" },
+          "project_suggestion": { "type": "string" }
+        }
+      }
+    },
+    "interview_tips": {
+      "type": "object",
+      "required": ["preparation_tips", "questions", "interview_rounds", "elevator_pitch_guidance"],
+      "properties": {
+        "preparation_tips": { "type": "array", "items": { "type": "string" } },
+        "questions": { "type": "array", "items": { "type": "string" } },
+        "interview_rounds": { "type": "array", "items": { "type": "string" } },
+        "elevator_pitch_guidance": { "type": "string" }
+      }
+    },
+    "learning_roadmap": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["week", "estimated_hours", "topics"],
+        "properties": {
+          "week": { "type": "string" },
+          "estimated_hours": { "type": "number" },
+          "topics": { "type": "array", "items": { "type": "string" } },
+          "coding_practice": { "type": "array", "items": { "type": "string" } },
+          "mini_projects": { "type": "array", "items": { "type": "string" } },
+          "interview_questions": { "type": "array", "items": { "type": "string" } },
+          "revision_tasks": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "advisories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["conflict_type", "skill", "rule_description"],
+        "properties": {
+          "conflict_type": { "type": "string" },
+          "skill": { "type": "string" },
+          "rule_description": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -187,8 +187,7 @@
           <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2 pb-2 border-bottom">
             <div>
               <h3 class="h6 fw-bold mb-0">{{ exp.company_name }} — {{ exp.role_title }} ({{ exp.drive_year }})</h3>
-              <small class="text-muted">Logged by {{ exp.contributor_alias }}{% if exp.ctc_lpa %} • CTC: ₹{{ exp.ctc_lpa
-                }} LPA{% endif %}</small>
+              <small class="text-muted">Logged by {{ exp.contributor_alias }}{% if exp.ctc_lpa %} • CTC: {{ exp.ctc_lpa | format_package(assume_lpa=True) }}{% endif %}</small>
             </div>
             <div class="d-flex align-items-center gap-2">
               <span class="badge bg-light text-dark border">{{ exp.difficulty }}</span>

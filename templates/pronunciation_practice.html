@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>Pronunciation &amp; Self-Intro Practice - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fw-bold fs-5 text-truncate" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-house me-1"></i> Home
+        </a>
+        <a href="/intro-builder" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-comment-dots me-1"></i> Intro Builder
+        </a>
+        <a href="/pronunciation-practice" class="btn btn-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-volume-high me-1"></i> Pronunciation Practice
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+      <div>
+        <h1 class="h2 fw-bold text-dark mb-1">
+          <i class="fa-solid fa-microphone-lines text-primary me-2" aria-hidden="true"></i>Pronunciation &amp; Self-Intro Practice
+        </h1>
+        <p class="text-muted mb-0">
+          Listen to commonly mispronounced technical terms at normal or slow speed, add your own name or terms, and record locally to compare.
+        </p>
+      </div>
+      <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2">
+        <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Recordings stay in your browser (never uploaded)
+      </span>
+    </div>
+
+    <!-- Unsupported Browser Warnings (shown dynamically when Web Speech / MediaRecorder is unavailable) -->
+    <div id="ttsUnsupportedAlert" class="alert alert-warning d-none rounded-4" role="alert">
+      <strong>Text-to-Speech Unavailable:</strong> Audio playback via browser text-to-speech (SpeechSynthesis) is not supported in this browser. Try Chrome, Edge, or Safari, or use the phonetic guides below.
+    </div>
+    <div id="recordingUnsupportedAlert" class="alert alert-warning d-none rounded-4" role="alert">
+      <strong>Recording Unavailable:</strong> <span class="recording-unsupported-msg">Voice recording (MediaRecorder / microphone access) is not supported in this browser. No audio leaves your device.</span>
+    </div>
+
+    <!-- Practice & Side-by-Side Comparison Studio -->
+    <section class="card border-0 shadow-sm rounded-4 mb-4" aria-labelledby="practiceStudioHeading">
+      <div class="card-header bg-white border-bottom py-3 px-4">
+        <h2 class="h5 fw-bold mb-0" id="practiceStudioHeading">
+          <i class="fa-solid fa-headphones text-primary me-2" aria-hidden="true"></i>Listen, Record &amp; Compare (Browser-Only)
+        </h2>
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <label for="practiceTargetText" class="form-label small fw-semibold text-secondary">
+              Phrase or Term to Practise: <span id="practiceTargetLabel" class="text-primary">Kubernetes</span>
+            </label>
+            <textarea id="practiceTargetText" class="form-control mb-3" rows="3">Kubernetes</textarea>
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <button type="button" id="btnPracticePlayNormal" class="btn btn-primary btn-sm rounded-pill px-3 btn-practice-play">
+                <i class="fa-solid fa-play me-1" aria-hidden="true"></i>Play Normal (1.0x)
+              </button>
+              <button type="button" id="btnPracticePlaySlow" class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-practice-play">
+                <i class="fa-solid fa-gauge-simple-low me-1" aria-hidden="true"></i>Play Slow (0.65x)
+              </button>
+            </div>
+            <div id="ttsStatusText" class="small text-muted" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="border rounded-4 p-3 bg-light h-100">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-semibold small text-dark">Your Browser Recording</span>
+                <span id="practiceRecordingTimer" class="badge bg-secondary-subtle text-secondary">00:00</span>
+              </div>
+              <p class="small text-muted mb-3">
+                Record yourself speaking the term or self-introduction. Audio stays in browser memory only and is never uploaded to any server.
+              </p>
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" id="btnStartPracticeRecord" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                  <i class="fa-solid fa-circle-dot me-1" aria-hidden="true"></i>Start Recording
+                </button>
+                <button type="button" id="btnStopPracticeRecord" class="btn btn-outline-secondary btn-sm rounded-pill px-3" disabled>
+                  <i class="fa-solid fa-stop me-1" aria-hidden="true"></i>Stop
+                </button>
+                <button type="button" id="btnClearPracticeRecord" class="btn btn-outline-dark btn-sm rounded-pill px-3" disabled>
+                  <i class="fa-solid fa-trash-can me-1" aria-hidden="true"></i>Clear Recording
+                </button>
+              </div>
+              <audio id="userRecordingAudio" class="w-100 d-none mb-2" controls></audio>
+              <div id="recordingStatusText" class="small text-muted" role="status" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Add Own Name / Custom Terms -->
+    <section class="card border-0 shadow-sm rounded-4 mb-4" aria-labelledby="customTermsHeading">
+      <div class="card-header bg-white border-bottom py-3 px-4">
+        <h2 class="h5 fw-bold mb-0" id="customTermsHeading">
+          <i class="fa-solid fa-user-plus text-success me-2" aria-hidden="true"></i>My Name &amp; Custom Terms
+        </h2>
+      </div>
+      <div class="card-body p-4">
+        <form id="customTermForm" class="row g-3 align-items-end mb-3">
+          <div class="col-md-4">
+            <label for="customTermInput" class="form-label small fw-semibold">Your Name or Technical Term *</label>
+            <input type="text" id="customTermInput" class="form-control" placeholder="e.g. Chandan Varshney or Apache Kafka" required>
+          </div>
+          <div class="col-md-4">
+            <label for="customPhoneticInput" class="form-label small fw-semibold">Phonetic Hint (Optional)</label>
+            <input type="text" id="customPhoneticInput" class="form-control" placeholder="e.g. CHAN-dun VARSH-nay">
+          </div>
+          <div class="col-md-2">
+            <label for="customCategoryInput" class="form-label small fw-semibold">Group</label>
+            <input type="text" id="customCategoryInput" class="form-control" value="My Name &amp; Terms">
+          </div>
+          <div class="col-md-2 d-grid">
+            <button type="submit" id="btnAddCustomTerm" class="btn btn-success">
+              <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Add Term
+            </button>
+          </div>
+        </form>
+        <div id="customTermStatus" class="small text-muted mb-3" role="status"></div>
+
+        <div id="customTermsEmpty" class="small text-muted {% if state.custom_terms %}d-none{% endif %}">
+          Add your full name, hometown, project name, or unfamiliar technical terms above to practice saying them smoothly.
+        </div>
+        <div class="row g-3" id="customTermsList">
+          {% for item in state.custom_terms %}
+          <div class="col-md-6 custom-term-card" data-term-id="{{ item.id }}">
+            <div class="card border shadow-sm h-100 rounded-3">
+              <div class="card-body d-flex flex-column justify-content-between gap-2">
+                <div>
+                  <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                      <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle mb-1">{{ item.category }}</span>
+                      <h4 class="h6 fw-bold mb-0">{{ item.term }}</h4>
+                    </div>
+                    <button type="button" class="btn btn-outline-danger btn-sm btn-delete-custom-term" data-term-id="{{ item.id }}" aria-label="Remove custom term">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
+                  {% if item.phonetic %}
+                  <div class="small text-muted mt-1">Guide: <code>{{ item.phonetic }}</code></div>
+                  {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                  <button type="button" class="btn btn-primary btn-sm btn-tts-normal" data-spoken="{{ item.spoken_text or item.term }}">
+                    <i class="fa-solid fa-volume-high me-1"></i>Normal (1.0x)
+                  </button>
+                  <button type="button" class="btn btn-outline-primary btn-sm btn-tts-slow" data-spoken="{{ item.spoken_text or item.term }}">
+                    <i class="fa-solid fa-gauge-simple-low me-1"></i>Slow (0.65x)
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm btn-select-practice" data-label="{{ item.term }}" data-spoken="{{ item.spoken_text or item.term }}">
+                    Practice
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Sample Self-Introduction Prompts -->
+    {% if state.self_intro_prompts %}
+    <section class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white border-bottom py-3 px-4">
+        <h2 class="h5 fw-bold mb-0">
+          <i class="fa-solid fa-comment-dots text-primary me-2" aria-hidden="true"></i>Self-Introduction Pacing Lines
+        </h2>
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-3">
+          {% for p in state.self_intro_prompts %}
+          <div class="col-md-6">
+            <div class="border rounded-3 p-3 bg-light h-100 d-flex flex-column justify-content-between gap-2">
+              <div>
+                <div class="fw-bold small text-primary mb-1">{{ p.title }}</div>
+                <p class="small text-dark mb-0">{{ p.text }}</p>
+              </div>
+              <div class="d-flex flex-wrap gap-2 pt-2">
+                <button type="button" class="btn btn-primary btn-sm btn-tts-normal" data-spoken="{{ p.text }}">
+                  <i class="fa-solid fa-volume-high me-1"></i>Normal (1.0x)
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm btn-tts-slow" data-spoken="{{ p.text }}">
+                  <i class="fa-solid fa-gauge-simple-low me-1"></i>Slow (0.65x)
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm btn-select-practice" data-label="{{ p.title }}" data-spoken="{{ p.text }}">
+                  Practice
+                </button>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Curated Commonly Mispronounced Technical Terms -->
+    <section class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h5 fw-bold mb-0">
+          <i class="fa-solid fa-spell-check text-primary me-2" aria-hidden="true"></i>Curated Technical Terms
+        </h2>
+        <select id="termCategoryFilter" class="form-select form-select-sm" style="width: auto;" aria-label="Filter curated terms by category">
+          <option value="">All Categories</option>
+          {% for cat in state.categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-3" id="curatedTermsGrid">
+          {% for item in state.curated_terms %}
+          <div class="col-md-6 col-lg-4 curated-term-card" data-category="{{ item.category }}">
+            <div class="card border h-100 rounded-3">
+              <div class="card-body d-flex flex-column justify-content-between gap-2">
+                <div>
+                  <span class="badge bg-secondary-subtle text-secondary border mb-1">{{ item.category }}</span>
+                  <h3 class="h6 fw-bold text-dark mb-1">{{ item.term }}</h3>
+                  <div class="small mb-1">Say: <code>{{ item.phonetic }}</code></div>
+                  <div class="small text-muted">{{ item.common_mistake }}</div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                  <button type="button" class="btn btn-primary btn-sm btn-tts-normal" data-spoken="{{ item.spoken_text or item.term }}">
+                    <i class="fa-solid fa-volume-high me-1"></i>Normal (1.0x)
+                  </button>
+                  <button type="button" class="btn btn-outline-primary btn-sm btn-tts-slow" data-spoken="{{ item.spoken_text or item.term }}">
+                    <i class="fa-solid fa-gauge-simple-low me-1"></i>Slow (0.65x)
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm btn-select-practice" data-label="{{ item.term }}" data-spoken="{{ item.spoken_text or item.term }}">
+                    Practice
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script src="{{ url_for('static', filename='js/pronunciation_practice.js') }}"></script>
+</body>
+
+</html>

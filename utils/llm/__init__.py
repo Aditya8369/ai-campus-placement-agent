@@ -12,6 +12,8 @@ from utils.llm.errors import (
     AIAnalysisError,
     AIAuthError,
     AIBadRequestError,
+    AIBlockedResponseError,
+    AIEmptyResponseError,
     AINetworkError,
     AIRateLimitError,
     AIResponseFormatError,
@@ -24,7 +26,12 @@ from utils.llm.errors import (
     scrub_api_key,
 )
 from utils.llm.fake_provider import FakeLLMProvider
-from utils.llm.gemini_provider import GeminiProvider, build_gemini_client
+from utils.llm.gemini_provider import (
+    GeminiProvider,
+    build_gemini_client,
+    extract_gemini_response_text,
+    inspect_gemini_response,
+)
 from utils.llm.openai_provider import OpenAICompatibleProvider
 from utils.llm.service import (
     STANDARD_ANALYSIS_SECTIONS,
@@ -47,6 +54,8 @@ __all__ = [
     "AIAnalysisError",
     "AIAuthError",
     "AIBadRequestError",
+    "AIBlockedResponseError",
+    "AIEmptyResponseError",
     "AINetworkError",
     "AIRateLimitError",
     "AIResponseFormatError",

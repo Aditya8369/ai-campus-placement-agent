@@ -47,3 +47,15 @@ test("trimJdHeadAndTail preserves first and last parts within limit", () => {
   assert.ok(trimmed.text.endsWith("_END_MUST_HAVE_SQL"));
   assert.ok(trimmed.text.includes("\n...\n"));
 });
+
+test("trimJdHead and trimJdHeadAndTail snap to sentence boundaries when available (#1998)", () => {
+  const s1 = "First requirement covers backend Python microservices.";
+  const s2 = "Second requirement covers PostgreSQL and REST APIs.";
+  const s3 = "Third requirement has long trailing perks text.";
+  const full = `${s1} ${s2} ${s3}`;
+  const headLimit = s1.length + 1 + s2.length + 15;
+  const trimmed = trimJdHead(full, headLimit);
+  assert.equal(trimmed.wasTruncated, true);
+  assert.equal(trimmed.sentenceBoundary, true);
+  assert.ok(trimmed.text.endsWith("PostgreSQL and REST APIs."));
+});

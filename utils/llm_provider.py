@@ -97,22 +97,27 @@ class GeminiHostedProvider(BaseLLMProvider):
             )
 
         client = genai.Client(api_key=self.api_key)
+        import config
+
         cfg_kwargs: Dict[str, Any] = {
             "system_instruction": system_instruction,
             "response_mime_type": "application/json",
-            "temperature": 0.2,
+            "temperature": float(getattr(config, "GEMINI_TEMPERATURE", 0.0)),
+            "top_p": float(getattr(config, "GEMINI_TOP_P", 0.1)),
         }
         if request_timeout:
             try:
                 cfg_kwargs["http_options"] = types.HttpOptions(timeout=int(request_timeout * 1000))
             except Exception:
                 pass
+        from utils.llm.gemini_provider import extract_gemini_response_text
+
         response = client.models.generate_content(
             model=self.model_name,
             contents=prompt,
             config=types.GenerateContentConfig(**cfg_kwargs),
         )
-        return getattr(response, "text", "") or ""
+        return extract_gemini_response_text(response, provider_label=f"GeminiProvider ({self.model_name})")
 
 
 class OllamaLocalProvider(BaseLLMProvider):
@@ -139,6 +144,8 @@ class OllamaLocalProvider(BaseLLMProvider):
         prompt: str,
         request_timeout: Optional[float] = None,
     ) -> str:
+        import config
+
         endpoint = f"{self.base_url}/api/chat"
         payload = {
             "model": self.model_name,
@@ -148,7 +155,10 @@ class OllamaLocalProvider(BaseLLMProvider):
                 {"role": "system", "content": system_instruction},
                 {"role": "user", "content": prompt},
             ],
-            "options": {"temperature": 0.2},
+            "options": {
+                "temperature": float(getattr(config, "AI_TEMPERATURE", 0.0)),
+                "top_p": float(getattr(config, "AI_TOP_P", 0.1)),
+            },
         }
         body = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(

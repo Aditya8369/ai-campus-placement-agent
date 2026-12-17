@@ -15,13 +15,16 @@ from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
 
 import config
 
-from utils.llm.base import LLMResponse
+from utils.llm.base import LLMResponse, is_truncated_finish_reason, normalize_finish_reason
 from utils.llm.errors import (
     RETRYABLE_HTTP_STATUS_CODES,
     AIAnalysisError,
     AIAuthError,
     AIBadRequestError,
+    AIBlockedResponseError,
+    AIEmptyResponseError,
     AINetworkError,
+    AIOutputTruncatedError,
     AIRateLimitError,
     AIResponseFormatError,
     AIServiceUnavailableError,
@@ -33,7 +36,11 @@ from utils.llm.errors import (
     is_transient_error,
     scrub_api_key,
 )
-from utils.llm.gemini_provider import build_gemini_client
+from utils.llm.gemini_provider import (
+    build_gemini_client,
+    extract_gemini_response_text,
+    inspect_gemini_response,
+)
 from utils.llm.service import (
     STANDARD_ANALYSIS_SECTIONS,
     calculate_backoff_delay,
@@ -41,6 +48,7 @@ from utils.llm.service import (
     extract_json_string as _extract_json_string,
     generate_json as _llm_generate_json,
     generate_text as _llm_generate_text,
+    get_last_used_model,
     is_ai_configured,
     stream_json_sections as _llm_stream_json_sections,
 )
@@ -258,7 +266,8 @@ def generate_text_response(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
     model: Optional[str] = None,
-    temperature: float = 0.2,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> LLMResponse:
     """Generates plain text (plus normalized `TokenUsage`) using the configured LLM provider."""
@@ -268,6 +277,7 @@ def generate_text_response(
         prompt=prompt,
         model=model,
         temperature=temperature,
+        top_p=top_p,
         max_retries=max_retries,
         max_attempts=max_attempts,
         initial_delay=initial_delay,
@@ -276,6 +286,7 @@ def generate_text_response(
         jitter=jitter,
         request_timeout=request_timeout,
         feature=feature,
+        retry_on_truncation=retry_on_truncation,
         _sleep_fn=_sleep_fn,
     )
 
@@ -294,6 +305,8 @@ def generate_json_response(
     _sleep_fn: Callable[[float], None] = time.sleep,
     schema_hint: Optional[Dict[str, Any]] = None,
     model: Optional[str] = None,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
 ) -> dict:
     """
     Sends a structured JSON generation request through the active LLM provider
@@ -306,6 +319,8 @@ def generate_json_response(
         prompt=prompt,
         schema_hint=schema_hint,
         model=model,
+        temperature=temperature,
+        top_p=top_p,
         max_retries=max_retries,
         max_attempts=max_attempts,
         initial_delay=initial_delay,
@@ -314,6 +329,7 @@ def generate_json_response(
         jitter=jitter,
         request_timeout=request_timeout,
         feature=feature,
+        retry_on_truncation=retry_on_truncation,
         _sleep_fn=_sleep_fn,
     )
 
@@ -343,6 +359,8 @@ def stream_json_response_sections(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = "analysis",
     schema_hint: Optional[Dict[str, Any]] = None,
+    temperature: Optional[float] = None,
+    top_p: Optional[float] = None,
 ) -> Generator[Tuple[str, Any], None, None]:
     """
     Streams structured JSON sections from the configured LLM provider (#764, #983).
@@ -356,6 +374,8 @@ def stream_json_response_sections(
         request_timeout=request_timeout,
         feature=feature,
         schema_hint=schema_hint,
+        temperature=temperature,
+        top_p=top_p,
     )
 
 
@@ -363,11 +383,16 @@ __all__ = [
     "AIAnalysisError",
     "AIAuthError",
     "AIBadRequestError",
+    "AIBlockedResponseError",
+    "AIEmptyResponseError",
     "AINetworkError",
+    "AIOutputTruncatedError",
     "AIRateLimitError",
     "AIResponseFormatError",
     "AIServiceUnavailableError",
     "AITimeoutError",
+    "is_truncated_finish_reason",
+    "normalize_finish_reason",
     "STANDARD_ANALYSIS_SECTIONS",
     "_extract_json_string",
     "_GeminiLoggingScrubFilter",
@@ -376,11 +401,13 @@ __all__ = [
     "classify_provider_error",
     "create_safe_fallback_analysis_payload",
     "extract_completed_sections_from_buffer",
+    "extract_gemini_response_text",
     "format_ai_error_for_user",
     "generate_json_response",
     "generate_structured_json",
     "generate_text_response",
     "get_gemini_client",
+    "inspect_gemini_response",
     "is_ai_configured",
     "is_transient_error",
     "scrub_api_key",

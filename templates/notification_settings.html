@@ -87,6 +87,19 @@
               </div>
             </div>
 
+            <div class="form-check form-switch mb-4 p-3 bg-light rounded-3 border" id="simpleEnglishNotificationSetting">
+              <input type="hidden" name="simple_english_field_present" value="1">
+              <input class="form-check-input ms-0 me-3 simple-english-toggle" type="checkbox" role="switch"
+                id="simple_english" name="simple_english"
+                {% if simple_english_enabled %}checked{% endif %}>
+              <label class="form-check-label fw-bold" for="simple_english">
+                Explain AI feedback in Simple English
+              </label>
+              <div class="text-muted small ps-5">
+                Use short sentences and common words for resume, interview, and roadmap feedback. Keeps technical terms with a short explanation.
+              </div>
+            </div>
+
             <hr class="my-4">
 
             <h5 class="fw-bold mb-3"><i class="fa-solid fa-sliders text-primary me-2"></i>Activity Notification Triggers</h5>

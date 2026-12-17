@@ -314,8 +314,11 @@ class LiveGeminiProvider:
         self.model_name = model_name
 
     def generate(self, system_instruction: str, user_prompt: str) -> str:
+        import config
         from google import genai
         from google.genai import types
+
+        from utils.llm.gemini_provider import extract_gemini_response_text
 
         client = genai.Client(api_key=self.api_key)
         response = client.models.generate_content(
@@ -323,11 +326,12 @@ class LiveGeminiProvider:
             contents=user_prompt,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
-                temperature=0.2,
+                temperature=float(getattr(config, "AI_TEMPERATURE", 0.0)),
+                top_p=float(getattr(config, "AI_TOP_P", 0.1)),
                 response_mime_type="application/json",
             ),
         )
-        return response.text or ""
+        return extract_gemini_response_text(response, provider_label="Prompt Eval Gemini")
 
 
 def get_provider(live: Optional[bool] = None) -> PromptProvider:
