@@ -15,6 +15,15 @@ An AI-powered multi-agent assistant that helps students prepare for campus place
 
 This is an independently developed open-source application.
 
+## Quick Start
+
+1. **Install dependencies:** `pip install -r requirements.txt`
+2. **Configure environment:** Copy `.env.example` to `.env` and set `SECRET_KEY` (and optional `GEMINI_API_KEY`).
+3. **Run locally:** `python app.py` (opens on `http://127.0.0.1:5000`).
+4. **Run tests:** `python -m pytest`
+
+For architecture details see [docs/architecture.md](docs/architecture.md); for contribution rules see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ---
 
 ## Why is this an AI Agent System (and NOT a Chatbot)?
