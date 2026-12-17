@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ content.title }} - AI Campus Placement Agent{% endblock %}
+{% block title %}{{ content.title }} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">
