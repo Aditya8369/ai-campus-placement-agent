@@ -563,17 +563,32 @@ def invoke_real_model(
 
     from google import genai
     from google.genai import types
+    from utils.llm.gemini_provider import (
+        build_configured_gemini_client,
+        get_gemini_request_timeout,
+        run_with_timeout,
+    )
 
     resolved_model = model_name or os.getenv("AI_EVAL_MODEL") or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
-    client = genai.Client(api_key=api_key.strip())
-    resp = client.models.generate_content(
-        model=resolved_model,
-        contents=user_prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            response_mime_type="application/json",
-            temperature=0.1,
+    timeout_sec = get_gemini_request_timeout()
+    client = build_configured_gemini_client(api_key.strip(), timeout=timeout_sec)
+    cfg_kwargs: Dict[str, Any] = {
+        "system_instruction": system_instruction,
+        "response_mime_type": "application/json",
+        "temperature": 0.1,
+    }
+    try:
+        cfg_kwargs["http_options"] = types.HttpOptions(timeout=int(timeout_sec * 1000))
+    except Exception:
+        pass
+    resp = run_with_timeout(
+        lambda: client.models.generate_content(
+            model=resolved_model,
+            contents=user_prompt,
+            config=types.GenerateContentConfig(**cfg_kwargs),
         ),
+        timeout_seconds=timeout_sec,
+        operation_name=f"AI Eval Harness ({resolved_model})",
     )
     raw_text = getattr(resp, "text", "") or ""
     cleaned = _strip_json_fences(raw_text)

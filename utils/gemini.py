@@ -33,7 +33,13 @@ from utils.llm.errors import (
     is_transient_error,
     scrub_api_key,
 )
-from utils.llm.gemini_provider import build_gemini_client
+from utils.llm.gemini_provider import (
+    DEFAULT_GEMINI_REQUEST_TIMEOUT,
+    build_configured_gemini_client,
+    build_gemini_client,
+    get_gemini_request_timeout,
+    run_with_timeout,
+)
 from utils.llm.service import (
     STANDARD_ANALYSIS_SECTIONS,
     calculate_backoff_delay,

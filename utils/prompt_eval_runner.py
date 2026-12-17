@@ -316,16 +316,31 @@ class LiveGeminiProvider:
     def generate(self, system_instruction: str, user_prompt: str) -> str:
         from google import genai
         from google.genai import types
+        from utils.llm.gemini_provider import (
+            build_configured_gemini_client,
+            get_gemini_request_timeout,
+            run_with_timeout,
+        )
 
-        client = genai.Client(api_key=self.api_key)
-        response = client.models.generate_content(
-            model=self.model_name,
-            contents=user_prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=0.2,
-                response_mime_type="application/json",
+        timeout_sec = get_gemini_request_timeout()
+        client = build_configured_gemini_client(self.api_key, timeout=timeout_sec)
+        cfg_kwargs: Dict[str, Any] = {
+            "system_instruction": system_instruction,
+            "temperature": 0.2,
+            "response_mime_type": "application/json",
+        }
+        try:
+            cfg_kwargs["http_options"] = types.HttpOptions(timeout=int(timeout_sec * 1000))
+        except Exception:
+            pass
+        response = run_with_timeout(
+            lambda: client.models.generate_content(
+                model=self.model_name,
+                contents=user_prompt,
+                config=types.GenerateContentConfig(**cfg_kwargs),
             ),
+            timeout_seconds=timeout_sec,
+            operation_name=f"LiveGeminiProvider ({self.model_name})",
         )
         return response.text or ""
 

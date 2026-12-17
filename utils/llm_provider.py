@@ -90,28 +90,44 @@ class GeminiHostedProvider(BaseLLMProvider):
 
         from google import genai
         from google.genai import types
+        from utils.llm.gemini_provider import (
+            build_configured_gemini_client,
+            get_gemini_request_timeout,
+            run_with_timeout,
+        )
 
         if not self.api_key:
             raise LLMProviderError(
                 "Gemini API key is not configured. Set GEMINI_API_KEY or switch LLM_PROVIDER=ollama."
             )
 
-        client = genai.Client(api_key=self.api_key)
+        timeout_sec = get_gemini_request_timeout(request_timeout)
+        client = build_configured_gemini_client(self.api_key, timeout=timeout_sec)
         cfg_kwargs: Dict[str, Any] = {
             "system_instruction": system_instruction,
             "response_mime_type": "application/json",
             "temperature": 0.2,
         }
-        if request_timeout:
-            try:
-                cfg_kwargs["http_options"] = types.HttpOptions(timeout=int(request_timeout * 1000))
-            except Exception:
-                pass
-        response = client.models.generate_content(
-            model=self.model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(**cfg_kwargs),
-        )
+        try:
+            cfg_kwargs["http_options"] = types.HttpOptions(timeout=int(timeout_sec * 1000))
+        except Exception:
+            pass
+        try:
+            response = run_with_timeout(
+                lambda: client.models.generate_content(
+                    model=self.model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**cfg_kwargs),
+                ),
+                timeout_seconds=timeout_sec,
+                operation_name=f"GeminiProvider ({self.model_name})",
+            )
+        except Exception as exc:
+            if "timed out" in str(exc).lower() or "timeout" in str(exc).lower():
+                raise LLMProviderError(
+                    f"The AI request timed out after {timeout_sec:g}s. Please try again in a moment."
+                ) from exc
+            raise
         return getattr(response, "text", "") or ""
 
 

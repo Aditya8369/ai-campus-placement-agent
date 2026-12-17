@@ -29,12 +29,17 @@ from utils.llm.errors import (
     AIAnalysisError,
     AIBadRequestError,
     AIResponseFormatError,
+    AITimeoutError,
     _AISecretScrubFilter,
     classify_provider_error,
     scrub_api_key,
 )
 from utils.llm.fake_provider import FakeLLMProvider
-from utils.llm.gemini_provider import GeminiProvider
+from utils.llm.gemini_provider import (
+    GeminiProvider,
+    get_gemini_request_timeout,
+    run_with_timeout,
+)
 from utils.llm.openai_provider import OpenAICompatibleProvider
 
 logger = logging.getLogger(__name__)
@@ -400,11 +405,7 @@ def _execute_with_retry(
         max_d = getattr(config, "GEMINI_RETRY_MAX_DELAY", 10.0)
     use_jitter = jitter if jitter is not None else getattr(config, "GEMINI_RETRY_JITTER", True)
 
-    effective_timeout = (
-        request_timeout
-        if request_timeout is not None
-        else getattr(config, "AI_REQUEST_TIMEOUT", getattr(config, "GEMINI_REQUEST_TIMEOUT", 30.0))
-    )
+    effective_timeout = get_gemini_request_timeout(request_timeout)
     effective_feature = _resolve_effective_feature(feature)
     effective_prompt = _apply_pii_redaction(prompt)
 
@@ -431,10 +432,17 @@ def _execute_with_retry(
                 attempt,
                 total_attempts,
             )
-            response = (
-                active_provider.generate_json(req)
-                if json_mode
-                else active_provider.generate_text(req)
+            def _invoke_provider():
+                return (
+                    active_provider.generate_json(req)
+                    if json_mode
+                    else active_provider.generate_text(req)
+                )
+
+            response = run_with_timeout(
+                _invoke_provider,
+                timeout_seconds=effective_timeout,
+                operation_name=f"{display_label} ({effective_model})",
             )
             latency_ms = int((time.time() - start_time) * 1000)
             raw_text = getattr(response, "text", "") or ""
@@ -523,7 +531,13 @@ def _execute_with_retry(
                 total_attempts,
                 clean_err,
             )
-            classified.user_friendly_message = "The AI service is busy, please try again in a minute."
+            if isinstance(classified, AITimeoutError):
+                classified.user_friendly_message = (
+                    f"The AI request timed out after {effective_timeout:g}s and the AI service is busy. "
+                    "Please try again in a moment."
+                )
+            else:
+                classified.user_friendly_message = "The AI service is busy, please try again in a minute."
             raise classified from exc
 
     raise AIAnalysisError("Exhausted AI execution attempts unexpectedly.", retryable=False)
@@ -768,16 +782,14 @@ def stream_json_sections(
 
     active_provider = provider or get_provider()
     display_label = _provider_display_label(active_provider)
-    effective_timeout = (
-        request_timeout
-        if request_timeout is not None
-        else getattr(config, "AI_REQUEST_TIMEOUT", getattr(config, "GEMINI_REQUEST_TIMEOUT", 30.0))
-    )
+    effective_timeout = get_gemini_request_timeout(request_timeout)
     sections_list = expected_sections or STANDARD_ANALYSIS_SECTIONS
     effective_prompt = _apply_pii_redaction(prompt)
 
     completed_sections: Set[str] = set()
     buffer = ""
+    stream_start = time.monotonic()
+    _stream_end = object()
 
     logger.info(
         "Initiating streaming %s response for feature=%s model=%s",
@@ -796,7 +808,30 @@ def stream_json_sections(
             schema_hint=schema_hint,
             feature=feature or "analysis",
         )
-        for chunk_text in active_provider.stream_text(req):
+        stream_iter = iter(active_provider.stream_text(req))
+        while True:
+            remaining = effective_timeout - (time.monotonic() - stream_start)
+            if remaining <= 0:
+                logger.warning(
+                    "%s streaming request timed out after %.2fs.",
+                    display_label,
+                    effective_timeout,
+                )
+                raise AITimeoutError(
+                    f"{display_label} stream timed out after {effective_timeout:.2f}s",
+                    user_friendly_message=(
+                        f"The AI request timed out after {effective_timeout:g}s and the AI service is busy. "
+                        "Please try again in a moment."
+                    ),
+                )
+            chunk_text = run_with_timeout(
+                lambda: next(stream_iter, _stream_end),
+                timeout_seconds=remaining,
+                operation_name=f"{display_label} stream ({active_provider.default_model})",
+            )
+            if chunk_text is _stream_end:
+                break
+
             if is_cancelled_fn and is_cancelled_fn():
                 logger.info("Cancellation detected during %s stream iteration. Halting stream.", display_label)
                 yield ("_cancelled", {"completed_sections": list(completed_sections)})
