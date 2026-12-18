@@ -5,7 +5,12 @@ from typing import Any, Dict, Tuple
 
 from config import Config
 import prompts
-from utils.gemini import generate_structured_json
+from utils.gemini import (
+    clear_last_used_model,
+    generate_structured_json,
+    get_last_generation_info,
+    get_last_used_model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -196,27 +201,31 @@ def regenerate_failed_section(
         model_name,
     )
 
+    clear_last_used_model()
     if simple_english:
         raw_output = generate_structured_json(
             prompt=rendered.user_prompt,
             system_instruction=rendered.system_instruction,
-            model=model_name,
         )
     else:
-        raw_output = generate_structured_json(prompt=rendered.user_prompt, model=model_name)
+        raw_output = generate_structured_json(prompt=rendered.user_prompt)
     validated_data = _validate_and_extract_payload(section_key, raw_output)
     db_key = SUPPORTED_SECTIONS[section_key]["db_key"]
+    gen_info = get_last_generation_info()
+    used_model = gen_info.get("model_name") or get_last_used_model() or model_name
 
     ai_meta = {
         "ai_request_made": True,
-        "model": model_name,
+        "model": used_model,
+        "model_name": used_model,
+        "fallback_used": bool(gen_info.get("fallback_used")),
         "section": section_key,
         "section_label": SUPPORTED_SECTIONS[section_key]["label"],
         "prompt_version": rendered.version,
         "prompt_template": rendered.name,
         "requested_at": requested_at,
         "notice": (
-            f"A targeted Gemini AI request ({model_name}) was executed to regenerate "
+            f"A targeted Gemini AI request ({used_model}) was executed to regenerate "
             f"'{SUPPORTED_SECTIONS[section_key]['label']}'. All other existing sections remained unchanged."
         ),
     }

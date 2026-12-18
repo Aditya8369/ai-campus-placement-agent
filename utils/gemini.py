@@ -46,12 +46,16 @@ from utils.llm.gemini_provider import (
 from utils.llm.service import (
     STANDARD_ANALYSIS_SECTIONS,
     calculate_backoff_delay,
+    clear_last_used_model,
     extract_completed_sections_from_buffer,
     extract_json_string as _extract_json_string,
     generate_json as _llm_generate_json,
     generate_text as _llm_generate_text,
+    get_configured_model_list,
+    get_last_generation_info,
     get_last_used_model,
     is_ai_configured,
+    parse_model_list,
     stream_json_sections as _llm_stream_json_sections,
 )
 
@@ -268,8 +272,12 @@ def generate_text_response(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = None,
     model: Optional[str] = None,
+    models: Optional[Any] = None,
+    fallback_models: Optional[Any] = None,
+    allow_fallback: bool = True,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> LLMResponse:
     """Generates plain text (plus normalized `TokenUsage`) using the configured LLM provider."""
@@ -278,6 +286,9 @@ def generate_text_response(
         system_instruction=system_instruction,
         prompt=prompt,
         model=model,
+        models=models,
+        fallback_models=fallback_models,
+        allow_fallback=allow_fallback,
         temperature=temperature,
         top_p=top_p,
         max_retries=max_retries,
@@ -307,13 +318,17 @@ def generate_json_response(
     _sleep_fn: Callable[[float], None] = time.sleep,
     schema_hint: Optional[Dict[str, Any]] = None,
     model: Optional[str] = None,
+    models: Optional[Any] = None,
+    fallback_models: Optional[Any] = None,
+    allow_fallback: bool = True,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
+    retry_on_truncation: bool = True,
 ) -> dict:
     """
     Sends a structured JSON generation request through the active LLM provider
-    (defaulting to Gemini) with shared retry, backoff, timeout, PII redaction,
-    telemetry, and unified error classification.
+    (defaulting to Gemini) with shared retry, model fallback (#2076), backoff, timeout,
+    PII redaction, telemetry, and unified error classification.
     """
     _ensure_non_empty_prompt(prompt)
     return _llm_generate_json(
@@ -321,6 +336,9 @@ def generate_json_response(
         prompt=prompt,
         schema_hint=schema_hint,
         model=model,
+        models=models,
+        fallback_models=fallback_models,
+        allow_fallback=allow_fallback,
         temperature=temperature,
         top_p=top_p,
         max_retries=max_retries,
@@ -361,11 +379,15 @@ def stream_json_response_sections(
     request_timeout: Optional[float] = None,
     feature: Optional[str] = "analysis",
     schema_hint: Optional[Dict[str, Any]] = None,
+    model: Optional[str] = None,
+    models: Optional[Any] = None,
+    fallback_models: Optional[Any] = None,
+    allow_fallback: bool = True,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
 ) -> Generator[Tuple[str, Any], None, None]:
     """
-    Streams structured JSON sections from the configured LLM provider (#764, #983).
+    Streams structured JSON sections from the configured LLM provider (#764, #983, #2076).
     """
     _ensure_non_empty_prompt(prompt)
     yield from _llm_stream_json_sections(
@@ -376,6 +398,10 @@ def stream_json_response_sections(
         request_timeout=request_timeout,
         feature=feature,
         schema_hint=schema_hint,
+        model=model,
+        models=models,
+        fallback_models=fallback_models,
+        allow_fallback=allow_fallback,
         temperature=temperature,
         top_p=top_p,
     )
@@ -398,9 +424,11 @@ __all__ = [
     "STANDARD_ANALYSIS_SECTIONS",
     "_extract_json_string",
     "_GeminiLoggingScrubFilter",
+    "build_gemini_client",
     "calculate_backoff_delay",
     "classify_gemini_error",
     "classify_provider_error",
+    "clear_last_used_model",
     "create_safe_fallback_analysis_payload",
     "extract_completed_sections_from_buffer",
     "extract_gemini_response_text",
@@ -408,10 +436,14 @@ __all__ = [
     "generate_json_response",
     "generate_structured_json",
     "generate_text_response",
+    "get_configured_model_list",
     "get_gemini_client",
+    "get_last_generation_info",
+    "get_last_used_model",
     "inspect_gemini_response",
     "is_ai_configured",
     "is_transient_error",
+    "parse_model_list",
     "scrub_api_key",
     "stream_json_response_sections",
 ]

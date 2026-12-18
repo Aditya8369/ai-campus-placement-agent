@@ -284,7 +284,7 @@
         {% if customization and customization.target_role %}Target Role: <strong>{{ customization.target_role }}</strong>. {% endif %}
         Resume: {{ report_data.resume_filename }}.
         Generated: <span id="reportGeneratedDate">{{ report_data.generated_at if report_data.generated_at is defined and report_data.generated_at else (report_data.created_at if report_data.created_at else 'Unknown') }}</span>.
-        Model: <span id="reportModelName">{{ report_data.model_name if report_data.model_name is defined and report_data.model_name else 'Unknown' }}</span>.
+        Model: <span id="reportModelName">{{ report_data.model_name if report_data.model_name is defined and report_data.model_name else 'Unknown' }}</span>{% if report_data.fallback_used %} <span class="meta">(fallback model)</span>{% endif %}.
       </p>
       <nav class="actions" aria-label="Report actions">
         <button type="button" class="button" id="btnOpenCustomizeModal" onclick="document.getElementById('customizeDialog').showModal()">

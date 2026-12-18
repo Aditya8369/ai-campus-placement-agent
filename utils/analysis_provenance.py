@@ -25,6 +25,9 @@ def stamp_result_provenance(
     *,
     model_name: Optional[str] = None,
     generated_at: Optional[str] = None,
+    fallback_used: Optional[bool] = None,
+    primary_model: Optional[str] = None,
+    models_tried: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Attach generation timestamp and model identifier directly onto a newly generated
@@ -40,6 +43,13 @@ def stamp_result_provenance(
         result_payload["model_name"] = clean_model
     if not result_payload.get("generated_at"):
         result_payload["generated_at"] = clean_ts or utc_timestamp_now()
+
+    if fallback_used:
+        result_payload["fallback_used"] = True
+        if primary_model and not result_payload.get("primary_model"):
+            result_payload["primary_model"] = str(primary_model).strip()
+        if models_tried and not result_payload.get("models_tried"):
+            result_payload["models_tried"] = list(models_tried)
 
     return result_payload
 
@@ -87,5 +97,7 @@ def extract_result_provenance(record: Optional[Dict[str, Any]]) -> Dict[str, Any
     return {
         "generated_at": resolved_date,
         "model_name": resolved_model,
+        "fallback_used": bool(results.get("fallback_used") or record.get("fallback_used")),
+        "primary_model": str(results.get("primary_model") or record.get("primary_model") or "").strip(),
         "is_legacy": (resolved_model == UNKNOWN_VALUE or resolved_date == UNKNOWN_VALUE),
     }

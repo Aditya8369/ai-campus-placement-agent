@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from config import Config
-from utils.gemini import generate_structured_json
+from utils.gemini import clear_last_used_model, generate_structured_json, get_last_used_model
 
 logger = logging.getLogger(__name__)
 
@@ -348,10 +348,8 @@ Return ONLY valid JSON matching this exact schema:
 }}
 """.strip()
         try:
-            raw = generate_structured_json(
-                prompt=prompt,
-                model=getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash"),
-            )
+            clear_last_used_model()
+            raw = generate_structured_json(prompt=prompt)
             if isinstance(raw, str):
                 raw = json.loads(raw)
             if (
@@ -362,6 +360,7 @@ Return ONLY valid JSON matching this exact schema:
                 and raw.get("suggested_closing_line")
             ):
                 raw["source"] = "ai"
+                raw["model_name"] = get_last_used_model() or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
                 evaluation = raw
         except Exception as exc:
             logger.warning(

@@ -321,7 +321,7 @@
         <p>Results for <strong>{{ analysis.company_name }}</strong>
           <span aria-hidden="true">&middot;</span> {{ analysis.resume_filename }}
           <span aria-hidden="true">&middot;</span> Generated: <span id="resultGeneratedDate">{{ prov_date }}</span>
-          <span aria-hidden="true">&middot;</span> Model: <span class="badge bg-light text-secondary border rounded-pill" id="resultModelBadge">{{ prov_model }}</span>
+          <span aria-hidden="true">&middot;</span> Model: <span class="badge bg-light text-secondary border rounded-pill" id="resultModelBadge">{{ prov_model }}</span>{% if result_provenance is defined and result_provenance and result_provenance.fallback_used %} <span class="badge bg-warning-subtle text-warning-emphasis border rounded-pill" id="resultFallbackModelBadge" title="Fallback model used after retries exhausted on {{ result_provenance.primary_model or 'primary model' }}">Fallback</span>{% endif %}
         </p>
         <div class="dashboard-overview-actions">
           <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">

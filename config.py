@@ -200,8 +200,19 @@ if not _IS_SECRET_PROD_ENV:
 ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
 REQUIRE_ADMIN_2FA = os.getenv("REQUIRE_ADMIN_2FA", "false").lower() == "true"
 
-# Centralized model & deterministic generation settings (#2003)
+# Centralized model & deterministic generation settings (#2003, #2076)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+# Ordered Gemini / AI model list for automatic fallback after retry exhaustion (#2076)
+# Example: GEMINI_MODELS=gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2.0-flash
+GEMINI_MODELS = os.getenv(
+    "GEMINI_MODELS",
+    os.getenv("GEMINI_MODEL_LIST", os.getenv("AI_MODELS", os.getenv("AI_MODEL_LIST", ""))),
+).strip()
+GEMINI_MODEL_LIST = GEMINI_MODELS
+GEMINI_FALLBACK_MODELS = os.getenv(
+    "GEMINI_FALLBACK_MODELS",
+    os.getenv("AI_FALLBACK_MODELS", ""),
+).strip()
 
 
 def _parse_bounded_float_env(env_names, default: float, min_val: float, max_val: float) -> float:
@@ -506,6 +517,12 @@ TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MON
 # Configurable Company Profile Freshness Threshold (#1989)
 COMPANY_DATA_STALE_MONTHS = max(1, int(os.getenv("COMPANY_DATA_STALE_MONTHS", "12")))
 
+# Public Coding Profile Snapshot Cache & Timeout Settings (#1941)
+CODING_PROFILE_CACHE_TTL_SECONDS = max(0, int(os.getenv("CODING_PROFILE_CACHE_TTL_SECONDS", "3600")))
+CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(
+    1.0, float(os.getenv("CODING_PROFILE_REQUEST_TIMEOUT_SECONDS", "5.0"))
+)
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -514,6 +531,9 @@ class Config:
     REPORT_FOLDER = str(REPORT_FOLDER)
     GEMINI_API_KEY = GEMINI_API_KEY
     GEMINI_MODEL = GEMINI_MODEL
+    GEMINI_MODELS = GEMINI_MODELS
+    GEMINI_MODEL_LIST = GEMINI_MODEL_LIST
+    GEMINI_FALLBACK_MODELS = GEMINI_FALLBACK_MODELS
     GEMINI_TEMPERATURE = GEMINI_TEMPERATURE
     AI_TEMPERATURE = AI_TEMPERATURE
     GEMINI_TOP_P = GEMINI_TOP_P
