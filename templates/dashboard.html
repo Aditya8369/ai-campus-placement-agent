@@ -5293,7 +5293,7 @@
                         </span>
                       </div>
                       <p class="mb-2 text-dark small fw-medium suggested-bullet-text">
-                        {{ b.suggested_rewrite_formatted|safe }}
+                        {{ b.suggested_rewrite_formatted|sanitize_html }}
                       </p>
                       <!-- Key Elements Breakdown -->
                       <div
@@ -5874,7 +5874,7 @@
             <div class="resume-preview-box flex-grow-1 p-3 bg-white rounded-3 border" id="resumeHighlightedContent"
               tabindex="0" role="region" aria-label="Extracted resume text with keyword highlights">
               {%- if kh and kh.has_resume_text -%}
-              {{ kh.highlighted_resume_html|safe }}
+              {{ kh.highlighted_resume_html|sanitize_html }}
               {%- else -%}
               <span class="text-muted fst-italic">Extracted resume text is not available for this analysis.</span>
               {%- endif -%}

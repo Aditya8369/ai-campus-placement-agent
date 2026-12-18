@@ -513,14 +513,16 @@ def format_placeholders_for_display(text: str) -> str:
 
     escaped = html.escape(text)
 
-    # Wrap placeholders in styling badge
+    # Wrap placeholders in styling badge and enforce HTML allowlist sanitization (#2077)
     formatted = re.sub(
         r"\[([A-Za-z0-9%_+\-\$#\s]+)\]",
         r'<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-1 py-0 rounded font-monospace small">[\1]</span>',
         escaped
     )
 
-    return formatted
+    from utils.text_sanitizer import sanitize_html
+
+    return str(sanitize_html(formatted))
 
 
 def _generate_rule_based_rewrite(
