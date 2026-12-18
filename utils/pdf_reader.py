@@ -775,6 +775,7 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
         raise FileNotFoundError(f"Resume file was not found at path: {docx_source}")
 
     # Scan uploaded DOCX with ClamAV before parsing (#1812)
+    raw_docx = None
     if isinstance(docx_source, str):
         scan_upload_before_parsing(file_path=docx_source, filename=docx_source)
     elif hasattr(docx_source, "read") and hasattr(docx_source, "seek"):
@@ -801,7 +802,25 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
     extracted_lines: List[str] = []
 
     try:
-        # Extract paragraph text
+        from utils.docx_hidden_text_detector import (
+            extract_visible_text_from_paragraph_element,
+            load_docx_style_context,
+        )
+
+        style_source = raw_docx if raw_docx is not None else docx_source
+        styles_map, doc_bg = load_docx_style_context(style_source)
+
+        def _visible_para_text(para) -> str:
+            p_elem = getattr(para, "_p", None)
+            if p_elem is not None and isinstance(getattr(p_elem, "tag", None), str):
+                return extract_visible_text_from_paragraph_element(
+                    p_elem,
+                    styles_map=styles_map,
+                    doc_bg=doc_bg,
+                ).strip()
+            return (para.text or "").strip()
+
+        # Extract paragraph text (excluding white/tiny/hidden-attribute runs)
         paragraph_count = len(doc.paragraphs)
         if paragraph_count > MAX_DOCX_PARAGRAPHS:
             logger.warning(
@@ -809,14 +828,23 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
             )
 
         for paragraph in doc.paragraphs:
-            text = paragraph.text.strip()
+            text = _visible_para_text(paragraph)
             if text:
                 extracted_lines.append(text)
 
         # Extract text from tables (common in resume templates for education/skills)
         for table in doc.tables:
             for row in table.rows:
-                row_cells_text = [cell.text.strip() for cell in row.cells if cell.text.strip()]
+                row_cells_text = []
+                for cell in row.cells:
+                    cell_paras = getattr(cell, "paragraphs", None)
+                    if cell_paras:
+                        c_parts = [_visible_para_text(cp) for cp in cell_paras]
+                        c_val = "\n".join(p for p in c_parts if p).strip()
+                    else:
+                        c_val = (cell.text or "").strip()
+                    if c_val:
+                        row_cells_text.append(c_val)
                 if row_cells_text:
                     # Deduplicate adjacent merged cells having identical text
                     deduped_cells = []
@@ -826,11 +854,11 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
                     if deduped_cells:
                         extracted_lines.append(" | ".join(deduped_cells))
 
-        # Extract header and footer text if present
+        # Extract header text if present (excluding hidden runs)
         for section in doc.sections:
             try:
                 for header_para in section.header.paragraphs:
-                    h_text = header_para.text.strip()
+                    h_text = _visible_para_text(header_para)
                     if h_text and h_text not in extracted_lines:
                         extracted_lines.insert(0, h_text)
             except Exception as hdr_err:

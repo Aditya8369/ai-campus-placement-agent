@@ -209,20 +209,46 @@ def extract_docx_text_safe(
         max_pages=max_pages,
     )
     with zipfile.ZipFile(io.BytesIO(docx_bytes)) as zf:
-        if "word/document.xml" not in zf.namelist():
+        names = set(zf.namelist())
+        if "word/document.xml" not in names:
             return ""
         doc_info = zf.getinfo("word/document.xml")
         doc_bytes = _read_zip_entry_bounded(zf, doc_info, max_expanded_bytes)
+        styles_bytes = None
+        if "word/styles.xml" in names:
+            styles_bytes = _read_zip_entry_bounded(
+                zf, zf.getinfo("word/styles.xml"), max_expanded_bytes
+            )
 
+    from utils.docx_hidden_text_detector import (
+        _get_w_attr,
+        _local_name,
+        _parse_hex_rgb,
+        _parse_styles_map,
+        extract_visible_text_from_paragraph_element,
+    )
+
+    styles_map = _parse_styles_map(styles_bytes)
     root = ET.fromstring(doc_bytes)
-    parts = []
+    doc_bg = (255, 255, 255)
+    for child in root:
+        if _local_name(child.tag) == "background":
+            parsed_bg = _parse_hex_rgb(_get_w_attr(child, "color"))
+            if parsed_bg is not None:
+                doc_bg = parsed_bg
+            break
+
+    lines = []
     for elem in root.iter():
-        tag = elem.tag.split("}")[-1]
-        if tag == "t" and elem.text:
-            parts.append(elem.text)
-        elif tag == "p":
-            parts.append("\n")
-    extracted = re.sub(r"[ \t]+\n", "\n", " ".join(parts)).strip()
+        if _local_name(elem.tag) == "p":
+            visible = extract_visible_text_from_paragraph_element(
+                elem,
+                styles_map=styles_map,
+                doc_bg=doc_bg,
+            ).strip()
+            if visible:
+                lines.append(visible)
+    extracted = "\n".join(lines).strip()
     if len(extracted) > max_chars:
         raise UploadSecurityError(
             f"Extracted text exceeds the maximum allowed {max_chars:,} characters."
