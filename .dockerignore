@@ -1,9 +1,16 @@
-# Git
+# Git history & metadata
 .git
+.git/
 .gitignore
+.gitattributes
+.github
+.github/
+.gitleaks.toml
+.pre-commit-config.yaml
 
-# Python
+# Python & Node artifacts
 __pycache__
+**/__pycache__/
 *.pyc
 *.pyo
 *.pyd
@@ -17,6 +24,7 @@ build
 venv
 ENV
 env
+node_modules/
 
 # Environment & Secrets (must be passed at runtime, never baked into layers)
 .env
@@ -27,10 +35,14 @@ env
 *.crt
 secrets/
 
-# Database & Local Runtime State
+# Database, backups & local runtime state
 *.db
+*.db-*
 *.sqlite
+*.sqlite*
 *.sqlite3
+*.sqlite3*
+backups/
 instance/
 flask_session/
 
@@ -48,11 +60,11 @@ Thumbs.db
 # Logs
 *.log
 
-# Uploads and reports (created at runtime in container)
+# Uploads and generated reports (created at runtime inside container)
+uploads/
 uploads/*
+reports/
 reports/*
-!uploads/.gitkeep
-!reports/.gitkeep
 
 # Documentation
 CONTRIBUTING.md
@@ -61,16 +73,20 @@ SECURITY.md
 CHANGELOG.md
 docs/
 
-# GitHub
-.github
-
-# Tests
+# Tests & static audit caches
 tests
 .pytest_cache
+.hypothesis
+.mypy_cache
 .coverage
 htmlcov
+.bandit*
+.deptry*
+.vulture*
+.zap/
 
-# Docker
+# Docker / Compose / CI files not needed in runtime image
 Dockerfile
 .dockerignore
 docker-compose.yml
+docker-compose.postgres.yml
