@@ -128,10 +128,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install Dependencies & Linters
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install flake8 black isort mypy
 
@@ -248,10 +252,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install Runtime Requirements
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
 
       - name: Compile Core Modules
@@ -411,10 +419,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install Project Dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install pytest pytest-cov
 
@@ -440,10 +452,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install Project Dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install pytest pytest-playwright playwright
 
@@ -479,10 +495,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install Runtime & Testing Dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install beautifulsoup4 pytest
 
@@ -507,10 +527,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install Runtime & Testing Dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install pytest beautifulsoup4
 
@@ -547,10 +571,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install Documentation & Coverage Tools
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install pdoc interrogate
 
@@ -586,10 +614,14 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-lock.txt
 
       - name: Install Runtime & Audit Tools
         run: |
           python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install vulture deptry
 
