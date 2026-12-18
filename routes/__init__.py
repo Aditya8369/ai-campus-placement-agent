@@ -73,6 +73,8 @@ from utils.formatters import (
 )
 from utils.text_sanitizer import (
     render_safe_notes,
+    render_safe_markdown,
+    sanitize_html,
     sanitize_url,
     is_safe_url,
     break_long_words,
@@ -163,9 +165,12 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["format_package"] = format_package
     app.jinja_env.filters["format_package_range"] = format_package_range
 
-    # Register safe long-text and URL sanitization filters
+    # Register safe long-text, HTML allowlist, Markdown, and URL sanitization filters (#2077)
     app.jinja_env.filters["safe_notes"] = render_safe_notes
     app.jinja_env.filters["safe_text"] = render_safe_notes
+    app.jinja_env.filters["sanitize_html"] = sanitize_html
+    app.jinja_env.filters["safe_markdown"] = render_safe_markdown
+    app.jinja_env.filters["render_safe_markdown"] = render_safe_markdown
     app.jinja_env.filters["safe_url"] = sanitize_url
     app.jinja_env.filters["is_safe_url"] = is_safe_url
     app.jinja_env.filters["safe_break"] = break_long_words

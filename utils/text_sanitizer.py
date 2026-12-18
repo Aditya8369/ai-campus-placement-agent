@@ -26,9 +26,10 @@ the platform (notes, comments, feedback, bookmarks, links, etc.):
 from __future__ import annotations
 
 import html
+from html.parser import HTMLParser
 import re
 import urllib.parse
-from typing import Optional, Set, Tuple, Union
+from typing import Dict, List, Optional, Set, Tuple, Union
 from markupsafe import Markup, escape
 
 # Allowed URL schemes for safe hyperlinking
@@ -259,3 +260,338 @@ def render_safe_notes(
     full_escaped = "".join(result_pieces)
     html_with_br = full_escaped.replace("\n", "<br>\n")
     return Markup(html_with_br)
+
+
+# ==============================================================================
+# HTML Allowlist Cleaner & Safe Markdown Renderer (#2077)
+# ==============================================================================
+
+ALLOWED_HTML_TAGS: frozenset[str] = frozenset(
+    {
+        "p",
+        "br",
+        "strong",
+        "b",
+        "em",
+        "i",
+        "u",
+        "s",
+        "code",
+        "pre",
+        "blockquote",
+        "ul",
+        "ol",
+        "li",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "a",
+        "span",
+        "mark",
+        "hr",
+        "table",
+        "thead",
+        "tbody",
+        "tr",
+        "th",
+        "td",
+        "div",
+    }
+)
+
+# Tags whose inner content must be completely dropped (never echoed even as text)
+DROP_CONTENT_HTML_TAGS: frozenset[str] = frozenset(
+    {"script", "style", "iframe", "object", "embed", "svg", "math", "applet", "noscript"}
+)
+
+VOID_HTML_TAGS: frozenset[str] = frozenset({"br", "hr"})
+
+ALLOWED_HTML_ATTRIBUTES: Dict[str, frozenset[str]] = {
+    "*": frozenset({"class", "aria-label"}),
+    "a": frozenset({"href", "title", "target", "rel", "class", "aria-label"}),
+    "mark": frozenset({"class", "data-highlight-category", "aria-label"}),
+    "span": frozenset({"class", "data-highlight-category", "aria-label"}),
+}
+
+
+class _AllowlistHTMLSanitizer(HTMLParser):
+    """Allowlist HTML cleaner restricting tags, attributes, and link schemes (#2077)."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._out: List[str] = []
+        self._drop_stack: List[str] = []
+        self._open_tags: List[str] = []
+        self._dropped_anchor_depth: int = 0
+
+    def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
+        tag_lower = tag.lower()
+        if tag_lower in DROP_CONTENT_HTML_TAGS:
+            self._drop_stack.append(tag_lower)
+            return
+        if self._drop_stack:
+            return
+        if tag_lower not in ALLOWED_HTML_TAGS:
+            return
+
+        if tag_lower == "a":
+            href_val: Optional[str] = None
+            title_val: Optional[str] = None
+            class_val: Optional[str] = None
+            aria_val: Optional[str] = None
+            for k, v in attrs:
+                kl = k.lower()
+                if kl.startswith("on"):
+                    continue
+                if kl == "href" and v is not None:
+                    href_val = v
+                elif kl == "title" and v is not None:
+                    title_val = v
+                elif kl == "class" and v is not None:
+                    class_val = v
+                elif kl == "aria-label" and v is not None:
+                    aria_val = v
+
+            if not href_val or not is_safe_url(
+                href_val,
+                allowed_schemes=ALLOWED_URL_SCHEMES,
+                allow_relative=False,
+            ):
+                # Strip unsafe link while keeping safe visible label text
+                self._dropped_anchor_depth += 1
+                self._open_tags.append("__dropped_a__")
+                return
+
+            attr_parts: List[str] = [f'href="{html.escape(href_val.strip(), quote=True)}"']
+            attr_parts.append('target="_blank"')
+            attr_parts.append('rel="noopener noreferrer"')
+            if title_val:
+                attr_parts.append(f'title="{html.escape(title_val.strip(), quote=True)}"')
+            if class_val:
+                safe_cls = " ".join(re.findall(r"[A-Za-z0-9_-]+", class_val))
+                if safe_cls:
+                    attr_parts.append(f'class="{safe_cls}"')
+            if aria_val:
+                attr_parts.append(f'aria-label="{html.escape(aria_val.strip(), quote=True)}"')
+
+            self._out.append(f"<a {' '.join(attr_parts)}>")
+            self._open_tags.append("a")
+            return
+
+        allowed_for_tag = ALLOWED_HTML_ATTRIBUTES.get(tag_lower, ALLOWED_HTML_ATTRIBUTES["*"])
+        clean_attrs: List[str] = []
+        for k, v in attrs:
+            kl = k.lower()
+            if kl.startswith("on") or kl not in allowed_for_tag or v is None:
+                continue
+            if kl == "class":
+                safe_cls = " ".join(re.findall(r"[A-Za-z0-9_-]+", v))
+                if safe_cls:
+                    clean_attrs.append(f'class="{safe_cls}"')
+            else:
+                clean_attrs.append(f'{kl}="{html.escape(str(v).strip(), quote=True)}"')
+
+        attr_str = (" " + " ".join(clean_attrs)) if clean_attrs else ""
+        if tag_lower in VOID_HTML_TAGS:
+            self._out.append(f"<{tag_lower}{attr_str}>")
+        else:
+            self._out.append(f"<{tag_lower}{attr_str}>")
+            self._open_tags.append(tag_lower)
+
+    def handle_startendtag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
+        tag_lower = tag.lower()
+        if tag_lower in VOID_HTML_TAGS:
+            self.handle_starttag(tag_lower, attrs)
+
+    def handle_endtag(self, tag: str) -> None:
+        tag_lower = tag.lower()
+        if self._drop_stack:
+            if tag_lower == self._drop_stack[-1]:
+                self._drop_stack.pop()
+            elif tag_lower in self._drop_stack:
+                while self._drop_stack and self._drop_stack[-1] != tag_lower:
+                    self._drop_stack.pop()
+                if self._drop_stack:
+                    self._drop_stack.pop()
+            return
+
+        if tag_lower not in ALLOWED_HTML_TAGS or tag_lower in VOID_HTML_TAGS:
+            return
+
+        if tag_lower == "a" and self._open_tags and self._open_tags[-1] == "__dropped_a__":
+            self._open_tags.pop()
+            self._dropped_anchor_depth = max(0, self._dropped_anchor_depth - 1)
+            return
+
+        if tag_lower in self._open_tags:
+            while self._open_tags:
+                top = self._open_tags.pop()
+                if top == "__dropped_a__":
+                    self._dropped_anchor_depth = max(0, self._dropped_anchor_depth - 1)
+                    continue
+                self._out.append(f"</{top}>")
+                if top == tag_lower:
+                    break
+
+    def handle_data(self, data: str) -> None:
+        if self._drop_stack:
+            return
+        self._out.append(html.escape(data, quote=False))
+
+    def handle_comment(self, data: str) -> None:
+        # Never preserve raw HTML comments
+        return
+
+    def get_clean_html(self) -> Markup:
+        while self._open_tags:
+            top = self._open_tags.pop()
+            if top != "__dropped_a__":
+                self._out.append(f"</{top}>")
+        return Markup("".join(self._out))
+
+
+def sanitize_html(raw_html: Optional[str]) -> Markup:
+    """
+    Cleans HTML with an explicit tag/attribute allowlist, removing scripts,
+    inline event handlers (`on*`), unsafe CSS attributes, and restricting
+    `<a href>` strictly to `http`, `https`, and `mailto` with `rel="noopener noreferrer"` (#2077).
+    """
+    if raw_html is None:
+        return Markup("")
+    text = str(raw_html)
+    if not text.strip():
+        return Markup("")
+
+    cleaner = _AllowlistHTMLSanitizer()
+    cleaner.feed(text)
+    cleaner.close()
+    return cleaner.get_clean_html()
+
+
+def _format_markdown_inline(line: str) -> str:
+    """Converts inline Markdown syntax while preserving raw tags for allowlist cleaning."""
+    code_stash: List[str] = []
+
+    def _stash_code(m: re.Match[str]) -> str:
+        code_stash.append(f"<code>{html.escape(m.group(1), quote=True)}</code>")
+        return f"\x00MD_CODE_{len(code_stash) - 1}\x00"
+
+    formatted = re.sub(r"`([^`]+)`", _stash_code, line)
+
+    # Convert [label](url) links (including bare-scheme checks before sanitize_html pass)
+    def _replace_md_link(m: re.Match[str]) -> str:
+        label = m.group(1)
+        url = m.group(2).strip()
+        if is_safe_url(url, allowed_schemes=ALLOWED_URL_SCHEMES, allow_relative=False):
+            return (
+                f'<a href="{html.escape(url, quote=True)}" target="_blank" '
+                f'rel="noopener noreferrer">{html.escape(label, quote=True)}</a>'
+            )
+        return html.escape(label, quote=True)
+
+    formatted = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _replace_md_link, formatted)
+    formatted = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", formatted)
+    formatted = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", formatted)
+
+    for idx, code_html in enumerate(code_stash):
+        formatted = formatted.replace(f"\x00MD_CODE_{idx}\x00", code_html)
+
+    return formatted
+
+
+def render_safe_markdown(markdown_text: Optional[str]) -> Markup:
+    """
+    Converts Markdown output (from AI or resume echoes) into HTML and cleans it
+    through `sanitize_html()` with the strict tag/attribute/scheme allowlist (#2077).
+    """
+    if markdown_text is None:
+        return Markup("")
+    raw = str(markdown_text).replace("\r\n", "\n").replace("\r", "\n")
+    if not raw.strip():
+        return Markup("")
+
+    html_parts: List[str] = []
+    in_ul = False
+    in_ol = False
+    in_code_block = False
+    code_lines: List[str] = []
+
+    def _close_lists() -> None:
+        nonlocal in_ul, in_ol
+        if in_ul:
+            html_parts.append("</ul>")
+            in_ul = False
+        if in_ol:
+            html_parts.append("</ol>")
+            in_ol = False
+
+    for line in raw.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            _close_lists()
+            if in_code_block:
+                html_parts.append(
+                    "<pre><code>" + html.escape("\n".join(code_lines), quote=True) + "</code></pre>"
+                )
+                code_lines = []
+                in_code_block = False
+            else:
+                in_code_block = True
+            continue
+
+        if in_code_block:
+            code_lines.append(line)
+            continue
+
+        if not stripped:
+            _close_lists()
+            continue
+
+        heading_match = re.match(r"^(#{1,6})\s+(.+)$", stripped)
+        if heading_match:
+            _close_lists()
+            level = len(heading_match.group(1))
+            html_parts.append(f"<h{level}>{_format_markdown_inline(heading_match.group(2).strip())}</h{level}>")
+            continue
+
+        if stripped.startswith("> "):
+            _close_lists()
+            html_parts.append(f"<blockquote>{_format_markdown_inline(stripped[2:].strip())}</blockquote>")
+            continue
+
+        ul_match = re.match(r"^[-*+]\s+(.+)$", stripped)
+        if ul_match:
+            if in_ol:
+                html_parts.append("</ol>")
+                in_ol = False
+            if not in_ul:
+                html_parts.append("<ul>")
+                in_ul = True
+            html_parts.append(f"<li>{_format_markdown_inline(ul_match.group(1).strip())}</li>")
+            continue
+
+        ol_match = re.match(r"^\d+\.\s+(.+)$", stripped)
+        if ol_match:
+            if in_ul:
+                html_parts.append("</ul>")
+                in_ul = False
+            if not in_ol:
+                html_parts.append("<ol>")
+                in_ol = True
+            html_parts.append(f"<li>{_format_markdown_inline(ol_match.group(1).strip())}</li>")
+            continue
+
+        _close_lists()
+        html_parts.append(f"<p>{_format_markdown_inline(stripped)}</p>")
+
+    if in_code_block and code_lines:
+        html_parts.append(
+            "<pre><code>" + html.escape("\n".join(code_lines), quote=True) + "</code></pre>"
+        )
+    _close_lists()
+
+    converted = "\n".join(html_parts)
+    return sanitize_html(converted)
