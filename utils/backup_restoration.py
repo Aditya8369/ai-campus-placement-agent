@@ -142,7 +142,11 @@ def validate_backup_file(backup_path: str) -> Dict[str, Any]:
                 errors.append(f"Missing mandatory table in backup schema: {required_table}")
             else:
                 try:
-                    cursor.execute(f"SELECT COUNT(*) FROM {required_table}")
+                    from utils.sql_safety import build_select_sql
+
+                    cursor.execute(
+                        build_select_sql(required_table, ("COUNT(*)",), table_allowlist=MANDATORY_TABLES)
+                    )
                     table_counts[required_table] = cursor.fetchone()[0]
                 except Exception as query_exc:
                     errors.append(f"Query check on table '{required_table}' failed: {query_exc}")

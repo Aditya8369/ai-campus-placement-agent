@@ -41,6 +41,7 @@ jobs:
       - name: Run Linting Checks
         run: |
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+          python scripts/check_sql_safety.py
 
       - name: Run Automated Accessibility Regression Tests
         env:

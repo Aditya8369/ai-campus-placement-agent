@@ -447,14 +447,19 @@ def update_company_profile(
 
     filtered_updates["updated_at"] = datetime.now(timezone.utc).isoformat()
 
-    set_clauses = [f"{k} = ?" for k in filtered_updates.keys()]
+    from utils.sql_safety import build_assignments_sql, build_update_sql
+
+    assignments = build_assignments_sql(filtered_updates.keys())
     values = list(filtered_updates.values())
     values.append(profile_id)
 
     with get_db_connection() as conn:
         ensure_company_profiles_table(conn)
         cursor = conn.cursor()
-        cursor.execute(f"UPDATE company_profiles SET {', '.join(set_clauses)} WHERE id = ?", values)
+        cursor.execute(
+            build_update_sql("company_profiles", assignments, "WHERE id = ?"),
+            values,
+        )
         conn.commit()
 
     return get_company_profile_by_id(profile_id)
@@ -1007,8 +1012,15 @@ def list_company_suggestions(
             conditions.append("LOWER(suggestion_type) = LOWER(?)")
             params.append(suggestion_type.strip())
 
-        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-        query = f"SELECT * FROM company_profile_suggestions {where_clause} ORDER BY created_at DESC LIMIT ?"
+        from utils.sql_safety import build_select_sql, build_where_sql
+
+        where_clause = build_where_sql(conditions)
+        query = build_select_sql(
+            "company_profile_suggestions",
+            where_sql=where_clause,
+            order_by_sql="ORDER BY created_at DESC",
+            limit_sql="LIMIT ?",
+        )
         params.append(max(int(limit), 1))
 
         cursor.execute(query, tuple(params))

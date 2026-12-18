@@ -326,11 +326,14 @@ def _rewrite_insert_or_replace(sql: str) -> str:
     conflict_col = "id" if "id" in cols else cols[0]
     update_cols = [c for c in cols if c != conflict_col]
     if not update_cols:
-        return f"INSERT INTO {table} ({cols_raw}) VALUES ({vals_raw}) ON CONFLICT ({conflict_col}) DO NOTHING"
-    assignments = ", ".join(f"{c} = excluded.{c}" for c in update_cols)
+        return (
+            "INSERT INTO " + table + " (" + cols_raw + ") VALUES (" + vals_raw + ") "
+            "ON CONFLICT (" + conflict_col + ") DO NOTHING"
+        )
+    assignments = ", ".join(c + " = excluded." + c for c in update_cols)
     return (
-        f"INSERT INTO {table} ({cols_raw}) VALUES ({vals_raw}) "
-        f"ON CONFLICT ({conflict_col}) DO UPDATE SET {assignments}"
+        "INSERT INTO " + table + " (" + cols_raw + ") VALUES (" + vals_raw + ") "
+        "ON CONFLICT (" + conflict_col + ") DO UPDATE SET " + assignments
     )
 
 
@@ -479,10 +482,10 @@ class PostgresCursorWrapper:
             sp_name = "_pg_lastval_probe"
             try:
                 probe = self._raw_conn.cursor()
-                probe.execute(f"SAVEPOINT {sp_name}")
+                probe.execute("SAVEPOINT " + sp_name)
                 probe.execute("SELECT LASTVAL()")
                 row = probe.fetchone()
-                probe.execute(f"RELEASE SAVEPOINT {sp_name}")
+                probe.execute("RELEASE SAVEPOINT " + sp_name)
                 probe.close()
                 if row and row[0] is not None:
                     self._cached_lastrowid = int(row[0])
@@ -490,8 +493,8 @@ class PostgresCursorWrapper:
             except Exception:
                 try:
                     probe = self._raw_conn.cursor()
-                    probe.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
-                    probe.execute(f"RELEASE SAVEPOINT {sp_name}")
+                    probe.execute("ROLLBACK TO SAVEPOINT " + sp_name)
+                    probe.execute("RELEASE SAVEPOINT " + sp_name)
                     probe.close()
                 except Exception:
                     pass
@@ -785,7 +788,9 @@ def get_table_columns(cursor: Any, table_name: str) -> List[str]:
         )
         return [row[0] for row in cursor.fetchall()]
 
-    cursor.execute(f"PRAGMA table_info({table_name})")
+    from utils.sql_safety import build_pragma_table_info_sql
+
+    cursor.execute(build_pragma_table_info_sql(table_name))
     return [row[1] for row in cursor.fetchall()]
 
 

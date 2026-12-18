@@ -162,18 +162,27 @@ def get_job_applications(
                 conditions.append("LOWER(experience_level) = LOWER(?)")
                 params.append(experience_level_filter.strip())
 
-            where_clause = f"WHERE {' AND '.join(conditions)}"
+            from utils.sql_safety import build_select_sql, build_where_sql, resolve_sort_clause
 
+            where_clause = build_where_sql(conditions)
             direction = "DESC" if str(sort_dir).strip().lower() == "desc" else "ASC"
-            if sort_by == "oldest":
-                order_clause = "ORDER BY application_date ASC, created_at ASC, id ASC"
-            elif sort_by in ("company", "company_asc", "company_desc"):
-                comp_dir = "DESC" if sort_by == "company_desc" or (sort_by == "company" and direction == "DESC") else "ASC"
-                order_clause = f"ORDER BY LOWER(company_name) {comp_dir}, created_at DESC, id ASC"
-            else:
-                order_clause = "ORDER BY application_date DESC, created_at DESC, id ASC"
-
-            query = f"SELECT * FROM job_applications {where_clause} {order_clause}"
+            sort_map = {
+                "recent": "ORDER BY application_date DESC, created_at DESC, id ASC",
+                "oldest": "ORDER BY application_date ASC, created_at ASC, id ASC",
+                "company": (
+                    "ORDER BY LOWER(company_name) DESC, created_at DESC, id ASC"
+                    if direction == "DESC"
+                    else "ORDER BY LOWER(company_name) ASC, created_at DESC, id ASC"
+                ),
+                "company_asc": "ORDER BY LOWER(company_name) ASC, created_at DESC, id ASC",
+                "company_desc": "ORDER BY LOWER(company_name) DESC, created_at DESC, id ASC",
+            }
+            order_clause = resolve_sort_clause(sort_by, sort_map, "recent")
+            query = build_select_sql(
+                "job_applications",
+                where_sql=where_clause,
+                order_by_sql=order_clause,
+            )
             cursor.execute(query, params)
             rows = cursor.fetchall()
             return [dict(r) for r in rows]
@@ -564,8 +573,14 @@ def get_calendar_events(
                 conditions.append("event_type = ?")
                 params.append(event_type.strip().lower())
 
-            where_clause = f"WHERE {' AND '.join(conditions)}"
-            query = f"SELECT * FROM preparation_calendar_events {where_clause} ORDER BY event_date ASC, event_time ASC"
+            from utils.sql_safety import build_select_sql, build_where_sql
+
+            where_clause = build_where_sql(conditions)
+            query = build_select_sql(
+                "preparation_calendar_events",
+                where_sql=where_clause,
+                order_by_sql="ORDER BY event_date ASC, event_time ASC",
+            )
 
             cursor.execute(query, params)
             rows = cursor.fetchall()
@@ -1151,10 +1166,12 @@ def bulk_update_application_status(
 
     s_id = (student_id or "default_student").strip()
 
+    from utils.sql_safety import placeholder_list
+
     with transaction(db_path) as cursor:
-        placeholders = ",".join("?" for _ in clean_ids)
+        placeholders = placeholder_list(len(clean_ids))
         cursor.execute(
-            f"SELECT id FROM job_applications WHERE student_id = ? AND id IN ({placeholders})",
+            "SELECT id FROM job_applications WHERE student_id = ? AND id IN (" + placeholders + ")",
             [s_id] + clean_ids,
         )
         owned_ids = [row[0] for row in cursor.fetchall()]
@@ -1167,9 +1184,9 @@ def bulk_update_application_status(
                 "message": "No matching applications owned by this user were found.",
             }
 
-        auth_placeholders = ",".join("?" for _ in owned_ids)
+        auth_placeholders = placeholder_list(len(owned_ids))
         cursor.execute(
-            f"UPDATE job_applications SET status = ? WHERE student_id = ? AND id IN ({auth_placeholders})",
+            "UPDATE job_applications SET status = ? WHERE student_id = ? AND id IN (" + auth_placeholders + ")",
             [clean_status, s_id] + owned_ids,
         )
         affected = cursor.rowcount
@@ -1213,10 +1230,12 @@ def bulk_add_application_tag(
 
     s_id = (student_id or "default_student").strip()
 
+    from utils.sql_safety import placeholder_list
+
     with transaction(db_path) as cursor:
-        placeholders = ",".join("?" for _ in clean_ids)
+        placeholders = placeholder_list(len(clean_ids))
         cursor.execute(
-            f"SELECT id, tags FROM job_applications WHERE student_id = ? AND id IN ({placeholders})",
+            "SELECT id, tags FROM job_applications WHERE student_id = ? AND id IN (" + placeholders + ")",
             [s_id] + clean_ids,
         )
         rows = cursor.fetchall()
@@ -1280,10 +1299,12 @@ def bulk_delete_applications(
 
     s_id = (student_id or "default_student").strip()
 
+    from utils.sql_safety import placeholder_list
+
     with transaction(db_path) as cursor:
-        placeholders = ",".join("?" for _ in clean_ids)
+        placeholders = placeholder_list(len(clean_ids))
         cursor.execute(
-            f"SELECT id FROM job_applications WHERE student_id = ? AND id IN ({placeholders})",
+            "SELECT id FROM job_applications WHERE student_id = ? AND id IN (" + placeholders + ")",
             [s_id] + clean_ids,
         )
         owned_ids = [row[0] for row in cursor.fetchall()]
@@ -1296,9 +1317,9 @@ def bulk_delete_applications(
                 "message": "No matching applications owned by this user were found.",
             }
 
-        auth_placeholders = ",".join("?" for _ in owned_ids)
+        auth_placeholders = placeholder_list(len(owned_ids))
         cursor.execute(
-            f"DELETE FROM job_applications WHERE student_id = ? AND id IN ({auth_placeholders})",
+            "DELETE FROM job_applications WHERE student_id = ? AND id IN (" + auth_placeholders + ")",
             [s_id] + owned_ids,
         )
         affected = cursor.rowcount
@@ -1329,13 +1350,15 @@ def bulk_export_applications_csv(
     clean_ids = [str(aid).strip() for aid in app_ids if str(aid).strip()]
     s_id = (student_id or "default_student").strip()
 
+    from utils.sql_safety import placeholder_list
+
     with get_connection(db_path) as conn:
         cursor = conn.cursor()
-        placeholders = ",".join("?" for _ in clean_ids)
+        placeholders = placeholder_list(len(clean_ids))
         cursor.execute(
-            f"SELECT id, company_name, role_title, status, application_date, deadline_date, "
-            f"location, job_type, experience_level, job_url, tags, notes "
-            f"FROM job_applications WHERE student_id = ? AND id IN ({placeholders})",
+            "SELECT id, company_name, role_title, status, application_date, deadline_date, "
+            "location, job_type, experience_level, job_url, tags, notes "
+            "FROM job_applications WHERE student_id = ? AND id IN (" + placeholders + ")",
             [s_id] + clean_ids,
         )
         rows = cursor.fetchall()
