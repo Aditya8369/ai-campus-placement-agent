@@ -643,14 +643,30 @@ def get_interview_bookmarks(
             elif practiced_only is False:
                 conditions.append("is_practiced = 0")
 
-            query = f"""
-                SELECT id, student_id, question_id, question_text, category, company_name, notes, metadata_json,
-                       is_practiced, last_practiced_at, practice_answer, practice_evaluation_json,
-                       last_score, good_score_count, created_at
-                FROM bookmarked_interview_questions
-                WHERE {" AND ".join(conditions)}
-                ORDER BY created_at DESC
-            """
+            from utils.sql_safety import build_select_sql, build_where_sql
+
+            query = build_select_sql(
+                "bookmarked_interview_questions",
+                columns=(
+                    "id",
+                    "student_id",
+                    "question_id",
+                    "question_text",
+                    "category",
+                    "company_name",
+                    "notes",
+                    "metadata_json",
+                    "is_practiced",
+                    "last_practiced_at",
+                    "practice_answer",
+                    "practice_evaluation_json",
+                    "last_score",
+                    "good_score_count",
+                    "created_at",
+                ),
+                where_sql=build_where_sql(conditions),
+                order_by_sql="ORDER BY created_at DESC",
+            )
             cursor.execute(query, tuple(params))
 
             rows = cursor.fetchall()
@@ -1033,15 +1049,21 @@ def get_interview_experiences(
                 )
                 params.extend([kw, kw, kw])
 
-            where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+            from utils.sql_safety import build_select_sql, build_where_sql, resolve_sort_clause
 
-            order_by = "ORDER BY interview_date DESC, created_at DESC"
-            if sort_by in ("helpful_desc", "most_helpful"):
-                order_by = "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC"
-            elif sort_by == "date_asc":
-                order_by = "ORDER BY interview_date ASC, created_at ASC"
-
-            query = f"SELECT * FROM interview_experiences {where_clause} {order_by}"
+            sort_map = {
+                "date_desc": "ORDER BY interview_date DESC, created_at DESC",
+                "date_asc": "ORDER BY interview_date ASC, created_at ASC",
+                "helpful_desc": "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC",
+                "most_helpful": "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC",
+            }
+            where_clause = build_where_sql(conditions)
+            order_by = resolve_sort_clause(sort_by, sort_map, "date_desc")
+            query = build_select_sql(
+                "interview_experiences",
+                where_sql=where_clause,
+                order_by_sql=order_by,
+            )
 
             cursor.execute(query, params)
             rows = cursor.fetchall()
@@ -1161,8 +1183,14 @@ def get_preparation_notes(
                 conditions.append("(LOWER(title) LIKE ? OR LOWER(description) LIKE ?)")
                 params.extend([kw, kw])
 
-            where_clause = f"WHERE {' AND '.join(conditions)}"
-            query = f"SELECT * FROM interview_preparation_notes {where_clause} ORDER BY updated_at DESC"
+            from utils.sql_safety import build_select_sql, build_where_sql
+
+            where_clause = build_where_sql(conditions)
+            query = build_select_sql(
+                "interview_preparation_notes",
+                where_sql=where_clause,
+                order_by_sql="ORDER BY updated_at DESC",
+            )
 
             cursor.execute(query, tuple(params))
             rows = cursor.fetchall()
