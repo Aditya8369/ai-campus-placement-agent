@@ -68,10 +68,14 @@ from utils.formatters import (
     format_crore,
     format_inr_words,
     format_indian_number,
+    format_package,
+    format_package_range,
     get_display_timezone,
 )
 from utils.text_sanitizer import (
     render_safe_notes,
+    render_safe_markdown,
+    sanitize_html,
     sanitize_url,
     is_safe_url,
     break_long_words,
@@ -154,10 +158,16 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["format_lpa"] = format_lpa
     app.jinja_env.filters["format_crore"] = format_crore
     app.jinja_env.filters["format_inr_words"] = format_inr_words
+    app.jinja_env.filters["format_indian_number"] = format_indian_number
+    app.jinja_env.filters["format_package"] = format_package
+    app.jinja_env.filters["format_package_range"] = format_package_range
 
-    # Register safe long-text and URL sanitization filters
+    # Register safe long-text, HTML allowlist, Markdown, and URL sanitization filters (#2077)
     app.jinja_env.filters["safe_notes"] = render_safe_notes
     app.jinja_env.filters["safe_text"] = render_safe_notes
+    app.jinja_env.filters["sanitize_html"] = sanitize_html
+    app.jinja_env.filters["safe_markdown"] = render_safe_markdown
+    app.jinja_env.filters["render_safe_markdown"] = render_safe_markdown
     app.jinja_env.filters["safe_url"] = sanitize_url
     app.jinja_env.filters["is_safe_url"] = is_safe_url
     app.jinja_env.filters["safe_break"] = break_long_words
@@ -165,6 +175,7 @@ def create_app(config_override=None) -> Flask:
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
     app.config["ALLOWED_HOSTS"] = getattr(config, "ALLOWED_HOSTS", "")
+    app.config["CORS_ALLOWED_ORIGINS"] = getattr(config, "CORS_ALLOWED_ORIGINS", "")
 
     # CAPTCHA Protection Settings (#653)
     app.config["CAPTCHA_PROVIDER"] = getattr(config, "CAPTCHA_PROVIDER", "")
@@ -233,6 +244,23 @@ def create_app(config_override=None) -> Flask:
     except Exception as ff_err:
         logger.warning(f"Could not log feature flags at startup: {ff_err}")
 
+    # Validate & warm static JSON data caches at startup (#2000)
+    try:
+        from utils.dataset_cache_manager import validate_json_data_files
+
+        data_dir_target = app.config.get("DATA_DIR") or (Path(root_path) / "data")
+        data_check = validate_json_data_files(data_dir=data_dir_target, raise_on_error=False)
+        app.config["DATA_FILES_STARTUP_CHECK"] = data_check
+        if not data_check.get("valid", True):
+            for bad_entry in data_check.get("invalid_files", []):
+                app.logger.error(
+                    "Invalid JSON data file detected at startup: %s (%s)",
+                    bad_entry.get("file_name"),
+                    bad_entry.get("error"),
+                )
+    except Exception as data_err:
+        logger.error("Failed startup JSON data validation: %s", data_err)
+
     # Initialize performance monitoring & latency breakdown service (#task-performance-monitoring)
     try:
         from utils.performance_monitor import init_performance_table, init_performance_monitoring
@@ -264,6 +292,32 @@ def create_app(config_override=None) -> Flask:
                 }), 400
             return make_response("Invalid or disallowed Host header.", 400)
         return None
+
+    @app.before_request
+    def handle_api_cors_preflight():
+        """Handle CORS preflight OPTIONS requests for /api/* before login checks (#1947)."""
+        if request.method != "OPTIONS":
+            return None
+        from utils.cors_service import is_api_route, is_origin_allowed
+
+        if not is_api_route(request.path):
+            return None
+
+        origin = request.headers.get("Origin")
+        if origin:
+            allowed_origins = current_app.config.get(
+                "CORS_ALLOWED_ORIGINS",
+                getattr(config, "CORS_ALLOWED_ORIGINS", ""),
+            )
+            matched = is_origin_allowed(
+                origin,
+                allowed_origins=allowed_origins,
+                request_scheme=request.scheme,
+                request_host=request.host,
+            )
+            if not matched:
+                return make_response("", 403)
+        return make_response("", 204)
 
     @app.before_request
     def require_login():
@@ -388,9 +442,14 @@ def create_app(config_override=None) -> Flask:
             "api_cancel_retry_record",
             "api_warmup_legacy",
             "api_warmup_v1",
+            "api_data_ml_interview_questions",
             "api_coldstart_diagnostics_legacy",
             "api_coldstart_diagnostics_v1",
             "api_csp_report",
+            "pronunciation_practice_page",
+            "api_get_pronunciation_practice",
+            "api_add_custom_pronunciation_term",
+            "api_delete_custom_pronunciation_term",
         }
 
         user_id = flask_session.get("user_id")
@@ -660,6 +719,23 @@ def create_app(config_override=None) -> Flask:
 
 
     @app.context_processor
+    def inject_simple_english_setting():
+        """
+        Injects the active Simple English feedback preference into templates (#1955).
+        """
+        try:
+            from utils.simple_english_settings import get_simple_english_preference
+            student_id = flask_session.get("user_id") or flask_session.get("student_id")
+            enabled = get_simple_english_preference(
+                student_id=student_id,
+                session_store=flask_session,
+            )
+        except Exception:
+            enabled = False
+        return {"simple_english_enabled": enabled}
+
+
+    @app.context_processor
     def inject_captcha_config():
         """
         Injects CAPTCHA configuration flags and evaluation helper into all templates (#653).
@@ -679,6 +755,29 @@ def create_app(config_override=None) -> Flask:
                 identifier=identifier,
                 form_type=form_type,
             ),
+        }
+
+    @app.context_processor
+    def inject_persistence_notice():
+        """
+        Exposes persistence status & ephemeral preview warning when running on
+        serverless hosts without an external persistent database (#2078).
+        """
+        try:
+            from utils.persistent_db import get_persistence_status
+
+            status = get_persistence_status()
+        except Exception:
+            status = {
+                "is_serverless": getattr(config, "IS_SERVERLESS", False),
+                "is_persistent": False,
+                "storage_mode": "local_sqlite",
+                "ephemeral_notice": None,
+                "warning": None,
+            }
+        return {
+            "persistence_status": status,
+            "persistence_notice": status.get("ephemeral_notice"),
         }
 
     @app.before_request
@@ -1141,6 +1240,19 @@ def create_app(config_override=None) -> Flask:
             enabled=comp_enabled,
         )
 
+        # Apply explicit CORS headers only on /api/* for permitted origins (#1947)
+        from utils.cors_service import apply_cors_headers
+
+        cors_allowed_origins = current_app.config.get(
+            "CORS_ALLOWED_ORIGINS",
+            getattr(config, "CORS_ALLOWED_ORIGINS", ""),
+        )
+        response = apply_cors_headers(
+            response,
+            request,
+            allowed_origins=cors_allowed_origins,
+        )
+
         return response
 
 
@@ -1267,6 +1379,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(skill_confidence_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
+    from blueprints.higher_studies import higher_studies_bp
+    app.register_blueprint(higher_studies_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {

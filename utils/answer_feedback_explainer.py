@@ -14,9 +14,12 @@ def build_feedback_explanation(
     answer: str,
     question_type: str = "Technical",
     evaluation_results: Dict[str, Any] | None = None,
+    simple_english: bool = False,
 ) -> Dict[str, str]:
     """
     Produces a structured explanation grounded in the student's actual response.
+    When ``simple_english=True``, uses shorter sentences and common words while
+    keeping technical terms and adding short explanations.
     """
     text = (answer or "").strip()
     words = text.split()
@@ -36,42 +39,87 @@ def build_feedback_explanation(
     # 1. Clarity analysis
     avg_sentence_len = word_count / max(1, len(sentences))
     if word_count == 0:
-        clarity_note = "No answer text was provided to evaluate."
+        clarity_note = "No answer was entered. Try writing a short reply." if simple_english else "No answer text was provided to evaluate."
     elif avg_sentence_len > 35:
-        clarity_note = (
-            "Your opening sentence is quite dense; breaking long explanations into shorter, "
-            "structured points will make your reasoning easier to follow."
-        )
+        if simple_english:
+            clarity_note = (
+                "Your first sentence is very long. "
+                "Break it into short steps. "
+                "This makes your answer easy to follow."
+            )
+        else:
+            clarity_note = (
+                "Your opening sentence is quite dense; breaking long explanations into shorter, "
+                "structured points will make your reasoning easier to follow."
+            )
     else:
-        clarity_note = (
-            "Your phrasing is concise. Using explicit signposts (e.g., 'First...', 'As a result...') "
-            "can make your structure even clearer."
-        )
+        if simple_english:
+            clarity_note = (
+                "Your answer is clear and short. "
+                "Use simple guide words like 'First' and 'Then' to show your steps."
+            )
+        else:
+            clarity_note = (
+                "Your phrasing is concise. Using explicit signposts (e.g., 'First...', 'As a result...') "
+                "can make your structure even clearer."
+            )
 
     # 2. Completeness analysis
     is_behavioral = (question_type or "").strip().lower() == "behavioral"
     if word_count < 30:
-        completeness_note = (
-            f"At {word_count} words, this response is brief. "
-            + (
-                "Include the specific Action you took and the measurable Result (STAR) to make it complete."
-                if is_behavioral
-                else "Expand on your approach, time/space complexity, and edge cases to make it complete."
+        if simple_english:
+            if is_behavioral:
+                completeness_note = (
+                    f"Your answer has {word_count} words, so it is short. "
+                    "Add what you did and the Result (what changed at the end). "
+                    "This completes your STAR (Situation, Task, Action, Result) story."
+                )
+            else:
+                completeness_note = (
+                    f"Your answer has {word_count} words, so it is short. "
+                    "Explain your steps clearly. "
+                    "Also mention time complexity (how fast it runs) and edge cases (unusual inputs)."
+                )
+        else:
+            completeness_note = (
+                f"At {word_count} words, this response is brief. "
+                + (
+                    "Include the specific Action you took and the measurable Result (STAR) to make it complete."
+                    if is_behavioral
+                    else "Expand on your approach, time/space complexity, and edge cases to make it complete."
+                )
             )
-        )
     elif is_behavioral:
-        completeness_note = (
-            "Ensure all four STAR elements (Situation, Task, Action, Result) are explicitly covered, "
-            "especially your individual contribution."
-        )
+        if simple_english:
+            completeness_note = (
+                "Cover all four STAR parts (Situation, Task, Action, Result). "
+                "State clearly what you did yourself."
+            )
+        else:
+            completeness_note = (
+                "Ensure all four STAR elements (Situation, Task, Action, Result) are explicitly covered, "
+                "especially your individual contribution."
+            )
     else:
         has_complexity = bool(re.search(r"\bO\([^)]+\)|complexity|time|space\b", text, re.IGNORECASE))
         if not has_complexity:
-            completeness_note = (
-                "Consider stating the time and space complexity and key trade-offs to make your technical answer complete."
-            )
+            if simple_english:
+                completeness_note = (
+                    "Add time complexity (how fast the code runs) and space complexity (how much memory it uses). "
+                    "Mention any trade-offs (pros and cons) in your choice."
+                )
+            else:
+                completeness_note = (
+                    "Consider stating the time and space complexity and key trade-offs to make your technical answer complete."
+                )
         else:
-            completeness_note = "Good coverage of core reasoning; double-check that boundary/edge cases are addressed."
+            if simple_english:
+                completeness_note = (
+                    "Your main idea is clear. "
+                    "Check edge cases (unusual or empty inputs) to make it complete."
+                )
+            else:
+                completeness_note = "Good coverage of core reasoning; double-check that boundary/edge cases are addressed."
 
     # 3. Example support analysis
     has_example = bool(
@@ -82,12 +130,22 @@ def build_feedback_explanation(
         )
     )
     if has_example:
-        example_note = "You included a concrete example or metric, which helps ground your explanation."
-    else:
         example_note = (
-            "Adding a concrete example (such as a specific project, test case, or measurable outcome) "
-            "would better support your claims."
+            "Good job adding a real example or number. It makes your answer stronger."
+            if simple_english
+            else "You included a concrete example or metric, which helps ground your explanation."
         )
+    else:
+        if simple_english:
+            example_note = (
+                "Add one real example from your work. "
+                "Share a project, a test case, or a number to prove your point."
+            )
+        else:
+            example_note = (
+                "Adding a concrete example (such as a specific project, test case, or measurable outcome) "
+                "would better support your claims."
+            )
 
     return {
         "excerpt": excerpt,

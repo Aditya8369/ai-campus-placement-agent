@@ -1685,7 +1685,7 @@ function initFormUpload() {
     }
 
     if (uploadPromptText) {
-      uploadPromptText.innerHTML = `Ready for analysis: <b>${fileName}</b>`;
+      uploadPromptText.innerHTML = `Ready for analysis: <b>${escapeHtml(fileName)}</b>`;
     }
 
     if (uploadSubText) {
@@ -1693,7 +1693,7 @@ function initFormUpload() {
     }
 
     if (fileFeedbackBadge && fileFeedbackBadgeText) {
-      fileFeedbackBadgeText.innerHTML = `<i class="fa-solid ${iconClass} me-1"></i> ${fileName} (${formatFileSize(file.size)})`;
+      fileFeedbackBadgeText.innerHTML = `<i class="fa-solid ${iconClass} me-1"></i> ${escapeHtml(fileName)} (${formatFileSize(file.size)})`;
       fileFeedbackBadge.classList.remove("d-none");
     }
 
@@ -1960,13 +1960,13 @@ function initFormUpload() {
       title = "Resume Analysis & ATS";
       const score = secData.ats_score || (secData.ats_breakdown && secData.ats_breakdown.total_score) || 75;
       const strengthsCount = Array.isArray(secData.strengths) ? secData.strengths.length : 0;
-      const summary = secData.summary || secData.overall_feedback || "Analysis completed.";
+      const safeSummary = escapeHtml(secData.summary || secData.overall_feedback || "Analysis completed.");
       contentHtml = `
         <div class="d-flex align-items-center justify-content-between mb-1">
-          <span class="small fw-semibold text-dark">ATS Score: <strong>${score}/100</strong></span>
+          <span class="small fw-semibold text-dark">ATS Score: <strong>${escapeHtml(score)}/100</strong></span>
           <span class="small text-muted">${strengthsCount} strengths identified</span>
         </div>
-        <p class="small text-secondary mb-0 text-truncate" title="${summary}">${summary}</p>
+        <p class="small text-secondary mb-0 text-truncate" title="${safeSummary}">${safeSummary}</p>
       `;
     } else if (secName === "job_match") {
       title = "Job Description Match";
@@ -2000,12 +2000,12 @@ function initFormUpload() {
         <span class="small fw-semibold text-dark">${hrCount + techCount + behCount} customized interview questions (Technical, HR, Behavioral) generated</span>
       `;
     } else {
-      contentHtml = `<p class="small text-secondary mb-0">${typeof secData === "string" ? secData : "Section generated."}</p>`;
+      contentHtml = `<p class="small text-secondary mb-0">${escapeHtml(typeof secData === "string" ? secData : "Section generated.")}</p>`;
     }
 
     card.innerHTML = `
       <div class="d-flex align-items-center justify-content-between mb-1">
-        <strong class="small text-primary"><i class="fa-solid fa-file-lines me-1"></i> ${title}</strong>
+        <strong class="small text-primary"><i class="fa-solid fa-file-lines me-1"></i> ${escapeHtml(title)}</strong>
         ${badgeHtml}
       </div>
       ${contentHtml}
@@ -2612,15 +2612,20 @@ function initFormUpload() {
 
     const formData = new FormData(uploadForm);
 
-    fetch("/api/analysis/start", {
+    fetch("/analyze?async=true", {
       method: "POST",
+      headers: {
+        "Accept": "application/json",
+        "X-Requested-With": "XMLHttpRequest"
+      },
       body: formData
     })
       .then(async (response) => {
         const data = await response.json();
-        currentTaskId = data.task_id;
+        const jobId = data.job_id || data.task_id;
+        currentTaskId = jobId;
         currentAnalysisId = data.analysis_id;
-        cancelUrl = data.cancel_url || `/api/analysis/cancel/${data.task_id}`;
+        cancelUrl = data.cancel_url || `/api/analysis/cancel/${jobId}`;
 
         if (!response.ok || !data.success) {
           throw new Error(data.error || "Failed to initiate background analysis.");
@@ -2642,32 +2647,8 @@ function initFormUpload() {
           return;
         }
 
-        const streamUrl = data.stream_url;
-        const statusUrl = data.status_url;
-
-        if (window.EventSource && streamUrl) {
-          eventSource = new EventSource(streamUrl);
-
-          eventSource.onmessage = (event) => {
-            try {
-              const milestone = JSON.parse(event.data);
-              handleMilestone(milestone);
-            } catch (jsonErr) {
-              console.error("Failed to parse SSE JSON payload:", jsonErr);
-            }
-          };
-
-          eventSource.onerror = (err) => {
-            console.warn("EventSource disconnected; switching to polling fallback.", err);
-            if (eventSource) {
-              eventSource.close();
-              eventSource = null;
-            }
-            startPolling(statusUrl, handleMilestone, showPipelineError);
-          };
-        } else {
-          startPolling(statusUrl, handleMilestone, showPipelineError);
-        }
+        const statusUrl = data.status_url || `/api/analysis/status/${encodeURIComponent(jobId)}`;
+        startPolling(statusUrl, handleMilestone, showPipelineError);
       })
       .catch((err) => {
         console.error("Async analysis dispatch failed:", err);

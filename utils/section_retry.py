@@ -5,7 +5,12 @@ from typing import Any, Dict, Tuple
 
 from config import Config
 import prompts
-from utils.gemini import generate_structured_json
+from utils.gemini import (
+    clear_last_used_model,
+    generate_structured_json,
+    get_last_generation_info,
+    get_last_used_model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -56,19 +61,29 @@ def _render_section_prompt(
     job_description: str,
     company_name: str,
     target_role: str,
+    simple_english: bool = False,
 ) -> prompts.RenderedPrompt:
     from utils.pii_redactor import redact_pii
+    from utils.simple_english_settings import apply_simple_english_instruction
 
     masked_resume = redact_pii(resume_text or "")
     masked_jd = redact_pii(job_description or "")
     template_name = _SECTION_PROMPT_TEMPLATES[section_key]
-    return prompts.render_prompt(
+    rendered = prompts.render_prompt(
         template_name,
         company_name=company_name or "General Tech Company",
         target_role=target_role or "Software Development Engineer",
         job_description=(masked_jd or "Not provided")[:4000],
         resume_text=masked_resume[:8000],
     )
+    if simple_english:
+        return prompts.RenderedPrompt(
+            name=rendered.name,
+            version=rendered.version,
+            system_instruction=apply_simple_english_instruction(rendered.system_instruction, True),
+            user_prompt=rendered.user_prompt,
+        )
+    return rendered
 
 
 def _build_section_prompt(
@@ -134,6 +149,7 @@ def _validate_and_extract_payload(section_key: str, raw_response: Any) -> Any:
 def regenerate_failed_section(
     analysis_record: Dict[str, Any],
     section_key: str,
+    simple_english: bool = False,
 ) -> Tuple[str, Any, Dict[str, Any]]:
     """
     Regenerates a single failed section using a targeted Gemini API call.
@@ -167,6 +183,7 @@ def regenerate_failed_section(
         job_description=analysis_record.get("job_description") or "",
         company_name=analysis_record.get("company_name") or "",
         target_role=analysis_record.get("target_role") or "",
+        simple_english=simple_english,
     )
 
     try:
@@ -184,20 +201,31 @@ def regenerate_failed_section(
         model_name,
     )
 
-    raw_output = generate_structured_json(prompt=rendered.user_prompt, model=model_name)
+    clear_last_used_model()
+    if simple_english:
+        raw_output = generate_structured_json(
+            prompt=rendered.user_prompt,
+            system_instruction=rendered.system_instruction,
+        )
+    else:
+        raw_output = generate_structured_json(prompt=rendered.user_prompt)
     validated_data = _validate_and_extract_payload(section_key, raw_output)
     db_key = SUPPORTED_SECTIONS[section_key]["db_key"]
+    gen_info = get_last_generation_info()
+    used_model = gen_info.get("model_name") or get_last_used_model() or model_name
 
     ai_meta = {
         "ai_request_made": True,
-        "model": model_name,
+        "model": used_model,
+        "model_name": used_model,
+        "fallback_used": bool(gen_info.get("fallback_used")),
         "section": section_key,
         "section_label": SUPPORTED_SECTIONS[section_key]["label"],
         "prompt_version": rendered.version,
         "prompt_template": rendered.name,
         "requested_at": requested_at,
         "notice": (
-            f"A targeted Gemini AI request ({model_name}) was executed to regenerate "
+            f"A targeted Gemini AI request ({used_model}) was executed to regenerate "
             f"'{SUPPORTED_SECTIONS[section_key]['label']}'. All other existing sections remained unchanged."
         ),
     }

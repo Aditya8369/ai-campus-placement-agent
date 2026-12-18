@@ -1,5 +1,6 @@
 import pytest
 from app import app
+from tests.resume_fixtures import load_resume_fixture
 from utils.resume_section_validator import ResumeSectionValidator, resume_section_validator
 
 
@@ -105,3 +106,36 @@ def test_api_validate_sections_endpoint_missing_body(client):
     data = res.get_json()
     assert data["success"] is False
     assert "error" in data
+
+
+@pytest.mark.parametrize(
+    "fixture_name,min_score",
+    [
+        ("fresher_resume.txt", 85),
+        ("experienced_resume.txt", 85),
+        ("long_resume.txt", 85),
+        ("many_projects_resume.txt", 80),
+        ("core_ece_resume.txt", 80),
+    ],
+)
+def test_validate_synthetic_strong_resume_fixtures(fixture_name, min_score):
+    validator = ResumeSectionValidator()
+    text = load_resume_fixture(fixture_name)
+    res = validator.validate_sections(text)
+    assert res["completeness_score"] >= min_score
+
+
+def test_validate_synthetic_missing_and_short_fixtures():
+    validator = ResumeSectionValidator()
+
+    missing_res = validator.validate_sections(load_resume_fixture("missing_sections_resume.txt"))
+    assert "skills" in missing_res["missing_sections"]
+    assert "experience" in missing_res["missing_sections"]
+    assert "projects" in missing_res["missing_sections"]
+
+    short_res = validator.validate_sections(load_resume_fixture("short_resume.txt"))
+    assert "experience" in short_res["missing_sections"]
+
+    non_it_res = validator.validate_sections(load_resume_fixture("non_it_resume.txt"))
+    assert non_it_res["sections"]["education"]["present"] is True
+    assert non_it_res["sections"]["experience"]["present"] is True

@@ -408,3 +408,158 @@ def format_inr_words(val: Any, symbol: bool = False, default: str = "") -> str:
         res = f"{currency_prefix}{format_indian_number(abs_num)}"
 
     return f"-{res}" if is_negative else res
+
+
+def _format_lpa_number(lakhs: float) -> str:
+    """Format an LPA magnitude cleanly with Indian grouping for >= 1000 LPA and compact decimals."""
+    abs_val = abs(lakhs)
+    if abs_val == 0:
+        return "0"
+    if abs_val >= 1000:
+        return format_indian_number(abs_val, decimals=2 if not float(abs_val).is_integer() else 0)
+    if abs_val < 0.01:
+        text = f"{abs_val:.4f}".rstrip("0").rstrip(".")
+        return text or "0"
+    text = f"{abs_val:.2f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def format_package(
+    val: Any,
+    *,
+    include_lpa: bool = True,
+    include_inr: bool = True,
+    symbol: bool = True,
+    assume_lpa: Optional[bool] = None,
+    default: str = "",
+) -> str:
+    """
+    Format a compensation/package value using Indian numbering grouping (Lakhs/Crores)
+    and LPA notation (#1997), handling zero, very small values, and multi-crore figures.
+
+    Examples:
+        format_package(1200000) -> "₹12,00,000 (12 LPA)"
+        format_package(0) -> "₹0 (0 LPA)"
+        format_package(500) -> "₹500 (0.005 LPA)"
+        format_package(12, assume_lpa=True) -> "₹12,00,000 (12 LPA)"
+        format_package(150000000) -> "₹15,00,00,000 (1,500 LPA)"
+    """
+    if val is None or val == "":
+        return default
+    if isinstance(val, bool):
+        return default
+
+    detected_lpa = False
+    detected_cr = False
+    if isinstance(val, str):
+        raw_str = val.strip()
+        if not raw_str:
+            return default
+        lowered = raw_str.lower()
+        if lowered.endswith("lpa") or " lpa" in lowered:
+            detected_lpa = True
+        elif lowered.endswith("cr") or "crore" in lowered:
+            detected_cr = True
+        cleaned = (
+            raw_str.replace("₹", "")
+            .replace(",", "")
+            .replace("$", "")
+            .replace("LPA", "")
+            .replace("lpa", "")
+            .replace("Cr", "")
+            .replace("cr", "")
+            .strip()
+        )
+        try:
+            num = float(cleaned)
+        except ValueError:
+            return raw_str
+    elif isinstance(val, (int, float)):
+        num = float(val)
+    else:
+        return str(val)
+
+    if math.isnan(num) or not math.isfinite(num):
+        return default
+
+    if num == 0:
+        prefix = "₹" if symbol else ""
+        if include_inr and include_lpa:
+            return f"{prefix}0 (0 LPA)"
+        if include_inr:
+            return f"{prefix}0"
+        if include_lpa:
+            return "0 LPA"
+        return "0"
+
+    is_negative = num < 0
+    abs_num = abs(num)
+
+    if assume_lpa is True or (assume_lpa is None and detected_lpa):
+        abs_rupees = abs_num * 100000.0
+        abs_lpa = abs_num
+    elif detected_cr:
+        abs_rupees = abs_num * 10000000.0
+        abs_lpa = abs_rupees / 100000.0
+    elif assume_lpa is False:
+        abs_rupees = abs_num
+        abs_lpa = abs_rupees / 100000.0
+    else:
+        # Auto mode: values >= 200 are treated as raw INR (so small amounts like 500 format cleanly),
+        # while decimal/small numbers (< 200 without unit) default to raw INR if fractional < 1 or >= 200?
+        # Wait: treat raw numbers as INR when >= 1 unless assume_lpa=True / 'LPA' suffix is present!
+        # Wait: keep raw numeric consistency: format_package(500) -> ₹500 (0.005 LPA), format_package(1200000) -> ₹12,00,000 (12 LPA).
+        abs_rupees = abs_num
+        abs_lpa = abs_rupees / 100000.0
+
+    sign = "-" if is_negative else ""
+    inr_str = f"{sign}{format_inr(abs_rupees, symbol=symbol)}"
+    lpa_str = f"{sign}{_format_lpa_number(abs_lpa)} LPA"
+
+    if include_inr and include_lpa:
+        return f"{inr_str} ({lpa_str})"
+    if include_lpa:
+        return lpa_str
+    return inr_str
+
+
+def format_package_range(val: Any, *, symbol: bool = True, default: str = "") -> str:
+    """
+    Format either a single numeric package value or a range string like
+    `"1200000 - 1800000"` into Indian grouping + LPA (`"₹12,00,000 – ₹18,00,000 (12 – 18 LPA)"`),
+    while preserving already descriptive strings like `"25 - 45 LPA"`.
+    """
+    if val is None or val == "":
+        return default
+    if isinstance(val, (int, float)):
+        return format_package(val, symbol=symbol, default=default)
+
+    text = str(val).strip()
+    if not text:
+        return default
+
+    import re
+
+    # Exact raw numeric range such as "1200000 - 1800000" or "800000 to 1200000"
+    range_match = re.fullmatch(
+        r"₹?\s*([\d,]+(?:\.\d+)?)\s*(?:-|–|—|to)\s*₹?\s*([\d,]+(?:\.\d+)?)",
+        text,
+        re.IGNORECASE,
+    )
+    if range_match:
+        low_val = float(range_match.group(1).replace(",", ""))
+        high_val = float(range_match.group(2).replace(",", ""))
+        prefix = "₹" if symbol else ""
+        low_inr = format_inr(low_val, symbol=symbol)
+        high_inr = format_inr(high_val, symbol=symbol)
+        if max(low_val, high_val) >= 1000:
+            low_lpa = _format_lpa_number(low_val / 100000.0)
+            high_lpa = _format_lpa_number(high_val / 100000.0)
+            return f"{low_inr} – {high_inr} ({low_lpa} – {high_lpa} LPA)"
+        return f"{low_inr} – {high_inr}" if prefix or low_val >= 0 else text
+
+    # Pure numeric string like "1200000"
+    if re.fullmatch(r"-?₹?\s*[\d,]+(?:\.\d+)?", text):
+        return format_package(text, symbol=symbol, default=default)
+
+    return text

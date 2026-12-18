@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}My Behavioural Stories (STAR Method) — AI Campus Placement{% endblock %}
+{% block title %}My Behavioural Stories (STAR Method) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -218,7 +218,7 @@
                   <span class="badge bg-primary text-white rounded-circle me-1" style="width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem;">S</span> Situation:
                 </div>
                 <div class="small text-secondary ps-3 border-start border-2 border-primary-subtle text-break">
-                  {{ story.situation if story.situation else '<em class="text-muted">Not filled yet...</em>'|safe }}
+                  {% if story.situation %}{{ story.situation }}{% else %}<em class="text-muted">Not filled yet...</em>{% endif %}
                 </div>
               </div>
 
@@ -227,7 +227,7 @@
                   <span class="badge bg-info text-white rounded-circle me-1" style="width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem;">T</span> Task:
                 </div>
                 <div class="small text-secondary ps-3 border-start border-2 border-info-subtle text-break">
-                  {{ story.task if story.task else '<em class="text-muted">Not filled yet...</em>'|safe }}
+                  {% if story.task %}{{ story.task }}{% else %}<em class="text-muted">Not filled yet...</em>{% endif %}
                 </div>
               </div>
 
@@ -236,7 +236,7 @@
                   <span class="badge bg-warning text-dark rounded-circle me-1" style="width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem;">A</span> Action:
                 </div>
                 <div class="small text-secondary ps-3 border-start border-2 border-warning-subtle text-break">
-                  {{ story.action if story.action else '<em class="text-muted">Not filled yet...</em>'|safe }}
+                  {% if story.action %}{{ story.action }}{% else %}<em class="text-muted">Not filled yet...</em>{% endif %}
                 </div>
               </div>
 
@@ -245,7 +245,7 @@
                   <span class="badge bg-success text-white rounded-circle me-1" style="width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem;">R</span> Result:
                 </div>
                 <div class="small text-secondary ps-3 border-start border-2 border-success-subtle text-break">
-                  {{ story.result if story.result else '<em class="text-muted">Not filled yet...</em>'|safe }}
+                  {% if story.result %}{{ story.result }}{% else %}<em class="text-muted">Not filled yet...</em>{% endif %}
                 </div>
               </div>
             </div>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ sheet.topic }} Formula Sheet - AI Campus Placement{% endblock %}
+{% block title %}{{ sheet.topic }} Formula Sheet – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
 <style>
@@ -112,7 +112,7 @@
     </header>
 
     <div class="formula-sheet-body">
-      {{ sheet.html_content|safe }}
+      {{ sheet.html_content|sanitize_html }}
     </div>
   </article>
 

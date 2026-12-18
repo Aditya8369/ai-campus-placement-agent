@@ -197,6 +197,7 @@ def export_offer_checklist(
 
     if clean_fmt == "json":
         payload = {
+            "schema_version": "1.0",
             "schema": "campus-offer-clause-checklist-v1",
             "exported_at": datetime.now(timezone.utc).isoformat(),
             **audit_result,

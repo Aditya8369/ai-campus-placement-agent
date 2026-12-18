@@ -1,8 +1,13 @@
 import logging
 import os
-from typing import Optional
+import tempfile
+from typing import Mapping, Optional
 from pathlib import Path
-from dotenv import load_dotenv
+try:
+    from dotenv import load_dotenv
+except ImportError:  # pragma: no cover - optional in lightweight test/CLI environments
+    def load_dotenv(*args, **kwargs):
+        return False
 
 # Project version
 __version__ = "1.0.0"
@@ -72,24 +77,92 @@ class Config:
 # Base project directory
 BASE_DIR = Path(__file__).resolve().parent
 
-# Detect Vercel environment
-IS_VERCEL = os.getenv("VERCEL") == "1"
 
-# Directory configurations
-if IS_VERCEL:
-    import tempfile
-    # In Vercel serverless (Linux), /tmp is the writable storage directory.
-    # On Windows or local test environments where /tmp is not directly accessible, fall back to tempfile.gettempdir().
-    if os.name == "nt":
-        STORAGE_DIR = Path(tempfile.gettempdir()) / "placement_agent_vercel"
+def is_serverless_environment(environ: Optional[Mapping[str, str]] = None) -> bool:
+    """Returns True when running on Vercel, AWS Lambda, or other ephemeral serverless hosts (#2078)."""
+    env = environ if environ is not None else os.environ
+    return (
+        env.get("VERCEL") == "1"
+        or bool(env.get("AWS_LAMBDA_FUNCTION_NAME"))
+        or bool(env.get("NETLIFY"))
+        or env.get("SERVERLESS", "").strip().lower() in ("1", "true", "yes")
+    )
+
+
+def resolve_writable_paths(
+    environ: Optional[Mapping[str, str]] = None,
+    base_dir: Optional[Path] = None,
+    create_dirs: bool = True,
+) -> dict:
+    """
+    Resolves writable storage paths (`STORAGE_DIR`, `UPLOAD_FOLDER`, `REPORT_FOLDER`,
+    `BACKUP_DIR`, `DATABASE_PATH`) with explicit env overrides and a temporary directory
+    default on serverless/read-only filesystems (#2078).
+    """
+    env = environ if environ is not None else os.environ
+    root_dir = Path(base_dir) if base_dir is not None else BASE_DIR
+    serverless = is_serverless_environment(env)
+
+    if env.get("STORAGE_DIR"):
+        storage_dir = Path(env["STORAGE_DIR"])
+    elif serverless:
+        if os.name == "nt":
+            storage_dir = Path(tempfile.gettempdir()) / "placement_agent_serverless"
+        else:
+            storage_dir = Path(tempfile.gettempdir())
     else:
-        STORAGE_DIR = Path("/tmp")
-else:
-    STORAGE_DIR = BASE_DIR
+        storage_dir = root_dir
 
-UPLOAD_FOLDER = STORAGE_DIR / "uploads"
-REPORT_FOLDER = STORAGE_DIR / "reports"
-DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(STORAGE_DIR / "placement_agent.db")))
+    def _pick_dir(env_name: str, subdir: str, base: Path) -> Path:
+        raw = (env.get(env_name) or "").strip()
+        return Path(raw) if raw else (base / subdir)
+
+    upload_dir = _pick_dir("UPLOAD_FOLDER", "uploads", storage_dir)
+    report_dir = _pick_dir("REPORT_FOLDER", "reports", storage_dir)
+    backup_dir = _pick_dir("BACKUP_DIR", "backups", storage_dir)
+    db_path = Path((env.get("DATABASE_PATH") or "").strip() or str(storage_dir / "placement_agent.db"))
+    dev_db_path = storage_dir / "placement_agent_dev.db"
+    used_temp_fallback = False
+
+    if create_dirs:
+        try:
+            for d in (upload_dir, report_dir, backup_dir, db_path.parent):
+                d.mkdir(parents=True, exist_ok=True)
+        except (PermissionError, OSError):
+            used_temp_fallback = True
+            storage_dir = Path(tempfile.gettempdir()) / "placement_agent_fallback"
+            upload_dir = storage_dir / "uploads"
+            report_dir = storage_dir / "reports"
+            backup_dir = storage_dir / "backups"
+            db_path = storage_dir / "placement_agent.db"
+            dev_db_path = storage_dir / "placement_agent_dev.db"
+            for d in (upload_dir, report_dir, backup_dir, db_path.parent):
+                d.mkdir(parents=True, exist_ok=True)
+
+    return {
+        "IS_SERVERLESS": serverless,
+        "STORAGE_DIR": storage_dir,
+        "UPLOAD_FOLDER": upload_dir,
+        "REPORT_FOLDER": report_dir,
+        "BACKUP_DIR": backup_dir,
+        "DATABASE_PATH": db_path,
+        "DEV_DATABASE_PATH": dev_db_path,
+        "USED_TEMP_FALLBACK": used_temp_fallback or serverless,
+    }
+
+
+# Detect Vercel / serverless environment
+IS_VERCEL = os.getenv("VERCEL") == "1"
+IS_SERVERLESS = is_serverless_environment()
+
+_resolved_paths = resolve_writable_paths(create_dirs=True)
+STORAGE_DIR = _resolved_paths["STORAGE_DIR"]
+UPLOAD_FOLDER = _resolved_paths["UPLOAD_FOLDER"]
+REPORT_FOLDER = _resolved_paths["REPORT_FOLDER"]
+BACKUP_DIR = _resolved_paths["BACKUP_DIR"]
+DATABASE_PATH = _resolved_paths["DATABASE_PATH"]
+DEV_DATABASE_PATH = _resolved_paths["DEV_DATABASE_PATH"]
+USED_TEMP_STORAGE_FALLBACK = _resolved_paths["USED_TEMP_FALLBACK"]
 SQLITE_BUSY_TIMEOUT_MS = Config.SQLITE_BUSY_TIMEOUT_MS
 SQLITE_CONNECTION_TIMEOUT = Config.SQLITE_CONNECTION_TIMEOUT
 DATABASE_URL = (
@@ -98,25 +171,6 @@ DATABASE_URL = (
     or os.getenv("POSTGRES_PRISMA_URL")
     or ""
 ).strip()
-DEV_DATABASE_PATH = STORAGE_DIR / "placement_agent_dev.db"
-BACKUP_DIR = STORAGE_DIR / "backups"
-
-# Ensure folders exist safely with graceful fallback
-try:
-    UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-    REPORT_FOLDER.mkdir(parents=True, exist_ok=True)
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-except (PermissionError, OSError):
-    import tempfile
-    STORAGE_DIR = Path(tempfile.gettempdir()) / "placement_agent_fallback"
-    UPLOAD_FOLDER = STORAGE_DIR / "uploads"
-    REPORT_FOLDER = STORAGE_DIR / "reports"
-    DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(STORAGE_DIR / "placement_agent.db")))
-    DEV_DATABASE_PATH = STORAGE_DIR / "placement_agent_dev.db"
-    BACKUP_DIR = STORAGE_DIR / "backups"
-    UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-    REPORT_FOLDER.mkdir(parents=True, exist_ok=True)
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 # API & Security Keys
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
@@ -196,8 +250,59 @@ if not _IS_SECRET_PROD_ENV:
 ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
 REQUIRE_ADMIN_2FA = os.getenv("REQUIRE_ADMIN_2FA", "false").lower() == "true"
 
-# Centralized model setting
+# Centralized model & deterministic generation settings (#2003, #2076)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+# Ordered Gemini / AI model list for automatic fallback after retry exhaustion (#2076)
+# Example: GEMINI_MODELS=gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2.0-flash
+GEMINI_MODELS = os.getenv(
+    "GEMINI_MODELS",
+    os.getenv("GEMINI_MODEL_LIST", os.getenv("AI_MODELS", os.getenv("AI_MODEL_LIST", ""))),
+).strip()
+GEMINI_MODEL_LIST = GEMINI_MODELS
+GEMINI_FALLBACK_MODELS = os.getenv(
+    "GEMINI_FALLBACK_MODELS",
+    os.getenv("AI_FALLBACK_MODELS", ""),
+).strip()
+
+
+def _parse_bounded_float_env(env_names, default: float, min_val: float, max_val: float) -> float:
+    for name in env_names:
+        raw = os.getenv(name, "").strip()
+        if raw:
+            try:
+                parsed = float(raw)
+                return max(min_val, min(max_val, parsed))
+            except ValueError:
+                pass
+    return default
+
+
+GEMINI_TEMPERATURE = _parse_bounded_float_env(
+    ("AI_TEMPERATURE", "GEMINI_TEMPERATURE"),
+    default=0.0,
+    min_val=0.0,
+    max_val=2.0,
+)
+AI_TEMPERATURE = GEMINI_TEMPERATURE
+
+GEMINI_TOP_P = _parse_bounded_float_env(
+    ("AI_TOP_P", "GEMINI_TOP_P"),
+    default=0.1,
+    min_val=0.01,
+    max_val=1.0,
+)
+AI_TOP_P = GEMINI_TOP_P
+
+# Documented maximum acceptable score spread across repeated identical analyses (#2003)
+ANALYSIS_MAX_SCORE_SPREAD = max(
+    0.0,
+    _parse_bounded_float_env(
+        ("ANALYSIS_MAX_SCORE_SPREAD",),
+        default=3.0,
+        min_val=0.0,
+        max_val=100.0,
+    ),
+)
 
 # Centralized debug mode & environment setting (fail-closed in production)
 APP_ENV = Config.APP_ENV
@@ -417,6 +522,9 @@ def _configured_allowed_hosts(environ):
 
 ALLOWED_HOSTS = _configured_allowed_hosts(os.environ)
 
+# Explicit CORS allowed origins for API routes (#1947); empty = same-origin only.
+CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+
 # Trusted proxy hop counts default to zero so forwarded headers are ignored unless configured.
 TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
 TRUSTED_PROXY_FOR = os.getenv("TRUSTED_PROXY_FOR")
@@ -456,14 +564,27 @@ QUESTION_SIMILARITY_THRESHOLD = _q_thresh if 0.0 < _q_thresh <= 1.0 else 0.85
 # Configurable Timeline Gap Notification Threshold (#1803)
 TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
 
+# Short-lived retention window for async analysis job status & results (#2080)
+ANALYSIS_JOB_TTL_SECONDS = max(60, int(os.getenv("ANALYSIS_JOB_TTL_SECONDS", "1800")))
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
+    IS_SERVERLESS = IS_SERVERLESS
+    BACKUP_FOLDER = str(BACKUP_DIR)
     DATABASE_PATH = str(DATABASE_PATH)
     UPLOAD_FOLDER = str(UPLOAD_FOLDER)
     REPORT_FOLDER = str(REPORT_FOLDER)
     GEMINI_API_KEY = GEMINI_API_KEY
     GEMINI_MODEL = GEMINI_MODEL
+    GEMINI_MODELS = GEMINI_MODELS
+    GEMINI_MODEL_LIST = GEMINI_MODEL_LIST
+    GEMINI_FALLBACK_MODELS = GEMINI_FALLBACK_MODELS
+    GEMINI_TEMPERATURE = GEMINI_TEMPERATURE
+    AI_TEMPERATURE = AI_TEMPERATURE
+    GEMINI_TOP_P = GEMINI_TOP_P
+    AI_TOP_P = AI_TOP_P
+    ANALYSIS_MAX_SCORE_SPREAD = ANALYSIS_MAX_SCORE_SPREAD
     GEMINI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
     LLM_PROVIDER = LLM_PROVIDER
     AI_PROVIDER = AI_PROVIDER
@@ -487,6 +608,7 @@ class Config:
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
     ALLOWED_HOSTS = ALLOWED_HOSTS
+    CORS_ALLOWED_ORIGINS = CORS_ALLOWED_ORIGINS
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH
@@ -500,4 +622,7 @@ class Config:
     ANALYSIS_CACHE_ENABLED = ANALYSIS_CACHE_ENABLED
     ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
     ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
+    CODING_PROFILE_CACHE_TTL_SECONDS = CODING_PROFILE_CACHE_TTL_SECONDS
+    CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = CODING_PROFILE_REQUEST_TIMEOUT_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
+    ANALYSIS_JOB_TTL_SECONDS = ANALYSIS_JOB_TTL_SECONDS

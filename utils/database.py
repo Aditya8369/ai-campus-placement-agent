@@ -1182,6 +1182,10 @@ def save_analysis(
                 results_dict["stored_resume_id"] = kwargs["stored_resume_id"]
             if "stored_resume_label" in kwargs:
                 results_dict["stored_resume_label"] = kwargs["stored_resume_label"]
+            if kwargs.get("model_name") and not results_dict.get("model_name"):
+                results_dict["model_name"] = str(kwargs["model_name"]).strip()
+            if kwargs.get("generated_at") and not results_dict.get("generated_at"):
+                results_dict["generated_at"] = str(kwargs["generated_at"]).strip()
 
         stored_resume_id = kwargs.get("stored_resume_id")
         stored_resume_label = kwargs.get("stored_resume_label")
@@ -1303,6 +1307,12 @@ def get_analysis(analysis_id: str) -> dict:
                 record["resume_text"] = record["results"].get("extracted_resume_text") or record["results"].get("resume_text")
             elif record.get("resume_text"):
                 record["resume_text"] = resume_crypto.decrypt_text(record["resume_text"])
+
+            from utils.analysis_provenance import extract_result_provenance
+
+            prov = extract_result_provenance(record)
+            record["model_name"] = prov["model_name"]
+            record["generated_at"] = prov["generated_at"]
             return record
         return None
     except Exception as e:

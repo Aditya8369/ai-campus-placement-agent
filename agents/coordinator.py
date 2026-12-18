@@ -11,12 +11,17 @@ from utils.gemini import generate_structured_json
 from utils.logger import bind_log_context, get_logger
 from utils.logger_config import get_current_request_id, register_sensitive_text
 from utils.gemini import (
+    clear_last_used_model,
     generate_json_response,
+    get_last_generation_info,
+    get_last_used_model,
     stream_json_response_sections,
     create_safe_fallback_analysis_payload,
+    AIBlockedResponseError,
     AIResponseFormatError,
     scrub_api_key,
 )
+from utils.analysis_provenance import stamp_result_provenance
 from agents.coordinator_schema import (
     validate_coordinator_payload,
     validate_coordinator_payload_with_errors,
@@ -58,18 +63,63 @@ class CoordinatorAgent:
     Orchestrates the single-call multi-agent placement analysis pipeline with
     context-bound structured logging and zero resume-text logging.
     """
-    def __init__(self, model_name: Optional[str] = None):
+
+    DEFAULT_ANALYZERS: List[str] = [
+        "resume_analysis",
+        "job_match",
+        "skill_gap",
+        "learning_roadmap",
+        "interview_questions",
+        "skill_evidence_mapping",
+        "ats_breakdown",
+    ]
+
+    def __init__(self, model_name: Optional[str] = None, registry: Optional[AnalyzerRegistry] = None):
+        self._explicit_model_name = model_name
         self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
+        self.resume_agent = ResumeAgent()
+        self.job_match_agent = JobMatchAgent()
+        self.skill_gap_agent = SkillGapAgent()
+        self.roadmap_agent = RoadmapAgent()
+        self.interview_agent = InterviewAgent()
+        if registry is None:
+            registry = AnalyzerRegistry()
+            registry.discover("analyzers")
+        self.analyzer_registry = registry
+        self.analyzer_pipeline = AnalyzerPipeline(self.analyzer_registry)
+
+    def _load_company_data(self, company_name: str) -> Dict[str, Any]:
+        """Loads static company interview details from data/companies.json."""
+        companies_file_path = Path(config.BASE_DIR) / "data" / "companies.json"
+        try:
+            if companies_file_path.exists():
+                with open(companies_file_path, "r", encoding="utf-8") as f:
+                    companies_dict = json.load(f)
+                return companies_dict.get(company_name, {})
+            logger.warning(f"companies.json not found at: {companies_file_path}")
+        except Exception as e:
+            logger.error(f"Failed to load static company profiles: {str(e)}")
+        return {}
 
     def _build_coordinator_prompt(
         self,
         resume_text: str,
         selected_options: Dict[str, Any],
+        simple_english: bool = False,
     ) -> str:
         company_name = selected_options.get("company_name") or "General Tech Company"
         target_role = selected_options.get("target_role") or "Software Development Engineer"
         job_description = selected_options.get("job_description") or "Not provided"
         prompt_version = getattr(Config, "PROMPT_VERSION", "2026.12.1")
+        use_simple = bool(simple_english or selected_options.get("simple_english"))
+
+        from utils.job_description_limits import (
+            JOB_DESCRIPTION_MAX_CHARS,
+            build_jd_truncation_metadata,
+            prepare_job_description,
+        )
+
+        jd_prep_prompt = prepare_job_description(job_description, max_chars=JOB_DESCRIPTION_MAX_CHARS)
 
         return f"""
 [PromptVersion: {prompt_version}]
@@ -79,11 +129,18 @@ Analyze the candidate's resume against the target role and company, and return a
 Target Company: {company_name}
 Target Role: {target_role}
 Job Description:
-{job_description[:4000]}
+{jd_prep_prompt['text'] or 'Not provided'}
 
 Candidate Resume Text:
 {resume_text[:8000]}
 """.strip()
+        if use_simple:
+            from utils.simple_english_settings import get_simple_english_instruction
+            directive = get_simple_english_instruction(True)
+            if directive:
+                prompt_body = f"{prompt_body}\n\n{directive}"
+        return prompt_body
+
     def run(
         self,
         user_id: str,
@@ -91,6 +148,7 @@ Candidate Resume Text:
         selected_options: Optional[Dict[str, Any]] = None,
         bypass_cache: bool = False,
         analysis_id: Optional[str] = None,
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Executes the multi-agent evaluation:
@@ -125,11 +183,30 @@ Candidate Resume Text:
             user_id,
         )
 
-        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
-        raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
+        use_simple = bool(simple_english or options.get("simple_english"))
+        if use_simple:
+            prompt = self._build_coordinator_prompt(
+                resume_text=resume_text,
+                selected_options=options,
+                simple_english=True,
+            )
+        else:
+            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        clear_last_used_model()
+        raw_result = generate_structured_json(prompt=prompt, model=self._explicit_model_name)
 
         if not isinstance(raw_result, dict):
             raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
+
+        gen_info = get_last_generation_info()
+        used_model = gen_info.get("model_name") or get_last_used_model() or self.model_name
+        stamp_result_provenance(
+            raw_result,
+            model_name=used_model,
+            fallback_used=bool(gen_info.get("fallback_used")),
+            primary_model=gen_info.get("primary_model"),
+            models_tried=gen_info.get("models_tried"),
+        )
 
         stored_result = set_cached_analysis(
             user_id=user_id,
@@ -139,16 +216,15 @@ Candidate Resume Text:
         )
         return stored_result
 
-    def __init__(self, model_name: Optional[str] = None):
-        self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
-
     def analyze(
         self,
         resume_text: str,
         job_description: str = "",
         company_name: str = "General",
         on_progress: Optional[Any] = None,
+        selected_analyzers: Optional[List[str]] = None,
         response_language: str = "en",
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Runs the placement preparation analysis workflow using a single Gemini model call.
@@ -178,8 +254,16 @@ Candidate Resume Text:
         jd_threat = detect_prompt_injection(job_description or redacted_jd)
 
         # Treat uploaded resume and pasted job descriptions as untrusted inputs
+        from utils.job_description_limits import (
+            JOB_DESCRIPTION_MAX_CHARS,
+            build_jd_truncation_metadata,
+            prepare_job_description,
+        )
+
+        jd_prepared = prepare_job_description(redacted_jd, max_chars=JOB_DESCRIPTION_MAX_CHARS)
         sanitized_resume = sanitize_untrusted_text(redacted_resume, max_length=25000)
-        sanitized_jd = sanitize_untrusted_text(redacted_jd, max_length=15000)
+        sanitized_jd = sanitize_untrusted_text(jd_prepared["text"], max_length=JOB_DESCRIPTION_MAX_CHARS)
+        coordinator_jd_truncation = build_jd_truncation_metadata(jd_prepared)
 
         # If sanitized text revealed further threats (e.g. decoded entities)
         if not resume_threat["is_suspicious"]:
@@ -228,16 +312,29 @@ Candidate Resume Text:
                 secure_system_instruction = secure_system_instruction + "\n" + lang_directive
         except Exception:
             pass
+        if simple_english:
+            from utils.simple_english_settings import apply_simple_english_instruction
+            secure_system_instruction = apply_simple_english_instruction(secure_system_instruction, True)
 
         # 5. Call the Gemini API with structured JSON configs, with one-time retry for format failures
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
+        clear_last_used_model()
         raw_json_response = None
+        analyze_call_kwargs: Dict[str, Any] = {"feature": "analysis"}
+        if getattr(self, "_explicit_model_name", None):
+            analyze_call_kwargs["model"] = self._explicit_model_name
         try:
             raw_json_response = generate_json_response(
                 system_instruction=secure_system_instruction,
                 prompt=user_prompt,
-                feature="analysis"
+                **analyze_call_kwargs,
             )
+        except AIBlockedResponseError as blocked_err:
+            logger.warning(
+                "CoordinatorAgent: AI response blocked (%s); aborting without retrying raw prompt.",
+                blocked_err.block_reason,
+            )
+            raise
         except AIResponseFormatError as fmt_err:
             logger.warning(
                 f"CoordinatorAgent: Primary AI JSON generation failed ({fmt_err}). "
@@ -248,7 +345,7 @@ Candidate Resume Text:
                 raw_json_response = generate_json_response(
                     system_instruction=secure_system_instruction,
                     prompt=retry_rendered.user_prompt,
-                    feature="analysis"
+                    **analyze_call_kwargs,
                 )
             except AIResponseFormatError:
                 logger.error("CoordinatorAgent: Retry also produced malformed/invalid JSON. Re-raising format error.")
@@ -315,32 +412,13 @@ Candidate Resume Text:
             "skills": []
         }
         ats_breakdown = pipeline_result.sections.get("ats_breakdown")
-
-        processed_resume = self.resume_agent.process(resume_block)
-        processed_resume["status"] = section_status["resume_analysis"]
-        processed_resume["prompt_version"] = prompt_version
-
-        if on_progress:
-            on_progress("step3", "JobMatchAgent", f"Benchmarking technical capabilities against {company_name} hiring criteria...", 50)
-        processed_job_match = self.job_match_agent.process(
-            job_match_block,
-            company_name=company_name,
-            ats_score=processed_resume.get("ats_score", 70)
-        )
-        processed_job_match["status"] = section_status["job_match"]
-
-        if on_progress:
-            on_progress("step4", "SkillGapAgent", "Detecting critical skill deficiencies and recommending portfolio projects...", 65)
-        processed_skill_gap = self.skill_gap_agent.process(skill_gap_block)
-
-        if on_progress:
-            on_progress("step5", "RoadmapAgent", "Constructing tailored 6-week progressive placement preparation roadmap...", 80)
-        processed_roadmap = self.roadmap_agent.process(roadmap_block)
-
-        if on_progress:
-            on_progress("step6", "InterviewAgent", f"Synthesizing customized Technical, HR, and Behavioral questions for {company_name}...", 90)
-        processed_interview = self.interview_agent.process(interview_block)
-        processed_interview["status"] = section_status["interview_questions"]
+        if isinstance(processed_resume, dict):
+            processed_resume.setdefault("status", section_status.get("resume_analysis", "ok"))
+            processed_resume["prompt_version"] = prompt_version
+        if isinstance(processed_job_match, dict):
+            processed_job_match.setdefault("status", section_status.get("job_match", "ok"))
+        if isinstance(processed_interview, dict):
+            processed_interview.setdefault("status", section_status.get("interview_questions", "ok"))
 
         # 7. Detect cross-section conflicts deterministically without extra API calls
         conflicts = self._detect_conflicts(
@@ -496,8 +574,25 @@ Candidate Resume Text:
 
             }
         }
+        if coordinator_jd_truncation:
+            combined_payload["jd_truncation"] = coordinator_jd_truncation
         if pipeline_result.section_errors:
             combined_payload["section_errors"] = dict(pipeline_result.section_errors)
+        try:
+            from utils.template_phrase_detector import detect_overused_template_bullets
+            combined_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text or "")
+        except Exception as tpl_phrase_err:
+            logger.warning(f"Non-blocking template phrase check error in CoordinatorAgent: {tpl_phrase_err}")
+
+        gen_info = get_last_generation_info()
+        used_model = gen_info.get("model_name") or get_last_used_model() or self.model_name
+        stamp_result_provenance(
+            combined_payload,
+            model_name=used_model,
+            fallback_used=bool(gen_info.get("fallback_used")),
+            primary_model=gen_info.get("primary_model"),
+            models_tried=gen_info.get("models_tried"),
+        )
 
         logger.info("CoordinatorAgent: Multi-agent processing complete.")
         return combined_payload
@@ -599,8 +694,17 @@ Candidate Resume Text:
                 return cached_result
 
         logger.info("Executing CoordinatorAgent LLM pipeline model=%s", self.model_name)
-        prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
-        raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
+        use_simple = bool(simple_english or options.get("simple_english"))
+        if use_simple:
+            prompt = self._build_coordinator_prompt(
+                resume_text=resume_text,
+                selected_options=options,
+                simple_english=True,
+            )
+        else:
+            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
+        clear_last_used_model()
+        raw_result = generate_structured_json(prompt=prompt, model=getattr(self, "_explicit_model_name", None))
 
         if not isinstance(raw_result, dict):
             logger.error("CoordinatorAgent received non-dict payload type=%s", type(raw_result).__name__)
@@ -694,6 +798,16 @@ Candidate Resume Text:
 
         if is_cancelled and is_cancelled():
             result_payload["is_cancelled"] = True
+
+        gen_info = get_last_generation_info()
+        used_model = gen_info.get("model_name") or get_last_used_model() or self.model_name
+        stamp_result_provenance(
+            result_payload,
+            model_name=used_model,
+            fallback_used=bool(gen_info.get("fallback_used")),
+            primary_model=gen_info.get("primary_model"),
+            models_tried=gen_info.get("models_tried"),
+        )
 
         return result_payload
 

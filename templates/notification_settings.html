@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>Notification Settings - {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <title>Notification Settings – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
@@ -84,6 +84,19 @@
               <div class="form-text">
                 This controls generated reports and placement email summaries. Company names, technical terms, and links stay as provided.
                 English and Spanish are currently supported for these outputs; the interface may support additional languages.
+              </div>
+            </div>
+
+            <div class="form-check form-switch mb-4 p-3 bg-light rounded-3 border" id="simpleEnglishNotificationSetting">
+              <input type="hidden" name="simple_english_field_present" value="1">
+              <input class="form-check-input ms-0 me-3 simple-english-toggle" type="checkbox" role="switch"
+                id="simple_english" name="simple_english"
+                {% if simple_english_enabled %}checked{% endif %}>
+              <label class="form-check-label fw-bold" for="simple_english">
+                Explain AI feedback in Simple English
+              </label>
+              <div class="text-muted small ps-5">
+                Use short sentences and common words for resume, interview, and roadmap feedback. Keeps technical terms with a short explanation.
               </div>
             </div>
 

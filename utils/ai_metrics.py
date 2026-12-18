@@ -17,17 +17,33 @@ import logging
 import math
 import uuid
 import contextvars
-from datetime import datetime, date
-from typing import Any, Dict, List, Optional, Tuple
+from datetime import datetime, date, timedelta, timezone
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
 # Valid features supported by placement agent platform
 VALID_FEATURES = {"analysis", "interview", "outreach", "coding", "general"}
 
-# Thread/async-safe contextual feature tracking
+OUTCOME_SUCCESS = "success"
+OUTCOME_TIMEOUT = "timeout"
+OUTCOME_RATE_LIMIT = "rate_limit"
+OUTCOME_BLOCKED = "blocked"
+OUTCOME_ERROR = "error"
+CANONICAL_OUTCOMES = (
+    OUTCOME_SUCCESS,
+    OUTCOME_TIMEOUT,
+    OUTCOME_RATE_LIMIT,
+    OUTCOME_BLOCKED,
+    OUTCOME_ERROR,
+)
+
+# Thread/async-safe contextual feature & agent tracking
 _current_ai_feature: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
     "current_ai_feature", default=None
+)
+_current_ai_agent: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "current_ai_agent", default=None
 )
 
 
@@ -41,6 +57,48 @@ def set_current_ai_feature(feature: Optional[str]) -> Any:
 def get_current_ai_feature() -> Optional[str]:
     """Retrieves the active feature context if set."""
     return _current_ai_feature.get()
+
+
+def set_current_ai_agent(agent_name: Optional[str]) -> Any:
+    """Sets the active logical agent name context for downstream AI telemetry (#2005)."""
+    clean = (agent_name or "").strip().lower()
+    return _current_ai_agent.set(clean or None)
+
+
+def get_current_ai_agent() -> Optional[str]:
+    """Retrieves the active logical agent name if set."""
+    return _current_ai_agent.get()
+
+
+def normalize_ai_outcome(
+    success: bool,
+    error_type: Optional[str] = None,
+    outcome: Optional[str] = None,
+) -> str:
+    """Classify an invocation outcome as success, timeout, rate_limit, blocked, or error (#2005)."""
+    raw_out = (outcome or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if raw_out in ("success", "ok"):
+        return OUTCOME_SUCCESS
+    if raw_out in ("timeout", "timed_out"):
+        return OUTCOME_TIMEOUT
+    if raw_out in ("rate_limit", "ratelimit", "429", "quota"):
+        return OUTCOME_RATE_LIMIT
+    if raw_out in ("blocked", "safety", "policy", "content_blocked"):
+        return OUTCOME_BLOCKED
+    if raw_out == "error":
+        return OUTCOME_ERROR
+
+    if success:
+        return OUTCOME_SUCCESS
+
+    err = (error_type or "").strip().lower()
+    if any(tok in err for tok in ("timeout", "timedout", "timed_out")):
+        return OUTCOME_TIMEOUT
+    if any(tok in err for tok in ("ratelimit", "rate_limit", "429", "quota")):
+        return OUTCOME_RATE_LIMIT
+    if any(tok in err for tok in ("block", "safety", "policy", "forbidden", "403", "filter", "injection")):
+        return OUTCOME_BLOCKED
+    return OUTCOME_ERROR
 
 
 def init_ai_metrics_table(conn=None) -> None:
@@ -61,18 +119,28 @@ def init_ai_metrics_table(conn=None) -> None:
                 id TEXT PRIMARY KEY,
                 timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 feature TEXT NOT NULL DEFAULT 'analysis',
+                agent_name TEXT NOT NULL DEFAULT 'general',
                 model TEXT NOT NULL,
                 latency_ms REAL NOT NULL DEFAULT 0.0,
                 token_count INTEGER DEFAULT 0,
                 prompt_tokens INTEGER DEFAULT 0,
                 candidate_tokens INTEGER DEFAULT 0,
                 success INTEGER NOT NULL DEFAULT 1,
+                outcome TEXT NOT NULL DEFAULT 'success',
                 error_type TEXT
             )
         """)
+        cursor.execute("PRAGMA table_info(ai_call_metrics)")
+        existing_cols = {row[1] for row in cursor.fetchall()}
+        if "agent_name" not in existing_cols:
+            cursor.execute("ALTER TABLE ai_call_metrics ADD COLUMN agent_name TEXT NOT NULL DEFAULT 'general'")
+        if "outcome" not in existing_cols:
+            cursor.execute("ALTER TABLE ai_call_metrics ADD COLUMN outcome TEXT NOT NULL DEFAULT 'success'")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_ai_metrics_timestamp ON ai_call_metrics (timestamp DESC)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_ai_metrics_feature ON ai_call_metrics (feature)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_ai_metrics_agent ON ai_call_metrics (agent_name)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_ai_metrics_success ON ai_call_metrics (success)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_ai_metrics_outcome ON ai_call_metrics (outcome)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_ai_metrics_error ON ai_call_metrics (error_type)")
         conn.commit()
     except Exception as e:
@@ -92,9 +160,11 @@ def record_ai_call_metric(
     success: bool = True,
     error_type: Optional[str] = None,
     timestamp: Optional[str] = None,
+    agent_name: Optional[str] = None,
+    outcome: Optional[str] = None,
 ) -> str:
     """
-    Records exactly one telemetry row for an AI invocation (#434).
+    Records exactly one telemetry row for an AI invocation (#434, #2005).
 
     Strict Privacy Assurance:
     Prompts, candidate responses, resume text, and PII are never received
@@ -106,13 +176,21 @@ def record_ai_call_metric(
     if clean_feature not in VALID_FEATURES:
         clean_feature = "analysis"
 
+    resolved_agent = (agent_name or get_current_ai_agent() or clean_feature).strip().lower() or clean_feature
+    resolved_outcome = normalize_ai_outcome(success=success, error_type=error_type, outcome=outcome)
+    effective_success = resolved_outcome == OUTCOME_SUCCESS
+
     p_tokens = max(0, int(prompt_tokens or 0))
     c_tokens = max(0, int(candidate_tokens or 0))
     t_tokens = int(token_count) if token_count is not None else (p_tokens + c_tokens)
 
     clean_latency = max(0.0, round(float(latency_ms), 2))
-    success_int = 1 if success else 0
-    clean_error_type = (error_type.strip() if error_type else None) if not success else None
+    success_int = 1 if effective_success else 0
+    clean_error_type = (
+        (error_type.strip() if error_type else resolved_outcome)
+        if not effective_success
+        else None
+    )
 
     # Track AI latency in active request performance tracker (#task-performance-monitoring)
     try:
@@ -130,38 +208,42 @@ def record_ai_call_metric(
         if timestamp:
             cursor.execute("""
                 INSERT INTO ai_call_metrics (
-                    id, timestamp, feature, model, latency_ms,
+                    id, timestamp, feature, agent_name, model, latency_ms,
                     token_count, prompt_tokens, candidate_tokens,
-                    success, error_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    success, outcome, error_type
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 metric_id,
                 timestamp,
                 clean_feature,
+                resolved_agent,
                 str(model or "gemini-2.5-flash"),
                 clean_latency,
                 t_tokens,
                 p_tokens,
                 c_tokens,
                 success_int,
+                resolved_outcome,
                 clean_error_type,
             ))
         else:
             cursor.execute("""
                 INSERT INTO ai_call_metrics (
-                    id, feature, model, latency_ms,
+                    id, feature, agent_name, model, latency_ms,
                     token_count, prompt_tokens, candidate_tokens,
-                    success, error_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    success, outcome, error_type
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 metric_id,
                 clean_feature,
+                resolved_agent,
                 str(model or "gemini-2.5-flash"),
                 clean_latency,
                 t_tokens,
                 p_tokens,
                 c_tokens,
                 success_int,
+                resolved_outcome,
                 clean_error_type,
             ))
         conn.commit()
@@ -418,16 +500,22 @@ def get_ai_metrics_summary(
                 "total_tokens": mod["total_tokens"],
             })
 
-        # 7. Recent Invocations (sanitized metadata, last 25)
+        # 7. Recent Invocations (sanitized metadata, last 50)
         cursor.execute(f"""
-            SELECT id, timestamp, feature, model, latency_ms, token_count,
-                   prompt_tokens, candidate_tokens, success, error_type
+            SELECT id, timestamp, feature, agent_name, model, latency_ms, token_count,
+                   prompt_tokens, candidate_tokens, success, outcome, error_type
             FROM ai_call_metrics
             {where_sql}
             ORDER BY timestamp DESC
             LIMIT 50
         """, params)
         recent_calls = [dict(r) for r in cursor.fetchall()]
+
+        last_24h_agent_telemetry = _compute_window_agent_telemetry_from_cursor(
+            cursor,
+            hours=24,
+            now_utc=datetime.now(timezone.utc),
+        )
 
         return {
             "total_calls": total_calls,
@@ -444,6 +532,7 @@ def get_ai_metrics_summary(
             "feature_breakdown": feature_breakdown,
             "model_breakdown": model_breakdown,
             "recent_calls": recent_calls,
+            "last_24h_agent_telemetry": last_24h_agent_telemetry,
             "filters": {
                 "start_date": start_date or "",
                 "end_date": end_date or "",
@@ -467,6 +556,14 @@ def get_ai_metrics_summary(
             "feature_breakdown": [],
             "model_breakdown": [],
             "recent_calls": [],
+            "last_24h_agent_telemetry": {
+                "window_hours": 24,
+                "total_calls": 0,
+                "error_count": 0,
+                "avg_latency_ms": 0.0,
+                "p95_latency_ms": 0.0,
+                "agents": [],
+            },
             "filters": {
                 "start_date": start_date or "",
                 "end_date": end_date or "",
@@ -587,5 +684,140 @@ def export_ai_metrics_csv(
             "error_type"
         ])
         return output.getvalue()
+    finally:
+        conn.close()
+
+
+def _parse_metric_timestamp(raw_ts: Any) -> Optional[datetime]:
+    """Parse SQLite timestamp strings (naive UTC or ISO-8601) cleanly."""
+    if not raw_ts:
+        return None
+    text = str(raw_ts).strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        try:
+            dt = datetime.strptime(text, "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _compute_window_agent_telemetry_from_cursor(
+    cursor: Any,
+    *,
+    hours: int = 24,
+    now_utc: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Aggregate per-agent averages, p95 latency, and outcome error counts over a sliding window."""
+    ref_now = now_utc or datetime.now(timezone.utc)
+    if ref_now.tzinfo is None:
+        ref_now = ref_now.replace(tzinfo=timezone.utc)
+    window_hrs = max(1, int(hours))
+    cutoff = ref_now - timedelta(hours=window_hrs)
+
+    cursor.execute(
+        """
+        SELECT timestamp, feature, agent_name, latency_ms, success, outcome, error_type
+        FROM ai_call_metrics
+        ORDER BY timestamp DESC
+        """
+    )
+    rows = cursor.fetchall()
+
+    grouped: Dict[str, Dict[str, Any]] = {}
+    all_latencies: List[float] = []
+    total_calls = 0
+    total_errors = 0
+
+    for row in rows:
+        dt = _parse_metric_timestamp(row["timestamp"])
+        if dt is None or dt < cutoff or dt > ref_now + timedelta(minutes=5):
+            continue
+
+        agent = str(row["agent_name"] or row["feature"] or "general").strip().lower()
+        lat = max(0.0, float(row["latency_ms"] or 0.0))
+        norm_outcome = normalize_ai_outcome(
+            success=bool(row["success"]),
+            error_type=row["error_type"],
+            outcome=row["outcome"] if "outcome" in row.keys() else None,
+        )
+
+        total_calls += 1
+        all_latencies.append(lat)
+        if norm_outcome != OUTCOME_SUCCESS:
+            total_errors += 1
+
+        bucket = grouped.setdefault(
+            agent,
+            {
+                "agent_name": agent,
+                "latencies": [],
+                "outcomes": {k: 0 for k in CANONICAL_OUTCOMES},
+            },
+        )
+        bucket["latencies"].append(lat)
+        bucket["outcomes"][norm_outcome] = bucket["outcomes"].get(norm_outcome, 0) + 1
+
+    agents_list: List[Dict[str, Any]] = []
+    for agent_key, bucket in sorted(grouped.items(), key=lambda kv: (-len(kv[1]["latencies"]), kv[0])):
+        lats = bucket["latencies"]
+        outcomes = bucket["outcomes"]
+        cnt = len(lats)
+        err_cnt = cnt - outcomes.get(OUTCOME_SUCCESS, 0)
+        agents_list.append(
+            {
+                "agent_name": agent_key,
+                "total_calls": cnt,
+                "avg_latency_ms": round(sum(lats) / cnt, 2) if cnt else 0.0,
+                "p95_latency_ms": calculate_p95(lats),
+                "error_count": err_cnt,
+                "error_rate_pct": round((err_cnt / cnt) * 100.0, 2) if cnt else 0.0,
+                "outcomes": outcomes,
+            }
+        )
+
+    return {
+        "window_hours": window_hrs,
+        "window_start": cutoff.isoformat(),
+        "window_end": ref_now.isoformat(),
+        "total_calls": total_calls,
+        "error_count": total_errors,
+        "avg_latency_ms": round(sum(all_latencies) / total_calls, 2) if total_calls else 0.0,
+        "p95_latency_ms": calculate_p95(all_latencies),
+        "agents": agents_list,
+    }
+
+
+def get_last_24h_agent_telemetry(
+    *,
+    hours: int = 24,
+    now_utc: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Return last-24-hour per-agent averages, p95 latency, and error outcome breakdown (#2005)."""
+    from utils.database import get_db_connection
+
+    conn = get_db_connection()
+    try:
+        init_ai_metrics_table(conn)
+        cursor = conn.cursor()
+        return _compute_window_agent_telemetry_from_cursor(cursor, hours=hours, now_utc=now_utc)
+    except Exception as exc:
+        logger.error("Error computing 24h agent telemetry: %s", exc)
+        ref = now_utc or datetime.now(timezone.utc)
+        return {
+            "window_hours": hours,
+            "window_start": (ref - timedelta(hours=hours)).isoformat(),
+            "window_end": ref.isoformat(),
+            "total_calls": 0,
+            "error_count": 0,
+            "avg_latency_ms": 0.0,
+            "p95_latency_ms": 0.0,
+            "agents": [],
+        }
     finally:
         conn.close()

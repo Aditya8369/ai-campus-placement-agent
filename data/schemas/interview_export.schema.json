@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ai-campus-placement-agent.local/schemas/interview_export.schema.json",
+  "title": "MockInterviewExport",
+  "description": "JSON Schema describing exported mock interview transcripts from routes/interview.py (#2006).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "company_name",
+    "completed",
+    "total_questions",
+    "answers_recorded",
+    "session_summary",
+    "transcript"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0",
+      "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+    },
+    "analysis_id": { "type": "string" },
+    "company_name": { "type": "string" },
+    "completed": { "type": "boolean" },
+    "total_questions": { "type": "integer", "minimum": 0 },
+    "answers_recorded": { "type": "integer", "minimum": 0 },
+    "session_summary": { "type": "object" },
+    "transcript": { "type": "array" }
+  }
+}

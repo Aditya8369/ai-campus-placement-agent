@@ -4,6 +4,8 @@ from utils.dataset_cache_manager import (
     DatasetCacheError,
     benchmark_cold_vs_warm_reads,
     get_default_dataset_cache,
+    get_json_cache_info,
+    reload_json_data_caches,
 )
 
 perf_cache_monitor_bp = Blueprint("perf_cache_monitor", __name__)
@@ -37,7 +39,6 @@ def api_run_perf_cache_benchmark():
 
 @perf_cache_monitor_bp.route("/api/perf-cache/clear", methods=["POST"])
 def api_clear_perf_cache():
+    reload_json_data_caches()
     cache = get_default_dataset_cache()
-    cache.clear()
-    cache.reset_telemetry()
-    return jsonify({"success": True, "stats": cache.get_stats()}), 200
+    return jsonify({"success": True, "stats": cache.get_stats(), "cache_info": get_json_cache_info()}), 200

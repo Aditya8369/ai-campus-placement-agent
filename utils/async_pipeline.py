@@ -7,6 +7,7 @@ Server-Sent Events (SSE) to connected frontend clients.
 """
 
 import logging
+import os
 import queue
 import threading
 import time
@@ -14,7 +15,37 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Any, List, Optional, Tuple
 
+import config
+
 logger = logging.getLogger(__name__)
+
+DEFAULT_ANALYSIS_JOB_TTL_SECONDS = 1800
+
+
+def get_analysis_job_ttl_seconds(override: Optional[float] = None) -> float:
+    """Returns configurable retention TTL (seconds) for in-memory async job results (#2080)."""
+    if override is not None:
+        try:
+            val = float(override)
+            if val > 0:
+                return val
+        except (TypeError, ValueError):
+            pass
+    env_val = os.getenv("ANALYSIS_JOB_TTL_SECONDS")
+    if env_val is not None and str(env_val).strip():
+        try:
+            parsed = float(str(env_val).strip())
+            if parsed > 0:
+                return parsed
+        except ValueError:
+            pass
+    try:
+        cfg_val = float(getattr(config, "ANALYSIS_JOB_TTL_SECONDS", DEFAULT_ANALYSIS_JOB_TTL_SECONDS))
+        if cfg_val > 0:
+            return cfg_val
+    except (TypeError, ValueError):
+        pass
+    return float(DEFAULT_ANALYSIS_JOB_TTL_SECONDS)
 
 # Global thread pool for background agent analysis execution
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="AgentWorker")
@@ -35,6 +66,32 @@ STEP_NAMES: Dict[str, str] = {
 
 ALL_STEPS: List[str] = ["step1", "step2", "step3", "step4", "step5", "step6"]
 
+STAGE_LABELS: Dict[str, str] = {
+    "extracting": "Extracting",
+    "analysing": "Analysing",
+    "building report": "Building report",
+    "completed": "Completed",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+}
+
+
+def resolve_pipeline_stage(step: str, status: str) -> str:
+    """Maps fine-grained agent steps into high-level stages (#2080)."""
+    if status == "completed" or step == "completed":
+        return "completed"
+    if status == "cancelled" or step == "cancelled":
+        return "cancelled"
+    if status == "error" or step == "error":
+        return "failed"
+    if step in ("step1", "step2", "queued"):
+        return "extracting"
+    if step in ("step3", "step4", "section_stream"):
+        return "analysing"
+    if step in ("step5", "step6"):
+        return "building report"
+    return "analysing"
+
 
 class AnalysisCancelledException(Exception):
     """Raised when an ongoing analysis pipeline task has been cancelled by the user."""
@@ -52,7 +109,8 @@ class AnalysisTask:
         task_id: str,
         company_name: str,
         resume_filename: str,
-        student_id: Optional[str] = None
+        student_id: Optional[str] = None,
+        ttl_seconds: Optional[float] = None,
     ) -> None:
         self.task_id = task_id
         self.company_name = company_name
@@ -62,18 +120,26 @@ class AnalysisTask:
         self.progress = 0
         self.current_step = "step1"
         self.current_step_name = STEP_NAMES["step1"]
+        self.stage = "extracting"
         self.completed_steps: List[str] = []
         self.failed_step: Optional[str] = None
         self.analysis_id: Optional[str] = None
         self.redirect_url: Optional[str] = None
         self.error_message: Optional[str] = None
         self.created_at = time.time()
+        self.ttl_seconds = get_analysis_job_ttl_seconds(ttl_seconds)
+        self.expires_at = self.created_at + self.ttl_seconds
         self.milestones: List[Dict[str, Any]] = []
         self._lock = threading.Lock()
         self._condition = threading.Condition(self._lock)
         self._event_queue: queue.Queue = queue.Queue()
         self.is_cancelled = False
         self.completed_sections: Dict[str, Any] = {}
+
+    def is_expired(self, now: Optional[float] = None) -> bool:
+        check_time = time.time() if now is None else now
+        with self._lock:
+            return check_time > self.expires_at
 
     def emit_section(
         self,
@@ -149,17 +215,24 @@ class AnalysisTask:
 
             self.progress = progress
             self.status = status
+            self.stage = resolve_pipeline_stage(step, status)
 
             if status == "completed":
                 self.analysis_id = event_data.get("analysis_id")
                 self.redirect_url = event_data.get("redirect_url")
                 self.completed_steps = [STEP_NAMES[s] for s in ALL_STEPS]
+                self.expires_at = time.time() + self.ttl_seconds
             elif status == "error":
                 self.failed_step = (extra or {}).get("failed_step") or STEP_NAMES.get(step, self.current_step_name)
                 self.error_message = message
+                self.expires_at = time.time() + self.ttl_seconds
             elif status == "cancelled":
                 self.error_message = message
+                self.expires_at = time.time() + self.ttl_seconds
 
+            event_data["job_id"] = self.task_id
+            event_data["stage"] = self.stage
+            event_data["stage_label"] = STAGE_LABELS.get(self.stage, self.stage.title())
             event_data["current_step_name"] = self.current_step_name
             event_data["completed_steps"] = list(self.completed_steps)
             if self.failed_step:
@@ -224,10 +297,13 @@ class AnalysisTask:
     def to_dict(self) -> Dict[str, Any]:
         with self._lock:
             return {
+                "job_id": self.task_id,
                 "task_id": self.task_id,
                 "company_name": self.company_name,
                 "resume_filename": self.resume_filename,
                 "status": self.status,
+                "stage": self.stage,
+                "stage_label": STAGE_LABELS.get(self.stage, self.stage.title()),
                 "progress": self.progress,
                 "current_step": self.current_step,
                 "current_step_name": self.current_step_name,
@@ -240,40 +316,74 @@ class AnalysisTask:
                 "completed_sections": list(self.completed_sections.keys()),
                 "has_partial_content": bool(self.completed_sections),
                 "milestones": list(self.milestones),
-                "created_at": self.created_at
+                "created_at": self.created_at,
+                "expires_at": self.expires_at,
             }
+
+
+def cleanup_expired_analysis_tasks(now: Optional[float] = None) -> int:
+    """Purges expired async job states & results from short-lived memory (#2080)."""
+    check_time = time.time() if now is None else now
+    removed = 0
+    with _registry_lock:
+        expired_ids = [
+            tid for tid, t in _active_tasks.items()
+            if check_time > t.expires_at
+        ]
+        for tid in expired_ids:
+            _active_tasks.pop(tid, None)
+            removed += 1
+    return removed
+
+
+def can_access_analysis_task(task: AnalysisTask, viewer_id: Optional[str]) -> bool:
+    """Ensures async job status/results cannot be read or cancelled by another user (#2080)."""
+    if task.student_id is None:
+        return True
+    if not viewer_id:
+        return False
+    return str(viewer_id) == str(task.student_id)
 
 
 def create_analysis_task(
     company_name: str,
     resume_filename: str,
-    student_id: Optional[str] = None
+    student_id: Optional[str] = None,
+    ttl_seconds: Optional[float] = None,
 ) -> AnalysisTask:
     """
-    Initializes a new background task and registers it in the global tasks dictionary.
+    Initializes a new background task and registers it in the short-lived job registry.
     """
+    cleanup_expired_analysis_tasks()
     task_id = str(uuid.uuid4())
-    task = AnalysisTask(task_id, company_name, resume_filename, student_id=student_id)
+    task = AnalysisTask(
+        task_id,
+        company_name,
+        resume_filename,
+        student_id=student_id,
+        ttl_seconds=ttl_seconds,
+    )
 
     with _registry_lock:
         _active_tasks[task_id] = task
-
-        # Cleanup old completed tasks if registry grows large (keep last 100)
-        if len(_active_tasks) > 100:
-            now = time.time()
-            expired = [tid for tid, t in _active_tasks.items() if now - t.created_at > 3600]
-            for tid in expired:
-                _active_tasks.pop(tid, None)
 
     return task
 
 
 def get_analysis_task(task_id: str) -> Optional[AnalysisTask]:
     """
-    Retrieves an active or completed task by task_id.
+    Retrieves an active or completed non-expired task by task_id / job_id.
+    Returns None if missing or expired.
     """
+    now = time.time()
     with _registry_lock:
-        return _active_tasks.get(task_id)
+        task = _active_tasks.get(task_id)
+        if not task:
+            return None
+        if now > task.expires_at:
+            _active_tasks.pop(task_id, None)
+            return None
+        return task
 
 
 def _cleanup_cancelled_analysis(analysis_id: Optional[str]) -> None:
@@ -294,13 +404,15 @@ def _cleanup_cancelled_analysis(analysis_id: Optional[str]) -> None:
 
 def cancel_analysis_task(task_id: str, student_id: Optional[str] = None) -> Tuple[bool, str]:
     """
-    Cancels an active or queued background analysis task (#465).
-    Stops background execution, terminates event emission, and cleans up
-    any partial database or filesystem data.
+    Cancels an active or queued background analysis task (#465, #2080).
+    Verifies task ownership when student_id is associated with the task.
     """
     task = get_analysis_task(task_id)
     if not task:
         return False, f"Analysis task '{task_id}' not found."
+
+    if not can_access_analysis_task(task, student_id):
+        return False, "Unauthorized: you cannot cancel another user's analysis job."
 
     with task._lock:
         if task.status == "completed":
@@ -329,7 +441,8 @@ def start_async_analysis(
     pdf_metadata_hygiene: Optional[Dict[str, Any]] = None,
     stored_resume_id: Optional[str] = None,
     stored_resume_label: Optional[str] = None,
-    pdf_link_audit: Optional[Dict[str, Any]] = None
+    pdf_link_audit: Optional[Dict[str, Any]] = None,
+    simple_english: bool = False,
 ) -> None:
     """
     Dispatches the multi-agent analysis to the background ThreadPoolExecutor.
@@ -354,7 +467,8 @@ def start_async_analysis(
         pdf_metadata_hygiene,
         stored_resume_id,
         stored_resume_label,
-        pdf_link_audit
+        pdf_link_audit,
+        simple_english,
     )
 
 
@@ -372,7 +486,8 @@ def _run_analysis_pipeline(
     pdf_metadata_hygiene: Optional[Dict[str, Any]] = None,
     stored_resume_id: Optional[str] = None,
     stored_resume_label: Optional[str] = None,
-    pdf_link_audit: Optional[Dict[str, Any]] = None
+    pdf_link_audit: Optional[Dict[str, Any]] = None,
+    simple_english: bool = False,
 ) -> None:
     """
     Worker thread routine running the sequential multi-agent analysis pipeline.
@@ -430,21 +545,27 @@ def _run_analysis_pipeline(
                 use_stream = hasattr(coordinator_agent, "analyze_stream")
 
             if use_stream:
-                analysis_payload = coordinator_agent.analyze_stream(
-                    resume_text=resume_text,
-                    job_description=job_description,
-                    company_name=company_name,
-                    on_section=on_section_complete,
-                    is_cancelled=lambda: task.is_cancelled,
-                    use_fallback_on_failure=True
-                )
+                stream_kwargs = {
+                    "resume_text": resume_text,
+                    "job_description": job_description,
+                    "company_name": company_name,
+                    "on_section": on_section_complete,
+                    "is_cancelled": lambda: task.is_cancelled,
+                    "use_fallback_on_failure": True,
+                }
+                if simple_english:
+                    stream_kwargs["simple_english"] = True
+                analysis_payload = coordinator_agent.analyze_stream(**stream_kwargs)
             else:
-                analysis_payload = coordinator_agent.analyze(
-                    resume_text=resume_text,
-                    job_description=job_description,
-                    company_name=company_name,
-                    on_progress=on_agent_progress
-                )
+                analyze_kwargs = {
+                    "resume_text": resume_text,
+                    "job_description": job_description,
+                    "company_name": company_name,
+                    "on_progress": on_agent_progress,
+                }
+                if simple_english:
+                    analyze_kwargs["simple_english"] = True
+                analysis_payload = coordinator_agent.analyze(**analyze_kwargs)
         except TypeError:
             if task.is_cancelled:
                 _cleanup_cancelled_analysis(analysis_id)
@@ -518,6 +639,12 @@ def _run_analysis_pipeline(
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit and "pdf_link_audit" not in analysis_payload:
                 analysis_payload["pdf_link_audit"] = pdf_link_audit
+            if "template_phrase_audit" not in analysis_payload:
+                try:
+                    from utils.template_phrase_detector import detect_overused_template_bullets
+                    analysis_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text)
+                except Exception as tpl_phrase_err:
+                    logger.warning(f"Non-blocking template phrase check error: {tpl_phrase_err}")
 
         # Persist completed analysis to SQLite database
         try:
@@ -543,10 +670,19 @@ def _run_analysis_pipeline(
         # Cache completed analysis result by input hash (#296)
         try:
             from utils.analysis_cache import compute_analysis_hash, set_cached_analysis
-            input_hash = compute_analysis_hash(
-                resume_text=resume_text,
-                job_description=job_description,
-                company_name=company_name
+            input_hash = (
+                compute_analysis_hash(
+                    resume_text=resume_text,
+                    job_description=job_description,
+                    company_name=company_name,
+                    simple_english=True,
+                )
+                if simple_english
+                else compute_analysis_hash(
+                    resume_text=resume_text,
+                    job_description=job_description,
+                    company_name=company_name,
+                )
             )
             set_cached_analysis(
                 input_hash=input_hash,
@@ -639,6 +775,11 @@ def _run_analysis_pipeline(
                     error_reason=friendly_error
                 )
                 basic_payload["extracted_resume_text"] = resume_text
+                try:
+                    from utils.template_phrase_detector import detect_overused_template_bullets
+                    basic_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text)
+                except Exception as tpl_phrase_err:
+                    logger.warning(f"Non-blocking template phrase fallback error: {tpl_phrase_err}")
                 save_analysis_func(
                     analysis_id=analysis_id,
                     resume_filename=resume_filename,

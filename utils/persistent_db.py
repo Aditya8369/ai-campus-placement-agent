@@ -805,9 +805,14 @@ def list_tables(cursor: Any) -> List[str]:
 def get_persistence_status() -> Dict[str, Any]:
     """
     Returns diagnostics regarding database persistence, backend engine, and configuration.
-    Useful for health checks and deployment status dashboards.
+    Useful for health checks, UI notices, and deployment status dashboards (#786, #2078).
     """
-    is_serverless = os.getenv("VERCEL") == "1" or os.getenv("AWS_LAMBDA_FUNCTION_NAME") is not None
+    is_serverless = (
+        os.getenv("VERCEL") == "1"
+        or os.getenv("AWS_LAMBDA_FUNCTION_NAME") is not None
+        or os.getenv("NETLIFY") is not None
+        or os.getenv("SERVERLESS", "").strip().lower() in ("1", "true", "yes")
+    )
     is_persistent = is_persistent_database_configured()
     try:
         backend = get_database_backend_type()
@@ -819,7 +824,9 @@ def get_persistence_status() -> Dict[str, Any]:
         "is_serverless": is_serverless,
         "backend": backend,
         "is_persistent": is_persistent,
+        "ephemeral_notice": None,
         "warning": None,
+        "recommended_mode": "stateless_preview" if (is_serverless and not is_persistent) else "persistent",
         "storage_mode": (
             "ephemeral_sqlite"
             if (is_serverless and not is_persistent)
@@ -829,8 +836,17 @@ def get_persistence_status() -> Dict[str, Any]:
     }
 
     if is_serverless and not is_persistent:
-        status["warning"] = (
+        warning_msg = (
             "Application is running in a serverless environment with ephemeral SQLite in /tmp. "
             "Data will be lost on container restart. Configure DATABASE_URL or POSTGRES_URL for persistence."
         )
+        status["warning"] = warning_msg
+        status["ephemeral_notice"] = (
+            "Preview / Serverless Temporary Mode: database records and uploaded files use ephemeral "
+            "temporary storage on this instance and may reset between visits. Download your PDF/JSON reports "
+            "locally, or deploy with DATABASE_URL (PostgreSQL) or a persistent host."
+        )
+    elif backend == "invalid":
+        status["warning"] = "Configured database URL is invalid; falling back to temporary local storage."
+        status["ephemeral_notice"] = status["warning"]
     return status

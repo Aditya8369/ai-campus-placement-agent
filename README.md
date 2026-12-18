@@ -5,6 +5,7 @@
 [![CI](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-60%25%2B%20enforced-brightgreen.svg)](#test-coverage--ci-threshold)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](pyproject.toml)
 [![CI Workflow](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
 [![Open Source](https://img.shields.io/badge/Open%20Source-Yes-success.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent)
 [![Contributors](https://img.shields.io/badge/contributors-welcome-orange.svg)](CONTRIBUTING.md)
@@ -13,6 +14,15 @@
 An AI-powered multi-agent assistant that helps students prepare for campus placements through resume analysis, job matching, personalized learning roadmaps, skill gap analysis, and interactive mock interviews.
 
 This is an independently developed open-source application.
+
+## Quick Start
+
+1. **Install dependencies:** `pip install -r requirements.txt`
+2. **Configure environment:** Copy `.env.example` to `.env` and set `SECRET_KEY` (and optional `GEMINI_API_KEY`).
+3. **Run locally:** `python app.py` (opens on `http://127.0.0.1:5000`).
+4. **Run tests:** `python -m pytest`
+
+For architecture details see [docs/architecture.md](docs/architecture.md); for contribution rules see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -258,11 +268,20 @@ Ensure the following tools and accounts are set up before beginning:
 
 | Prerequisite | Minimum Version | Verification Command | Purpose |
 |--------------|:---------------:|:--------------------:|---------|
-| **Python** | `3.11+` (`3.11`–`3.12` recommended) | `python --version` or `python3 --version` | Core application runtime |
+| **Python** | `3.11+` (`3.11` and `3.12` tested in CI) | `python --version` or `python3 --version` | Core application runtime |
 | **pip** | `21.0+` | `pip --version` or `python -m pip --version` | Python package installer |
 | **Git** | `2.20+` | `git --version` | Source code version control |
 | **Google Gemini API Key** | Free or Paid Tier | *N/A* | Powers LLM agents ([Get a free key from Google AI Studio](https://aistudio.google.com/)) *(Optional for Demo mode)* |
 | **Web Browser** | Any modern browser | *N/A* | Google Chrome, Mozilla Firefox, Microsoft Edge, Safari |
+
+#### Supported Python Versions & Compatibility Policy
+
+| Python Version | Status | Notes & Reason |
+|----------------|:------:|----------------|
+| **Python 3.11** | **Supported & CI-Tested** | Minimum required version (`requires-python = ">=3.11"` in `pyproject.toml`); used in `Dockerfile`, Dev Container, and primary CI jobs. |
+| **Python 3.12** | **Supported & CI-Tested** | Default pinned deployment runtime in `.python-version` and `runtime.txt`; tested in CI matrix with per-version `pip` caching. |
+| **Python 3.9 / 3.10** | **Excluded** | Dropped in `pyproject.toml` (`requires-python = ">=3.11"`) for stdlib `tomllib` support, hashed `requirements-lock.txt` compatibility, and Vercel runtime alignment. |
+| **Python 3.13+** | **Excluded (Untested in CI)** | Not yet added to the CI matrix pending full upstream compiled-wheel validation (`psycopg2-binary`, `reportlab`) and Vercel runtime promotion. |
 
 ---
 
@@ -307,7 +326,7 @@ Activate your newly created virtual environment before installing packages:
 Your terminal prompt will now display `(venv)`.
 
 #### 4. Upgrade pip and Install Dependencies
-Use the pinned Python runtime in `.python-version` (`3.11.9`, also mirrored in `runtime.txt`) and install exact hash-verified versions from `requirements-lock.txt`:
+Use the pinned Python runtime in `.python-version` (`3.12`, also mirrored in `runtime.txt`, with CI testing both `3.11` and `3.12`) and install exact hash-verified versions from `requirements-lock.txt`:
 ```bash
 python -m pip install --upgrade pip
 pip install --require-hashes --no-deps -r requirements-lock.txt
@@ -491,6 +510,7 @@ CAPTCHA_REQUIRE_AFTER_FAILURES=0
 
 ### Deployment & Cloud Hosting (Vercel)
 The project is configured for deployment on Vercel using Python Serverless Functions (`api/index.py` and `vercel.json`):
+- **Serverless Compatibility & Production Recommendations**: Refer to [docs/SERVERLESS.md](docs/SERVERLESS.md) for what works vs. what is ephemeral on serverless previews, configurable temporary writable paths (`UPLOAD_FOLDER`, `DATABASE_PATH`), the automatic Ephemeral Preview Storage banner, and recommended production hosting (managed PostgreSQL or persistent Docker/Gunicorn host).
 - **Deployment Guide & Required Settings**: Refer to [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for environment variables, architectural notes, and step-by-step instructions.
 - **Incident Runbook**: Refer to [docs/RUNBOOK.md](docs/RUNBOOK.md) for on-call troubleshooting procedures (AI outages, database locks, email failures, account compromise, and release rollbacks).
 - **Pre-Flight Smoke Check**: Run `python utils/deployment_check.py` to verify deployment integrity, configuration files, and critical public routes before releasing.
@@ -654,9 +674,16 @@ GEMINI_RETRY_MAX_DELAY=10.0
 # Enable randomized jitter to avoid synchronized bursts (default: true)
 GEMINI_RETRY_JITTER=true
 
-# Request timeout in seconds on every AI call to prevent hanging (default: 30.0)
+# Request timeout in seconds enforced on every Gemini/AI call to prevent stalled workers (default: 30.0)
 GEMINI_REQUEST_TIMEOUT=30.0
+
+# Ordered model list with automatic lighter fallback after retry exhaustion (#2076)
+GEMINI_MODELS=gemini-2.5-flash,gemini-2.5-flash-lite
 ```
+
+> **Timeout Behaviour (#1988)**: Every Gemini API call (including retries, streaming, and auxiliary generators) enforces `GEMINI_REQUEST_TIMEOUT` (default `30.0` seconds). If a call hangs past the deadline, it is aborted without blocking the worker thread, logged server-side, and surfaced to users with a friendly retry message (*"The AI request timed out ... Please try again in a moment."*).
+
+> **Ordered Model Fallback (#2076)**: Configure `GEMINI_MODELS` (or `GEMINI_MODEL_LIST` / `AI_MODELS`) as a comma-separated list from primary to lighter fallback models (or set `GEMINI_FALLBACK_MODELS`). Secondary models are attempted only after all retries on the previous model are exhausted for retryable errors (`429`, `500`, `503`, timeouts, network errors); permanent errors (`400`, `401`, `403`, safety blocks) fail fast without falling back. Results record the exact `model_name` that produced them.
 
 ---
 
