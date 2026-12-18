@@ -29,11 +29,10 @@ from utils.interview_helpful_service import (
 )
 from utils.experience_search_service import search_and_filter_interview_experiences
 from utils.interview_moderation import moderate_interview_experience
-from app import app
 
 
 @pytest.fixture
-def helpful_test_env(tmp_path, monkeypatch):
+def helpful_test_env(app, tmp_path, monkeypatch):
     """Sets up an isolated SQLite database and seeds test interview experiences."""
     test_db = tmp_path / "test_helpful_votes.db"
     monkeypatch.setattr(config, "DATABASE_PATH", str(test_db))

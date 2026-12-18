@@ -499,7 +499,7 @@ def analyze():
                 scope="ai_quota",
             ), 429)
 
-        # Section-by-section approval support (#601)
+        # Section-by-section approval & corrected preview support (#601, #2081)
         # If user approved or corrected individual sections, reassemble them into the analysis input
         approved_sections_json = request.form.get("approved_sections")
         if approved_sections_json:
@@ -511,7 +511,26 @@ def analyze():
             except Exception as e_appr:
                 logger.warning(f"Error parsing approved sections payload: {e_appr}")
 
-        selected_company = request.form.get("company", "General").strip()
+        corrected_sections_raw = (request.form.get("corrected_sections_json") or "").strip()
+        if corrected_sections_raw:
+            try:
+                from utils.resume_section_parser import assemble_resume_from_sections
+
+                corrected_sections = json.loads(corrected_sections_raw)
+                assembled = assemble_resume_from_sections(
+                    sections=corrected_sections,
+                    fallback_text=extracted_resume_text,
+                )
+                if not assembled:
+                    if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return jsonify({"success": False, "error": "Corrected resume sections cannot be empty."}), 400
+                    flash("Corrected resume sections cannot be empty.", "error")
+                    return redirect(url_for("index"))
+                extracted_resume_text = assembled
+            except Exception as e_corr:
+                logger.warning(f"Error parsing corrected sections payload: {e_corr}")
+
+        selected_company = (request.form.get("company") or request.form.get("company_name") or "General").strip()
         job_description = request.form.get("job_description", "").strip()
         student_id = flask_session["user_id"]
 
@@ -5296,13 +5315,40 @@ def resume_templates_gallery(file_uuid: Optional[str] = None):
 @csrf.exempt
 def api_resume_preview():
     """
-    Returns updated HTML preview of the ATS single-column resume (#561)
-    based on selected template and included sections.
+    Unified resume preview endpoint (#561, #2081):
+    - When `resume_file` or `pasted_resume_text` is provided, extracts text and returns
+      editable parsed sections (Experience, Education, Skills, Summary, Projects).
+    - Otherwise renders the updated HTML preview of the ATS single-column resume template.
     """
-    data = request.get_json(silent=True) or request.form
-    file_uuid = data.get("file_uuid")
-    template = (data.get("template") or "classic").strip().lower()
-    sections = data.get("sections")
+    data = request.get_json(silent=True) or {}
+    uploaded_file = request.files.get("resume_file")
+    pasted_text = request.form.get("pasted_resume_text")
+    if pasted_text is None and isinstance(data, dict):
+        pasted_text = data.get("pasted_resume_text")
+
+    if uploaded_file is not None or pasted_text is not None:
+        from utils.pdf_reader import ResumeExtractionError, extract_resume_input
+        from utils.resume_section_parser import parse_resume_sections
+
+        try:
+            extracted_text = extract_resume_input(
+                uploaded_file=uploaded_file,
+                pasted_text=pasted_text,
+            )
+            parsed_preview = parse_resume_sections(extracted_text)
+            return jsonify({
+                "success": True,
+                "extracted_text": extracted_text,
+                "char_count": len(extracted_text),
+                **parsed_preview,
+            }), 200
+        except ResumeExtractionError as exc:
+            return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+    form_or_json = data or request.form
+    file_uuid = form_or_json.get("file_uuid")
+    template = (form_or_json.get("template") or "classic").strip().lower()
+    sections = form_or_json.get("sections")
 
     resume_data = None
     if file_uuid:
@@ -6242,19 +6288,6 @@ def api_mentor_share_export():
         as_attachment=True,
         download_name=exported["filename"],
     )
-
-
-@analysis_bp.route("/api/interview/practice/history", methods=["GET"])
-def api_practice_history():
-    """Retrieves chronological practice session history for the logged-in student."""
-    student_id = flask_session.get("user_id") or "default_student"
-    history = get_student_practice_history(student_id)
-    return jsonify({
-        "status": "success",
-        "student_id": student_id,
-        "total_sessions": len(history),
-        "history": history
-    }), 200
 
 
 from services.saved_jobs_service import (

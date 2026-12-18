@@ -193,9 +193,8 @@ class TestGoogleOAuthService:
 
 class TestGoogleOAuthFlaskRoutes:
     @pytest.fixture
-    def oauth_flask_env(self, tmp_path, monkeypatch):
+    def oauth_flask_env(self, app, tmp_path, monkeypatch):
         import config
-        from app import app
         from db.migrations import run_migrations
 
         db_path = str(tmp_path / "oauth_flask.db")

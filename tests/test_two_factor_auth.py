@@ -99,9 +99,8 @@ class TestTotpCoreAndPolicy:
 
 class TestTwoFactorEndToEndWorkflow:
     @pytest.fixture
-    def tfa_env(self, tmp_path, monkeypatch):
+    def tfa_env(self, app, tmp_path, monkeypatch):
         import config
-        from app import app
         from db.migrations import run_migrations
         from utils.rate_limiter import limiter
 

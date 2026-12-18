@@ -122,9 +122,8 @@ class TestTermsServiceAndAcceptance:
 
 class TestTermsRoutesAndAuthFlows:
     @pytest.fixture
-    def terms_app_env(self, tmp_path, monkeypatch):
+    def terms_app_env(self, app, tmp_path, monkeypatch):
         import config
-        from app import app
         from db.migrations import run_migrations
 
         db_path = str(tmp_path / "terms_flask.db")

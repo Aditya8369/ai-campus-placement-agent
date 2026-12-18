@@ -970,3 +970,35 @@ def api_get_shared_preparation_plan(token):
     if not valid:
         return jsonify({"success": False, "error": err}), 404
     return jsonify({"success": True, "plan": plan_data}), 200
+
+
+@reports_bp.route("/outreach-generator", methods=["GET"])
+def outreach_generator_page():
+    """Render standalone outreach draft generator page (#2081)."""
+    from utils.outreach_generator import OUTREACH_TEMPLATES
+
+    return render_template("outreach.html", templates=OUTREACH_TEMPLATES)
+
+
+@reports_bp.route(
+    "/api/generate-outreach",
+    methods=["POST"],
+    endpoint="generate_outreach_without_analysis",
+)
+@rate_limit(scope="generate_outreach", is_api=True)
+def api_generate_outreach_standalone():
+    """Generate a standalone outreach email/message draft without a saved analysis (#2081)."""
+    from utils.outreach_generator import OutreachGeneratorError, generate_outreach_draft
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    try:
+        draft = generate_outreach_draft(
+            template_key=payload.get("template", ""),
+            company=payload.get("company", ""),
+            role=payload.get("role", ""),
+            recipient_name=payload.get("recipient_name", ""),
+            key_points=payload.get("key_points", ""),
+        )
+        return jsonify({"success": True, **draft}), 200
+    except OutreachGeneratorError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code

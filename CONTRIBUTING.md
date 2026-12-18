@@ -510,24 +510,27 @@ docker run --rm -v $(pwd):/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:stable zap-bas
 
 For complete details on configuring `.zap/rules.tsv`, reviewing rules, and required written reasons for ignored rules, refer to [docs/ZAP_SECURITY_SCAN.md](docs/ZAP_SECURITY_SCAN.md).
 
-### Route Organization & Where to Add New Routes (#553)
+### Route Organization & Where to Add New Routes (#553, #2081)
 
-The application has been refactored from a monolithic `app.py` into modular Flask Blueprints grouped by feature area inside the `routes/` package. **`app.py` is a thin entry point** exporting `app = create_app()` and should not have new routes added to it directly.
+The application uses an **application factory** (`create_app(config_override=None)` in [`routes/__init__.py`](routes/__init__.py)) and groups endpoints into modular Flask Blueprints under `routes/`. **`app.py` is a thin entry point** exporting `create_app` and `app = create_app()` — never add `@app.route(...)` or `@app.cli.command(...)` definitions directly to `app.py`.
 
-When adding or modifying routes, place them in the corresponding Blueprint module:
+When adding or modifying routes, place them in the matching feature Blueprint (grouped around the five core functional areas plus supporting modules):
 
-- **`routes/auth.py`**: Authentication, login/logout, registration, two-factor auth (2FA), session lifecycle, password recovery.
-- **`routes/analysis.py`**: Resume uploads, ATS evaluation, resume diff/comparisons, dashboards, role skill gaps.
-- **`routes/interview.py`**: Mock interviews, speech & STAR evaluation, aptitude practice, group discussions, and interview preparation notes.
-- **`routes/coding_practice.py`**: Coding problems, sandbox execution, problem bookmarks, submission tracking.
-- **`routes/tracker.py`**: Job application tracking pipelines, placement milestones, calendar deadlines, and reminder preferences.
-- **`routes/jobs.py`**: Job recommendations, company profiles, internship feeds, GitHub/LinkedIn profile analyzers.
-- **`routes/reports.py`**: PDF reports, certificates, skills gap downloads, watermarking, and read-only report sharing.
-- **`routes/admin.py`**: Administrative AI metrics, Gemini usage tracking, database backups, and moderation queue.
-- **`routes/api.py`**: Shared/utility endpoints (health checks, system status, i18n translations, walkthroughs).
-- **`routes/common.py`**: Shared constants (`APPLICATION_STAGES`, `WALKTHROUGH_STEPS_CATALOG`, caches), agent instances, and helper functions.
+- **Resume (`routes/resume.py` -> `resume_bp`, and `routes/analysis.py` -> `analysis_bp`)**: Resume builder, DOCX export, section feedback, resume uploads, ATS scoring, parsed preview, resume diff/comparisons, dashboards, and role skill gaps.
+- **Interview (`routes/interview.py` -> `interview_bp`)**: Mock interviews, speech & STAR evaluation, aptitude practice, group discussions, saved question practice, and interview preparation notes.
+- **Tracker (`routes/tracker.py` -> `tracker_bp`)**: Job application tracking pipelines, Kanban stages, placement milestones, calendar deadlines, and reminder preferences.
+- **Practice (`routes/practice.py` -> `practice_bp`, and `routes/coding_practice.py` -> `coding_practice_bp`)**: Coding practice challenges, spaced repetition, practice history, OA sandbox, bookmarks, and submission tracking.
+- **Admin (`routes/admin.py` -> `admin_bp`)**: Administrative AI metrics, Gemini usage tracking, database backups, moderation queue, bulk CSV/invite management, and dev demo reset.
+- **Supporting Blueprints**:
+  - `routes/auth.py` (`auth_bp`): Authentication, login/logout, registration, two-factor auth (2FA), session lifecycle, password recovery.
+  - `routes/jobs.py` (`jobs_bp`): Job recommendations, company profiles, internship feeds, GitHub/LinkedIn profile analyzers.
+  - `routes/reports.py` (`reports_bp`): PDF reports, outreach generator, certificates, skills gap downloads, watermarking, and read-only report sharing.
+  - `routes/api.py` (`api_bp`): Shared/utility endpoints (health checks, system status, i18n translations, walkthroughs).
+  - `routes/common.py`: Shared constants (`APPLICATION_STAGES`, `WALKTHROUGH_STEPS_CATALOG`, caches), agent instances, and helper functions.
 
-Use the Blueprint decorator for your area (e.g. `@interview_bp.route("/path")` rather than `@app.route(...)`). URL endpoints remain backwards-compatible across templates and tests with automatic alias mapping.
+Use the Blueprint decorator for your area (e.g. `@resume_bp.route("/path")`, `@interview_bp.route("/path")`, `@tracker_bp.route("/path")`, `@practice_bp.route("/path")`, `@admin_bp.route("/path")`) rather than `@app.route(...)`. Endpoints remain backwards-compatible across templates and tests through `url_build_error_handler` and bare endpoint aliases.
+
+For isolated tests or custom app configurations, instantiate an app with `create_app({"TESTING": True, ...})` (or use the `app` / `app_factory` / `client` fixtures in [`tests/conftest.py`](tests/conftest.py)).
 
 ## Contributing Company Interview Preparation Guides
 
