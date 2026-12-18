@@ -1,0 +1,17 @@
+<!-- Ephemeral Serverless Storage Notice Banner (#2078) -->
+{% if persistence_notice is defined and persistence_notice %}
+<div id="persistenceModeBanner"
+     class="alert alert-warning alert-dismissible fade show mb-0 rounded-0 border-start-0 border-end-0 border-top-0 d-flex align-items-center justify-content-between px-3 px-md-4 py-2 small"
+     role="status"
+     data-persistence-mode="{{ persistence_status.storage_mode if persistence_status is defined else 'ephemeral_sqlite' }}">
+  <div class="d-flex align-items-center gap-2 flex-grow-1">
+    <i class="fa-solid fa-cloud-arrow-up text-warning flex-shrink-0" aria-hidden="true"></i>
+    <div>
+      <strong>Ephemeral Preview Storage:</strong>
+      <span>{{ persistence_notice }}</span>
+      <a href="/demo" class="alert-link text-decoration-underline ms-2">Try Demo Mode</a>
+    </div>
+  </div>
+  <button type="button" class="btn-close ms-2 flex-shrink-0" data-bs-dismiss="alert" aria-label="Dismiss persistence notice"></button>
+</div>
+{% endif %}

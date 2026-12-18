@@ -510,6 +510,7 @@ CAPTCHA_REQUIRE_AFTER_FAILURES=0
 
 ### Deployment & Cloud Hosting (Vercel)
 The project is configured for deployment on Vercel using Python Serverless Functions (`api/index.py` and `vercel.json`):
+- **Serverless Compatibility & Production Recommendations**: Refer to [docs/SERVERLESS.md](docs/SERVERLESS.md) for what works vs. what is ephemeral on serverless previews, configurable temporary writable paths (`UPLOAD_FOLDER`, `DATABASE_PATH`), the automatic Ephemeral Preview Storage banner, and recommended production hosting (managed PostgreSQL or persistent Docker/Gunicorn host).
 - **Deployment Guide & Required Settings**: Refer to [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for environment variables, architectural notes, and step-by-step instructions.
 - **Incident Runbook**: Refer to [docs/RUNBOOK.md](docs/RUNBOOK.md) for on-call troubleshooting procedures (AI outages, database locks, email failures, account compromise, and release rollbacks).
 - **Pre-Flight Smoke Check**: Run `python utils/deployment_check.py` to verify deployment integrity, configuration files, and critical public routes before releasing.

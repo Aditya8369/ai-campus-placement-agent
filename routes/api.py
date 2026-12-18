@@ -176,6 +176,19 @@ def health_check():
         checks["gemini_config"] = {"status": "unconfigured_or_placeholder"}
 
     latency_ms = round((time.time() - start_time) * 1000, 2)
+    try:
+        from utils.persistent_db import get_persistence_status
+
+        p_status = get_persistence_status()
+        checks["persistence"] = {
+            "status": "ephemeral" if p_status.get("storage_mode") == "ephemeral_sqlite" else "ok",
+            "mode": p_status.get("storage_mode"),
+            "is_serverless": bool(p_status.get("is_serverless")),
+            "is_persistent": bool(p_status.get("is_persistent")),
+        }
+    except Exception:
+        checks["persistence"] = {"status": "unknown"}
+
     http_status = 200 if all_healthy else 503
     if all_healthy:
         status_value = "ok" if request.path == "/health" else "healthy"

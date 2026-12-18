@@ -1,6 +1,7 @@
 import logging
 import os
-from typing import Optional
+import tempfile
+from typing import Mapping, Optional
 from pathlib import Path
 try:
     from dotenv import load_dotenv
@@ -76,24 +77,92 @@ class Config:
 # Base project directory
 BASE_DIR = Path(__file__).resolve().parent
 
-# Detect Vercel environment
-IS_VERCEL = os.getenv("VERCEL") == "1"
 
-# Directory configurations
-if IS_VERCEL:
-    import tempfile
-    # In Vercel serverless (Linux), /tmp is the writable storage directory.
-    # On Windows or local test environments where /tmp is not directly accessible, fall back to tempfile.gettempdir().
-    if os.name == "nt":
-        STORAGE_DIR = Path(tempfile.gettempdir()) / "placement_agent_vercel"
+def is_serverless_environment(environ: Optional[Mapping[str, str]] = None) -> bool:
+    """Returns True when running on Vercel, AWS Lambda, or other ephemeral serverless hosts (#2078)."""
+    env = environ if environ is not None else os.environ
+    return (
+        env.get("VERCEL") == "1"
+        or bool(env.get("AWS_LAMBDA_FUNCTION_NAME"))
+        or bool(env.get("NETLIFY"))
+        or env.get("SERVERLESS", "").strip().lower() in ("1", "true", "yes")
+    )
+
+
+def resolve_writable_paths(
+    environ: Optional[Mapping[str, str]] = None,
+    base_dir: Optional[Path] = None,
+    create_dirs: bool = True,
+) -> dict:
+    """
+    Resolves writable storage paths (`STORAGE_DIR`, `UPLOAD_FOLDER`, `REPORT_FOLDER`,
+    `BACKUP_DIR`, `DATABASE_PATH`) with explicit env overrides and a temporary directory
+    default on serverless/read-only filesystems (#2078).
+    """
+    env = environ if environ is not None else os.environ
+    root_dir = Path(base_dir) if base_dir is not None else BASE_DIR
+    serverless = is_serverless_environment(env)
+
+    if env.get("STORAGE_DIR"):
+        storage_dir = Path(env["STORAGE_DIR"])
+    elif serverless:
+        if os.name == "nt":
+            storage_dir = Path(tempfile.gettempdir()) / "placement_agent_serverless"
+        else:
+            storage_dir = Path(tempfile.gettempdir())
     else:
-        STORAGE_DIR = Path("/tmp")
-else:
-    STORAGE_DIR = BASE_DIR
+        storage_dir = root_dir
 
-UPLOAD_FOLDER = STORAGE_DIR / "uploads"
-REPORT_FOLDER = STORAGE_DIR / "reports"
-DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(STORAGE_DIR / "placement_agent.db")))
+    def _pick_dir(env_name: str, subdir: str, base: Path) -> Path:
+        raw = (env.get(env_name) or "").strip()
+        return Path(raw) if raw else (base / subdir)
+
+    upload_dir = _pick_dir("UPLOAD_FOLDER", "uploads", storage_dir)
+    report_dir = _pick_dir("REPORT_FOLDER", "reports", storage_dir)
+    backup_dir = _pick_dir("BACKUP_DIR", "backups", storage_dir)
+    db_path = Path((env.get("DATABASE_PATH") or "").strip() or str(storage_dir / "placement_agent.db"))
+    dev_db_path = storage_dir / "placement_agent_dev.db"
+    used_temp_fallback = False
+
+    if create_dirs:
+        try:
+            for d in (upload_dir, report_dir, backup_dir, db_path.parent):
+                d.mkdir(parents=True, exist_ok=True)
+        except (PermissionError, OSError):
+            used_temp_fallback = True
+            storage_dir = Path(tempfile.gettempdir()) / "placement_agent_fallback"
+            upload_dir = storage_dir / "uploads"
+            report_dir = storage_dir / "reports"
+            backup_dir = storage_dir / "backups"
+            db_path = storage_dir / "placement_agent.db"
+            dev_db_path = storage_dir / "placement_agent_dev.db"
+            for d in (upload_dir, report_dir, backup_dir, db_path.parent):
+                d.mkdir(parents=True, exist_ok=True)
+
+    return {
+        "IS_SERVERLESS": serverless,
+        "STORAGE_DIR": storage_dir,
+        "UPLOAD_FOLDER": upload_dir,
+        "REPORT_FOLDER": report_dir,
+        "BACKUP_DIR": backup_dir,
+        "DATABASE_PATH": db_path,
+        "DEV_DATABASE_PATH": dev_db_path,
+        "USED_TEMP_FALLBACK": used_temp_fallback or serverless,
+    }
+
+
+# Detect Vercel / serverless environment
+IS_VERCEL = os.getenv("VERCEL") == "1"
+IS_SERVERLESS = is_serverless_environment()
+
+_resolved_paths = resolve_writable_paths(create_dirs=True)
+STORAGE_DIR = _resolved_paths["STORAGE_DIR"]
+UPLOAD_FOLDER = _resolved_paths["UPLOAD_FOLDER"]
+REPORT_FOLDER = _resolved_paths["REPORT_FOLDER"]
+BACKUP_DIR = _resolved_paths["BACKUP_DIR"]
+DATABASE_PATH = _resolved_paths["DATABASE_PATH"]
+DEV_DATABASE_PATH = _resolved_paths["DEV_DATABASE_PATH"]
+USED_TEMP_STORAGE_FALLBACK = _resolved_paths["USED_TEMP_FALLBACK"]
 SQLITE_BUSY_TIMEOUT_MS = Config.SQLITE_BUSY_TIMEOUT_MS
 SQLITE_CONNECTION_TIMEOUT = Config.SQLITE_CONNECTION_TIMEOUT
 DATABASE_URL = (
@@ -102,25 +171,6 @@ DATABASE_URL = (
     or os.getenv("POSTGRES_PRISMA_URL")
     or ""
 ).strip()
-DEV_DATABASE_PATH = STORAGE_DIR / "placement_agent_dev.db"
-BACKUP_DIR = STORAGE_DIR / "backups"
-
-# Ensure folders exist safely with graceful fallback
-try:
-    UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-    REPORT_FOLDER.mkdir(parents=True, exist_ok=True)
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-except (PermissionError, OSError):
-    import tempfile
-    STORAGE_DIR = Path(tempfile.gettempdir()) / "placement_agent_fallback"
-    UPLOAD_FOLDER = STORAGE_DIR / "uploads"
-    REPORT_FOLDER = STORAGE_DIR / "reports"
-    DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(STORAGE_DIR / "placement_agent.db")))
-    DEV_DATABASE_PATH = STORAGE_DIR / "placement_agent_dev.db"
-    BACKUP_DIR = STORAGE_DIR / "backups"
-    UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-    REPORT_FOLDER.mkdir(parents=True, exist_ok=True)
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 # API & Security Keys
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
@@ -526,6 +576,8 @@ CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
+    IS_SERVERLESS = IS_SERVERLESS
+    BACKUP_FOLDER = str(BACKUP_DIR)
     DATABASE_PATH = str(DATABASE_PATH)
     UPLOAD_FOLDER = str(UPLOAD_FOLDER)
     REPORT_FOLDER = str(REPORT_FOLDER)
