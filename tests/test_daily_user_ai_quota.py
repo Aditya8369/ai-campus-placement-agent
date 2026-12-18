@@ -234,8 +234,7 @@ class TestRateLimiterIntegrationWithDailyQuota:
 
     def test_decorator_throttles_when_daily_quota_exhausted_json(self, client, monkeypatch, test_db_path):
         from utils.daily_quota_service import daily_quota_service
-        from app import app
-        app.config["WTF_CSRF_ENABLED"] = False
+        client.application.config["WTF_CSRF_ENABLED"] = False
 
         user_id = "api_student_quota_test"
         # Exhaust user's daily analysis quota
@@ -272,8 +271,7 @@ class TestAdminQuotaEndpoints:
     """Verifies the REST API endpoints in routes/admin.py for quota management."""
 
     def test_admin_api_override_and_reset(self, client, test_db_path):
-        from app import app
-        app.config["WTF_CSRF_ENABLED"] = False
+        client.application.config["WTF_CSRF_ENABLED"] = False
         target_user = "endpoint_test_student"
         admin_key = config.ADMIN_SECRET_KEY
 

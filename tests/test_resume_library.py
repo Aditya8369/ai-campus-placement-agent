@@ -150,14 +150,14 @@ class TestResumeLibraryService:
 class TestResumeLibraryRoutes:
     def test_my_resumes_page_requires_login(self, client):
         """Unauthenticated user is redirected to index when login enforcement is enabled."""
-        from app import app
-        orig = app.config.get("ENFORCE_LOGIN_IN_TESTS", False)
-        app.config["ENFORCE_LOGIN_IN_TESTS"] = True
+        flask_app = client.application
+        orig = flask_app.config.get("ENFORCE_LOGIN_IN_TESTS", False)
+        flask_app.config["ENFORCE_LOGIN_IN_TESTS"] = True
         try:
             resp = client.get("/resumes")
             assert resp.status_code == 302
         finally:
-            app.config["ENFORCE_LOGIN_IN_TESTS"] = orig
+            flask_app.config["ENFORCE_LOGIN_IN_TESTS"] = orig
 
     def test_my_resumes_page_renders_for_logged_in_user(self, client):
         """Logged-in student sees My Resumes page with capacity badge."""

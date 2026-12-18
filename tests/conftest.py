@@ -55,9 +55,28 @@ def reset_login_testing_state():
 
 
 @pytest.fixture
-def client():
-    """Provides a fresh, isolated test client for each test."""
-    from app import app
+def app_factory():
+    """Returns the Flask application factory `create_app` for isolated configuration tests (#2081)."""
+    from routes import create_app
+
+    return create_app
+
+
+@pytest.fixture
+def app(app_factory):
+    """Creates a configured Flask test app instance via the application factory (#2081)."""
+    return app_factory(
+        {
+            "TESTING": True,
+            "WTF_CSRF_ENABLED": False,
+            "ENFORCE_LOGIN_IN_TESTS": False,
+        }
+    )
+
+
+@pytest.fixture
+def client(app):
+    """Provides a fresh, isolated test client created from the factory app (#2081)."""
     with app.test_client() as c:
         yield c
 

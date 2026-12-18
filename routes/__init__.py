@@ -15,6 +15,7 @@ import re
 import secrets
 import hashlib
 import csv
+from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Any, Optional, List, Tuple
@@ -95,8 +96,10 @@ from .common import (
 
 # Import Blueprints
 from .auth import auth_bp
+from .resume import resume_bp
 from .analysis import analysis_bp
 from .interview import interview_bp
+from .practice import practice_bp
 from .coding_practice import coding_practice_bp
 from .tracker import tracker_bp
 from .jobs import jobs_bp
@@ -116,20 +119,14 @@ logger = logging.getLogger(__name__)
 def create_app(config_override=None) -> Flask:
     """
     Application factory pattern initializing the Flask app, extensions,
-    and registering all feature Blueprints (#553).
+    and registering all feature Blueprints (#553, #2081).
     """
     root_path = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     app = Flask("app", root_path=root_path)
 
     configure_logging(app=app)
     app.secret_key = config.FLASK_SECRET_KEY
-    is_prod_mode = (
-        getattr(config, "IS_VERCEL", False)
-        or os.getenv("FLASK_ENV", "").strip().lower() == "production"
-        or os.getenv("APP_ENV", "").strip().lower() == "production"
-    )
-    if hasattr(config, "validate_secret_key"):
-        config.validate_secret_key(app.secret_key, is_production=is_prod_mode, target_logger=app.logger)
+    app.config["DATABASE_PATH"] = getattr(config, "DATABASE_PATH", "placement_agent.db")
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_CONTENT_LENGTH
     app.config["DEBUG"] = getattr(config, "DEBUG", False)
 
@@ -187,8 +184,21 @@ def create_app(config_override=None) -> Flask:
     app.config["SECURITY_TXT_ACKNOWLEDGMENTS_URL"] = getattr(config, "SECURITY_TXT_ACKNOWLEDGMENTS_URL", "")
     app.config["SECURITY_TXT_ENCRYPTION_KEY_URL"] = getattr(config, "SECURITY_TXT_ENCRYPTION_KEY_URL", "")
 
-    if config_override:
-        app.config.update(config_override)
+    if config_override is not None:
+        if isinstance(config_override, Mapping):
+            app.config.update(config_override)
+        else:
+            app.config.from_object(config_override)
+        if app.config.get("SECRET_KEY"):
+            app.secret_key = app.config["SECRET_KEY"]
+
+    is_prod_mode = (
+        getattr(config, "IS_VERCEL", False)
+        or os.getenv("FLASK_ENV", "").strip().lower() == "production"
+        or os.getenv("APP_ENV", "").strip().lower() == "production"
+    )
+    if hasattr(config, "validate_secret_key") and not app.config.get("TESTING"):
+        config.validate_secret_key(app.secret_key, is_production=is_prod_mode, target_logger=app.logger)
 
     # Log optional ClamAV upload-scanning status / configuration hint (#1812)
     log_clamav_startup_status(app, cfg=app.config)
@@ -1219,10 +1229,30 @@ def create_app(config_override=None) -> Flask:
         if not is_success:
             raise SystemExit(1)
 
+    @app.cli.command("reset-demo")
+    @click.option("--db-path", default=None, help="Optional SQLite database path override.")
+    def reset_demo_cli(db_path: Optional[str] = None) -> None:
+        """Development-only command to reset and reload demo account & sample reports (#2081)."""
+        from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
+
+        try:
+            summary = reset_demo_data(db_path=db_path)
+        except DemoResetEnvironmentError as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        click.echo(
+            f"Demo data reset complete in '{summary['environment']}' mode. "
+            f"Created demo account '{summary['created_demo_account']['id']}' and "
+            f"{len(summary['created_demo_report_ids'])} sample reports "
+            f"(preserved {summary['preserved_real_analyses_count']} real user analyses)."
+        )
+
     # Register all feature Blueprints
     app.register_blueprint(auth_bp)
+    app.register_blueprint(resume_bp)
     app.register_blueprint(analysis_bp)
     app.register_blueprint(interview_bp)
+    app.register_blueprint(practice_bp)
     app.register_blueprint(coding_practice_bp)
     app.register_blueprint(tracker_bp)
     app.register_blueprint(jobs_bp)
@@ -1238,12 +1268,27 @@ def create_app(config_override=None) -> Flask:
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
 
-    # Dynamic URL build error handler for backwards-compatibility with bare endpoint names (#553)
+    # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
+    _blueprint_alias_map = {
+        "resume": "analysis",
+        "analysis": "resume",
+        "practice": "coding_practice",
+        "coding_practice": "practice",
+    }
+
     def url_build_error_handler(error, endpoint, values):
         if endpoint == "preparation_notes_view":
             return url_for("interview.interview_notes_view", **values)
+        if "." in endpoint:
+            prefix, target_name = endpoint.split(".", 1)
+            alt_prefix = _blueprint_alias_map.get(prefix)
+            if alt_prefix:
+                alt_ep = f"{alt_prefix}.{target_name}"
+                if alt_ep in current_app.view_functions:
+                    return url_for(alt_ep, **values)
+        bare_target = endpoint.split(".")[-1]
         for rule in current_app.url_map.iter_rules():
-            if rule.endpoint.endswith("." + endpoint):
+            if rule.endpoint.endswith("." + bare_target):
                 return url_for(rule.endpoint, **values)
         raise error
 

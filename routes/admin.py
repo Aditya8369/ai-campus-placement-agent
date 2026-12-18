@@ -2039,3 +2039,27 @@ def api_admin_company_import_audit_logs():
     limit = request.args.get("limit", 50, type=int)
     logs = get_company_import_audit_logs(limit=limit)
     return jsonify({"success": True, "audit_logs": logs}), 200
+
+
+@admin_bp.route("/api/dev/reset-demo", methods=["POST"])
+def api_reset_demo():
+    """
+    Development-only HTTP endpoint to reload demo data (#2081).
+    Refuses with HTTP 403 outside development/testing environments.
+    """
+    from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
+
+    try:
+        summary = reset_demo_data()
+        return jsonify(summary), 200
+    except DemoResetEnvironmentError as exc:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Environment Not Allowed",
+                    "message": str(exc),
+                }
+            ),
+            403,
+        )
