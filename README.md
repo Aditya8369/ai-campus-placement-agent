@@ -675,9 +675,14 @@ GEMINI_RETRY_JITTER=true
 
 # Request timeout in seconds enforced on every Gemini/AI call to prevent stalled workers (default: 30.0)
 GEMINI_REQUEST_TIMEOUT=30.0
+
+# Ordered model list with automatic lighter fallback after retry exhaustion (#2076)
+GEMINI_MODELS=gemini-2.5-flash,gemini-2.5-flash-lite
 ```
 
 > **Timeout Behaviour (#1988)**: Every Gemini API call (including retries, streaming, and auxiliary generators) enforces `GEMINI_REQUEST_TIMEOUT` (default `30.0` seconds). If a call hangs past the deadline, it is aborted without blocking the worker thread, logged server-side, and surfaced to users with a friendly retry message (*"The AI request timed out ... Please try again in a moment."*).
+
+> **Ordered Model Fallback (#2076)**: Configure `GEMINI_MODELS` (or `GEMINI_MODEL_LIST` / `AI_MODELS`) as a comma-separated list from primary to lighter fallback models (or set `GEMINI_FALLBACK_MODELS`). Secondary models are attempted only after all retries on the previous model are exhausted for retryable errors (`429`, `500`, `503`, timeouts, network errors); permanent errors (`400`, `401`, `403`, safety blocks) fail fast without falling back. Results record the exact `model_name` that produced them.
 
 ---
 
