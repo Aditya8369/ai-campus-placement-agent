@@ -270,6 +270,7 @@ def generate_text_response(
     model: Optional[str] = None,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
+    retry_on_truncation: bool = True,
     _sleep_fn: Callable[[float], None] = time.sleep,
 ) -> LLMResponse:
     """Generates plain text (plus normalized `TokenUsage`) using the configured LLM provider."""
@@ -309,6 +310,7 @@ def generate_json_response(
     model: Optional[str] = None,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
+    retry_on_truncation: bool = True,
 ) -> dict:
     """
     Sends a structured JSON generation request through the active LLM provider

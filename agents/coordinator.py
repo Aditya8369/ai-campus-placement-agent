@@ -1,7 +1,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Callable
+from typing import Dict, Any, List, Optional, Callable, Tuple
 
 import prompts
 import config
@@ -61,15 +61,54 @@ class CoordinatorAgent:
     Orchestrates the single-call multi-agent placement analysis pipeline with
     context-bound structured logging and zero resume-text logging.
     """
-    def __init__(self, model_name: Optional[str] = None):
-        self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
 
-    def _build_coordinator_prompt(
+    DEFAULT_ANALYZERS: List[str] = [
+        "resume_analysis",
+        "job_match",
+        "skill_gap",
+        "learning_roadmap",
+        "interview_questions",
+        "skill_evidence_mapping",
+        "ats_breakdown",
+    ]
+
+    def __init__(self, model_name: Optional[str] = None, registry: Optional[AnalyzerRegistry] = None):
+        self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
+        self.resume_agent = ResumeAgent()
+        self.job_match_agent = JobMatchAgent()
+        self.skill_gap_agent = SkillGapAgent()
+        self.roadmap_agent = RoadmapAgent()
+        self.interview_agent = InterviewAgent()
+        if registry is None:
+            registry = AnalyzerRegistry()
+            registry.discover("analyzers")
+        self.analyzer_registry = registry
+        self.analyzer_pipeline = AnalyzerPipeline(self.analyzer_registry)
+
+    def _load_company_data(self, company_name: str) -> Dict[str, Any]:
+        """Loads static company interview details from data/companies.json."""
+        companies_file_path = Path(config.BASE_DIR) / "data" / "companies.json"
+        try:
+            if companies_file_path.exists():
+                with open(companies_file_path, "r", encoding="utf-8") as f:
+                    companies_dict = json.load(f)
+                return companies_dict.get(company_name, {})
+            logger.warning(f"companies.json not found at: {companies_file_path}")
+        except Exception as e:
+            logger.error(f"Failed to load static company profiles: {str(e)}")
+        return {}
+
+    def _build_coordinator_prompt_parts(
         self,
         resume_text: str,
         selected_options: Dict[str, Any],
         simple_english: bool = False,
-    ) -> str:
+    ) -> Tuple[str, str]:
+        """
+        Assemble separated `(system_instruction, user_prompt)` for coordinator calls (#2075).
+        Fixed rules and output schemas stay exclusively in `system_instruction`, while
+        resume and job description text are passed only inside delimited data blocks in `user_prompt`.
+        """
         company_name = selected_options.get("company_name") or "General Tech Company"
         target_role = selected_options.get("target_role") or "Software Development Engineer"
         job_description = selected_options.get("job_description") or "Not provided"
@@ -78,31 +117,48 @@ class CoordinatorAgent:
 
         from utils.job_description_limits import (
             JOB_DESCRIPTION_MAX_CHARS,
-            build_jd_truncation_metadata,
             prepare_job_description,
         )
 
         jd_prep_prompt = prepare_job_description(job_description, max_chars=JOB_DESCRIPTION_MAX_CHARS)
+        encapsulated_jd = encapsulate_untrusted_input(
+            jd_prep_prompt["text"] or "Not provided",
+            document_type="job_description",
+        )
+        encapsulated_resume = encapsulate_untrusted_input(
+            resume_text[:8000],
+            document_type="candidate_resume",
+        )
 
-        return f"""
-[PromptVersion: {prompt_version}]
-You are the CoordinatorAgent for the AI Campus Placement Agent.
-Analyze the candidate's resume against the target role and company, and return a single structured JSON response.
-
-Target Company: {company_name}
-Target Role: {target_role}
-Job Description:
-{jd_prep_prompt['text'] or 'Not provided'}
-
-Candidate Resume Text:
-{resume_text[:8000]}
-""".strip()
+        rendered = prompts.render_prompt(
+            "analysis",
+            company_name=company_name,
+            company_details=f"Target Role: {target_role}",
+            job_description=encapsulated_jd,
+            resume_text=encapsulated_resume,
+        )
+        system_instruction = f"[PromptVersion: {prompt_version}]\n{rendered.system_instruction}"
         if use_simple:
-            from utils.simple_english_settings import get_simple_english_instruction
-            directive = get_simple_english_instruction(True)
-            if directive:
-                prompt_body = f"{prompt_body}\n\n{directive}"
-        return prompt_body
+            from utils.simple_english_settings import apply_simple_english_instruction
+            system_instruction = apply_simple_english_instruction(system_instruction, True)
+
+        return system_instruction, rendered.user_prompt
+
+    def _build_coordinator_prompt(
+        self,
+        resume_text: str,
+        selected_options: Dict[str, Any],
+        simple_english: bool = False,
+    ) -> str:
+        """
+        Returns the delimited data-only user prompt built by `_build_coordinator_prompt_parts()`.
+        """
+        _, user_prompt = self._build_coordinator_prompt_parts(
+            resume_text=resume_text,
+            selected_options=selected_options,
+            simple_english=simple_english,
+        )
+        return user_prompt
 
     def run(
         self,
@@ -147,15 +203,16 @@ Candidate Resume Text:
         )
 
         use_simple = bool(simple_english or options.get("simple_english"))
-        if use_simple:
-            prompt = self._build_coordinator_prompt(
-                resume_text=resume_text,
-                selected_options=options,
-                simple_english=True,
-            )
-        else:
-            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
-        raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
+        system_instruction, prompt = self._build_coordinator_prompt_parts(
+            resume_text=resume_text,
+            selected_options=options,
+            simple_english=use_simple,
+        )
+        raw_result = generate_structured_json(
+            prompt=prompt,
+            system_instruction=system_instruction,
+            model=self.model_name,
+        )
 
         if not isinstance(raw_result, dict):
             raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
@@ -173,15 +230,13 @@ Candidate Resume Text:
         )
         return stored_result
 
-    def __init__(self, model_name: Optional[str] = None):
-        self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
-
     def analyze(
         self,
         resume_text: str,
         job_description: str = "",
         company_name: str = "General",
         on_progress: Optional[Any] = None,
+        selected_analyzers: Optional[List[str]] = None,
         response_language: str = "en",
         simple_english: bool = False,
     ) -> Dict[str, Any]:
@@ -367,32 +422,13 @@ Candidate Resume Text:
             "skills": []
         }
         ats_breakdown = pipeline_result.sections.get("ats_breakdown")
-
-        processed_resume = self.resume_agent.process(resume_block)
-        processed_resume["status"] = section_status["resume_analysis"]
-        processed_resume["prompt_version"] = prompt_version
-
-        if on_progress:
-            on_progress("step3", "JobMatchAgent", f"Benchmarking technical capabilities against {company_name} hiring criteria...", 50)
-        processed_job_match = self.job_match_agent.process(
-            job_match_block,
-            company_name=company_name,
-            ats_score=processed_resume.get("ats_score", 70)
-        )
-        processed_job_match["status"] = section_status["job_match"]
-
-        if on_progress:
-            on_progress("step4", "SkillGapAgent", "Detecting critical skill deficiencies and recommending portfolio projects...", 65)
-        processed_skill_gap = self.skill_gap_agent.process(skill_gap_block)
-
-        if on_progress:
-            on_progress("step5", "RoadmapAgent", "Constructing tailored 6-week progressive placement preparation roadmap...", 80)
-        processed_roadmap = self.roadmap_agent.process(roadmap_block)
-
-        if on_progress:
-            on_progress("step6", "InterviewAgent", f"Synthesizing customized Technical, HR, and Behavioral questions for {company_name}...", 90)
-        processed_interview = self.interview_agent.process(interview_block)
-        processed_interview["status"] = section_status["interview_questions"]
+        if isinstance(processed_resume, dict):
+            processed_resume.setdefault("status", section_status.get("resume_analysis", "ok"))
+            processed_resume["prompt_version"] = prompt_version
+        if isinstance(processed_job_match, dict):
+            processed_job_match.setdefault("status", section_status.get("job_match", "ok"))
+        if isinstance(processed_interview, dict):
+            processed_interview.setdefault("status", section_status.get("interview_questions", "ok"))
 
         # 7. Detect cross-section conflicts deterministically without extra API calls
         conflicts = self._detect_conflicts(
@@ -664,15 +700,16 @@ Candidate Resume Text:
 
         logger.info("Executing CoordinatorAgent LLM pipeline model=%s", self.model_name)
         use_simple = bool(simple_english or options.get("simple_english"))
-        if use_simple:
-            prompt = self._build_coordinator_prompt(
-                resume_text=resume_text,
-                selected_options=options,
-                simple_english=True,
-            )
-        else:
-            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
-        raw_result = generate_structured_json(prompt=prompt, model=self.model_name)
+        system_instruction, prompt = self._build_coordinator_prompt_parts(
+            resume_text=resume_text,
+            selected_options=options,
+            simple_english=use_simple,
+        )
+        raw_result = generate_structured_json(
+            prompt=prompt,
+            system_instruction=system_instruction,
+            model=self.model_name,
+        )
 
         if not isinstance(raw_result, dict):
             logger.error("CoordinatorAgent received non-dict payload type=%s", type(raw_result).__name__)
