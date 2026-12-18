@@ -206,6 +206,16 @@ def normalize_bullets(text: str) -> str:
     return text
 
 
+_INVISIBLE_CHARS_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
+_UNICODE_SPACES_RE = re.compile(r"[\u00a0\u2000-\u200a\u202f\u205f\u3000]")
+
+
+def _normalize_special_spaces(text: str) -> str:
+    """Strips invisible markers and converts special Unicode spaces to ASCII space (#645, #2079)."""
+    text = _INVISIBLE_CHARS_RE.sub("", text)
+    return _UNICODE_SPACES_RE.sub(" ", text)
+
+
 def collapse_whitespace(text: str) -> str:
     """
     Collapses horizontal doubled spaces, non-breaking spaces, and excessive line breaks:
@@ -218,11 +228,7 @@ def collapse_whitespace(text: str) -> str:
     if not text:
         return ""
 
-    # Strip zero-width invisible markers
-    text = re.sub(r"[\u200b\u200c\u200d\ufeff]", "", text)
-
-    # Convert non-breaking and special Unicode spaces to standard space
-    text = re.sub(r"[\u00a0\u2000-\u200a\u202f\u205f\u3000]", " ", text)
+    text = _normalize_special_spaces(text)
 
     # Collapse multiple horizontal spaces and tabs into a single space on each line
     lines = text.splitlines()
@@ -335,8 +341,8 @@ def normalize_resume_text(
     if store_raw:
         store_raw_resume_text(text, identifier=text_id)
 
-    # 1. Expand ligatures and apply Unicode NFKC normalization
-    normalized = expand_ligatures(text)
+    # 1. Expand ligatures, apply Unicode NFKC normalization, and normalize Unicode/invisible spaces
+    normalized = _normalize_special_spaces(expand_ligatures(text))
 
     # 2. Join words split across line breaks by hyphens
     normalized = join_hyphenated_line_breaks(normalized)
@@ -347,7 +353,7 @@ def normalize_resume_text(
     # 4. Remove repeated headers/footers if multi-page text is provided
     if pages_text and len(pages_text) > 1:
         normalized_pages = [
-            collapse_whitespace(normalize_bullets(join_hyphenated_line_breaks(expand_ligatures(p))))
+            collapse_whitespace(normalize_bullets(join_hyphenated_line_breaks(_normalize_special_spaces(expand_ligatures(p)))))
             for p in pages_text
         ]
         normalized = remove_repeated_headers_and_footers(normalized_pages)
