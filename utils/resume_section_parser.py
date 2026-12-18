@@ -75,12 +75,16 @@ def validate_pasted_resume_text(
 ) -> str:
     """
     Validates pasted resume text against minimum and maximum character limits.
+    Cleanly rejects empty, invisible-character-only, and non-string inputs (#2079).
     """
     upper_bound = int(max_chars if max_chars is not None else MAX_PASTED_RESUME_CHARS)
     lower_bound = int(min_chars if min_chars is not None else MIN_PASTED_RESUME_CHARS)
 
+    if raw_text is not None and not isinstance(raw_text, str):
+        raise ResumeParseValidationError("Resume text must be a plain text string.")
+
     cleaned = (raw_text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
-    if not cleaned:
+    if not cleaned or not re.sub(r"[\s\ufeff\u200b-\u200d\u2060]+", "", cleaned):
         raise ResumeParseValidationError("Please upload a resume file or paste your resume text.")
 
     if len(cleaned) < lower_bound:
