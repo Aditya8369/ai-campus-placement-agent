@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}HR Question Answer Bank — AI Campus Placement<script src="{{ url_for('static', filename='js/question_speech.js') }}"></script>
-{% endblock %}
+{% block title %}HR Question Answer Bank – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
 <div class="container py-4" id="hrBankApp">

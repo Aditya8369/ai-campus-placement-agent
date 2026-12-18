@@ -20,6 +20,7 @@ def jinja_env():
     env = Environment(loader=FileSystemLoader("templates"))
     env.filters["format_datetime_ist"] = format_datetime_ist
     env.filters["format_date_ist"] = format_date_ist
+    env.filters["sanitize_html"] = lambda v: str(v or "")
     return env
 
 

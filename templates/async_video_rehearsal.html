@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{{ rehearsal.title }} - AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="asyncVideoRehearsalPage"
+  data-rehearsal-config='{{ rehearsal|tojson }}'>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+      <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+        {{ rehearsal.prep_seconds }}s Prep &rarr; {{ rehearsal.answer_seconds }}s Record &bull; {{ rehearsal.max_retakes_per_question }} Retake
+      </span>
+      <h1 class="h3 fw-bold mb-1">{{ rehearsal.title }}</h1>
+      <p class="text-secondary mb-0">{{ rehearsal.subtitle }}</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/video-readiness" class="btn btn-outline-secondary btn-sm">Video Readiness Check</a>
+      <a href="/interview/calm-routine" class="btn btn-outline-primary btn-sm">Calm Routine</a>
+    </div>
+  </div>
+
+  <!-- Local-Only Privacy Notice -->
+  <div class="alert alert-success border-success-subtle small mb-4" role="note" id="localOnlyPrivacyNotice">
+    <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>
+    <strong>Privacy Guarantee:</strong> {{ rehearsal.privacy_notice }}
+  </div>
+
+  <!-- Camera / Microphone Permission Error Banner -->
+  <div class="alert alert-danger d-none mb-4 small" role="alert" id="mediaPermissionAlert"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Question, Timers & Controls -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm border-0 h-100" aria-labelledby="rehearsalPromptHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="fw-bold small" id="rehearsalQuestionCounter">Question 1 of {{ rehearsal.questions|length }}</span>
+            <span class="badge bg-light text-secondary border" id="rehearsalQuestionCategory">Introduction</span>
+          </div>
+          <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" id="retakesRemainingBadge">
+            1 retake left for this question
+          </span>
+        </div>
+
+        <div class="card-body d-flex flex-column justify-content-between">
+          <div>
+            <h2 id="rehearsalPromptHeading" class="h6 text-uppercase text-muted fw-bold mb-2">Prompt</h2>
+            <p class="fs-5 fw-semibold text-dark mb-2" id="rehearsalQuestionPrompt">
+              {{ rehearsal.questions[0].prompt }}
+            </p>
+            <p class="small text-secondary mb-4" id="rehearsalQuestionTip">
+              {{ rehearsal.questions[0].tip }}
+            </p>
+
+            <!-- Fixed Prep & Answer Countdown Clocks -->
+            <div class="mb-2">
+              <span class="badge bg-secondary-subtle text-dark border" id="rehearsalPhaseBadge">Phase: Ready</span>
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <div class="p-3 rounded-3 border bg-light text-center">
+                  <div class="small text-uppercase fw-bold text-muted">Prep Countdown</div>
+                  <div class="h3 fw-bold text-primary mb-0" id="prepCountdownValue">0:30</div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-3 rounded-3 border bg-light text-center">
+                  <div class="small text-uppercase fw-bold text-muted">Answer Timer</div>
+                  <div class="h3 fw-bold text-danger mb-0" id="recordCountdownValue">1:30</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="rehearsalLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true">
+              Ready to rehearse Question 1. Click Start 30s Prep &amp; Record when ready.
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2 pt-2">
+            <button type="button" class="btn btn-primary btn-sm px-3" id="btnStartRehearsal">
+              Start 30s Prep &amp; Record
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm px-3 d-none" id="btnSkipPrepNow">
+              Skip Prep &amp; Record Now
+            </button>
+            <button type="button" class="btn btn-danger btn-sm px-3 d-none" id="btnStopRecordingEarly">
+              Stop Recording
+            </button>
+            <button type="button" class="btn btn-warning btn-sm px-3 d-none" id="btnRetakeQuestion">
+              Retake Question (1 left)
+            </button>
+
+            <div class="ms-auto d-flex gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPrevQuestion" disabled>Previous</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnNextQuestion">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Local Video Preview / Playback -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm border-0 h-100" aria-labelledby="cameraStageHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 id="cameraStageHeading" class="h6 fw-bold mb-0">Local Camera Stage &amp; Playback</h2>
+          <span class="small text-muted">No server upload</span>
+        </div>
+        <div class="card-body d-flex flex-column justify-content-between">
+          <div class="ratio ratio-16x9 bg-dark rounded-3 overflow-hidden mb-3 position-relative">
+            <div id="cameraPlaceholder" class="d-flex flex-column justify-content-center align-items-center text-white-50 p-3 text-center">
+              <i class="fa-solid fa-video fa-2x mb-2" aria-hidden="true"></i>
+              <span class="small">Camera preview starts after you click <strong>Start 30s Prep &amp; Record</strong>.</span>
+            </div>
+            <video id="liveCameraPreview" class="w-100 h-100 object-fit-cover d-none" autoplay muted playsinline></video>
+            <video id="recordedPlaybackVideo" class="w-100 h-100 object-fit-cover d-none" controls playsinline></video>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="small text-muted">Playback stays in memory until you close or retake.</span>
+            <a id="btnDownloadLocalRecording" class="btn btn-outline-success btn-sm d-none" href="#" download>
+              <i class="fa-solid fa-download me-1" aria-hidden="true"></i>Save Local Copy (.webm)
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Post-Recording Self-Review Checklist -->
+  <section class="card shadow-sm border-0 mt-4 d-none" id="selfReviewSection" aria-labelledby="selfReviewHeading">
+    <div class="card-header bg-white py-3">
+      <h2 id="selfReviewHeading" class="h5 fw-bold mb-0">Self-Review Checklist</h2>
+    </div>
+    <div class="card-body">
+      <p class="small text-secondary mb-3">
+        Watch your local playback above and score yourself on these habits before moving to the next question or using your single retake:
+      </p>
+      <div class="d-flex flex-column gap-2">
+        {% for item in rehearsal.self_review_checklist %}
+        <div class="form-check p-2 px-3 bg-light border rounded-3 mb-0">
+          <input class="form-check-input self-review-checkbox ms-0 me-2" type="checkbox" id="sr_{{ item.id }}" value="{{ item.id }}">
+          <label class="form-check-label small fw-semibold" for="sr_{{ item.id }}">{{ item.label }}</label>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="{{ url_for('static', filename='js/async_video_rehearsal.js') }}"></script>
+{% endblock %}

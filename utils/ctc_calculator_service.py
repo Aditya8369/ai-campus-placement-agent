@@ -63,10 +63,11 @@ def load_calculator_assumptions() -> Dict[str, Any]:
     """
     if os.path.exists(ASSUMPTIONS_FILE_PATH):
         try:
-            with open(ASSUMPTIONS_FILE_PATH, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict) and "tax_slabs" in data:
-                    return data
+            from utils.dataset_cache_manager import load_cached_json
+
+            data = load_cached_json(ASSUMPTIONS_FILE_PATH, copy_result=True)
+            if isinstance(data, dict) and "tax_slabs" in data:
+                return data
         except Exception as e:
             logger.warning(f"Failed to read assumptions file from {ASSUMPTIONS_FILE_PATH}: {e}")
 
@@ -75,30 +76,17 @@ def load_calculator_assumptions() -> Dict[str, Any]:
 
 def format_inr_currency(amount: Union[int, float]) -> str:
     """
-    Formats a numeric amount into Indian Currency representation (e.g. ₹12,50,000).
+    Formats a numeric amount into Indian Currency representation (e.g. ₹12,50,000)
+    by delegating to the shared `utils.formatters.format_inr` helper (#1997).
     """
+    from utils.formatters import format_inr
+
     try:
         val = round(float(amount))
     except (ValueError, TypeError):
         return "₹0"
 
-    is_negative = val < 0
-    val_str = str(abs(val))
-
-    if len(val_str) <= 3:
-        formatted = val_str
-    else:
-        last_three = val_str[-3:]
-        remaining = val_str[:-3]
-        groups = []
-        while len(remaining) > 2:
-            groups.insert(0, remaining[-2:])
-            remaining = remaining[:-2]
-        if remaining:
-            groups.insert(0, remaining)
-        formatted = ",".join(groups) + "," + last_three
-
-    return f"-₹{formatted}" if is_negative else f"₹{formatted}"
+    return format_inr(val, symbol=True, decimals=0, default="₹0")
 
 
 def parse_and_validate_component(

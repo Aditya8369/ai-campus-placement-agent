@@ -1,0 +1,31 @@
+Riley Sample
+riley.sample@example.net | (555) 330-0303 | Greenfield, Sample State
+
+Career Objective
+Mechanical Engineering graduate seeking an entry-level Operations, Manufacturing, or Quality Assurance Engineer role.
+
+Education
+Bachelor of Technology in Mechanical Engineering
+Lakeside Polytechnic Institute
+2022 - 2026 | CGPA: 8.4/10
+
+Core Competencies & Tools
+SolidWorks, AutoCAD, ANSYS Fluent, MATLAB, Lean Six Sigma, Root Cause Analysis, CNC Machining, GD&T, Quality Auditing, Microsoft Excel
+
+Work Experience
+Manufacturing Engineering Intern at Foundry Works Manufacturing
+Jun 2025 - Aug 2025
+- Performed time-and-motion studies on two assembly lines, reducing cycle idle time by 14%.
+- Prepared CAD fixture revisions in SolidWorks and updated standard operating procedures.
+- Tracked daily defect logs using Pareto charts to cut scrap rework rates by 11%.
+
+Projects
+Solar-Assisted Grain Dryer Prototype | SolidWorks, ANSYS, Thermal Analysis
+- Designed a cross-flow heat exchanger chamber and validated airflow distribution in ANSYS.
+- Built a low-cost prototype achieving 18% higher thermal efficiency in controlled bench trials.
+
+Inventory Reorder Optimization | Excel, Lean Six Sigma
+- Modeled safety stock thresholds for 120 spare-part SKUs to prevent line stockouts.
+
+Certifications
+Six Sigma Green Belt Training (2025) | AutoCAD Mechanical Essentials

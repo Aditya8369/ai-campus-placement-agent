@@ -16,6 +16,7 @@ Key Capabilities:
 import sqlite3
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime, timezone
@@ -99,6 +100,8 @@ def ensure_company_profiles_table(conn: sqlite3.Connection) -> None:
     # Migration: add source & last_updated columns if not present
     cursor.execute("PRAGMA table_info(company_profiles)")
     existing_cols = {row["name"] if isinstance(row, (sqlite3.Row, dict)) else row[1] for row in cursor.fetchall()}
+    if "source" not in existing_cols:
+        cursor.execute("ALTER TABLE company_profiles ADD COLUMN source TEXT")
     if "source_name" not in existing_cols:
         cursor.execute("ALTER TABLE company_profiles ADD COLUMN source_name TEXT")
     if "source_url" not in existing_cols:
@@ -136,7 +139,11 @@ def seed_default_company_profiles() -> int:
             ],
             "primary_tech_stack": ["Python", "C++", "Java", "Go", "TensorFlow", "Kubernetes", "GCP"],
             "typical_ctc_range": "25 - 45 LPA",
-            "headquarters": "Mountain View, CA"
+            "headquarters": "Mountain View, CA",
+            "last_updated": "2026-10-18",
+            "source_name": "Google Students & University Programs",
+            "source_url": "https://careers.google.com",
+            "source": "Google Students & University Programs (https://careers.google.com)",
         },
         {
             "company_name": "Microsoft",
@@ -153,7 +160,11 @@ def seed_default_company_profiles() -> int:
             ],
             "primary_tech_stack": ["C#", ".NET", "Azure", "TypeScript", "Python", "SQL Server"],
             "typical_ctc_range": "22 - 42 LPA",
-            "headquarters": "Redmond, WA"
+            "headquarters": "Redmond, WA",
+            "last_updated": "2026-10-20",
+            "source_name": "Microsoft University Recruiting",
+            "source_url": "https://careers.microsoft.com",
+            "source": "Microsoft University Recruiting (https://careers.microsoft.com)",
         },
         {
             "company_name": "Amazon",
@@ -170,7 +181,11 @@ def seed_default_company_profiles() -> int:
             ],
             "primary_tech_stack": ["Java", "AWS", "Python", "React", "DynamoDB", "Kafka"],
             "typical_ctc_range": "24 - 44 LPA",
-            "headquarters": "Seattle, WA"
+            "headquarters": "Seattle, WA",
+            "last_updated": "2026-10-25",
+            "source_name": "Amazon University Talent",
+            "source_url": "https://amazon.jobs/en",
+            "source": "Amazon University Talent (https://amazon.jobs/en)",
         },
         {
             "company_name": "Tata Consultancy Services (TCS)",
@@ -187,7 +202,11 @@ def seed_default_company_profiles() -> int:
             ],
             "primary_tech_stack": ["Java", "Spring Boot", "Python", "SQL", "Cloud Platforms"],
             "typical_ctc_range": "3.6 - 9.0 LPA (Ninja / Digital / Prime)",
-            "headquarters": "Mumbai, India"
+            "headquarters": "Mumbai, India",
+            "last_updated": "2026-11-01",
+            "source_name": "TCS NextStep & National Qualifier Test (NQT)",
+            "source_url": "https://www.tcs.com/careers",
+            "source": "TCS NextStep & National Qualifier Test (NQT) (https://www.tcs.com/careers)",
         }
     ]
 
@@ -196,15 +215,17 @@ def seed_default_company_profiles() -> int:
         ensure_company_profiles_table(conn)
         cursor = conn.cursor()
         for comp in default_companies:
-            cursor.execute("SELECT id FROM company_profiles WHERE LOWER(company_name) = LOWER(?)", (comp["company_name"],))
-            if not cursor.fetchone():
+            cursor.execute("SELECT id, last_updated, source, source_name, source_url FROM company_profiles WHERE LOWER(company_name) = LOWER(?)", (comp["company_name"],))
+            existing_row = cursor.fetchone()
+            if not existing_row:
                 comp_id = str(uuid.uuid4())
                 cursor.execute("""
                     INSERT INTO company_profiles (
                         id, company_name, industry, website_url, careers_url, overview,
                         hiring_tier, hiring_workflow_json, primary_tech_stack_json,
-                        typical_ctc_range, headquarters, is_active
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                        typical_ctc_range, headquarters, source, source_name, source_url,
+                        last_updated, verification_status, is_active
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'verified', 1)
                 """, (
                     comp_id,
                     comp["company_name"],
@@ -216,9 +237,30 @@ def seed_default_company_profiles() -> int:
                     json.dumps(comp.get("hiring_workflow", [])),
                     json.dumps(comp.get("primary_tech_stack", [])),
                     comp.get("typical_ctc_range"),
-                    comp.get("headquarters")
+                    comp.get("headquarters"),
+                    comp.get("source"),
+                    comp.get("source_name"),
+                    comp.get("source_url"),
+                    comp.get("last_updated"),
                 ))
                 inserted += 1
+            else:
+                row_dict = dict(existing_row)
+                if not row_dict.get("last_updated") or not row_dict.get("source") or not row_dict.get("source_name"):
+                    cursor.execute("""
+                        UPDATE company_profiles
+                        SET last_updated = COALESCE(NULLIF(last_updated, ''), ?),
+                            source = COALESCE(NULLIF(source, ''), ?),
+                            source_name = COALESCE(NULLIF(source_name, ''), ?),
+                            source_url = COALESCE(NULLIF(source_url, ''), ?)
+                        WHERE id = ?
+                    """, (
+                        comp.get("last_updated"),
+                        comp.get("source"),
+                        comp.get("source_name"),
+                        comp.get("source_url"),
+                        row_dict["id"],
+                    ))
 
         # Also seed additional company profiles from data/companies.json if available
         try:
@@ -228,8 +270,14 @@ def seed_default_company_profiles() -> int:
                 with open(companies_json_path, "r", encoding="utf-8") as f:
                     comp_json_data = json.load(f)
                 for comp_name, comp_info in comp_json_data.items():
-                    cursor.execute("SELECT id FROM company_profiles WHERE LOWER(company_name) = LOWER(?)", (comp_name,))
-                    if not cursor.fetchone():
+                    cursor.execute("SELECT id, last_updated, source, source_name, source_url FROM company_profiles WHERE LOWER(company_name) = LOWER(?)", (comp_name,))
+                    existing_row = cursor.fetchone()
+                    comp_source = comp_info.get("source") or (
+                        f"{comp_info.get('source_name')} ({comp_info.get('source_url')})"
+                        if comp_info.get("source_name") and comp_info.get("source_url")
+                        else comp_info.get("source_name")
+                    )
+                    if not existing_row:
                         c_id = str(uuid.uuid4())
                         c_tier = "Tier 1" if comp_name in ["Adobe", "Flipkart", "Amazon", "Google", "Microsoft"] else ("Startup" if comp_name == "Zoho" else "Enterprise")
                         c_ind = "Creative Media & Software" if comp_name == "Adobe" else ("E-Commerce & Supply Chain" if comp_name == "Flipkart" else ("SaaS & Business Software" if comp_name == "Zoho" else "IT Services & Consulting"))
@@ -249,8 +297,9 @@ def seed_default_company_profiles() -> int:
                             INSERT INTO company_profiles (
                                 id, company_name, industry, website_url, careers_url, overview,
                                 hiring_tier, hiring_workflow_json, primary_tech_stack_json,
-                                typical_ctc_range, headquarters, source_name, source_url, verification_status, is_active
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                                typical_ctc_range, headquarters, source, source_name, source_url,
+                                last_updated, verification_status, is_active
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
                         """, (
                             c_id,
                             comp_name,
@@ -263,11 +312,30 @@ def seed_default_company_profiles() -> int:
                             json.dumps(tech_skills),
                             "4.5 - 18 LPA" if c_tier == "Enterprise" else "15 - 35 LPA",
                             "India",
+                            comp_source,
                             comp_info.get("source_name"),
                             comp_info.get("source_url"),
+                            comp_info.get("last_updated"),
                             comp_info.get("verification_status", "verified")
                         ))
                         inserted += 1
+                    else:
+                        row_dict = dict(existing_row)
+                        if not row_dict.get("last_updated") or not row_dict.get("source") or not row_dict.get("source_name"):
+                            cursor.execute("""
+                                UPDATE company_profiles
+                                SET last_updated = COALESCE(NULLIF(last_updated, ''), ?),
+                                    source = COALESCE(NULLIF(source, ''), ?),
+                                    source_name = COALESCE(NULLIF(source_name, ''), ?),
+                                    source_url = COALESCE(NULLIF(source_url, ''), ?)
+                                WHERE id = ?
+                            """, (
+                                comp_info.get("last_updated"),
+                                comp_source,
+                                comp_info.get("source_name"),
+                                comp_info.get("source_url"),
+                                row_dict["id"],
+                            ))
         except Exception as e:
             logger.debug(f"Optional seed from companies.json skipped: {e}")
 
@@ -594,9 +662,26 @@ def format_last_updated_display(date_str: Optional[str]) -> str:
     return str(date_str).strip()
 
 
-def is_hiring_guide_outdated(date_str: Optional[str], threshold_days: int = 365) -> bool:
+def get_company_stale_months(stale_months: Optional[int] = None) -> int:
+    """Returns the configured threshold (in months) before company profile data is flagged stale."""
+    if stale_months is not None:
+        return max(1, int(stale_months))
+    env_val = os.getenv("COMPANY_DATA_STALE_MONTHS")
+    if env_val is not None and str(env_val).strip():
+        try:
+            return max(1, int(str(env_val).strip()))
+        except ValueError:
+            pass
+    return max(1, int(getattr(config, "COMPANY_DATA_STALE_MONTHS", 12)))
+
+
+def is_hiring_guide_outdated(
+    date_str: Optional[str],
+    threshold_days: Optional[int] = None,
+    stale_months: Optional[int] = None,
+) -> bool:
     """
-    Checks if a company hiring guide is outdated (e.g. older than 365 days or date unconfirmed).
+    Checks if a company hiring guide is outdated (older than configured months/days or date unconfirmed).
     """
     if not date_str or not str(date_str).strip():
         return True
@@ -604,10 +689,17 @@ def is_hiring_guide_outdated(date_str: Optional[str], threshold_days: int = 365)
     dt, age_days = parse_last_updated_date(date_str)
     if age_days is None:
         return True
+    if threshold_days is None:
+        months = get_company_stale_months(stale_months)
+        threshold_days = max(1, round(months * 365 / 12))
     return age_days > threshold_days
 
 
-def enrich_company_hiring_guide(company_name: str, raw_details: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def enrich_company_hiring_guide(
+    company_name: str,
+    raw_details: Optional[Dict[str, Any]],
+    stale_months: Optional[int] = None,
+) -> Dict[str, Any]:
     """
     Enriches raw company hiring information with source metadata, verified vs. general guidance
     separation, freshness calculation, and graceful fallbacks for missing data.
@@ -616,13 +708,18 @@ def enrich_company_hiring_guide(company_name: str, raw_details: Optional[Dict[st
         raw_details = {}
 
     d = dict(raw_details)
+    configured_stale_months = get_company_stale_months(stale_months)
 
-    # 1. Source Name & Source Link
+    # 1. Source Name, Source attribution & Source Link
+    raw_source = d.get("source")
     raw_source_name = d.get("source_name")
     raw_source_url = d.get("source_url")
 
     if raw_source_name and str(raw_source_name).strip():
         source_name = str(raw_source_name).strip()
+        source_is_default = False
+    elif raw_source and str(raw_source).strip():
+        source_name = str(raw_source).strip()
         source_is_default = False
     else:
         source_name = "Campus Placement Archives (Aggregated)"
@@ -635,29 +732,40 @@ def enrich_company_hiring_guide(company_name: str, raw_details: Optional[Dict[st
         if trimmed_url.startswith("http://") or trimmed_url.startswith("https://"):
             source_url = trimmed_url
 
+    if raw_source and str(raw_source).strip():
+        source = str(raw_source).strip()
+    elif not source_is_default and source_url:
+        source = f"{source_name} ({source_url})"
+    else:
+        source = source_name
+
     # 2. Last Updated & Freshness Calculation
     raw_last_updated = d.get("last_updated")
     dt, age_days = parse_last_updated_date(raw_last_updated)
     last_updated_display = format_last_updated_display(raw_last_updated)
-    is_outdated = is_hiring_guide_outdated(raw_last_updated, threshold_days=365)
+    is_outdated = is_hiring_guide_outdated(
+        raw_last_updated,
+        stale_months=configured_stale_months,
+    )
 
-    if not raw_last_updated:
+    if not raw_last_updated or dt is None:
         freshness_status = "unconfirmed"
         freshness_label = "Date Unconfirmed"
         freshness_badge = "secondary"
         outdated_warning = "The last updated date is unconfirmed for this company guide. Hiring criteria may differ for the current recruitment season."
     elif is_outdated:
+        month_word = "month" if configured_stale_months == 1 else "months"
         freshness_status = "outdated"
-        freshness_label = "Archive / Needs Refresh"
+        freshness_label = "Stale / Needs Refresh"
         freshness_badge = "warning"
         outdated_warning = (
-            f"This hiring guide was last updated on {last_updated_display} (over 12 months ago). "
+            f"This hiring guide was last updated on {last_updated_display} (over {configured_stale_months} {month_word} ago). "
             "Campus recruitment patterns and eligibility cutoffs may vary for the current season. "
             "Please cross-reference with the official company careers portal before applying."
         )
     else:
         freshness_status = "current"
-        freshness_label = "Current 2026 Season"
+        freshness_label = "Current Season"
         freshness_badge = "success"
         outdated_warning = None
 
@@ -673,6 +781,7 @@ def enrich_company_hiring_guide(company_name: str, raw_details: Optional[Dict[st
         "hiring_process": d.get("hiring_process") or "Hiring process stages currently undergoing season update.",
         "technical_rounds": d.get("technical_rounds") or "Technical round details currently being updated.",
         "hr_rounds": d.get("hr_rounds") or "HR and cultural evaluation details not specified.",
+        "source": source,
         "source_name": source_name,
         "source_url": source_url,
         "last_updated": last_updated_display,
@@ -691,12 +800,14 @@ def enrich_company_hiring_guide(company_name: str, raw_details: Optional[Dict[st
 
     # Update dictionary with enriched values while keeping all existing keys
     d["company_name"] = company_name
+    d["source"] = source
     d["source_name"] = source_name
     d["source_url"] = source_url
     d["source_is_default"] = source_is_default
     d["last_updated"] = raw_last_updated or "Not specified"
     d["last_updated_display"] = last_updated_display
     d["age_days"] = age_days
+    d["stale_threshold_months"] = configured_stale_months
     d["is_outdated"] = is_outdated
     d["freshness_status"] = freshness_status
     d["freshness_label"] = freshness_label

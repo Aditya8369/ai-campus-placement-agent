@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Job Offer &amp; Recruitment Scam Checker - AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="jobScamCheckerPage">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+      <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle rounded-pill px-3 py-1 mb-2">
+        Rule-Based &bull; Works Offline Without AI
+      </span>
+      <h1 class="h3 fw-bold mb-1">Job Offer &amp; Recruitment Scam Checker</h1>
+      <p class="text-secondary mb-0">
+        Paste a WhatsApp, Telegram, or email job message to check for registration fees, free-mail HR domains, urgency traps, unrealistic pay, and KYC phishing.
+      </p>
+    </div>
+    <div>
+      <a href="/companies" class="btn btn-outline-secondary btn-sm">Verified Company Directory</a>
+    </div>
+  </div>
+
+  <div class="alert alert-light border small text-secondary mb-4" role="note" id="scamCheckerPrivacyNote">
+    <i class="fa-solid fa-lock me-1 text-success" aria-hidden="true"></i>
+    <strong>Privacy by Default:</strong> Pasted messages are checked in memory only and are <strong>not stored</strong> on the server unless you explicitly check <em>Save this check</em>.
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <section class="card shadow-sm border-0 mb-4" aria-labelledby="scamPasteHeading">
+        <div class="card-header bg-white py-3">
+          <h2 id="scamPasteHeading" class="h5 fw-bold mb-0">Paste Job Posting or Recruiter Message</h2>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="/job-scam-checker" id="scamCheckerForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <div class="mb-3">
+              <label for="scamMessageInput" class="form-label small fw-semibold">Message or Offer Text</label>
+              <textarea id="scamMessageInput" name="message_text" rows="7" class="form-control"
+                placeholder="Paste the WhatsApp/Telegram message, recruiter email, or job link here...">{{ message_text or '' }}</textarea>
+            </div>
+
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="saveResultOptIn" name="save_result" value="1">
+              <label class="form-check-label small" for="saveResultOptIn">
+                Save this check summary to my account history (off by default)
+              </label>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-primary btn-sm px-4" id="btnCheckScamRisk">
+                Check Message Risk
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearScamInput">
+                Clear
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      {% if result %}
+      <section class="card shadow-sm border-0 mb-4" id="scamResultSection" aria-labelledby="scamResultHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h2 id="scamResultHeading" class="h5 fw-bold mb-0">Risk Assessment Result</h2>
+          {% set rl = result.risk_level %}
+          <span id="scamRiskLevelBadge" class="badge rounded-pill px-3 py-1 {{ 'bg-danger' if rl == 'high' else ('bg-warning text-dark' if rl == 'medium' else 'bg-success') }}">
+            {{ rl|upper }} RISK ({{ result.flag_count }} flag{{ '' if result.flag_count == 1 else 's' }})
+          </span>
+        </div>
+        <div class="card-body">
+          {% if not result.ok %}
+          <div class="alert alert-warning small mb-0">{{ result.error }}</div>
+          {% else %}
+          <p class="small fw-semibold mb-3" id="scamResultSummary">{{ result.summary }}</p>
+
+          {% if result.stored %}
+          <div class="alert alert-info small py-2 mb-3">
+            Summary saved to your history (ID: <code>{{ result.record_id }}</code>).
+          </div>
+          {% endif %}
+
+          {% if result.flags %}
+          <ul class="list-unstyled mb-0 d-flex flex-column gap-2" id="scamTriggeredFlagsList">
+            {% for flag in result.flags %}
+            <li class="p-3 rounded-3 border bg-light small">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                <strong class="text-dark">{{ flag.label }}</strong>
+                <span class="badge {{ 'bg-danger-subtle text-danger-emphasis border border-danger-subtle' if flag.severity == 'high' else 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' }}">
+                  {{ flag.severity|upper }}
+                </span>
+              </div>
+              <div class="text-muted font-monospace mb-1">Detected: &ldquo;{{ flag.matched_excerpt }}&rdquo;</div>
+              <div class="text-secondary">{{ flag.explanation }}</div>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div class="alert alert-success small mb-0">
+            No common scam indicators matched your message. Continue verifying through official company career pages.
+          </div>
+          {% endif %}
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
+    </div>
+
+    <!-- Right Column: Safe-Reporting Guidance & Opt-In Saved History -->
+    <div class="col-lg-5">
+      <section class="card shadow-sm border-0 mb-4" id="safeReportingGuidanceCard" aria-labelledby="safeReportingHeading">
+        <div class="card-header bg-white py-3">
+          <h2 id="safeReportingHeading" class="h5 fw-bold mb-0">
+            <i class="fa-solid fa-shield-halved text-primary me-2" aria-hidden="true"></i>Safe-Reporting Guidance
+          </h2>
+        </div>
+        <div class="card-body">
+          <ul class="list-unstyled mb-3 d-flex flex-column gap-3 small">
+            {% for guide in safe_reporting %}
+            <li class="p-2 px-3 rounded-3 bg-light border">
+              <div class="fw-bold text-dark mb-1">{{ guide.title }}</div>
+              <div class="text-secondary">{{ guide.detail }}</div>
+            </li>
+            {% endfor %}
+          </ul>
+          <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer" class="btn btn-outline-danger btn-sm w-100">
+            Visit National Cyber Crime Portal (cybercrime.gov.in)
+          </a>
+        </div>
+      </section>
+
+      {% if saved_checks %}
+      <section class="card shadow-sm border-0" aria-labelledby="savedScamHistoryHeading">
+        <div class="card-header bg-white py-3">
+          <h2 id="savedScamHistoryHeading" class="h6 fw-bold mb-0">Explicitly Saved Checks</h2>
+        </div>
+        <ul class="list-group list-group-flush small">
+          {% for rec in saved_checks %}
+          <li class="list-group-item">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="badge {{ 'bg-danger' if rec.risk_level == 'high' else ('bg-warning text-dark' if rec.risk_level == 'medium' else 'bg-success') }}">
+                {{ rec.risk_level|upper }} ({{ rec.flag_count }} flags)
+              </span>
+              <span class="text-muted">{{ rec.created_at[:10] }}</span>
+            </div>
+            <div class="text-truncate text-secondary">{{ rec.message_preview }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var clearBtn = document.getElementById("btnClearScamInput");
+    var inputEl = document.getElementById("scamMessageInput");
+    if (clearBtn && inputEl) {
+      clearBtn.addEventListener("click", function () {
+        inputEl.value = "";
+        inputEl.focus();
+      });
+    }
+  })();
+</script>
+{% endblock %}

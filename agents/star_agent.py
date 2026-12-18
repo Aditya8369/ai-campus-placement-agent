@@ -161,6 +161,7 @@ class StarEvaluationAgent:
         answer: str,
         question_type: str = "Behavioral",
         speech_metrics: Optional[Dict[str, Any]] = None,
+        simple_english: bool = False,
     ) -> Dict[str, Any]:
         """
         Performs a full STAR evaluation of candidate behavioral answers with verbal telemetry.
@@ -189,8 +190,13 @@ class StarEvaluationAgent:
                 speech_metrics_str=speech_metrics_str,
             )
 
+            system_inst = rendered.system_instruction
+            if simple_english:
+                from utils.simple_english_settings import apply_simple_english_instruction
+                system_inst = apply_simple_english_instruction(system_inst, True)
+
             raw_json = generate_json_response(
-                system_instruction=rendered.system_instruction,
+                system_instruction=system_inst,
                 prompt=rendered.user_prompt,
                 feature="interview",
             )

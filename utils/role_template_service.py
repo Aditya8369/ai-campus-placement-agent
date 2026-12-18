@@ -199,9 +199,10 @@ def load_role_templates(
         return []
 
     try:
-        with open(target_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except json.JSONDecodeError as exc:
+        from utils.dataset_cache_manager import DatasetCacheError, load_cached_json
+
+        data = load_cached_json(target_path, copy_result=True)
+    except DatasetCacheError as exc:
         err = f"Failed to parse role templates JSON at {target_path}: {exc}"
         logger.error(err)
         raise ValueError(err) from exc

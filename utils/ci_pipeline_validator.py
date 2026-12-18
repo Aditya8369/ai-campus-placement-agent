@@ -6,7 +6,7 @@ and CI report generator compatible with local development and GitHub Actions wor
 
 Features:
 1. CI Environment Validation:
-   - Python runtime check (3.10+)
+   - Python runtime check (3.11+ per pyproject.toml requires-python)
    - Core dependency integrity check (Flask, PyPDF2, pytest, python-dotenv, reportlab)
    - Configuration sanity check (.env, secret key requirements)
 2. Automated Test Matrix Runner:
@@ -34,7 +34,8 @@ from datetime import datetime, timezone
 logger = logging.getLogger(__name__)
 
 REQUIRED_PYTHON_MAJOR = 3
-REQUIRED_PYTHON_MINOR = 10
+REQUIRED_PYTHON_MINOR = 11
+SUPPORTED_PYTHON_VERSIONS = ("3.11", "3.12")
 
 CRITICAL_DEPENDENCIES = [
     "flask",

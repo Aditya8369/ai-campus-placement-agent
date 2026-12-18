@@ -103,6 +103,7 @@ class TestCompanyAssessmentSchemaAndData(unittest.TestCase):
                 "prep_tips": "Practice",
                 "eligibility": "60%",
                 "last_updated": "2026-10-20",
+                "source": "TestCorp (https://testcorp.example.com)",
                 "source_name": "TestCorp",
                 "source_url": "https://testcorp.example.com",
                 "assessment": "not-an-object",

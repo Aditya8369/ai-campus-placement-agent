@@ -29,8 +29,9 @@ def load_dsa_topics(data_path: Optional[Path] = None) -> Dict[str, Any]:
         logger.warning(f"DSA topics data file not found at {path}")
         return {"roles": [], "topics": []}
 
-    with open(path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    from utils.dataset_cache_manager import load_cached_json
+
+    data = load_cached_json(path)
 
     roles = data.get("roles") if isinstance(data.get("roles"), list) else []
     topics = data.get("topics") if isinstance(data.get("topics"), list) else []

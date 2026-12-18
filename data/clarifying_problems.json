@@ -1,0 +1,497 @@
+{
+  "schema_version": "1.0",
+  "problems": [
+    {
+      "id": "dup_transactions",
+      "title": "Find Duplicate Transactions",
+      "category": "Arrays & Hashing",
+      "difficulty": "Beginner",
+      "ambiguous_prompt": "Given a list of payment transactions, write a function to find and return all duplicate transactions.",
+      "ambiguities": [
+        {
+          "id": "dup_tx_def",
+          "dimension": "inputs",
+          "label": "Exact fields defining a duplicate",
+          "keywords": ["field", "fields", "same", "duplicate", "id", "timestamp", "time", "window", "merchant", "user", "amount", "exact"],
+          "model_question": "What fields make two transactions duplicates: identical transaction ID, or same sender, receiver, and amount within a specific time window?",
+          "why_it_matters": "Comparing only IDs vs fuzzy matching within a 60-second window requires completely different data structures."
+        },
+        {
+          "id": "dup_tx_scale",
+          "dimension": "constraints",
+          "label": "Input size, ordering & memory limits",
+          "keywords": ["size", "large", "sorted", "order", "limit", "constraint", "memory", "stream", "million", "count", "how many"],
+          "model_question": "How large can the transaction list be, does it fit in memory, and are records sorted by timestamp?",
+          "why_it_matters": "Streaming or sorted input enables O(1) or sliding-window checks instead of loading everything into a hash map."
+        },
+        {
+          "id": "dup_tx_edge",
+          "dimension": "edge_cases",
+          "label": "Edge cases (empty input, triplicates, null fields)",
+          "keywords": ["empty", "null", "missing", "negative", "three", "multiple", "triplicate", "zero", "refund", "currency"],
+          "model_question": "How should we handle empty input, missing fields, different currencies, or a transaction repeated three or more times?",
+          "why_it_matters": "Deciding whether triplicates appear once or multiple times prevents off-by-one output bugs."
+        },
+        {
+          "id": "dup_tx_out",
+          "dimension": "expected_output",
+          "label": "Output format and ordering",
+          "keywords": ["return", "output", "format", "order", "sort", "pair", "pairs", "grouped", "unique", "extra"],
+          "model_question": "Should the function return every duplicate copy, only the extra copies, grouped pairs, or just IDs, and in what order?",
+          "why_it_matters": "Returning grouped duplicates vs unique duplicate IDs changes both the return type and complexity."
+        }
+      ]
+    },
+    {
+      "id": "top_k_queries",
+      "title": "Top K Frequent Search Queries",
+      "category": "Heaps & Counting",
+      "difficulty": "Intermediate",
+      "ambiguous_prompt": "Design a solution that returns the top K most searched queries.",
+      "ambiguities": [
+        {
+          "id": "topk_case",
+          "dimension": "inputs",
+          "label": "Case sensitivity, whitespace & query normalization",
+          "keywords": ["case", "uppercase", "lowercase", "whitespace", "space", "trim", "normalize", "punctuation", "unicode"],
+          "model_question": "Are queries case-sensitive, and should leading/trailing whitespace or punctuation be normalized first?",
+          "why_it_matters": "Without clarifying normalization, 'Python' and 'python ' might be miscounted separately."
+        },
+        {
+          "id": "topk_stream",
+          "dimension": "constraints",
+          "label": "Static batch vs live stream & value of K",
+          "keywords": ["stream", "static", "batch", "real-time", "realtime", "k", "n", "size", "memory", "time window", "day", "hour"],
+          "model_question": "Is the input a static array or a continuous real-time stream, and how big can N and K be?",
+          "why_it_matters": "A static batch suits bucket sort or min-heap; a massive stream may need sliding windows or Count-Min Sketch."
+        },
+        {
+          "id": "topk_ties",
+          "dimension": "edge_cases",
+          "label": "Tie-breaking and K larger than unique count",
+          "keywords": ["tie", "ties", "equal", "lexicographical", "alphabetical", "k", "empty", "zero", "negative", "unique"],
+          "model_question": "How should ties in frequency be broken (lexicographically or recency), and what if K is 0 or exceeds unique queries?",
+          "why_it_matters": "Tie-breaking rules directly determine comparator logic in a min-heap."
+        },
+        {
+          "id": "topk_out",
+          "dimension": "expected_output",
+          "label": "Whether counts and exact sort order are needed",
+          "keywords": ["output", "return", "frequency", "frequencies", "count", "counts", "sorted", "order", "list", "format"],
+          "model_question": "Should the output include each query's frequency count, and must the returned K items be sorted by rank?",
+          "why_it_matters": "Quickselect avoids full sorting if any order of the top K is acceptable."
+        }
+      ]
+    },
+    {
+      "id": "merge_meetings",
+      "title": "Merge Overlapping Calendar Meetings",
+      "category": "Intervals",
+      "difficulty": "Beginner",
+      "ambiguous_prompt": "Given a collection of meeting intervals, merge any meetings that overlap.",
+      "ambiguities": [
+        {
+          "id": "mm_touching",
+          "dimension": "inputs",
+          "label": "Touching endpoints & timestamp units",
+          "keywords": ["touch", "touching", "adjacent", "boundary", "inclusive", "exclusive", "end", "start", "unit", "timezone", "format"],
+          "model_question": "Are back-to-back meetings like [1, 2] and [2, 3] considered overlapping, and what type/unit are timestamps?",
+          "why_it_matters": "Half-open vs closed intervals flips `next.start <= cur.end` to `<`."
+        },
+        {
+          "id": "mm_sorted",
+          "dimension": "constraints",
+          "label": "Pre-sorted guarantee and in-place mutation",
+          "keywords": ["sorted", "order", "mutate", "in-place", "inplace", "modify", "limit", "size", "length", "n"],
+          "model_question": "Are intervals already sorted by start time, and am I allowed to sort/mutate the input array in place?",
+          "why_it_matters": "Pre-sorted input drops time complexity from O(n log n) to O(n)."
+        },
+        {
+          "id": "mm_edge",
+          "dimension": "edge_cases",
+          "label": "Empty list, zero-length intervals, invalid start > end",
+          "keywords": ["empty", "zero", "point", "invalid", "negative", "midnight", "overnight", "single", "duplicate"],
+          "model_question": "Can we receive an empty list, zero-duration events [5, 5], or invalid intervals where start > end?",
+          "why_it_matters": "Guards prevent crashes on empty arrays or inverted ranges."
+        },
+        {
+          "id": "mm_out",
+          "dimension": "expected_output",
+          "label": "Output ordering and extra metadata preservation",
+          "keywords": ["order", "sort", "output", "return", "title", "attendee", "metadata", "count", "list"],
+          "model_question": "Should merged intervals be returned sorted chronologically, and do intervals carry titles/attendees to combine?",
+          "why_it_matters": "Carrying metadata requires merging participant lists rather than just [start, end] pairs."
+        }
+      ]
+    },
+    {
+      "id": "shortest_path",
+      "title": "Shortest Path Between Two Locations",
+      "category": "Graphs",
+      "difficulty": "Intermediate",
+      "ambiguous_prompt": "Given a network of locations and connections, find the shortest path from start to destination.",
+      "ambiguities": [
+        {
+          "id": "sp_weights",
+          "dimension": "inputs",
+          "label": "Directed vs undirected & edge weights",
+          "keywords": ["weighted", "weight", "weights", "directed", "undirected", "negative", "cost", "distance", "graph", "cycle"],
+          "model_question": "Is the graph directed or undirected, are edges weighted, and can edge weights be zero or negative?",
+          "why_it_matters": "Unweighted -> BFS, non-negative weights -> Dijkstra, negative weights -> Bellman-Ford."
+        },
+        {
+          "id": "sp_scale",
+          "dimension": "constraints",
+          "label": "Graph size, density, and dynamic updates",
+          "keywords": ["node", "nodes", "edge", "edges", "sparse", "dense", "size", "vertices", "multiple", "queries"],
+          "model_question": "How many vertices and edges are there, and are we answering one query or many all-pairs queries?",
+          "why_it_matters": "Dense multi-query graphs favor Floyd-Warshall or precomputation over per-query Dijkstra."
+        },
+        {
+          "id": "sp_edge",
+          "dimension": "edge_cases",
+          "label": "Unreachable destination, start == end, disconnected graph",
+          "keywords": ["unreachable", "disconnected", "no path", "same", "start", "missing", "not found", "self", "loop", "cycle"],
+          "model_question": "What should be returned if no path exists, or if the start and destination nodes are identical?",
+          "why_it_matters": "Avoids returning infinity or failing on disconnected components."
+        },
+        {
+          "id": "sp_out",
+          "dimension": "expected_output",
+          "label": "Distance scalar vs reconstructed node sequence",
+          "keywords": ["distance", "length", "cost", "path", "nodes", "list", "route", "return", "output", "tie"],
+          "model_question": "Do you only need the minimum total distance, or must we reconstruct the full list of nodes along the path?",
+          "why_it_matters": "Path reconstruction requires tracking parent pointers and handling multiple shortest-path ties."
+        }
+      ]
+    },
+    {
+      "id": "rate_limiter",
+      "title": "API Rate Limiter Service",
+      "category": "System Design & Coding",
+      "difficulty": "Advanced",
+      "ambiguous_prompt": "Implement a rate limiter that restricts how often requests are allowed.",
+      "ambiguities": [
+        {
+          "id": "rl_key",
+          "dimension": "inputs",
+          "label": "Rate-limit key granularity & clock source",
+          "keywords": ["user", "ip", "api key", "key", "client", "endpoint", "limit", "window", "per", "identifier"],
+          "model_question": "Are limits enforced per user ID, IP address, API key, or per endpoint, and what are the exact limits?",
+          "why_it_matters": "IP throttling behind NAT differs drastically from authenticated per-user quotas."
+        },
+        {
+          "id": "rl_dist",
+          "dimension": "constraints",
+          "label": "Single server vs distributed cluster & algorithm type",
+          "keywords": ["distributed", "server", "redis", "concurrent", "thread", "sliding", "fixed", "token", "bucket", "burst", "scale"],
+          "model_question": "Is this single-process or distributed across instances, and do you prefer fixed window, sliding window, or token bucket?",
+          "why_it_matters": "Fixed windows allow boundary bursts; distributed deployments need shared atomic state like Redis."
+        },
+        {
+          "id": "rl_edge",
+          "dimension": "edge_cases",
+          "label": "Clock skew, missing identifier, failure mode",
+          "keywords": ["fail", "open", "closed", "clock", "missing", "header", "timeout", "burst", "race", "unavailable"],
+          "model_question": "If the backing store is unreachable, should the limiter fail open or closed, and how are unauthenticated requests keyed?",
+          "why_it_matters": "Failing closed during Redis downtime can cause a full site outage."
+        },
+        {
+          "id": "rl_out",
+          "dimension": "expected_output",
+          "label": "Boolean response vs HTTP 429 & Retry-After headers",
+          "keywords": ["429", "header", "retry", "return", "boolean", "remaining", "response", "output", "status"],
+          "model_question": "Should the API return a boolean or full HTTP 429 metadata including Retry-After and remaining quota?",
+          "why_it_matters": "Returning Retry-After requires calculating the next window/token refill timestamp."
+        }
+      ]
+    },
+    {
+      "id": "valid_anagram",
+      "title": "Valid Anagram / String Match",
+      "category": "Strings",
+      "difficulty": "Beginner",
+      "ambiguous_prompt": "Write a function to check if two strings are anagrams of each other.",
+      "ambiguities": [
+        {
+          "id": "va_charset",
+          "dimension": "inputs",
+          "label": "Character set, case sensitivity & spaces",
+          "keywords": ["case", "lowercase", "uppercase", "space", "spaces", "whitespace", "punctuation", "ascii", "unicode", "utf"],
+          "model_question": "Should we treat uppercase/lowercase as equal, ignore spaces/punctuation, and support Unicode beyond lowercase ASCII?",
+          "why_it_matters": "ASCII-26 array [26] breaks immediately on spaces, digits, uppercase, or Unicode characters."
+        },
+        {
+          "id": "va_scale",
+          "dimension": "constraints",
+          "label": "String length & time/space constraints",
+          "keywords": ["length", "size", "memory", "space", "o(1)", "sort", "hash", "large", "stream"],
+          "model_question": "How long can the strings be, and are we optimizing for O(n) time or O(1) extra space?",
+          "why_it_matters": "Sorting uses O(n log n) time; hash map counting takes O(n) time and O(k) space."
+        },
+        {
+          "id": "va_edge",
+          "dimension": "edge_cases",
+          "label": "Empty strings, identical strings, null inputs",
+          "keywords": ["empty", "identical", "same", "null", "none", "length", "mismatch", "single"],
+          "model_question": "Are two empty strings or two identical strings considered valid anagrams, and can inputs be null?",
+          "why_it_matters": "Clarifying identical/empty definitions avoids surprise test assertions."
+        },
+        {
+          "id": "va_out",
+          "dimension": "expected_output",
+          "label": "Strict boolean vs diff / normalization behavior",
+          "keywords": ["boolean", "true", "false", "return", "output", "exception", "raise", "error"],
+          "model_question": "Should we strictly return a boolean, or raise an error/return details on invalid non-string input?",
+          "why_it_matters": "Sets contract for caller validation."
+        }
+      ]
+    },
+    {
+      "id": "serialize_tree",
+      "title": "Serialize and Deserialize Tree",
+      "category": "Trees",
+      "difficulty": "Intermediate",
+      "ambiguous_prompt": "Write functions to convert a tree into a string and rebuild it back into the original tree.",
+      "ambiguities": [
+        {
+          "id": "st_shape",
+          "dimension": "inputs",
+          "label": "Binary tree vs N-ary tree & node value types",
+          "keywords": ["binary", "bst", "n-ary", "nary", "children", "value", "type", "string", "negative", "float", "duplicate"],
+          "model_question": "Is this a standard binary tree, a BST, or a general N-ary tree, and what data types can node values hold?",
+          "why_it_matters": "N-ary trees need child-count markers; string node values containing commas require escaping."
+        },
+        {
+          "id": "st_compact",
+          "dimension": "constraints",
+          "label": "Tree depth, node count, and compact size constraint",
+          "keywords": ["compact", "size", "depth", "recursion", "skewed", "limit", "json", "iterative", "stack", "format"],
+          "model_question": "What is the max tree size/depth (stack overflow risk on skewed trees), and must the encoded string be compact?",
+          "why_it_matters": "Deep skewed trees can overflow recursion stacks unless serialized iteratively via BFS/stack."
+        },
+        {
+          "id": "st_edge",
+          "dimension": "edge_cases",
+          "label": "Empty tree (null root), negative numbers, delimiter collision",
+          "keywords": ["empty", "null", "none", "delimiter", "comma", "special", "negative", "duplicate", "cycles"],
+          "model_question": "How should a null/empty tree serialize, and could node values contain our chosen delimiter character?",
+          "why_it_matters": "Delimiter collisions silently corrupt deserialized tree values."
+        },
+        {
+          "id": "st_out",
+          "dimension": "expected_output",
+          "label": "String format readability & equality semantics",
+          "keywords": ["format", "human", "readable", "exact", "structure", "value", "equal", "output", "return"],
+          "model_question": "Does the serialized string need a specific format like JSON or pre-order text, or can we pick any lossless encoding?",
+          "why_it_matters": "Choosing a custom compact encoding vs standard JSON alters parser complexity."
+        }
+      ]
+    },
+    {
+      "id": "paginate_feed",
+      "title": "Paginate Feed Results",
+      "category": "Backend & Databases",
+      "difficulty": "Intermediate",
+      "ambiguous_prompt": "Build an endpoint that returns paginated items for an activity feed.",
+      "ambiguities": [
+        {
+          "id": "pf_cursor",
+          "dimension": "inputs",
+          "label": "Offset pagination vs cursor pagination & sort field",
+          "keywords": ["offset", "cursor", "page", "limit", "sort", "order", "timestamp", "id", "filter"],
+          "model_question": "Should pagination use page/offset or stable keyset cursors, and what field determines feed order?",
+          "why_it_matters": "Offset pagination drifts/duplicates items when new posts arrive in live feeds."
+        },
+        {
+          "id": "pf_limits",
+          "dimension": "constraints",
+          "label": "Default/max page size and latency SLA",
+          "keywords": ["max", "default", "page size", "limit", "latency", "scale", "count", "how many", "performance"],
+          "model_question": "What are the default and maximum allowed page sizes so a client cannot request 100,000 rows at once?",
+          "why_it_matters": "Uncapped `limit` exposes endpoints to memory exhaustion."
+        },
+        {
+          "id": "pf_edge",
+          "dimension": "edge_cases",
+          "label": "Deleted items, concurrent inserts, out-of-bounds cursor/page",
+          "keywords": ["delete", "insert", "new", "duplicate", "out of range", "empty", "invalid", "cursor", "expired"],
+          "model_question": "What happens if items are inserted or deleted while paging, or if a client passes a negative/malformed cursor?",
+          "why_it_matters": "Requires validation errors (400) vs graceful empty pages."
+        },
+        {
+          "id": "pf_out",
+          "dimension": "expected_output",
+          "label": "Total count requirement & envelope metadata",
+          "keywords": ["total", "count", "has_next", "next_cursor", "metadata", "envelope", "return", "output", "json"],
+          "model_question": "Do callers need exact `total_count` (expensive COUNT(*) query) or just `has_more` and `next_cursor`?",
+          "why_it_matters": "Computing exact COUNT(*) on large filtered tables often hurts database performance."
+        }
+      ]
+    },
+    {
+      "id": "stream_median",
+      "title": "Calculate Median of Stream",
+      "category": "Heaps & Data Streams",
+      "difficulty": "Advanced",
+      "ambiguous_prompt": "Track incoming numbers and report the median value whenever queried.",
+      "ambiguities": [
+        {
+          "id": "sm_types",
+          "dimension": "inputs",
+          "label": "Number range, floats vs integers & sliding window",
+          "keywords": ["int", "integer", "float", "decimal", "negative", "range", "window", "bounded", "all", "sliding"],
+          "model_question": "Are values bounded integers, arbitrary floats, or scoped to a sliding window of the last W items?",
+          "why_it_matters": "Bounded ints allow histogram buckets; unbounded needs dual heaps; sliding window requires lazy heap deletion."
+        },
+        {
+          "id": "sm_ratio",
+          "dimension": "constraints",
+          "label": "Read vs write ratio and memory ceiling",
+          "keywords": ["read", "write", "query", "frequency", "memory", "exact", "approximate", "latency", "throughput"],
+          "model_question": "Must the median be exact or approximate (e.g., t-digest), and is the workload write-heavy or read-heavy?",
+          "why_it_matters": "Approximate streaming quantiles save huge memory when millions of readings arrive."
+        },
+        {
+          "id": "sm_edge",
+          "dimension": "edge_cases",
+          "label": "Empty stream query, integer overflow, NaN/Inf",
+          "keywords": ["empty", "zero", "no element", "overflow", "duplicate", "nan", "odd", "even"],
+          "model_question": "What should `getMedian()` return when zero numbers have been added, and can large numbers overflow on `(a + b) / 2`?",
+          "why_it_matters": "Calling `(a+b)/2` risks overflow if not computed carefully; empty calls need clear exception/None behavior."
+        },
+        {
+          "id": "sm_out",
+          "dimension": "expected_output",
+          "label": "Even-length tie rule & return precision",
+          "keywords": ["even", "average", "mean", "float", "precision", "lower", "upper", "return", "output"],
+          "model_question": "When the count is even, should we return the floating-point average of the two middle values or one of them?",
+          "why_it_matters": "Determines float vs integer return signature."
+        }
+      ]
+    },
+    {
+      "id": "phone_normalize",
+      "title": "Normalize Phone Directory",
+      "category": "Strings & Validation",
+      "difficulty": "Beginner",
+      "ambiguous_prompt": "Clean and normalize a list of user-submitted phone numbers so we can match duplicates.",
+      "ambiguities": [
+        {
+          "id": "pn_country",
+          "dimension": "inputs",
+          "label": "International numbers vs single country & extensions",
+          "keywords": ["country", "code", "international", "e164", "extension", "ext", "plus", "format", "region", "default"],
+          "model_question": "Are all numbers from one country (e.g. +91 / +1), or international with default region assumptions and extensions?",
+          "why_it_matters": "A 10-digit number means different things across countries without a default country code."
+        },
+        {
+          "id": "pn_scale",
+          "dimension": "constraints",
+          "label": "Allowed separators & library availability",
+          "keywords": ["character", "parentheses", "dash", "hyphen", "space", "library", "regex", "batch", "size"],
+          "model_question": "What formatting characters/letters (vanity numbers like 1-800-FLOWERS) can appear, and can we use a standard parsing library?",
+          "why_it_matters": "Writing naive string stripping misses country-specific length and prefix rules."
+        },
+        {
+          "id": "pn_edge",
+          "dimension": "edge_cases",
+          "label": "Invalid/too-short numbers & leading zeros",
+          "keywords": ["invalid", "short", "long", "leading zero", "null", "empty", "missing", "junk", "error"],
+          "model_question": "Should malformed or invalid-length numbers be dropped, marked invalid, or kept raw?",
+          "why_it_matters": "Dropping silent invalid entries vs returning error statuses alters data pipeline integrity."
+        },
+        {
+          "id": "pn_out",
+          "dimension": "expected_output",
+          "label": "Canonical format (E.164 vs digits only) & deduplication",
+          "keywords": ["e.164", "e164", "output", "return", "format", "deduplicate", "unique", "map", "preserve"],
+          "model_question": "What canonical output format do you want (e.g., E.164 like '+919876543210'), and should duplicates be removed or mapped?",
+          "why_it_matters": "Downstream SMS gateways usually require strict E.164 strings."
+        }
+      ]
+    },
+    {
+      "id": "lru_cache",
+      "title": "LRU Cache Design",
+      "category": "Design & Data Structures",
+      "difficulty": "Intermediate",
+      "ambiguous_prompt": "Design and implement an LRU (Least Recently Used) cache.",
+      "ambiguities": [
+        {
+          "id": "lru_types",
+          "dimension": "inputs",
+          "label": "Key/value types, TTL expiry & capacity units",
+          "keywords": ["type", "key", "value", "capacity", "size", "bytes", "ttl", "expire", "expiration", "overwrite"],
+          "model_question": "Is capacity measured by item count or memory bytes, and do entries also have a TTL expiration time?",
+          "why_it_matters": "Byte-weighted caches or TTL expiry require min-heaps/sweeps alongside eviction order."
+        },
+        {
+          "id": "lru_conc",
+          "dimension": "constraints",
+          "label": "Thread safety & O(1) latency bounds",
+          "keywords": ["thread", "concurrent", "concurrency", "lock", "o(1)", "latency", "performance", "sync"],
+          "model_question": "Does the cache need to be thread-safe for concurrent reads/writes, and must `get` and `put` run in O(1)?",
+          "why_it_matters": "Concurrency requires fine-grained locking or sharded segments."
+        },
+        {
+          "id": "lru_edge",
+          "dimension": "edge_cases",
+          "label": "Capacity <= 0, null values, update existing key recency",
+          "keywords": ["zero", "capacity", "negative", "null", "none", "existing", "update", "overwrite", "miss"],
+          "model_question": "Can capacity be 0, can values be null/None, and does updating an existing key count as recent use?",
+          "why_it_matters": "Distinguishing a cache miss from a stored null value requires sentinel objects."
+        },
+        {
+          "id": "lru_out",
+          "dimension": "expected_output",
+          "label": "Cache miss return value & eviction callbacks",
+          "keywords": ["miss", "-1", "none", "null", "return", "output", "evict", "callback", "stats", "hit"],
+          "model_question": "What should `get` return on a miss (-1, null/None, or Optional), and do you need an eviction callback or hit/miss metrics?",
+          "why_it_matters": "Negative keys make returning -1 ambiguous on cache misses."
+        }
+      ]
+    },
+    {
+      "id": "url_shortener",
+      "title": "URL Shortener Service",
+      "category": "System Design",
+      "difficulty": "Intermediate",
+      "ambiguous_prompt": "Design a URL shortener that takes a long URL and produces a short link.",
+      "ambiguities": [
+        {
+          "id": "url_custom",
+          "dimension": "inputs",
+          "label": "Custom aliases, duplicate URLs & link expiry",
+          "keywords": ["custom", "alias", "same", "duplicate", "unique", "expiry", "expire", "ttl", "validation", "scheme"],
+          "model_question": "Should users pick custom short aliases, and should submitting the same long URL twice reuse the same short code?",
+          "why_it_matters": "Deduplicating long URLs changes write-path indexing and prevents user-scoped analytics."
+        },
+        {
+          "id": "url_scale",
+          "dimension": "constraints",
+          "label": "Traffic scale, short code length & read/write ratio",
+          "keywords": ["qps", "rps", "traffic", "scale", "read", "write", "length", "characters", "retention", "years"],
+          "model_question": "What are the expected reads/writes per second, required short-code length, and link retention period?",
+          "why_it_matters": "Drives Base62 key-space size (e.g., 7 chars = 3.5T URLs) and caching tier sizing."
+        },
+        {
+          "id": "url_edge",
+          "dimension": "edge_cases",
+          "label": "Malicious/self-referential URLs, expired links, collisions",
+          "keywords": ["invalid", "malicious", "spam", "loop", "expired", "404", "410", "collision", "delete"],
+          "model_question": "How should we block self-referential loops/phishing URLs, handle hash collisions, and respond when a link expires?",
+          "why_it_matters": "Security checks prevent open redirect abuse and infinite redirect loops."
+        },
+        {
+          "id": "url_out",
+          "dimension": "expected_output",
+          "label": "301 vs 302 redirect code and click analytics",
+          "keywords": ["301", "302", "redirect", "analytics", "click", "clicks", "count", "output", "return"],
+          "model_question": "Should redirects return HTTP 301 (cached by browsers) or 302 (enables click tracking analytics)?",
+          "why_it_matters": "301 caches in browsers and hides subsequent click analytics from your servers."
+        }
+      ]
+    }
+  ]
+}

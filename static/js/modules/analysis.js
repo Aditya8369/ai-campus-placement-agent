@@ -703,13 +703,13 @@ export function initFormUpload() {
       title = "Resume Analysis & ATS";
       const score = secData.ats_score || (secData.ats_breakdown && secData.ats_breakdown.total_score) || 75;
       const strengthsCount = Array.isArray(secData.strengths) ? secData.strengths.length : 0;
-      const summary = secData.summary || secData.overall_feedback || "Analysis completed.";
+      const safeSummary = escapeHtml(secData.summary || secData.overall_feedback || "Analysis completed.");
       contentHtml = `
         <div class="d-flex align-items-center justify-content-between mb-1">
-          <span class="small fw-semibold text-dark">ATS Score: <strong>${score}/100</strong></span>
+          <span class="small fw-semibold text-dark">ATS Score: <strong>${escapeHtml(score)}/100</strong></span>
           <span class="small text-muted">${strengthsCount} strengths identified</span>
         </div>
-        <p class="small text-secondary mb-0 text-truncate" title="${summary}">${summary}</p>
+        <p class="small text-secondary mb-0 text-truncate" title="${safeSummary}">${safeSummary}</p>
       `;
     } else if (secName === "job_match") {
       title = "Job Description Match";
@@ -743,12 +743,12 @@ export function initFormUpload() {
         <span class="small fw-semibold text-dark">${hrCount + techCount + behCount} customized interview questions (Technical, HR, Behavioral) generated</span>
       `;
     } else {
-      contentHtml = `<p class="small text-secondary mb-0">${typeof secData === "string" ? secData : "Section generated."}</p>`;
+      contentHtml = `<p class="small text-secondary mb-0">${escapeHtml(typeof secData === "string" ? secData : "Section generated.")}</p>`;
     }
 
     card.innerHTML = `
       <div class="d-flex align-items-center justify-content-between mb-1">
-        <strong class="small text-primary"><i class="fa-solid fa-file-lines me-1"></i> ${title}</strong>
+        <strong class="small text-primary"><i class="fa-solid fa-file-lines me-1"></i> ${escapeHtml(title)}</strong>
         ${badgeHtml}
       </div>
       ${contentHtml}
