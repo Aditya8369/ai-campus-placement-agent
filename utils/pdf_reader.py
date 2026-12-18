@@ -295,9 +295,18 @@ def validate_docx_content(file_input: Union[str, bytes, io.BytesIO, Any]) -> Tup
         else:
             return False, "Unsupported file input type for DOCX verification."
 
-        if header.startswith(DOCX_MAGIC_BYTES):
-            return True, ""
-        return False, "The uploaded file is not a valid Word document (.docx). Please upload a genuine .docx resume."
+        if not header.startswith(DOCX_MAGIC_BYTES):
+            return False, "The uploaded file is not a valid Word document (.docx). Please upload a genuine .docx resume."
+
+        from utils.docx_archive_guard import validate_docx_archive
+
+        guard_res = validate_docx_archive(file_input)
+        if not guard_res.get("safe"):
+            return False, str(
+                guard_res.get("message")
+                or "The uploaded DOCX file exceeds archive safety limits and was rejected."
+            )
+        return True, ""
     except Exception as exc:
         logger.error(f"Error checking DOCX magic bytes: {exc}")
         return False, f"Failed to verify DOCX document signature: {str(exc)}"
@@ -773,6 +782,22 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
     if isinstance(docx_source, str) and not os.path.exists(docx_source):
         logger.error(f"DOCX file not found: {docx_source}")
         raise FileNotFoundError(f"Resume file was not found at path: {docx_source}")
+
+    # Pre-parse ZIP bomb & archive structure guard before opening with python-docx (#2071)
+    from utils.docx_archive_guard import validate_docx_archive
+
+    archive_guard = validate_docx_archive(docx_source)
+    if not archive_guard.get("safe"):
+        guard_msg = str(
+            archive_guard.get("message")
+            or "The uploaded DOCX file failed archive safety checks and was rejected."
+        )
+        logger.warning(
+            "DOCX rejected by pre-parse archive guard (reason=%s): %s",
+            archive_guard.get("reason"),
+            guard_msg,
+        )
+        raise ValueError(guard_msg)
 
     # Scan uploaded DOCX with ClamAV before parsing (#1812)
     if isinstance(docx_source, str):
