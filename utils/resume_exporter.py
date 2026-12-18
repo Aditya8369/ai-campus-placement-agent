@@ -18,7 +18,7 @@ _LAZY_EXPORT_ATTRS = {
     "RGBColor": ("docx.shared", "RGBColor"),
     "WD_ALIGN_PARAGRAPH": ("docx.enum.text", "WD_ALIGN_PARAGRAPH"),
     "letter": ("reportlab.lib.pagesizes", "letter"),
-    "colors": ("reportlab.lib", "colors"),
+    "colors": ("reportlab.lib.colors", None),
     "getSampleStyleSheet": ("reportlab.lib.styles", "getSampleStyleSheet"),
     "ParagraphStyle": ("reportlab.lib.styles", "ParagraphStyle"),
     "SimpleDocTemplate": ("reportlab.platypus", "SimpleDocTemplate"),
@@ -39,6 +39,20 @@ def __getattr__(name: str) -> Any:
         return obj
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
+
+def _ensure_pdf_export_deps() -> None:
+    """Populate lazy ReportLab dependencies into module globals for PDF export."""
+    for name, (mod_path, attr) in _LAZY_EXPORT_ATTRS.items():
+        if not mod_path.startswith("docx") and name not in globals():
+            globals()[name] = lazy_import(mod_path, attr)
+
+
+def _ensure_docx_export_deps() -> None:
+    """Populate lazy python-docx dependencies into module globals for DOCX export."""
+    for name, (mod_path, attr) in _LAZY_EXPORT_ATTRS.items():
+        if mod_path.startswith("docx") and name not in globals():
+            globals()[name] = lazy_import(mod_path, attr)
+
 logger = logging.getLogger(__name__)
 
 
@@ -51,6 +65,7 @@ def generate_optimized_resume_docx(
     the finalized, AI-optimized bullet points.
     Returns the file path of the generated document.
     """
+    _ensure_docx_export_deps()
     if metadata is None:
         metadata = {}
 
@@ -144,6 +159,7 @@ def generate_optimized_resume_pdf(
     the finalized, AI-optimized bullet points.
     Returns the file path of the generated document.
     """
+    _ensure_pdf_export_deps()
     if metadata is None:
         metadata = {}
 
