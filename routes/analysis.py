@@ -201,6 +201,11 @@ from utils.role_template_service import (
     get_role_template_by_id,
     format_role_template_as_job_description,
 )
+from utils.core_branch_tracks import (
+    format_branch_track_as_job_description,
+    get_branch_track_by_id,
+    list_branch_tracks,
+)
 from utils.resume_generator import (
     get_available_templates,
     generate_resume_docx,
@@ -232,6 +237,8 @@ from utils.pdf_metadata_service import (
     get_or_compute_pdf_metadata_hygiene,
     generate_suggested_filename,
 )
+
+from utils.simple_english_settings import resolve_request_simple_english
 
 logger = logging.getLogger(__name__)
 
@@ -341,6 +348,10 @@ def index() -> str:
     companies_list = get_available_companies()
     student_id = flask_session.get("user_id")
     role_templates = load_role_templates()
+    try:
+        core_branch_tracks = list_branch_tracks()
+    except Exception:
+        core_branch_tracks = []
 
     stored_resumes = []
     if student_id:
@@ -354,6 +365,7 @@ def index() -> str:
         "index.html",
         companies=companies_list,
         role_templates=role_templates,
+        core_branch_tracks=core_branch_tracks,
         saved_job_descriptions=get_saved_job_descriptions(student_id) if student_id else [],
         stored_resumes=stored_resumes,
         jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
@@ -519,6 +531,20 @@ def analyze():
                 ):
                     job_description = format_role_template_as_job_description(role_template)
 
+        # Optional core engineering branch track selection (#1953) without altering software-role flows
+        selected_branch_track_id = (
+            request.form.get("branch_track")
+            or request.form.get("branch_track_id")
+            or ""
+        ).strip()
+        if selected_branch_track_id and not selected_role_id:
+            branch_track = get_branch_track_by_id(selected_branch_track_id)
+            if branch_track:
+                flask_session["active_core_branch_track"] = branch_track["id"]
+                flask_session["active_target_role"] = f"{branch_track['name']} (Core Track)"
+                if not job_description:
+                    job_description = format_branch_track_as_job_description(branch_track)
+
         jd_info = resolve_submitted_job_description(
             job_description,
             client_was_truncated=request.form.get("jd_was_truncated"),
@@ -609,9 +635,12 @@ def analyze():
             if raw_comp:
                 batch_companies = [c.strip() for c in raw_comp.split(",") if c.strip()]
 
+        simple_english = resolve_request_simple_english(student_id)
+
         if request.form.get("batch_mode") == "true" or (batch_companies and len(batch_companies) > 1):
             if not batch_companies:
                 batch_companies = [selected_company] if selected_company != "General" else ["Google", "Microsoft", "Amazon", "TCS"]
+            batch_kwargs = {"simple_english": True} if simple_english else {}
             batch_payload = run_batch_company_comparison(
                 resume_text=extracted_resume_text,
                 companies=batch_companies,
@@ -619,7 +648,8 @@ def analyze():
                 resume_filename=resume_filename,
                 student_id=student_id,
                 coordinator_agent=coordinator_agent,
-                save_to_db=True
+                save_to_db=True,
+                **batch_kwargs,
             )
             redirect_url = url_for("view_batch_compare", batch_id=batch_payload["batch_id"])
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -642,7 +672,16 @@ def analyze():
             request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
-        input_hash = compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        input_hash = (
+            compute_analysis_hash(
+                extracted_resume_text,
+                job_description,
+                selected_company,
+                simple_english=True,
+            )
+            if simple_english
+            else compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        )
 
         if not force_rerun:
             cached_record = get_cached_analysis(input_hash, student_id=student_id)
@@ -666,6 +705,7 @@ def analyze():
             )
             stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
             stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
+            async_kwargs = {"simple_english": True} if simple_english else {}
             start_async_analysis(
                 task=task,
                 coordinator_agent=coordinator_agent,
@@ -678,7 +718,8 @@ def analyze():
                 student_id=student_id,
                 format_compatibility=format_compatibility,
                 pdf_metadata_hygiene=pdf_metadata_hygiene,
-                pdf_link_audit=pdf_link_audit
+                pdf_link_audit=pdf_link_audit,
+                **async_kwargs,
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
@@ -695,11 +736,14 @@ def analyze():
 
         # Synchronous execution fallback (preserves 100% test compatibility)
         is_basic_analysis = False
+        fallback_notice = None
         try:
+            analyze_kwargs = {"simple_english": True} if simple_english else {}
             analysis_payload = coordinator_agent.analyze(
                 resume_text=extracted_resume_text,
                 job_description=job_description,
-                company_name=selected_company
+                company_name=selected_company,
+                **analyze_kwargs,
             )
         except (AIAnalysisError, Exception) as aie:
             friendly_err = format_ai_error_for_user(aie)
@@ -712,6 +756,7 @@ def analyze():
                 error_reason=scrub_api_key(friendly_err)
             )
             is_basic_analysis = True
+            fallback_notice = friendly_err
 
         stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
         stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
@@ -729,6 +774,11 @@ def analyze():
                 analysis_payload["contact_audit"] = audit_contact_details(extracted_resume_text)
             except Exception as contact_err:
                 logger.warning(f"Non-blocking contact audit error: {contact_err}")
+            try:
+                from utils.template_phrase_detector import detect_overused_template_bullets
+                analysis_payload["template_phrase_audit"] = detect_overused_template_bullets(extracted_resume_text)
+            except Exception as tpl_phrase_err:
+                logger.warning(f"Non-blocking template phrase check error: {tpl_phrase_err}")
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -756,7 +806,11 @@ def analyze():
             )
 
         if is_basic_analysis:
-            flash("AI services are temporarily unavailable. Displaying basic rule-based analysis.", "info")
+            flash(
+                fallback_notice
+                or "AI services are temporarily unavailable. Displaying basic rule-based analysis.",
+                "warning" if fallback_notice else "info",
+            )
 
         if isinstance(analysis_payload, dict) and analysis_payload.get("security_warning"):
             flash(analysis_payload["security_warning"], "warning")
@@ -888,6 +942,20 @@ def start_analysis_async():
                 ):
                     job_description = format_role_template_as_job_description(role_template)
 
+        # Optional core engineering branch track selection (#1953) without altering software-role flows
+        selected_branch_track_id = (
+            request.form.get("branch_track")
+            or request.form.get("branch_track_id")
+            or ""
+        ).strip()
+        if selected_branch_track_id and not selected_role_id:
+            branch_track = get_branch_track_by_id(selected_branch_track_id)
+            if branch_track:
+                flask_session["active_core_branch_track"] = branch_track["id"]
+                flask_session["active_target_role"] = f"{branch_track['name']} (Core Track)"
+                if not job_description:
+                    job_description = format_branch_track_as_job_description(branch_track)
+
         jd_info = resolve_submitted_job_description(
             job_description,
             client_was_truncated=request.form.get("jd_was_truncated"),
@@ -982,7 +1050,17 @@ def start_analysis_async():
             request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
-        input_hash = compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        simple_english = resolve_request_simple_english(student_id)
+        input_hash = (
+            compute_analysis_hash(
+                extracted_resume_text,
+                job_description,
+                selected_company,
+                simple_english=True,
+            )
+            if simple_english
+            else compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        )
 
         if not force_rerun:
             cached_record = get_cached_analysis(input_hash, student_id=student_id)
@@ -1005,6 +1083,7 @@ def start_analysis_async():
         stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
         stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
 
+        async_kwargs = {"simple_english": True} if simple_english else {}
         start_async_analysis(
             task=task,
             coordinator_agent=coordinator_agent,
@@ -1017,7 +1096,8 @@ def start_analysis_async():
             student_id=student_id,
             format_compatibility=format_compatibility,
             pdf_metadata_hygiene=pdf_metadata_hygiene,
-            pdf_link_audit=pdf_link_audit
+            pdf_link_audit=pdf_link_audit,
+            **async_kwargs,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
@@ -1204,27 +1284,34 @@ def rerun_analysis(analysis_id: str):
 
     new_analysis_id = str(uuid.uuid4())
 
-    # Copy any associated resume files to the new analysis ID
+    # Copy any associated resume files to the new analysis ID (strip PDF metadata on any copy #1996)
     if os.path.exists(config.UPLOAD_FOLDER):
         for fname in os.listdir(config.UPLOAD_FOLDER):
             if fname.startswith(f"{analysis_id}"):
                 suffix = fname[len(analysis_id):]
                 new_fname = f"{new_analysis_id}{suffix}"
+                src_p = os.path.join(config.UPLOAD_FOLDER, fname)
+                dst_p = os.path.join(config.UPLOAD_FOLDER, new_fname)
                 try:
-                    shutil.copyfile(
-                        os.path.join(config.UPLOAD_FOLDER, fname),
-                        os.path.join(config.UPLOAD_FOLDER, new_fname)
-                    )
+                    if fname.lower().endswith(".pdf"):
+                        from utils.pdf_metadata_service import store_cleaned_pdf_copy
+
+                        store_cleaned_pdf_copy(src_p, dst_p)
+                    else:
+                        shutil.copyfile(src_p, dst_p)
                 except Exception as e:
                     logger.warning(f"Could not copy file {fname} for re-run: {e}")
 
     try:
         is_basic = False
+        fallback_notice = None
         try:
+            analyze_kwargs = {"simple_english": True} if simple_english else {}
             analysis_payload = coordinator_agent.analyze(
                 resume_text=resume_text,
                 job_description=job_description,
-                company_name=company_name
+                company_name=company_name,
+                **analyze_kwargs,
             )
         except (AIAnalysisError, Exception) as aie:
             from utils.gemini import format_ai_error_for_user
@@ -1238,6 +1325,7 @@ def rerun_analysis(analysis_id: str):
                 error_reason=scrub_api_key(friendly_err)
             )
             is_basic = True
+            fallback_notice = friendly_err
 
         save_analysis(
             analysis_id=new_analysis_id,
@@ -1250,7 +1338,11 @@ def rerun_analysis(analysis_id: str):
 
         # Do not cache basic fallback analyses (#849)
         if not is_basic:
-            input_hash = compute_analysis_hash(resume_text, job_description, company_name)
+            input_hash = (
+                compute_analysis_hash(resume_text, job_description, company_name, simple_english=True)
+                if simple_english
+                else compute_analysis_hash(resume_text, job_description, company_name)
+            )
             set_cached_analysis(
                 input_hash=input_hash,
                 analysis_id=new_analysis_id,
@@ -1258,7 +1350,11 @@ def rerun_analysis(analysis_id: str):
             )
 
         if is_basic:
-            flash("AI services are still unavailable. Displaying basic rule-based analysis.", "info")
+            flash(
+                fallback_notice
+                or "AI services are still unavailable. Displaying basic rule-based analysis.",
+                "warning" if fallback_notice else "info",
+            )
         else:
             flash("Analysis re-run complete! Fresh evaluation generated.", "success")
 
@@ -1563,10 +1659,13 @@ def api_confirm_resume_analysis():
 
     # Trigger multi-agent placement analysis using the reviewed information
     try:
+        simple_english = resolve_request_simple_english(student_id)
+        analyze_kwargs = {"simple_english": True} if simple_english else {}
         analysis_payload = coordinator_agent.analyze(
             resume_text=reconstructed_resume_text,
             job_description=job_description,
-            company_name=target_company
+            company_name=target_company,
+            **analyze_kwargs,
         )
 
         save_analysis(
@@ -1914,9 +2013,16 @@ def dashboard(analysis_id: str) -> str:
     elif not isinstance(raw_missing, list):
         raw_missing = []
 
-    # Normalize skill synonyms and aliases before matching (#843)
-    from utils.skill_alias_service import reconcile_matched_and_missing_skills
-    clean_matched, clean_missing = reconcile_matched_and_missing_skills(raw_matched, raw_missing)
+    # Normalize skill synonyms and aliases before matching (#843, #2004)
+    from utils.skill_alias_service import reconcile_skills_with_matched_forms
+    reconciled = reconcile_skills_with_matched_forms(
+        raw_matched,
+        raw_missing,
+        resume_text=raw_resume or "",
+    )
+    clean_matched = reconciled["matched_skills"]
+    clean_missing = reconciled["missing_skills"]
+    matched_forms_map = reconciled["matched_forms"]
 
     matched_count = len(clean_matched)
     missing_count = len(clean_missing)
@@ -1937,6 +2043,7 @@ def dashboard(analysis_id: str) -> str:
     skills_comparison = {
         "matched_skills": clean_matched,
         "missing_skills": clean_missing,
+        "matched_forms": matched_forms_map,
         "matched_count": matched_count,
         "missing_count": missing_count,
         "total_skills": total_skills,
@@ -2069,6 +2176,26 @@ def dashboard(analysis_id: str) -> str:
             "conventions_note": "",
         }
 
+    outdated_sections_audit = None
+    if isinstance(analysis_record.get("results"), dict):
+        outdated_sections_audit = analysis_record["results"].get("outdated_sections_audit")
+    if not isinstance(outdated_sections_audit, dict):
+        try:
+            from utils.outdated_resume_sections import detect_outdated_resume_sections
+            outdated_sections_audit = detect_outdated_resume_sections(
+                (keyword_highlighter or {}).get("raw_resume_text", "") or raw_resume or ""
+            )
+        except Exception as outdated_err:
+            logger.warning(f"Error detecting outdated resume sections: {outdated_err}")
+            outdated_sections_audit = {
+                "has_findings": False,
+                "finding_count": 0,
+                "findings": [],
+                "estimated_lines_saved": 0,
+                "summary_message": "",
+                "advisory_only": True,
+            }
+
     try:
         from utils.role_top_skills_service import get_top_skills_for_role
         student_skill_list = extract_candidate_skills(analysis_record)
@@ -2105,6 +2232,27 @@ def dashboard(analysis_id: str) -> str:
             "total_detected": 0,
             "empty_message": "Resume bullet rewrites could not be generated."
         }
+
+    # Check for overused template phrases in resume bullets (#1944)
+    template_phrase_audit = None
+    if isinstance(analysis_record.get("results"), dict):
+        template_phrase_audit = analysis_record["results"].get("template_phrase_audit")
+    if not isinstance(template_phrase_audit, dict):
+        try:
+            from utils.template_phrase_detector import detect_overused_template_bullets
+            template_phrase_audit = detect_overused_template_bullets(
+                (keyword_highlighter or {}).get("raw_resume_text", "") or raw_resume or ""
+            )
+        except Exception as tpl_phrase_err:
+            logger.warning(f"Error running template phrase check: {tpl_phrase_err}")
+            template_phrase_audit = {
+                "has_flags": False,
+                "flagged_count": 0,
+                "total_bullets_checked": 0,
+                "findings": [],
+                "summary_message": "",
+                "advisory_only": True,
+            }
 
     # Prepare Role-Targeted Skill Gap Benchmark (#495)
     try:
@@ -2155,11 +2303,14 @@ def dashboard(analysis_id: str) -> str:
 
     # Prepare Timeline-Driven Learning Roadmap for Missing Skills (#536)
     try:
+        simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+        roadmap_kwargs = {"simple_english": True} if simple_english else {}
         initial_timeline_roadmap = generate_learning_roadmap(
             missing_skills=clean_missing,
             weeks=6,
             hours_per_week=10,
-            target_role=analysis_record.get("target_role") or "Target Role"
+            target_role=analysis_record.get("target_role") or "Target Role",
+            **roadmap_kwargs,
         )
     except Exception as tl_err:
         logger.warning(f"Error generating initial timeline learning roadmap: {tl_err}")
@@ -2264,8 +2415,13 @@ def dashboard(analysis_id: str) -> str:
         matched_count=len(_matched_skills) if isinstance(_matched_skills, list) else None,
     )
 
+    from utils.analysis_provenance import extract_result_provenance
+
+    result_provenance = extract_result_provenance(analysis_record)
+
     return render_template(
         "dashboard.html",
+        result_provenance=result_provenance,
         comparison_state=comparison_state,
         verified_skill_lookup=verified_skill_lookup,
         get_verified_badge=get_verified_badge,
@@ -2328,6 +2484,7 @@ def dashboard(analysis_id: str) -> str:
         tailoring_checklist_json=json.dumps(tailoring_checklist),
         project_rubric_report=project_rubric_report,
         personal_details_advice=personal_details_advice,
+        template_phrase_audit=template_phrase_audit,
     )
 
     return jsonify({
@@ -2452,10 +2609,13 @@ def api_rematch_with_tailored_resume(analysis_id: str):
 
     is_basic = False
     try:
+        simple_english = resolve_request_simple_english(student_id)
+        analyze_kwargs = {"simple_english": True} if simple_english else {}
         analysis_payload = coordinator_agent.analyze(
             resume_text=resume_text,
             job_description=job_description,
             company_name=company_name,
+            **analyze_kwargs,
         )
     except (AIAnalysisError, Exception) as aie:
         logger.warning(f"AI unavailable during tailoring rematch for {analysis_id}: {scrub_api_key(str(aie))}. Using deterministic fallback.")
@@ -2781,11 +2941,14 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
 
     target_role = analysis_record.get("target_role") or "Target Role"
 
+    simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
+    roadmap_kwargs = {"simple_english": True} if simple_english else {}
     roadmap_data = generate_learning_roadmap(
         missing_skills=missing_skills,
         weeks=weeks,
         hours_per_week=hours_per_week,
-        target_role=target_role
+        target_role=target_role,
+        **roadmap_kwargs,
     )
 
     # Attach user progress if logged in (#885)
@@ -4972,28 +5135,38 @@ def api_session_resume_compare():
 
     try:
         if file_v1 and file_v1.filename:
+            import io
+
             name_v1 = secure_filename(file_v1.filename)
-            temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
-            file_v1.save(temp_v1)
-            try:
-                text_v1 = extract_text_from_file(temp_v1)
-            finally:
-                if os.path.exists(temp_v1):
-                    os.remove(temp_v1)
+            if name_v1.lower().endswith(".pdf"):
+                text_v1 = extract_text_from_file(io.BytesIO(file_v1.read()), filename=name_v1)
+            else:
+                temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
+                file_v1.save(temp_v1)
+                try:
+                    text_v1 = extract_text_from_file(temp_v1)
+                finally:
+                    if os.path.exists(temp_v1):
+                        os.remove(temp_v1)
 
         if not text_v1 and flask_session.get("active_resume_text"):
             text_v1 = flask_session["active_resume_text"]
             name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
         if file_v2 and file_v2.filename:
+            import io
+
             name_v2 = secure_filename(file_v2.filename)
-            temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
-            file_v2.save(temp_v2)
-            try:
-                text_v2 = extract_text_from_file(temp_v2)
-            finally:
-                if os.path.exists(temp_v2):
-                    os.remove(temp_v2)
+            if name_v2.lower().endswith(".pdf"):
+                text_v2 = extract_text_from_file(io.BytesIO(file_v2.read()), filename=name_v2)
+            else:
+                temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
+                file_v2.save(temp_v2)
+                try:
+                    text_v2 = extract_text_from_file(temp_v2)
+                finally:
+                    if os.path.exists(temp_v2):
+                        os.remove(temp_v2)
     except (ValueError, ScannedPDFError) as ve:
         return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
 

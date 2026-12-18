@@ -29,7 +29,7 @@ Before submitting code changes or exploring new features, contributors are stron
 
 ## Prompt Engineering & Versioning
 
-All AI prompt templates live in `prompts/*.txt`. Before editing an existing prompt or adding a new one, read the [AI Prompt Catalog & Maintenance Guide](docs/PROMPT_CATALOG.md) for every prompt's input fields, expected output schema, known failure modes, the version-bump + regression-test rules, and the new-prompt documentation template.
+All AI prompt templates live in `prompts/*.txt`. Before editing an existing prompt or adding a new one, read the [Central Prompt Reference & Safe Modification Guide](docs/prompts.md) (and the companion [AI Prompt Catalog & Maintenance Guide](docs/PROMPT_CATALOG.md)) for every prompt's purpose, input variables, expected output format, known limitations, source links, safe-editing rules, and regression tests to run.
 
 ## Getting Started
 
@@ -249,7 +249,14 @@ interrogate agents blueprints db routes utils --config pyproject.toml
 pdoc --docformat google -o docs/api agents blueprints db routes utils
 ```
 
-### Database Schema Migrations & Upgrade Snapshots
+### Database Schema, Data Dictionary & Upgrade Snapshots
+
+All tables, columns, SQL types, constraints, foreign keys, indexes, and sensitive (`PII`) column markings are documented in the [Database Data Dictionary](docs/data-dictionary.md). Whenever you add or alter a table or column, regenerate the dictionary and verify CI freshness:
+
+```bash
+python scripts/generate_data_dictionary.py
+python scripts/generate_data_dictionary.py --check
+```
 
 All schema changes are registered sequentially in `db/migrations.py` (`MIGRATIONS`). To ensure upgrading existing populated databases never breaks or drops data (#1143), SQL schema snapshots with sample rows live under `tests/fixtures/schema_snapshots/` and are verified in CI via `tests/test_migration_upgrade_snapshots.py`.
 
@@ -540,7 +547,7 @@ Company data is stored as JSON in the `data/` directory:
 Follow these steps to add a company profile safely to `data/companies.json`:
 
 1. **Choose a unique canonical company name** (names are checked case-insensitively across `data/companies.json`, so `"Stripe"` and `"stripe"` will collide and fail CI).
-2. **Add an entry in alphabetical order** to [`data/companies.json`](data/companies.json) using this template (all 11 required fields must be present and non-empty, and unknown/misspelled keys are rejected because [`data/schemas/company.schema.json`](data/schemas/company.schema.json) enforces `"additionalProperties": false`):
+2. **Add an entry in alphabetical order** to [`data/companies.json`](data/companies.json) using this template (all 12 required fields must be present and non-empty, and unknown/misspelled keys are rejected because [`data/schemas/company.schema.json`](data/schemas/company.schema.json) enforces `"additionalProperties": false`):
 
 ```json
   "ExampleCorp": {
@@ -561,6 +568,7 @@ Follow these steps to add a company profile safely to `data/companies.json`:
     "prep_tips": "Practice medium coding problems, review SQL joins, and walk through trade-offs clearly.",
     "eligibility": "Minimum 6.5 CGPA with no active backlogs; open to CS, IT, and ECE graduates.",
     "last_updated": "2026-12-01",
+    "source": "ExampleCorp Careers Portal (https://careers.examplecorp.com/students)",
     "source_name": "ExampleCorp Careers Portal",
     "source_url": "https://careers.examplecorp.com/students",
     "min_cgpa": 6.5,
@@ -593,6 +601,7 @@ When contributing or updating a company entry, make sure all required fields are
 - `prep_tips` (`string`, required): Actionable advice for students preparing for this company's hiring drive.
 - `eligibility` (`string`, required): CGPA cutoffs, allowed backlogs, and eligible academic branches.
 - `last_updated` (`string`, required): Revision date in strict ISO 8601 calendar format (`YYYY-MM-DD`, e.g. `2026-11-20`).
+- `source` (`string`, required): Attribution summary of the reference source or careers portal (e.g. `Google Careers (https://careers.google.com)`).
 - `source_name` (`string`, required): Name of the reference source or careers portal (e.g. `Google Careers`).
 - `source_url` (`string`, required): Canonical URL starting with `http://` or `https://` with a valid domain.
 - `min_cgpa` (`number | null`, optional): Minimum CGPA threshold (`0` to `10`, e.g. `6.5` or `7.0`).
@@ -611,6 +620,7 @@ When contributing or updating a company entry, make sure all required fields are
 - `commonly_tested_topics` (`list` of non-empty `string`s): Key technical domains tested.
 - `preparation_tips` (`list` of non-empty `string`s): Specific tips for candidates.
 - `last_updated` (`string`): Revision date in strict ISO 8601 calendar format (`YYYY-MM-DD`).
+- `source` (`string`): Attribution summary of the official careers portal or campus interview reports.
 
 ### Running the Schema & Company Data Validator
 

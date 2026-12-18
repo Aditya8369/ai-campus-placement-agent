@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 {% endblock %}
 
-{% block title %}Shared Placement Report - AI Campus Placement{% endblock %}
+{% block title %}Shared Placement Report{% if report is defined and report and report.company_name %} ({{ report.company_name }}){% endif %} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
 <div class="container py-4">

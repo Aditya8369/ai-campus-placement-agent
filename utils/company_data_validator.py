@@ -325,6 +325,7 @@ HIRING_GUIDE_REQUIRED_FIELDS: Dict[str, Tuple[type, str]] = {
     "prep_tips": (str, "Actionable candidate preparation recommendations"),
     "eligibility": (str, "Academic and backlog eligibility criteria"),
     "last_updated": (str, "Last revision date in ISO format (YYYY-MM-DD)"),
+    "source": (str, "Attribution summary of official source or verified campus reference"),
     "source_name": (str, "Title of official source or careers portal"),
     "source_url": (str, "Canonical URL of careers portal or recruitment announcement"),
 }
@@ -336,6 +337,7 @@ INTERVIEW_PREP_REQUIRED_FIELDS: Dict[str, Tuple[type, str]] = {
     "commonly_tested_topics": (list, "List of topics tested during technical rounds"),
     "preparation_tips": (list, "List of company-specific preparation tips"),
     "last_updated": (str, "Last revision date in ISO format (YYYY-MM-DD)"),
+    "source": (str, "Attribution summary of official source or campus interview reports"),
 }
 
 
@@ -472,6 +474,7 @@ def _validate_hiring_guide_entry(
         "is_verified",
         "verification_status",
         "verified_by",
+        "assessment",
     }
 
     for extra_key in entry.keys():

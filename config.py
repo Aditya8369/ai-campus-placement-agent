@@ -2,7 +2,11 @@ import logging
 import os
 from typing import Optional
 from pathlib import Path
-from dotenv import load_dotenv
+try:
+    from dotenv import load_dotenv
+except ImportError:  # pragma: no cover - optional in lightweight test/CLI environments
+    def load_dotenv(*args, **kwargs):
+        return False
 
 # Project version
 __version__ = "1.0.0"
@@ -196,8 +200,48 @@ if not _IS_SECRET_PROD_ENV:
 ADMIN_SECRET_KEY = os.getenv("ADMIN_SECRET_KEY", "admin-default-secret-key-2026")
 REQUIRE_ADMIN_2FA = os.getenv("REQUIRE_ADMIN_2FA", "false").lower() == "true"
 
-# Centralized model setting
+# Centralized model & deterministic generation settings (#2003)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+
+
+def _parse_bounded_float_env(env_names, default: float, min_val: float, max_val: float) -> float:
+    for name in env_names:
+        raw = os.getenv(name, "").strip()
+        if raw:
+            try:
+                parsed = float(raw)
+                return max(min_val, min(max_val, parsed))
+            except ValueError:
+                pass
+    return default
+
+
+GEMINI_TEMPERATURE = _parse_bounded_float_env(
+    ("AI_TEMPERATURE", "GEMINI_TEMPERATURE"),
+    default=0.0,
+    min_val=0.0,
+    max_val=2.0,
+)
+AI_TEMPERATURE = GEMINI_TEMPERATURE
+
+GEMINI_TOP_P = _parse_bounded_float_env(
+    ("AI_TOP_P", "GEMINI_TOP_P"),
+    default=0.1,
+    min_val=0.01,
+    max_val=1.0,
+)
+AI_TOP_P = GEMINI_TOP_P
+
+# Documented maximum acceptable score spread across repeated identical analyses (#2003)
+ANALYSIS_MAX_SCORE_SPREAD = max(
+    0.0,
+    _parse_bounded_float_env(
+        ("ANALYSIS_MAX_SCORE_SPREAD",),
+        default=3.0,
+        min_val=0.0,
+        max_val=100.0,
+    ),
+)
 
 # Centralized debug mode & environment setting (fail-closed in production)
 APP_ENV = Config.APP_ENV
@@ -417,6 +461,9 @@ def _configured_allowed_hosts(environ):
 
 ALLOWED_HOSTS = _configured_allowed_hosts(os.environ)
 
+# Explicit CORS allowed origins for API routes (#1947); empty = same-origin only.
+CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+
 # Trusted proxy hop counts default to zero so forwarded headers are ignored unless configured.
 TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
 TRUSTED_PROXY_FOR = os.getenv("TRUSTED_PROXY_FOR")
@@ -456,6 +503,9 @@ QUESTION_SIMILARITY_THRESHOLD = _q_thresh if 0.0 < _q_thresh <= 1.0 else 0.85
 # Configurable Timeline Gap Notification Threshold (#1803)
 TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
 
+# Configurable Company Profile Freshness Threshold (#1989)
+COMPANY_DATA_STALE_MONTHS = max(1, int(os.getenv("COMPANY_DATA_STALE_MONTHS", "12")))
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -464,6 +514,11 @@ class Config:
     REPORT_FOLDER = str(REPORT_FOLDER)
     GEMINI_API_KEY = GEMINI_API_KEY
     GEMINI_MODEL = GEMINI_MODEL
+    GEMINI_TEMPERATURE = GEMINI_TEMPERATURE
+    AI_TEMPERATURE = AI_TEMPERATURE
+    GEMINI_TOP_P = GEMINI_TOP_P
+    AI_TOP_P = AI_TOP_P
+    ANALYSIS_MAX_SCORE_SPREAD = ANALYSIS_MAX_SCORE_SPREAD
     GEMINI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
     LLM_PROVIDER = LLM_PROVIDER
     AI_PROVIDER = AI_PROVIDER
@@ -487,6 +542,7 @@ class Config:
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
     ALLOWED_HOSTS = ALLOWED_HOSTS
+    CORS_ALLOWED_ORIGINS = CORS_ALLOWED_ORIGINS
     ALLOW_DEMO_RESET = ALLOW_DEMO_RESET
     EXTRA_COLLEGES_PATH = EXTRA_COLLEGES_PATH
     EXTRA_BRANCHES_PATH = EXTRA_BRANCHES_PATH
@@ -500,4 +556,7 @@ class Config:
     ANALYSIS_CACHE_ENABLED = ANALYSIS_CACHE_ENABLED
     ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
     ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
+    CODING_PROFILE_CACHE_TTL_SECONDS = CODING_PROFILE_CACHE_TTL_SECONDS
+    CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = CODING_PROFILE_REQUEST_TIMEOUT_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
+    COMPANY_DATA_STALE_MONTHS = COMPANY_DATA_STALE_MONTHS

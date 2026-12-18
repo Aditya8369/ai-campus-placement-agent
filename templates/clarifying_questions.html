@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Requirements &amp; Clarifying Questions Drill - AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="clarifyingQuestionsPage">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+        {{ problems|length }} Ambiguous Problems &bull; Ask Before Coding
+      </span>
+      <h1 class="h3 fw-bold mb-1">Clarifying Questions Practice Drill</h1>
+      <p class="text-secondary mb-0">
+        Read an underspecified interview prompt, list the clarifying questions you would ask about inputs, constraints, edge cases, and expected output, then reveal the model list.
+      </p>
+    </div>
+    <div>
+      <a href="/coding-practice" class="btn btn-outline-secondary btn-sm">Back to Coding Practice</a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Problem Picker & Prompt Input -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm border-0 mb-4" aria-labelledby="clarifyingProblemHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h2 id="clarifyingProblemHeading" class="h5 fw-bold mb-0">1. Choose an Ambiguous Problem</h2>
+          <span class="badge bg-light text-secondary border" id="clarifyingProblemDifficulty">
+            {{ problems[0].difficulty }}
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label for="clarifyingProblemSelect" class="form-label small fw-semibold">Sample Problem ({{ problems|length }} available)</label>
+            <select id="clarifyingProblemSelect" class="form-select form-select-sm">
+              {% for p in problems %}
+              <option value="{{ p.id }}">{{ loop.index }}. {{ p.title }} ({{ p.category }} &bull; {{ p.difficulty }})</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="p-3 rounded-3 bg-light border mb-3">
+            <div class="small text-uppercase fw-bold text-muted mb-1">Interviewer Prompt</div>
+            <p class="fw-semibold text-dark mb-2" id="clarifyingAmbiguousPrompt">
+              {{ problems[0].ambiguous_prompt }}
+            </p>
+            <div class="small text-muted">
+              Think about: <strong>Inputs</strong>, <strong>Constraints</strong>, <strong>Edge Cases</strong>, and <strong>Expected Output</strong>.
+            </div>
+          </div>
+
+          <form id="clarifyingSubmitForm">
+            <div class="mb-3">
+              <label for="clarifyingQuestionsInput" class="form-label small fw-semibold">
+                Your Clarifying Questions (one question per line)
+              </label>
+              <textarea id="clarifyingQuestionsInput" rows="6" class="form-control form-control-sm"
+                placeholder="Example:&#10;- Are duplicate items matched by ID or also timestamp window?&#10;- How big can the input be and is it sorted?&#10;- How should empty input or null values behave?&#10;- Should output preserve order or return unique items?"></textarea>
+            </div>
+
+            <div id="clarifyingErrorAlert" class="alert alert-warning small d-none mb-3" role="alert"></div>
+
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-primary btn-sm px-4" id="btnSubmitClarifyingQuestions">
+                Score &amp; Reveal Model List
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnResetClarifyingForm">
+                Reset
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Feedback & Post-Submit Model List (hidden until student submits) -->
+    <div class="col-lg-6">
+      <section class="card shadow-sm border-0" aria-labelledby="clarifyingFeedbackHeading">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h2 id="clarifyingFeedbackHeading" class="h5 fw-bold mb-0">2. Coverage Feedback &amp; Model Questions</h2>
+          <span class="badge bg-secondary-subtle text-dark border d-none" id="clarifyingScoreBadge"></span>
+        </div>
+        <div class="card-body">
+          <div id="clarifyingPreSubmitPlaceholder" class="text-center py-4 text-muted small">
+            <i class="fa-solid fa-lock fa-2x mb-2 d-block text-secondary" aria-hidden="true"></i>
+            Submit at least one clarifying question on the left to see which ambiguities you covered, what you missed, and the model checklist.
+          </div>
+
+          <div id="clarificationResultsPanel" class="d-none">
+            <div class="mb-3">
+              <h3 class="h6 fw-bold text-success mb-2" id="coveredHeading">Covered Ambiguities</h3>
+              <ul class="list-unstyled small d-flex flex-column gap-2 mb-0" id="coveredAmbiguitiesList"></ul>
+            </div>
+
+            <div class="mb-3">
+              <h3 class="h6 fw-bold text-danger mb-2" id="missedHeading">Missed Ambiguities</h3>
+              <ul class="list-unstyled small d-flex flex-column gap-2 mb-0" id="missedAmbiguitiesList"></ul>
+            </div>
+
+            <div class="pt-2 border-top">
+              <h3 class="h6 fw-bold text-primary mb-2" id="modelListHeading">Full Model Clarifying Questions</h3>
+              <ol class="ps-3 small mb-0 d-flex flex-column gap-2" id="modelQuestionsList"></ol>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const publicProblems = {{ problems|tojson }};
+    const byId = {};
+    publicProblems.forEach(function (p) { byId[p.id] = p; });
+    const csrfToken = "{{ csrf_token() if csrf_token is defined else '' }}";
+
+    const selectEl = document.getElementById("clarifyingProblemSelect");
+    const promptEl = document.getElementById("clarifyingAmbiguousPrompt");
+    const diffEl = document.getElementById("clarifyingProblemDifficulty");
+    const inputEl = document.getElementById("clarifyingQuestionsInput");
+    const formEl = document.getElementById("clarifyingSubmitForm");
+    const errEl = document.getElementById("clarifyingErrorAlert");
+    const placeholderEl = document.getElementById("clarifyingPreSubmitPlaceholder");
+    const resultsPanelEl = document.getElementById("clarificationResultsPanel");
+    const scoreBadgeEl = document.getElementById("clarifyingScoreBadge");
+    const coveredListEl = document.getElementById("coveredAmbiguitiesList");
+    const missedListEl = document.getElementById("missedAmbiguitiesList");
+    const modelListEl = document.getElementById("modelQuestionsList");
+    const resetBtn = document.getElementById("btnResetClarifyingForm");
+
+    function clearFeedback() {
+      if (errEl) { errEl.classList.add("d-none"); errEl.textContent = ""; }
+      if (placeholderEl) placeholderEl.classList.remove("d-none");
+      if (resultsPanelEl) resultsPanelEl.classList.add("d-none");
+      if (scoreBadgeEl) scoreBadgeEl.classList.add("d-none");
+    }
+
+    if (selectEl) {
+      selectEl.addEventListener("change", function () {
+        const p = byId[selectEl.value];
+        if (!p) return;
+        if (promptEl) promptEl.textContent = p.ambiguous_prompt;
+        if (diffEl) diffEl.textContent = p.difficulty;
+        if (inputEl) inputEl.value = "";
+        clearFeedback();
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        if (inputEl) inputEl.value = "";
+        clearFeedback();
+      });
+    }
+
+    if (formEl) {
+      formEl.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        if (errEl) errEl.classList.add("d-none");
+
+        const headers = { "Content-Type": "application/json" };
+        if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+
+        const resp = await fetch("/api/coding-practice/clarifying-questions/evaluate", {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({
+            problem_id: selectEl ? selectEl.value : "",
+            submitted_questions: inputEl ? inputEl.value : ""
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          if (errEl) {
+            errEl.textContent = data.error || "Please enter at least one clarifying question.";
+            errEl.classList.remove("d-none");
+          }
+          return;
+        }
+
+        if (placeholderEl) placeholderEl.classList.add("d-none");
+        if (resultsPanelEl) resultsPanelEl.classList.remove("d-none");
+        if (scoreBadgeEl) {
+          scoreBadgeEl.textContent = data.covered_count + " / " + data.total_ambiguities + " Covered (" + data.score_pct + "%)";
+          scoreBadgeEl.classList.remove("d-none");
+        }
+
+        coveredListEl.innerHTML = data.covered.length
+          ? data.covered.map(function (c) {
+              return '<li class="p-2 rounded border bg-success-subtle bg-opacity-25"><strong>' + c.dimension_label + ':</strong> ' + c.label + '</li>';
+            }).join("")
+          : '<li class="text-muted">None matched yet &mdash; compare with the model list below.</li>';
+
+        missedListEl.innerHTML = data.missed.length
+          ? data.missed.map(function (m) {
+              return '<li class="p-2 rounded border bg-danger-subtle bg-opacity-25"><strong>' + m.dimension_label + ':</strong> ' + m.label + '</li>';
+            }).join("")
+          : '<li class="text-success">Great work &mdash; all key ambiguities covered!</li>';
+
+        modelListEl.innerHTML = data.model_questions.map(function (mq) {
+          return '<li><strong>[' + mq.dimension_label + ']</strong> ' + mq.model_question +
+            '<div class="text-muted">' + mq.why_it_matters + '</div></li>';
+        }).join("");
+      });
+    }
+  })();
+</script>
+{% endblock %}

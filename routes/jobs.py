@@ -135,18 +135,19 @@ def get_company_profile(company_name: str):
     try:
         faqs = get_frequently_asked_questions(company_name)
         if companies_file.exists():
-            with open(companies_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if company_name in data:
-                    raw_details = data[company_name]
-                    enriched_details = enrich_company_hiring_guide(company_name, raw_details)
-                    enriched_details["frequently_asked_questions"] = faqs
-                    return jsonify({
-                        "success": True,
-                        "company": company_name,
-                        "details": enriched_details,
-                        "frequently_asked_questions": faqs,
-                    })
+            from utils.dataset_cache_manager import load_cached_json
+
+            data = load_cached_json(companies_file)
+            if company_name in data:
+                raw_details = data[company_name]
+                enriched_details = enrich_company_hiring_guide(company_name, raw_details)
+                enriched_details["frequently_asked_questions"] = faqs
+                return jsonify({
+                    "success": True,
+                    "company": company_name,
+                    "details": enriched_details,
+                    "frequently_asked_questions": faqs,
+                })
     except Exception as e:
         logger.error(f"Error fetching company details for {company_name}: {e}")
     return jsonify({"success": False, "error": f"Profile for '{company_name}' not found."}), 404
@@ -248,17 +249,18 @@ def download_company_cheat_sheet(company_name: str):
         company_data = None
 
         if companies_file.exists():
-            with open(companies_file, "r", encoding="utf-8") as f:
-                all_companies = json.load(f)
-                # Exact match first, then case-insensitive lookup
-                if clean_company in all_companies:
-                    company_data = all_companies[clean_company]
-                else:
-                    for c_key, c_val in all_companies.items():
-                        if c_key.lower() == clean_company.lower():
-                            company_data = c_val
-                            clean_company = c_key
-                            break
+            from utils.dataset_cache_manager import load_cached_json
+
+            all_companies = load_cached_json(companies_file)
+            # Exact match first, then case-insensitive lookup
+            if clean_company in all_companies:
+                company_data = all_companies[clean_company]
+            else:
+                for c_key, c_val in all_companies.items():
+                    if c_key.lower() == clean_company.lower():
+                        company_data = c_val
+                        clean_company = c_key
+                        break
 
         if not company_data:
             flash(f"Company profile for '{company_name}' was not found.", "error")
@@ -1590,3 +1592,58 @@ def api_audit_routes_templates():
     from utils.route_template_health_checker import audit_routes_and_templates
     res = audit_routes_and_templates(app=current_app)
     return jsonify(res), 200
+
+
+@jobs_bp.route("/job-scam-checker", methods=["GET", "POST"])
+def job_scam_checker_view():
+    """Render rule-based job offer scam checker without storing unrequested inputs (#1939)."""
+    from utils.job_scam_checker import (
+        SAFE_REPORTING_GUIDANCE,
+        analyze_job_scam_risk,
+        list_saved_scam_checks,
+        save_scam_check_result,
+    )
+
+    student_id = flask_session.get("user_id") or "default_student"
+    message_text = ""
+    result = None
+
+    if request.method == "POST":
+        message_text = request.form.get("message_text", "")
+        result = analyze_job_scam_risk(message_text)
+        wants_save = request.form.get("save_result", "").strip().lower() in ("1", "true", "yes", "on")
+        if result.get("ok") and wants_save:
+            rec_id = save_scam_check_result(student_id, message_text, result)
+            result["stored"] = True
+            result["record_id"] = rec_id
+
+    saved_checks = list_saved_scam_checks(student_id)
+    return render_template(
+        "job_scam_checker.html",
+        message_text=message_text,
+        result=result,
+        safe_reporting=SAFE_REPORTING_GUIDANCE,
+        saved_checks=saved_checks,
+    )
+
+
+@jobs_bp.route("/api/job-scam-checker/analyze", methods=["POST"])
+def api_job_scam_analyze():
+    """Analyze pasted job offer text offline; never stores pasted text unless save=true (#1939)."""
+    from utils.job_scam_checker import analyze_job_scam_risk, save_scam_check_result
+
+    payload = request.get_json(silent=True) or {}
+    message_text = str(payload.get("message_text") or "")
+    wants_save = bool(payload.get("save", False))
+
+    result = analyze_job_scam_risk(message_text)
+    if not result.get("ok"):
+        return jsonify({"success": False, **result}), 400
+
+    if wants_save:
+        student_id = flask_session.get("user_id") or "default_student"
+        rec_id = save_scam_check_result(student_id, message_text, result)
+        result["stored"] = True
+        result["record_id"] = rec_id
+
+    return jsonify({"success": True, **result}), 200

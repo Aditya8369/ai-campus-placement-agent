@@ -562,12 +562,15 @@ def invoke_real_model(
         raise ValueError("A dedicated Gemini API key is required for live AI evaluation.")
 
     from google import genai
+    import config
     from google.genai import types
     from utils.llm.gemini_provider import (
         build_configured_gemini_client,
         get_gemini_request_timeout,
         run_with_timeout,
     )
+
+    from utils.llm.gemini_provider import extract_gemini_response_text
 
     resolved_model = model_name or os.getenv("AI_EVAL_MODEL") or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash"
     timeout_sec = get_gemini_request_timeout()
@@ -590,7 +593,7 @@ def invoke_real_model(
         timeout_seconds=timeout_sec,
         operation_name=f"AI Eval Harness ({resolved_model})",
     )
-    raw_text = getattr(resp, "text", "") or ""
+    raw_text = extract_gemini_response_text(resp, provider_label="AI Eval Harness")
     cleaned = _strip_json_fences(raw_text)
     if not cleaned:
         return {}

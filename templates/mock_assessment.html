@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Company-Pattern Mock Online Assessment - AI Campus Placement{% endblock %}
+{% block title %}Company-Pattern Mock Online Assessment – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
 <div class="container py-4" id="mockAssessmentApp">

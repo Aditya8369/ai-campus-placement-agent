@@ -314,6 +314,7 @@ class LiveGeminiProvider:
         self.model_name = model_name
 
     def generate(self, system_instruction: str, user_prompt: str) -> str:
+        import config
         from google import genai
         from google.genai import types
         from utils.llm.gemini_provider import (
@@ -342,7 +343,7 @@ class LiveGeminiProvider:
             timeout_seconds=timeout_sec,
             operation_name=f"LiveGeminiProvider ({self.model_name})",
         )
-        return response.text or ""
+        return extract_gemini_response_text(response, provider_label="Prompt Eval Gemini")
 
 
 def get_provider(live: Optional[bool] = None) -> PromptProvider:

@@ -1,0 +1,11 @@
+Quinn Fixture
+quinn.fixture@example.com | (555) 440-0404
+
+Education
+B.Sc. in Computer Science, Oakridge College, 2025
+
+Skills
+Python, Git, HTML, SQL
+
+Projects
+Notes App: Built a simple command-line notes manager in Python.

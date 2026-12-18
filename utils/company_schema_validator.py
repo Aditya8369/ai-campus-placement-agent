@@ -38,6 +38,7 @@ REQUIRED_FIELDS: Dict[str, type] = {
     "prep_tips": str,
     "eligibility": str,
     "last_updated": str,
+    "source": str,
     "source_name": str,
     "source_url": str,
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   {% set seo_noindex = True %}
   {% include "_seo_meta.html" %}
-  <title>AI API Usage & Performance Telemetry - Admin Portal</title>
+  <title>AI API Usage & Performance Telemetry (Admin) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
@@ -379,6 +379,65 @@
           {% endif %}
         </div>
       </div>
+    </div>
+
+    <!-- Last 24 Hours Per-Agent Telemetry Card (#2005) -->
+    {% set t24 = summary.last_24h_agent_telemetry if summary and summary.last_24h_agent_telemetry is defined else none %}
+    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4" id="last24hAgentTelemetryCard">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h5 class="fw-bold mb-0 text-dark">
+            <i class="fa-solid fa-robot text-primary me-2"></i>Last 24 Hours Per-Agent Telemetry
+          </h5>
+          <span class="small text-muted">
+            Average &amp; p95 latency and outcome counts (`success`, `timeout`, `rate_limit`, `blocked`, `error`) per agent
+          </span>
+        </div>
+        <a href="/api/admin/ai-metrics/last-24h" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="btnViewLast24hJson">
+          <i class="fa-solid fa-code me-1"></i> 24h JSON Endpoint
+        </a>
+      </div>
+
+      {% if t24 and t24.agents and t24.agents|length > 0 %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0" id="last24hAgentTelemetryTable">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Agent</th>
+              <th scope="col" class="text-center">Calls (24h)</th>
+              <th scope="col" class="text-center">Avg Latency</th>
+              <th scope="col" class="text-center">p95 Latency</th>
+              <th scope="col" class="text-center">Errors</th>
+              <th scope="col" class="text-center">Timeouts</th>
+              <th scope="col" class="text-center">Rate Limits</th>
+              <th scope="col" class="text-center">Blocked</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ag in t24.agents %}
+            <tr>
+              <td class="fw-semibold font-monospace">{{ ag.agent_name }}</td>
+              <td class="text-center">{{ ag.total_calls }}</td>
+              <td class="text-center">{{ ag.avg_latency_ms }} ms</td>
+              <td class="text-center fw-semibold">{{ ag.p95_latency_ms }} ms</td>
+              <td class="text-center">
+                <span class="badge {{ 'bg-danger-subtle text-danger' if ag.error_count > 0 else 'bg-success-subtle text-success' }} rounded-pill">
+                  {{ ag.error_count }}
+                </span>
+              </td>
+              <td class="text-center">{{ ag.outcomes.timeout }}</td>
+              <td class="text-center">{{ ag.outcomes.rate_limit }}</td>
+              <td class="text-center">{{ ag.outcomes.blocked }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-3 text-center text-muted bg-light rounded-3 small" id="emptyLast24hAgentBanner">
+        No AI agent invocations recorded in the last 24 hours.
+      </div>
+      {% endif %}
     </div>
 
     <!-- Recent Telemetry Log Table -->

@@ -1,0 +1,36 @@
+Morgan Benchmark
+morgan.benchmark@example.org | (555) 220-0202 | linkedin.com/in/morgan-benchmark
+
+Professional Summary
+Senior Backend Engineer with 5+ years of experience designing distributed event pipelines, low-latency APIs, and multi-tenant data platforms.
+
+Education
+Master of Science in Software Engineering
+Cedar Valley University
+2018 - 2020 | GPA: 3.9/4.0
+
+Bachelor of Engineering in Computer Science
+Cedar Valley University
+2014 - 2018 | CGPA: 8.9/10
+
+Technical Skills
+Python, Go, FastAPI, Django, PostgreSQL, Redis, Kafka, Kubernetes, Terraform, AWS, Docker, CI/CD, System Design
+
+Work Experience
+Senior Backend Engineer at Summit Peak Technologies
+Mar 2023 - Present
+- Architected Kafka-backed ingestion services processing 45M events/day with 99.98% uptime.
+- Led database sharding and read-replica migration in PostgreSQL, cutting p99 query latency by 48%.
+- Mentored 6 junior engineers across design reviews, incident postmortems, and on-call runbooks.
+
+Software Engineer II at Harborline Data Corp
+Jul 2020 - Feb 2023
+- Developed Go and Python microservices deployed on AWS EKS with automated Terraform modules.
+- Reduced monthly cloud compute expenditure by 28% through autoscaling and Redis caching.
+
+Projects
+OpenTelemetry Pipeline Kit | Go, Kafka, Docker
+- Open-source distributed tracing collector with zero-downtime config reload.
+
+Certifications & Achievements
+Certified Kubernetes Administrator (CKA) | Speaker at Internal Architecture Summit 2024

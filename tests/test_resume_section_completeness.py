@@ -7,6 +7,7 @@ missing section detection, completeness scoring, and API response format.
 
 import unittest
 from app import create_app
+from tests.resume_fixtures import load_resume_fixture
 from utils.resume_section_completeness import (
     evaluate_section_completeness,
     REQUIRED_CORE_SECTIONS,
@@ -75,6 +76,22 @@ class TestResumeSectionCompleteness(unittest.TestCase):
         self.assertIn("completeness_score", data)
         self.assertIn("missing_core_sections", data)
         self.assertIn("section_breakdown", data)
+
+    def test_synthetic_fixtures_completeness_profiles(self):
+        """Evaluates completeness across rich and incomplete synthetic fixture files."""
+        experienced = evaluate_section_completeness(load_resume_fixture("experienced_resume.txt"))
+        self.assertGreaterEqual(experienced["completeness_score"], 85)
+
+        many_proj = evaluate_section_completeness(load_resume_fixture("many_projects_resume.txt"))
+        self.assertGreaterEqual(many_proj["completeness_score"], 80)
+
+        missing = evaluate_section_completeness(load_resume_fixture("missing_sections_resume.txt"))
+        self.assertLess(missing["completeness_score"], 50)
+        self.assertIn("Experience & Internships", missing["missing_core_sections"])
+        self.assertIn("Projects & Practical Work", missing["missing_core_sections"])
+
+        short = evaluate_section_completeness(load_resume_fixture("short_resume.txt"))
+        self.assertLess(short["completeness_score"], experienced["completeness_score"])
 
 
 if __name__ == "__main__":
