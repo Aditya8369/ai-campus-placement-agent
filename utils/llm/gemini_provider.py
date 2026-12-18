@@ -8,222 +8,122 @@ test monkeypatches) and `config.GEMINI_API_KEY` / `config.GEMINI_MODEL`.
 
 from __future__ import annotations
 
+import concurrent.futures
+import contextvars
 import json
 import logging
-from typing import Any, Callable, Dict, Iterator, Optional
+import os
+from typing import Any, Callable, Dict, Iterator, Optional, TypeVar
 
 import config
 from utils.llm.base import LLMProvider, LLMRequest, LLMResponse, TokenUsage
-from utils.llm.errors import (
-    AIAuthError,
-    AIBlockedResponseError,
-    AIEmptyResponseError,
-    scrub_api_key,
-)
+from utils.llm.errors import AIAuthError, AITimeoutError, scrub_api_key
 
 logger = logging.getLogger(__name__)
 
 _PLACEHOLDER_KEY = "YOUR_GEMINI_API_KEY_HERE"
-_MISSING = object()
-_UNSPECIFIED_REASONS = {
-    "",
-    "NONE",
-    "UNSPECIFIED",
-    "BLOCK_REASON_UNSPECIFIED",
-    "FINISH_REASON_UNSPECIFIED",
-    "0",
-}
-_BLOCKED_FINISH_REASONS = {
-    "SAFETY",
-    "RECITATION",
-    "PROHIBITED_CONTENT",
-    "BLOCKLIST",
-    "SPII",
-    "IMAGE_SAFETY",
-    "IMAGE_PROHIBITED_CONTENT",
-    "MALFORMED_FUNCTION_CALL",
-}
+DEFAULT_GEMINI_REQUEST_TIMEOUT = 30.0
+_T = TypeVar("_T")
 
 
-def _normalize_reason(value: Any) -> str:
-    if value is None:
-        return ""
-    raw = getattr(value, "name", None)
-    if not raw:
-        raw = getattr(value, "value", value)
-    text = str(raw).strip()
-    if "." in text:
-        text = text.split(".")[-1].strip()
-    return text.upper()
-
-
-def inspect_gemini_response(response: Any) -> Dict[str, Any]:
+def get_gemini_request_timeout(override: Optional[float] = None) -> float:
     """
-    Inspects candidate and safety-feedback metadata BEFORE reading `response.text` (#1987).
-    Returns a metadata dict with `status` in {'ok', 'blocked', 'empty', 'check_text'}.
+    Resolves the request timeout (in seconds) for Gemini / AI calls (#1988).
+
+    Checks explicit override first, then `GEMINI_REQUEST_TIMEOUT` env var / `config`.
+    Falls back to 30.0 seconds if unset or non-positive.
     """
-    if response is None:
-        return {"status": "empty", "reason": "no response object", "candidate_count": 0, "parts_text": ""}
+    if override is not None:
+        try:
+            val = float(override)
+            if val > 0:
+                return val
+        except (TypeError, ValueError):
+            pass
 
-    candidates_attr = getattr(response, "candidates", _MISSING)
-    cand_count: Optional[int] = (
-        len(candidates_attr)
-        if candidates_attr is not _MISSING and candidates_attr is not None
-        else (0 if candidates_attr is None else None)
-    )
+    env_val = os.getenv("GEMINI_REQUEST_TIMEOUT")
+    if env_val is not None and str(env_val).strip():
+        try:
+            parsed = float(str(env_val).strip())
+            if parsed > 0:
+                return parsed
+        except ValueError:
+            pass
 
-    # 1. Check prompt_feedback block reason first
-    prompt_feedback = getattr(response, "prompt_feedback", None)
-    if prompt_feedback is not None:
-        block_reason = _normalize_reason(getattr(prompt_feedback, "block_reason", None))
-        if block_reason and block_reason not in _UNSPECIFIED_REASONS:
-            return {
-                "status": "blocked",
-                "reason": f"prompt block_reason={block_reason}",
-                "candidate_count": cand_count,
-                "parts_text": "",
-            }
+    for attr in ("GEMINI_REQUEST_TIMEOUT", "AI_REQUEST_TIMEOUT"):
+        cfg_val = getattr(config, attr, None)
+        if cfg_val is not None:
+            try:
+                parsed = float(cfg_val)
+                if parsed > 0:
+                    return parsed
+            except (TypeError, ValueError):
+                continue
 
-    # 2. Check candidates list before reading .text
-    if candidates_attr is not _MISSING:
-        if candidates_attr is None or len(candidates_attr) == 0:
-            return {
-                "status": "empty",
-                "reason": "no candidates returned",
-                "candidate_count": 0,
-                "parts_text": "",
-            }
-
-        first_candidate = candidates_attr[0]
-        finish_reason = _normalize_reason(getattr(first_candidate, "finish_reason", None))
-        if finish_reason and (
-            finish_reason in _BLOCKED_FINISH_REASONS
-            or any(tok in finish_reason for tok in ("SAFETY", "BLOCK", "PROHIBITED", "RECITATION", "SPII"))
-        ):
-            return {
-                "status": "blocked",
-                "reason": f"candidate finish_reason={finish_reason}",
-                "candidate_count": len(candidates_attr),
-                "parts_text": "",
-            }
-
-        content = getattr(first_candidate, "content", _MISSING)
-        if content is None:
-            return {
-                "status": "empty",
-                "reason": f"empty candidate content (finish_reason={finish_reason or 'UNSPECIFIED'})",
-                "candidate_count": len(candidates_attr),
-                "parts_text": "",
-            }
-
-        if content is not _MISSING:
-            parts = getattr(content, "parts", _MISSING)
-            if parts is not _MISSING:
-                if parts is None or len(parts) == 0:
-                    return {
-                        "status": "empty",
-                        "reason": f"candidate content has no parts (finish_reason={finish_reason or 'UNSPECIFIED'})",
-                        "candidate_count": len(candidates_attr),
-                        "parts_text": "",
-                    }
-                collected = [
-                    str(getattr(part, "text"))
-                    for part in parts
-                    if getattr(part, "text", None) is not None
-                ]
-                joined = "".join(collected)
-                if not joined.strip():
-                    return {
-                        "status": "empty",
-                        "reason": "candidate content parts contain empty text",
-                        "candidate_count": len(candidates_attr),
-                        "parts_text": "",
-                    }
-                return {
-                    "status": "ok",
-                    "reason": "ok",
-                    "candidate_count": len(candidates_attr),
-                    "parts_text": joined,
-                }
-
-    return {
-        "status": "check_text",
-        "reason": "fallback_text_attribute",
-        "candidate_count": cand_count,
-        "parts_text": "",
-    }
+    return DEFAULT_GEMINI_REQUEST_TIMEOUT
 
 
-def extract_gemini_response_text(
-    response: Any,
+def run_with_timeout(
+    fn: Callable[[], _T],
+    timeout_seconds: Optional[float] = None,
     *,
-    allow_empty_chunk: bool = False,
-    provider_label: str = "Gemini API",
-) -> str:
+    operation_name: str = "Gemini API",
+) -> _T:
     """
-    Safely validates and extracts text from a Gemini response without raising uncaught
-    exceptions when responses are blocked by safety filters or empty (#1987).
-    Logs only status/reason metadata (never prompt or resume text).
+    Executes `fn` under a bounded wall-clock deadline so a stalled or slow Gemini call
+    never keeps a Flask/Gunicorn worker blocked indefinitely (#1988).
     """
-    info = inspect_gemini_response(response)
-    status = info["status"]
-
-    if status == "blocked":
+    timeout_sec = get_gemini_request_timeout(timeout_seconds)
+    ctx = contextvars.copy_context()
+    executor = concurrent.futures.ThreadPoolExecutor(
+        max_workers=1,
+        thread_name_prefix="gemini_timeout_guard",
+    )
+    future = executor.submit(ctx.run, fn)
+    try:
+        return future.result(timeout=timeout_sec)
+    except concurrent.futures.TimeoutError as exc:
+        future.cancel()
         logger.warning(
-            "%s response blocked (%s; candidates=%s).",
-            provider_label,
-            info["reason"],
-            info["candidate_count"],
+            "%s request timed out after %.2fs; aborting hung call.",
+            operation_name,
+            timeout_sec,
         )
-        raise AIBlockedResponseError(
-            block_reason=info["reason"],
-            provider_label=provider_label,
-        )
+        raise AITimeoutError(
+            f"{operation_name} request timed out after {timeout_sec:.2f}s",
+            user_friendly_message=(
+                f"The AI request timed out after {timeout_sec:g}s and the AI service is busy. "
+                "Please try again in a moment."
+            ),
+        ) from exc
+    finally:
+        try:
+            executor.shutdown(wait=False, cancel_futures=True)
+        except TypeError:
+            executor.shutdown(wait=False)
 
-    if status == "empty":
-        if allow_empty_chunk:
-            return ""
-        logger.warning(
-            "%s returned an empty response (%s; candidates=%s).",
-            provider_label,
-            info["reason"],
-            info["candidate_count"],
-        )
-        raise AIEmptyResponseError(
-            reason=info["reason"],
-            provider_label=provider_label,
-        )
 
-    if status == "ok":
-        return str(info["parts_text"])
+def build_configured_gemini_client(api_key: str, timeout: Optional[float] = None) -> Any:
+    """
+    Constructs a `google.genai.Client` configured with `HttpOptions(timeout=...)`
+    when supported by the installed/mocked SDK (#1988).
+    """
+    from google import genai
+    from google.genai import types
+
+    timeout_sec = get_gemini_request_timeout(timeout)
+    timeout_ms = int(timeout_sec * 1000)
 
     try:
-        raw_text = getattr(response, "text", None)
-    except ValueError as val_err:
-        err_msg = scrub_api_key(str(val_err))
-        err_lower = err_msg.lower()
-        if any(tok in err_lower for tok in ("safety", "block", "prohibited", "recitation")):
-            logger.warning("%s response blocked when accessing text: %s", provider_label, err_msg)
-            raise AIBlockedResponseError(
-                block_reason=err_msg,
-                provider_label=provider_label,
-            ) from val_err
-        logger.warning("%s returned an empty response when accessing text: %s", provider_label, err_msg)
-        raise AIEmptyResponseError(
-            reason=err_msg,
-            provider_label=provider_label,
-        ) from val_err
-
-    if raw_text is None or not str(raw_text).strip():
-        if allow_empty_chunk:
-            return ""
-        logger.warning("%s returned an empty text payload.", provider_label)
-        raise AIEmptyResponseError(
-            reason="blank text",
-            provider_label=provider_label,
+        http_options = types.HttpOptions(timeout=timeout_ms)
+        return genai.Client(api_key=api_key, http_options=http_options)
+    except Exception as init_err:
+        clean_init_err = scrub_api_key(str(init_err))
+        logger.debug(
+            "Falling back to standard genai.Client init without http_options (%s).",
+            clean_init_err,
         )
-
-    return str(raw_text)
+        return genai.Client(api_key=api_key)
 
 
 def build_gemini_client(timeout: Optional[float] = None) -> Any:
@@ -244,11 +144,11 @@ def build_gemini_client(timeout: Optional[float] = None) -> Any:
             "google-genai SDK is not installed. Install google-genai or configure another LLM_PROVIDER."
         ) from imp_err
 
-    timeout_sec = timeout if timeout is not None else getattr(config, "GEMINI_REQUEST_TIMEOUT", 30.0)
-    timeout_ms = int(timeout_sec * 1000) if timeout_sec else None
+    timeout_sec = get_gemini_request_timeout(timeout)
+    timeout_ms = int(timeout_sec * 1000)
 
     try:
-        http_options = types.HttpOptions(timeout=timeout_ms) if timeout_ms else None
+        http_options = types.HttpOptions(timeout=timeout_ms)
         return genai.Client(api_key=api_key, http_options=http_options)
     except Exception as init_err:
         clean_init_err = scrub_api_key(str(init_err))
@@ -307,12 +207,8 @@ class GeminiProvider(LLMProvider):
         *,
         json_mode: bool,
     ) -> Any:
-        timeout_sec = (
-            request.timeout
-            if request.timeout is not None
-            else getattr(config, "GEMINI_REQUEST_TIMEOUT", 30.0)
-        )
-        timeout_ms = int(timeout_sec * 1000) if timeout_sec else None
+        timeout_sec = get_gemini_request_timeout(request.timeout)
+        timeout_ms = int(timeout_sec * 1000)
 
         effective_temp = (
             float(request.temperature)

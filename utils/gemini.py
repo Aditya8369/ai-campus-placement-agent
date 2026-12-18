@@ -37,9 +37,11 @@ from utils.llm.errors import (
     scrub_api_key,
 )
 from utils.llm.gemini_provider import (
+    DEFAULT_GEMINI_REQUEST_TIMEOUT,
+    build_configured_gemini_client,
     build_gemini_client,
-    extract_gemini_response_text,
-    inspect_gemini_response,
+    get_gemini_request_timeout,
+    run_with_timeout,
 )
 from utils.llm.service import (
     STANDARD_ANALYSIS_SECTIONS,

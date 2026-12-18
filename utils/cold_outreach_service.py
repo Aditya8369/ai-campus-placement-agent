@@ -233,12 +233,25 @@ def evaluate_politeness_checklist(
 def _polish_with_ai(prompt: str, api_key: str) -> str:
     """Isolated Gemini call wrapper so tests can cleanly mock AI polishing."""
     import google.genai as genai  # type: ignore
+    from utils.llm.gemini_provider import get_gemini_request_timeout, run_with_timeout
 
-    from utils.llm.gemini_provider import extract_gemini_response_text
+    timeout_sec = get_gemini_request_timeout()
+    try:
+        from google.genai import types  # type: ignore
 
-    client = genai.Client(api_key=api_key)
-    resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-    return extract_gemini_response_text(resp, provider_label="Cold Outreach Gemini").strip()
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=int(timeout_sec * 1000)),
+        )
+    except Exception:
+        client = genai.Client(api_key=api_key)
+
+    resp = run_with_timeout(
+        lambda: client.models.generate_content(model="gemini-2.5-flash", contents=prompt),
+        timeout_seconds=timeout_sec,
+        operation_name="Cold Outreach Gemini polish",
+    )
+    return (getattr(resp, "text", "") or "").strip()
 
 
 def _build_deterministic_message(

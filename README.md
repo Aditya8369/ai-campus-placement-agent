@@ -673,9 +673,11 @@ GEMINI_RETRY_MAX_DELAY=10.0
 # Enable randomized jitter to avoid synchronized bursts (default: true)
 GEMINI_RETRY_JITTER=true
 
-# Request timeout in seconds on every AI call to prevent hanging (default: 30.0)
+# Request timeout in seconds enforced on every Gemini/AI call to prevent stalled workers (default: 30.0)
 GEMINI_REQUEST_TIMEOUT=30.0
 ```
+
+> **Timeout Behaviour (#1988)**: Every Gemini API call (including retries, streaming, and auxiliary generators) enforces `GEMINI_REQUEST_TIMEOUT` (default `30.0` seconds). If a call hangs past the deadline, it is aborted without blocking the worker thread, logged server-side, and surfaced to users with a friendly retry message (*"The AI request timed out ... Please try again in a moment."*).
 
 ---
 

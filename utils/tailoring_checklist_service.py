@@ -687,17 +687,30 @@ def generate_optional_wording_suggestion(
 
     try:
         import google.genai as genai  # type: ignore
+        from utils.llm.gemini_provider import get_gemini_request_timeout, run_with_timeout
 
-        from utils.llm.gemini_provider import extract_gemini_response_text
+        timeout_sec = get_gemini_request_timeout()
+        try:
+            from google.genai import types  # type: ignore
 
-        client = genai.Client(api_key=api_key)
+            client = genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(timeout=int(timeout_sec * 1000)),
+            )
+        except Exception:
+            client = genai.Client(api_key=api_key)
+
         prompt = (
             f"Give ONE concise resume bullet wording suggestion (max 28 words, no preamble) for:\n"
             f"Edit: {title}\nSection: {target_section}\nKeywords: {kw_phrase}\n"
             f"Role context: {(job_description or company_name)[:400]}"
         )
-        resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-        text = extract_gemini_response_text(resp, provider_label="Tailoring Checklist Gemini").strip()
+        resp = run_with_timeout(
+            lambda: client.models.generate_content(model="gemini-2.5-flash", contents=prompt),
+            timeout_seconds=timeout_sec,
+            operation_name="Tailoring Checklist Gemini suggestion",
+        )
+        text = (getattr(resp, "text", "") or "").strip()
         if text:
             return {"source": "ai", "suggestion": text[:300]}
     except Exception as exc:

@@ -317,19 +317,31 @@ class LiveGeminiProvider:
         import config
         from google import genai
         from google.genai import types
+        from utils.llm.gemini_provider import (
+            build_configured_gemini_client,
+            get_gemini_request_timeout,
+            run_with_timeout,
+        )
 
-        from utils.llm.gemini_provider import extract_gemini_response_text
-
-        client = genai.Client(api_key=self.api_key)
-        response = client.models.generate_content(
-            model=self.model_name,
-            contents=user_prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=float(getattr(config, "AI_TEMPERATURE", 0.0)),
-                top_p=float(getattr(config, "AI_TOP_P", 0.1)),
-                response_mime_type="application/json",
+        timeout_sec = get_gemini_request_timeout()
+        client = build_configured_gemini_client(self.api_key, timeout=timeout_sec)
+        cfg_kwargs: Dict[str, Any] = {
+            "system_instruction": system_instruction,
+            "temperature": 0.2,
+            "response_mime_type": "application/json",
+        }
+        try:
+            cfg_kwargs["http_options"] = types.HttpOptions(timeout=int(timeout_sec * 1000))
+        except Exception:
+            pass
+        response = run_with_timeout(
+            lambda: client.models.generate_content(
+                model=self.model_name,
+                contents=user_prompt,
+                config=types.GenerateContentConfig(**cfg_kwargs),
             ),
+            timeout_seconds=timeout_sec,
+            operation_name=f"LiveGeminiProvider ({self.model_name})",
         )
         return extract_gemini_response_text(response, provider_label="Prompt Eval Gemini")
 
