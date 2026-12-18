@@ -671,6 +671,29 @@ def create_app(config_override=None) -> Flask:
             ),
         }
 
+    @app.context_processor
+    def inject_persistence_notice():
+        """
+        Exposes persistence status & ephemeral preview warning when running on
+        serverless hosts without an external persistent database (#2078).
+        """
+        try:
+            from utils.persistent_db import get_persistence_status
+
+            status = get_persistence_status()
+        except Exception:
+            status = {
+                "is_serverless": getattr(config, "IS_SERVERLESS", False),
+                "is_persistent": False,
+                "storage_mode": "local_sqlite",
+                "ephemeral_notice": None,
+                "warning": None,
+            }
+        return {
+            "persistence_status": status,
+            "persistence_notice": status.get("ephemeral_notice"),
+        }
+
     @app.before_request
     def enforce_inactivity_privacy_cleanup():
         """Clear session resume data automatically after inactivity timeout (#1386)."""
