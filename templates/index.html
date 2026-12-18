@@ -1636,6 +1636,15 @@
         </div>
       </div>
 
+      <!-- High-Level Async Job Stage Summary (#2080) -->
+      <div class="d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap" id="analysisStagesBar" aria-label="Analysis stages">
+        <span class="badge rounded-pill bg-primary text-white px-3 py-1" data-stage-pill="extracting">Extracting</span>
+        <i class="fa-solid fa-chevron-right text-muted small" aria-hidden="true"></i>
+        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1" data-stage-pill="analysing">Analysing</span>
+        <i class="fa-solid fa-chevron-right text-muted small" aria-hidden="true"></i>
+        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1" data-stage-pill="building report">Building report</span>
+      </div>
+
       <ul class="progress-steps-list text-start" id="progressStepsList">
         <li class="progress-step text-muted" id="step1">
           <div class="step-indicator">1</div>
