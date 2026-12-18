@@ -775,6 +775,7 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
         raise FileNotFoundError(f"Resume file was not found at path: {docx_source}")
 
     # Scan uploaded DOCX with ClamAV before parsing (#1812)
+    raw_docx = None
     if isinstance(docx_source, str):
         scan_upload_before_parsing(file_path=docx_source, filename=docx_source)
     elif hasattr(docx_source, "read") and hasattr(docx_source, "seek"):
@@ -801,40 +802,68 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
     extracted_lines: List[str] = []
 
     try:
-        # Extract paragraph text
         paragraph_count = len(doc.paragraphs)
         if paragraph_count > MAX_DOCX_PARAGRAPHS:
             logger.warning(
                 f"DOCX contains {paragraph_count} paragraphs, which is unusually long for a resume."
             )
 
-        for paragraph in doc.paragraphs:
-            text = paragraph.text.strip()
-            if text:
-                extracted_lines.append(text)
+        from utils.docx_structure_extractor import extract_docx_structured_lines
 
-        # Extract text from tables (common in resume templates for education/skills)
-        for table in doc.tables:
-            for row in table.rows:
-                row_cells_text = [cell.text.strip() for cell in row.cells if cell.text.strip()]
-                if row_cells_text:
-                    # Deduplicate adjacent merged cells having identical text
-                    deduped_cells = []
-                    for c_text in row_cells_text:
-                        if not deduped_cells or deduped_cells[-1] != c_text:
-                            deduped_cells.append(c_text)
-                    if deduped_cells:
-                        extracted_lines.append(" | ".join(deduped_cells))
+        structured_source = raw_docx if raw_docx is not None else docx_source
+        structured_lines = extract_docx_structured_lines(structured_source)
+        if structured_lines is not None:
+            extracted_lines = structured_lines
+        else:
+            seen_headers: List[str] = []
+            seen_footers: List[str] = []
+            for section in doc.sections:
+                try:
+                    for header_para in section.header.paragraphs:
+                        h_text = header_para.text.strip()
+                        if h_text and h_text not in seen_headers:
+                            seen_headers.append(h_text)
+                except Exception as hdr_err:
+                    logger.debug(f"Could not read section header: {hdr_err}")
 
-        # Extract header and footer text if present
-        for section in doc.sections:
-            try:
-                for header_para in section.header.paragraphs:
-                    h_text = header_para.text.strip()
-                    if h_text and h_text not in extracted_lines:
-                        extracted_lines.insert(0, h_text)
-            except Exception as hdr_err:
-                logger.debug(f"Could not read section header: {hdr_err}")
+            extracted_lines.extend(seen_headers)
+            for paragraph in doc.paragraphs:
+                text = paragraph.text.strip()
+                if text:
+                    extracted_lines.append(text)
+
+            seen_tc_ids = set()
+
+            def _walk_table(tbl) -> None:
+                for row in tbl.rows:
+                    row_cells_text = []
+                    nested_tables = []
+                    for cell in row.cells:
+                        tc_id = id(getattr(cell, "_tc", cell))
+                        if tc_id in seen_tc_ids:
+                            continue
+                        seen_tc_ids.add(tc_id)
+                        c_val = cell.text.strip()
+                        if c_val and (not row_cells_text or row_cells_text[-1] != c_val):
+                            row_cells_text.append(c_val)
+                        nested_tables.extend(getattr(cell, "tables", []))
+                    if row_cells_text:
+                        extracted_lines.append(" | ".join(row_cells_text))
+                    for nested_tbl in nested_tables:
+                        _walk_table(nested_tbl)
+
+            for table in doc.tables:
+                _walk_table(table)
+
+            for section in doc.sections:
+                try:
+                    for footer_para in section.footer.paragraphs:
+                        f_text = footer_para.text.strip()
+                        if f_text and f_text not in seen_footers:
+                            seen_footers.append(f_text)
+                except Exception as ftr_err:
+                    logger.debug(f"Could not read section footer: {ftr_err}")
+            extracted_lines.extend(seen_footers)
 
         raw_combined_text = "\n".join(extracted_lines).strip()
         combined_text = normalize_resume_text(

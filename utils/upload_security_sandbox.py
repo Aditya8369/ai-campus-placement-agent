@@ -208,21 +208,14 @@ def extract_docx_text_safe(
         max_compression_ratio=max_compression_ratio,
         max_pages=max_pages,
     )
-    with zipfile.ZipFile(io.BytesIO(docx_bytes)) as zf:
-        if "word/document.xml" not in zf.namelist():
-            return ""
-        doc_info = zf.getinfo("word/document.xml")
-        doc_bytes = _read_zip_entry_bounded(zf, doc_info, max_expanded_bytes)
+    from utils.docx_structure_extractor import extract_docx_structured_lines
 
-    root = ET.fromstring(doc_bytes)
-    parts = []
-    for elem in root.iter():
-        tag = elem.tag.split("}")[-1]
-        if tag == "t" and elem.text:
-            parts.append(elem.text)
-        elif tag == "p":
-            parts.append("\n")
-    extracted = re.sub(r"[ \t]+\n", "\n", " ".join(parts)).strip()
+    try:
+        lines = extract_docx_structured_lines(docx_bytes, max_part_bytes=max_expanded_bytes)
+    except ValueError as err:
+        raise UploadSecurityError(str(err)) from err
+
+    extracted = "\n".join(lines or []).strip()
     if len(extracted) > max_chars:
         raise UploadSecurityError(
             f"Extracted text exceeds the maximum allowed {max_chars:,} characters."
