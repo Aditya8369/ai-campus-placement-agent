@@ -2612,15 +2612,20 @@ function initFormUpload() {
 
     const formData = new FormData(uploadForm);
 
-    fetch("/api/analysis/start", {
+    fetch("/analyze?async=true", {
       method: "POST",
+      headers: {
+        "Accept": "application/json",
+        "X-Requested-With": "XMLHttpRequest"
+      },
       body: formData
     })
       .then(async (response) => {
         const data = await response.json();
-        currentTaskId = data.task_id;
+        const jobId = data.job_id || data.task_id;
+        currentTaskId = jobId;
         currentAnalysisId = data.analysis_id;
-        cancelUrl = data.cancel_url || `/api/analysis/cancel/${data.task_id}`;
+        cancelUrl = data.cancel_url || `/api/analysis/cancel/${jobId}`;
 
         if (!response.ok || !data.success) {
           throw new Error(data.error || "Failed to initiate background analysis.");
@@ -2642,32 +2647,8 @@ function initFormUpload() {
           return;
         }
 
-        const streamUrl = data.stream_url;
-        const statusUrl = data.status_url;
-
-        if (window.EventSource && streamUrl) {
-          eventSource = new EventSource(streamUrl);
-
-          eventSource.onmessage = (event) => {
-            try {
-              const milestone = JSON.parse(event.data);
-              handleMilestone(milestone);
-            } catch (jsonErr) {
-              console.error("Failed to parse SSE JSON payload:", jsonErr);
-            }
-          };
-
-          eventSource.onerror = (err) => {
-            console.warn("EventSource disconnected; switching to polling fallback.", err);
-            if (eventSource) {
-              eventSource.close();
-              eventSource = null;
-            }
-            startPolling(statusUrl, handleMilestone, showPipelineError);
-          };
-        } else {
-          startPolling(statusUrl, handleMilestone, showPipelineError);
-        }
+        const statusUrl = data.status_url || `/api/analysis/status/${encodeURIComponent(jobId)}`;
+        startPolling(statusUrl, handleMilestone, showPipelineError);
       })
       .catch((err) => {
         console.error("Async analysis dispatch failed:", err);

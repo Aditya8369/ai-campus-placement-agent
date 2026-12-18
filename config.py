@@ -456,6 +456,9 @@ QUESTION_SIMILARITY_THRESHOLD = _q_thresh if 0.0 < _q_thresh <= 1.0 else 0.85
 # Configurable Timeline Gap Notification Threshold (#1803)
 TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MONTHS", "6")))
 
+# Short-lived retention window for async analysis job status & results (#2080)
+ANALYSIS_JOB_TTL_SECONDS = max(60, int(os.getenv("ANALYSIS_JOB_TTL_SECONDS", "1800")))
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -501,3 +504,4 @@ class Config:
     ANALYSIS_CACHE_TTL_HOURS = ANALYSIS_CACHE_TTL_HOURS
     ANALYSIS_CACHE_TTL_SECONDS = ANALYSIS_CACHE_TTL_SECONDS
     ANALYSIS_CACHE_EXPIRY_SECONDS = ANALYSIS_CACHE_EXPIRY_SECONDS
+    ANALYSIS_JOB_TTL_SECONDS = ANALYSIS_JOB_TTL_SECONDS

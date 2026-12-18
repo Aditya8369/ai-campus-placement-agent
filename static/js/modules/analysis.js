@@ -795,6 +795,15 @@ export function initFormUpload() {
       analysisProgressBar.className = "progress-bar progress-bar-striped progress-bar-animated bg-primary";
     }
 
+    const stageOrder = ["extracting", "analysing", "building report"];
+    stageOrder.forEach((stageName) => {
+      const pill = document.querySelector(`[data-stage-pill="${stageName}"]`);
+      if (!pill) return;
+      pill.className = stageName === "extracting"
+        ? "badge rounded-pill bg-primary text-white px-3 py-1"
+        : "badge rounded-pill bg-light text-secondary border px-3 py-1";
+    });
+
     stepOrder.forEach((stepId, idx) => {
       const el = document.getElementById(stepId);
       if (el) {
@@ -833,11 +842,20 @@ export function initFormUpload() {
           onMilestone({
             status: "completed",
             step: "completed",
+            stage: "completed",
             current_step_name: "Completed",
             completed_steps: statusData.completed_steps || [],
             progress: 100,
             redirect_url: statusData.redirect_url,
             message: "Multi-agent placement analysis complete! Redirecting..."
+          });
+        } else if (statusData.status === "cancelled") {
+          clearInterval(pollInterval);
+          onMilestone({
+            status: "cancelled",
+            step: "cancelled",
+            stage: "cancelled",
+            message: statusData.error_message || "Analysis was cancelled by the user."
           });
         } else if (statusData.status === "error") {
           clearInterval(pollInterval);
@@ -1608,6 +1626,21 @@ export function initFormUpload() {
         }
       }
 
+      const stageOrder = ["extracting", "analysing", "building report"];
+      const activeStage = milestone.stage || (step === "step1" || step === "step2" ? "extracting" : (step === "step5" || step === "step6" ? "building report" : (status === "completed" ? "completed" : "analysing")));
+      const activeStageIdx = stageOrder.indexOf(activeStage);
+      stageOrder.forEach((stageName, sIdx) => {
+        const pill = document.querySelector(`[data-stage-pill="${stageName}"]`);
+        if (!pill) return;
+        if (activeStage === "completed" || (activeStageIdx > -1 && sIdx < activeStageIdx)) {
+          pill.className = "badge rounded-pill bg-success text-white px-3 py-1";
+        } else if (sIdx === activeStageIdx) {
+          pill.className = "badge rounded-pill bg-primary text-white px-3 py-1";
+        } else {
+          pill.className = "badge rounded-pill bg-light text-secondary border px-3 py-1";
+        }
+      });
+
       if (step && step.startsWith("step")) {
         const currentIdx = stepOrder.indexOf(step);
         stepOrder.forEach((sId, idx) => {
@@ -1809,8 +1842,12 @@ export function initFormUpload() {
 
     const formData = new FormData(uploadForm);
 
-    fetch("/api/analysis/start", {
+    fetch("/analyze?async=true", {
       method: "POST",
+      headers: {
+        "Accept": "application/json",
+        "X-Requested-With": "XMLHttpRequest"
+      },
       body: formData,
       signal: run.signal,
     })
@@ -1822,11 +1859,12 @@ export function initFormUpload() {
           data = {};
         }
 
-        run.acknowledgeTask(data.success ? data.task_id : null);
+        const jobId = data.job_id || data.task_id;
+        run.acknowledgeTask(data.success ? jobId : null);
         if (run.stopped) return;
-        currentTaskId = data.task_id;
+        currentTaskId = jobId;
         currentAnalysisId = data.analysis_id;
-        cancelUrl = data.cancel_url || `/api/analysis/cancel/${data.task_id}`;
+        cancelUrl = data.cancel_url || `/api/analysis/cancel/${jobId}`;
         if (currentTaskId) tabLock.setCancellable();
 
         syncRateLimitFromHeaders(response, "analyze");
@@ -1888,33 +1926,9 @@ export function initFormUpload() {
           return;
         }
 
-        const streamUrl = data.stream_url;
-        const statusUrl = data.status_url;
-
-        if (window.EventSource && streamUrl) {
-          eventSource = new EventSource(streamUrl);
-
-          eventSource.onmessage = (event) => {
-            try {
-              const milestone = JSON.parse(event.data);
-              handleMilestone(milestone);
-            } catch (jsonErr) {
-              console.error("Failed to parse SSE JSON payload:", jsonErr);
-            }
-          };
-
-          eventSource.onerror = (err) => {
-            if (run.stopped) return;
-            console.warn("EventSource disconnected; switching to polling fallback.", err);
-            if (eventSource) {
-              eventSource.close();
-              eventSource = null;
-            }
-            startPolling(statusUrl, handleMilestone, showPipelineError);
-          };
-        } else {
-          startPolling(statusUrl, handleMilestone, showPipelineError);
-        }
+        const jobRef = data.job_id || data.task_id;
+        const statusUrl = data.status_url || `/api/analysis/status/${encodeURIComponent(jobRef)}`;
+        startPolling(statusUrl, handleMilestone, showPipelineError, run);
       })
       .catch((err) => {
         if (run.stopped || err.name === "AbortError") return;

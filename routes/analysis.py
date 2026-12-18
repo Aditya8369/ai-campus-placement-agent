@@ -124,6 +124,7 @@ from utils.malware_scanner import (
     scan_upload_before_parsing,
 )
 from utils.async_pipeline import (
+    can_access_analysis_task,
     cancel_analysis_task,
     create_analysis_task,
     get_analysis_task,
@@ -658,11 +659,19 @@ def analyze():
                     }), 200
                 return redirect(url_for("dashboard", analysis_id=cached_record["id"], from_cache="1"))
 
-        # Check for asynchronous execution request
-        if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        # Check for asynchronous execution request (#2080)
+        wants_async_job = (
+            request.args.get("async") == "true"
+            or request.form.get("async") == "true"
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            or request.is_json
+            or "application/json" in (request.headers.get("Accept") or "")
+        )
+        if wants_async_job:
             task = create_analysis_task(
                 company_name=selected_company,
-                resume_filename=resume_filename
+                resume_filename=resume_filename,
+                student_id=student_id,
             )
             stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
             stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
@@ -678,15 +687,20 @@ def analyze():
                 student_id=student_id,
                 format_compatibility=format_compatibility,
                 pdf_metadata_hygiene=pdf_metadata_hygiene,
-                pdf_link_audit=pdf_link_audit
+                stored_resume_id=stored_resume_id,
+                stored_resume_label=stored_resume_label,
+                pdf_link_audit=pdf_link_audit,
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
             return jsonify({
                 "success": True,
                 "status": "started",
+                "stage": task.stage,
+                "job_id": task.task_id,
                 "task_id": task.task_id,
                 "analysis_id": file_uuid,
+                "expires_in_seconds": int(task.ttl_seconds),
                 "stream_url": f"/api/analysis/stream/{task.task_id}",
                 "status_url": f"/api/analysis/status/{task.task_id}",
                 "cancel_url": f"/api/analysis/cancel/{task.task_id}",
@@ -999,7 +1013,8 @@ def start_analysis_async():
 
         task = create_analysis_task(
             company_name=selected_company,
-            resume_filename=resume_filename
+            resume_filename=resume_filename,
+            student_id=student_id,
         )
 
         stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
@@ -1017,6 +1032,8 @@ def start_analysis_async():
             student_id=student_id,
             format_compatibility=format_compatibility,
             pdf_metadata_hygiene=pdf_metadata_hygiene,
+            stored_resume_id=stored_resume_id,
+            stored_resume_label=stored_resume_label,
             pdf_link_audit=pdf_link_audit
         )
         from utils.feature_usage_service import record_feature_usage
@@ -1025,8 +1042,11 @@ def start_analysis_async():
         return jsonify({
             "success": True,
             "status": "started",
+            "stage": task.stage,
+            "job_id": task.task_id,
             "task_id": task.task_id,
             "analysis_id": file_uuid,
+            "expires_in_seconds": int(task.ttl_seconds),
             "stream_url": f"/api/analysis/stream/{task.task_id}",
             "status_url": f"/api/analysis/status/{task.task_id}",
             "cancel_url": f"/api/analysis/cancel/{task.task_id}",
@@ -1056,11 +1076,15 @@ def start_analysis_async():
 def stream_analysis_progress(task_id: str):
     """
     Server-Sent Events (SSE) endpoint emitting real-time multi-agent milestones.
-    Emits data: <json>\\n\\n for each agent milestone, ending upon completed or error state.
+    Enforces job ownership and expiration checks (#2080).
     """
     task = get_analysis_task(task_id)
     if not task:
-        return jsonify({"success": False, "error": f"Analysis task '{task_id}' not found"}), 404
+        return jsonify({"success": False, "error": f"Analysis job '{task_id}' not found or expired."}), 404
+
+    caller_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not can_access_analysis_task(task, caller_id):
+        return jsonify({"success": False, "error": "Unauthorized: you cannot access another user's analysis job."}), 403
 
     def generate_events():
         last_index = 0
@@ -1088,11 +1112,16 @@ def stream_analysis_progress(task_id: str):
 @analysis_bp.route("/api/analysis/status/<task_id>")
 def get_analysis_task_status(task_id: str):
     """
-    Polling fallback endpoint returning current analysis task status and milestones.
+    Polling endpoint returning current analysis job status, stage, and milestones (#2080).
+    Enforces expiration and owner authorization checks.
     """
     task = get_analysis_task(task_id)
     if not task:
-        return jsonify({"success": False, "error": f"Analysis task '{task_id}' not found"}), 404
+        return jsonify({"success": False, "error": f"Analysis job '{task_id}' not found or expired."}), 404
+
+    caller_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not can_access_analysis_task(task, caller_id):
+        return jsonify({"success": False, "error": "Unauthorized: you cannot access another user's analysis job."}), 403
 
     return jsonify({"success": True, **task.to_dict()}), 200
 
@@ -1101,26 +1130,33 @@ def get_analysis_task_status(task_id: str):
 @analysis_bp.route("/api/analysis/cancel/<task_id>", methods=["POST"])
 def cancel_analysis(task_id: Optional[str] = None):
     """
-    Cancels an in-progress or queued background placement analysis task (#465, #764).
-    Accepts task_id either as URL route param or in JSON request body {"task_id": "..."}.
+    Cancels an in-progress or queued background placement analysis task (#465, #764, #2080).
+    Accepts task_id/job_id either as URL route param or JSON/form body.
     """
     effective_task_id = task_id
     if not effective_task_id:
         req_json = request.get_json(silent=True) or {}
-        effective_task_id = req_json.get("task_id") or request.form.get("task_id")
+        effective_task_id = (
+            req_json.get("job_id")
+            or req_json.get("task_id")
+            or request.form.get("job_id")
+            or request.form.get("task_id")
+        )
 
     if not effective_task_id:
-        return jsonify({"success": False, "error": "Missing task_id parameter."}), 400
+        return jsonify({"success": False, "error": "Missing job_id / task_id parameter."}), 400
 
-    student_id = flask_session.get("student_id") or flask_session.get("user_id")
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
     success, msg = cancel_analysis_task(effective_task_id, student_id=student_id)
     if not success:
-        status_code = 404 if "not found" in msg.lower() else 400
+        msg_lower = msg.lower()
+        status_code = 403 if "unauthorized" in msg_lower else (404 if "not found" in msg_lower else 400)
         return jsonify({"success": False, "error": msg}), status_code
 
     return jsonify({
         "success": True,
         "status": "cancelled",
+        "job_id": effective_task_id,
         "task_id": effective_task_id,
         "message": msg
     }), 200
