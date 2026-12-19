@@ -68,13 +68,23 @@ def ensure_deadline_reminders_table(conn: sqlite3.Connection) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_reminders_date ON application_deadline_reminders(deadline_date)")
     cursor.execute("PRAGMA table_info(application_deadline_reminders)")
     existing_cols = {row[1] for row in cursor.fetchall()}
+    from utils.sql_safety import build_alter_add_column_sql
+
     for col_name, col_def in (
         ("archived_at", "TEXT"),
         ("archived_season", "TEXT"),
         ("rollover_id", "TEXT"),
     ):
         if col_name not in existing_cols:
-            cursor.execute(f"ALTER TABLE application_deadline_reminders ADD COLUMN {col_name} {col_def}")
+            cursor.execute(
+                build_alter_add_column_sql(
+                    "application_deadline_reminders",
+                    col_name,
+                    col_def,
+                    table_allowlist={"application_deadline_reminders"},
+                    column_allowlist={"archived_at", "archived_season", "rollover_id"},
+                )
+            )
     conn.commit()
 
 
@@ -175,12 +185,17 @@ def scan_and_generate_student_reminders(
         app_cols = [col[1] for col in cursor.fetchall()]
         has_deadline_col = "deadline_date" in app_cols
 
-        query = f"""
-            SELECT id, company_name, role_title, application_date, notes
-            {', deadline_date' if has_deadline_col else ''}
-            FROM job_applications
-            WHERE student_id = ? AND LOWER(status) NOT IN ('rejected', 'offer_accepted', 'withdrawn')
-        """
+        from utils.sql_safety import build_select_sql
+
+        cols = ["id", "company_name", "role_title", "application_date", "notes"]
+        if has_deadline_col:
+            cols.append("deadline_date")
+        query = build_select_sql(
+            "job_applications",
+            columns=cols,
+            where_sql="WHERE student_id = ? AND LOWER(status) NOT IN ('rejected', 'offer_accepted', 'withdrawn')",
+            table_allowlist={"job_applications"},
+        )
         cursor.execute(query, (sid,))
         apps = cursor.fetchall()
 

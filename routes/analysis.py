@@ -600,7 +600,11 @@ def analyze():
                         target_role=selected_company,
                     )
             else:
-                format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
+                from utils.format_checker import pop_cached_upload_format_compatibility
+
+                format_compatibility = pop_cached_upload_format_compatibility(file_uuid)
+                if format_compatibility is None:
+                    format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
                 if resume_filename.lower().endswith(".pdf"):
                     pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
                         {},
@@ -1023,7 +1027,11 @@ def start_analysis_async():
                         target_role=selected_company,
                     )
             else:
-                format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
+                from utils.format_checker import pop_cached_upload_format_compatibility
+
+                format_compatibility = pop_cached_upload_format_compatibility(file_uuid)
+                if format_compatibility is None:
+                    format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
                 if resume_filename.lower().endswith(".pdf"):
                     pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
                         {},

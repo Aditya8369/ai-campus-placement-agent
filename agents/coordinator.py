@@ -1,7 +1,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Callable
+from typing import Dict, Any, List, Optional, Callable, Tuple
 
 import prompts
 import config
@@ -23,6 +23,7 @@ from utils.gemini import (
 )
 from utils.analysis_provenance import stamp_result_provenance
 from agents.coordinator_schema import (
+    get_coordinator_response_schema,
     validate_coordinator_payload,
     validate_coordinator_payload_with_errors,
 )
@@ -75,7 +76,6 @@ class CoordinatorAgent:
     ]
 
     def __init__(self, model_name: Optional[str] = None, registry: Optional[AnalyzerRegistry] = None):
-        self._explicit_model_name = model_name
         self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
         self.resume_agent = ResumeAgent()
         self.job_match_agent = JobMatchAgent()
@@ -101,12 +101,17 @@ class CoordinatorAgent:
             logger.error(f"Failed to load static company profiles: {str(e)}")
         return {}
 
-    def _build_coordinator_prompt(
+    def _build_coordinator_prompt_parts(
         self,
         resume_text: str,
         selected_options: Dict[str, Any],
         simple_english: bool = False,
-    ) -> str:
+    ) -> Tuple[str, str]:
+        """
+        Assemble separated `(system_instruction, user_prompt)` for coordinator calls (#2075).
+        Fixed rules and output schemas stay exclusively in `system_instruction`, while
+        resume and job description text are passed only inside delimited data blocks in `user_prompt`.
+        """
         company_name = selected_options.get("company_name") or "General Tech Company"
         target_role = selected_options.get("target_role") or "Software Development Engineer"
         job_description = selected_options.get("job_description") or "Not provided"
@@ -115,31 +120,48 @@ class CoordinatorAgent:
 
         from utils.job_description_limits import (
             JOB_DESCRIPTION_MAX_CHARS,
-            build_jd_truncation_metadata,
             prepare_job_description,
         )
 
         jd_prep_prompt = prepare_job_description(job_description, max_chars=JOB_DESCRIPTION_MAX_CHARS)
+        encapsulated_jd = encapsulate_untrusted_input(
+            jd_prep_prompt["text"] or "Not provided",
+            document_type="job_description",
+        )
+        encapsulated_resume = encapsulate_untrusted_input(
+            resume_text[:8000],
+            document_type="candidate_resume",
+        )
 
-        return f"""
-[PromptVersion: {prompt_version}]
-You are the CoordinatorAgent for the AI Campus Placement Agent.
-Analyze the candidate's resume against the target role and company, and return a single structured JSON response.
-
-Target Company: {company_name}
-Target Role: {target_role}
-Job Description:
-{jd_prep_prompt['text'] or 'Not provided'}
-
-Candidate Resume Text:
-{resume_text[:8000]}
-""".strip()
+        rendered = prompts.render_prompt(
+            "analysis",
+            company_name=company_name,
+            company_details=f"Target Role: {target_role}",
+            job_description=encapsulated_jd,
+            resume_text=encapsulated_resume,
+        )
+        system_instruction = f"[PromptVersion: {prompt_version}]\n{rendered.system_instruction}"
         if use_simple:
-            from utils.simple_english_settings import get_simple_english_instruction
-            directive = get_simple_english_instruction(True)
-            if directive:
-                prompt_body = f"{prompt_body}\n\n{directive}"
-        return prompt_body
+            from utils.simple_english_settings import apply_simple_english_instruction
+            system_instruction = apply_simple_english_instruction(system_instruction, True)
+
+        return system_instruction, rendered.user_prompt
+
+    def _build_coordinator_prompt(
+        self,
+        resume_text: str,
+        selected_options: Dict[str, Any],
+        simple_english: bool = False,
+    ) -> str:
+        """
+        Returns the delimited data-only user prompt built by `_build_coordinator_prompt_parts()`.
+        """
+        _, user_prompt = self._build_coordinator_prompt_parts(
+            resume_text=resume_text,
+            selected_options=selected_options,
+            simple_english=simple_english,
+        )
+        return user_prompt
 
     def run(
         self,
@@ -184,16 +206,16 @@ Candidate Resume Text:
         )
 
         use_simple = bool(simple_english or options.get("simple_english"))
-        if use_simple:
-            prompt = self._build_coordinator_prompt(
-                resume_text=resume_text,
-                selected_options=options,
-                simple_english=True,
-            )
-        else:
-            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
-        clear_last_used_model()
-        raw_result = generate_structured_json(prompt=prompt, model=self._explicit_model_name)
+        system_instruction, prompt = self._build_coordinator_prompt_parts(
+            resume_text=resume_text,
+            selected_options=options,
+            simple_english=use_simple,
+        )
+        raw_result = generate_structured_json(
+            prompt=prompt,
+            system_instruction=system_instruction,
+            model=self.model_name,
+        )
 
         if not isinstance(raw_result, dict):
             raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
@@ -320,7 +342,10 @@ Candidate Resume Text:
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
         clear_last_used_model()
         raw_json_response = None
-        analyze_call_kwargs: Dict[str, Any] = {"feature": "analysis"}
+        analyze_call_kwargs: Dict[str, Any] = {
+            "feature": "analysis",
+            "schema_hint": get_coordinator_response_schema(),
+        }
         if getattr(self, "_explicit_model_name", None):
             analyze_call_kwargs["model"] = self._explicit_model_name
         try:
@@ -577,7 +602,10 @@ Candidate Resume Text:
         if coordinator_jd_truncation:
             combined_payload["jd_truncation"] = coordinator_jd_truncation
         if pipeline_result.section_errors:
-            combined_payload["section_errors"] = dict(pipeline_result.section_errors)
+            merged_section_errors = dict(combined_payload.get("section_errors") or {})
+            for sec_name, sec_err in pipeline_result.section_errors.items():
+                merged_section_errors.setdefault(sec_name, sec_err)
+            combined_payload["section_errors"] = merged_section_errors
         try:
             from utils.template_phrase_detector import detect_overused_template_bullets
             combined_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text or "")
@@ -681,6 +709,7 @@ Candidate Resume Text:
             prompt=user_prompt,
             is_cancelled_fn=is_cancelled,
             feature="analysis",
+            schema_hint=get_coordinator_response_schema(),
         )
 
         if not bypass_cache:
@@ -695,16 +724,16 @@ Candidate Resume Text:
 
         logger.info("Executing CoordinatorAgent LLM pipeline model=%s", self.model_name)
         use_simple = bool(simple_english or options.get("simple_english"))
-        if use_simple:
-            prompt = self._build_coordinator_prompt(
-                resume_text=resume_text,
-                selected_options=options,
-                simple_english=True,
-            )
-        else:
-            prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
-        clear_last_used_model()
-        raw_result = generate_structured_json(prompt=prompt, model=getattr(self, "_explicit_model_name", None))
+        system_instruction, prompt = self._build_coordinator_prompt_parts(
+            resume_text=resume_text,
+            selected_options=options,
+            simple_english=use_simple,
+        )
+        raw_result = generate_structured_json(
+            prompt=prompt,
+            system_instruction=system_instruction,
+            model=self.model_name,
+        )
 
         if not isinstance(raw_result, dict):
             logger.error("CoordinatorAgent received non-dict payload type=%s", type(raw_result).__name__)

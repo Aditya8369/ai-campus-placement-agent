@@ -269,14 +269,18 @@ class ResumeLibraryService:
 
         params.extend([str(resume_id).strip(), str(student_id).strip()])
 
+        from utils.sql_safety import require_valid_identifier
+
+        for clause in updates:
+            require_valid_identifier(clause.split("=", 1)[0].strip(), kind="column")
+
         conn = get_db_connection()
         try:
             cursor = conn.cursor()
-            cursor.execute(f"""
-                UPDATE student_resumes
-                SET {', '.join(updates)}
-                WHERE id = ? AND student_id = ?
-            """, params)
+            cursor.execute(
+                "UPDATE student_resumes SET " + ", ".join(updates) + " WHERE id = ? AND student_id = ?",
+                params,
+            )
             conn.commit()
             logger.info(f"Updated resume {resume_id} for student {student_id}")
             return self.get_resume(resume_id, student_id)
