@@ -5,11 +5,11 @@
 
 ## Overview
 
-- **Total Tables**: 191
-- **Total Columns**: 1860
-- **Foreign Keys**: 13
-- **Database Indexes**: 450 (245 explicit DDL indexes + unique/PK constraint indexes)
-- **Sensitive / Personal Data Columns Marked (`PII`)**: 340 across 170 tables
+- **Total Tables**: 198
+- **Total Columns**: 1921
+- **Foreign Keys**: 14
+- **Database Indexes**: 467 (253 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 349 across 177 tables
 
 ## Personal Data Retention & Deletion Paths
 
@@ -92,6 +92,9 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`changelog_user_state`](#changelog_user_state) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`coding_bookmark_folders`](#coding_bookmark_folders) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`coding_bookmark_folders`](#coding_bookmark_folders) | `name` | `TEXT` | **Identity** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Display or person name. |
+| [`coding_profile_handles`](#coding_profile_handles) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| [`coding_profile_handles`](#coding_profile_handles) | `leetcode_username` | `TEXT` | **Identity** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Display or person name. |
+| [`coding_profile_handles`](#coding_profile_handles) | `codeforces_username` | `TEXT` | **Identity** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Display or person name. |
 | [`coding_spaced_repetition`](#coding_spaced_repetition) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`coding_submissions`](#coding_submissions) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`coding_submissions`](#coding_submissions) | `code` | `TEXT` | **Resume & Career Content** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
@@ -182,6 +185,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`multi_role_comparisons`](#multi_role_comparisons) | `comparison_results_json` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`notification_delivery_logs`](#notification_delivery_logs) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`onboarding_milestones`](#onboarding_milestones) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| [`open_source_checklist_progress`](#open_source_checklist_progress) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`output_prediction_attempts`](#output_prediction_attempts) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`password_reset_tokens`](#password_reset_tokens) | `user_id` | `TEXT` | **Account Identifier** | [Short-Lived Token Expiry + Account Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`password_reset_tokens`](#password_reset_tokens) | `token_hash` | `TEXT` | **Auth / Verification Token** | [Short-Lived Token Expiry + Account Delete](#personal-data-retention--deletion-paths) | Single-use or session authentication token. |
@@ -205,6 +209,10 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`placement_applications`](#placement_applications) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`placement_applications`](#placement_applications) | `notes` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`placement_document_vault`](#placement_document_vault) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| [`placement_qa_answers`](#placement_qa_answers) | `author_user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the student or senior who answered the placement doubt. |
+| [`placement_qa_questions`](#placement_qa_questions) | `author_user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the student who asked the placement doubt. |
+| [`placement_qa_reports`](#placement_qa_reports) | `reporter_user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the student who submitted a moderation report. |
+| [`placement_qa_votes`](#placement_qa_votes) | `voter_user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the user who cast an upvote (enforces single vote per post). |
 | [`preparation_activity_log`](#preparation_activity_log) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`preparation_calendar_events`](#preparation_calendar_events) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`preparation_goals`](#preparation_goals) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
@@ -247,6 +255,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`saved_job_descriptions`](#saved_job_descriptions) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`saved_job_descriptions`](#saved_job_descriptions) | `notes` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`saved_question_explanations`](#saved_question_explanations) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| [`saved_scam_checks`](#saved_scam_checks) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`schedule_conflict_acknowledgements`](#schedule_conflict_acknowledgements) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`season_rollover_audit_logs`](#season_rollover_audit_logs) | `action` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`season_rollover_audit_logs`](#season_rollover_audit_logs) | `ip_address` | `TEXT` | **Network / IP** | [Subnet Truncated + Account Delete](#personal-data-retention--deletion-paths) | Client network address (anonymized via ANONYMIZE_IPS where applicable). |
@@ -386,6 +395,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`peer_group_goals`](#peer_group_goals) | `group_id` | `peer_accountability_groups(id)` | `NO ACTION` | `CASCADE` |
 | [`peer_group_member_progress`](#peer_group_member_progress) | `goal_id` | `peer_group_goals(id)` | `NO ACTION` | `CASCADE` |
 | [`peer_group_members`](#peer_group_members) | `group_id` | `peer_accountability_groups(id)` | `NO ACTION` | `CASCADE` |
+| [`placement_qa_answers`](#placement_qa_answers) | `question_id` | `placement_qa_questions(id)` | `NO ACTION` | `CASCADE` |
 | [`secure_shared_reports`](#secure_shared_reports) | `analysis_id` | `analyses(id)` | `NO ACTION` | `CASCADE` |
 | [`shared_report_views`](#shared_report_views) | `share_id` | `shared_reports(id)` | `NO ACTION` | `CASCADE` |
 | [`shared_reports`](#shared_reports) | `analysis_id` | `analyses(id)` | `NO ACTION` | `CASCADE` |
@@ -407,8 +417,10 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`ai_analysis_feedback_reports`](#ai_analysis_feedback_reports) | `idx_ai_fb_status` | No | Explicit CREATE INDEX | `status` |
 | [`ai_analysis_feedback_reports`](#ai_analysis_feedback_reports) | `idx_ai_fb_student` | No | Explicit CREATE INDEX | `student_id` |
 | [`ai_analysis_feedback_reports`](#ai_analysis_feedback_reports) | `sqlite_autoindex_ai_analysis_feedback_reports_1` | YES | PRIMARY KEY autoindex | `report_id` |
+| [`ai_call_metrics`](#ai_call_metrics) | `idx_ai_metrics_agent` | No | Explicit CREATE INDEX | `agent_name` |
 | [`ai_call_metrics`](#ai_call_metrics) | `idx_ai_metrics_error` | No | Explicit CREATE INDEX | `error_type` |
 | [`ai_call_metrics`](#ai_call_metrics) | `idx_ai_metrics_feature` | No | Explicit CREATE INDEX | `feature` |
+| [`ai_call_metrics`](#ai_call_metrics) | `idx_ai_metrics_outcome` | No | Explicit CREATE INDEX | `outcome` |
 | [`ai_call_metrics`](#ai_call_metrics) | `idx_ai_metrics_success` | No | Explicit CREATE INDEX | `success` |
 | [`ai_call_metrics`](#ai_call_metrics) | `idx_ai_metrics_timestamp` | No | Explicit CREATE INDEX | `timestamp` |
 | [`ai_call_metrics`](#ai_call_metrics) | `sqlite_autoindex_ai_call_metrics_1` | YES | PRIMARY KEY autoindex | `id` |
@@ -490,6 +502,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`coding_bookmark_folders`](#coding_bookmark_folders) | `idx_folder_student` | No | Explicit CREATE INDEX | `student_id` |
 | [`coding_bookmark_folders`](#coding_bookmark_folders) | `sqlite_autoindex_coding_bookmark_folders_2` | YES | UNIQUE constraint | `student_id`, `name` |
 | [`coding_bookmark_folders`](#coding_bookmark_folders) | `sqlite_autoindex_coding_bookmark_folders_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`coding_profile_handles`](#coding_profile_handles) | `sqlite_autoindex_coding_profile_handles_1` | YES | PRIMARY KEY autoindex | `student_id` |
 | [`coding_spaced_repetition`](#coding_spaced_repetition) | `idx_csr_user_due` | No | Explicit CREATE INDEX | `user_id`, `next_review_at`, `status` |
 | [`coding_spaced_repetition`](#coding_spaced_repetition) | `sqlite_autoindex_coding_spaced_repetition_1` | YES | UNIQUE constraint | `user_id`, `problem_id` |
 | [`coding_submissions`](#coding_submissions) | `idx_coding_subs_analysis` | No | Explicit CREATE INDEX | `analysis_id` |
@@ -626,6 +639,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`onboarding_milestones`](#onboarding_milestones) | `idx_onboarding_user` | No | Explicit CREATE INDEX | `user_id`, `phase_key`, `created_at` |
 | [`onboarding_milestones`](#onboarding_milestones) | `idx_onboarding_user_phase` | No | Explicit CREATE INDEX | `user_id`, `phase_order` |
 | [`onboarding_milestones`](#onboarding_milestones) | `sqlite_autoindex_onboarding_milestones_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`open_source_checklist_progress`](#open_source_checklist_progress) | `sqlite_autoindex_open_source_checklist_progress_1` | YES | PRIMARY KEY autoindex | `student_id`, `item_id` |
 | [`output_prediction_attempts`](#output_prediction_attempts) | `idx_output_pred_student_created` | No | Explicit CREATE INDEX | `student_id`, `created_at` |
 | [`output_prediction_attempts`](#output_prediction_attempts) | `idx_output_pred_student_topic` | No | Explicit CREATE INDEX | `student_id`, `topic` |
 | [`output_prediction_attempts`](#output_prediction_attempts) | `sqlite_autoindex_output_prediction_attempts_1` | YES | PRIMARY KEY autoindex | `id` |
@@ -665,6 +679,18 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`placement_document_vault`](#placement_document_vault) | `idx_placement_doc_vault_user` | No | Explicit CREATE INDEX | `user_id` |
 | [`placement_document_vault`](#placement_document_vault) | `sqlite_autoindex_placement_document_vault_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`placement_events`](#placement_events) | `idx_placement_events_drive` | No | Explicit CREATE INDEX | `drive_tag` |
+| [`placement_qa_answers`](#placement_qa_answers) | `idx_qa_answers_question` | No | Explicit CREATE INDEX | `question_id`, `is_accepted`, `upvote_count`, `created_at` |
+| [`placement_qa_answers`](#placement_qa_answers) | `sqlite_autoindex_placement_qa_answers_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`placement_qa_questions`](#placement_qa_questions) | `idx_qa_questions_created` | No | Explicit CREATE INDEX | `moderation_status`, `created_at` |
+| [`placement_qa_questions`](#placement_qa_questions) | `idx_qa_questions_tags` | No | Explicit CREATE INDEX | `company_tag`, `round_tag`, `topic_tag` |
+| [`placement_qa_questions`](#placement_qa_questions) | `idx_qa_questions_votes` | No | Explicit CREATE INDEX | `moderation_status`, `upvote_count`, `created_at` |
+| [`placement_qa_questions`](#placement_qa_questions) | `sqlite_autoindex_placement_qa_questions_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`placement_qa_reports`](#placement_qa_reports) | `idx_qa_reports_status` | No | Explicit CREATE INDEX | `status`, `created_at` |
+| [`placement_qa_reports`](#placement_qa_reports) | `sqlite_autoindex_placement_qa_reports_2` | YES | UNIQUE constraint | `target_type`, `target_id`, `reporter_user_id` |
+| [`placement_qa_reports`](#placement_qa_reports) | `sqlite_autoindex_placement_qa_reports_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`placement_qa_votes`](#placement_qa_votes) | `idx_qa_votes_target` | No | Explicit CREATE INDEX | `target_type`, `target_id` |
+| [`placement_qa_votes`](#placement_qa_votes) | `sqlite_autoindex_placement_qa_votes_2` | YES | UNIQUE constraint | `target_type`, `target_id`, `voter_user_id` |
+| [`placement_qa_votes`](#placement_qa_votes) | `sqlite_autoindex_placement_qa_votes_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`preparation_activity_log`](#preparation_activity_log) | `idx_prep_act_activity_type` | No | Explicit CREATE INDEX | `student_id`, `activity_type` |
 | [`preparation_activity_log`](#preparation_activity_log) | `idx_prep_act_student_created` | No | Explicit CREATE INDEX | `student_id`, `created_at` |
 | [`preparation_activity_log`](#preparation_activity_log) | `idx_prep_act_student_date` | No | Explicit CREATE INDEX | `student_id`, `activity_date` |
@@ -720,6 +746,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`saved_job_descriptions`](#saved_job_descriptions) | `sqlite_autoindex_saved_job_descriptions_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`saved_question_explanations`](#saved_question_explanations) | `idx_sqe_user_qid` | No | Explicit CREATE INDEX | `user_id`, `question_id` |
 | [`saved_question_explanations`](#saved_question_explanations) | `sqlite_autoindex_saved_question_explanations_1` | YES | UNIQUE constraint | `user_id`, `question_id` |
+| [`saved_scam_checks`](#saved_scam_checks) | `sqlite_autoindex_saved_scam_checks_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`schedule_conflict_acknowledgements`](#schedule_conflict_acknowledgements) | `idx_conflict_ack_student` | No | Explicit CREATE INDEX | `student_id` |
 | [`schedule_conflict_acknowledgements`](#schedule_conflict_acknowledgements) | `sqlite_autoindex_schedule_conflict_acknowledgements_2` | YES | UNIQUE constraint | `student_id`, `conflict_key` |
 | [`schedule_conflict_acknowledgements`](#schedule_conflict_acknowledgements) | `sqlite_autoindex_schedule_conflict_acknowledgements_1` | YES | PRIMARY KEY autoindex | `id` |
@@ -883,6 +910,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`career_preferences`](#career_preferences) *(contains sensitive/personal data)*
 - [`changelog_user_state`](#changelog_user_state) *(contains sensitive/personal data)*
 - [`coding_bookmark_folders`](#coding_bookmark_folders) *(contains sensitive/personal data)*
+- [`coding_profile_handles`](#coding_profile_handles) *(contains sensitive/personal data)*
 - [`coding_spaced_repetition`](#coding_spaced_repetition) *(contains sensitive/personal data)*
 - [`coding_submissions`](#coding_submissions) *(contains sensitive/personal data)*
 - [`cohort_benchmarks`](#cohort_benchmarks) *(contains sensitive/personal data)*
@@ -940,6 +968,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`multi_role_comparisons`](#multi_role_comparisons) *(contains sensitive/personal data)*
 - [`notification_delivery_logs`](#notification_delivery_logs) *(contains sensitive/personal data)*
 - [`onboarding_milestones`](#onboarding_milestones) *(contains sensitive/personal data)*
+- [`open_source_checklist_progress`](#open_source_checklist_progress) *(contains sensitive/personal data)*
 - [`output_prediction_attempts`](#output_prediction_attempts) *(contains sensitive/personal data)*
 - [`password_reset_tokens`](#password_reset_tokens) *(contains sensitive/personal data)*
 - [`peer_accountability_groups`](#peer_accountability_groups) *(contains sensitive/personal data)*
@@ -955,6 +984,10 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`placement_cell_batches`](#placement_cell_batches)
 - [`placement_document_vault`](#placement_document_vault) *(contains sensitive/personal data)*
 - [`placement_events`](#placement_events)
+- [`placement_qa_answers`](#placement_qa_answers) *(contains sensitive/personal data)*
+- [`placement_qa_questions`](#placement_qa_questions) *(contains sensitive/personal data)*
+- [`placement_qa_reports`](#placement_qa_reports) *(contains sensitive/personal data)*
+- [`placement_qa_votes`](#placement_qa_votes) *(contains sensitive/personal data)*
 - [`preparation_activity_log`](#preparation_activity_log) *(contains sensitive/personal data)*
 - [`preparation_calendar_events`](#preparation_calendar_events) *(contains sensitive/personal data)*
 - [`preparation_goals`](#preparation_goals) *(contains sensitive/personal data)*
@@ -977,6 +1010,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`saved_internships`](#saved_internships) *(contains sensitive/personal data)*
 - [`saved_job_descriptions`](#saved_job_descriptions) *(contains sensitive/personal data)*
 - [`saved_question_explanations`](#saved_question_explanations) *(contains sensitive/personal data)*
+- [`saved_scam_checks`](#saved_scam_checks) *(contains sensitive/personal data)*
 - [`schedule_conflict_acknowledgements`](#schedule_conflict_acknowledgements) *(contains sensitive/personal data)*
 - [`schema_migrations`](#schema_migrations)
 - [`schema_version`](#schema_version)
@@ -1144,9 +1178,11 @@ Privacy-safe operational telemetry for AI invocations (latency, tokens, error co
 | `candidate_tokens` | `INTEGER` | `DEFAULT 0` | YES | `0` |  | No | — | `candidate_tokens` field stored on `ai_call_metrics`. |
 | `success` | `INTEGER` | `NOT NULL, DEFAULT 1` | NO | `1` |  | No | — | `success` field stored on `ai_call_metrics`. |
 | `error_type` | `TEXT` | — | YES | — |  | No | — | `error_type` field stored on `ai_call_metrics`. |
+| `agent_name` | `TEXT` | `NOT NULL, DEFAULT 'general'` | NO | `'general'` |  | No | — | `agent_name` field stored on `ai_call_metrics`. |
+| `outcome` | `TEXT` | `NOT NULL, DEFAULT 'success'` | NO | `'success'` |  | No | — | `outcome` field stored on `ai_call_metrics`. |
 
 - **Foreign Keys:** None
-- **Indexes:** `idx_ai_metrics_error` (error_type; c); `idx_ai_metrics_feature` (feature; c); `idx_ai_metrics_success` (success; c); `idx_ai_metrics_timestamp` (timestamp; c); `sqlite_autoindex_ai_call_metrics_1` (id; UNIQUE pk)
+- **Indexes:** `idx_ai_metrics_agent` (agent_name; c); `idx_ai_metrics_error` (error_type; c); `idx_ai_metrics_feature` (feature; c); `idx_ai_metrics_outcome` (outcome; c); `idx_ai_metrics_success` (success; c); `idx_ai_metrics_timestamp` (timestamp; c); `sqlite_autoindex_ai_call_metrics_1` (id; UNIQUE pk)
 
 ## ai_quota_audit_logs
 
@@ -1749,6 +1785,20 @@ Stores `coding_bookmark_folders` records.
 - **Foreign Keys:** None
 - **Indexes:** `idx_folder_student` (student_id; c); `sqlite_autoindex_coding_bookmark_folders_2` (student_id, name; UNIQUE u); `sqlite_autoindex_coding_bookmark_folders_1` (id; UNIQUE pk)
 
+## coding_profile_handles
+
+Stores `coding_profile_handles` records.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `student_id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `leetcode_username` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | **Yes** (Identity) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Display or person name. |
+| `codeforces_username` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | **Yes** (Identity) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Display or person name. |
+| `updated_at` | `TEXT` | `NOT NULL` | NO | — |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `sqlite_autoindex_coding_profile_handles_1` (student_id; UNIQUE pk)
+
 ## coding_spaced_repetition
 
 Stores `coding_spaced_repetition` records.
@@ -1976,6 +2026,7 @@ Stores `company_profiles` records.
 | `is_active` | `INTEGER` | `NOT NULL, DEFAULT 1` | NO | `1` |  | No | — | `is_active` field stored on `company_profiles`. |
 | `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
 | `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `source` | `TEXT` | — | YES | — |  | No | — | `source` field stored on `company_profiles`. |
 | `source_name` | `TEXT` | — | YES | — |  | No | — | `source_name` field stored on `company_profiles`. |
 | `source_url` | `TEXT` | — | YES | — |  | No | — | `source_url` field stored on `company_profiles`. |
 | `verification_status` | `TEXT` | `DEFAULT 'verified'` | YES | `'verified'` |  | No | — | `verification_status` field stored on `company_profiles`. |
@@ -2918,6 +2969,20 @@ Stores `onboarding_milestones` records.
 - **Foreign Keys:** None
 - **Indexes:** `idx_onboarding_user` (user_id, phase_key, created_at; c); `idx_onboarding_user_phase` (user_id, phase_order; c); `sqlite_autoindex_onboarding_milestones_1` (id; UNIQUE pk)
 
+## open_source_checklist_progress
+
+Stores `open_source_checklist_progress` records.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `student_id` | `TEXT` | `PRIMARY KEY, NOT NULL` | NO | — | YES | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `item_id` | `TEXT` | `PRIMARY KEY, NOT NULL` | NO | — | YES | No | — | Primary key for `open_source_checklist_progress`. |
+| `completed` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `completed` field stored on `open_source_checklist_progress`. |
+| `updated_at` | `TEXT` | `NOT NULL` | NO | — |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `sqlite_autoindex_open_source_checklist_progress_1` (student_id, item_id; UNIQUE pk)
+
 ## output_prediction_attempts
 
 Stores `output_prediction_attempts` records.
@@ -3203,6 +3268,88 @@ Stores `placement_events` records.
 
 - **Foreign Keys:** None
 - **Indexes:** `idx_placement_events_drive` (drive_tag; c)
+
+## placement_qa_answers
+
+Peer/senior answers posted on Placement Q&A questions with accepted-answer and moderation tracking.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `placement_qa_answers`. |
+| `question_id` | `TEXT` | `NOT NULL, FOREIGN KEY -> placement_qa_questions.id` | NO | — |  | No | — | References `placement_qa_questions.id`. |
+| `author_user_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the student or senior who answered the placement doubt. |
+| `author_label` | `TEXT` | `NOT NULL, DEFAULT 'Peer'` | NO | `'Peer'` |  | No | — | `author_label` field stored on `placement_qa_answers`. |
+| `body` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `body` field stored on `placement_qa_answers`. |
+| `upvote_count` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `upvote_count` field stored on `placement_qa_answers`. |
+| `is_accepted` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `is_accepted` field stored on `placement_qa_answers`. |
+| `is_reported` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `is_reported` field stored on `placement_qa_answers`. |
+| `report_count` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `report_count` field stored on `placement_qa_answers`. |
+| `moderation_status` | `TEXT` | `NOT NULL, DEFAULT 'approved'` | NO | `'approved'` |  | No | — | `moderation_status` field stored on `placement_qa_answers`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** `question_id` -> `placement_qa_questions(id)` (ON UPDATE NO ACTION, ON DELETE CASCADE)
+- **Indexes:** `idx_qa_answers_question` (question_id, is_accepted, upvote_count, created_at; c); `sqlite_autoindex_placement_qa_answers_1` (id; UNIQUE pk)
+
+## placement_qa_questions
+
+Community placement doubt questions posted by signed-in students with company/round/topic tags and moderation state.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `placement_qa_questions`. |
+| `author_user_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the student who asked the placement doubt. |
+| `author_label` | `TEXT` | `NOT NULL, DEFAULT 'Student'` | NO | `'Student'` |  | No | — | `author_label` field stored on `placement_qa_questions`. |
+| `title` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `title` field stored on `placement_qa_questions`. |
+| `body` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `body` field stored on `placement_qa_questions`. |
+| `company_tag` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `company_tag` field stored on `placement_qa_questions`. |
+| `round_tag` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `round_tag` field stored on `placement_qa_questions`. |
+| `topic_tag` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `topic_tag` field stored on `placement_qa_questions`. |
+| `upvote_count` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `upvote_count` field stored on `placement_qa_questions`. |
+| `answer_count` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `answer_count` field stored on `placement_qa_questions`. |
+| `accepted_answer_id` | `TEXT` | — | YES | — |  | No | — | `accepted_answer_id` field stored on `placement_qa_questions`. |
+| `is_reported` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `is_reported` field stored on `placement_qa_questions`. |
+| `report_count` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `report_count` field stored on `placement_qa_questions`. |
+| `moderation_status` | `TEXT` | `NOT NULL, DEFAULT 'approved'` | NO | `'approved'` |  | No | — | `moderation_status` field stored on `placement_qa_questions`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_qa_questions_created` (moderation_status, created_at; c); `idx_qa_questions_tags` (company_tag, round_tag, topic_tag; c); `idx_qa_questions_votes` (moderation_status, upvote_count, created_at; c); `sqlite_autoindex_placement_qa_questions_1` (id; UNIQUE pk)
+
+## placement_qa_reports
+
+Abuse/misleading-content moderation reports filed by students against Placement Q&A posts.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `placement_qa_reports`. |
+| `target_type` | `TEXT` | `NOT NULL, UNIQUE (target_type, target_id, reporter_user_id)` | NO | — |  | No | — | `target_type` field stored on `placement_qa_reports`. |
+| `target_id` | `TEXT` | `NOT NULL, UNIQUE (target_type, target_id, reporter_user_id)` | NO | — |  | No | — | `target_id` field stored on `placement_qa_reports`. |
+| `reporter_user_id` | `TEXT` | `NOT NULL, UNIQUE (target_type, target_id, reporter_user_id)` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the student who submitted a moderation report. |
+| `reason` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `reason` field stored on `placement_qa_reports`. |
+| `status` | `TEXT` | `NOT NULL, DEFAULT 'open'` | NO | `'open'` |  | No | — | `status` field stored on `placement_qa_reports`. |
+| `reviewed_by` | `TEXT` | — | YES | — |  | No | — | `reviewed_by` field stored on `placement_qa_reports`. |
+| `reviewed_at` | `TIMESTAMP` | — | YES | — |  | No | — | `reviewed_at` field stored on `placement_qa_reports`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_qa_reports_status` (status, created_at; c); `sqlite_autoindex_placement_qa_reports_2` (target_type, target_id, reporter_user_id; UNIQUE u); `sqlite_autoindex_placement_qa_reports_1` (id; UNIQUE pk)
+
+## placement_qa_votes
+
+Per-user upvote records preventing duplicate votes on Placement Q&A questions and answers.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `placement_qa_votes`. |
+| `target_type` | `TEXT` | `NOT NULL, UNIQUE (target_type, target_id, voter_user_id)` | NO | — |  | No | — | `target_type` field stored on `placement_qa_votes`. |
+| `target_id` | `TEXT` | `NOT NULL, UNIQUE (target_type, target_id, voter_user_id)` | NO | — |  | No | — | `target_id` field stored on `placement_qa_votes`. |
+| `voter_user_id` | `TEXT` | `NOT NULL, UNIQUE (target_type, target_id, voter_user_id)` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the user who cast an upvote (enforces single vote per post). |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_qa_votes_target` (target_type, target_id; c); `sqlite_autoindex_placement_qa_votes_2` (target_type, target_id, voter_user_id; UNIQUE u); `sqlite_autoindex_placement_qa_votes_1` (id; UNIQUE pk)
 
 ## preparation_activity_log
 
@@ -3662,6 +3809,24 @@ Stores `saved_question_explanations` records.
 
 - **Foreign Keys:** None
 - **Indexes:** `idx_sqe_user_qid` (user_id, question_id; c); `sqlite_autoindex_saved_question_explanations_1` (user_id, question_id; UNIQUE u)
+
+## saved_scam_checks
+
+Stores `saved_scam_checks` records.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `saved_scam_checks`. |
+| `student_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| `message_preview` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `message_preview` field stored on `saved_scam_checks`. |
+| `risk_level` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `risk_level` field stored on `saved_scam_checks`. |
+| `risk_score` | `INTEGER` | `NOT NULL` | NO | — |  | No | — | `risk_score` field stored on `saved_scam_checks`. |
+| `flag_count` | `INTEGER` | `NOT NULL` | NO | — |  | No | — | `flag_count` field stored on `saved_scam_checks`. |
+| `flags_summary` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `flags_summary` field stored on `saved_scam_checks`. |
+| `created_at` | `TEXT` | `NOT NULL` | NO | — |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `sqlite_autoindex_saved_scam_checks_1` (id; UNIQUE pk)
 
 ## schedule_conflict_acknowledgements
 

@@ -1050,6 +1050,98 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_023_placement_qa_forum(cursor: sqlite3.Cursor) -> None:
+    """Create peer Placement Q&A forum questions, answers, votes, and reports tables (#2222)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS placement_qa_questions (
+            id TEXT PRIMARY KEY,
+            author_user_id TEXT NOT NULL,
+            author_label TEXT NOT NULL DEFAULT 'Student',
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            company_tag TEXT NOT NULL DEFAULT '',
+            round_tag TEXT NOT NULL DEFAULT '',
+            topic_tag TEXT NOT NULL DEFAULT '',
+            upvote_count INTEGER NOT NULL DEFAULT 0,
+            answer_count INTEGER NOT NULL DEFAULT 0,
+            accepted_answer_id TEXT,
+            is_reported INTEGER NOT NULL DEFAULT 0,
+            report_count INTEGER NOT NULL DEFAULT 0,
+            moderation_status TEXT NOT NULL DEFAULT 'approved',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_questions_created "
+        "ON placement_qa_questions(moderation_status, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_questions_votes "
+        "ON placement_qa_questions(moderation_status, upvote_count DESC, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_questions_tags "
+        "ON placement_qa_questions(company_tag, round_tag, topic_tag)"
+    )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS placement_qa_answers (
+            id TEXT PRIMARY KEY,
+            question_id TEXT NOT NULL,
+            author_user_id TEXT NOT NULL,
+            author_label TEXT NOT NULL DEFAULT 'Peer',
+            body TEXT NOT NULL,
+            upvote_count INTEGER NOT NULL DEFAULT 0,
+            is_accepted INTEGER NOT NULL DEFAULT 0,
+            is_reported INTEGER NOT NULL DEFAULT 0,
+            report_count INTEGER NOT NULL DEFAULT 0,
+            moderation_status TEXT NOT NULL DEFAULT 'approved',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (question_id) REFERENCES placement_qa_questions(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_answers_question "
+        "ON placement_qa_answers(question_id, is_accepted DESC, upvote_count DESC, created_at ASC)"
+    )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS placement_qa_votes (
+            id TEXT PRIMARY KEY,
+            target_type TEXT NOT NULL,
+            target_id TEXT NOT NULL,
+            voter_user_id TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(target_type, target_id, voter_user_id)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_votes_target "
+        "ON placement_qa_votes(target_type, target_id)"
+    )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS placement_qa_reports (
+            id TEXT PRIMARY KEY,
+            target_type TEXT NOT NULL,
+            target_id TEXT NOT NULL,
+            reporter_user_id TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open',
+            reviewed_by TEXT,
+            reviewed_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(target_type, target_id, reporter_user_id)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_reports_status "
+        "ON placement_qa_reports(status, created_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1073,6 +1165,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
+    Migration("023_placement_qa_forum", "Create placement Q&A questions, answers, votes, and moderation report tables", _migration_023_placement_qa_forum),
 ]
 
 
