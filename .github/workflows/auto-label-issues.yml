@@ -5,11 +5,13 @@ on:
     types: [opened]
 
 permissions:
-  issues: write
+  contents: read
 
 jobs:
   add-nsoc26-label:
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     steps:
       - name: Ensure nsoc26 label exists
         env:
