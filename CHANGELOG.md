@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Semantic Versioning & Automated Releases (`#2228`)**: Added `utils/version.py` reading `APP_VERSION` / `pyproject.toml`, exposed the running version in `/healthz`, `/health`, `/api/health`, and application footers, added `.github/workflows/release.yml` to create GitHub Releases with generated notes only on strict `vX.Y.Z` tags, and documented release steps in `CONTRIBUTING.md`.
+
 ### Changed
 - **JSON Export Versioning (`#2006`)**: Added explicit top-level `schema_version` fields across exported JSON formats (Placement Readiness Reports `"1.0"`, Personal Student Data Export `"1.0.0"`, Mock Interview Transcripts `"1.0"`, Coding Practice Solutions `"1.0"`, Question Journal `"1.0"`, and Offer Clause Checklist `"1.0"`), added JSON Schema Draft-07 validation specs under `data/schemas/`, and documented the breaking-change version-bump + changelog policy in `docs/JSON_REPORT_EXPORT_SCHEMA.md`.
 

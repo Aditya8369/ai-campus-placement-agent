@@ -1852,9 +1852,10 @@
   <!-- Footer -->
   <footer class="bg-white border-top py-4 mt-auto">
     <div class="container text-center text-secondary small">
-      <div class="mb-2 d-flex align-items-center justify-content-center">
+      <div class="mb-2 d-flex align-items-center justify-content-center flex-wrap gap-2">
         {% include "_footer_app_icon.html" %}
         <span>{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</span>
+        <span class="badge bg-light text-secondary border rounded-pill" id="appVersionBadge" title="Running application version">v{{ app_version|default('1.0.0') }}</span>
       </div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>

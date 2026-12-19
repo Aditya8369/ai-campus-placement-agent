@@ -39,6 +39,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
 from utils.csrf import csrf
+from utils.version import get_app_version
 import config
 from db import migrations as migration_registry
 from utils.email_service import EmailNotificationService
@@ -198,6 +199,7 @@ def health_check():
     return jsonify({
         "status": status_value,
         "service": "ai-campus-placement-agent",
+        "version": get_app_version(),
         "latency_ms": latency_ms,
         "checks": checks,
     }), http_status
