@@ -201,14 +201,11 @@ def regenerate_failed_section(
         model_name,
     )
 
-    clear_last_used_model()
-    if simple_english:
-        raw_output = generate_structured_json(
-            prompt=rendered.user_prompt,
-            system_instruction=rendered.system_instruction,
-        )
-    else:
-        raw_output = generate_structured_json(prompt=rendered.user_prompt)
+    raw_output = generate_structured_json(
+        prompt=rendered.user_prompt,
+        system_instruction=rendered.system_instruction,
+        model=model_name,
+    )
     validated_data = _validate_and_extract_payload(section_key, raw_output)
     db_key = SUPPORTED_SECTIONS[section_key]["db_key"]
     gen_info = get_last_generation_info()

@@ -17,6 +17,7 @@ Automated scanning is integrated directly into continuous integration workflows:
 - **Pull Requests**: Every pull request targeting `main` executes `dependency-vulnerability-scan` in `.github/workflows/ci.yml`.
 - **Scheduled CI**: Runs weekly every Monday at 04:00 UTC (`0 4 * * 1`) to discover newly published CVEs for existing code.
 - **Automated Update PRs**: Dependabot (`.github/dependabot.yml`) creates grouped weekly update pull requests for Python (`pip`), JavaScript (`npm`), and GitHub Actions.
+- **Release CycloneDX SBOM**: Every GitHub Release and SBOM workflow run attaches `sbom.cdx.json` and `sbom.cdx.json.sha256` generated offline from `requirements-lock.txt`; see [SBOM.md](./SBOM.md).
 
 ---
 
@@ -193,6 +194,24 @@ Dependabot submits automated pull requests every Monday. When reviewing Dependab
 
 ---
 
-## 7. Security Contacts & Support
+## 7. Container Base Image & OS Package Scanning (Trivy) (#2230)
+
+In addition to Python (`pip-audit`) and JavaScript (`npm audit`) scans, container builds in [`.github/workflows/docker.yml`](../.github/workflows/docker.yml) build the production image from [`Dockerfile`](../Dockerfile) and scan base-image and OS packages using **Trivy**:
+
+- **Failing Gate**: Unignored **HIGH** and **CRITICAL** vulnerabilities fail the workflow (`--severity HIGH,CRITICAL --exit-code 1`).
+- **Artifacts**: Every workflow run uploads `trivy-container-report` containing `reports/trivy-container-report.json` and `reports/trivy-container-summary.md` (`if: always()`, 30-day retention).
+- **Accepted-Risk Exemptions (`.trivyignore.yaml`)**: Temporary exemptions are managed in [`.trivyignore.yaml`](../.trivyignore.yaml) under `ignored_vulnerabilities`. Every entry strictly requires:
+  1. `id`: Valid advisory ID (`CVE-*`, `GHSA-*`, `DLA-*`, `DSA-*`).
+  2. `package`: Affected OS or container package name.
+  3. `reason`: Clear technical justification (`>= 15` characters, no placeholders).
+  4. `expiry`: `YYYY-MM-DD` date within 180 days (expired entries fail validation).
+- **Local Validation**:
+  ```bash
+  python scripts/validate_trivy_ignore.py --ignore-yaml .trivyignore.yaml --render-ignorefile /tmp/trivyignore
+  ```
+
+---
+
+## 8. Security Contacts & Support
 
 For questions or private vulnerability disclosures, consult [`SECURITY.md`](file:///SECURITY.md) or submit a private advisory via [GitHub Security Advisories](https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new).

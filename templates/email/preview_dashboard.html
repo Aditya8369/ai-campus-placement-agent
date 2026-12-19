@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Email Template Preview &amp; Inspector – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <style>
     body { background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     .email-frame { width: 100%; height: 680px; border: 1px solid #e2e8f0; border-radius: 8px; background: #ffffff; }
@@ -20,7 +20,7 @@
       <div>
         <div class="d-flex align-items-center gap-2 mb-1">
           <h3 class="fw-bold mb-0 text-dark">
-            <i class="bi bi-envelope-check-fill text-primary me-2"></i>Email Template Preview &amp; Inspector
+            <i class="fa-solid fa-envelope-open-text text-primary me-2" aria-hidden="true"></i>Email Template Preview &amp; Inspector
           </h3>
           <span class="badge badge-dev px-2 py-1 rounded-pill">Development Only</span>
         </div>
@@ -30,13 +30,13 @@
       </div>
       <div class="d-flex gap-2 align-items-center mt-2 mt-md-0">
         <a href="?type={{ current_type }}&part=html" target="_blank" class="btn btn-outline-secondary btn-sm">
-          <i class="bi bi-box-arrow-up-right me-1"></i> Raw HTML
+          <i class="fa-solid fa-up-right-from-square me-1" aria-hidden="true"></i> Raw HTML
         </a>
         <a href="?type={{ current_type }}&part=text" target="_blank" class="btn btn-outline-secondary btn-sm">
-          <i class="bi bi-file-text me-1"></i> Raw Plain Text
+          <i class="fa-solid fa-file-lines me-1" aria-hidden="true"></i> Raw Plain Text
         </a>
         <a href="?type={{ current_type }}&part=json" target="_blank" class="btn btn-outline-secondary btn-sm">
-          <i class="bi bi-code-slash me-1"></i> JSON Payload
+          <i class="fa-solid fa-code me-1" aria-hidden="true"></i> JSON Payload
         </a>
       </div>
     </div>
@@ -44,7 +44,7 @@
     <!-- Email Type Selector Pills -->
     <div class="card border-0 shadow-sm rounded-3 mb-4 p-3 bg-white">
       <div class="d-flex flex-wrap gap-2 align-items-center">
-        <span class="fw-bold text-secondary me-2 small"><i class="bi bi-collection me-1"></i>Email Type:</span>
+        <span class="fw-bold text-secondary me-2 small"><i class="fa-solid fa-layer-group me-1" aria-hidden="true"></i>Email Type:</span>
         {% for et in supported_types %}
         <a href="?type={{ et }}" class="btn btn-sm {{ 'btn-primary text-white fw-bold shadow-sm' if et == current_type else 'btn-outline-secondary' }} rounded-pill px-3">
           {{ et | replace('_', ' ') | title }}
@@ -62,7 +62,7 @@
         </div>
         <div class="col-md-4 text-md-end">
           <span class="badge bg-light text-dark border px-3 py-2 rounded-3">
-            <i class="bi bi-tag-fill text-primary me-1"></i>Type: <code>{{ current_type }}</code>
+            <i class="fa-solid fa-tag text-primary me-1" aria-hidden="true"></i>Type: <code>{{ current_type }}</code>
           </span>
         </div>
       </div>
@@ -74,12 +74,12 @@
         <ul class="nav nav-tabs border-0" id="previewTabs" role="tablist">
           <li class="nav-item" role="presentation">
             <button class="nav-link active fw-semibold" id="html-tab" data-bs-toggle="tab" data-bs-target="#html-pane" type="button" role="tab">
-              <i class="bi bi-filetype-html me-1 text-danger"></i> Responsive HTML Preview
+              <i class="fa-solid fa-file-code me-1 text-danger" aria-hidden="true"></i> Responsive HTML Preview
             </button>
           </li>
           <li class="nav-item" role="presentation">
             <button class="nav-link fw-semibold" id="text-tab" data-bs-toggle="tab" data-bs-target="#text-pane" type="button" role="tab">
-              <i class="bi bi-file-text me-1 text-primary"></i> Plain-Text Alternative Part
+              <i class="fa-solid fa-file-lines me-1 text-primary" aria-hidden="true"></i> Plain-Text Alternative Part
             </button>
           </li>
         </ul>
@@ -89,7 +89,7 @@
         <!-- HTML Preview Tab -->
         <div class="tab-pane fade show active" id="html-pane" role="tabpanel">
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <small class="text-muted"><i class="bi bi-phone me-1"></i> Rendered in isolated frame with inline CSS styling</small>
+            <small class="text-muted"><i class="fa-solid fa-mobile-screen-button me-1" aria-hidden="true"></i> Rendered in isolated frame with inline CSS styling</small>
             <small class="text-muted">Target Width: <strong>600px Max</strong></small>
           </div>
           <iframe class="email-frame" src="?type={{ current_type }}&part=html" title="HTML Email Preview"></iframe>
@@ -98,7 +98,7 @@
         <!-- Plain Text Tab -->
         <div class="tab-pane fade" id="text-pane" role="tabpanel">
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <small class="text-muted"><i class="bi bi-terminal me-1"></i> Formatted plain-text alternative sent with MIMEMultipart alternative</small>
+            <small class="text-muted"><i class="fa-solid fa-terminal me-1" aria-hidden="true"></i> Formatted plain-text alternative sent with MIMEMultipart alternative</small>
             <span class="badge bg-secondary">MIME type: text/plain</span>
           </div>
           <pre class="plain-text-box">{{ email_data.plain_text }}</pre>
@@ -107,6 +107,6 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 </body>
 </html>

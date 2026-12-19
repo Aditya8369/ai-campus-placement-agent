@@ -107,8 +107,14 @@ def get_coding_submissions(
                 elif status_filter.strip().lower() == "failed":
                     conditions.append("passed = 0")
 
-            where_clause = f"WHERE {' AND '.join(conditions)}"
-            query = f"SELECT * FROM coding_submissions {where_clause} ORDER BY submitted_at DESC, id DESC"
+            from utils.sql_safety import build_select_sql, build_where_sql
+
+            where_clause = build_where_sql(conditions)
+            query = build_select_sql(
+                "coding_submissions",
+                where_sql=where_clause,
+                order_by_sql="ORDER BY submitted_at DESC, id DESC",
+            )
 
             cursor.execute(query, params)
             rows = cursor.fetchall()

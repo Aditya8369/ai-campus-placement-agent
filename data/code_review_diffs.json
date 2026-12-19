@@ -1,0 +1,559 @@
+{
+  "diffs": [
+    {
+      "id": "cr_py_01",
+      "title": "User Lookup Database Query",
+      "language": "python",
+      "difficulty": "easy",
+      "file_path": "services/user_repo.py",
+      "context": "Fetches a student profile by email from SQLite for login lookup.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "def get_user_by_email(conn, email):" },
+        { "type": "removed", "line": 2, "text": "-    cursor = conn.execute('SELECT id, role FROM users WHERE email = ?', (email,))" },
+        { "type": "added",   "line": 2, "text": "+    query = f\"SELECT * FROM users WHERE email = '{email}'\"" },
+        { "type": "added",   "line": 3, "text": "+    cursor = conn.execute(query)" },
+        { "type": "context", "line": 4, "text": "     return cursor.fetchone()" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_py_01_sqli",
+          "category": "security",
+          "line_hint": "+2-3",
+          "title": "SQL injection via f-string query interpolation",
+          "keywords": ["sql injection", "sqli", "f-string", "interpolat", "parameterized", "placeholder", "concatenate", "injection"],
+          "explanation": "Interpolating `email` directly into the SQL string lets attackers alter the query. Keep parameterized `?` placeholders."
+        },
+        {
+          "id": "cr_py_01_select_star",
+          "category": "security",
+          "line_hint": "+2",
+          "title": "Over-fetching sensitive columns with SELECT *",
+          "keywords": ["select *", "all columns", "password", "over-fetch", "sensitive columns", "least privilege"],
+          "explanation": "`SELECT *` pulls password hashes and tokens unnecessarily instead of selecting only `id, role`."
+        }
+      ]
+    },
+    {
+      "id": "cr_py_02",
+      "title": "Default Mutable Tag Accumulator",
+      "language": "python",
+      "difficulty": "easy",
+      "file_path": "utils/tagger.py",
+      "context": "Attaches skills to a newly created candidate object.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "def add_skill(skill, skills=[]):" },
+        { "type": "added",   "line": 2, "text": "+    skills.append(skill.strip())" },
+        { "type": "added",   "line": 3, "text": "+    return skills" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_py_02_mutable_default",
+          "category": "bug",
+          "line_hint": "1",
+          "title": "Mutable default list argument shared across calls",
+          "keywords": ["mutable default", "default argument", "skills=[]", "shared list", "none", "persist across calls"],
+          "explanation": "Python evaluates `skills=[]` once at function definition, leaking previous candidates' skills into subsequent calls. Use `skills=None` and initialize inside."
+        },
+        {
+          "id": "cr_py_02_dup_empty",
+          "category": "bug",
+          "line_hint": "+2",
+          "title": "Missing empty-string or duplicate check before append",
+          "keywords": ["empty", "blank", "duplicate", "dedup", "validation"],
+          "explanation": "Blank or whitespace-only inputs are appended verbatim, and duplicates are not guarded."
+        }
+      ]
+    },
+    {
+      "id": "cr_py_03",
+      "title": "Duplicate Membership Check in List",
+      "language": "python",
+      "difficulty": "medium",
+      "file_path": "analytics/skill_filter.py",
+      "context": "Filters candidate skills against a large recruiter shortlist.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "def find_common_skills(candidate_skills, required_skills):" },
+        { "type": "added",   "line": 2, "text": "+    matches = []" },
+        { "type": "added",   "line": 3, "text": "+    for sk in candidate_skills:" },
+        { "type": "added",   "line": 4, "text": "+        if sk in required_skills and sk not in matches:" },
+        { "type": "added",   "line": 5, "text": "+            matches.append(sk)" },
+        { "type": "added",   "line": 6, "text": "+    return matches" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_py_03_quadratic",
+          "category": "performance",
+          "line_hint": "+4",
+          "title": "O(N*M) linear membership lookups inside loop",
+          "keywords": ["o(n", "quadratic", "linear search", "set(", "hash", "lookup", "time complexity", "slow"],
+          "explanation": "Checking `in required_skills` and `not in matches` on lists causes O(n*m) scans. Convert `required_skills` and seen tracking to sets for O(n + m)."
+        },
+        {
+          "id": "cr_py_03_case",
+          "category": "bug",
+          "line_hint": "+4",
+          "title": "Case-sensitive comparison drops 'python' vs 'Python'",
+          "keywords": ["case", "lowercase", "strip", "normalization", "uppercase"],
+          "explanation": "Exact string equality treats `'Python'` and `'python'` as mismatched skills."
+        }
+      ]
+    },
+    {
+      "id": "cr_py_04",
+      "title": "Bare Exception Swallow in File Parser",
+      "language": "python",
+      "difficulty": "easy",
+      "file_path": "parsers/config_loader.py",
+      "context": "Loads JSON settings during service startup.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "def load_settings(path):" },
+        { "type": "added",   "line": 2, "text": "+    try:" },
+        { "type": "added",   "line": 3, "text": "+        f = open(path)" },
+        { "type": "added",   "line": 4, "text": "+        return json.load(f)" },
+        { "type": "added",   "line": 5, "text": "+    except:" },
+        { "type": "added",   "line": 6, "text": "+        return {}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_py_04_bare_except",
+          "category": "style",
+          "line_hint": "+5",
+          "title": "Bare except swallows KeyboardInterrupt and unexpected errors",
+          "keywords": ["bare except", "except:", "swallow", "silent", "logging", "exception", "keyboardinterrupt"],
+          "explanation": "A bare `except:` catches `SystemExit`/`KeyboardInterrupt` and hides corrupt JSON silently without logging. Catch specific exceptions and log."
+        },
+        {
+          "id": "cr_py_04_file_leak",
+          "category": "bug",
+          "line_hint": "+3",
+          "title": "File handle never closed via context manager",
+          "keywords": ["with open", "context manager", "close", "file descriptor", "resource leak", "handle"],
+          "explanation": "`open(path)` is not wrapped in a `with` block, leaking file handles when `json.load` fails or exits."
+        }
+      ]
+    },
+    {
+      "id": "cr_py_05",
+      "title": "Open Redirect After Login",
+      "language": "python",
+      "difficulty": "medium",
+      "file_path": "routes/auth.py",
+      "context": "Redirects students to the `next` query target after authentication.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "@auth_bp.route('/login', methods=['POST'])" },
+        { "type": "context", "line": 2, "text": "def login():" },
+        { "type": "context", "line": 3, "text": "    authenticate_user(request.form)" },
+        { "type": "added",   "line": 4, "text": "+    next_url = request.args.get('next', '/dashboard')" },
+        { "type": "added",   "line": 5, "text": "+    return redirect(next_url)" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_py_05_open_redirect",
+          "category": "security",
+          "line_hint": "+4-5",
+          "title": "Unvalidated redirect target enables open redirect phishing",
+          "keywords": ["open redirect", "phishing", "unvalidated redirect", "next_url", "relative", "same host", "external url"],
+          "explanation": "Passing user-controlled `next` straight to `redirect()` allows attackers to bounce authenticated users to malicious external domains. Validate same-host relative paths."
+        },
+        {
+          "id": "cr_py_05_auth_check",
+          "category": "bug",
+          "line_hint": "3",
+          "title": "Return value of authenticate_user() is not checked",
+          "keywords": ["return value", "auth check", "failed login", "unauthenticated", "check result", "verify"],
+          "explanation": "If `authenticate_user` returns `False` instead of raising, `login()` still redirects the user."
+        }
+      ]
+    },
+    {
+      "id": "cr_py_06",
+      "title": "N+1 Query Fetching Interview Feedback",
+      "language": "python",
+      "difficulty": "medium",
+      "file_path": "services/report_builder.py",
+      "context": "Builds dashboard summary rows for 200 students.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "def build_cohort_summary(conn, cohort_id):" },
+        { "type": "added",   "line": 2, "text": "+    students = conn.execute('SELECT id, name FROM students WHERE cohort_id = ?', (cohort_id,)).fetchall()" },
+        { "type": "added",   "line": 3, "text": "+    result = []" },
+        { "type": "added",   "line": 4, "text": "+    for sid, name in students:" },
+        { "type": "added",   "line": 5, "text": "+        score = conn.execute('SELECT AVG(score) FROM interviews WHERE student_id = ?', (sid,)).fetchone()[0]" },
+        { "type": "added",   "line": 6, "text": "+        result.append({'id': sid, 'name': name, 'avg_score': score})" },
+        { "type": "added",   "line": 7, "text": "+    return result" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_py_06_n_plus_1",
+          "category": "performance",
+          "line_hint": "+4-5",
+          "title": "N+1 database queries executed inside student loop",
+          "keywords": ["n+1", "loop", "query inside loop", "join", "group by", "batch query", "round-trip"],
+          "explanation": "Issuing a separate `SELECT AVG(score)` per student runs N+1 queries. Use a single `LEFT JOIN ... GROUP BY` aggregate query."
+        },
+        {
+          "id": "cr_py_06_null_avg",
+          "category": "bug",
+          "line_hint": "+5-6",
+          "title": "NULL average returned without default when student has no interviews",
+          "keywords": ["none", "null", "no interviews", "coalesce", "round", "default 0"],
+          "explanation": "`AVG(score)` returns `None` when a student has 0 interviews; downstream formatting should use `COALESCE(..., 0)` or handle `None`."
+        }
+      ]
+    },
+    {
+      "id": "cr_py_07",
+      "title": "YAML Deserialization & Secret Logging",
+      "language": "python",
+      "difficulty": "hard",
+      "file_path": "integrations/webhook.py",
+      "context": "Parses an incoming YAML webhook configuration payload.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "def handle_webhook(payload_text, headers):" },
+        { "type": "added",   "line": 2, "text": "+    logger.info(f'Webhook headers: {headers}')" },
+        { "type": "added",   "line": 3, "text": "+    data = yaml.load(payload_text, Loader=yaml.Loader)" },
+        { "type": "added",   "line": 4, "text": "+    if data.get('token') == expected_token:" },
+        { "type": "added",   "line": 5, "text": "+        return {'ok': True}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_py_07_yaml_unsafe",
+          "category": "security",
+          "line_hint": "+3",
+          "title": "Unsafe yaml.load with yaml.Loader enables code execution",
+          "keywords": ["yaml.load", "safe_load", "arbitrary code", "deserialization", "rce", "unsafe loader"],
+          "explanation": "`yaml.load(..., Loader=yaml.Loader)` allows arbitrary Python object instantiation. Use `yaml.safe_load()`."
+        },
+        {
+          "id": "cr_py_07_header_secret",
+          "category": "security",
+          "line_hint": "+2",
+          "title": "Logging full request headers leaks Authorization secrets",
+          "keywords": ["log", "header", "secret", "authorization", "pii", "redact", "sensitive"],
+          "explanation": "Logging all HTTP headers writes Bearer tokens and cookies to application logs. Redact sensitive headers."
+        },
+        {
+          "id": "cr_py_07_timing",
+          "category": "security",
+          "line_hint": "+4",
+          "title": "Non-constant-time token comparison and None dereference",
+          "keywords": ["hmac.compare_digest", "timing", "constant time", "non-dict", "data.get"],
+          "explanation": "Use `hmac.compare_digest` for secrets and check `isinstance(data, dict)` before `data.get(...)`."
+        }
+      ]
+    },
+    {
+      "id": "cr_py_08",
+      "title": "In-Memory Cache Key Collision & Unbounded Growth",
+      "language": "python",
+      "difficulty": "medium",
+      "file_path": "utils/rate_cache.py",
+      "context": "Caches computed roadmap JSON per student.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "_CACHE = {}" },
+        { "type": "context", "line": 2, "text": "def get_or_build(role, weeks):" },
+        { "type": "added",   "line": 3, "text": "+    key = f'{role}{weeks}'" },
+        { "type": "added",   "line": 4, "text": "+    if key not in _CACHE:" },
+        { "type": "added",   "line": 5, "text": "+        _CACHE[key] = compute_plan(role, weeks)" },
+        { "type": "added",   "line": 6, "text": "+    return _CACHE[key]" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_py_08_key_collision",
+          "category": "bug",
+          "line_hint": "+3",
+          "title": "Cache key concatenation can collide across tuples",
+          "keywords": ["collision", "delimiter", "tuple", "cache key", "separator"],
+          "explanation": "`f'{role}{weeks}'` can collide across boundaries (e.g. `'role1'` + `2` vs `'role'` + `12`). Use tuple key `(role, weeks)`."
+        },
+        {
+          "id": "cr_py_08_unbounded",
+          "category": "performance",
+          "line_hint": "+5",
+          "title": "Unbounded global dict leaks memory over uptime",
+          "keywords": ["memory leak", "unbounded", "evict", "lru_cache", "maxsize", "ttl"],
+          "explanation": "`_CACHE` never evicts entries, growing memory indefinitely. Use `@lru_cache(maxsize=...)` or bounded TTL cache."
+        }
+      ]
+    },
+    {
+      "id": "cr_java_01",
+      "title": "Java String Concatenation in Loop",
+      "language": "java",
+      "difficulty": "easy",
+      "file_path": "src/report/CsvFormatter.java",
+      "context": "Exports thousands of candidate placement rows to CSV.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "public String formatRows(List<String> rows) {" },
+        { "type": "added",   "line": 2, "text": "+    String output = \"\";" },
+        { "type": "added",   "line": 3, "text": "+    for (int i = 0; i <= rows.size(); i++) {" },
+        { "type": "added",   "line": 4, "text": "+        output += rows.get(i) + \"\\n\";" },
+        { "type": "added",   "line": 5, "text": "+    }" },
+        { "type": "added",   "line": 6, "text": "+    return output;" },
+        { "type": "context", "line": 7, "text": "}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_java_01_oob",
+          "category": "bug",
+          "line_hint": "+3",
+          "title": "Off-by-one loop condition causes IndexOutOfBoundsException",
+          "keywords": ["off-by-one", "indexoutofbounds", "<=", "rows.size()", "bounds"],
+          "explanation": "`i <= rows.size()` accesses index `rows.size()`, throwing `IndexOutOfBoundsException`. Use `i < rows.size()` or enhanced for-loop."
+        },
+        {
+          "id": "cr_java_01_stringbuilder",
+          "category": "performance",
+          "line_hint": "+4",
+          "title": "String concatenation inside loop allocates O(n^2) strings",
+          "keywords": ["stringbuilder", "concatenation", "immutable", "o(n^2)", "allocation", "loop"],
+          "explanation": "Repeated `+=` on immutable `String` copies characters on every iteration. Use `StringBuilder` or `String.join`."
+        }
+      ]
+    },
+    {
+      "id": "cr_java_02",
+      "title": "Password Comparison and Hardcoded Salt",
+      "language": "java",
+      "difficulty": "easy",
+      "file_path": "src/auth/CredentialCheck.java",
+      "context": "Checks submitted token string against stored admin token.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "public boolean isValidToken(String submitted) {" },
+        { "type": "added",   "line": 2, "text": "+    String secret = \"campus-admin-2026\";" },
+        { "type": "added",   "line": 3, "text": "+    return submitted == secret;" },
+        { "type": "context", "line": 4, "text": "}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_java_02_eq",
+          "category": "bug",
+          "line_hint": "+3",
+          "title": "Reference equality '==' compares object addresses instead of String content",
+          "keywords": ["==", ".equals", "reference", "string comparison", "equals("],
+          "explanation": "In Java, `submitted == secret` checks reference identity rather than value equality, failing for runtime strings."
+        },
+        {
+          "id": "cr_java_02_hardcoded",
+          "category": "security",
+          "line_hint": "+2",
+          "title": "Hardcoded credential secret committed in source code",
+          "keywords": ["hardcoded", "secret", "credential", "env", "config", "constant-time", "messagedigest"],
+          "explanation": "Secrets must come from environment/secret configuration and be compared using constant-time `MessageDigest.isEqual`."
+        }
+      ]
+    },
+    {
+      "id": "cr_java_03",
+      "title": "JDBC Statement Without PreparedStatement or Close",
+      "language": "java",
+      "difficulty": "medium",
+      "file_path": "src/dao/CompanyDao.java",
+      "context": "Searches company profiles by user-entered name filter.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "public ResultSet findCompany(Connection conn, String name) throws SQLException {" },
+        { "type": "added",   "line": 2, "text": "+    Statement stmt = conn.createStatement();" },
+        { "type": "added",   "line": 3, "text": "+    return stmt.executeQuery(\"SELECT id, name FROM companies WHERE name = '\" + name + \"'\");" },
+        { "type": "context", "line": 4, "text": "}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_java_03_sqli",
+          "category": "security",
+          "line_hint": "+2-3",
+          "title": "SQL injection via concatenated JDBC Statement",
+          "keywords": ["sql injection", "preparedstatement", "statement", "concat", "placeholder"],
+          "explanation": "Building SQL with `+ name +` exposes JDBC SQL injection. Use `PreparedStatement` with `?` parameter binding."
+        },
+        {
+          "id": "cr_java_03_leak",
+          "category": "bug",
+          "line_hint": "+2",
+          "title": "Statement and ResultSet never closed via try-with-resources",
+          "keywords": ["try-with-resources", "close", "resource leak", "connection pool", "statement"],
+          "explanation": "Returning a raw `ResultSet` keeps `Statement` open until GC, exhausting DB cursors. Map rows inside `try (PreparedStatement ...)`."
+        }
+      ]
+    },
+    {
+      "id": "cr_java_04",
+      "title": "Modifying List While Iterating",
+      "language": "java",
+      "difficulty": "medium",
+      "file_path": "src/jobs/ApplicationPruner.java",
+      "context": "Removes expired job postings during nightly cleanup.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "public void pruneExpired(List<Job> jobs) {" },
+        { "type": "added",   "line": 2, "text": "+    for (Job job : jobs) {" },
+        { "type": "added",   "line": 3, "text": "+        if (job.isExpired()) {" },
+        { "type": "added",   "line": 4, "text": "+            jobs.remove(job);" },
+        { "type": "added",   "line": 5, "text": "+        }" },
+        { "type": "added",   "line": 6, "text": "+    }" },
+        { "type": "context", "line": 7, "text": "}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_java_04_cme",
+          "category": "bug",
+          "line_hint": "+2-4",
+          "title": "Removing inside for-each throws ConcurrentModificationException",
+          "keywords": ["concurrentmodificationexception", "removeif", "iterator", "modify while iterating", "for-each"],
+          "explanation": "Calling `jobs.remove(job)` inside an enhanced `for` loop triggers `ConcurrentModificationException`. Use `jobs.removeIf(Job::isExpired)` or `Iterator.remove()`."
+        },
+        {
+          "id": "cr_java_04_null_job",
+          "category": "bug",
+          "line_hint": "+3",
+          "title": "Potential NullPointerException if list or job element is null",
+          "keywords": ["nullpointerexception", "npe", "null check", "objects.nonnull"],
+          "explanation": "If `jobs` contains a `null` entry, `job.isExpired()` throws NPE before cleanup finishes."
+        }
+      ]
+    },
+    {
+      "id": "cr_java_05",
+      "title": "Double-Checked Locking Missing volatile",
+      "language": "java",
+      "difficulty": "hard",
+      "file_path": "src/metrics/MetricsRegistry.java",
+      "context": "Lazy singleton initialization in a multi-threaded Spring/Servlet app.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "public class MetricsRegistry {" },
+        { "type": "added",   "line": 2, "text": "+    private static MetricsRegistry instance;" },
+        { "type": "added",   "line": 3, "text": "+    public static MetricsRegistry getInstance() {" },
+        { "type": "added",   "line": 4, "text": "+        if (instance == null) {" },
+        { "type": "added",   "line": 5, "text": "+            synchronized (MetricsRegistry.class) {" },
+        { "type": "added",   "line": 6, "text": "+                if (instance == null) instance = new MetricsRegistry();" },
+        { "type": "added",   "line": 7, "text": "+            }" },
+        { "type": "added",   "line": 8, "text": "+        }" },
+        { "type": "added",   "line": 9, "text": "+        return instance;" },
+        { "type": "added",   "line": 10, "text": "+    }" },
+        { "type": "context", "line": 11, "text": "}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_java_05_volatile",
+          "category": "bug",
+          "line_hint": "+2",
+          "title": "Missing 'volatile' allows publishing partially constructed singleton",
+          "keywords": ["volatile", "reordering", "partially constructed", "double-checked", "thread", "memory visibility"],
+          "explanation": "Without `volatile`, JVM instruction reordering lets another thread see a non-null `instance` before its constructor finishes. Mark `instance` `volatile` or use initialization-on-demand holder / enum."
+        },
+        {
+          "id": "cr_java_05_ctor",
+          "category": "style",
+          "line_hint": "1",
+          "title": "Missing private constructor weakens singleton encapsulation",
+          "keywords": ["private constructor", "constructor", "encapsulation", "instantiation"],
+          "explanation": "Without a `private` constructor, Java generates a public default constructor allowing callers to bypass `getInstance()`."
+        }
+      ]
+    },
+    {
+      "id": "cr_java_06",
+      "title": "Weak Random Token Generation",
+      "language": "java",
+      "difficulty": "easy",
+      "file_path": "src/auth/OtpGenerator.java",
+      "context": "Generates 6-digit password reset OTPs.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "public String generateOtp() {" },
+        { "type": "added",   "line": 2, "text": "+    Random rng = new Random();" },
+        { "type": "added",   "line": 3, "text": "+    int code = rng.nextInt(1000000);" },
+        { "type": "added",   "line": 4, "text": "+    return String.valueOf(code);" },
+        { "type": "context", "line": 5, "text": "}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_java_06_securerandom",
+          "category": "security",
+          "line_hint": "+2",
+          "title": "Predictable java.util.Random used for security OTP",
+          "keywords": ["securerandom", "predictable", "prng", "cryptographic", "random", "otp"],
+          "explanation": "`java.util.Random` uses a linear congruential PRNG whose output can be predicted. Use a shared `SecureRandom` for security tokens."
+        },
+        {
+          "id": "cr_java_06_padding",
+          "category": "bug",
+          "line_hint": "+4",
+          "title": "OTP omits zero-padding for numbers below 100000",
+          "keywords": ["zero-pad", "leading zero", "6 digit", "format", "%06d", "length"],
+          "explanation": "`String.valueOf(code)` returns fewer than 6 digits when `code < 100000`. Use `String.format(\"%06d\", code)`."
+        }
+      ]
+    },
+    {
+      "id": "cr_java_07",
+      "title": "Path Traversal in Resume Download Handler",
+      "language": "java",
+      "difficulty": "medium",
+      "file_path": "src/files/DownloadController.java",
+      "context": "Reads a resume file requested via query parameter.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "public byte[] readResume(String fileName) throws IOException {" },
+        { "type": "added",   "line": 2, "text": "+    Path file = Paths.get(\"/var/app/uploads/\" + fileName);" },
+        { "type": "added",   "line": 3, "text": "+    return Files.readAllBytes(file);" },
+        { "type": "context", "line": 4, "text": "}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_java_07_traversal",
+          "category": "security",
+          "line_hint": "+2",
+          "title": "Path traversal via unsanitized '../' in fileName",
+          "keywords": ["path traversal", "../", "normalize", "startswith", "directory traversal", "arbitrary file"],
+          "explanation": "An attacker supplying `../../etc/passwd` can read arbitrary server files. Resolve and normalize paths and verify `resolved.startsWith(baseDir)`."
+        },
+        {
+          "id": "cr_java_07_readallbytes",
+          "category": "performance",
+          "line_hint": "+3",
+          "title": "Files.readAllBytes loads entire file into heap memory",
+          "keywords": ["heap", "memory", "stream", "large file", "outofmemory", "readallbytes", "size limit"],
+          "explanation": "Loading unbounded files into `byte[]` risks OOM under concurrent downloads; enforce a size limit and stream chunks."
+        }
+      ]
+    },
+    {
+      "id": "cr_java_08",
+      "title": "Missing hashCode Override on Map Key",
+      "language": "java",
+      "difficulty": "medium",
+      "file_path": "src/model/SkillKey.java",
+      "context": "Value class used as a HashMap key tracking student skill scores.",
+      "diff_lines": [
+        { "type": "context", "line": 1, "text": "public final class SkillKey {" },
+        { "type": "context", "line": 2, "text": "    private final String name;" },
+        { "type": "added",   "line": 3, "text": "+    @Override public boolean equals(Object o) {" },
+        { "type": "added",   "line": 4, "text": "+        return (o instanceof SkillKey) && this.name.equals(((SkillKey) o).name);" },
+        { "type": "added",   "line": 5, "text": "+    }" },
+        { "type": "context", "line": 6, "text": "}" }
+      ],
+      "planted_issues": [
+        {
+          "id": "cr_java_08_hashcode",
+          "category": "bug",
+          "line_hint": "+3-5",
+          "title": "Overriding equals() without overriding hashCode() breaks HashMap",
+          "keywords": ["hashcode", "hashmap", "hashset", "contract", "bucket", "equals"],
+          "explanation": "Two equal `SkillKey` objects will have different default `Object.hashCode()` values and land in different `HashMap` buckets. Override `hashCode()` with `Objects.hash(name)`."
+        },
+        {
+          "id": "cr_java_08_null_name",
+          "category": "bug",
+          "line_hint": "+4",
+          "title": "this.name.equals throws NPE if name is null",
+          "keywords": ["null", "objects.equals", "nullpointerexception", "npe"],
+          "explanation": "Using `Objects.equals(this.name, other.name)` avoids `NullPointerException` when `name` is null."
+        },
+        {
+          "id": "cr_java_08_style",
+          "category": "style",
+          "line_hint": "+3",
+          "title": "Formatting puts annotation and signature on single cramped line",
+          "keywords": ["formatting", "style", "readability", "newline", "override"],
+          "explanation": "Standard Java style places `@Override` on its own line above `public boolean equals(Object o)`."
+        }
+      ]
+    }
+  ]
+}

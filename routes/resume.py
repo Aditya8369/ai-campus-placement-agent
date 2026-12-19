@@ -104,3 +104,34 @@ def api_get_section_feedback_summary():
     prompt_version = request.args.get("prompt_version") or None
     summary = summarize_section_feedback(prompt_version=prompt_version)
     return jsonify({"success": True, "summary": summary}), 200
+
+
+@resume_bp.route("/api/resume/import-google-doc", methods=["POST"])
+def api_import_google_doc_resume():
+    """Validates and fetches exported text or PDF/DOCX from a public Google Docs/Drive URL (#2218)."""
+    from utils.google_docs_import_service import (
+        GoogleDocsImportError,
+        PrivateGoogleDocumentError,
+        import_resume_from_google_url,
+    )
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    share_url = (payload.get("url") or payload.get("google_doc_url") or "").strip()
+    try:
+        clean_text, display_filename = import_resume_from_google_url(share_url)
+        return jsonify(
+            {
+                "success": True,
+                "filename": display_filename,
+                "char_count": len(clean_text),
+                "word_count": len(clean_text.split()),
+                "preview_text": clean_text[:600],
+            }
+        ), 200
+    except PrivateGoogleDocumentError as p_err:
+        return jsonify({"success": False, "is_private": True, "error": str(p_err)}), 403
+    except GoogleDocsImportError as g_err:
+        return jsonify({"success": False, "is_private": False, "error": str(g_err)}), 400

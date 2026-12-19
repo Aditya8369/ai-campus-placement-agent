@@ -67,21 +67,26 @@ LIGATURE_MAPPING: Dict[str, str] = {
     "\ufb06": "st",
 }
 
+# Explicit Wingdings/Symbol PUA codepoints commonly emitted by Word/PDF exporters as list bullets.
+# Icon-font glyphs on contact lines (e.g. FontAwesome \uf0e0, \uf095, \uf08c) are NOT in this set
+# and are stripped directly instead of being converted into bullets (#2062).
+_PUA_BULLET_CHARS = "\uf0b7\uf0a7\uf076\uf0d8\uf0fc"
+
 # Regex to match bullet glyphs at start of a line or after whitespace
 BULLET_START_PATTERN = re.compile(
-    r"^([ \t]*)[•‣⁃◦∙▪▫■□●○◆◇▶►▸✓✔★☆➢➤\uf000-\uf8ff\ue000-\uf8ff]+[ \t]*",
+    r"^([ \t]*)[•‣⁃◦∙▪▫■□●○◆◇▶►▸✓✔★☆➢➤" + _PUA_BULLET_CHARS + r"]+[ \t]*",
     re.MULTILINE,
 )
 
 # Regex to match isolated mid-line bullet separators
 BULLET_INLINE_PATTERN = re.compile(
-    r"[ \t]+[•‣⁃◦∙▪▫■□●○◆◇▶►▸✓✔★☆➢➤\uf000-\uf8ff\ue000-\uf8ff][ \t]+"
+    r"[ \t]+[•‣⁃◦∙▪▫■□●○◆◇▶►▸✓✔★☆➢➤" + _PUA_BULLET_CHARS + r"][ \t]+"
 )
 
-# Regex matching words split by hyphen at line break
+# Regex matching words split by hyphen (ASCII or Unicode hyphen) at line break
 # Group 1: at least 2 letters before hyphen; Group 2: at least 2 letters on the next line
 LINE_BREAK_HYPHEN_PATTERN = re.compile(
-    r"([A-Za-z]{2,})-[ \t]*[\r\n]+[ \t]*([A-Za-z]{2,})"
+    r"([A-Za-z]{2,})[-\u2010\u2011][ \t]*[\r\n]+[ \t]*([A-Za-z]{2,})"
 )
 
 # Soft hyphen line break or inline pattern
@@ -178,6 +183,9 @@ def join_hyphenated_line_breaks(text: str) -> str:
     if not text:
         return ""
 
+    # Strip zero-width invisible characters first so line-break hyphens aren't blocked by them
+    text = _INVISIBLE_CHARS_RE.sub("", text)
+
     # First handle soft hyphens
     text = SOFT_HYPHEN_PATTERN.sub(r"\1\2", text)
     text = text.replace("\u00ad", "")
@@ -186,10 +194,44 @@ def join_hyphenated_line_breaks(text: str) -> str:
     return LINE_BREAK_HYPHEN_PATTERN.sub(r"\1\2", text)
 
 
+_PUA_BULLET_SET: Set[str] = set(_PUA_BULLET_CHARS)
+_BMP_PUA_RE = re.compile(r"[\ue000-\uf8ff]")
+_SUPP_PUA_RE = re.compile(r"[\U000f0000-\U0010ffff]")
+_INVISIBLE_CHARS_RE = re.compile(
+    r"[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\ufe00-\ufe0f]"
+)
+_UNICODE_SPACES_RE = re.compile(r"[\u00a0\u2000-\u200a\u202f\u205f\u3000]")
+
+
+def remove_private_use_and_zero_width(
+    text: str,
+    *,
+    preserve_pua_bullets: bool = False,
+) -> str:
+    """
+    Removes Private Use Area icon-font characters (BMP U+E000-U+F8FF and
+    Supplementary PUA planes U+F0000-U+10FFFF) and zero-width/invisible
+    format characters (#2062).
+    """
+    if not text:
+        return ""
+
+    cleaned = _INVISIBLE_CHARS_RE.sub("", text)
+    cleaned = _SUPP_PUA_RE.sub("", cleaned)
+    if preserve_pua_bullets:
+        cleaned = _BMP_PUA_RE.sub(
+            lambda m: m.group(0) if m.group(0) in _PUA_BULLET_SET else "",
+            cleaned,
+        )
+    else:
+        cleaned = _BMP_PUA_RE.sub("", cleaned)
+    return cleaned
+
+
 def normalize_bullets(text: str) -> str:
     """
     Maps Private Use Area (PUA) bullet symbols and varied Unicode bullet glyphs
-    to a standard bullet point marker ('• ').
+    to a standard bullet point marker ('• '), and removes any remaining PUA chars.
     """
     if not text:
         return ""
@@ -200,18 +242,15 @@ def normalize_bullets(text: str) -> str:
     # Normalize mid-line bullet separators (e.g. "Python • Django • React")
     text = BULLET_INLINE_PATTERN.sub(r" • ", text)
 
-    # Clean any remaining rogue Private Use Area symbols that have no valid text meaning
-    text = re.sub(r"[\ue000-\uf8ff]", "", text)
+    # Clean any remaining Private Use Area icon/symbol glyphs across all planes
+    text = _BMP_PUA_RE.sub("", text)
+    text = _SUPP_PUA_RE.sub("", text)
 
     return text
 
 
-_INVISIBLE_CHARS_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
-_UNICODE_SPACES_RE = re.compile(r"[\u00a0\u2000-\u200a\u202f\u205f\u3000]")
-
-
 def _normalize_special_spaces(text: str) -> str:
-    """Strips invisible markers and converts special Unicode spaces to ASCII space (#645, #2079)."""
+    """Strips invisible markers and converts special Unicode spaces to ASCII space (#645, #2062, #2079)."""
     text = _INVISIBLE_CHARS_RE.sub("", text)
     return _UNICODE_SPACES_RE.sub(" ", text)
 
@@ -341,19 +380,35 @@ def normalize_resume_text(
     if store_raw:
         store_raw_resume_text(text, identifier=text_id)
 
-    # 1. Expand ligatures, apply Unicode NFKC normalization, and normalize Unicode/invisible spaces
-    normalized = _normalize_special_spaces(expand_ligatures(text))
+    # 1. Expand ligatures (NFKC), strip PUA icon-font & zero-width chars, normalize Unicode spaces
+    normalized = _normalize_special_spaces(
+        remove_private_use_and_zero_width(
+            expand_ligatures(text),
+            preserve_pua_bullets=True,
+        )
+    )
 
     # 2. Join words split across line breaks by hyphens
     normalized = join_hyphenated_line_breaks(normalized)
 
-    # 3. Standardize bullet glyphs
+    # 3. Standardize bullet glyphs and remove any remaining PUA characters
     normalized = normalize_bullets(normalized)
 
     # 4. Remove repeated headers/footers if multi-page text is provided
     if pages_text and len(pages_text) > 1:
         normalized_pages = [
-            collapse_whitespace(normalize_bullets(join_hyphenated_line_breaks(_normalize_special_spaces(expand_ligatures(p)))))
+            collapse_whitespace(
+                normalize_bullets(
+                    join_hyphenated_line_breaks(
+                        _normalize_special_spaces(
+                            remove_private_use_and_zero_width(
+                                expand_ligatures(p),
+                                preserve_pua_bullets=True,
+                            )
+                        )
+                    )
+                )
+            )
             for p in pages_text
         ]
         normalized = remove_repeated_headers_and_footers(normalized_pages)
