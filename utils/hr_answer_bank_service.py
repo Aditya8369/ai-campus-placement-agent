@@ -591,16 +591,17 @@ class HRAnswerBankService:
         if custom_instructions:
             prompt_payload["additional_student_note"] = custom_instructions
 
-        rendered = render_prompt(
+        import prompts
+
+        rendered = prompts.render_prompt(
             "hr_answer_review",
             candidate_submission_json=json.dumps(prompt_payload, indent=2),
         )
-        full_prompt = f"{rendered.system_instruction}\n\n{rendered.user_prompt}"
 
         try:
             parsed = generate_json_response(
-                system_instruction=system_instruction,
-                prompt=full_prompt,
+                system_instruction=rendered.system_instruction,
+                prompt=rendered.user_prompt,
                 max_retries=0,
                 feature="interview",
             )

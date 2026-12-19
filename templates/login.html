@@ -48,8 +48,9 @@
 
             <form method="POST" action="{{ url_for('login') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                {% if request.args.get('next') %}
-                <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+                {% set _safe_next = request.args.get('next') | safe_redirect_target %}
+                {% if request.args.get('next') and _safe_next != '/' %}
+                <input type="hidden" name="next" value="{{ _safe_next }}">
                 {% endif %}
                 <div class="mb-3">
                     <label for="loginEmail" class="form-label">Email Address</label>

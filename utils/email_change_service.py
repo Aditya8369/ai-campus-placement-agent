@@ -31,6 +31,7 @@ def _get_db_connection() -> sqlite3.Connection:
     if DB_PATH != _DEFAULT_DB_PATH:
         os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
         conn = sqlite3.connect(DB_PATH)
+        conn.execute("PRAGMA foreign_keys = ON")
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -41,6 +42,7 @@ def _get_db_connection() -> sqlite3.Connection:
     except Exception:
         os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
         conn = sqlite3.connect(DB_PATH)
+        conn.execute("PRAGMA foreign_keys = ON")
         conn.row_factory = sqlite3.Row
         return conn
 
