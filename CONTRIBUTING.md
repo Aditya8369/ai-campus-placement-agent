@@ -51,6 +51,16 @@ All AI prompt templates live in `prompts/*.txt`. Before editing an existing prom
 
 ## Development Setup
 
+Quickest option on a fresh clone (or see manual steps below):
+
+```bash
+make setup   # creates .venv, installs hashed lockfile & dev tools, copies .env.example -> .env
+make run     # starts local app server (python app.py)
+make test    # runs pytest with CI defaults
+make lint    # runs flake8 and black --check matching CI
+make clean   # removes caches and temporary coverage/build artifacts
+```
+
 1. Create and activate a virtual environment:
    ```bash
    python -m venv .venv
