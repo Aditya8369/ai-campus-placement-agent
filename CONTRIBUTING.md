@@ -13,6 +13,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
+- [Release Process & Semantic Versioning](#release-process--semantic-versioning)
 - [Reporting Issues](#reporting-issues)
 
 ## Code of Conduct
@@ -794,6 +795,27 @@ Before submitting your PR, ensure:
 - [ ] No merge conflicts with the main branch
 - [ ] PR description explains the "why" and "what" of changes
 - [ ] PR is linked to a relevant issue or explains why no issue was needed
+
+## Release Process & Semantic Versioning
+
+This project uses [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MINOR.PATCH`, tagged as `vX.Y.Z`). Self-hosters can inspect the running version in the page footer badge (`vX.Y.Z`) or via `/healthz` (`version` field, overridable with `APP_VERSION` in `.env`).
+
+### Steps to Cut a Release
+
+1. **Bump the version and update `CHANGELOG.md`**:
+   - Update `[project].version` in `pyproject.toml` to `X.Y.Z` (`MAJOR` for breaking changes, `MINOR` for backwards-compatible features, `PATCH` for fixes).
+   - Move items from `## [Unreleased]` in `CHANGELOG.md` into a dated `## [X.Y.Z] - YYYY-MM-DD` section.
+   - Commit the version bump on a release PR and merge it into `main`.
+2. **Create and push a strict `vX.Y.Z` tag**:
+   ```bash
+   git checkout main
+   git pull origin main
+   git tag -a vX.Y.Z -m "Release vX.Y.Z"
+   git push origin vX.Y.Z
+   ```
+3. **Automated GitHub Release**:
+   - Pushing a valid `vX.Y.Z` tag (for example `v1.1.0` or `v1.2.0-rc.1`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which validates the SemVer format and creates a GitHub Release with auto-generated release notes (`gh release create --generate-notes`).
+   - Non-version tags (such as `latest`, `test`, `verify`, or `v1`) never create a release.
 
 ## Reporting Issues
 

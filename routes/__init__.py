@@ -833,12 +833,14 @@ def create_app(config_override=None) -> Flask:
     @app.context_processor
     def inject_branding():
         """
-        Injects white-label college branding configuration into all Jinja templates (#991).
+        Injects white-label college branding configuration and running SemVer version (#991, #2228).
         """
         from utils.branding_service import get_branding_config
+        from utils.version import get_app_version
 
         return {
             "branding": get_branding_config(),
+            "app_version": get_app_version(),
         }
 
     @app.context_processor
