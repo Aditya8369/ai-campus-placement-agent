@@ -1,4 +1,4 @@
-"""Validator ensuring runtime pin and hashed lockfile stay in sync with requirements.txt."""
+"""Validator ensuring runtime pin and hashed lockfile stay in sync with requirements.txt (#2066)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ from typing import Dict, List, Optional, Tuple
 REPO_ROOT = Path(__file__).resolve().parent.parent
 _REQ_NAME_RE = re.compile(r"^\s*([A-Za-z0-9._-]+)")
 _LOCK_ENTRY_RE = re.compile(r"^\s*([A-Za-z0-9._-]+)==([^\s\\]+)")
-_HASH_RE = re.compile(r"--hash=sha256:[0-9a-fA-F]{64}")
+_HASH_RE = re.compile(r"--hash=sha256:[0-9a-fA-F]{64}\b")
+_ANY_HASH_TOKEN_RE = re.compile(r"--hash=\S+")
 
 
 def _norm_pkg(name: str) -> str:
@@ -20,6 +21,7 @@ def _norm_pkg(name: str) -> str:
 
 
 def parse_requirements(req_path: Path) -> List[str]:
+    """Extract top-level package names declared in ``requirements.txt``."""
     names: List[str] = []
     for raw_line in req_path.read_text(encoding="utf-8").splitlines():
         line = raw_line.split("#", 1)[0].strip()
@@ -31,27 +33,67 @@ def parse_requirements(req_path: Path) -> List[str]:
     return names
 
 
-def parse_lockfile(lock_path: Path) -> Dict[str, Dict[str, object]]:
-    """Parse ``requirements-lock.txt`` into ``{norm_name: {'version': str, 'hashes': list[str]}}``."""
+def _parse_lockfile_with_errors(lock_path: Path) -> Tuple[Dict[str, Dict[str, object]], List[str]]:
+    """Parse ``requirements-lock.txt`` and report malformed/unpinned/unhashed lines."""
     entries: Dict[str, Dict[str, object]] = {}
+    parse_errors: List[str] = []
     current_key: Optional[str] = None
 
-    for raw_line in lock_path.read_text(encoding="utf-8").splitlines():
-        stripped = raw_line.strip()
-        if not stripped or stripped.startswith("#"):
+    for lineno, raw_line in enumerate(lock_path.read_text(encoding="utf-8").splitlines(), start=1):
+        stripped = raw_line.split("#", 1)[0].strip()
+        if not stripped:
             continue
+
         m = _LOCK_ENTRY_RE.match(stripped)
         if m:
             current_key = _norm_pkg(m.group(1))
+            if current_key in entries:
+                parse_errors.append(
+                    f"Duplicate lockfile entry for '{m.group(1)}' on line {lineno}."
+                )
+            valid_hashes = _HASH_RE.findall(stripped)
+            all_hash_tokens = _ANY_HASH_TOKEN_RE.findall(stripped)
+            if len(valid_hashes) != len(all_hash_tokens):
+                parse_errors.append(
+                    f"Malformed --hash digest for '{m.group(1)}' on line {lineno} (expected sha256:<64 hex chars>)."
+                )
             entries[current_key] = {
                 "name": m.group(1),
                 "version": m.group(2),
-                "hashes": _HASH_RE.findall(stripped),
+                "hashes": list(valid_hashes),
             }
-        elif current_key is not None:
-            hashes = _HASH_RE.findall(stripped)
-            if hashes:
-                entries[current_key]["hashes"].extend(hashes)  # type: ignore[union-attr]
+        elif stripped.startswith("--hash="):
+            if current_key is None:
+                parse_errors.append(f"Orphan --hash line on line {lineno} with no preceding package pin.")
+                continue
+            valid_hashes = _HASH_RE.findall(stripped)
+            all_hash_tokens = _ANY_HASH_TOKEN_RE.findall(stripped)
+            if not valid_hashes or len(valid_hashes) != len(all_hash_tokens):
+                parse_errors.append(
+                    f"Malformed --hash digest on line {lineno} (expected --hash=sha256:<64 hex chars>)."
+                )
+            else:
+                entries[current_key]["hashes"].extend(valid_hashes)  # type: ignore[union-attr]
+        elif stripped.startswith("-"):
+            continue
+        else:
+            parse_errors.append(
+                f"Unpinned or invalid lockfile requirement on line {lineno}: '{stripped}' (expected '<pkg>==<ver>')."
+            )
+            current_key = None
+
+    for key, info in entries.items():
+        if not info["hashes"]:
+            parse_errors.append(
+                f"Lockfile entry '{info['name']}=={info['version']}' has no --hash=sha256:... verification hashes."
+            )
+
+    return entries, parse_errors
+
+
+def parse_lockfile(lock_path: Path) -> Dict[str, Dict[str, object]]:
+    """Parse ``requirements-lock.txt`` into ``{norm_name: {'version': str, 'hashes': list[str]}}``."""
+    entries, _ = _parse_lockfile_with_errors(lock_path)
     return entries
 
 
@@ -92,7 +134,8 @@ def validate_runtime_and_lockfile(
 
     if req_file.is_file() and lock_file.is_file():
         required_pkgs = parse_requirements(req_file)
-        locked = parse_lockfile(lock_file)
+        locked, lock_parse_errors = _parse_lockfile_with_errors(lock_file)
+        errors.extend(lock_parse_errors)
 
         for pkg in required_pkgs:
             key = _norm_pkg(pkg)

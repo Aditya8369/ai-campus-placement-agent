@@ -618,10 +618,27 @@ def list_vocabulary_submissions(
             clauses.append("kind = ?")
             params.append(kind.strip().lower())
 
-        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        from utils.sql_safety import build_select_sql, build_where_sql
+
+        where_sql = build_where_sql(clauses)
         cursor.execute(
-            f"SELECT id, kind, raw_value, submitted_by, status, mapped_canonical, created_at, reviewed_at, reviewed_by "
-            f"FROM vocabulary_submissions {where_sql} ORDER BY created_at DESC",
+            build_select_sql(
+                "vocabulary_submissions",
+                columns=(
+                    "id",
+                    "kind",
+                    "raw_value",
+                    "submitted_by",
+                    "status",
+                    "mapped_canonical",
+                    "created_at",
+                    "reviewed_at",
+                    "reviewed_by",
+                ),
+                where_sql=where_sql,
+                order_by_sql="ORDER BY created_at DESC",
+                table_allowlist={"vocabulary_submissions"},
+            ),
             tuple(params),
         )
         return [dict(row) for row in cursor.fetchall()]
@@ -669,9 +686,20 @@ def moderate_vocabulary_submission(
                 norm_res = normalize_college(candidate)
             final_canonical = norm_res["canonical"] if norm_res["matched"] else candidate
 
-            col_name = "department" if kind == "branch" else "college"
+            from utils.sql_safety import build_update_sql, require_allowlisted
+
+            col_name = require_allowlisted(
+                "department" if kind == "branch" else "college",
+                ("department", "college"),
+                kind="column",
+            )
             cursor.execute(
-                f"UPDATE student_profiles SET {col_name} = ?, updated_at = CURRENT_TIMESTAMP WHERE LOWER(TRIM({col_name})) = LOWER(TRIM(?))",
+                build_update_sql(
+                    "student_profiles",
+                    col_name + " = ?, updated_at = CURRENT_TIMESTAMP",
+                    "WHERE LOWER(TRIM(" + col_name + ")) = LOWER(TRIM(?))",
+                    table_allowlist={"student_profiles"},
+                ),
                 (final_canonical, raw_value),
             )
             profiles_updated = cursor.rowcount
@@ -774,12 +802,23 @@ def normalize_existing_profiles(
 
     applied_count = 0
     if not dry_run and changes:
+        from utils.sql_safety import build_update_sql, require_allowlisted
+
         with transaction(db_path) as cursor:
             for item in changes:
                 if item["table"] == "student_profiles":
-                    col = "college" if item["field"] == "college" else "department"
+                    col = require_allowlisted(
+                        "college" if item["field"] == "college" else "department",
+                        ("college", "department"),
+                        kind="column",
+                    )
                     cursor.execute(
-                        f"UPDATE student_profiles SET {col} = ?, updated_at = CURRENT_TIMESTAMP WHERE student_id = ?",
+                        build_update_sql(
+                            "student_profiles",
+                            col + " = ?, updated_at = CURRENT_TIMESTAMP",
+                            "WHERE student_id = ?",
+                            table_allowlist={"student_profiles"},
+                        ),
                         (item["new_value"], item["record_id"]),
                     )
                     applied_count += cursor.rowcount

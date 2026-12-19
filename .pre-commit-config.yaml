@@ -43,3 +43,12 @@ repos:
     hooks:
       - id: gitleaks
         args: ["--config=.gitleaks.toml"]
+
+  - repo: local
+    hooks:
+      - id: sql-safety-lint
+        name: SQL safety AST check (#2069)
+        entry: python3 scripts/check_sql_safety.py
+        language: system
+        types: [python]
+        pass_filenames: false
