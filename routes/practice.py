@@ -23,6 +23,56 @@ def api_practice_history():
     }), 200
 
 
+@practice_bp.route("/case-practice", methods=["GET"])
+def case_practice_view():
+    """Renders guided consulting & analytics Case / Guesstimate practice without revealing sample frameworks before submission (#2219)."""
+    from utils.case_practice_service import (
+        VALID_DIFFICULTIES,
+        get_case_practice_summary,
+        get_public_cases_list,
+    )
+
+    difficulty_filter = (request.args.get("difficulty") or "").strip()
+    category_filter = (request.args.get("category") or "").strip()
+    cases = get_public_cases_list(
+        difficulty=difficulty_filter or None,
+        category=category_filter or None,
+    )
+    summary = get_case_practice_summary()
+    return render_template(
+        "case_practice.html",
+        cases=cases,
+        summary=summary,
+        difficulty_options=VALID_DIFFICULTIES,
+        difficulty_filter=difficulty_filter,
+        category_filter=category_filter,
+    )
+
+
+@practice_bp.route("/api/case-practice/cases", methods=["GET"])
+def api_case_practice_cases():
+    """Returns curated cases with difficulty tags, strictly omitting sample_framework before submission (#2219)."""
+    from utils.case_practice_service import get_case_practice_summary, get_public_cases_list
+
+    difficulty = request.args.get("difficulty")
+    category = request.args.get("category")
+    cases = get_public_cases_list(difficulty=difficulty, category=category)
+    return jsonify(
+        {
+            "success": True,
+            "count": len(cases),
+            "summary": get_case_practice_summary(),
+            "cases": cases,
+        }
+    ), 200
+
+
+@practice_bp.route("/api/case-practice/evaluate", methods=["POST"])
+def api_case_practice_evaluate():
+    """Evaluates clarifying questions, framework structure, and assumptions/arithmetic, revealing sample framework after submit (#2219)."""
+    from utils.case_practice_service import evaluate_case_submission
+    from utils.input_validator import ValidationError
+
 @practice_bp.route("/extempore", methods=["GET"])
 def extempore_practice_view():
     """Renders 1-minute Extempore Speaking Practice with 30s thinking + 60s speaking timers (#2215)."""
@@ -115,6 +165,13 @@ def api_email_practice_evaluate():
         payload = request.form.to_dict() if request.form else {}
 
     try:
+        result = evaluate_case_submission(
+            case_id=str(payload.get("case_id") or "").strip(),
+            clarifying_questions=payload.get("clarifying_questions", ""),
+            framework_structure=payload.get("framework_structure", ""),
+            assumptions_and_math=payload.get("assumptions_and_math", ""),
+        )
+        return jsonify({"success": True, **result}), 200
         res = evaluate_extempore_attempt(
             student_id=str(student_id),
             topic_id=str(payload.get("topic_id") or "").strip(),
