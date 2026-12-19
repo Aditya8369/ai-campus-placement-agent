@@ -6,6 +6,9 @@
 ## Overview
 
 - **Total Tables**: 196
+- **Total Columns**: 1900
+- **Foreign Keys**: 13
+- **Database Indexes**: 460 (249 explicit DDL indexes + unique/PK constraint indexes)
 - **Total Columns**: 1886
 - **Foreign Keys**: 13
 - **Database Indexes**: 460 (248 explicit DDL indexes + unique/PK constraint indexes)
@@ -88,6 +91,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`announcement_audit_logs`](#announcement_audit_logs) | `action` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`announcement_audit_logs`](#announcement_audit_logs) | `ip_address` | `TEXT` | **Network / IP** | [Subnet Truncated + Account Delete](#personal-data-retention--deletion-paths) | Client network address (anonymized via ANONYMIZE_IPS where applicable). |
 | [`announcement_dismissals`](#announcement_dismissals) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| [`announcement_webhook_channels`](#announcement_webhook_channels) | `updated_by` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Administrator identifier that last configured the announcement webhook channel. |
 | [`announcements`](#announcements) | `created_by` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`api_retry_records`](#api_retry_records) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`application_deadline_reminders`](#application_deadline_reminders) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
@@ -513,6 +517,11 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`announcement_dismissals`](#announcement_dismissals) | `idx_announcement_dismissals_user` | No | Explicit CREATE INDEX | `user_id` |
 | [`announcement_dismissals`](#announcement_dismissals) | `sqlite_autoindex_announcement_dismissals_2` | YES | UNIQUE constraint | `announcement_id`, `user_id` |
 | [`announcement_dismissals`](#announcement_dismissals) | `sqlite_autoindex_announcement_dismissals_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`announcement_webhook_channels`](#announcement_webhook_channels) | `sqlite_autoindex_announcement_webhook_channels_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`announcement_webhook_deliveries`](#announcement_webhook_deliveries) | `idx_wh_deliveries_created` | No | Explicit CREATE INDEX | `created_at` |
+| [`announcement_webhook_deliveries`](#announcement_webhook_deliveries) | `idx_wh_deliveries_status` | No | Explicit CREATE INDEX | `status`, `last_attempt_at` |
+| [`announcement_webhook_deliveries`](#announcement_webhook_deliveries) | `sqlite_autoindex_announcement_webhook_deliveries_2` | YES | UNIQUE constraint | `channel_id`, `announcement_id` |
+| [`announcement_webhook_deliveries`](#announcement_webhook_deliveries) | `sqlite_autoindex_announcement_webhook_deliveries_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`announcements`](#announcements) | `idx_announcements_created` | No | Explicit CREATE INDEX | `created_at` |
 | [`announcements`](#announcements) | `idx_announcements_window` | No | Explicit CREATE INDEX | `is_active`, `start_time`, `end_time` |
 | [`announcements`](#announcements) | `sqlite_autoindex_announcements_1` | YES | PRIMARY KEY autoindex | `id` |
@@ -969,6 +978,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`analysis_version_metadata`](#analysis_version_metadata) *(contains sensitive/personal data)*
 - [`announcement_audit_logs`](#announcement_audit_logs) *(contains sensitive/personal data)*
 - [`announcement_dismissals`](#announcement_dismissals) *(contains sensitive/personal data)*
+- [`announcement_webhook_channels`](#announcement_webhook_channels) *(contains sensitive/personal data)*
+- [`announcement_webhook_deliveries`](#announcement_webhook_deliveries)
 - [`announcements`](#announcements) *(contains sensitive/personal data)*
 - [`api_retry_records`](#api_retry_records) *(contains sensitive/personal data)*
 - [`application_deadline_reminders`](#application_deadline_reminders) *(contains sensitive/personal data)*
@@ -1613,6 +1624,47 @@ Stores `announcement_dismissals` records.
 
 - **Foreign Keys:** `announcement_id` -> `announcements(id)` (ON UPDATE NO ACTION, ON DELETE CASCADE)
 - **Indexes:** `idx_announcement_dismissals_announcement` (announcement_id; c); `idx_announcement_dismissals_user` (user_id; c); `sqlite_autoindex_announcement_dismissals_2` (announcement_id, user_id; UNIQUE u); `sqlite_autoindex_announcement_dismissals_1` (id; UNIQUE pk)
+
+## announcement_webhook_channels
+
+Admin-configured Slack or Discord webhook destinations stored encrypted at rest with masked display URLs.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `announcement_webhook_channels`. |
+| `channel_type` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `channel_type` field stored on `announcement_webhook_channels`. |
+| `channel_label` | `TEXT` | `NOT NULL, DEFAULT 'Announcements'` | NO | `'Announcements'` |  | No | — | `channel_label` field stored on `announcement_webhook_channels`. |
+| `webhook_url_encrypted` | `TEXT` | `NOT NULL` | NO | — |  | No | — | Authenticated-encrypted Slack/Discord webhook URL secret (never returned in full after saving). |
+| `masked_url` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `masked_url` field stored on `announcement_webhook_channels`. |
+| `enabled` | `INTEGER` | `NOT NULL, DEFAULT 1` | NO | `1` |  | No | — | `enabled` field stored on `announcement_webhook_channels`. |
+| `updated_by` | `TEXT` | `NOT NULL, DEFAULT 'admin'` | NO | `'admin'` |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Administrator identifier that last configured the announcement webhook channel. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `sqlite_autoindex_announcement_webhook_channels_1` (id; UNIQUE pk)
+
+## announcement_webhook_deliveries
+
+Idempotent webhook delivery attempts, retry counts, HTTP statuses, and sanitized failure logs per announcement.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `announcement_webhook_deliveries`. |
+| `announcement_id` | `TEXT` | `NOT NULL, UNIQUE (channel_id, announcement_id)` | NO | — |  | No | — | `announcement_id` field stored on `announcement_webhook_deliveries`. |
+| `channel_id` | `TEXT` | `NOT NULL, UNIQUE (channel_id, announcement_id)` | NO | — |  | No | — | `channel_id` field stored on `announcement_webhook_deliveries`. |
+| `channel_type` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `channel_type` field stored on `announcement_webhook_deliveries`. |
+| `is_test` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `is_test` field stored on `announcement_webhook_deliveries`. |
+| `status` | `TEXT` | `NOT NULL, DEFAULT 'pending'` | NO | `'pending'` |  | No | — | `status` field stored on `announcement_webhook_deliveries`. |
+| `attempt_count` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `attempt_count` field stored on `announcement_webhook_deliveries`. |
+| `http_status` | `INTEGER` | — | YES | — |  | No | — | `http_status` field stored on `announcement_webhook_deliveries`. |
+| `error_message` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `error_message` field stored on `announcement_webhook_deliveries`. |
+| `last_attempt_at` | `TIMESTAMP` | — | YES | — |  | No | — | `last_attempt_at` field stored on `announcement_webhook_deliveries`. |
+| `delivered_at` | `TIMESTAMP` | — | YES | — |  | No | — | `delivered_at` field stored on `announcement_webhook_deliveries`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_wh_deliveries_created` (created_at; c); `idx_wh_deliveries_status` (status, last_attempt_at; c); `sqlite_autoindex_announcement_webhook_deliveries_2` (channel_id, announcement_id; UNIQUE u); `sqlite_autoindex_announcement_webhook_deliveries_1` (id; UNIQUE pk)
 
 ## announcements
 

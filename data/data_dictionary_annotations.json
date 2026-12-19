@@ -158,6 +158,13 @@
       "description": "Tracks database schema migration versions applied to the database.",
       "default_retention": "catalog_reference"
     },
+    "announcement_webhook_channels": {
+      "description": "Admin-configured Slack or Discord webhook destinations stored encrypted at rest with masked display URLs.",
+      "default_retention": "system_telemetry"
+    },
+    "announcement_webhook_deliveries": {
+      "description": "Idempotent webhook delivery attempts, retry counts, HTTP statuses, and sanitized failure logs per announcement.",
+      "default_retention": "system_telemetry"
     "student_referral_codes": {
       "description": "Stable personal classmate invite code assigned to each student.",
       "default_retention": "account_delete"
@@ -294,6 +301,14 @@
       "pii_category": "Network / IP",
       "retention_ref": "ip_anonymization"
     },
+    "announcement_webhook_channels.webhook_url_encrypted": {
+      "description": "Authenticated-encrypted Slack/Discord webhook URL secret (never returned in full after saving).",
+      "personal_data": false,
+      "pii_category": "Credentials",
+      "retention_ref": "system_telemetry"
+    },
+    "announcement_webhook_channels.updated_by": {
+      "description": "Administrator identifier that last configured the announcement webhook channel.",
     "student_referral_codes.student_id": {
       "description": "Owning student account ID associated with the personal invite link.",
     "placement_qa_questions.author_user_id": {
