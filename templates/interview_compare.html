@@ -40,6 +40,10 @@
 
     <!-- Comparison Results Container -->
     <div id="comparison-results" style="display: none;">
+        <div class="alert alert-light border d-flex justify-content-between align-items-center mb-3" id="styleComparisonBanner">
+            <span class="small fw-semibold text-secondary"><i class="fas fa-user-tie text-primary me-2"></i>Interviewer Style Comparison:</span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1" id="styleComparisonText">--</span>
+        </div>
         <!-- Overview Delta Cards -->
         <div class="row g-3 mb-4">
             <div class="col-md-3">
@@ -119,6 +123,11 @@ async function triggerComparison() {
         const summary = data.comparison_summary;
         document.getElementById('comparison-results').style.display = 'block';
 
+        const styleBannerText = document.getElementById('styleComparisonText');
+        if (styleBannerText) {
+            styleBannerText.textContent = summary.style_transition || `${summary.baseline_style_name || 'Friendly HR'} -> ${summary.latest_style_name || 'Friendly HR'}`;
+        }
+
         const deltaElem = document.getElementById('delta-overall');
         deltaElem.textContent = (summary.overall_score_delta >= 0 ? '+' : '') + summary.overall_score_delta + '%';
         deltaElem.className = summary.overall_score_delta >= 0 ? 'fw-bold mb-0 mt-2 text-success' : 'fw-bold mb-0 mt-2 text-danger';
@@ -129,20 +138,26 @@ async function triggerComparison() {
         document.getElementById('delta-beh').textContent = (summary.category_deltas.Behavioral >= 0 ? '+' : '') + summary.category_deltas.Behavioral + '%';
 
         const impList = document.getElementById('improvements-list');
-        impList.innerHTML = '';
+        impList.replaceChildren();
         summary.key_improvements.forEach(item => {
             const li = document.createElement('li');
             li.className = 'list-group-item px-0 text-dark';
-            li.innerHTML = '<i class="fas fa-arrow-up text-success me-2"></i>' + item;
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-arrow-up text-success me-2';
+            li.appendChild(icon);
+            li.appendChild(document.createTextNode(String(item)));
             impList.appendChild(li);
         });
 
         const attList = document.getElementById('attention-list');
-        attList.innerHTML = '';
+        attList.replaceChildren();
         summary.attention_areas.forEach(item => {
             const li = document.createElement('li');
             li.className = 'list-group-item px-0 text-dark';
-            li.innerHTML = '<i class="fas fa-dot-circle text-warning me-2"></i>' + item;
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-dot-circle text-warning me-2';
+            li.appendChild(icon);
+            li.appendChild(document.createTextNode(String(item)));
             attList.appendChild(li);
         });
     } catch(err) {

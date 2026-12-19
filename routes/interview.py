@@ -453,11 +453,12 @@ def interview(analysis_id: str) -> str:
         # Apply interviewer style formatting & metadata (#686)
         flat_questions_list = apply_interviewer_style_to_questions(flat_questions_list, selected_style)
 
-        # Save new session into SQLite DB
+        # Save new session into SQLite DB (storing chosen interviewer style #2324)
         create_interview_session(
             interview_id=session_id,
             analysis_id=analysis_id,
-            questions_list=flat_questions_list
+            questions_list=flat_questions_list,
+            interviewer_style=selected_style,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("interview_started")
@@ -1556,6 +1557,8 @@ def export_interview_json(analysis_id: str):
         "schema_version": "1.0",
         "analysis_id": analysis_id,
         "company_name": company_name,
+        "interviewer_style": session.get("interviewer_style", "friendly"),
+        "interviewer_style_name": session.get("interviewer_style_name", "Friendly HR"),
         "completed": bool(session.get("completed", 0)),
         "total_questions": len(session.get("questions", [])),
         "answers_recorded": len(answers_recorded),
@@ -2859,13 +2862,21 @@ def start_saved_questions_session():
                     student_id,
                 ),
             )
+        from utils.interviewer_style_service import apply_interviewer_style_to_questions, normalize_style_id
+        from db.interviews import ensure_interviews_style_column
+
+        saved_style = normalize_style_id(
+            request.args.get("style") or flask_session.get("interviewer_style") or "friendly"
+        )
+        questions_list = apply_interviewer_style_to_questions(questions_list, saved_style)
+        ensure_interviews_style_column(cursor)
         cursor.execute("DELETE FROM interviews WHERE id = ?", (session_id,))
         cursor.execute(
             """
-            INSERT INTO interviews (id, analysis_id, current_question_index, questions_json, answers_json, completed)
-            VALUES (?, ?, 0, ?, ?, 0)
+            INSERT INTO interviews (id, analysis_id, current_question_index, questions_json, answers_json, completed, interviewer_style)
+            VALUES (?, ?, 0, ?, ?, 0, ?)
             """,
-            (session_id, analysis_id, json.dumps(questions_list), json.dumps([])),
+            (session_id, analysis_id, json.dumps(questions_list), json.dumps([]), saved_style),
         )
 
     redirect_url = f"/interview/{analysis_id}?session_id={session_id}&round=All"
