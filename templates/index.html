@@ -885,6 +885,12 @@
                       <i class="fa-solid fa-file-lines me-1"></i> Paste Text
                     </button>
                   </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link py-2" id="gdoc-tab" data-bs-toggle="pill" data-bs-target="#gdoc-pane"
+                      type="button" role="tab" aria-controls="gdoc-pane" aria-selected="false">
+                      <i class="fa-brands fa-google-drive me-1"></i> Google Docs Link
+                    </button>
+                  </li>
                 </ul>
 
                 <div class="tab-content">
@@ -1074,6 +1080,25 @@
                         <i class="fa-solid fa-triangle-exclamation text-warning flex-shrink-0"></i>
                         <span><strong>Draft Privacy Notice:</strong> Pasted resume text will be temporarily saved in your local browser storage so you don't lose progress on page refresh. It is never uploaded to any server until you click Analyze, and is deleted when you clear or complete the form.</span>
                       </div>
+                    </div>
+                  </div>
+
+                  <!-- Google Docs / Drive Public Link Import Pane (#2218) -->
+                  <div class="tab-pane fade" id="gdoc-pane" role="tabpanel" aria-labelledby="gdoc-tab" tabindex="0">
+                    <div class="card border rounded-3 p-3 bg-light">
+                      <label for="googleDocUrlInput" class="form-label small fw-semibold text-dark">
+                        Public Google Docs or Drive Share Link
+                      </label>
+                      <div class="input-group input-group-sm mb-2">
+                        <input type="url" class="form-control" name="google_doc_url" id="googleDocUrlInput"
+                               placeholder="https://docs.google.com/document/d/.../edit or https://drive.google.com/file/d/.../view"
+                               aria-label="Public Google Docs or Google Drive share URL">
+                        <button type="button" class="btn btn-outline-primary" id="btnVerifyGoogleDocUrl">Check Link</button>
+                      </div>
+                      <div class="form-text small text-muted">
+                        Share settings must be set to <strong>Anyone with the link (Viewer)</strong>. Only <code>docs.google.com</code> and <code>drive.google.com</code> links are accepted.
+                      </div>
+                      <div id="googleDocImportStatus" class="alert d-none mt-2 mb-0 py-2 px-3 small" role="status" aria-live="polite"></div>
                     </div>
                   </div>
                 </div>
