@@ -112,6 +112,28 @@
       "description": "Student-submitted campus interview experience reports and moderation state.",
       "default_retention": "account_delete"
     },
+    "placement_qa_questions": {
+      "description": "Community placement doubt questions posted by signed-in students with company/round/topic tags and moderation state.",
+      "default_retention": "account_delete"
+    },
+    "placement_qa_answers": {
+      "description": "Peer/senior answers posted on Placement Q&A questions with accepted-answer and moderation tracking.",
+      "default_retention": "account_delete"
+    },
+    "placement_qa_votes": {
+      "description": "Per-user upvote records preventing duplicate votes on Placement Q&A questions and answers.",
+      "default_retention": "account_delete"
+    },
+    "placement_qa_reports": {
+      "description": "Abuse/misleading-content moderation reports filed by students against Placement Q&A posts.",
+    "hackathon_achievements": {
+      "description": "Hackathon and contest entries logged by students with generated resume bullets and resume-inclusion tracking.",
+    "extempore_attempts": {
+      "description": "One-minute extempore speaking practice transcripts, pace/filler metrics, and structure feedback.",
+    "email_writing_attempts": {
+      "description": "Student-written workplace and recruiter email practice drafts, five-dimension feedback, and suggested improvements.",
+      "default_retention": "account_delete"
+    },
     "ai_call_metrics": {
       "description": "Privacy-safe operational telemetry for AI invocations (latency, tokens, error codes; zero prompts or content).",
       "default_retention": "system_telemetry"
@@ -274,18 +296,36 @@
     },
     "student_referral_codes.student_id": {
       "description": "Owning student account ID associated with the personal invite link.",
+    "placement_qa_questions.author_user_id": {
+      "description": "Account ID of the student who asked the placement doubt.",
       "personal_data": true,
       "pii_category": "Account Identifier",
       "retention_ref": "account_delete"
     },
     "student_referral_signups.referrer_student_id": {
       "description": "Referrer student ID whose invite link was used for a new signup.",
+    "placement_qa_answers.author_user_id": {
+      "description": "Account ID of the student or senior who answered the placement doubt.",
       "personal_data": true,
       "pii_category": "Account Identifier",
       "retention_ref": "account_delete"
     },
     "student_referral_signups.invitee_student_id": {
       "description": "Newly registered account ID used strictly for once-per-account deduplication (never displayed).",
+    "placement_qa_votes.voter_user_id": {
+      "description": "Account ID of the user who cast an upvote (enforces single vote per post).",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
+    },
+    "placement_qa_reports.reporter_user_id": {
+      "description": "Account ID of the student who submitted a moderation report.",
+    "hackathon_achievements.student_id": {
+      "description": "Owning student account ID isolating hackathon and contest entries.",
+    "extempore_attempts.student_id": {
+      "description": "Owning student account ID isolating extempore speaking attempts.",
+    "email_writing_attempts.student_id": {
+      "description": "Owning student account ID isolating saved email writing attempts.",
       "personal_data": true,
       "pii_category": "Account Identifier",
       "retention_ref": "account_delete"

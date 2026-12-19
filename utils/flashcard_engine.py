@@ -30,6 +30,7 @@ def get_flashcard_db_connection(db_path: Optional[str] = None) -> sqlite3.Connec
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
     conn = sqlite3.connect(target_db)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 
     conn.execute(
@@ -261,9 +262,11 @@ def reset_flashcard_progress(
         ]
         if not target_ids:
             return 0
-        placeholders = ",".join("?" for _ in target_ids)
+        from utils.sql_safety import placeholder_list
+
+        placeholders = placeholder_list(len(target_ids))
         cursor = conn.execute(
-            f"DELETE FROM cs_flashcard_progress WHERE user_id = ? AND card_id IN ({placeholders})",
+            "DELETE FROM cs_flashcard_progress WHERE user_id = ? AND card_id IN (" + placeholders + ")",
             [user_id, *target_ids],
         )
         conn.commit()

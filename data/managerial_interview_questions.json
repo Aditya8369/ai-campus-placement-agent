@@ -1,0 +1,421 @@
+{
+  "round": "Managerial",
+  "version": "1.0",
+  "description": "Curated hiring-manager interview question bank covering Ownership, Prioritisation, Deadlines, and Conflict with evaluation criteria and short answer outlines.",
+  "themes": [
+    {
+      "id": "ownership",
+      "label": "Ownership & Accountability",
+      "what_managers_look_for": "Personal accountability without shifting blame, proactive root-cause fixes, and follow-through beyond narrow task boundaries."
+    },
+    {
+      "id": "prioritisation",
+      "label": "Prioritisation & Trade-offs",
+      "what_managers_look_for": "Clear impact-vs-effort reasoning, structured triage criteria, explicit trade-offs, and proactive stakeholder alignment."
+    },
+    {
+      "id": "deadlines",
+      "label": "Deadlines & Delivery",
+      "what_managers_look_for": "Early risk escalation, scope/resource negotiation instead of silent crunch, realistic milestones, and quality guardrails."
+    },
+    {
+      "id": "conflict",
+      "label": "Conflict & Stakeholder Alignment",
+      "what_managers_look_for": "Evidence-based empathy, separating ego from engineering facts, constructive disagreement, and durable team buy-in."
+    }
+  ],
+  "questions": [
+    {
+      "id": "mgr_01",
+      "theme": "ownership",
+      "theme_label": "Ownership & Accountability",
+      "difficulty": "Beginner",
+      "question": "Tell me about a time you noticed a flaw or broken process that nobody asked you to fix. What did you do?",
+      "what_managers_look_for": "Managers want engineers who fix root problems proactively instead of saying 'that is not my ticket'.",
+      "answer_outline": [
+        {"criterion": "Initiative & Problem Spot", "point": "Describe how you spotted the gap early before it escalated.", "keywords": ["noticed", "spotted", "issue", "gap", "bug", "flaw"]},
+        {"criterion": "Personal Action", "point": "Explain what you personally investigated, built, or documented.", "keywords": ["i fixed", "built", "resolved", "implemented", "automated", "created"]},
+        {"criterion": "Measurable Impact", "point": "Close with the team-level benefit (time saved, errors avoided).", "keywords": ["reduced", "saved", "improved", "prevented", "impact", "result"]}
+      ],
+      "outline_criteria": ["Initiative & Problem Spot", "Personal Action", "Measurable Impact"]
+    },
+    {
+      "id": "mgr_02",
+      "theme": "ownership",
+      "theme_label": "Ownership & Accountability",
+      "difficulty": "Intermediate",
+      "question": "Describe a mistake or production bug you caused. How did you take ownership and communicate it?",
+      "what_managers_look_for": "Managers check for honesty without defensiveness, fast mitigation, transparent stakeholder updates, and systemic prevention.",
+      "answer_outline": [
+        {"criterion": "Direct Accountability", "point": "State clearly what went wrong without blaming tools or teammates.", "keywords": ["my mistake", "responsible", "caused", "fault", "owned", "acknowledged"]},
+        {"criterion": "Immediate Mitigation & Comms", "point": "Describe how you reverted/fixed it and alerted affected stakeholders.", "keywords": ["rolled back", "reverted", "fixed", "notified", "communicated", "updated"]},
+        {"criterion": "Preventive Guardrail", "point": "Explain the test, alert, or checklist you added so it cannot recur.", "keywords": ["test", "check", "monitoring", "alert", "guardrail", "prevent"]}
+      ],
+      "outline_criteria": ["Direct Accountability", "Immediate Mitigation & Comms", "Preventive Guardrail"]
+    },
+    {
+      "id": "mgr_03",
+      "theme": "ownership",
+      "theme_label": "Ownership & Accountability",
+      "difficulty": "Intermediate",
+      "question": "If a teammate finishes their module late and your combined integration is failing hours before demo, how do you respond?",
+      "what_managers_look_for": "Unblocking delivery over finger-pointing, rapid triage of what can ship cleanly, and transparent status reporting.",
+      "answer_outline": [
+        {"criterion": "Zero-Blame Triage", "point": "Focus immediately on diagnosing the integration failure together.", "keywords": ["triage", "debug", "isolate", "collaborate", "root cause", "pair"]},
+        {"criterion": "Shippable Fallback Plan", "point": "Propose mock/feature-flag isolation if full fix risks stability.", "keywords": ["fallback", "scope", "flag", "mock", "isolate", "ship"]},
+        {"criterion": "Stakeholder Transparency", "point": "Brief the manager with realistic options and revised ETA.", "keywords": ["update", "manager", "communicate", "eta", "status", "risk"]}
+      ],
+      "outline_criteria": ["Zero-Blame Triage", "Shippable Fallback Plan", "Stakeholder Transparency"]
+    },
+    {
+      "id": "mgr_04",
+      "theme": "ownership",
+      "theme_label": "Ownership & Accountability",
+      "difficulty": "Advanced",
+      "question": "How do you decide when a task you delivered is genuinely 'done' beyond just passing local unit tests?",
+      "what_managers_look_for": "End-to-end engineering maturity: observability, edge cases, documentation, rollout safety, and handoff readiness.",
+      "answer_outline": [
+        {"criterion": "Validation & Edge Cases", "point": "Verify integration behavior, boundary cases, and failure modes.", "keywords": ["edge", "integration", "validation", "error", "failure"]},
+        {"criterion": "Observability & Rollout", "point": "Mention logs, metrics, alerts, and safe deployment steps.", "keywords": ["log", "metric", "monitor", "alert", "rollout", "deploy"]},
+        {"criterion": "Documentation & Handoff", "point": "Include runbooks/docs so teammates can operate or extend it.", "keywords": ["doc", "readme", "runbook", "handoff", "team"]}
+      ],
+      "outline_criteria": ["Validation & Edge Cases", "Observability & Rollout", "Documentation & Handoff"]
+    },
+    {
+      "id": "mgr_05",
+      "theme": "ownership",
+      "theme_label": "Ownership & Accountability",
+      "difficulty": "Beginner",
+      "question": "Tell me about a time you inherited messy or poorly documented code/work from someone else. How did you handle it?",
+      "what_managers_look_for": "Pragmatic ownership: mapping behavior safely before refactoring and leaving the codebase cleaner for the next engineer.",
+      "answer_outline": [
+        {"criterion": "Safe Understanding First", "point": "Read behavior, add characterization tests, or trace inputs first.", "keywords": ["read", "trace", "test", "mapped", "understood", "reproduced"]},
+        {"criterion": "Incremental Cleanup", "point": "Refactor high-risk areas in small safe steps rather than blind rewrites.", "keywords": ["incremental", "refactor", "cleanup", "small", "modular"]},
+        {"criterion": "Documentation Left Behind", "point": "Document findings and setup notes for future contributors.", "keywords": ["documented", "notes", "readme", "comments", "guide"]}
+      ],
+      "outline_criteria": ["Safe Understanding First", "Incremental Cleanup", "Documentation Left Behind"]
+    },
+    {
+      "id": "mgr_06",
+      "theme": "ownership",
+      "theme_label": "Ownership & Accountability",
+      "difficulty": "Advanced",
+      "question": "Suppose your team built a feature nobody ended up using after launch. What is your responsibility after launch?",
+      "what_managers_look_for": "Outcome ownership rather than output ownership: measuring adoption, diagnosing why users bounced, and recommending iterate vs. deprecate.",
+      "answer_outline": [
+        {"criterion": "Adoption Measurement", "point": "Inspect usage metrics and funnel drop-offs objectively.", "keywords": ["metric", "analytics", "usage", "adoption", "funnel", "measure"]},
+        {"criterion": "User Feedback Diagnosis", "point": "Talk to users/stakeholders to learn whether UX or problem fit missed.", "keywords": ["feedback", "user", "interview", "discover", "why", "friction"]},
+        {"criterion": "Iterate or Sunsetting Decision", "point": "Recommend targeted fix or clean deprecation based on ROI.", "keywords": ["iterate", "pivot", "deprecate", "remove", "roi", "decision"]}
+      ],
+      "outline_criteria": ["Adoption Measurement", "User Feedback Diagnosis", "Iterate or Sunsetting Decision"]
+    },
+    {
+      "id": "mgr_07",
+      "theme": "ownership",
+      "theme_label": "Ownership & Accountability",
+      "difficulty": "Intermediate",
+      "question": "Describe a time you stepped outside your comfort zone or official role to keep a project moving forward.",
+      "what_managers_look_for": "Adaptability under ambiguity and willingness to learn adjacent skills to protect team velocity.",
+      "answer_outline": [
+        {"criterion": "Gap Context", "point": "Explain what bottleneck threatened progress outside your core role.", "keywords": ["bottleneck", "blocked", "role", "gap", "needed", "outside"]},
+        {"criterion": "Rapid Ramp-up & Execution", "point": "Show how you learned quickly and asked targeted questions.", "keywords": ["learned", "ramped", "asked", "stepped up", "executed", "delivered"]},
+        {"criterion": "Team Outcome", "point": "Summarize how the project stayed on track and what you learned.", "keywords": ["delivered", "on time", "outcome", "team", "impact"]}
+      ],
+      "outline_criteria": ["Gap Context", "Rapid Ramp-up & Execution", "Team Outcome"]
+    },
+    {
+      "id": "mgr_08",
+      "theme": "prioritisation",
+      "theme_label": "Prioritisation & Trade-offs",
+      "difficulty": "Beginner",
+      "question": "You have three urgent tasks due today: a production outage, a manager's reporting request, and an upcoming sprint ticket. How do you order them?",
+      "what_managers_look_for": "Clear severity triage (customer-facing reliability first), fast communication to set expectations, and avoiding silent drops.",
+      "answer_outline": [
+        {"criterion": "Severity Triage Order", "point": "Put customer-impacting outage first, then time-bound reporting, then sprint feature.", "keywords": ["outage", "production", "first", "severity", "customer", "triage"]},
+        {"criterion": "Proactive Expectation Setting", "point": "Give quick ETA updates to the manager and sprint team.", "keywords": ["notify", "manager", "eta", "update", "expectation", "communicate"]},
+        {"criterion": "Reassessment After Mitigation", "point": "Re-evaluate remaining work cleanly once the incident is stable.", "keywords": ["reassess", "next", "sprint", "follow", "remaining"]}
+      ],
+      "outline_criteria": ["Severity Triage Order", "Proactive Expectation Setting", "Reassessment After Mitigation"]
+    },
+    {
+      "id": "mgr_09",
+      "theme": "prioritisation",
+      "theme_label": "Prioritisation & Trade-offs",
+      "difficulty": "Intermediate",
+      "question": "How do you weigh paying down technical debt against shipping high-visibility features before a major campus or product launch?",
+      "what_managers_look_for": "Pragmatic engineering judgement: quantifying blast radius, isolating risky debt vs. deferrable cleanup.",
+      "answer_outline": [
+        {"criterion": "Risk & Blast Radius Assessment", "point": "Identify which debt blocks reliability, security, or iteration speed now.", "keywords": ["risk", "reliability", "security", "bottleneck", "crash", "impact"]},
+        {"criterion": "Scoped Hybrid Solution", "point": "Pay down launch-blocking debt only and defer cosmetic refactors with tickets.", "keywords": ["defer", "ticket", "scope", "minimal", "targeted", "launch"]},
+        {"criterion": "Explicit Follow-up Plan", "point": "Schedule post-launch cleanup explicitly with manager sign-off.", "keywords": ["post-launch", "backlog", "schedule", "manager", "track"]}
+      ],
+      "outline_criteria": ["Risk & Blast Radius Assessment", "Scoped Hybrid Solution", "Explicit Follow-up Plan"]
+    },
+    {
+      "id": "mgr_10",
+      "theme": "prioritisation",
+      "theme_label": "Prioritisation & Trade-offs",
+      "difficulty": "Intermediate",
+      "question": "Two senior stakeholders ask you for conflicting feature changes during the same week. How do you decide what to build first?",
+      "what_managers_look_for": "Data-driven prioritisation rather than guessing or saying yes to both; bringing stakeholders together around shared metrics.",
+      "answer_outline": [
+        {"criterion": "Clarify Business Goal & Urgency", "point": "Understand the user outcome and real deadline behind each request.", "keywords": ["goal", "outcome", "user", "urgency", "why", "metric"]},
+        {"criterion": "Impact vs Effort Comparison", "point": "Compare both options with concrete effort estimates and trade-offs.", "keywords": ["impact", "effort", "cost", "trade-off", "estimate", "data"]},
+        {"criterion": "Aligned Decision & Sign-off", "point": "Escalate/align both stakeholders transparently on the agreed order.", "keywords": ["align", "agree", "stakeholder", "manager", "roadmap", "sign-off"]}
+      ],
+      "outline_criteria": ["Clarify Business Goal & Urgency", "Impact vs Effort Comparison", "Aligned Decision & Sign-off"]
+    },
+    {
+      "id": "mgr_11",
+      "theme": "prioritisation",
+      "theme_label": "Prioritisation & Trade-offs",
+      "difficulty": "Advanced",
+      "question": "Tell me about a time you chose a simpler architecture or solution over a theoretically cleaner one. Why?",
+      "what_managers_look_for": "Awareness of over-engineering risks, time-to-value, operational simplicity, and clear criteria for when to upgrade later.",
+      "answer_outline": [
+        {"criterion": "Context & Constraints", "point": "Explain timeline, team size, or scale constraints requiring pragmatism.", "keywords": ["constraint", "timeline", "team", "scale", "simple", "mvp"]},
+        {"criterion": "Trade-off Comparison", "point": "Contrast simple vs. complex designs honestly (cost, maintenance).", "keywords": ["trade-off", "complexity", "maintenance", "cost", "overhead"]},
+        {"criterion": "Future Evolution Path", "point": "Show how clean interfaces preserved the option to scale later.", "keywords": ["interface", "later", "scale", "upgrade", "extensible"]}
+      ],
+      "outline_criteria": ["Context & Constraints", "Trade-off Comparison", "Future Evolution Path"]
+    },
+    {
+      "id": "mgr_12",
+      "theme": "prioritisation",
+      "theme_label": "Prioritisation & Trade-offs",
+      "difficulty": "Beginner",
+      "question": "When your sprint backlog grows mid-week with bug reports, how do you decide which bugs need immediate fixes versus backlog scheduling?",
+      "what_managers_look_for": "Structured bug severity/frequency matrix rather than FIFO or panic-driven context switching.",
+      "answer_outline": [
+        {"criterion": "Severity & Frequency Matrix", "point": "Assess user impact, data loss/security risk, and workaround availability.", "keywords": ["severity", "frequency", "workaround", "data", "security", "impact"]},
+        {"criterion": "Context-Switch Cost Check", "point": "Batch low-severity bugs to protect focus on sprint commitments.", "keywords": ["batch", "focus", "sprint", "low", "defer"]},
+        {"criterion": "Visible Triage Log", "point": "Record severity labels and target milestones in tracker for clarity.", "keywords": ["label", "ticket", "milestone", "tracker", "document"]}
+      ],
+      "outline_criteria": ["Severity & Frequency Matrix", "Context-Switch Cost Check", "Visible Triage Log"]
+    },
+    {
+      "id": "mgr_13",
+      "theme": "prioritisation",
+      "theme_label": "Prioritisation & Trade-offs",
+      "difficulty": "Advanced",
+      "question": "How would you decide whether to automate a manual internal workflow vs. keeping it manual for the next quarter?",
+      "what_managers_look_for": "Cost-benefit discipline: measuring repetition frequency, error rate, and build/maintenance cost before automating.",
+      "answer_outline": [
+        {"criterion": "Frequency & Error Cost", "point": "Quantify weekly hours spent and cost of human mistakes.", "keywords": ["hours", "frequency", "manual", "error", "mistake", "time"]},
+        {"criterion": "Automation Build & Maintenance Cost", "point": "Estimate setup time and ongoing script maintenance burden.", "keywords": ["effort", "maintain", "cost", "build", "roi", "quarter"]},
+        {"criterion": "Staged Decision", "point": "Checklist/document first if low ROI; automate highest-pain step if ROI wins.", "keywords": ["checklist", "partial", "step", "roi", "automate"]}
+      ],
+      "outline_criteria": ["Frequency & Error Cost", "Automation Build & Maintenance Cost", "Staged Decision"]
+    },
+    {
+      "id": "mgr_14",
+      "theme": "prioritisation",
+      "theme_label": "Prioritisation & Trade-offs",
+      "difficulty": "Intermediate",
+      "question": "Share a time you had to say 'no' or push back on a feature request because there was not enough capacity.",
+      "what_managers_look_for": "Constructive pushback backed by numbers and alternatives, never blunt refusal.",
+      "answer_outline": [
+        {"criterion": "Transparent Capacity Breakdown", "point": "Show current commitments and effort required in objective terms.", "keywords": ["capacity", "bandwidth", "estimate", "hours", "current", "committed"]},
+        {"criterion": "Trade-off Options Offered", "point": "Offer alternatives (swap an item out, shrink scope, or next sprint).", "keywords": ["alternative", "swap", "scope", "next", "option"]},
+        {"criterion": "Respectful Outcome", "point": "Close with how the requester accepted the prioritized plan.", "keywords": ["agreed", "aligned", "outcome", "positive", "delivered"]}
+      ],
+      "outline_criteria": ["Transparent Capacity Breakdown", "Trade-off Options Offered", "Respectful Outcome"]
+    },
+    {
+      "id": "mgr_15",
+      "theme": "deadlines",
+      "theme_label": "Deadlines & Delivery",
+      "difficulty": "Beginner",
+      "question": "You realise three days before a deadline that a feature will take six days. What steps do you take right away?",
+      "what_managers_look_for": "Early escalation with solutions ready (scope cut, helper split, revised ETA) rather than hiding until deadline day.",
+      "answer_outline": [
+        {"criterion": "Immediate Escalation", "point": "Alert your manager/lead as soon as the slip is clear.", "keywords": ["immediately", "early", "notify", "escalate", "manager", "inform"]},
+        {"criterion": "Scope vs Resource Options", "point": "Present MVP scope cut, parallelizing tasks, or moving the date.", "keywords": ["mvp", "scope", "cut", "split", "parallel", "option"]},
+        {"criterion": "Updated Milestone Plan", "point": "Lock realistic checkpoints for daily tracking to close the gap.", "keywords": ["milestone", "checkpoint", "daily", "plan", "eta"]}
+      ],
+      "outline_criteria": ["Immediate Escalation", "Scope vs Resource Options", "Updated Milestone Plan"]
+    },
+    {
+      "id": "mgr_16",
+      "theme": "deadlines",
+      "theme_label": "Deadlines & Delivery",
+      "difficulty": "Intermediate",
+      "question": "Tell me about a time you delivered an ambiguous project under a tight timeline. How did you break it down?",
+      "what_managers_look_for": "Turning ambiguity into concrete milestones, validating assumptions early, and cutting non-essential scope.",
+      "answer_outline": [
+        {"criterion": "Ambiguity Resolution", "point": "Clarify success criteria and constraints in day-one conversations.", "keywords": ["clarify", "requirements", "assumptions", "criteria", "defined"]},
+        {"criterion": "Incremental Milestones", "point": "Slice end-to-end delivery into testable vertical milestones.", "keywords": ["milestone", "breakdown", "slice", "step", "phases"]},
+        {"criterion": "Quality & Result", "point": "Show it shipped cleanly without sacrificing core reliability.", "keywords": ["shipped", "delivered", "tested", "on time", "result"]}
+      ],
+      "outline_criteria": ["Ambiguity Resolution", "Incremental Milestones", "Quality & Result"]
+    },
+    {
+      "id": "mgr_17",
+      "theme": "deadlines",
+      "theme_label": "Deadlines & Delivery",
+      "difficulty": "Intermediate",
+      "question": "A manager asks you to skip automated tests to hit tomorrow's launch deadline. How do you respond?",
+      "what_managers_look_for": "Standing up for engineering quality pragmatically by quantifying risk and proposing focused smoke tests rather than blanket refusal or reckless compliance.",
+      "answer_outline": [
+        {"criterion": "Quantify Risk Clearly", "point": "Explain which critical failure paths could break without verification.", "keywords": ["risk", "regression", "outage", "production", "break", "cost"]},
+        {"criterion": "Targeted Smoke Guardrail", "point": "Propose high-signal critical-path tests that fit the window.", "keywords": ["smoke", "critical", "core", "focused", "fast", "minimal"]},
+        {"criterion": "Follow-up Test Ticket", "point": "Commit to full regression test coverage immediately post-launch.", "keywords": ["follow-up", "ticket", "after", "coverage", "backlog"]}
+      ],
+      "outline_criteria": ["Quantify Risk Clearly", "Targeted Smoke Guardrail", "Follow-up Test Ticket"]
+    },
+    {
+      "id": "mgr_18",
+      "theme": "deadlines",
+      "theme_label": "Deadlines & Delivery",
+      "difficulty": "Advanced",
+      "question": "Describe a project where an external dependency (another team or third-party API) threatened your deadline. How did you unblock yourself?",
+      "what_managers_look_for": "Anticipating dependencies early, contract-first mocking/interfaces, and escalating blockers before the critical path stalls.",
+      "answer_outline": [
+        {"criterion": "Early Dependency Mapping", "point": "Identify external blockers early and agree on an interface contract.", "keywords": ["dependency", "contract", "interface", "api", "schema", "early"]},
+        {"criterion": "Parallel Decoupling / Mocking", "point": "Use stubs/mocks or local fixtures to keep work unblocked.", "keywords": ["mock", "stub", "parallel", "decouple", "fixture"]},
+        {"criterion": "Escalation & Integration Test", "point": "Escalate SLA slips via manager and verify real integration early.", "keywords": ["escalate", "integrate", "verify", "on time", "resolved"]}
+      ],
+      "outline_criteria": ["Early Dependency Mapping", "Parallel Decoupling / Mocking", "Escalation & Integration Test"]
+    },
+    {
+      "id": "mgr_19",
+      "theme": "deadlines",
+      "theme_label": "Deadlines & Delivery",
+      "difficulty": "Beginner",
+      "question": "How do you estimate how long an unfamiliar engineering task will take?",
+      "what_managers_look_for": "Structured estimation (task breakdown, unknowns/spike buffer, testing/review time), not wild optimism.",
+      "answer_outline": [
+        {"criterion": "Task Decomposition", "point": "Break the feature into small coding, testing, and review subtasks.", "keywords": ["break", "subtask", "steps", "split", "scope"]},
+        {"criterion": "Risk & Buffer Accounting", "point": "Run a short timeboxed spike or add contingency for unknowns.", "keywords": ["buffer", "unknown", "spike", "risk", "contingency"]},
+        {"criterion": "Include Review & QA Time", "point": "Account for PR review, integration testing, and fixes.", "keywords": ["review", "test", "qa", "deploy", "buffer"]}
+      ],
+      "outline_criteria": ["Task Decomposition", "Risk & Buffer Accounting", "Include Review & QA Time"]
+    },
+    {
+      "id": "mgr_20",
+      "theme": "deadlines",
+      "theme_label": "Deadlines & Delivery",
+      "difficulty": "Advanced",
+      "question": "Walk me through a time when a project missed its target date despite effort. What did you change in your delivery process afterward?",
+      "what_managers_look_for": "Honest retrospective learning: diagnosing root causes (scope creep, hidden dependencies, late integration) and instituting concrete process improvements.",
+      "answer_outline": [
+        {"criterion": "Honest Root-Cause Diagnosis", "point": "Pinpoint why the estimate slipped (scope creep, unflagged dependency, late QA).", "keywords": ["root cause", "missed", "slipped", "scope", "reason", "why"]},
+        {"criterion": "Concrete Process Change", "point": "Describe a repeatable habit added (e.g., mid-sprint checkpoints, scope freeze).", "keywords": ["changed", "process", "checkpoint", "freeze", "habit", "adopted"]},
+        {"criterion": "Improved Subsequent Delivery", "point": "Show that later deliverables hit schedule reliably.", "keywords": ["next", "improved", "later", "on time", "reliable"]}
+      ],
+      "outline_criteria": ["Honest Root-Cause Diagnosis", "Concrete Process Change", "Improved Subsequent Delivery"]
+    },
+    {
+      "id": "mgr_21",
+      "theme": "deadlines",
+      "theme_label": "Deadlines & Delivery",
+      "difficulty": "Intermediate",
+      "question": "During final exam/project crunch week, how do you sustain output quality without burning out or dropping standards?",
+      "what_managers_look_for": "Disciplined timeboxing, cutting non-essential polish, automated checks, and clear communication when bandwidth drops.",
+      "answer_outline": [
+        {"criterion": "Ruthless Focus & Timeboxing", "point": "Protect deep-work blocks and trim nice-to-haves.", "keywords": ["timebox", "focus", "trim", "priority", "essential"]},
+        {"criterion": "Quality Baseline Safeguards", "point": "Rely on checklists/tests to catch tired mistakes.", "keywords": ["checklist", "test", "review", "automate", "quality"]},
+        {"criterion": "Bandwidth Communication", "point": "Signal constraints early so partners can rebalance tasks.", "keywords": ["communicate", "team", "bandwidth", "rebalance", "early"]}
+      ],
+      "outline_criteria": ["Ruthless Focus & Timeboxing", "Quality Baseline Safeguards", "Bandwidth Communication"]
+    },
+    {
+      "id": "mgr_22",
+      "theme": "conflict",
+      "theme_label": "Conflict & Stakeholder Alignment",
+      "difficulty": "Beginner",
+      "question": "Tell me about a technical disagreement with a teammate over design or implementation. How did you resolve it?",
+      "what_managers_look_for": "Focusing on facts, benchmarks, and shared project goals rather than winning an argument.",
+      "answer_outline": [
+        {"criterion": "Understand Both Perspectives", "point": "Summarize your teammate's rationale fairly before sharing yours.", "keywords": ["perspective", "listened", "understood", "both", "concern"]},
+        {"criterion": "Objective Criteria / Prototype", "point": "Evaluate options using latency, complexity, maintainability, or a small POC.", "keywords": ["data", "benchmark", "prototype", "criteria", "compare", "trade-off"]},
+        {"criterion": "Committed Resolution", "point": "Explain the final agreed path and how both backed it cleanly.", "keywords": ["agreed", "aligned", "committed", "resolved", "team"]}
+      ],
+      "outline_criteria": ["Understand Both Perspectives", "Objective Criteria / Prototype", "Committed Resolution"]
+    },
+    {
+      "id": "mgr_23",
+      "theme": "conflict",
+      "theme_label": "Conflict & Stakeholder Alignment",
+      "difficulty": "Intermediate",
+      "question": "What do you do if a manager or tech lead overrides your preferred technical approach and decides on a different path?",
+      "what_managers_look_for": "'Disagree and commit' maturity: voice risks clearly with evidence once, then execute the final decision wholeheartedly.",
+      "answer_outline": [
+        {"criterion": "Respectful Evidence-Based Pushback", "point": "Present risks/alternatives calmly with concrete examples.", "keywords": ["risk", "evidence", "explain", "concern", "calm", "data"]},
+        {"criterion": "Seek Alignment on Decision Context", "point": "Listen for business or timeline factors you might have missed.", "keywords": ["context", "business", "understand", "listen", "reason"]},
+        {"criterion": "Disagree & Commit Execution", "point": "Execute the chosen path cleanly and avoid passive resistance.", "keywords": ["commit", "support", "execute", "deliver", "outcome"]}
+      ],
+      "outline_criteria": ["Respectful Evidence-Based Pushback", "Seek Alignment on Decision Context", "Disagree & Commit Execution"]
+    },
+    {
+      "id": "mgr_24",
+      "theme": "conflict",
+      "theme_label": "Conflict & Stakeholder Alignment",
+      "difficulty": "Intermediate",
+      "question": "Describe how you handle an under-contributing or unresponsive teammate on a shared deadline project.",
+      "what_managers_look_for": "Direct private empathy first (checking blockers), breaking work into concrete micro-tasks, and timely escalation only if needed.",
+      "answer_outline": [
+        {"criterion": "Private Empathetic Check-in", "point": "Reach out 1-on-1 to understand blockers instead of calling out publicly.", "keywords": ["private", "1-on-1", "blocker", "listen", "help", "asked"]},
+        {"criterion": "Clear Micro-Deliverables", "point": "Split work into explicit tasks with agreed check-in times.", "keywords": ["split", "clear", "milestone", "checkin", "owner"]},
+        {"criterion": "Constructive Escalation Safety Net", "point": "Alert lead/faculty early if delivery still faces risk.", "keywords": ["escalate", "lead", "mentor", "early", "reallocate"]}
+      ],
+      "outline_criteria": ["Private Empathetic Check-in", "Clear Micro-Deliverables", "Constructive Escalation Safety Net"]
+    },
+    {
+      "id": "mgr_25",
+      "theme": "conflict",
+      "theme_label": "Conflict & Stakeholder Alignment",
+      "difficulty": "Advanced",
+      "question": "You receive harsh or vague critical code-review feedback right before a deadline. How do you react?",
+      "what_managers_look_for": "Emotional regulation, clarifying actionable fixes vs. style preferences, and separating urgent bugs from follow-up polish.",
+      "answer_outline": [
+        {"criterion": "Stay Objective & Non-Defensive", "point": "Focus on code quality rather than tone or ego.", "keywords": ["calm", "objective", "feedback", "quality", "non-defensive"]},
+        {"criterion": "Clarify Specific Issues", "point": "Ask targeted questions (or sync briefly) to confirm exact concerns.", "keywords": ["clarify", "sync", "specific", "ask", "confirm"]},
+        {"criterion": "Action Plan for Fixes", "point": "Fix correctness/security now; log optional polish as follow-up.", "keywords": ["fix", "follow-up", "bug", "security", "resolved"]}
+      ],
+      "outline_criteria": ["Stay Objective & Non-Defensive", "Clarify Specific Issues", "Action Plan for Fixes"]
+    },
+    {
+      "id": "mgr_26",
+      "theme": "conflict",
+      "theme_label": "Conflict & Stakeholder Alignment",
+      "difficulty": "Beginner",
+      "question": "How do you give constructive feedback to a peer whose code or work keeps breaking shared builds?",
+      "what_managers_look_for": "Kind candor grounded in shared impact and actionable tooling improvements (lint/tests), never personal criticism.",
+      "answer_outline": [
+        {"criterion": "Focus on Behavior & Shared Impact", "point": "Reference specific build failures calmly without personal blame.", "keywords": ["build", "specific", "impact", "calm", "shared"]},
+        {"criterion": "Actionable Suggestion / Tooling", "point": "Share a pre-commit check, local test step, or pairing session.", "keywords": ["pair", "check", "test", "suggest", "script", "help"]},
+        {"criterion": "Supportive Follow-through", "point": "Offer to verify the workflow together on the next PR.", "keywords": ["together", "next", "support", "verify", "pr"]}
+      ],
+      "outline_criteria": ["Focus on Behavior & Shared Impact", "Actionable Suggestion / Tooling", "Supportive Follow-through"]
+    },
+    {
+      "id": "mgr_27",
+      "theme": "conflict",
+      "theme_label": "Conflict & Stakeholder Alignment",
+      "difficulty": "Advanced",
+      "question": "Product/placement coordinators want an ambitious feature shipped fast while backend engineers push back on database load risks. How do you mediate?",
+      "what_managers_look_for": "Translating technical risk into business impact and finding a phased compromise (rate limits, async queue, staged rollout).",
+      "answer_outline": [
+        {"criterion": "Translate Tech Risk to User Impact", "point": "Explain latency/downtime risk in terms coordinators care about.", "keywords": ["downtime", "latency", "user", "risk", "explain", "business"]},
+        {"criterion": "Propose Phased Mitigation", "point": "Offer staged launch, caching, or rate limits to get safe speed.", "keywords": ["staged", "phase", "limit", "cache", "compromise", "safe"]},
+        {"criterion": "Shared Metrics Alignment", "point": "Agree on go/no-go health metrics before full traffic.", "keywords": ["metric", "monitor", "agree", "go/no-go", "rollout"]}
+      ],
+      "outline_criteria": ["Translate Tech Risk to User Impact", "Propose Phased Mitigation", "Shared Metrics Alignment"]
+    },
+    {
+      "id": "mgr_28",
+      "theme": "ownership",
+      "theme_label": "Ownership & Accountability",
+      "difficulty": "Intermediate",
+      "question": "If you join a new team and notice a recurring onboarding bottleneck or manual pain point, when and how do you propose fixing it?",
+      "what_managers_look_for": "Respecting existing context first ('understand why before changing'), then documenting a concrete low-effort proposal backed by facts.",
+      "answer_outline": [
+        {"criterion": "Seek Context Before Critiquing", "point": "Learn why the workflow exists and collect concrete friction examples.", "keywords": ["context", "why", "history", "friction", "listen", "observe"]},
+        {"criterion": "Actionable Low-Risk Proposal", "point": "Pitch a small fix or updated doc/script you can own yourself.", "keywords": ["propose", "small", "script", "doc", "own", "draft"]},
+        {"criterion": "Measure & Share Results", "point": "Track onboarding time saved and share cleanly with the team.", "keywords": ["saved", "measured", "team", "onboarding", "improved"]}
+      ],
+      "outline_criteria": ["Seek Context Before Critiquing", "Actionable Low-Risk Proposal", "Measure & Share Results"]
+    }
+  ]
+}

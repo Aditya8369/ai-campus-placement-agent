@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block meta %}
+<meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block title %}Email Writing Practice – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-2" id="emailPracticeRoot">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+        <i class="fa-solid fa-envelope-open-text me-1" aria-hidden="true"></i> Recruiter &amp; Workplace Writing
+      </span>
+      <h1 class="h3 fw-bold mb-1">Workplace &amp; Recruiter Email Practice</h1>
+      <p class="text-muted small mb-0">
+        Draft your own response to realistic campus and workplace scenarios, get feedback across five criteria, compare with a suggested revision without overwriting your draft, and track past attempts.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/outreach-messages" class="btn btn-outline-secondary btn-sm">Outreach Templates</a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Scenario Selector -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-white py-3">
+          <h2 class="h6 fw-bold mb-0">Scenarios ({{ scenarios|length }})</h2>
+        </div>
+        <div class="list-group list-group-flush" id="ewScenarioList" style="max-height: 520px; overflow-y: auto;">
+          {% for sc in scenarios %}
+          <button type="button"
+                  class="list-group-item list-group-item-action js-select-ew-scenario {% if loop.first %}active{% endif %}"
+                  data-scenario-id="{{ sc.id }}">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="badge {% if sc.difficulty == 'Beginner' %}bg-success{% elif sc.difficulty == 'Intermediate' %}bg-warning text-dark{% else %}bg-danger{% endif %} small">{{ sc.difficulty }}</span>
+              <span class="small opacity-75">{{ sc.category }}</span>
+            </div>
+            <div class="fw-semibold small">{{ sc.title }}</div>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Scenario, Student Draft & Feedback -->
+    <div class="col-lg-8 vstack gap-4">
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body">
+          {% set first_sc = scenarios[0] %}
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="badge bg-info-subtle text-dark border" id="ewActiveCategory">{{ first_sc.category }}</span>
+            <span class="small text-muted">To: <strong id="ewActiveRecipient">{{ first_sc.recipient }}</strong></span>
+          </div>
+          <h2 class="h5 fw-bold mb-2" id="ewActiveTitle">{{ first_sc.title }}</h2>
+          <p class="mb-3" id="ewActivePrompt">{{ first_sc.prompt }}</p>
+
+          <div id="ewAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+          <form id="ewPracticeForm" class="vstack gap-3" novalidate>
+            <input type="hidden" id="ewScenarioIdInput" value="{{ first_sc.id }}">
+            <div>
+              <div class="d-flex justify-content-between">
+                <label for="ewSubjectInput" class="form-label small fw-semibold">Your Subject Line <span class="text-danger">*</span></label>
+                <span class="small text-muted" id="ewSubjectCounter">0 / {{ limits.subject_max }}</span>
+              </div>
+              <input type="text" id="ewSubjectInput" class="form-control form-control-sm"
+                     placeholder="Write a concise, specific subject line...">
+            </div>
+
+            <div>
+              <div class="d-flex justify-content-between">
+                <label for="ewBodyInput" class="form-label small fw-semibold">Your Email Draft <span class="text-danger">*</span></label>
+                <span class="small text-muted" id="ewBodyCounter">0 / {{ limits.body_max }} chars</span>
+              </div>
+              <textarea id="ewBodyInput" class="form-control form-control-sm" rows="7"
+                        placeholder="Write your email draft here (greeting, context, clear ask, sign-off)..."></textarea>
+              <div id="ewLengthLimitAlert" class="alert alert-warning py-1 px-2 mt-2 small d-none">
+                Draft exceeds the {{ limits.body_max }} character limit. Trim excess detail before submitting.
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end">
+              <button type="submit" id="btnEvaluateEmailDraft" class="btn btn-primary btn-sm rounded-pill px-4">
+                <i class="fa-solid fa-spell-check me-1" aria-hidden="true"></i> Evaluate My Draft
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Feedback + Separate Suggested Improved Version (never overwrites student draft) -->
+      <div id="ewFeedbackPanel" class="card border-0 shadow-sm rounded-4 d-none">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h3 class="h6 fw-bold mb-0">5-Criteria Feedback</h3>
+          <span class="badge bg-primary rounded-pill px-3 py-1" id="ewOverallScoreBadge">Score: --/100</span>
+        </div>
+        <div class="card-body vstack gap-3">
+          <div class="row g-2">
+            <div class="col-md-6">
+              <div class="p-2 rounded border bg-light small h-100">
+                <strong>Subject Line (<span id="scSubjectScore">--</span>/100):</strong>
+                <div class="text-muted mt-1" id="scSubjectFb"></div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-2 rounded border bg-light small h-100">
+                <strong>Tone (<span id="scToneScore">--</span>/100):</strong>
+                <div class="text-muted mt-1" id="scToneFb"></div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light small h-100">
+                <strong>Length (<span id="scLengthScore">--</span>/100):</strong>
+                <div class="text-muted mt-1" id="scLengthFb"></div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light small h-100">
+                <strong>Structure (<span id="scStructScore">--</span>/100):</strong>
+                <div class="text-muted mt-1" id="scStructFb"></div>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="p-2 rounded border bg-light small h-100">
+                <strong>Politeness (<span id="scPoliteScore">--</span>/100):</strong>
+                <div class="text-muted mt-1" id="scPoliteFb"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-3 border border-success-subtle bg-success-subtle bg-opacity-10" id="ewSuggestedCard">
+            <div class="small fw-bold text-success mb-1">
+              <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i> Suggested Improved Version (Reference Only — Your Draft Remains Above)
+            </div>
+            <div class="small mb-1"><strong>Suggested Subject:</strong> <span id="ewSuggestedSubject"></span></div>
+            <pre class="small mb-0 bg-white p-2 rounded border" style="white-space: pre-wrap; font-family: inherit;" id="ewSuggestedBody"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Attempts Comparison History -->
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h3 class="h6 fw-bold mb-0">Saved Draft Attempts (<span id="ewAttemptCount">{{ attempts|length }}</span>)</h3>
+        </div>
+        <div class="card-body">
+          <div id="ewAttemptsList" class="vstack gap-2">
+            {% if attempts %}
+              {% for att in attempts %}
+              <div class="p-3 rounded-3 border bg-light small js-attempt-row" data-attempt-id="{{ att.attempt_id }}">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                  <strong>#{{ att.attempt_number }} &bull; {{ att.scenario_title }}</strong>
+                  <span class="badge bg-primary-subtle text-primary border">{{ att.overall_score }}/100</span>
+                </div>
+                <div><strong>Your Subject:</strong> {{ att.student_subject }}</div>
+                <div class="text-muted mt-1" style="white-space: pre-line;">{{ att.student_body[:240] }}{% if att.student_body|length > 240 %}...{% endif %}</div>
+              </div>
+              {% endfor %}
+            {% else %}
+              <p class="text-muted small mb-0">No saved email attempts yet. Submit your first draft above to start tracking improvements.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var scenarios = {{ scenarios|tojson }};
+  var scenarioMap = {};
+  scenarios.forEach(function (s) { scenarioMap[s.id] = s; });
+
+  var maxSubject = {{ limits.subject_max }};
+  var maxBody = {{ limits.body_max }};
+  var subjectInput = document.getElementById("ewSubjectInput");
+  var bodyInput = document.getElementById("ewBodyInput");
+  var subjCounter = document.getElementById("ewSubjectCounter");
+  var bodyCounter = document.getElementById("ewBodyCounter");
+  var lenAlert = document.getElementById("ewLengthLimitAlert");
+  var alertBanner = document.getElementById("ewAlertBanner");
+  var feedbackPanel = document.getElementById("ewFeedbackPanel");
+
+  function updateCounters() {
+    if (subjectInput && subjCounter) {
+      subjCounter.textContent = subjectInput.value.length + " / " + maxSubject;
+    }
+    if (bodyInput && bodyCounter) {
+      bodyCounter.textContent = bodyInput.value.length + " / " + maxBody + " chars";
+      if (lenAlert) {
+        lenAlert.classList.toggle("d-none", bodyInput.value.length <= maxBody);
+      }
+    }
+  }
+  if (subjectInput) subjectInput.addEventListener("input", updateCounters);
+  if (bodyInput) bodyInput.addEventListener("input", updateCounters);
+  updateCounters();
+
+  document.querySelectorAll(".js-select-ew-scenario").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".js-select-ew-scenario").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      var s = scenarioMap[btn.getAttribute("data-scenario-id")];
+      if (!s) return;
+      document.getElementById("ewScenarioIdInput").value = s.id;
+      document.getElementById("ewActiveCategory").textContent = s.category;
+      document.getElementById("ewActiveRecipient").textContent = s.recipient;
+      document.getElementById("ewActiveTitle").textContent = s.title;
+      document.getElementById("ewActivePrompt").textContent = s.prompt;
+      if (feedbackPanel) feedbackPanel.classList.add("d-none");
+      if (alertBanner) alertBanner.classList.add("d-none");
+    });
+  });
+
+  var form = document.getElementById("ewPracticeForm");
+  if (form) {
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      if (alertBanner) alertBanner.classList.add("d-none");
+
+      if (bodyInput.value.trim().length > maxBody || subjectInput.value.trim().length > maxSubject) {
+        if (alertBanner) {
+          alertBanner.className = "alert alert-danger";
+          alertBanner.textContent = "Your email draft exceeds the maximum allowed length (" + maxBody + " body / " + maxSubject + " subject chars). Please trim it before evaluating.";
+          alertBanner.classList.remove("d-none");
+        }
+        return;
+      }
+
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var headers = { "Content-Type": "application/json" };
+      if (csrfMeta && csrfMeta.getAttribute("content")) {
+        headers["X-CSRFToken"] = csrfMeta.getAttribute("content");
+      }
+
+      try {
+        var resp = await fetch("/api/email-practice/evaluate", {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({
+            scenario_id: document.getElementById("ewScenarioIdInput").value,
+            subject: subjectInput.value,
+            body: bodyInput.value
+          })
+        });
+        var data = await resp.json();
+        if (!resp.ok || !data.success) {
+          if (alertBanner) {
+            alertBanner.className = "alert alert-danger";
+            alertBanner.textContent = (data && data.error) || "Could not evaluate draft.";
+            alertBanner.classList.remove("d-none");
+          }
+          return;
+        }
+
+        document.getElementById("ewOverallScoreBadge").textContent = "Score: " + data.overall_score + "/100";
+        document.getElementById("scSubjectScore").textContent = data.scores.subject_line;
+        document.getElementById("scToneScore").textContent = data.scores.tone;
+        document.getElementById("scLengthScore").textContent = data.scores.length;
+        document.getElementById("scStructScore").textContent = data.scores.structure;
+        document.getElementById("scPoliteScore").textContent = data.scores.politeness;
+
+        document.getElementById("scSubjectFb").textContent = data.feedback.subject_line;
+        document.getElementById("scToneFb").textContent = data.feedback.tone;
+        document.getElementById("scLengthFb").textContent = data.feedback.length;
+        document.getElementById("scStructFb").textContent = data.feedback.structure;
+        document.getElementById("scPoliteFb").textContent = data.feedback.politeness;
+
+        document.getElementById("ewSuggestedSubject").textContent = data.suggested_subject || "";
+        document.getElementById("ewSuggestedBody").textContent = data.suggested_body || "";
+
+        if (feedbackPanel) feedbackPanel.classList.remove("d-none");
+        // Note: subjectInput.value and bodyInput.value remain completely untouched (#2216)
+
+        var listEl = document.getElementById("ewAttemptsList");
+        if (listEl) {
+          var rowDiv = document.createElement("div");
+          rowDiv.className = "p-3 rounded-3 border bg-light small js-attempt-row";
+          rowDiv.setAttribute("data-attempt-id", data.attempt_id);
+          var hdr = document.createElement("div");
+          hdr.className = "d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1";
+          var strong = document.createElement("strong");
+          strong.textContent = "#" + data.attempt_number + " \u2022 " + data.scenario_title;
+          var badge = document.createElement("span");
+          badge.className = "badge bg-primary-subtle text-primary border";
+          badge.textContent = data.overall_score + "/100";
+          hdr.appendChild(strong);
+          hdr.appendChild(badge);
+          var subjLine = document.createElement("div");
+          subjLine.textContent = "Your Subject: " + data.student_subject;
+          rowDiv.appendChild(hdr);
+          rowDiv.appendChild(subjLine);
+          if (listEl.querySelector("p")) listEl.innerHTML = "";
+          listEl.prepend(rowDiv);
+          var cntEl = document.getElementById("ewAttemptCount");
+          if (cntEl) cntEl.textContent = String(listEl.querySelectorAll(".js-attempt-row").length);
+        }
+      } catch (_err) {
+        if (alertBanner) {
+          alertBanner.className = "alert alert-danger";
+          alertBanner.textContent = "Network error evaluating email draft.";
+          alertBanner.classList.remove("d-none");
+        }
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

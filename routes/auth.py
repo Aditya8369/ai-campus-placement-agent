@@ -43,7 +43,7 @@ from utils.proxy_security import (
     get_client_ip,
     get_configured_base_url,
 )
-from utils.text_sanitizer import is_safe_url
+from utils.safe_return_url import get_safe_redirect_target, resolve_user_redirect
 from utils.migrations import run_database_migrations, get_migration_status
 import config
 from utils.email_service import EmailNotificationService
@@ -304,11 +304,7 @@ def logout():
     flask_session.clear()
     if was_expired:
         flash("Your session has expired due to inactivity. Please log in again.", "warning")
-        safe_next = (
-            next_url
-            if (next_url and next_url.startswith("/") and not next_url.startswith("//") and is_safe_url(next_url))
-            else None
-        )
+        safe_next = get_safe_redirect_target(next_url, fallback_url="") or None
         target = url_for("login", next=safe_next, expired="1") if safe_next else url_for("login", expired="1")
         resp = make_response(redirect(target))
         resp.set_cookie("session_expired_preserve_drafts", "1", max_age=120, path="/")
@@ -388,8 +384,9 @@ def login():
             flask_session["2fa_pending_email"] = user["email"]
             flask_session["2fa_pending_time"] = time.time()
             next_page = request.args.get("next") or request.form.get("next")
-            if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-                flask_session["2fa_pending_next"] = next_page
+            safe_next = get_safe_redirect_target(next_page, fallback_url="")
+            if safe_next:
+                flask_session["2fa_pending_next"] = safe_next
             return redirect(url_for("verify_two_factor"))
 
         next_page = request.args.get("next") or request.form.get("next")
@@ -410,8 +407,9 @@ def _maybe_prompt_terms(user: Dict[str, Any], next_page: Optional[str] = None):
         return None
     flask_session.clear()
     flask_session["pending_terms_user_id"] = user["id"]
-    if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-        flask_session["pending_terms_next"] = next_page
+    safe_next = get_safe_redirect_target(next_page, fallback_url="")
+    if safe_next:
+        flask_session["pending_terms_next"] = safe_next
     flash(
         f"Our Terms of Service have been updated (v{get_current_terms_version()}). Please review and accept them to continue.",
         "info",
@@ -439,9 +437,7 @@ def _complete_user_login(user: Dict[str, Any], next_page: Optional[str] = None, 
         pass
 
     flash(flash_msg, "success")
-    if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-        return redirect(next_page)
-    return redirect(url_for("index"))
+    return redirect(get_safe_redirect_target(next_page, fallback_url=url_for("index")))
 
 
 @auth_bp.route("/terms/accept", methods=["GET", "POST"])
@@ -569,9 +565,7 @@ def verify_two_factor():
                     f"Signed in using an emergency recovery code. This code has been consumed. {rec_msg}",
                     "warning"
                 )
-                if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-                    return redirect(next_page)
-                return redirect(url_for("index"))
+                return redirect(get_safe_redirect_target(next_page, fallback_url=url_for("index")))
 
             # Fallback to legacy 2FA backup codes (#380)
             stored_hashes = user.get("two_factor_backup_codes")
@@ -594,9 +588,7 @@ def verify_two_factor():
                     f"You have {remaining_count} backup code{'s' if remaining_count != 1 else ''} remaining.",
                     "warning"
                 )
-                if next_page and next_page.startswith("/") and not next_page.startswith("//"):
-                    return redirect(next_page)
-                return redirect(url_for("index"))
+                return redirect(get_safe_redirect_target(next_page, fallback_url=url_for("index")))
             else:
                 _log_2fa_security_event(
                     user["id"],
@@ -1393,7 +1385,12 @@ def revoke_account_session():
     user_id = flask_session.get("user_id")
     data = request.get_json(silent=True) if request.is_json else request.form
     session_id = (data.get("session_id") or "").strip()
-    next_url = request.form.get("next") or request.referrer or url_for("account_sessions")
+    next_url = resolve_user_redirect(
+        request.form.get("next"),
+        request.referrer,
+        default_url=url_for("account_sessions"),
+        unsafe_fallback_url=url_for("index"),
+    )
     current_session_id = flask_session.get("auth_session_id")
     is_json = request.is_json or "application/json" in request.headers.get("Accept", "")
 
@@ -1420,7 +1417,12 @@ def revoke_account_session():
 def revoke_other_account_sessions():
     """Revoke every active session except the session making this request (#473)."""
     user_id = flask_session.get("user_id")
-    next_url = request.form.get("next") or request.referrer or url_for("account_sessions")
+    next_url = resolve_user_redirect(
+        request.form.get("next"),
+        request.referrer,
+        default_url=url_for("account_sessions"),
+        unsafe_fallback_url=url_for("index"),
+    )
     current_session_id = flask_session.get("auth_session_id")
     revoked_count = revoke_other_auth_sessions(user_id, current_session_id)
     is_json = request.is_json or "application/json" in request.headers.get("Accept", "")
@@ -1455,7 +1457,12 @@ def account_change_password():
     current_password = data.get("current_password", "")
     new_password = data.get("new_password", "")
     confirm_password = data.get("confirm_password", "")
-    next_url = request.form.get("next") or request.referrer or url_for("profile_view")
+    next_url = resolve_user_redirect(
+        request.form.get("next"),
+        request.referrer,
+        default_url=url_for("profile_view"),
+        unsafe_fallback_url=url_for("index"),
+    )
 
     user = get_user_by_id(user_id)
     if not user:

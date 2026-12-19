@@ -139,10 +139,9 @@ _SENIOR_TITLE_RE = re.compile(
 
 
 def _normalize_heading_candidate(line: str) -> str:
-    cleaned = _DECORATOR_PREFIX_RE.sub("", line or "")
-    cleaned = _DECORATOR_SUFFIX_RE.sub("", cleaned)
-    cleaned = _MULTI_SPACE_RE.sub(" ", cleaned).strip().lower()
-    return cleaned
+    from utils.resume_heading_normalizer import normalize_heading_text
+
+    return normalize_heading_text(line)
 
 
 def detect_resume_section_order(resume_text: str) -> Dict[str, Any]:
@@ -150,6 +149,8 @@ def detect_resume_section_order(resume_text: str) -> Dict[str, Any]:
     Detects ordered canonical main headings and section content slices from resume text.
     Marks detection unreliable when fewer than 2 headings or minimal body text are found.
     """
+    from utils.resume_heading_normalizer import DIVIDER_LINE_RE, match_section_heading
+
     raw = (resume_text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if len(raw) < 40:
         return {
@@ -176,12 +177,20 @@ def detect_resume_section_order(resume_text: str) -> Dict[str, Any]:
 
     for line_idx, raw_line in enumerate(lines):
         stripped = raw_line.strip()
-        if not stripped or len(stripped) > 60:
+        if not stripped or len(stripped) > 95:
             continue
+        sec_key: Optional[str] = None
         candidate = _normalize_heading_candidate(stripped)
-        if not candidate or len(candidate.split()) > 5:
-            continue
-        sec_key = _ALIAS_TO_KEY.get(candidate)
+        if candidate and len(candidate.split()) <= 6:
+            sec_key = _ALIAS_TO_KEY.get(candidate)
+        if not sec_key:
+            matched = match_section_heading(stripped, allow_inline_colon=False)
+            if matched:
+                raw_sec = matched[0]
+                if raw_sec == "certifications":
+                    sec_key = "achievements"
+                elif raw_sec in SECTION_DISPLAY_LABELS:
+                    sec_key = raw_sec
         if sec_key and sec_key not in seen_keys:
             seen_keys.add(sec_key)
             matches.append((line_idx, sec_key, stripped))
@@ -199,7 +208,12 @@ def detect_resume_section_order(resume_text: str) -> Dict[str, Any]:
     non_empty_sections = 0
     for idx, (start_line, sec_key, _raw_heading) in enumerate(matches):
         end_line = matches[idx + 1][0] if idx + 1 < len(matches) else len(lines)
-        body = "\n".join(lines[start_line + 1:end_line]).strip()
+        body_lines = list(lines[start_line + 1:end_line])
+        while body_lines and (not body_lines[0].strip() or DIVIDER_LINE_RE.match(body_lines[0].strip())):
+            body_lines.pop(0)
+        while body_lines and (not body_lines[-1].strip() or DIVIDER_LINE_RE.match(body_lines[-1].strip())):
+            body_lines.pop()
+        body = "\n".join(body_lines).strip()
         section_contents[sec_key] = body
         if len(body.split()) >= 2:
             non_empty_sections += 1

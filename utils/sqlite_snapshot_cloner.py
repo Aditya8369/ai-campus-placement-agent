@@ -190,6 +190,7 @@ class SqliteSnapshotCloner:
 
         t0 = time.perf_counter()
         template_conn = sqlite3.connect(":memory:", check_same_thread=False)
+        template_conn.execute("PRAGMA foreign_keys = ON")
         template_conn.row_factory = sqlite3.Row
         try:
             if seed_builder is not None:
@@ -257,6 +258,7 @@ class SqliteSnapshotCloner:
 
             source_conn: sqlite3.Connection = entry["conn"]
             target_conn = sqlite3.connect(":memory:")
+            target_conn.execute("PRAGMA foreign_keys = ON")
             target_conn.row_factory = sqlite3.Row
 
             t0 = time.perf_counter()
