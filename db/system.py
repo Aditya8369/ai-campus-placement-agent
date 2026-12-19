@@ -34,6 +34,7 @@ def create_database_backup(
             )
         logger.info(f"Initiating online database backup to: {backup_destination_path}")
         dest_conn = sqlite3.connect(backup_destination_path)
+        dest_conn.execute("PRAGMA foreign_keys = ON")
         try:
             with dest_conn:
                 src_conn.backup(dest_conn, pages=20, sleep=0.01)

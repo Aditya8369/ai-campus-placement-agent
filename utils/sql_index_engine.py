@@ -91,6 +91,7 @@ def validate_create_index_ddl(raw_ddl: str) -> List[str]:
 
 def _build_seeded_memory_db(scenario: Dict[str, Any]) -> sqlite3.Connection:
     conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(scenario["schema_sql"])
 
     sid = scenario["id"]
@@ -149,7 +150,7 @@ def _build_seeded_memory_db(scenario: Dict[str, Any]) -> sqlite3.Connection:
 
 
 def _inspect_query_plan(conn: sqlite3.Connection, target_query: str) -> Dict[str, Any]:
-    plan_rows = conn.execute(f"EXPLAIN QUERY PLAN {target_query}").fetchall()
+    plan_rows = conn.execute("EXPLAIN QUERY PLAN " + str(target_query)).fetchall()
     steps: List[Dict[str, Any]] = []
     details_joined: List[str] = []
 

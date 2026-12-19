@@ -408,7 +408,7 @@ def download_skills_gap_report(analysis_id: str):
     """
     try:
         analysis_record = get_analysis(analysis_id)
-        if not analysis_record:
+        if not analysis_record or not _is_student_authorized(analysis_record):
             flash("Cannot generate Skills Gap report. Placement record not found.", "error")
             return redirect(url_for("index"))
 

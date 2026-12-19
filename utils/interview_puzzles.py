@@ -42,8 +42,8 @@ def ensure_puzzle_progress_table(conn: sqlite3.Connection) -> None:
     """Create the per-student interview_puzzle_progress table if missing."""
     cursor = conn.cursor()
     cursor.execute(
-        f"""
-        CREATE TABLE IF NOT EXISTS {PROGRESS_TABLE} (
+        """
+        CREATE TABLE IF NOT EXISTS interview_puzzle_progress (
             student_id TEXT NOT NULL,
             puzzle_id TEXT NOT NULL,
             solved INTEGER NOT NULL DEFAULT 0,
@@ -108,9 +108,9 @@ def _read_progress_map(
             ensure_puzzle_progress_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"""
+                """
                 SELECT puzzle_id, solved, attempted, hints_revealed, solution_revealed, last_attempt
-                FROM {PROGRESS_TABLE}
+                FROM interview_puzzle_progress
                 WHERE student_id = ?
                 """,
                 (clean_id,),
@@ -186,8 +186,8 @@ def _save_puzzle_progress(
             ensure_puzzle_progress_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"""
-                INSERT INTO {PROGRESS_TABLE}
+                """
+                INSERT INTO interview_puzzle_progress
                 (student_id, puzzle_id, solved, attempted, hints_revealed, solution_revealed, last_attempt, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(student_id, puzzle_id) DO UPDATE SET

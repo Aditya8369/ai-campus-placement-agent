@@ -602,6 +602,7 @@ To prevent application crashes, denial-of-service, blank analyses, and confusing
 
 - **Supported Formats Only**: Accepts strictly genuine PDF (`.pdf`) and Microsoft Word (`.docx`) files. Files with invalid extensions or non-matching magic byte signatures are rejected immediately.
 - **Configurable File Size Boundary**: Uploads exceeding the maximum allowed size (default: **5 MB**, configurable via `MAX_UPLOAD_SIZE_MB`) are intercepted before parsing or storing to disk.
+- **DOCX ZIP Bomb & Archive Guards (`utils/docx_archive_guard.py`)**: Because `.docx` files are ZIP archives, every DOCX upload is inspected before extraction against configurable limits for maximum internal entry count (`MAX_DOCX_ENTRIES`, default `500`), maximum total uncompressed size (`MAX_DOCX_UNCOMPRESSED_BYTES`, default `26214400` / 25 MB), and maximum compression ratio (`MAX_DOCX_COMPRESSION_RATIO`, default `100.0`). Archives exceeding any limit are rejected with a plain-language message before parsing.
 - **Scanned Image & Empty Content Detection**: Detects documents containing no extractable text (image scans, screenshots, empty pages) across both PDF and DOCX formats, explicitly explaining that scanned images are not supported and directing students to upload text-based files with selectable text or paste resume text directly.
 - **Robustness Against Crashes**: Bad files, corrupt documents, or password locks never trigger uncaught 500 errors, crashes, or blank dashboards. All failure paths return clean HTTP 400 responses or helpful flash notices, and all temporary upload files are guaranteed to be cleaned up on failure.
 
@@ -622,6 +623,11 @@ To prevent application crashes, denial-of-service, blank analyses, and confusing
 ```env
 # Maximum allowed resume upload file size in megabytes (default: 5 MB)
 MAX_UPLOAD_SIZE_MB=5
+
+# DOCX ZIP archive bomb protection limits checked before parsing (#2071)
+MAX_DOCX_ENTRIES=500
+MAX_DOCX_UNCOMPRESSED_BYTES=26214400
+MAX_DOCX_COMPRESSION_RATIO=100.0
 
 # Number of days to keep files in uploads/ and reports/ unless tied to recent sessions (#1503)
 FILE_RETENTION_DAYS=7
