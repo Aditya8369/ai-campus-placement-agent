@@ -208,31 +208,30 @@ def list_users_for_admin(
         elif status_filter in ("deactivated", "0", "inactive"):
             conditions.append("is_active = 0")
 
-        where_clause = " AND ".join(conditions)
+        from utils.sql_safety import build_where_sql
+
+        where_clause = build_where_sql(conditions)
 
         # Count total matching users
-        cursor.execute(f"SELECT COUNT(*) FROM users WHERE {where_clause}", params)
+        cursor.execute(" ".join(["SELECT COUNT(*) FROM users", where_clause]), params)
         total_count = int(cursor.fetchone()[0])
 
         total_pages = max(1, (total_count + per_page - 1) // per_page)
         current_page = max(1, min(page, total_pages))
         offset = (current_page - 1) * per_page
 
-        query = f"""
-            SELECT
-                u.id,
-                u.name,
-                u.email,
-                u.created_at,
-                COALESCE(u.is_active, 1) as is_active,
-                COALESCE(u.role, 'student') as role,
-                COALESCE(u.is_verified, 0) as is_verified,
-                (SELECT COUNT(*) FROM auth_sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL) as active_sessions_count
-            FROM users u
-            WHERE {where_clause}
-            ORDER BY u.created_at DESC
-            LIMIT ? OFFSET ?
-        """
+        query = " ".join(
+            [
+                "SELECT u.id, u.name, u.email, u.created_at,",
+                "COALESCE(u.is_active, 1) as is_active,",
+                "COALESCE(u.role, 'student') as role,",
+                "COALESCE(u.is_verified, 0) as is_verified,",
+                "(SELECT COUNT(*) FROM auth_sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL) as active_sessions_count",
+                "FROM users u",
+                where_clause,
+                "ORDER BY u.created_at DESC LIMIT ? OFFSET ?",
+            ]
+        )
         cursor.execute(query, params + [per_page, offset])
         rows = cursor.fetchall()
 

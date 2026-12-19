@@ -39,7 +39,11 @@ class TestPythonVersionSupport1993(unittest.TestCase):
             ".github/workflows/python-matrix.yml",
         ):
             wf_text = (PROJECT_ROOT / wf_rel).read_text(encoding="utf-8")
-            self.assertIn("actions/setup-python@v5", wf_text, f"{wf_rel} missing setup-python@v5")
+            self.assertRegex(
+                wf_text,
+                r"actions/setup-python@(?:v5|[0-9a-f]{40})",
+                f"{wf_rel} missing pinned actions/setup-python",
+            )
             self.assertIn("cache: 'pip'", wf_text, f"{wf_rel} missing per-version pip cache")
             self.assertIn(
                 "cache-dependency-path:",

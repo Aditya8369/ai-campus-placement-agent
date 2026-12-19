@@ -1,0 +1,409 @@
+{% extends "base.html" %}
+{% block title %}Placement Q&amp;A Forum – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-2" id="placementQaRoot">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+        <i class="fa-solid fa-comments me-1" aria-hidden="true"></i> Peer &amp; Senior Q&amp;A
+      </span>
+      <h1 class="h3 fw-bold mb-1">Placement Doubts &amp; Peer Q&amp;A</h1>
+      <p class="text-muted small mb-0">
+        Ask company-, round-, or topic-tagged doubts, upvote helpful threads, and mark verified senior answers as accepted.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a href="{{ moderation_url }}" class="btn btn-outline-secondary btn-sm" id="qaModerationToolingLink" title="Open community moderation tooling">
+        <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i> Moderation Queue
+      </a>
+      <a href="/interview-experiences" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i> Interview Experiences
+      </a>
+    </div>
+  </div>
+
+  <div id="qaStatusBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <!-- Ask Question Form -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h5 fw-bold mb-0"><i class="fa-regular fa-circle-question text-primary me-2" aria-hidden="true"></i>Ask a Placement Doubt</h2>
+      <span class="text-muted small">Signed-in students only</span>
+    </div>
+    <div class="card-body">
+      <form id="askQuestionForm" class="row g-3" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+        <div class="col-12">
+          <div class="d-flex justify-content-between">
+            <label for="qaTitleInput" class="form-label small fw-semibold">Question Title <span class="text-danger">*</span></label>
+            <span class="small text-muted" id="qaTitleCounter">0 / {{ limits.title_max }}</span>
+          </div>
+          <input type="text" class="form-control form-control-sm" id="qaTitleInput" name="title"
+                 maxlength="{{ limits.title_max }}" required
+                 placeholder="e.g., Does TCS Ninja Technical round ask DBMS normalization queries live?">
+        </div>
+        <div class="col-md-4">
+          <label for="qaCompanyTagInput" class="form-label small fw-semibold">Company Tag</label>
+          <input type="text" class="form-control form-control-sm" id="qaCompanyTagInput" name="company_tag"
+                 maxlength="{{ limits.tag_max }}" list="qaCompanyOptions" placeholder="e.g., TCS, Amazon, Infosys">
+          <datalist id="qaCompanyOptions">
+            {% for comp in available_tags.companies %}
+            <option value="{{ comp }}">
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="col-md-4">
+          <label for="qaRoundTagSelect" class="form-label small fw-semibold">Round Tag</label>
+          <select class="form-select form-select-sm" id="qaRoundTagSelect" name="round_tag">
+            <option value="">Any / Optional</option>
+            {% for r_opt in round_tag_options %}
+            <option value="{{ r_opt }}">{{ r_opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="qaTopicTagSelect" class="form-label small fw-semibold">Topic Tag</label>
+          <select class="form-select form-select-sm" id="qaTopicTagSelect" name="topic_tag">
+            <option value="">Any / Optional</option>
+            {% for t_opt in topic_tag_options %}
+            <option value="{{ t_opt }}">{{ t_opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <div class="d-flex justify-content-between">
+            <label for="qaBodyInput" class="form-label small fw-semibold">Question Details <span class="text-danger">*</span></label>
+            <span class="small text-muted" id="qaBodyCounter">0 / {{ limits.body_max }}</span>
+          </div>
+          <textarea class="form-control form-control-sm" id="qaBodyInput" name="body" rows="3"
+                    maxlength="{{ limits.body_max }}" required
+                    placeholder="Share context such as your branch, role target, and what you already tried..."></textarea>
+        </div>
+        <div class="col-12 d-flex justify-content-end">
+          <button type="submit" id="btnSubmitQuestion" class="btn btn-primary btn-sm rounded-pill px-4">
+            <i class="fa-solid fa-paper-plane me-1" aria-hidden="true"></i> Post Question
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Filters & Sort Controls -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body">
+      <form method="GET" action="/placement-qa" id="qaFilterForm" class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label for="filterSearchInput" class="form-label small fw-semibold mb-1">Search</label>
+          <input type="search" id="filterSearchInput" name="search" value="{{ search_query }}"
+                 class="form-control form-control-sm" placeholder="Search doubts or tags...">
+        </div>
+        <div class="col-md-2">
+          <label for="filterTagInput" class="form-label small fw-semibold mb-1">Tag (Any)</label>
+          <input type="text" id="filterTagInput" name="tag" value="{{ tag_filter }}"
+                 class="form-control form-control-sm" list="qaAllTagOptions" placeholder="Company / Round / Topic">
+          <datalist id="qaAllTagOptions">
+            {% for tag_opt in available_tags.all_tags %}
+            <option value="{{ tag_opt }}">
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="col-md-2">
+          <label for="filterRoundSelect" class="form-label small fw-semibold mb-1">Round</label>
+          <select id="filterRoundSelect" name="round" class="form-select form-select-sm">
+            <option value="">All Rounds</option>
+            {% for r_opt in round_tag_options %}
+            <option value="{{ r_opt }}" {% if round_filter|lower == r_opt|lower %}selected{% endif %}>{{ r_opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="filterTopicSelect" class="form-label small fw-semibold mb-1">Topic</label>
+          <select id="filterTopicSelect" name="topic" class="form-select form-select-sm">
+            <option value="">All Topics</option>
+            {% for t_opt in topic_tag_options %}
+            <option value="{{ t_opt }}" {% if topic_filter|lower == t_opt|lower %}selected{% endif %}>{{ t_opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label for="filterSortSelect" class="form-label small fw-semibold mb-1">Sort By</label>
+          <select id="filterSortSelect" name="sort" class="form-select form-select-sm">
+            <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest</option>
+            <option value="most_voted" {% if sort_by == 'most_voted' %}selected{% endif %}>Most Voted</option>
+          </select>
+        </div>
+        <div class="col-md-1 d-grid">
+          <button type="submit" class="btn btn-outline-primary btn-sm">Apply</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Questions Feed -->
+  <section class="vstack gap-3" id="qaQuestionsList">
+    {% if questions %}
+      {% for q in questions %}
+      <article class="card border-0 shadow-sm rounded-4 qa-question-card" data-question-id="{{ q.id }}">
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <h3 class="h5 fw-bold mb-1">{{ q.title }}</h3>
+              <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                <span>Asked by <strong>{{ q.author_label }}</strong></span>
+                {% if q.company_tag %}
+                <a href="/placement-qa?tag={{ q.company_tag|urlencode }}&sort={{ sort_by }}" class="badge bg-primary-subtle text-primary text-decoration-none">{{ q.company_tag }}</a>
+                {% endif %}
+                {% if q.round_tag %}
+                <a href="/placement-qa?tag={{ q.round_tag|urlencode }}&sort={{ sort_by }}" class="badge bg-info-subtle text-dark text-decoration-none">{{ q.round_tag }}</a>
+                {% endif %}
+                {% if q.topic_tag %}
+                <a href="/placement-qa?tag={{ q.topic_tag|urlencode }}&sort={{ sort_by }}" class="badge bg-secondary-subtle text-dark text-decoration-none">{{ q.topic_tag }}</a>
+                {% endif %}
+                {% if q.has_accepted_answer %}
+                <span class="badge bg-success"><i class="fa-solid fa-check me-1" aria-hidden="true"></i>Accepted Answer</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button"
+                      class="btn btn-sm {% if q.user_has_voted %}btn-primary{% else %}btn-outline-primary{% endif %} js-upvote-btn"
+                      data-target-type="question"
+                      data-target-id="{{ q.id }}"
+                      {% if q.user_has_voted %}disabled aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>
+                <i class="fa-solid fa-arrow-up me-1" aria-hidden="true"></i>
+                <span class="js-vote-count">{{ q.upvote_count }}</span> Upvote
+              </button>
+              <button type="button"
+                      class="btn btn-sm btn-outline-danger js-report-btn"
+                      data-target-type="question"
+                      data-target-id="{{ q.id }}"
+                      {% if q.user_has_reported %}disabled{% endif %}>
+                <i class="fa-regular fa-flag me-1" aria-hidden="true"></i>
+                {% if q.user_has_reported %}Reported{% else %}Report{% endif %}
+              </button>
+            </div>
+          </div>
+
+          <p class="mb-3" style="white-space: pre-line;">{{ q.body }}</p>
+
+          <!-- Answers Thread -->
+          <div class="border-top pt-3 mt-2">
+            <h4 class="h6 fw-semibold mb-2">Answers ({{ q.answer_count }})</h4>
+            <div class="vstack gap-2 mb-3 js-answers-container">
+              {% for ans in q.answers %}
+              <div class="p-3 rounded-3 border {% if ans.is_accepted %}border-success bg-success-subtle bg-opacity-10{% else %}bg-light{% endif %} js-answer-item" data-answer-id="{{ ans.id }}">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                  <div class="small">
+                    <strong>{{ ans.author_label }}</strong>
+                    {% if ans.is_accepted %}
+                    <span class="badge bg-success ms-1"><i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i>Accepted</span>
+                    {% endif %}
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <button type="button"
+                            class="btn btn-sm py-0 px-2 {% if ans.user_has_voted %}btn-primary{% else %}btn-outline-primary{% endif %} js-upvote-btn"
+                            data-target-type="answer"
+                            data-target-id="{{ ans.id }}"
+                            {% if ans.user_has_voted %}disabled aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>
+                      <i class="fa-solid fa-arrow-up me-1" aria-hidden="true"></i>
+                      <span class="js-vote-count">{{ ans.upvote_count }}</span>
+                    </button>
+                    {% if q.is_asker and not ans.is_accepted %}
+                    <button type="button"
+                            class="btn btn-sm py-0 px-2 btn-outline-success js-accept-btn"
+                            data-question-id="{{ q.id }}"
+                            data-answer-id="{{ ans.id }}">
+                      Mark Accepted
+                    </button>
+                    {% endif %}
+                    <button type="button"
+                            class="btn btn-sm py-0 px-2 btn-outline-danger js-report-btn"
+                            data-target-type="answer"
+                            data-target-id="{{ ans.id }}"
+                            {% if ans.user_has_reported %}disabled{% endif %}>
+                      {% if ans.user_has_reported %}Reported{% else %}Report{% endif %}
+                    </button>
+                  </div>
+                </div>
+                <div class="small" style="white-space: pre-line;">{{ ans.body }}</div>
+              </div>
+              {% endfor %}
+              {% if not q.answers %}
+              <p class="text-muted small mb-0">No answers yet. Help a classmate by posting the first answer.</p>
+              {% endif %}
+            </div>
+
+            <!-- Answer Form -->
+            <form class="d-flex gap-2 js-answer-form" data-question-id="{{ q.id }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+              <input type="text" class="form-control form-control-sm" name="body"
+                     maxlength="{{ limits.answer_max }}" required
+                     aria-label="Write your answer"
+                     placeholder="Write a helpful answer (max {{ limits.answer_max }} chars)...">
+              <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Post Answer</button>
+            </form>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    {% else %}
+      <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted">
+        <p class="mb-0">No placement doubts match the selected filter yet. Be the first student to ask!</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <footer class="mt-4 pt-3 border-top small text-muted d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span>Posts violating placement guidelines can be reported and reviewed by moderators.</span>
+    <a href="{{ moderation_url }}" class="text-decoration-underline">Go to Moderation Queue ({{ moderation_url }})</a>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var csrfInput = document.querySelector('#askQuestionForm input[name="csrf_token"]');
+  var csrfToken = csrfInput ? csrfInput.value : '';
+  var statusBanner = document.getElementById('qaStatusBanner');
+  var titleInput = document.getElementById('qaTitleInput');
+  var bodyInput = document.getElementById('qaBodyInput');
+  var titleCounter = document.getElementById('qaTitleCounter');
+  var bodyCounter = document.getElementById('qaBodyCounter');
+  var maxTitle = {{ limits.title_max }};
+  var maxBody = {{ limits.body_max }};
+
+  function showStatus(msg, isError) {
+    if (!statusBanner) return;
+    statusBanner.className = 'alert ' + (isError ? 'alert-danger' : 'alert-success');
+    statusBanner.textContent = msg;
+    statusBanner.classList.remove('d-none');
+  }
+
+  function updateCounters() {
+    if (titleInput && titleCounter) {
+      titleCounter.textContent = titleInput.value.length + ' / ' + maxTitle;
+    }
+    if (bodyInput && bodyCounter) {
+      bodyCounter.textContent = bodyInput.value.length + ' / ' + maxBody;
+    }
+  }
+  if (titleInput) titleInput.addEventListener('input', updateCounters);
+  if (bodyInput) bodyInput.addEventListener('input', updateCounters);
+  updateCounters();
+
+  function postJson(url, payload) {
+    return fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken
+      },
+      body: JSON.stringify(payload || {})
+    }).then(function (resp) {
+      return resp.json().then(function (data) {
+        return { ok: resp.ok, status: resp.status, data: data };
+      });
+    });
+  }
+
+  var askForm = document.getElementById('askQuestionForm');
+  if (askForm) {
+    askForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var formData = new FormData(askForm);
+      postJson('/api/placement-qa', {
+        title: formData.get('title') || '',
+        body: formData.get('body') || '',
+        company_tag: formData.get('company_tag') || '',
+        round_tag: formData.get('round_tag') || '',
+        topic_tag: formData.get('topic_tag') || ''
+      }).then(function (res) {
+        if (!res.ok) {
+          showStatus(res.data.error || 'Could not post question.', true);
+          return;
+        }
+        window.location.reload();
+      }).catch(function () {
+        showStatus('Network error posting question.', true);
+      });
+    });
+  }
+
+  document.querySelectorAll('.js-answer-form').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var qId = form.getAttribute('data-question-id');
+      var bodyEl = form.querySelector('input[name="body"]');
+      postJson('/api/placement-qa/' + encodeURIComponent(qId) + '/answers', {
+        body: bodyEl ? bodyEl.value : ''
+      }).then(function (res) {
+        if (!res.ok) {
+          showStatus(res.data.error || 'Could not submit answer.', true);
+          return;
+        }
+        window.location.reload();
+      }).catch(function () {
+        showStatus('Network error submitting answer.', true);
+      });
+    });
+  });
+
+  document.querySelectorAll('.js-upvote-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var tType = btn.getAttribute('data-target-type');
+      var tId = btn.getAttribute('data-target-id');
+      var url = tType === 'question'
+        ? '/api/placement-qa/questions/' + encodeURIComponent(tId) + '/upvote'
+        : '/api/placement-qa/answers/' + encodeURIComponent(tId) + '/upvote';
+      postJson(url, {}).then(function (res) {
+        if (!res.ok) {
+          showStatus(res.data.error || 'Already upvoted or unable to vote.', true);
+          if (res.status === 409) btn.disabled = true;
+          return;
+        }
+        var countSpan = btn.querySelector('.js-vote-count');
+        if (countSpan) countSpan.textContent = String(res.data.upvote_count);
+        btn.disabled = true;
+        btn.classList.remove('btn-outline-primary');
+        btn.classList.add('btn-primary');
+      });
+    });
+  });
+
+  document.querySelectorAll('.js-accept-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var qId = btn.getAttribute('data-question-id');
+      var aId = btn.getAttribute('data-answer-id');
+      postJson('/api/placement-qa/' + encodeURIComponent(qId) + '/answers/' + encodeURIComponent(aId) + '/accept', {})
+        .then(function (res) {
+          if (!res.ok) {
+            showStatus(res.data.error || 'Unable to accept answer.', true);
+            return;
+          }
+          window.location.reload();
+        });
+    });
+  });
+
+  document.querySelectorAll('.js-report-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var tType = btn.getAttribute('data-target-type');
+      var tId = btn.getAttribute('data-target-id');
+      var reason = window.prompt('Reason for reporting this post to moderators:', 'Inappropriate or misleading placement content');
+      if (!reason) return;
+      postJson('/api/placement-qa/' + encodeURIComponent(tType) + '/' + encodeURIComponent(tId) + '/report', {
+        reason: reason
+      }).then(function (res) {
+        if (!res.ok) {
+          showStatus(res.data.error || 'Unable to report post.', true);
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Reported';
+        showStatus('Post flagged for moderator review. Moderators can review it in the Moderation Queue.', false);
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

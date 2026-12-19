@@ -85,6 +85,7 @@ def load_readonly_application_drives(
     abs_path = os.path.abspath(target_db)
     uri = f"file:{quote(abs_path)}?mode=ro"
     conn = sqlite3.connect(uri, uri=True)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 
     imported: List[Dict[str, Any]] = []

@@ -98,22 +98,31 @@ def search_and_filter_interview_experiences(
             conditions.append("(LOWER(company_name) LIKE ? OR LOWER(role_title) LIKE ? OR LOWER(tips_and_preparation) LIKE ? OR rounds_json LIKE ?)")
             params.extend([sq, sq, sq, sq])
 
-        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        from utils.sql_safety import build_select_sql, build_where_sql, resolve_sort_clause
 
-        # Sorting logic (#693)
-        order_by = "ORDER BY interview_date DESC, created_at DESC"
-        if sort_by in ("helpful_desc", "most_helpful"):
-            order_by = "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC"
-        elif sort_by == "date_asc":
-            order_by = "ORDER BY interview_date ASC, created_at ASC"
-        elif sort_by == "company_asc":
-            order_by = "ORDER BY company_name ASC, interview_date DESC"
-        elif sort_by == "difficulty_desc":
-            order_by = "ORDER BY CASE LOWER(difficulty_level) WHEN 'very hard' THEN 4 WHEN 'hard' THEN 3 WHEN 'medium' THEN 2 ELSE 1 END DESC, interview_date DESC"
-        elif sort_by == "difficulty_asc":
-            order_by = "ORDER BY CASE LOWER(difficulty_level) WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 WHEN 'hard' THEN 3 ELSE 4 END ASC, interview_date DESC"
+        where_clause = build_where_sql(conditions)
+        sort_map = {
+            "date_desc": "ORDER BY interview_date DESC, created_at DESC",
+            "helpful_desc": "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC",
+            "most_helpful": "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC",
+            "date_asc": "ORDER BY interview_date ASC, created_at ASC",
+            "company_asc": "ORDER BY company_name ASC, interview_date DESC",
+            "difficulty_desc": (
+                "ORDER BY CASE LOWER(difficulty_level) WHEN 'very hard' THEN 4 WHEN 'hard' THEN 3 "
+                "WHEN 'medium' THEN 2 ELSE 1 END DESC, interview_date DESC"
+            ),
+            "difficulty_asc": (
+                "ORDER BY CASE LOWER(difficulty_level) WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 "
+                "WHEN 'hard' THEN 3 ELSE 4 END ASC, interview_date DESC"
+            ),
+        }
+        order_by = resolve_sort_clause(sort_by, sort_map, "date_desc")
 
-        query = f"SELECT * FROM interview_experiences {where_clause} {order_by}"
+        query = build_select_sql(
+            "interview_experiences",
+            where_sql=where_clause,
+            order_by_sql=order_by,
+        )
         cursor.execute(query, params)
         all_matching_rows = cursor.fetchall()
 

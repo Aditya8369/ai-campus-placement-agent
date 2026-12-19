@@ -109,33 +109,13 @@ def extract_resume_sections(resume_text: str) -> Dict[str, str]:
 
     clean_text = resume_text.strip()
 
-    patterns = [
-        ("contact_info", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:contact(?:\s+information)?|personal\s+details|personal\s+info)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("summary", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:professional\s+summary|executive\s+summary|career\s+objective|about\s+me|summary|objective|profile)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("education", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:education|academic\s+background|academics|qualifications|academic\s+credentials|degrees?)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("skills", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:technical\s+skills|skills\s+&\s+tools|core\s+competencies|skills|technologies|tech\s+stack|key\s+skills|competencies)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("experience", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:work\s+experience|professional\s+experience|experience|employment\s+history|internships|work\s+history|career\s+history)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("projects", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:academic\s+projects|key\s+projects|personal\s+projects|portfolio\s+projects|projects)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-    ]
+    from utils.resume_heading_normalizer import find_section_heading_matches
 
-    found_matches: List[Dict[str, Any]] = []
-    for sec_key, pattern in patterns:
-        for match in pattern.finditer(clean_text):
-            found_matches.append({
-                "key": sec_key,
-                "start": match.start(),
-                "end": match.end(),
-            })
-
-    found_matches.sort(key=lambda m: m["start"])
-
-    # Eliminate overlapping headers
-    filtered_matches: List[Dict[str, Any]] = []
-    last_end = 0
-    for m in found_matches:
-        if m["start"] >= last_end:
-            filtered_matches.append(m)
-            last_end = m["end"]
+    filtered_matches = find_section_heading_matches(
+        clean_text,
+        allowed_sections=tuple(SECTION_WEIGHTS.keys()),
+        allow_inline_colon=True,
+    )
 
     sections: Dict[str, str] = {
         "contact_info": "",
