@@ -17,7 +17,10 @@ T = TypeVar("T")
 
 DEFAULT_MAX_PAGES = int(os.getenv("MAX_RESUME_PAGES", "20"))
 DEFAULT_MAX_EXTRACTED_CHARS = int(os.getenv("MAX_EXTRACTED_CHARS", "200000"))
-DEFAULT_MAX_EXPANDED_BYTES = int(os.getenv("MAX_DOCX_EXPANDED_BYTES", str(50 * 1024 * 1024)))
+DEFAULT_MAX_ENTRIES = int(os.getenv("MAX_DOCX_ENTRIES", "500"))
+DEFAULT_MAX_EXPANDED_BYTES = int(
+    os.getenv("MAX_DOCX_UNCOMPRESSED_BYTES", os.getenv("MAX_DOCX_EXPANDED_BYTES", str(25 * 1024 * 1024)))
+)
 DEFAULT_MAX_COMPRESSION_RATIO = float(os.getenv("MAX_DOCX_COMPRESSION_RATIO", "100.0"))
 DEFAULT_EXTRACTION_TIMEOUT_SECONDS = float(os.getenv("UPLOAD_EXTRACTION_TIMEOUT", "10.0"))
 
@@ -87,18 +90,26 @@ def inspect_pdf_security(
 def inspect_docx_security(
     docx_bytes: bytes,
     *,
-    max_expanded_bytes: int = DEFAULT_MAX_EXPANDED_BYTES,
-    max_compression_ratio: float = DEFAULT_MAX_COMPRESSION_RATIO,
+    max_entries: Optional[int] = None,
+    max_expanded_bytes: Optional[int] = None,
+    max_compression_ratio: Optional[float] = None,
     max_pages: int = DEFAULT_MAX_PAGES,
 ) -> Dict[str, Any]:
     """
-    Inspect a DOCX (ZIP) archive for decompression bombs, VBA macros,
-    dangerous external relationships, and excessive page counts.
+    Inspect a DOCX (ZIP) archive for decompression bombs, excessive entry counts,
+    VBA macros, dangerous external relationships, and excessive page counts.
     """
     if not docx_bytes or not docx_bytes.startswith(b"PK"):
         raise UploadSecurityError(
             "The uploaded file is not a valid DOCX document. Please upload a valid .docx file."
         )
+
+    from utils.docx_archive_guard import get_docx_archive_limits
+
+    cfg_entries, cfg_bytes, cfg_ratio = get_docx_archive_limits()
+    eff_max_entries = cfg_entries if max_entries is None else int(max_entries)
+    eff_max_bytes = cfg_bytes if max_expanded_bytes is None else int(max_expanded_bytes)
+    eff_max_ratio = cfg_ratio if max_compression_ratio is None else float(max_compression_ratio)
 
     try:
         zf = zipfile.ZipFile(io.BytesIO(docx_bytes))
@@ -107,11 +118,23 @@ def inspect_docx_security(
 
     with zf:
         infos = zf.infolist()
+        entry_count = len(infos)
+        if entry_count > eff_max_entries:
+            raise UploadSecurityError(
+                f"The uploaded DOCX file contains too many internal archive entries ({entry_count} > {eff_max_entries}) "
+                "and was rejected."
+            )
+
         total_declared_size = sum(max(0, info.file_size) for info in infos)
         compressed_size = max(1, len(docx_bytes))
-        ratio = total_declared_size / compressed_size
+        overall_ratio = total_declared_size / compressed_size
+        max_entry_ratio = max(
+            (info.file_size / max(1, info.compress_size) for info in infos if info.file_size > 2048),
+            default=0.0,
+        )
+        ratio = max(overall_ratio, max_entry_ratio)
 
-        if total_declared_size > max_expanded_bytes or ratio > max_compression_ratio:
+        if total_declared_size > eff_max_bytes or ratio > eff_max_ratio:
             raise UploadSecurityError(
                 "The uploaded DOCX file exceeds safe expansion limits (possible decompression bomb) and was rejected."
             )
@@ -124,11 +147,11 @@ def inspect_docx_security(
                 )
 
             if low_name.endswith(".rels"):
-                rels_bytes = _read_zip_entry_bounded(zf, info, max_expanded_bytes)
+                rels_bytes = _read_zip_entry_bounded(zf, info, eff_max_bytes)
                 _validate_docx_relationships(rels_bytes)
 
             if low_name == "docprops/app.xml":
-                app_bytes = _read_zip_entry_bounded(zf, info, max_expanded_bytes)
+                app_bytes = _read_zip_entry_bounded(zf, info, eff_max_bytes)
                 try:
                     root = ET.fromstring(app_bytes)
                     for elem in root.iter():
@@ -145,6 +168,7 @@ def inspect_docx_security(
                     pass
 
         return {
+            "entry_count": entry_count,
             "total_declared_size": total_declared_size,
             "compression_ratio": round(ratio, 2),
         }
