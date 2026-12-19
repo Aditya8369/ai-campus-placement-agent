@@ -1381,6 +1381,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(resume_diff_bp)
     from blueprints.higher_studies import higher_studies_bp
     app.register_blueprint(higher_studies_bp)
+    from blueprints.course_tracker import course_tracker_bp
+    app.register_blueprint(course_tracker_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {

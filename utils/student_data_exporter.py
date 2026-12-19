@@ -453,6 +453,34 @@ def _build_gd_attempts_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple
     )
 
 
+def _build_tracked_courses_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "student_courses")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "course_title",
+            "platform",
+            "course_url",
+            "target_skill",
+            "progress_pct",
+            "status",
+            "resume_line",
+            "notes",
+            "completed_at",
+            "created_at",
+            "updated_at",
+        )
+        if c in cols
+    ]
+    if not wanted or "student_id" not in cols:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM student_courses WHERE student_id = ? ORDER BY updated_at DESC, created_at DESC",
+        (sid,),
+    )
+
+
 _EXPORT_SECTIONS = (
     ("placement_analyses", "analyses", _build_analyses_query, _transform_analysis_row),
     ("job_applications", "job_applications", _build_applications_query, None),
@@ -466,6 +494,7 @@ _EXPORT_SECTIONS = (
     ("coding_submissions", "coding_submissions", _build_coding_submissions_query, _transform_coding_submission_row),
     ("aptitude_attempts", "aptitude_attempts", _build_aptitude_attempts_query, _transform_aptitude_row),
     ("gd_practice_attempts", "gd_practice_attempts", _build_gd_attempts_query, _transform_gd_row),
+    ("tracked_courses", "student_courses", _build_tracked_courses_query, None),
 )
 
 
@@ -482,6 +511,7 @@ def _build_summary_counts(counts: Dict[str, int]) -> Dict[str, int]:
         "coding_submissions_count": counts.get("coding_submissions", 0),
         "aptitude_attempts_count": counts.get("aptitude_attempts", 0),
         "gd_practice_attempts_count": counts.get("gd_practice_attempts", 0),
+        "tracked_courses_count": counts.get("tracked_courses", 0),
     }
 
 
@@ -609,7 +639,13 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
         if manifest.get("analysis_annotations"):
             zf.writestr("analysis_annotations.json", json.dumps(manifest["analysis_annotations"], indent=2))
         zf.writestr("calendar_events.json", json.dumps(manifest["calendar_events"], indent=2))
-        for extra_key in ("batch_comparisons", "coding_submissions", "aptitude_attempts", "gd_practice_attempts"):
+        for extra_key in (
+            "batch_comparisons",
+            "coding_submissions",
+            "aptitude_attempts",
+            "gd_practice_attempts",
+            "tracked_courses",
+        ):
             if manifest.get(extra_key):
                 zf.writestr(f"{extra_key}.json", json.dumps(manifest[extra_key], indent=2))
 
@@ -627,6 +663,7 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
 - **Mock Interviews Completed:** {manifest['summary_counts']['interviews_count']}
 - **Bookmarked Questions:** {manifest['summary_counts']['bookmarks_count']}
 - **Scheduled Calendar Events:** {manifest['summary_counts']['calendar_events_count']}
+- **Tracked Courses:** {manifest['summary_counts']['tracked_courses_count']}
 
 ---
 

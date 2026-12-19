@@ -7380,6 +7380,75 @@
         </div>
       </div>
 
+      <!-- Tracked Courses & Linked Skills Card (#2233) -->
+      {% set ct_summary = course_tracker_summary if course_tracker_summary is defined else {'courses': [], 'completed_courses': [], 'skill_progress_map': {}, 'stats': {'total': 0, 'completed': 0}} %}
+      <div class="p-3 p-md-4 rounded-4 bg-light border mb-4 shadow-xs" id="roadmapCourseTrackerCard" data-csrf-token="{{ csrf_token() }}">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <div>
+            <span class="text-primary fw-semibold text-uppercase small">
+              <i class="fa-solid fa-graduation-cap me-1"></i> Course Progress &amp; Linked Skills
+            </span>
+            <h5 class="fw-bold mb-0 text-dark">Courses Closing Your Roadmap Skill Gaps</h5>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-bold" id="roadmapCourseCountBadge">
+              {{ ct_summary.completed_courses|length }} Completed / {{ ct_summary.courses|length }} Total
+            </span>
+            <a href="/courses" class="btn btn-sm btn-outline-primary rounded-pill px-3">Open Course Tracker</a>
+          </div>
+        </div>
+        <form id="roadmapQuickCourseForm" class="row g-2 mb-3">
+          <div class="col-md-3 col-sm-6">
+            <input type="text" id="rmCourseTitle" class="form-control form-control-sm" placeholder="Course title *" maxlength="160" required aria-label="Course title">
+          </div>
+          <div class="col-md-2 col-sm-6">
+            <input type="text" id="rmCoursePlatform" class="form-control form-control-sm" placeholder="Platform (e.g. Coursera)" maxlength="80" aria-label="Course platform">
+          </div>
+          <div class="col-md-2 col-sm-6">
+            <input type="text" id="rmCourseSkill" class="form-control form-control-sm" placeholder="Target skill" maxlength="100" aria-label="Target skill">
+          </div>
+          <div class="col-md-3 col-sm-6">
+            <input type="url" id="rmCourseUrl" class="form-control form-control-sm" placeholder="Course link (https://...)" maxlength="500" aria-label="Course URL">
+          </div>
+          <div class="col-md-2 col-12 d-flex gap-1">
+            <input type="number" id="rmCoursePct" class="form-control form-control-sm" min="0" max="100" value="0" placeholder="%" aria-label="Progress percentage">
+            <button type="submit" class="btn btn-sm btn-primary text-nowrap">Add</button>
+          </div>
+        </form>
+        <div id="roadmapCourseStatusMsg" class="small d-none mb-2" role="status"></div>
+        <div id="roadmapCoursePanelList" class="d-flex flex-column gap-2">
+          {% if ct_summary.courses %}
+            {% for c in ct_summary.courses %}
+            <div class="p-2 px-3 bg-white rounded-3 border d-flex flex-column gap-1">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="small">
+                  <strong class="text-dark">{{ c.course_title }}</strong>
+                  {% if c.platform %}<span class="text-muted">({{ c.platform }})</span>{% endif %}
+                  {% if c.target_skill %}<span class="badge bg-primary-subtle text-primary border rounded-pill ms-1">{{ c.target_skill }}</span>{% endif %}
+                  {% if c.course_url %}<a href="{{ c.course_url }}" target="_blank" rel="noopener noreferrer" class="ms-1 small"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>{% endif %}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="badge rounded-pill {% if c.is_completed %}bg-success{% elif c.progress_pct > 0 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ c.progress_pct }}%</span>
+                  {% if not c.is_completed %}
+                  <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 roadmap-btn-complete-course" data-course-id="{{ c.id }}">100%</button>
+                  {% endif %}
+                  <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 roadmap-btn-delete-course" data-course-id="{{ c.id }}" aria-label="Delete course">&times;</button>
+                </div>
+              </div>
+              {% if c.is_completed and c.suggested_resume_line %}
+              <div class="p-2 rounded bg-success-subtle border border-success-subtle small d-flex justify-content-between align-items-center gap-2">
+                <span><strong class="text-success">Suggested Resume Line:</strong> {{ c.suggested_resume_line }}</span>
+                <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 text-nowrap btn-copy-resume-line" data-resume-line="{{ c.suggested_resume_line|e }}">Copy</button>
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          {% else %}
+            <p class="small text-muted mb-0">No courses tracked yet. Add a course above to connect it to your roadmap skills and unlock resume lines on completion.</p>
+          {% endif %}
+        </div>
+      </div>
+
       <!-- Week-by-Week Learning Roadmap Timeline (#536, #1237) -->
       <div
         class="timeline-wrapper {% if initial_timeline_roadmap and initial_timeline_roadmap.is_zero_missing and not roadmap_reschedule %}d-none{% endif %}"
@@ -7393,9 +7462,16 @@
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <h5 class="fw-bold mb-0 text-primary">{{ w.week }}</h5>
                 {% if w.skills %}
+                {% set sk_map = {} %}
+                {% if w.skill_statuses is defined and w.skill_statuses %}
+                  {% for ss in w.skill_statuses %}
+                    {% set _ = sk_map.update({ss.skill|lower: ss}) %}
+                  {% endfor %}
+                {% endif %}
                 {% for sk in w.skills %}
-                <span class="badge bg-primary-subtle text-primary border rounded-pill small py-1 px-2">
-                  <i class="fa-solid fa-bullseye me-1"></i>{{ sk }}
+                {% set sk_entry = sk_map.get(sk|lower) %}
+                <span class="badge {% if sk_entry and sk_entry.status == 'completed' %}bg-success-subtle text-success border border-success{% elif sk_entry and sk_entry.status == 'in_progress' %}bg-warning-subtle text-dark border border-warning{% else %}bg-primary-subtle text-primary border{% endif %} rounded-pill small py-1 px-2 roadmap-skill-badge" data-skill-name="{{ sk|e }}">
+                  <i class="fa-solid fa-bullseye me-1"></i>{{ sk }}<span class="roadmap-skill-course-state">{% if sk_entry and sk_entry.status == 'completed' %} &bull; Completed{% elif sk_entry and sk_entry.status == 'in_progress' %} &bull; {{ sk_entry.max_progress_pct }}%{% endif %}</span>
                 </span>
                 {% endfor %}
                 {% endif %}
@@ -9621,6 +9697,7 @@
     });
   })();
 </script>
+<script src="{{ url_for('static', filename='js/course_tracker.js') }}"></script>
 </body>
 
 </html>

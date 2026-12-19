@@ -2377,7 +2377,7 @@ def dashboard(analysis_id: str) -> str:
             "deferred_skills": []
         }
 
-    # Attach learning resource progress to initial timeline roadmap (#885)
+    # Attach learning resource progress & tracked course skill statuses (#885, #2233)
     if current_uid and initial_timeline_roadmap.get("plan"):
         try:
             from utils.learning_resource_service import get_user_resource_progress
@@ -2387,6 +2387,36 @@ def dashboard(analysis_id: str) -> str:
                     cr["status"] = u_prog.get(cr["id"], "not_started")
         except Exception as prog_err:
             logger.warning(f"Error attaching resource progress: {prog_err}")
+
+    course_tracker_summary = {
+        "courses": [],
+        "completed_courses": [],
+        "skill_progress_map": {},
+        "linked_skills": [],
+        "stats": {
+            "total": 0,
+            "completed": 0,
+            "in_progress": 0,
+            "not_started": 0,
+            "linked_skills_total": 0,
+            "linked_skills_completed": 0,
+        },
+    }
+    if current_uid:
+        try:
+            from utils.course_tracker_service import (
+                apply_course_progress_to_roadmap,
+                get_course_tracker_summary,
+            )
+            course_tracker_summary = get_course_tracker_summary(student_id=current_uid)
+            tracked_courses = course_tracker_summary["courses"]
+            if initial_timeline_roadmap.get("plan"):
+                apply_course_progress_to_roadmap(
+                    initial_timeline_roadmap["plan"],
+                    courses=tracked_courses,
+                )
+        except Exception as crs_err:
+            logger.warning(f"Error attaching course tracker roadmap status: {crs_err}")
 
         # Drive Day Checklist Reminder (#651)
     drive_reminder = None
@@ -2458,6 +2488,19 @@ def dashboard(analysis_id: str) -> str:
     roadmap_reschedule = None
     if isinstance(analysis_record.get("results"), dict):
         roadmap_reschedule = analysis_record["results"].get("roadmap_reschedule")
+        if current_uid:
+            try:
+                from utils.course_tracker_service import apply_course_progress_to_roadmap
+                tracked_courses = course_tracker_summary.get("courses", [])
+                if isinstance(roadmap_reschedule, dict) and roadmap_reschedule.get("plan"):
+                    apply_course_progress_to_roadmap(roadmap_reschedule["plan"], courses=tracked_courses)
+                if isinstance(analysis_record["results"].get("learning_roadmap"), list):
+                    apply_course_progress_to_roadmap(
+                        analysis_record["results"]["learning_roadmap"],
+                        courses=tracked_courses,
+                    )
+            except Exception as crs_rm_err:
+                logger.warning(f"Error enriching roadmap_reschedule with courses: {crs_rm_err}")
 
     from utils.comparison_state_helper import classify_comparison_state
     _jm = (analysis_record.get("results") or {}).get("job_match") or {}
@@ -2538,6 +2581,7 @@ def dashboard(analysis_id: str) -> str:
         project_rubric_report=project_rubric_report,
         personal_details_advice=personal_details_advice,
         template_phrase_audit=template_phrase_audit,
+        course_tracker_summary=course_tracker_summary,
     )
 
     return jsonify({
@@ -3004,7 +3048,7 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
         **roadmap_kwargs,
     )
 
-    # Attach user progress if logged in (#885)
+    # Attach user progress if logged in (#885, #2233)
     current_uid = flask_session.get("user_id") or getattr(g, "user_id", None)
     if current_uid and roadmap_data.get("plan"):
         from utils.learning_resource_service import get_user_resource_progress
@@ -3012,6 +3056,11 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
         for wk in roadmap_data["plan"]:
             for cr in wk.get("curated_resources", []):
                 cr["status"] = u_prog.get(cr["id"], "not_started")
+        try:
+            from utils.course_tracker_service import apply_course_progress_to_roadmap
+            apply_course_progress_to_roadmap(roadmap_data["plan"], student_id=current_uid)
+        except Exception as crs_err:
+            logger.warning(f"Error attaching course tracker status to custom roadmap: {crs_err}")
 
     return jsonify(roadmap_data), 200
 
@@ -3179,6 +3228,14 @@ def api_reschedule_analysis_roadmap(analysis_id: str):
         )
     except Exception as db_err:
         logger.warning(f"Could not persist roadmap_reschedule for {analysis_id}: {db_err}")
+
+    _resched_uid = flask_session.get("user_id") or getattr(g, "user_id", None) or analysis_record.get("student_id")
+    if _resched_uid and isinstance(rescheduled, dict) and rescheduled.get("plan"):
+        try:
+            from utils.course_tracker_service import apply_course_progress_to_roadmap
+            apply_course_progress_to_roadmap(rescheduled["plan"], student_id=str(_resched_uid))
+        except Exception as crs_err:
+            logger.warning(f"Error attaching course tracker status to rescheduled roadmap: {crs_err}")
 
     return jsonify(rescheduled), 200
 
