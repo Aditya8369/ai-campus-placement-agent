@@ -5,6 +5,10 @@
 
 ## Overview
 
+- **Total Tables**: 195
+- **Total Columns**: 1883
+- **Foreign Keys**: 13
+- **Database Indexes**: 456 (247 explicit DDL indexes + unique/PK constraint indexes)
 - **Total Tables**: 196
 - **Total Columns**: 1900
 - **Foreign Keys**: 13
@@ -243,6 +247,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`pending_email_changes`](#pending_email_changes) | `new_email` | `TEXT` | **Contact Info** | [Short-Lived Token Expiry + Account Delete](#personal-data-retention--deletion-paths) | Email address used for identification or notifications. |
 | [`pending_email_changes`](#pending_email_changes) | `token_hash` | `TEXT` | **Auth / Verification Token** | [Short-Lived Token Expiry + Account Delete](#personal-data-retention--deletion-paths) | Single-use or session authentication token. |
 | [`pending_email_changes`](#pending_email_changes) | `cancel_token_hash` | `TEXT` | **Auth / Verification Token** | [Short-Lived Token Expiry + Account Delete](#personal-data-retention--deletion-paths) | Single-use or session authentication token. |
+| [`phone_screening_progress`](#phone_screening_progress) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating phone screening checklist and session state. |
 | [`placement_activity_timeline`](#placement_activity_timeline) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`placement_applications`](#placement_applications) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`placement_applications`](#placement_applications) | `notes` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
@@ -744,6 +749,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`pending_email_changes`](#pending_email_changes) | `idx_pec_token` | No | Explicit CREATE INDEX | `token_hash` |
 | [`pending_email_changes`](#pending_email_changes) | `idx_pec_user` | No | Explicit CREATE INDEX | `user_id` |
 | [`pending_email_changes`](#pending_email_changes) | `sqlite_autoindex_pending_email_changes_1` | YES | UNIQUE constraint | `token_hash` |
+| [`phone_screening_progress`](#phone_screening_progress) | `sqlite_autoindex_phone_screening_progress_1` | YES | PRIMARY KEY autoindex | `student_id` |
 | [`placement_activity_timeline`](#placement_activity_timeline) | `idx_placement_timeline_category` | No | Explicit CREATE INDEX | `student_id`, `category`, `event_date` |
 | [`placement_activity_timeline`](#placement_activity_timeline) | `idx_placement_timeline_student` | No | Explicit CREATE INDEX | `student_id`, `event_date` |
 | [`placement_activity_timeline`](#placement_activity_timeline) | `sqlite_autoindex_placement_activity_timeline_1` | YES | PRIMARY KEY autoindex | `id` |
@@ -1071,6 +1077,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`peer_group_members`](#peer_group_members) *(contains sensitive/personal data)*
 - [`peer_mock_scorecards`](#peer_mock_scorecards) *(contains sensitive/personal data)*
 - [`pending_email_changes`](#pending_email_changes) *(contains sensitive/personal data)*
+- [`phone_screening_progress`](#phone_screening_progress) *(contains sensitive/personal data)*
 - [`placement_activity_timeline`](#placement_activity_timeline) *(contains sensitive/personal data)*
 - [`placement_applications`](#placement_applications) *(contains sensitive/personal data)*
 - [`placement_cell_batches`](#placement_cell_batches)
@@ -3526,6 +3533,21 @@ Pending email change requests holding confirmation and security cancellation tok
 
 - **Foreign Keys:** None
 - **Indexes:** `idx_pec_cancel_token` (cancel_token_hash; c); `idx_pec_token` (token_hash; c); `idx_pec_user` (user_id; c); `sqlite_autoindex_pending_email_changes_1` (token_hash; UNIQUE u)
+
+## phone_screening_progress
+
+Stores per-student quiet-call pre-flight checklist progress and latest 5-minute phone screening simulation summary.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `student_id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating phone screening checklist and session state. |
+| `checklist_json` | `TEXT` | `NOT NULL, DEFAULT '[]'` | NO | `'[]'` |  | No | — | `checklist_json` field stored on `phone_screening_progress`. |
+| `last_session_json` | `TEXT` | `NOT NULL, DEFAULT '{}'` | NO | `'{}'` |  | No | — | `last_session_json` field stored on `phone_screening_progress`. |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `sqlite_autoindex_phone_screening_progress_1` (student_id; UNIQUE pk)
+- **Table Checks:** `checklist_json TEXT NOT NULL DEFAULT '[]'`
 
 ## placement_activity_timeline
 

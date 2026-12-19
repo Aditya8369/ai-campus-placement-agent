@@ -1,0 +1,95 @@
+{
+  "max_duration_seconds": 300,
+  "recommended_seconds_per_question": 40,
+  "questions": [
+    {
+      "id": "ps_intro",
+      "topic": "Introduction",
+      "recruiter_prompt": "Hi! Thanks for hopping on a quick 5-minute call. Could you give me a brief 30-second overview of your background and core skills?",
+      "target_seconds": 40,
+      "expected_cues": ["degree", "semester", "year", "b.tech", "btech", "mca", "python", "java", "project", "intern", "graduate", "build", "engineering", "developer"],
+      "tip": "Lead with your degree/graduation year, top 2–3 skills relevant to the role, and one concrete project or internship outcome.",
+      "sample_strong_answer": "I am a final-year Computer Science student graduating in May 2027, focused on Python and backend APIs. Last summer I interned at a fintech startup where I built automated Flask endpoints that cut report generation latency by 35%."
+    },
+    {
+      "id": "ps_availability",
+      "topic": "Availability",
+      "recruiter_prompt": "When would you be available to start if selected, and do you have any upcoming exams or academic commitments?",
+      "target_seconds": 35,
+      "expected_cues": ["immediate", "immediately", "june", "july", "may", "january", "february", "week", "month", "exam", "semester", "available", "start", "date", "full-time", "internship"],
+      "tip": "Give a concrete earliest start month/date and proactively mention any brief exam leave dates so scheduling stays smooth.",
+      "sample_strong_answer": "I can join full-time starting June 15 right after my final university exams wrap up in late May, and I have no other competing commitments after that date."
+    },
+    {
+      "id": "ps_notice",
+      "topic": "Notice & NOC",
+      "recruiter_prompt": "Are you currently serving a notice period, or do you need a college No Objection Certificate (NOC) before joining?",
+      "target_seconds": 35,
+      "expected_cues": ["notice", "noc", "college", "university", "fresher", "days", "week", "approval", "ready", "no notice", "immediate"],
+      "tip": "Clarify whether you are a fresher with zero notice period or how many days your current team or placement cell needs for an NOC.",
+      "sample_strong_answer": "As a graduating fresher, I have no employer notice period. My placement office typically issues an academic NOC within 3 working days once an offer letter is shared."
+    },
+    {
+      "id": "ps_location",
+      "topic": "Location & Relocation",
+      "recruiter_prompt": "This team works hybrid from Bengaluru or Hyderabad. Are you comfortable with relocation or commuting on-site 3 days a week?",
+      "target_seconds": 35,
+      "expected_cues": ["relocate", "relocation", "hybrid", "onsite", "on-site", "bengaluru", "bangalore", "hyderabad", "city", "flexible", "comfortable", "open", "willing", "yes"],
+      "tip": "State clearly whether you can relocate or commute hybrid without ambiguity, and mention any practical timeline if moving cities.",
+      "sample_strong_answer": "Yes, I am completely open to relocating to Bengaluru or Hyderabad and comfortable working in a 3-day hybrid model."
+    },
+    {
+      "id": "ps_expectations",
+      "topic": "Expectations",
+      "recruiter_prompt": "What are your compensation or stipend expectations for this role, and what are you prioritizing most in your first team?",
+      "target_seconds": 40,
+      "expected_cues": ["lpa", "ctc", "stipend", "standard", "band", "market", "range", "flexible", "learning", "mentorship", "growth", "compensation", "open", "package"],
+      "tip": "Anchor politely around standard campus bands or a realistic range while highlighting learning, mentorship, and impact.",
+      "sample_strong_answer": "I am open to your standard entry-level compensation band for this role, and for a campus offer I prioritize strong engineering mentorship and production ownership."
+    },
+    {
+      "id": "ps_motivation",
+      "topic": "Motivation & Fit",
+      "recruiter_prompt": "Why did you apply to our company specifically, and why does this entry-level role fit what you want to do?",
+      "target_seconds": 40,
+      "expected_cues": ["company", "product", "team", "scale", "domain", "role", "skill", "match", "interested", "excited", "build", "learn", "problem", "customer"],
+      "tip": "Connect one specific aspect of the company's product or engineering work with two strengths from your resume.",
+      "sample_strong_answer": "I follow your payments reliability engineering blog and want to apply my SQL and distributed backend coursework to high-throughput financial APIs where reliability directly helps users."
+    },
+    {
+      "id": "ps_logistics",
+      "topic": "Eligibility & Next Steps",
+      "recruiter_prompt": "Lastly, are you eligible to work without sponsorship constraints here, and what time windows work best if we schedule the technical round this week?",
+      "target_seconds": 35,
+      "expected_cues": ["eligible", "work", "authorized", "citizen", "visa", "afternoon", "morning", "weekday", "flexible", "schedule", "time", "available", "slot"],
+      "tip": "Confirm work eligibility concisely and provide 2–3 clear weekday time windows for the next round.",
+      "sample_strong_answer": "Yes, I am fully authorized to work locally without visa sponsorship. For the next technical round, I am free Tuesday through Friday between 2 PM and 6 PM IST."
+    }
+  ],
+  "quiet_call_checklist": [
+    {
+      "id": "qc_quiet_room",
+      "label": "Booked or moved to a quiet room with doors closed and no background TV/crowd noise"
+    },
+    {
+      "id": "qc_dnd_devices",
+      "label": "Switched phone and laptop notifications to Do Not Disturb mode"
+    },
+    {
+      "id": "qc_signal_battery",
+      "label": "Checked cellular/Wi-Fi signal strength and battery level (above 50% or plugged in)"
+    },
+    {
+      "id": "qc_headset_mic",
+      "label": "Tested wired earphones or microphone input so your voice sounds clear without echo"
+    },
+    {
+      "id": "qc_notes_open",
+      "label": "Kept your resume PDF, job description, and key dates (start date, NOC window) visible"
+    },
+    {
+      "id": "qc_pen_paper",
+      "label": "Kept a pen and notepad ready to jot down recruiter name, CTC band, and next-round dates"
+    }
+  ]
+}

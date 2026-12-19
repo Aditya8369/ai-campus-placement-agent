@@ -1063,6 +1063,16 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_023_phone_screening_progress(cursor: sqlite3.Cursor) -> None:
+    """Create phone_screening_progress table for quiet-call checklist & screening runs (#2229)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS phone_screening_progress (
+            student_id TEXT PRIMARY KEY,
+            checklist_json TEXT NOT NULL DEFAULT '[]',
+            last_session_json TEXT NOT NULL DEFAULT '{}',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
 def _migration_023_announcement_webhooks(cursor: sqlite3.Cursor) -> None:
     """Create encrypted webhook channel settings and idempotent delivery log tables (#2225)."""
     cursor.execute("""
@@ -1292,6 +1302,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
+    Migration("023_phone_screening_progress", "Create phone_screening_progress table for quiet-call checklist persistence", _migration_023_phone_screening_progress),
     Migration("023_announcement_webhooks", "Create encrypted announcement webhook settings and delivery tables", _migration_023_announcement_webhooks),
     Migration("023_student_referral_invites", "Create student referral invite code and signup count tables", _migration_023_student_referral_invites),
     Migration("023_placement_qa_forum", "Create placement Q&A questions, answers, votes, and moderation report tables", _migration_023_placement_qa_forum),

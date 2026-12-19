@@ -158,6 +158,8 @@
       "description": "Tracks database schema migration versions applied to the database.",
       "default_retention": "catalog_reference"
     },
+    "phone_screening_progress": {
+      "description": "Stores per-student quiet-call pre-flight checklist progress and latest 5-minute phone screening simulation summary.",
     "announcement_webhook_channels": {
       "description": "Admin-configured Slack or Discord webhook destinations stored encrypted at rest with masked display URLs.",
       "default_retention": "system_telemetry"
@@ -301,6 +303,8 @@
       "pii_category": "Network / IP",
       "retention_ref": "ip_anonymization"
     },
+    "phone_screening_progress.student_id": {
+      "description": "Owning student account ID isolating phone screening checklist and session state.",
     "announcement_webhook_channels.webhook_url_encrypted": {
       "description": "Authenticated-encrypted Slack/Discord webhook URL secret (never returned in full after saving).",
       "personal_data": false,
