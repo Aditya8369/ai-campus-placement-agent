@@ -14,6 +14,7 @@ from utils.prompt_loader import (
     PromptTemplate,
     PromptTemplateError,
     RenderedPrompt,
+    _extract_placeholders,
     clear_prompt_cache,
     get_prompt_version as _loader_get_prompt_version,
     list_prompts,
@@ -42,6 +43,7 @@ USER_DATA_PLACEHOLDER_TYPES: Dict[str, str] = {
     "practice_text": "candidate_practice_speech",
     "contribution_text": "candidate_gd_contribution",
     "candidate_code": "candidate_code",
+    "candidate_submission_json": "candidate_submission",
 }
 
 
@@ -170,7 +172,13 @@ def __getattr__(name: str):
     template_name, part = spec
     tpl = load_prompt(template_name)
     if part == "system":
-        return build_secure_system_instruction(tpl.system_instruction)
+        sys_text = tpl.system_instruction
+        if not _extract_placeholders(sys_text):
+            try:
+                sys_text = sys_text.format()
+            except Exception:
+                pass
+        return build_secure_system_instruction(sys_text)
     return tpl.user_template
 
 

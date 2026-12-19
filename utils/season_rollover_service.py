@@ -22,6 +22,7 @@ import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 from db.connection import get_connection, get_table_columns, table_exists
+from utils.sql_safety import placeholder_list, require_allowlisted
 
 logger = logging.getLogger(__name__)
 
@@ -79,10 +80,12 @@ def _parse_batch_year(raw_year: Any) -> Optional[int]:
 def _ensure_cols(cursor: sqlite3.Cursor, tbl: str, cols: List[Tuple[str, str]]) -> None:
     if not table_exists(cursor, tbl):
         return
+    from utils.sql_safety import build_alter_add_column_sql
+
     existing = set(get_table_columns(cursor, tbl))
     for col_name, col_def in cols:
         if col_name not in existing:
-            cursor.execute(f"ALTER TABLE {tbl} ADD COLUMN {col_name} {col_def}")
+            cursor.execute(build_alter_add_column_sql(tbl, col_name, col_def))
 
 
 def ensure_season_rollover_schema(cursor: sqlite3.Cursor) -> None:
@@ -327,17 +330,18 @@ def _collect_rollover_candidates(
             role_expr = "COALESCE(LOWER(role), 'student')" if "role" in user_cols else "'student'"
             selected_users: Dict[str, Dict[str, Any]] = {}
 
+            from utils.sql_safety import placeholder_list
+
             if matched_user_ids:
-                placeholders = ",".join("?" for _ in matched_user_ids)
+                placeholders = placeholder_list(len(matched_user_ids))
                 cursor.execute(
-                    f"""
-                    SELECT id, name, email, account_status, is_read_only, graduated_batch_year, rollover_id,
-                           {role_expr} AS user_role
-                    FROM users
-                    WHERE id IN ({placeholders})
-                      AND COALESCE(is_read_only, 0) = 0
-                      AND {role_expr} != 'admin'
-                    """,
+                    "SELECT id, name, email, account_status, is_read_only, graduated_batch_year, rollover_id, "
+                    + role_expr
+                    + " AS user_role FROM users WHERE id IN ("
+                    + placeholders
+                    + ") AND COALESCE(is_read_only, 0) = 0 AND "
+                    + role_expr
+                    + " != 'admin'",
                     matched_user_ids,
                 )
                 for row in cursor.fetchall():
@@ -346,15 +350,12 @@ def _collect_rollover_candidates(
 
             # Also match any users already carrying graduated_batch_year <= batch_year
             cursor.execute(
-                f"""
-                SELECT id, name, email, account_status, is_read_only, graduated_batch_year, rollover_id,
-                       {role_expr} AS user_role
-                FROM users
-                WHERE graduated_batch_year IS NOT NULL
-                  AND graduated_batch_year <= ?
-                  AND COALESCE(is_read_only, 0) = 0
-                  AND {role_expr} != 'admin'
-                """,
+                "SELECT id, name, email, account_status, is_read_only, graduated_batch_year, rollover_id, "
+                + role_expr
+                + " AS user_role FROM users WHERE graduated_batch_year IS NOT NULL "
+                "AND graduated_batch_year <= ? AND COALESCE(is_read_only, 0) = 0 AND "
+                + role_expr
+                + " != 'admin'",
                 (batch_year,),
             )
             for row in cursor.fetchall():
@@ -610,13 +611,24 @@ def apply_season_rollover(
             "records": candidates,
         }
 
+        from utils.sql_safety import placeholder_list, require_allowlisted
+
+        rollover_archive_tables = {
+            "job_applications",
+            "placement_applications",
+            "drive_logistics_plans",
+            "preparation_calendar_events",
+            "application_deadline_reminders",
+        }
+
         def _archive_ids(tbl: str, ids: List[str]) -> None:
             if not ids or not table_exists(cursor, tbl):
                 return
-            ph = ",".join("?" for _ in ids)
+            valid_tbl = require_allowlisted(tbl, rollover_archive_tables, kind="table")
+            ph = placeholder_list(len(ids))
             cursor.execute(
-                f"UPDATE {tbl} SET archived_at = ?, archived_season = ?, rollover_id = ? "
-                f"WHERE id IN ({ph}) AND archived_at IS NULL",
+                "UPDATE " + valid_tbl + " SET archived_at = ?, archived_season = ?, rollover_id = ? "
+                "WHERE id IN (" + ph + ") AND archived_at IS NULL",
                 [now_iso, label, rollover_id, *ids],
             )
 
@@ -628,29 +640,29 @@ def apply_season_rollover(
 
         ann_ids = [a["id"] for a in rollback_snapshot["announcements"]]
         if ann_ids and table_exists(cursor, "announcements"):
-            ph = ",".join("?" for _ in ann_ids)
+            ph = placeholder_list(len(ann_ids))
             cursor.execute(
-                f"UPDATE announcements SET archived_at = ?, archived_season = ?, rollover_id = ?, "
-                f"is_active = 0 WHERE id IN ({ph}) AND archived_at IS NULL",
+                "UPDATE announcements SET archived_at = ?, archived_season = ?, rollover_id = ?, "
+                "is_active = 0 WHERE id IN (" + ph + ") AND archived_at IS NULL",
                 [now_iso, label, rollover_id, *ann_ids],
             )
 
         prof_ids = [p["student_id"] for p in rollback_snapshot["alumni_profiles"]]
         if prof_ids and table_exists(cursor, "student_profiles"):
-            ph = ",".join("?" for _ in prof_ids)
+            ph = placeholder_list(len(prof_ids))
             cursor.execute(
-                f"UPDATE student_profiles SET is_alumni = 1, alumni_since = ?, rollover_id = ? "
-                f"WHERE student_id IN ({ph})",
+                "UPDATE student_profiles SET is_alumni = 1, alumni_since = ?, rollover_id = ? "
+                "WHERE student_id IN (" + ph + ")",
                 [now_iso, rollover_id, *prof_ids],
             )
 
         usr_ids = [u["id"] for u in rollback_snapshot["alumni_users"]]
         if usr_ids and table_exists(cursor, "users"):
-            ph = ",".join("?" for _ in usr_ids)
+            ph = placeholder_list(len(usr_ids))
             cursor.execute(
-                f"UPDATE users SET account_status = 'alumni', is_read_only = 1, "
-                f"graduated_batch_year = COALESCE(graduated_batch_year, ?), rollover_id = ? "
-                f"WHERE id IN ({ph})",
+                "UPDATE users SET account_status = 'alumni', is_read_only = 1, "
+                "graduated_batch_year = COALESCE(graduated_batch_year, ?), rollover_id = ? "
+                "WHERE id IN (" + ph + ")",
                 [batch_year, rollover_id, *usr_ids],
             )
 
@@ -739,15 +751,28 @@ def undo_season_rollover(
 
         snapshot = json.loads(row["rollback_snapshot_json"])
 
+        _unarchive_allowlist = (
+            "job_applications",
+            "placement_applications",
+            "drive_logistics_plans",
+            "preparation_calendar_events",
+            "application_deadline_reminders",
+        )
+
         def _unarchive_ids(tbl: str, ids: List[str]) -> None:
-            if not ids or not table_exists(cursor, tbl):
+            safe_tbl = require_allowlisted(tbl, _unarchive_allowlist, kind="table")
+            if not ids or not table_exists(cursor, safe_tbl):
                 return
-            ph = ",".join("?" for _ in ids)
-            cursor.execute(
-                f"UPDATE {tbl} SET archived_at = NULL, archived_season = NULL, rollover_id = NULL "
-                f"WHERE id IN ({ph}) AND rollover_id = ?",
-                [*ids, rid],
+            ph = placeholder_list(len(ids))
+            sql = (
+                "UPDATE "
+                + safe_tbl
+                + " SET archived_at = NULL, archived_season = NULL, rollover_id = NULL "
+                + "WHERE id IN ("
+                + ph
+                + ") AND rollover_id = ?"
             )
+            cursor.execute(sql, [*ids, rid])
 
         _unarchive_ids("job_applications", snapshot.get("job_application_ids", []))
         _unarchive_ids("placement_applications", snapshot.get("placement_application_ids", []))

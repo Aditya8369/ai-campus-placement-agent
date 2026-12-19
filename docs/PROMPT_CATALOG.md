@@ -37,15 +37,15 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 
 ### `analysis`
 - **File:** `prompts/analysis.txt`
-- **Version:** `1.0.0`
-- **Purpose:** Performs full resume analysis against an optional job description and company profile.
+- **Version:** `1.1.0`
+- **Purpose:** Performs full resume analysis against an optional job description and company profile, with fixed rules and output JSON schema isolated in `=== SYSTEM ===` and delimited candidate/JD data in `=== USER ===` (#2075).
 - **Input Fields:** `company_name`, `company_details`, `job_description`, `resume_text`
 - **Expected Output Schema:** JSON object containing `resume_analysis` (`ats_score`, `summary`, `strengths`, `weaknesses`, `grammar_suggestions`, `formatting_suggestions`, `project_feedback`, `experience_feedback`, `missing_skills`, `overall_recommendation`), `job_match` (`match_percentage`, `matched_skills`, `required_certifications`, `recommended_improvements`, `top_5_resume_changes`, `skill_gap`), `interview_questions`, and `learning_roadmap`.
 - **Known Failure Modes:** Truncated or non-JSON output on very long resumes (retried via `analysis_json_retry`); AI service unavailability triggers rule-based basic analysis fallback.
 
 ### `analysis_json_retry`
 - **File:** `prompts/analysis_json_retry.txt`
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Purpose:** Re-prompts the model to return strictly valid JSON when `analysis` returns malformed JSON.
 - **Input Fields:** `original_prompt`
 - **Expected Output Schema:** Single valid JSON object matching the `analysis` schema.
@@ -85,7 +85,7 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 
 ### `cover_letter`
 - **File:** `prompts/cover_letter.txt`
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Purpose:** Drafts a tailored 3–4 paragraph cover letter grounded strictly in the student's resume and JD.
 - **Input Fields:** `resume_text`, `job_description`, `company_name`, `role_title`, `tone`
 - **Expected Output Schema:** JSON object with `cover_letter`, `matched_skills`, `paragraph_count`, `word_count`, `tone`, `company_name`.
@@ -109,7 +109,7 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 
 ### `hr_answer_review`
 - **File:** `prompts/hr_answer_review.txt`
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Purpose:** Reviews a student's prepared HR interview answer for clarity, length, and red flags.
 - **Input Fields:** `candidate_submission_json`
 - **Expected Output Schema:** JSON object with `clarity_score`, `clarity_feedback`, `length_assessment`, `length_feedback`, `red_flags_detected`, `strengths`, `suggestions`.
@@ -165,7 +165,7 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 
 ### `section_retry_interview_questions`
 - **File:** `prompts/section_retry_interview_questions.txt`
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Purpose:** Retries generating only the `interview_questions` section when a partial analysis fails.
 - **Input Fields:** `company_name`, `target_role`, `job_description`, `resume_text`
 - **Expected Output Schema:** JSON object with `interview_questions` array (`category`, `difficulty`, `question`, `expected_focus`).
@@ -173,7 +173,7 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 
 ### `section_retry_job_match`
 - **File:** `prompts/section_retry_job_match.txt`
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Purpose:** Retries generating only the `job_match` section when a partial analysis fails.
 - **Input Fields:** `company_name`, `target_role`, `job_description`, `resume_text`
 - **Expected Output Schema:** JSON object with `match_percentage`, `matched_keywords`, `missing_keywords`, `resume_changes`.
@@ -181,7 +181,7 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 
 ### `section_retry_roadmap`
 - **File:** `prompts/section_retry_roadmap.txt`
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Purpose:** Retries generating only the 6-week `learning_roadmap` section when a partial analysis fails.
 - **Input Fields:** `company_name`, `target_role`, `job_description`, `resume_text`
 - **Expected Output Schema:** JSON object with `learning_roadmap` array (`week`, `estimated_hours`, `topics`, `coding_practice`, `mini_projects`, `interview_questions`, `revision_tasks`).
@@ -189,7 +189,7 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 
 ### `section_retry_skill_gaps`
 - **File:** `prompts/section_retry_skill_gaps.txt`
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Purpose:** Retries generating only the `skill_gaps` section when a partial analysis fails.
 - **Input Fields:** `company_name`, `target_role`, `job_description`, `resume_text`
 - **Expected Output Schema:** JSON object with `skill_gaps` array (`skill`, `importance`, `learning_time`, `priority`, `learning_resource`, `project_suggestion`).
@@ -221,7 +221,7 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 
 ### `summary`
 - **File:** `prompts/summary.txt`
-- **Version:** `1.0.0`
+- **Version:** `1.1.0`
 - **Purpose:** Produces the grounded executive summary, strengths, weaknesses, and formatting/grammar tips for a resume.
 - **Input Fields:** `company_name`, `target_role`, `job_description`, `resume_text`
 - **Expected Output Schema:** JSON object with `strengths`, `weaknesses`, `grammar_suggestions`, `formatting_suggestions`, `summary`.
@@ -234,7 +234,7 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 ### `CoordinatorAgent._build_coordinator_prompt`
 - **File:** `agents/coordinator.py`
 - **Version:** `Config.PROMPT_VERSION` (default `2026.12.1`)
-- **Purpose:** Builds the structured multi-agent placement evaluation prompt used by `CoordinatorAgent.run()` when executing cached/versioned Gemini evaluations.
-- **Input Fields:** `resume_text` (truncated to 8,000 chars), `selected_options` (`company_name`, `target_role`, `job_description` truncated to 4,000 chars)
+- **Purpose:** Builds separated `(system_instruction, user_prompt)` via `_build_coordinator_prompt_parts()` for `CoordinatorAgent.run()` and `analyze_stream()`, keeping fixed instructions/output schemas in `system_instruction` and delimited `<untrusted_candidate_resume>` / `<untrusted_job_description>` data blocks in `user_prompt` (#2075).
+- **Input Fields:** `resume_text` (truncated to 8,000 chars), `selected_options` (`company_name`, `target_role`, `job_description` bounded by `JOB_DESCRIPTION_MAX_CHARS`)
 - **Expected Output Schema:** Structured JSON dictionary matching the coordinator placement analysis schema, tagged with `Config.PROMPT_VERSION`.
-- **Known Failure Modes:** Non-dictionary model response raises `ValueError`; long inputs beyond 4,000/8,000 chars are truncated prior to prompt construction.
+- **Known Failure Modes:** Non-dictionary model response raises `ValueError`; long inputs exceeding configured limits are truncated prior to prompt construction.

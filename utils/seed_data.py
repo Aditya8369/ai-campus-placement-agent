@@ -94,14 +94,37 @@ def get_seed_status(db_path: Optional[Union[str, Path]] = None) -> Dict[str, Any
         return {"database_exists": False, "target_path": str(target), "counts": {}}
 
     conn = sqlite3.connect(target)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
 
+    from utils.sql_safety import build_select_sql, require_allowlisted
+
+    seed_count_tables = {
+        "analyses",
+        "interviews",
+        "job_applications",
+        "interview_preparation_notes",
+        "analysis_annotations",
+        "saved_job_descriptions",
+        "student_profiles",
+    }
+    seed_id_cols = {"id", "student_id"}
+
     def _count(table: str, id_col: str = "id") -> Tuple[int, int]:
         try:
-            cursor.execute(f"SELECT COUNT(*) FROM {table}")
+            valid_table = require_allowlisted(table, seed_count_tables, kind="table")
+            valid_col = require_allowlisted(id_col, seed_id_cols, kind="column")
+            cursor.execute(build_select_sql(valid_table, ("COUNT(*)",), table_allowlist=seed_count_tables))
             total = cursor.fetchone()[0]
-            cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE {id_col} LIKE 'seed_%'")
+            cursor.execute(
+                build_select_sql(
+                    valid_table,
+                    ("COUNT(*)",),
+                    where_sql="WHERE " + valid_col + " LIKE 'seed_%'",
+                    table_allowlist=seed_count_tables,
+                )
+            )
             seed_count = cursor.fetchone()[0]
             return seed_count, total
         except sqlite3.OperationalError:
@@ -112,7 +135,10 @@ def get_seed_status(db_path: Optional[Union[str, Path]] = None) -> Dict[str, Any
     try:
         cursor.execute("SELECT COUNT(*) FROM users")
         total_users = cursor.fetchone()[0]
-        cursor.execute(f"SELECT COUNT(*) FROM users WHERE id LIKE 'seed_%' OR email LIKE '%{SEED_EMAIL_DOMAIN}'")
+        cursor.execute(
+            "SELECT COUNT(*) FROM users WHERE id LIKE 'seed_%' OR email LIKE ?",
+            (f"%{SEED_EMAIL_DOMAIN}",),
+        )
         seed_users = cursor.fetchone()[0]
     except sqlite3.OperationalError:
         pass
@@ -157,12 +183,16 @@ def reset_seed_data(
         return {"deleted_seed_records": 0, "message": "Database file does not exist."}
 
     if reset_all:
+        from utils.sql_safety import require_valid_identifier
+
         conn = sqlite3.connect(target)
+        conn.execute("PRAGMA foreign_keys = ON")
         cursor = conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
         tables = [row[0] for row in cursor.fetchall()]
         for tbl in tables:
-            cursor.execute(f"DROP TABLE IF EXISTS {tbl}")
+            valid_tbl = require_valid_identifier(tbl, kind="table")
+            cursor.execute("DROP TABLE IF EXISTS " + valid_tbl)
         conn.commit()
         conn.close()
 
@@ -171,29 +201,30 @@ def reset_seed_data(
         return {"all_tables_reset": len(tables), "message": f"Completely reset all tables in {target.name}."}
 
     conn = sqlite3.connect(target)
+    conn.execute("PRAGMA foreign_keys = ON")
     cursor = conn.cursor()
     deleted_counts: Dict[str, int] = {}
 
     tables_and_queries = [
-        ("analyses", "DELETE FROM analyses WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("interviews", "DELETE FROM interviews WHERE id LIKE 'seed_%' OR analysis_id LIKE 'seed_%'"),
-        ("job_applications", "DELETE FROM job_applications WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("interview_preparation_notes", "DELETE FROM interview_preparation_notes WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("analysis_annotations", "DELETE FROM analysis_annotations WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("saved_job_descriptions", "DELETE FROM saved_job_descriptions WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("student_profiles", "DELETE FROM student_profiles WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("users", f"DELETE FROM users WHERE id LIKE 'seed_%' OR email LIKE '%{SEED_EMAIL_DOMAIN}'"),
-        ("batch_comparisons", "DELETE FROM batch_comparisons WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("coding_submissions", "DELETE FROM coding_submissions WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("technical_self_assessments", "DELETE FROM technical_self_assessments WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
-        ("student_streaks", "DELETE FROM student_streaks WHERE student_id LIKE 'seed_%'"),
-        ("preparation_activity_log", "DELETE FROM preparation_activity_log WHERE student_id LIKE 'seed_%'"),
-        ("preparation_calendar_events", "DELETE FROM preparation_calendar_events WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'"),
+        ("analyses", "DELETE FROM analyses WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("interviews", "DELETE FROM interviews WHERE id LIKE 'seed_%' OR analysis_id LIKE 'seed_%'", ()),
+        ("job_applications", "DELETE FROM job_applications WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("interview_preparation_notes", "DELETE FROM interview_preparation_notes WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("analysis_annotations", "DELETE FROM analysis_annotations WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("saved_job_descriptions", "DELETE FROM saved_job_descriptions WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("student_profiles", "DELETE FROM student_profiles WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("users", "DELETE FROM users WHERE id LIKE 'seed_%' OR email LIKE ?", (f"%{SEED_EMAIL_DOMAIN}",)),
+        ("batch_comparisons", "DELETE FROM batch_comparisons WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("coding_submissions", "DELETE FROM coding_submissions WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("technical_self_assessments", "DELETE FROM technical_self_assessments WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
+        ("student_streaks", "DELETE FROM student_streaks WHERE student_id LIKE 'seed_%'", ()),
+        ("preparation_activity_log", "DELETE FROM preparation_activity_log WHERE student_id LIKE 'seed_%'", ()),
+        ("preparation_calendar_events", "DELETE FROM preparation_calendar_events WHERE id LIKE 'seed_%' OR student_id LIKE 'seed_%'", ()),
     ]
 
-    for table_name, delete_sql in tables_and_queries:
+    for table_name, delete_sql, delete_params in tables_and_queries:
         try:
-            cursor.execute(delete_sql)
+            cursor.execute(delete_sql, delete_params)
             deleted_counts[table_name] = cursor.rowcount
         except sqlite3.OperationalError:
             deleted_counts[table_name] = 0
@@ -236,6 +267,7 @@ def seed_development_data(
         reset_seed_data(target)
 
     conn = sqlite3.connect(target)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
 

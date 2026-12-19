@@ -68,7 +68,8 @@ def _migration_001_core_schema(cursor: sqlite3.Cursor) -> None:
             evaluation_json TEXT NOT NULL DEFAULT '{}',
             attempt_number INTEGER NOT NULL DEFAULT 1,
             submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(session_id, question_index)
+            UNIQUE(session_id, question_index),
+            FOREIGN KEY (session_id) REFERENCES interviews (id) ON DELETE CASCADE
         )
     """)
     cursor.execute("""
@@ -267,8 +268,10 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_job_app_contacts_app ON job_application_contacts (application_id, student_id)")
 
     # Ensure deadline_date (#477) and metadata columns are verified in job_applications
+    from utils.sql_safety import build_alter_add_column_sql
+
     app_cols = set(get_table_columns(cursor, "job_applications"))
-    for col_name, col_def in [
+    migration_003_cols = (
         ("location", "TEXT DEFAULT 'Remote'"),
         ("job_type", "TEXT DEFAULT 'Full-Time'"),
         ("experience_level", "TEXT DEFAULT 'Entry-Level'"),
@@ -278,9 +281,19 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
         ("resume_version", "INTEGER"),
         ("job_description_snapshot", "TEXT"),
         ("tags", "TEXT DEFAULT ''"),
-    ]:
+    )
+    allowed_names = {c[0] for c in migration_003_cols}
+    for col_name, col_def in migration_003_cols:
         if col_name not in app_cols:
-            cursor.execute(f"ALTER TABLE job_applications ADD COLUMN {col_name} {col_def}")
+            cursor.execute(
+                build_alter_add_column_sql(
+                    "job_applications",
+                    col_name,
+                    col_def,
+                    table_allowlist={"job_applications"},
+                    column_allowlist=allowed_names,
+                )
+            )
 
 
 def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> None:
@@ -1060,6 +1073,210 @@ def _migration_023_phone_screening_progress(cursor: sqlite3.Cursor) -> None:
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
+def _migration_023_announcement_webhooks(cursor: sqlite3.Cursor) -> None:
+    """Create encrypted webhook channel settings and idempotent delivery log tables (#2225)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_webhook_channels (
+            id TEXT PRIMARY KEY,
+            channel_type TEXT NOT NULL,
+            channel_label TEXT NOT NULL DEFAULT 'Announcements',
+            webhook_url_encrypted TEXT NOT NULL,
+            masked_url TEXT NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            updated_by TEXT NOT NULL DEFAULT 'admin',
+def _migration_023_student_referral_invites(cursor: sqlite3.Cursor) -> None:
+    """Create stable per-student invite codes and privacy-safe referral signup counts (#2223)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS student_referral_codes (
+            student_id TEXT PRIMARY KEY,
+            invite_code TEXT UNIQUE NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS student_referral_signups (
+            id TEXT PRIMARY KEY,
+            referrer_student_id TEXT NOT NULL,
+            invitee_student_id TEXT UNIQUE NOT NULL,
+def _migration_023_placement_qa_forum(cursor: sqlite3.Cursor) -> None:
+    """Create peer Placement Q&A forum questions, answers, votes, and reports tables (#2222)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS placement_qa_questions (
+            id TEXT PRIMARY KEY,
+            author_user_id TEXT NOT NULL,
+            author_label TEXT NOT NULL DEFAULT 'Student',
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            company_tag TEXT NOT NULL DEFAULT '',
+            round_tag TEXT NOT NULL DEFAULT '',
+            topic_tag TEXT NOT NULL DEFAULT '',
+            upvote_count INTEGER NOT NULL DEFAULT 0,
+            answer_count INTEGER NOT NULL DEFAULT 0,
+            accepted_answer_id TEXT,
+            is_reported INTEGER NOT NULL DEFAULT 0,
+            report_count INTEGER NOT NULL DEFAULT 0,
+            moderation_status TEXT NOT NULL DEFAULT 'approved',
+def _migration_023_hackathon_achievements(cursor: sqlite3.Cursor) -> None:
+    """Create hackathon_achievements table for tracking hackathons, contests, and resume bullet suggestions (#2220)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS hackathon_achievements (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            event_name TEXT NOT NULL,
+            event_date TEXT NOT NULL,
+            event_year INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            project_name TEXT NOT NULL,
+            result TEXT NOT NULL,
+            project_link TEXT DEFAULT '',
+            added_to_resume INTEGER NOT NULL DEFAULT 0,
+            suggested_bullets_json TEXT NOT NULL DEFAULT '[]',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_webhook_deliveries (
+            id TEXT PRIMARY KEY,
+            announcement_id TEXT NOT NULL,
+            channel_id TEXT NOT NULL,
+            channel_type TEXT NOT NULL,
+            is_test INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'pending',
+            attempt_count INTEGER NOT NULL DEFAULT 0,
+            http_status INTEGER,
+            error_message TEXT NOT NULL DEFAULT '',
+            last_attempt_at TIMESTAMP,
+            delivered_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(channel_id, announcement_id)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_wh_deliveries_created "
+        "ON announcement_webhook_deliveries(created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_wh_deliveries_status "
+        "ON announcement_webhook_deliveries(status, last_attempt_at DESC)"
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_questions_created "
+        "ON placement_qa_questions(moderation_status, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_questions_votes "
+        "ON placement_qa_questions(moderation_status, upvote_count DESC, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_questions_tags "
+        "ON placement_qa_questions(company_tag, round_tag, topic_tag)"
+    )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS placement_qa_answers (
+            id TEXT PRIMARY KEY,
+            question_id TEXT NOT NULL,
+            author_user_id TEXT NOT NULL,
+            author_label TEXT NOT NULL DEFAULT 'Peer',
+            body TEXT NOT NULL,
+            upvote_count INTEGER NOT NULL DEFAULT 0,
+            is_accepted INTEGER NOT NULL DEFAULT 0,
+            is_reported INTEGER NOT NULL DEFAULT 0,
+            report_count INTEGER NOT NULL DEFAULT 0,
+            moderation_status TEXT NOT NULL DEFAULT 'approved',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (question_id) REFERENCES placement_qa_questions(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_answers_question "
+        "ON placement_qa_answers(question_id, is_accepted DESC, upvote_count DESC, created_at ASC)"
+    )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS placement_qa_votes (
+            id TEXT PRIMARY KEY,
+            target_type TEXT NOT NULL,
+            target_id TEXT NOT NULL,
+            voter_user_id TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(target_type, target_id, voter_user_id)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_votes_target "
+        "ON placement_qa_votes(target_type, target_id)"
+    )
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS placement_qa_reports (
+            id TEXT PRIMARY KEY,
+            target_type TEXT NOT NULL,
+            target_id TEXT NOT NULL,
+            reporter_user_id TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open',
+            reviewed_by TEXT,
+            reviewed_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(target_type, target_id, reporter_user_id)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_qa_reports_status "
+        "ON placement_qa_reports(status, created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_hackathons_student_year "
+        "ON hackathon_achievements(student_id, event_year DESC, event_date DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_hackathons_student_result "
+        "ON hackathon_achievements(student_id, result)"
+def _migration_023_extempore_attempts(cursor: sqlite3.Cursor) -> None:
+    """Create extempore_attempts table for 1-minute speaking practice history (#2215)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS extempore_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            topic_id TEXT NOT NULL,
+            topic_title TEXT NOT NULL,
+            category TEXT NOT NULL,
+            input_mode TEXT NOT NULL DEFAULT 'typed',
+            duration_seconds INTEGER NOT NULL DEFAULT 60,
+            word_count INTEGER NOT NULL DEFAULT 0,
+            words_per_minute REAL NOT NULL DEFAULT 0.0,
+            filler_count INTEGER NOT NULL DEFAULT 0,
+            structure_score INTEGER NOT NULL DEFAULT 0,
+            overall_score INTEGER NOT NULL DEFAULT 0,
+            transcript TEXT NOT NULL,
+            feedback_json TEXT NOT NULL DEFAULT '{}',
+def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
+    """Create email_writing_attempts table for workplace & recruiter email draft practice (#2216)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS email_writing_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            scenario_id TEXT NOT NULL,
+            scenario_title TEXT NOT NULL,
+            attempt_number INTEGER NOT NULL DEFAULT 1,
+            student_subject TEXT NOT NULL,
+            student_body TEXT NOT NULL,
+            overall_score INTEGER NOT NULL DEFAULT 0,
+            scores_json TEXT NOT NULL DEFAULT '{}',
+            feedback_json TEXT NOT NULL DEFAULT '{}',
+            suggested_subject TEXT NOT NULL DEFAULT '',
+            suggested_body TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_srs_referrer "
+        "ON student_referral_signups(referrer_student_id, created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_extempore_student_created "
+        "ON extempore_attempts(student_id, created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_ew_attempts_student_scenario "
+        "ON email_writing_attempts(student_id, scenario_id, created_at DESC)"
+    )
 
 
 MIGRATIONS: List[Migration] = [
@@ -1086,6 +1303,12 @@ MIGRATIONS: List[Migration] = [
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
     Migration("023_phone_screening_progress", "Create phone_screening_progress table for quiet-call checklist persistence", _migration_023_phone_screening_progress),
+    Migration("023_announcement_webhooks", "Create encrypted announcement webhook settings and delivery tables", _migration_023_announcement_webhooks),
+    Migration("023_student_referral_invites", "Create student referral invite code and signup count tables", _migration_023_student_referral_invites),
+    Migration("023_placement_qa_forum", "Create placement Q&A questions, answers, votes, and moderation report tables", _migration_023_placement_qa_forum),
+    Migration("023_hackathon_achievements", "Create hackathon_achievements table for hackathon/contest tracking and resume bullets", _migration_023_hackathon_achievements),
+    Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
+    Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
 ]
 
 

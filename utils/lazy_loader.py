@@ -16,5 +16,7 @@ def lazy_import(module_path: str, attr_name: Optional[str] = None) -> Any:
     """Import ``module_path`` (and optionally ``attr_name``) once and cache it."""
     module = importlib.import_module(module_path)
     if attr_name:
-        return getattr(module, attr_name)
+        if hasattr(module, attr_name):
+            return getattr(module, attr_name)
+        return importlib.import_module(f"{module_path}.{attr_name}")
     return module

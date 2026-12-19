@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Content Moderation Queue (Admin) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-2">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Content Moderation Queue</h1>
+      <p class="text-muted small mb-0">
+        Review reported Placement Q&amp;A threads alongside flagged campus interview experiences.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/placement-qa" class="btn btn-outline-primary btn-sm">Placement Q&amp;A Forum</a>
+      <a href="/admin/vocabulary" class="btn btn-outline-secondary btn-sm">Vocabulary Moderation</a>
+      <a href="/admin/company-suggestions" class="btn btn-outline-secondary btn-sm">Company Suggestions</a>
+    </div>
+  </div>
+
+  <!-- Placement Q&A Reports Queue -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h2 class="h5 fw-bold mb-0">Placement Q&amp;A Reports</h2>
+        <div class="small text-muted">
+          Flagged: {{ qa_queue.summary.flagged }} &bull; Approved: {{ qa_queue.summary.approved }} &bull; Rejected: {{ qa_queue.summary.rejected }}
+        </div>
+      </div>
+      <form method="GET" action="/admin/moderation" class="d-flex gap-2">
+        <select name="qa_status" class="form-select form-select-sm" aria-label="Filter Q&A moderation status">
+          <option value="flagged" {% if qa_status == 'flagged' %}selected{% endif %}>Flagged</option>
+          <option value="approved" {% if qa_status == 'approved' %}selected{% endif %}>Approved</option>
+          <option value="rejected" {% if qa_status == 'rejected' %}selected{% endif %}>Rejected</option>
+          <option value="all" {% if qa_status == 'all' %}selected{% endif %}>All</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+      </form>
+    </div>
+    <div class="card-body p-0">
+      {% if qa_queue["items"] %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Type</th>
+              <th scope="col">Post Summary</th>
+              <th scope="col">Reports</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in qa_queue["items"] %}
+            <tr>
+              <td><span class="badge bg-secondary-subtle text-dark text-uppercase">{{ item.target_type }}</span></td>
+              <td>
+                <div class="fw-semibold">{{ item.title }}</div>
+                <div class="text-muted">{{ item.excerpt }}</div>
+              </td>
+              <td>
+                <span class="badge bg-danger-subtle text-danger">{{ item.report_count }}</span>
+                {% if item.reports %}
+                <div class="text-muted mt-1">{{ item.reports[0].reason }}</div>
+                {% endif %}
+              </td>
+              <td><span class="badge bg-light text-dark border">{{ item.moderation_status }}</span></td>
+              <td class="text-end">
+                <form method="POST" action="/admin/moderation/qa/{{ item.target_type }}/{{ item.target_id }}/action" class="d-inline-flex gap-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+                  <button type="submit" name="action" value="dismiss_report" class="btn btn-sm btn-outline-success">Dismiss</button>
+                  <button type="submit" name="action" value="approve" class="btn btn-sm btn-success">Approve</button>
+                  <button type="submit" name="action" value="reject" class="btn btn-sm btn-outline-danger">Remove</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">No Placement Q&amp;A posts match this moderation filter.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Interview Experience Moderation Queue Summary -->
+  <section class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h2 class="h5 fw-bold mb-0">Interview Experiences Moderation</h2>
+        <div class="small text-muted">
+          Pending: {{ exp_queue.status_counts.pending_review }} &bull; Flagged: {{ exp_queue.status_counts.flagged }} &bull; Approved: {{ exp_queue.status_counts.approved }}
+        </div>
+      </div>
+      <a href="/api/admin/moderation/experiences?flagged_only=true" class="btn btn-sm btn-outline-secondary">API Queue JSON</a>
+    </div>
+    <div class="card-body">
+      {% if exp_queue.experiences %}
+      <ul class="list-group list-group-flush small">
+        {% for exp in exp_queue.experiences[:10] %}
+        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+          <div>
+            <strong>{{ exp.company_name }}</strong> &mdash; {{ exp.role_title }}
+            <span class="badge bg-light text-dark border ms-1">{{ exp.moderation_status }}</span>
+          </div>
+          <span class="text-muted">ID: <code>{{ exp.id }}</code></span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-muted small mb-0">No interview experiences currently queued.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

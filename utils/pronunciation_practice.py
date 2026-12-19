@@ -48,8 +48,8 @@ def ensure_custom_terms_table(conn: sqlite3.Connection) -> None:
     """Create the custom_pronunciation_terms table if it does not exist."""
     cursor = conn.cursor()
     cursor.execute(
-        f"""
-        CREATE TABLE IF NOT EXISTS {CUSTOM_TERMS_TABLE} (
+        """
+        CREATE TABLE IF NOT EXISTS custom_pronunciation_terms (
             id TEXT PRIMARY KEY,
             student_id TEXT NOT NULL,
             term TEXT NOT NULL,
@@ -100,9 +100,9 @@ def _list_custom_terms(
             ensure_custom_terms_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"""
+                """
                 SELECT id, term, phonetic, spoken_text, category, common_mistake
-                FROM {CUSTOM_TERMS_TABLE}
+                FROM custom_pronunciation_terms
                 WHERE student_id = ?
                 ORDER BY created_at DESC, rowid DESC
                 """,
@@ -213,8 +213,8 @@ def add_custom_pronunciation_term(
             ensure_custom_terms_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"""
-                INSERT INTO {CUSTOM_TERMS_TABLE}
+                """
+                INSERT INTO custom_pronunciation_terms
                 (id, student_id, term, phonetic, spoken_text, category, common_mistake)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
@@ -269,7 +269,7 @@ def delete_custom_pronunciation_term(
             ensure_custom_terms_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"DELETE FROM {CUSTOM_TERMS_TABLE} WHERE id = ? AND student_id = ?",
+                "DELETE FROM custom_pronunciation_terms WHERE id = ? AND student_id = ?",
                 (clean_term_id, clean_id),
             )
             db_conn.commit()
