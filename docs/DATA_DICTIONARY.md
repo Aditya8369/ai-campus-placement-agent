@@ -6,6 +6,10 @@
 ## Overview
 
 - **Total Tables**: 195
+- **Total Columns**: 1892
+- **Foreign Keys**: 13
+- **Database Indexes**: 458 (249 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 347 across 174 tables
 - **Total Columns**: 1894
 - **Foreign Keys**: 13
 - **Database Indexes**: 457 (248 explicit DDL indexes + unique/PK constraint indexes)
@@ -168,6 +172,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`feature_flag_audit_logs`](#feature_flag_audit_logs) | `action` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`feature_flag_audit_logs`](#feature_flag_audit_logs) | `ip_address` | `TEXT` | **Network / IP** | [Subnet Truncated + Account Delete](#personal-data-retention--deletion-paths) | Client network address (anonymized via ANONYMIZE_IPS where applicable). |
 | [`gd_practice_attempts`](#gd_practice_attempts) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| [`hackathon_achievements`](#hackathon_achievements) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating hackathon and contest entries. |
+| [`hackathon_achievements`](#hackathon_achievements) | `result` | `TEXT` | **Resume & Career Content** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`in_app_notifications`](#in_app_notifications) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`inactive_account_warnings`](#inactive_account_warnings) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`interview_answers`](#interview_answers) | `answer_text` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
@@ -626,6 +632,9 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`gemini_api_logs`](#gemini_api_logs) | `idx_gemini_api_logs_created` | No | Explicit CREATE INDEX | `created_at` |
 | [`gemini_api_logs`](#gemini_api_logs) | `idx_gemini_api_logs_status` | No | Explicit CREATE INDEX | `status` |
 | [`gemini_api_logs`](#gemini_api_logs) | `sqlite_autoindex_gemini_api_logs_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`hackathon_achievements`](#hackathon_achievements) | `idx_hackathons_student_result` | No | Explicit CREATE INDEX | `student_id`, `result` |
+| [`hackathon_achievements`](#hackathon_achievements) | `idx_hackathons_student_year` | No | Explicit CREATE INDEX | `student_id`, `event_year`, `event_date` |
+| [`hackathon_achievements`](#hackathon_achievements) | `sqlite_autoindex_hackathon_achievements_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`in_app_notifications`](#in_app_notifications) | `idx_ian_student_read` | No | Explicit CREATE INDEX | `student_id`, `is_read` |
 | [`inactive_account_warnings`](#inactive_account_warnings) | `idx_inactive_warnings_user` | No | Explicit CREATE INDEX | `user_id` |
 | [`inactive_account_warnings`](#inactive_account_warnings) | `sqlite_autoindex_inactive_account_warnings_1` | YES | UNIQUE constraint | `user_id`, `threshold_days` |
@@ -984,6 +993,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`gd_practice_attempts`](#gd_practice_attempts) *(contains sensitive/personal data)*
 - [`gd_practice_sessions`](#gd_practice_sessions)
 - [`gemini_api_logs`](#gemini_api_logs)
+- [`hackathon_achievements`](#hackathon_achievements) *(contains sensitive/personal data)*
 - [`in_app_notifications`](#in_app_notifications) *(contains sensitive/personal data)*
 - [`inactive_account_warnings`](#inactive_account_warnings) *(contains sensitive/personal data)*
 - [`interview_answers`](#interview_answers) *(contains sensitive/personal data)*
@@ -2771,6 +2781,29 @@ Aggregated Gemini API token and estimated cost logs without candidate prompt con
 
 - **Foreign Keys:** None
 - **Indexes:** `idx_gemini_api_logs_created` (created_at; c); `idx_gemini_api_logs_status` (status; c); `sqlite_autoindex_gemini_api_logs_1` (id; UNIQUE pk)
+
+## hackathon_achievements
+
+Hackathon and contest entries logged by students with generated resume bullets and resume-inclusion tracking.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `hackathon_achievements`. |
+| `student_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating hackathon and contest entries. |
+| `event_name` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `event_name` field stored on `hackathon_achievements`. |
+| `event_date` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `event_date` field stored on `hackathon_achievements`. |
+| `event_year` | `INTEGER` | `NOT NULL` | NO | — |  | No | — | `event_year` field stored on `hackathon_achievements`. |
+| `role` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `role` field stored on `hackathon_achievements`. |
+| `project_name` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `project_name` field stored on `hackathon_achievements`. |
+| `result` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Resume & Career Content) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
+| `project_link` | `TEXT` | `DEFAULT ''` | YES | `''` |  | No | — | `project_link` field stored on `hackathon_achievements`. |
+| `added_to_resume` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `added_to_resume` field stored on `hackathon_achievements`. |
+| `suggested_bullets_json` | `TEXT` | `NOT NULL, DEFAULT '[]'` | NO | `'[]'` |  | No | — | `suggested_bullets_json` field stored on `hackathon_achievements`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_hackathons_student_result` (student_id, result; c); `idx_hackathons_student_year` (student_id, event_year, event_date; c); `sqlite_autoindex_hackathon_achievements_1` (id; UNIQUE pk)
 
 ## in_app_notifications
 

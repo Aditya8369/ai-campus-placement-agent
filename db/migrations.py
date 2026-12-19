@@ -1063,6 +1063,32 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_023_hackathon_achievements(cursor: sqlite3.Cursor) -> None:
+    """Create hackathon_achievements table for tracking hackathons, contests, and resume bullet suggestions (#2220)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS hackathon_achievements (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            event_name TEXT NOT NULL,
+            event_date TEXT NOT NULL,
+            event_year INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            project_name TEXT NOT NULL,
+            result TEXT NOT NULL,
+            project_link TEXT DEFAULT '',
+            added_to_resume INTEGER NOT NULL DEFAULT 0,
+            suggested_bullets_json TEXT NOT NULL DEFAULT '[]',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_hackathons_student_year "
+        "ON hackathon_achievements(student_id, event_year DESC, event_date DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_hackathons_student_result "
+        "ON hackathon_achievements(student_id, result)"
 def _migration_023_extempore_attempts(cursor: sqlite3.Cursor) -> None:
     """Create extempore_attempts table for 1-minute speaking practice history (#2215)."""
     cursor.execute("""
@@ -1131,6 +1157,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
+    Migration("023_hackathon_achievements", "Create hackathon_achievements table for hackathon/contest tracking and resume bullets", _migration_023_hackathon_achievements),
     Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
     Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
 ]
