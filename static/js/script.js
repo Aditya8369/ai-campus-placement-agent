@@ -3537,6 +3537,16 @@ function initMockInterview() {
   // 2. Web Speech API (Speech-to-Text) & Audio Visualizer (#758)
   // -------------------------------------------------------------
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const voiceLangSelect = document.getElementById("voiceRecognitionLangSelect");
+  const voiceLangNotice = document.getElementById("voiceRecognitionLangNotice");
+  const voiceLangHelper = window.VoiceRecognitionLanguage || null;
+
+  function resolveVoiceRecognitionLang() {
+    if (voiceLangHelper) {
+      return voiceLangHelper.getPreferredLanguage();
+    }
+    return (voiceLangSelect && voiceLangSelect.value) || "en-US";
+  }
 
   if (btnDismissMicNotice && micDeniedNotice) {
     btnDismissMicNotice.addEventListener("click", () => {
@@ -3548,7 +3558,19 @@ function initMockInterview() {
     recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = "en-US";
+    if (voiceLangHelper && voiceLangSelect) {
+      recognition.lang = voiceLangHelper.syncSelectElement(
+        voiceLangSelect,
+        voiceLangNotice,
+        (nextLang) => {
+          if (!isRecording && recognition) {
+            recognition.lang = nextLang;
+          }
+        }
+      );
+    } else {
+      recognition.lang = resolveVoiceRecognitionLang();
+    }
 
     let finalTranscript = "";
     let lastSpeechTimestamp = 0;
@@ -3664,6 +3686,7 @@ function initMockInterview() {
 
     function startVoiceRecording() {
       try {
+        recognition.lang = resolveVoiceRecognitionLang();
         finalTranscript = liveInterimText ? liveInterimText.innerText.trim() : "";
         lastSpeechTimestamp = Date.now();
         recognition.start();
@@ -3753,6 +3776,21 @@ function initMockInterview() {
           recordingStatusText.innerText = "Microphone access denied. You can continue typing your answer below.";
           recordingStatusText.className = "small fw-semibold text-danger";
         }
+      } else if (event.error === "language-not-supported") {
+        const failedLang = recognition.lang;
+        if (voiceLangHelper) {
+          recognition.lang = voiceLangHelper.handleLanguageNotSupportedError(
+            failedLang,
+            voiceLangSelect,
+            voiceLangNotice
+          );
+        } else {
+          recognition.lang = "en-US";
+        }
+        if (recordingStatusText) {
+          recordingStatusText.innerText = `Speech recognition language "${failedLang}" is not supported in this browser.`;
+          recordingStatusText.className = "small fw-semibold text-warning";
+        }
       } else if (event.error === "no-speech") {
         if (recordingStatusText) {
           recordingStatusText.innerText = "No speech detected. Speak clearly into your microphone.";
@@ -3821,7 +3859,10 @@ function initMockInterview() {
     }
 
   } else {
-    // Web Speech API not supported in browser (#758)
+    // Web Speech API not supported in browser (#758, #2232)
+    if (voiceLangHelper && voiceLangSelect) {
+      voiceLangHelper.syncSelectElement(voiceLangSelect, voiceLangNotice);
+    }
     if (unsupportedBrowserNotice) {
       unsupportedBrowserNotice.classList.remove("d-none");
     }
