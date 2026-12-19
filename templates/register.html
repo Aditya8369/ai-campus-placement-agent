@@ -50,10 +50,20 @@
                 </div>
             {% endif %}
 
+            {% if ref_code %}
+                <div class="alert alert-success rounded-3 py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-user-group text-success"></i>
+                    <div>You were invited by a classmate! Create your account to start preparing together.</div>
+                </div>
+            {% endif %}
+
             <form method="POST" action="{{ url_for('register') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 {% if invite_token %}
                     <input type="hidden" name="invite_token" value="{{ invite_token }}"/>
+                {% endif %}
+                {% if ref_code %}
+                    <input type="hidden" name="ref" value="{{ ref_code }}"/>
                 {% endif %}
                 <div class="mb-3">
                     <label for="regName" class="form-label">Full Name</label>

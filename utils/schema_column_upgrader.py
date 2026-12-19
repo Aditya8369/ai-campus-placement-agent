@@ -27,9 +27,11 @@ OPTIONAL_COLUMN_SPECS: Dict[str, List[Tuple[str, str]]] = {
 
 
 def get_existing_columns(conn: sqlite3.Connection, table_name: str) -> Set[str]:
+    from utils.sql_safety import build_pragma_table_info_sql
+
     if not _VALID_IDENT.match(table_name):
         raise ValueError(f"Invalid table name: {table_name!r}")
-    rows = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+    rows = conn.execute(build_pragma_table_info_sql(table_name)).fetchall()
     return {row[1] for row in rows}
 
 
@@ -61,7 +63,9 @@ def ensure_optional_columns(
         if col_name in existing:
             skipped.append(col_name)
             continue
-        conn.execute(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_def}")
+        from utils.sql_safety import build_alter_add_column_sql
+
+        conn.execute(build_alter_add_column_sql(table_name, col_name, col_def))
         added.append(col_name)
 
     conn.commit()

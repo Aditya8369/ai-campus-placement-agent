@@ -13,17 +13,26 @@
   </p>
 
   <!-- Controls -->
-  <div class="d-flex gap-2 mb-3">
-    <button type="button" class="btn btn-outline-danger btn-sm" id="btnStartVoiceRecord" onclick="startVoiceRecording()">
-      <i class="bi bi-record-circle me-1"></i> Start Recording
-    </button>
-    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnStopVoiceRecord" onclick="stopVoiceRecording()" disabled>
-      <i class="bi bi-stop-circle me-1"></i> Stop Recording
-    </button>
-    <button type="button" class="btn btn-outline-primary btn-sm" id="btnClearVoiceRecord" onclick="clearVoiceRecording()">
-      <i class="bi bi-arrow-counterclockwise me-1"></i> Clear
-    </button>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-danger btn-sm" id="btnStartVoiceRecord" onclick="startVoiceRecording()">
+        <i class="bi bi-record-circle me-1"></i> Start Recording
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="btnStopVoiceRecord" onclick="stopVoiceRecording()" disabled>
+        <i class="bi bi-stop-circle me-1"></i> Stop Recording
+      </button>
+      <button type="button" class="btn btn-outline-primary btn-sm" id="btnClearVoiceRecord" onclick="clearVoiceRecording()">
+        <i class="bi bi-arrow-counterclockwise me-1"></i> Clear
+      </button>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <label for="voiceComponentLangSelect" class="small fw-semibold text-muted mb-0">Language:</label>
+      <select id="voiceComponentLangSelect" class="form-select form-select-sm w-auto" aria-label="Voice recognition input language">
+        <option value="en-US" selected>English (US)</option>
+      </select>
+    </div>
   </div>
+  <div id="voiceComponentLangNotice" class="alert alert-warning d-none py-1 px-2 small mb-2" role="alert" aria-live="polite"></div>
 
   <!-- Real-time Editable Transcript -->
   <div class="form-group mb-2">
@@ -42,11 +51,32 @@
   </div>
 </div>
 
+<script src="{{ url_for('static', filename='js/voice_recognition_language.js') }}"></script>
 <script>
 let voiceRecognition = null;
 let recordingTimerInterval = null;
 let recordingSeconds = 0;
 let isRecording = false;
+
+function getVoiceComponentLang() {
+  const selectEl = document.getElementById('voiceComponentLangSelect');
+  if (window.VoiceRecognitionLanguage) {
+    return window.VoiceRecognitionLanguage.getPreferredLanguage();
+  }
+  return (selectEl && selectEl.value) || 'en-US';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const selectEl = document.getElementById('voiceComponentLangSelect');
+  const noticeEl = document.getElementById('voiceComponentLangNotice');
+  if (window.VoiceRecognitionLanguage && selectEl) {
+    window.VoiceRecognitionLanguage.syncSelectElement(selectEl, noticeEl, (newLang) => {
+      if (voiceRecognition && !isRecording) {
+        voiceRecognition.lang = newLang;
+      }
+    });
+  }
+});
 
 function initVoiceRecognition() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -57,7 +87,7 @@ function initVoiceRecognition() {
   const recog = new SpeechRecognition();
   recog.continuous = true;
   recog.interimResults = true;
-  recog.lang = 'en-US';
+  recog.lang = getVoiceComponentLang();
 
   recog.onresult = function(event) {
     let interim = '';
@@ -77,6 +107,13 @@ function initVoiceRecognition() {
   };
 
   recog.onerror = function(err) {
+    if (err && err.error === 'language-not-supported' && window.VoiceRecognitionLanguage) {
+      recog.lang = window.VoiceRecognitionLanguage.handleLanguageNotSupportedError(
+        recog.lang,
+        document.getElementById('voiceComponentLangSelect'),
+        document.getElementById('voiceComponentLangNotice')
+      );
+    }
     console.error("Speech recognition error:", err);
   };
   return recog;
@@ -85,6 +122,7 @@ function initVoiceRecognition() {
 function startVoiceRecording() {
   if (!voiceRecognition) voiceRecognition = initVoiceRecognition();
   if (voiceRecognition) {
+    voiceRecognition.lang = getVoiceComponentLang();
     try { voiceRecognition.start(); } catch (e) {}
   }
   isRecording = true;

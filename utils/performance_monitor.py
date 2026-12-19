@@ -437,22 +437,23 @@ def get_performance_summary(
             where_clauses.append("timestamp >= ?")
             params.append(cutoff_ts)
 
-        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
         # 1. Overall KPIs
-        kpi_query = f"""
-            SELECT
-                COUNT(*) as total_requests,
-                COALESCE(AVG(duration_ms), 0.0) as avg_duration,
-                COALESCE(MAX(duration_ms), 0.0) as max_duration,
-                COALESCE(SUM(CASE WHEN is_slow = 1 THEN 1 ELSE 0 END), 0) as slow_requests,
-                COALESCE(AVG(db_duration_ms), 0.0) as avg_db,
-                COALESCE(AVG(ai_duration_ms), 0.0) as avg_ai,
-                COALESCE(AVG(file_duration_ms), 0.0) as avg_file,
-                COALESCE(AVG(render_duration_ms), 0.0) as avg_render
-            FROM request_performance_metrics
-            {where_sql}
-        """
+        kpi_query = " ".join(
+            [
+                "SELECT COUNT(*) as total_requests,",
+                "COALESCE(AVG(duration_ms), 0.0) as avg_duration,",
+                "COALESCE(MAX(duration_ms), 0.0) as max_duration,",
+                "COALESCE(SUM(CASE WHEN is_slow = 1 THEN 1 ELSE 0 END), 0) as slow_requests,",
+                "COALESCE(AVG(db_duration_ms), 0.0) as avg_db,",
+                "COALESCE(AVG(ai_duration_ms), 0.0) as avg_ai,",
+                "COALESCE(AVG(file_duration_ms), 0.0) as avg_file,",
+                "COALESCE(AVG(render_duration_ms), 0.0) as avg_render",
+                "FROM request_performance_metrics",
+                where_sql,
+            ]
+        )
         cursor.execute(kpi_query, params)
         kpi_row = cursor.fetchone()
         kpis = dict(kpi_row) if kpi_row else {}
@@ -465,43 +466,40 @@ def get_performance_summary(
         p95_duration = 0.0
         if total_requests > 0:
             p95_offset = max(0, int(math.ceil(total_requests * 0.95)) - 1)
-            cursor.execute(f"""
-                SELECT duration_ms FROM request_performance_metrics
-                {where_sql}
-                ORDER BY duration_ms ASC
-                LIMIT 1 OFFSET ?
-            """, params + [p95_offset])
+            cursor.execute(
+                " ".join(["SELECT duration_ms FROM request_performance_metrics", where_sql, "ORDER BY duration_ms ASC LIMIT 1 OFFSET ?"]),
+                params + [p95_offset],
+            )
             p95_row = cursor.fetchone()
             if p95_row:
                 p95_duration = round(float(p95_row[0]), 1)
 
         # 3. Bottleneck Distribution Breakdown
-        cursor.execute(f"""
-            SELECT primary_bottleneck, COUNT(*) as count
-            FROM request_performance_metrics
-            {where_sql}
-            GROUP BY primary_bottleneck
-            ORDER BY count DESC
-        """, params)
+        cursor.execute(
+            " ".join(["SELECT primary_bottleneck, COUNT(*) as count FROM request_performance_metrics", where_sql, "GROUP BY primary_bottleneck ORDER BY count DESC"]),
+            params,
+        )
         bottleneck_dist = {row[0]: row[1] for row in cursor.fetchall()}
 
         # 4. Aggregated Metrics by Endpoint
-        cursor.execute(f"""
-            SELECT
-                endpoint,
-                COUNT(*) as call_count,
-                ROUND(AVG(duration_ms), 1) as avg_duration_ms,
-                ROUND(MAX(duration_ms), 1) as max_duration_ms,
-                SUM(CASE WHEN is_slow = 1 THEN 1 ELSE 0 END) as slow_count,
-                ROUND(AVG(db_duration_ms), 1) as avg_db_ms,
-                ROUND(AVG(ai_duration_ms), 1) as avg_ai_ms,
-                ROUND(AVG(file_duration_ms), 1) as avg_file_ms,
-                ROUND(AVG(render_duration_ms), 1) as avg_render_ms
-            FROM request_performance_metrics
-            {where_sql}
-            GROUP BY endpoint
-            ORDER BY avg_duration_ms DESC
-        """, params)
+        cursor.execute(
+            " ".join(
+                [
+                    "SELECT endpoint, COUNT(*) as call_count,",
+                    "ROUND(AVG(duration_ms), 1) as avg_duration_ms,",
+                    "ROUND(MAX(duration_ms), 1) as max_duration_ms,",
+                    "SUM(CASE WHEN is_slow = 1 THEN 1 ELSE 0 END) as slow_count,",
+                    "ROUND(AVG(db_duration_ms), 1) as avg_db_ms,",
+                    "ROUND(AVG(ai_duration_ms), 1) as avg_ai_ms,",
+                    "ROUND(AVG(file_duration_ms), 1) as avg_file_ms,",
+                    "ROUND(AVG(render_duration_ms), 1) as avg_render_ms",
+                    "FROM request_performance_metrics",
+                    where_sql,
+                    "GROUP BY endpoint ORDER BY avg_duration_ms DESC",
+                ]
+            ),
+            params,
+        )
         endpoint_stats = []
         for r in cursor.fetchall():
             row_dict = dict(r)
@@ -521,18 +519,21 @@ def get_performance_summary(
         all_endpoints = [r[0] for r in cursor.fetchall() if r[0]]
 
         # 6. Detailed Recent Request Rows
-        cursor.execute(f"""
-            SELECT
-                id, timestamp, method, endpoint, path, status_code,
-                duration_ms, db_duration_ms, db_query_count,
-                ai_duration_ms, ai_call_count, file_duration_ms,
-                file_op_count, render_duration_ms, is_slow,
-                primary_bottleneck
-            FROM request_performance_metrics
-            {where_sql}
-            ORDER BY timestamp DESC
-            LIMIT ? OFFSET ?
-        """, params + [limit, offset])
+        cursor.execute(
+            " ".join(
+                [
+                    "SELECT id, timestamp, method, endpoint, path, status_code,",
+                    "duration_ms, db_duration_ms, db_query_count,",
+                    "ai_duration_ms, ai_call_count, file_duration_ms,",
+                    "file_op_count, render_duration_ms, is_slow,",
+                    "primary_bottleneck",
+                    "FROM request_performance_metrics",
+                    where_sql,
+                    "ORDER BY timestamp DESC LIMIT ? OFFSET ?",
+                ]
+            ),
+            params + [limit, offset],
+        )
 
         recent_requests = [dict(row) for row in cursor.fetchall()]
 
@@ -629,20 +630,23 @@ def export_performance_metrics_csv(
             where_clauses.append("timestamp >= ?")
             params.append(cutoff_ts)
 
-        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
-        cursor.execute(f"""
-            SELECT
-                timestamp, method, endpoint, path, status_code,
-                duration_ms, db_duration_ms, db_query_count,
-                ai_duration_ms, ai_call_count, file_duration_ms,
-                file_op_count, render_duration_ms, is_slow,
-                primary_bottleneck
-            FROM request_performance_metrics
-            {where_sql}
-            ORDER BY timestamp DESC
-            LIMIT 5000
-        """, params)
+        cursor.execute(
+            " ".join(
+                [
+                    "SELECT timestamp, method, endpoint, path, status_code,",
+                    "duration_ms, db_duration_ms, db_query_count,",
+                    "ai_duration_ms, ai_call_count, file_duration_ms,",
+                    "file_op_count, render_duration_ms, is_slow,",
+                    "primary_bottleneck",
+                    "FROM request_performance_metrics",
+                    where_sql,
+                    "ORDER BY timestamp DESC LIMIT 5000",
+                ]
+            ),
+            params,
+        )
 
         output = io.StringIO()
         writer = csv.writer(output)

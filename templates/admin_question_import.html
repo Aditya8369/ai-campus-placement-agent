@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>Bulk Import Interview Questions (CSV) (Admin) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom py-2 py-md-3">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <a class="navbar-brand fs-5 fw-bold text-white text-truncate" href="/admin/questions/import">
+        <i class="fa-solid fa-file-csv text-warning me-2"></i>Admin &bull; Bulk Question CSV Import
+      </a>
+      <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <a href="/admin/companies/import" class="btn btn-outline-info btn-sm rounded-pill px-3">Company Import</a>
+        <a href="/admin/announcements" class="btn btn-outline-light btn-sm rounded-pill px-3">Announcements</a>
+        <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 text-white">Home</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5">
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+      <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 fw-semibold small mb-2 d-inline-block">
+            <i class="fa-solid fa-shield-halved me-1"></i> Admin Content Onboarding Tool
+          </span>
+          <h1 class="h3 fw-bold mb-1">Bulk Import Interview Questions (CSV)</h1>
+          <p class="text-muted mb-0">
+            Upload CSV files with required columns <code>question, category, difficulty, company</code>. Validate columns, duplicates, and length in a preview before saving.
+          </p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+          <div class="d-flex flex-column gap-2 align-items-lg-end">
+            <span class="badge bg-dark-subtle text-dark border px-3 py-2 rounded-pill" id="questionBankCountBadge">
+              <i class="fa-solid fa-database me-1"></i> {{ question_count }} Questions in Bank
+            </span>
+            <a href="/admin/questions/import/template.csv" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+              <i class="fa-solid fa-download me-1"></i> Download Sample Template CSV
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="qImportAlert" class="alert d-none" role="alert"></div>
+
+    <!-- Step 1: Upload / Paste CSV -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+      <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 class="h5 card-title fw-bold mb-0"><i class="fa-solid fa-upload text-primary me-2"></i>1. Upload or Paste CSV</h2>
+        <span class="small text-muted">Limits: max {{ max_file_mb }} MB, max {{ max_rows }} rows, length {{ min_len }}–{{ max_len }} chars</span>
+      </div>
+      <div class="card-body">
+        <form id="qCsvPreviewForm">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="qCsvFileInput" class="form-label fw-semibold">Choose CSV File (.csv)</label>
+              <input class="form-control" type="file" id="qCsvFileInput" name="file" accept=".csv,text/csv">
+              <div class="form-text">Categories: <code>hr, technical, behavioral, projects</code> &bull; Difficulties: <code>Easy, Medium, Hard</code>.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Duplicate &amp; Validation Policy</label>
+              <p class="small text-muted mb-0">Duplicate questions (existing in bank or repeated in CSV) and malformed rows are safely skipped and listed with reasons during preview and import.</p>
+            </div>
+            <div class="col-12">
+              <label for="qCsvPasteInput" class="form-label fw-semibold">Or Paste CSV Content Directly</label>
+              <textarea class="form-control font-monospace small" id="qCsvPasteInput" rows="5" placeholder="question,category,difficulty,company,tags&#10;Explain Python GIL impact on multi-threaded web servers.,technical,Medium,Amazon,Concurrency|Python"></textarea>
+            </div>
+          </div>
+          <div class="mt-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary px-4 fw-semibold" id="btnPreviewQuestionCsv">
+              <i class="fa-solid fa-magnifying-glass-chart me-1"></i> Preview Validation
+            </button>
+            <button type="button" class="btn btn-outline-secondary" id="btnResetQuestionCsv">Clear</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Step 2: Validation Preview -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 d-none" id="qPreviewSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h5 card-title fw-bold mb-0"><i class="fa-solid fa-clipboard-check text-success me-2"></i>2. Dry-Run Preview</h2>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="badge bg-secondary-subtle text-dark border px-3 py-2">Total: <span id="qStatTotal">0</span></span>
+          <span class="badge bg-success-subtle text-success border px-3 py-2">Valid: <span id="qStatValid">0</span></span>
+          <span class="badge bg-warning-subtle text-dark border px-3 py-2">Duplicates Skipped: <span id="qStatDup">0</span></span>
+          <span class="badge bg-danger-subtle text-danger border px-3 py-2">Invalid Skipped: <span id="qStatInvalid">0</span></span>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
+          <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>Row</th>
+                <th>Status</th>
+                <th>Question</th>
+                <th>Category</th>
+                <th>Difficulty</th>
+                <th>Company</th>
+                <th>Validation / Skip Reason</th>
+              </tr>
+            </thead>
+            <tbody id="qPreviewTableBody"></tbody>
+          </table>
+        </div>
+        <div class="d-flex justify-content-end mt-3 pt-3 border-top">
+          <button type="button" class="btn btn-success px-4 fw-semibold" id="btnConfirmQuestionImport">
+            <i class="fa-solid fa-check-double me-1"></i> Confirm &amp; Import Valid Rows
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+  <script>
+    (function () {
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+      const fileInput = document.getElementById('qCsvFileInput');
+      const pasteInput = document.getElementById('qCsvPasteInput');
+      const previewSection = document.getElementById('qPreviewSection');
+      const previewBody = document.getElementById('qPreviewTableBody');
+      const confirmBtn = document.getElementById('btnConfirmQuestionImport');
+      const alertBox = document.getElementById('qImportAlert');
+
+      function showAlert(msg, type) {
+        alertBox.className = `alert alert-${type || 'success'} alert-dismissible fade show`;
+        alertBox.textContent = msg;
+        alertBox.classList.remove('d-none');
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function buildUploadRequest(extraConfirm) {
+        if (fileInput.files && fileInput.files.length > 0) {
+          const fd = new FormData();
+          fd.append('file', fileInput.files[0]);
+          if (extraConfirm) fd.append('confirm', 'true');
+          return {
+            headers: csrfToken ? { 'X-CSRFToken': csrfToken } : {},
+            body: fd
+          };
+        }
+        return {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(csrfToken ? { 'X-CSRFToken': csrfToken } : {})
+          },
+          body: JSON.stringify({
+            csv_content: pasteInput.value,
+            confirm: Boolean(extraConfirm)
+          })
+        };
+      }
+
+      function renderPreview(data) {
+        document.getElementById('qStatTotal').textContent = String(data.total_rows || 0);
+        document.getElementById('qStatValid').textContent = String(data.valid_count || 0);
+        document.getElementById('qStatDup').textContent = String(data.duplicate_count || 0);
+        document.getElementById('qStatInvalid').textContent = String(data.invalid_count || 0);
+
+        const rows = data.preview_rows || [];
+        previewBody.innerHTML = rows.map((r) => {
+          const cls = r.status === 'valid' ? 'bg-success' : (r.status === 'duplicate' ? 'bg-warning text-dark' : 'bg-danger');
+          return `
+            <tr>
+              <td class="text-muted">${escapeHtml(r.row_number)}</td>
+              <td><span class="badge ${cls}">${escapeHtml(r.status)}</span></td>
+              <td>${escapeHtml(r.question)}</td>
+              <td>${escapeHtml(r.category)}</td>
+              <td>${escapeHtml(r.difficulty)}</td>
+              <td>${escapeHtml(r.company)}</td>
+              <td class="small ${r.status === 'valid' ? 'text-success' : 'text-danger'}">${escapeHtml(r.reason)}</td>
+            </tr>
+          `;
+        }).join('');
+        confirmBtn.disabled = !(data.valid_count > 0);
+        previewSection.classList.remove('d-none');
+      }
+
+      document.getElementById('qCsvPreviewForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const opts = buildUploadRequest(false);
+        try {
+          const res = await fetch('/api/admin/questions/import/preview', { method: 'POST', ...opts });
+          const json = await res.json();
+          if (!res.ok || !json.success) throw new Error(json.error || 'Preview validation failed.');
+          renderPreview(json);
+          showAlert(`Preview ready: ${json.valid_count} valid, ${json.skipped_count} skipped.`, 'info');
+        } catch (err) {
+          showAlert(err.message || 'Could not validate CSV.', 'danger');
+        }
+      });
+
+      confirmBtn.addEventListener('click', async () => {
+        const opts = buildUploadRequest(true);
+        try {
+          const res = await fetch('/api/admin/questions/import/confirm', { method: 'POST', ...opts });
+          const json = await res.json();
+          if (!res.ok || !json.success) throw new Error(json.error || 'Import failed.');
+          showAlert(`Imported ${json.imported_count} question(s); skipped ${json.skipped_count}.`, 'success');
+          const badge = document.getElementById('questionBankCountBadge');
+          if (badge && json.total_questions_in_bank !== undefined) {
+            badge.innerHTML = `<i class="fa-solid fa-database me-1"></i> ${json.total_questions_in_bank} Questions in Bank`;
+          }
+          confirmBtn.disabled = true;
+        } catch (err) {
+          showAlert(err.message || 'Could not apply CSV import.', 'danger');
+        }
+      });
+
+      document.getElementById('btnResetQuestionCsv').addEventListener('click', () => {
+        fileInput.value = '';
+        pasteInput.value = '';
+        previewSection.classList.add('d-none');
+        alertBox.classList.add('d-none');
+      });
+    })();
+  </script>
+</body>
+</html>

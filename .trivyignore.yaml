@@ -1,0 +1,19 @@
+# Container Image & OS Package Trivy Ignore Allow-List (#2230)
+# ============================================================
+# Tracks accepted-risk High/Critical container CVEs that cannot be immediately
+# mitigated by upgrading the base image or OS packages.
+#
+# Every entry MUST include all four required fields:
+#   - id: CVE-YYYY-NNNN / GHSA-... / DLA-... / DSA-... identifier
+#   - package: Affected OS or Python package name inside the container image
+#   - reason: Clear technical justification (>= 15 chars) explaining why the
+#             finding is mitigated or deferred
+#   - expiry: Expiration date in YYYY-MM-DD format (max 180 days; expired entries fail CI)
+#
+# Example entry:
+#   - id: "CVE-2026-0000"
+#     package: "libexample1"
+#     reason: "Vulnerable CLI component is never invoked in runtime container; upstream Debian fix pending."
+#     expiry: "2027-03-31"
+
+ignored_vulnerabilities: []
