@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Course Progress Tracker – AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="courseTrackerRoot" data-csrf-token="{{ csrf_token() if csrf_token is defined else '' }}" data-authenticated="{{ 'true' if is_authenticated else 'false' }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">
+        <i class="fa-solid fa-graduation-cap text-primary me-2"></i>Course Progress Tracker
+      </h1>
+      <p class="text-secondary mb-0">
+        Record courses you are taking, link each course to a target skill for your roadmap, and unlock a tailored resume bullet when you finish.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/history" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-route me-1"></i>View Analysis Roadmaps
+      </a>
+    </div>
+  </div>
+
+  {% if not is_authenticated %}
+  <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4" role="alert">
+    <div>
+      <strong>Sign in required to save courses:</strong> Log in to track your personal courses, sync skill statuses onto your roadmap, and include them in your personal data export.
+    </div>
+    <a href="/login?next=/courses" class="btn btn-primary btn-sm rounded-pill px-3">Sign In</a>
+  </div>
+  {% endif %}
+
+  <!-- Summary Metrics -->
+  <div class="row g-3 mb-4" id="courseStatsRow">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm p-3 text-center h-100">
+        <small class="text-secondary fw-semibold text-uppercase">Total Courses</small>
+        <div class="fs-3 fw-bold text-dark" id="statTotalCourses">{{ summary.stats.total }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm p-3 text-center h-100">
+        <small class="text-secondary fw-semibold text-uppercase">Completed (100%)</small>
+        <div class="fs-3 fw-bold text-success" id="statCompletedCourses">{{ summary.stats.completed }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm p-3 text-center h-100">
+        <small class="text-secondary fw-semibold text-uppercase">In Progress</small>
+        <div class="fs-3 fw-bold text-primary" id="statInProgressCourses">{{ summary.stats.in_progress }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm p-3 text-center h-100">
+        <small class="text-secondary fw-semibold text-uppercase">Skills Closed</small>
+        <div class="fs-3 fw-bold text-success" id="statLinkedSkillsCompleted">{{ summary.stats.linked_skills_completed }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Course Form -->
+  <section class="card border-0 shadow-sm mb-4" aria-labelledby="courseFormHeading">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 id="courseFormHeading" class="h5 fw-bold mb-0">Add or Update a Course</h2>
+      <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="btnCancelCourseEdit">Cancel Edit</button>
+    </div>
+    <div class="card-body">
+      <form id="courseTrackerForm" class="row g-3">
+        <input type="hidden" id="editingCourseId" value="">
+        <div class="col-md-6">
+          <label for="courseTitleInput" class="form-label small fw-semibold">Course Title <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="courseTitleInput" name="course_title" maxlength="160" required placeholder="e.g. Docker &amp; Kubernetes: The Practical Guide">
+        </div>
+        <div class="col-md-3">
+          <label for="coursePlatformInput" class="form-label small fw-semibold">Platform</label>
+          <input type="text" class="form-control" id="coursePlatformInput" name="platform" list="coursePlatformSuggestions" maxlength="80" placeholder="e.g. Coursera, Udemy, NPTEL">
+          <datalist id="coursePlatformSuggestions">
+            {% for p in platforms %}
+            <option value="{{ p }}"></option>
+            {% endfor %}
+          </datalist>
+        </div>
+        <div class="col-md-3">
+          <label for="courseSkillInput" class="form-label small fw-semibold">Target Skill (Roadmap Link)</label>
+          <input type="text" class="form-control" id="courseSkillInput" name="target_skill" maxlength="100" placeholder="e.g. Docker, System Design, SQL">
+        </div>
+        <div class="col-md-6">
+          <label for="courseUrlInput" class="form-label small fw-semibold">Course Link (optional)</label>
+          <input type="url" class="form-control" id="courseUrlInput" name="course_url" maxlength="500" placeholder="https://www.coursera.org/learn/...">
+        </div>
+        <div class="col-md-6">
+          <label for="courseProgressInput" class="form-label small fw-semibold">
+            Progress: <span id="courseProgressLabel" class="fw-bold text-primary">0%</span>
+          </label>
+          <div class="d-flex align-items-center gap-3">
+            <input type="range" class="form-range flex-grow-1" id="courseProgressRange" min="0" max="100" step="5" value="0" aria-label="Course progress slider">
+            <input type="number" class="form-control" style="max-width: 90px;" id="courseProgressInput" name="progress_pct" min="0" max="100" value="0">
+          </div>
+        </div>
+        <div class="col-12">
+          <label for="courseNotesInput" class="form-label small fw-semibold">Notes (optional)</label>
+          <input type="text" class="form-control" id="courseNotesInput" name="notes" maxlength="1000" placeholder="Key takeaways, project built, or modules remaining">
+        </div>
+        <div class="col-12 d-flex flex-wrap align-items-center gap-3">
+          <button type="submit" class="btn btn-primary px-4" id="btnSaveCourse" {% if not is_authenticated %}disabled{% endif %}>
+            <i class="fa-solid fa-plus me-1"></i><span id="btnSaveCourseLabel">Add Course</span>
+          </button>
+          <div id="courseFormAlert" class="small d-none" role="status"></div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Completed Courses & Suggested Resume Lines -->
+  <section class="card border-0 shadow-sm mb-4" aria-labelledby="completedCoursesHeading">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 id="completedCoursesHeading" class="h5 fw-bold mb-0">
+        <i class="fa-solid fa-award text-success me-2"></i>Completed Courses &amp; Resume Line Suggestions
+      </h2>
+      <span class="badge bg-success-subtle text-success border rounded-pill">{{ summary.completed_courses|length }} Completed</span>
+    </div>
+    <div class="card-body" id="completedCoursesContainer">
+      {% if summary.completed_courses %}
+        <div class="row g-3">
+          {% for c in summary.completed_courses %}
+          <div class="col-md-6">
+            <div class="p-3 rounded-3 border bg-success-subtle border-success-subtle h-100">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                <strong class="text-dark">{{ c.course_title }}</strong>
+                {% if c.target_skill %}
+                <span class="badge bg-success text-white rounded-pill">{{ c.target_skill }} &bull; Completed</span>
+                {% endif %}
+              </div>
+              <div class="small text-secondary mb-2">
+                {% if c.platform %}<span>{{ c.platform }}</span>{% endif %}
+                {% if c.course_url %}
+                &bull; <a href="{{ c.course_url }}" target="_blank" rel="noopener noreferrer">Course Link</a>
+                {% endif %}
+              </div>
+              {% if c.suggested_resume_line %}
+              <div class="bg-white p-2 rounded border">
+                <div class="small fw-semibold text-primary mb-1">Suggested Resume Line:</div>
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                  <span class="small text-dark resume-line-text">{{ c.suggested_resume_line }}</span>
+                  <button type="button" class="btn btn-sm btn-outline-primary text-nowrap btn-copy-resume-line" data-resume-line="{{ c.suggested_resume_line|e }}">
+                    <i class="fa-regular fa-copy me-1"></i>Copy
+                  </button>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">Reach 100% progress on a course to unlock an ATS-ready resume bullet line and mark its linked roadmap skill as completed.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Linked Roadmap Skill Statuses -->
+  <section class="card border-0 shadow-sm mb-4" aria-labelledby="linkedSkillsHeading">
+    <div class="card-header bg-white py-3">
+      <h2 id="linkedSkillsHeading" class="h5 fw-bold mb-0">
+        <i class="fa-solid fa-diagram-project text-primary me-2"></i>Linked Roadmap Skill Statuses
+      </h2>
+    </div>
+    <div class="card-body" id="linkedSkillsContainer">
+      {% if summary.linked_skills %}
+      <div class="d-flex flex-wrap gap-2">
+        {% for sk in summary.linked_skills %}
+        <div class="p-2 px-3 rounded-3 border {% if sk.status == 'completed' %}bg-success-subtle border-success{% elif sk.status == 'in_progress' %}bg-warning-subtle border-warning{% else %}bg-light{% endif %}">
+          <span class="fw-semibold text-dark">{{ sk.skill }}</span>
+          <span class="badge ms-1 rounded-pill {% if sk.status == 'completed' %}bg-success{% elif sk.status == 'in_progress' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+            {% if sk.status == 'completed' %}Completed{% elif sk.status == 'in_progress' %}In Progress ({{ sk.max_progress_pct }}%){% else %}Not Started{% endif %}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-muted small mb-0">No target skills linked yet. Add a target skill when adding a course to automatically update your roadmap skill badges.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- All Tracked Courses -->
+  <section class="card border-0 shadow-sm" aria-labelledby="allCoursesHeading">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h2 id="allCoursesHeading" class="h5 fw-bold mb-0">Your Tracked Courses</h2>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Filter courses by status">
+        <button type="button" class="btn btn-outline-secondary active btn-filter-courses" data-status-filter="">All</button>
+        <button type="button" class="btn btn-outline-secondary btn-filter-courses" data-status-filter="in_progress">In Progress</button>
+        <button type="button" class="btn btn-outline-secondary btn-filter-courses" data-status-filter="completed">Completed</button>
+        <button type="button" class="btn btn-outline-secondary btn-filter-courses" data-status-filter="not_started">Not Started</button>
+      </div>
+    </div>
+    <div class="card-body" id="trackedCoursesList">
+      {% if summary.courses %}
+        <div class="d-flex flex-column gap-3">
+          {% for c in summary.courses %}
+          <div class="p-3 rounded-3 border bg-light-subtle course-item-card" data-course-id="{{ c.id }}">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+              <div>
+                <h3 class="h6 fw-bold mb-1 text-dark">
+                  {{ c.course_title }}
+                  {% if c.platform %}<span class="badge bg-light text-secondary border ms-1">{{ c.platform }}</span>{% endif %}
+                  {% if c.target_skill %}<span class="badge bg-primary-subtle text-primary border rounded-pill ms-1">{{ c.target_skill }}</span>{% endif %}
+                </h3>
+                {% if c.course_url %}
+                <a href="{{ c.course_url }}" target="_blank" rel="noopener noreferrer" class="small text-decoration-none">
+                  <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>{{ c.course_url }}
+                </a>
+                {% endif %}
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="badge rounded-pill {% if c.status == 'completed' %}bg-success{% elif c.status == 'in_progress' %}bg-primary{% else %}bg-secondary{% endif %}">
+                  {{ c.progress_pct }}% &bull; {{ c.status|replace('_', ' ')|title }}
+                </span>
+                <button type="button" class="btn btn-sm btn-outline-primary btn-edit-course" data-course-id="{{ c.id }}">Edit</button>
+                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-course" data-course-id="{{ c.id }}">Delete</button>
+              </div>
+            </div>
+            <div class="progress rounded-pill mb-2" style="height: 8px;">
+              <div class="progress-bar {% if c.status == 'completed' %}bg-success{% else %}bg-primary{% endif %}" style="width: {{ c.progress_pct }}%;"></div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+              <div class="d-flex align-items-center gap-2">
+                <label class="text-secondary mb-0">Quick progress:</label>
+                <input type="range" class="form-range quick-progress-range" style="width: 140px;" min="0" max="100" step="5" value="{{ c.progress_pct }}" data-course-id="{{ c.id }}" aria-label="Update progress for {{ c.course_title|e }}">
+                {% if not c.is_completed %}
+                <button type="button" class="btn btn-xs btn-outline-success py-0 px-2 btn-mark-course-complete" data-course-id="{{ c.id }}">Mark 100% Complete</button>
+                {% endif %}
+              </div>
+              {% if c.notes %}
+              <span class="text-muted">{{ c.notes }}</span>
+              {% endif %}
+            </div>
+            {% if c.is_completed and c.suggested_resume_line %}
+            <div class="mt-2 p-2 bg-white rounded border small d-flex justify-content-between align-items-center gap-2">
+              <div><strong class="text-success">Resume Line:</strong> <span>{{ c.suggested_resume_line }}</span></div>
+              <button type="button" class="btn btn-sm btn-outline-primary btn-copy-resume-line" data-resume-line="{{ c.suggested_resume_line|e }}">Copy</button>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No courses tracked yet. Add a course above to start tracking your progress toward closing skill gaps.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<script src="{{ url_for('static', filename='js/course_tracker.js') }}"></script>
+{% endblock %}

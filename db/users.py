@@ -615,6 +615,7 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             "interview_preparation_notes", "analysis_annotations",
             "saved_job_descriptions", "student_profiles",
             "bookmarked_coding_questions", "bookmarked_interview_questions",
+            "recently_viewed_jobs", "auth_sessions", "student_courses"
             "recently_viewed_jobs", "auth_sessions", "phone_screening_progress"
             "recently_viewed_jobs", "auth_sessions", "student_referral_codes"
             "recently_viewed_jobs", "auth_sessions",

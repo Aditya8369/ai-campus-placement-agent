@@ -6,6 +6,10 @@
 ## Overview
 
 - **Total Tables**: 195
+- **Total Columns**: 1892
+- **Foreign Keys**: 13
+- **Database Indexes**: 458 (249 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 347 across 174 tables
 - **Total Columns**: 1883
 - **Foreign Keys**: 13
 - **Database Indexes**: 456 (247 explicit DDL indexes + unique/PK constraint indexes)
@@ -335,6 +339,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`student_checklist_settings`](#student_checklist_settings) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`student_coding_submissions`](#student_coding_submissions) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`student_coding_submissions`](#student_coding_submissions) | `notes` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
+| [`student_courses`](#student_courses) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating personal course progress records. |
+| [`student_courses`](#student_courses) | `notes` | `TEXT` | **Career & Learning Data** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Optional personal study notes added by the student for a tracked course. |
 | [`student_deadline_preferences`](#student_deadline_preferences) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`student_hr_answers`](#student_hr_answers) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`student_hr_answers`](#student_hr_answers) | `answer_text` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
@@ -869,6 +875,9 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`student_behavioural_stories`](#student_behavioural_stories) | `sqlite_autoindex_student_behavioural_stories_1` | YES | UNIQUE constraint | `story_id` |
 | [`student_checklist_settings`](#student_checklist_settings) | `sqlite_autoindex_student_checklist_settings_1` | YES | PRIMARY KEY autoindex | `student_id` |
 | [`student_coding_submissions`](#student_coding_submissions) | `idx_scs_student_problem` | No | Explicit CREATE INDEX | `student_id`, `problem_id` |
+| [`student_courses`](#student_courses) | `idx_student_courses_skill` | No | Explicit CREATE INDEX | `student_id`, `target_skill` |
+| [`student_courses`](#student_courses) | `idx_student_courses_student` | No | Explicit CREATE INDEX | `student_id`, `updated_at` |
+| [`student_courses`](#student_courses) | `sqlite_autoindex_student_courses_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`student_deadline_preferences`](#student_deadline_preferences) | `sqlite_autoindex_student_deadline_preferences_1` | YES | PRIMARY KEY autoindex | `student_id` |
 | [`student_hr_answers`](#student_hr_answers) | `idx_hr_answers_student` | No | Explicit CREATE INDEX | `student_id` |
 | [`student_hr_answers`](#student_hr_answers) | `idx_hr_answers_student_question` | No | Explicit CREATE INDEX | `student_id`, `question_id` |
@@ -1132,6 +1141,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`student_behavioural_stories`](#student_behavioural_stories) *(contains sensitive/personal data)*
 - [`student_checklist_settings`](#student_checklist_settings) *(contains sensitive/personal data)*
 - [`student_coding_submissions`](#student_coding_submissions) *(contains sensitive/personal data)*
+- [`student_courses`](#student_courses) *(contains sensitive/personal data)*
 - [`student_deadline_preferences`](#student_deadline_preferences) *(contains sensitive/personal data)*
 - [`student_hr_answers`](#student_hr_answers) *(contains sensitive/personal data)*
 - [`student_invitations`](#student_invitations) *(contains sensitive/personal data)*
@@ -4605,6 +4615,29 @@ Stores `student_coding_submissions` records.
 
 - **Foreign Keys:** None
 - **Indexes:** `idx_scs_student_problem` (student_id, problem_id; c)
+
+## student_courses
+
+Student-tracked courses with platform, URL, target skill, progress percentage, status, and completion resume line suggestion.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `student_courses`. |
+| `student_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating personal course progress records. |
+| `course_title` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `course_title` field stored on `student_courses`. |
+| `platform` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `platform` field stored on `student_courses`. |
+| `course_url` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `course_url` field stored on `student_courses`. |
+| `target_skill` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `target_skill` field stored on `student_courses`. |
+| `progress_pct` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `progress_pct` field stored on `student_courses`. |
+| `status` | `TEXT` | `NOT NULL, DEFAULT 'not_started'` | NO | `'not_started'` |  | No | — | `status` field stored on `student_courses`. |
+| `resume_line` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `resume_line` field stored on `student_courses`. |
+| `notes` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | **Yes** (Career & Learning Data) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Optional personal study notes added by the student for a tracked course. |
+| `completed_at` | `TIMESTAMP` | — | YES | — |  | No | — | `completed_at` field stored on `student_courses`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_student_courses_skill` (student_id, target_skill; c); `idx_student_courses_student` (student_id, updated_at; c); `sqlite_autoindex_student_courses_1` (id; UNIQUE pk)
 
 ## student_deadline_preferences
 

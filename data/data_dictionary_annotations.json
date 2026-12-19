@@ -158,6 +158,8 @@
       "description": "Tracks database schema migration versions applied to the database.",
       "default_retention": "catalog_reference"
     },
+    "student_courses": {
+      "description": "Student-tracked courses with platform, URL, target skill, progress percentage, status, and completion resume line suggestion.",
     "phone_screening_progress": {
       "description": "Stores per-student quiet-call pre-flight checklist progress and latest 5-minute phone screening simulation summary.",
     "announcement_webhook_channels": {
@@ -303,6 +305,8 @@
       "pii_category": "Network / IP",
       "retention_ref": "ip_anonymization"
     },
+    "student_courses.student_id": {
+      "description": "Owning student account ID isolating personal course progress records.",
     "phone_screening_progress.student_id": {
       "description": "Owning student account ID isolating phone screening checklist and session state.",
     "announcement_webhook_channels.webhook_url_encrypted": {
@@ -329,6 +333,10 @@
       "pii_category": "Account Identifier",
       "retention_ref": "account_delete"
     },
+    "student_courses.notes": {
+      "description": "Optional personal study notes added by the student for a tracked course.",
+      "personal_data": true,
+      "pii_category": "Career & Learning Data",
     "student_referral_signups.invitee_student_id": {
       "description": "Newly registered account ID used strictly for once-per-account deduplication (never displayed).",
     "placement_qa_votes.voter_user_id": {
