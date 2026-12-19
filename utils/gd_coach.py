@@ -245,6 +245,7 @@ def _persist_gd_session(
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
     conn = sqlite3.connect(target_db)
+    conn.execute("PRAGMA foreign_keys = ON")
     try:
         conn.execute(
             """

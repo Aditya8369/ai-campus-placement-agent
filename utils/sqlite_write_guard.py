@@ -26,6 +26,7 @@ class SafeSQLiteWriter:
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=self.busy_timeout_ms / 1000.0, isolation_level=None)
+        conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute(f"PRAGMA busy_timeout={self.busy_timeout_ms};")
         conn.execute("PRAGMA synchronous=NORMAL;")

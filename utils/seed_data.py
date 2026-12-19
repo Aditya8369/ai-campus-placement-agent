@@ -94,6 +94,7 @@ def get_seed_status(db_path: Optional[Union[str, Path]] = None) -> Dict[str, Any
         return {"database_exists": False, "target_path": str(target), "counts": {}}
 
     conn = sqlite3.connect(target)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
 
@@ -158,6 +159,7 @@ def reset_seed_data(
 
     if reset_all:
         conn = sqlite3.connect(target)
+        conn.execute("PRAGMA foreign_keys = ON")
         cursor = conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
         tables = [row[0] for row in cursor.fetchall()]
@@ -171,6 +173,7 @@ def reset_seed_data(
         return {"all_tables_reset": len(tables), "message": f"Completely reset all tables in {target.name}."}
 
     conn = sqlite3.connect(target)
+    conn.execute("PRAGMA foreign_keys = ON")
     cursor = conn.cursor()
     deleted_counts: Dict[str, int] = {}
 
@@ -236,6 +239,7 @@ def seed_development_data(
         reset_seed_data(target)
 
     conn = sqlite3.connect(target)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
 

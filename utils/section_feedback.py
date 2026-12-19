@@ -49,6 +49,7 @@ def get_feedback_db_connection(db_path: Optional[str] = None) -> sqlite3.Connect
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
     conn = sqlite3.connect(target_db)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 
     # Privacy-by-design schema: NO user_id, NO analysis_id, NO resume_text, NO IP/session columns

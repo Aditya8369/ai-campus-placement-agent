@@ -91,6 +91,7 @@ def validate_create_index_ddl(raw_ddl: str) -> List[str]:
 
 def _build_seeded_memory_db(scenario: Dict[str, Any]) -> sqlite3.Connection:
     conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(scenario["schema_sql"])
 
     sid = scenario["id"]

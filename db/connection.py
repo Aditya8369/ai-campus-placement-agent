@@ -40,6 +40,12 @@ def _resolve_sqlite_busy_timeout_ms(busy_timeout_ms: Optional[int] = None) -> in
     return max(1000, int(getattr(config, "SQLITE_BUSY_TIMEOUT_MS", 10000)))
 
 
+def enable_sqlite_foreign_keys(conn: Any) -> Any:
+    """Enable SQLite per-connection foreign key enforcement (`PRAGMA foreign_keys = ON`)."""
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
 def configure_sqlite_connection(
     conn: sqlite3.Connection,
     busy_timeout_ms: Optional[int] = None,
@@ -57,7 +63,7 @@ def configure_sqlite_connection(
     if current_mode not in ("wal", "memory"):
         conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA synchronous = NORMAL")
-    conn.execute("PRAGMA foreign_keys = ON")
+    enable_sqlite_foreign_keys(conn)
     return conn
 
 
@@ -199,6 +205,7 @@ __all__ = [
     "DatabaseConfigurationError",
     "DatabaseConnectionError",
     "configure_sqlite_connection",
+    "enable_sqlite_foreign_keys",
     "connect_service_db",
     "create_connection",
     "get_connection",

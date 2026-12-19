@@ -35,6 +35,7 @@ def create_wal_tuned_connection(
         os.makedirs(target.parent if str(target.parent) else ".", exist_ok=True)
 
     conn = sqlite3.connect(str(target), timeout=max(0.1, busy_timeout_ms / 1000.0))
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL;")
     conn.execute("PRAGMA synchronous = NORMAL;")
@@ -54,6 +55,7 @@ def create_default_journal_connection(db_path: str | Path) -> sqlite3.Connection
         os.makedirs(target.parent if str(target.parent) else ".", exist_ok=True)
 
     conn = sqlite3.connect(str(target), timeout=0.001)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = DELETE;")
     conn.execute("PRAGMA synchronous = FULL;")

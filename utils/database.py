@@ -164,7 +164,7 @@ def init_db() -> None:
                 questions_json TEXT NOT NULL,
                 answers_json TEXT NOT NULL,
                 completed INTEGER NOT NULL DEFAULT 0,
-                FOREIGN KEY (analysis_id) REFERENCES analyses (id)
+                FOREIGN KEY (analysis_id) REFERENCES analyses (id) ON DELETE CASCADE
             )
         """)
 
@@ -186,7 +186,8 @@ def init_db() -> None:
                 evaluation_json TEXT NOT NULL DEFAULT '{}',
                 attempt_number INTEGER NOT NULL DEFAULT 1,
                 submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(session_id, question_index)
+                UNIQUE(session_id, question_index),
+                FOREIGN KEY (session_id) REFERENCES interviews (id) ON DELETE CASCADE
             )
         """)
 
@@ -1745,6 +1746,11 @@ def delete_analysis(analysis_id: str) -> bool:
         cursor.execute("DELETE FROM interviews WHERE analysis_id = ?", (analysis_id,))
         cursor.execute("DELETE FROM cohort_benchmarks WHERE analysis_id = ?", (analysis_id,))
         cursor.execute("DELETE FROM analysis_cache WHERE analysis_id = ?", (analysis_id,))
+        for aux_table in ("analysis_annotations", "analysis_section_feedback"):
+            try:
+                cursor.execute(f"DELETE FROM {aux_table} WHERE analysis_id = ?", (analysis_id,))
+            except Exception:
+                pass
         cursor.execute("DELETE FROM analyses WHERE id = ?", (analysis_id,))
         conn.commit()
         deleted = cursor.rowcount > 0
@@ -1853,6 +1859,7 @@ def create_database_backup(backup_destination_path: str) -> str:
     try:
         logger.info(f"Initiating online database backup to: {backup_destination_path}")
         dest_conn = sqlite3.connect(backup_destination_path)
+        dest_conn.execute("PRAGMA foreign_keys = ON")
         with dest_conn:
             src_conn.backup(dest_conn, pages=20, sleep=0.01)
         dest_conn.close()
@@ -2148,6 +2155,13 @@ def delete_job_application(app_id: str, student_id: str) -> bool:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
+        try:
+            cursor.execute(
+                "DELETE FROM drive_day_checklists WHERE application_id = ? AND student_id = ?",
+                (app_id, student_id),
+            )
+        except Exception:
+            pass
         cursor.execute("DELETE FROM job_applications WHERE id = ? AND student_id = ?", (app_id, student_id))
         conn.commit()
         return cursor.rowcount > 0
