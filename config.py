@@ -573,6 +573,12 @@ CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(
     1.0, float(os.getenv("CODING_PROFILE_REQUEST_TIMEOUT_SECONDS", "5.0"))
 )
 
+# Public Coding Profile Snapshot Cache & Timeout Settings (#1941)
+CODING_PROFILE_CACHE_TTL_SECONDS = max(0, int(os.getenv("CODING_PROFILE_CACHE_TTL_SECONDS", "3600")))
+CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(
+    1.0, float(os.getenv("CODING_PROFILE_REQUEST_TIMEOUT_SECONDS", "5.0"))
+)
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:

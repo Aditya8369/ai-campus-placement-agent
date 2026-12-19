@@ -26,7 +26,6 @@ from utils.llm.base import (
 )
 from utils.llm.errors import (
     AIAuthError,
-    AIBadRequestError,
     AIBlockedResponseError,
     AIEmptyResponseError,
     AIOutputTruncatedError,
@@ -173,10 +172,7 @@ def extract_gemini_response_text(
     allow_empty_chunk: bool = False,
     provider_label: str = "Gemini API",
 ) -> str:
-    """
-    Safely validates and extracts text from a Gemini response without raising uncaught
-    exceptions when responses are blocked by safety filters or empty (#1987).
-    """
+    """Safely validates and extracts text from a Gemini response (#1987)."""
     info = inspect_gemini_response(response)
     status = info["status"]
 
