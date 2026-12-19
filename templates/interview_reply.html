@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block meta %}
+<meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block title %}Interview Invitation Reply Generator – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-2" id="interviewReplyRoot">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+        <i class="fa-solid fa-reply me-1" aria-hidden="true"></i> Recruiter Email Helper
+      </span>
+      <h1 class="h3 fw-bold mb-1">Interview Invitation Reply Generator</h1>
+      <p class="text-muted small mb-0">
+        Draft a clear, professional reply to accept, reschedule due to an exam or clash, or decline an interview invitation, edit before copying, and verify final logistics.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/applications" class="btn btn-outline-primary btn-sm">Application Tracker</a>
+      <a href="/outreach-messages" class="btn btn-outline-secondary btn-sm">Outreach Messages</a>
+    </div>
+  </div>
+
+  <div id="replyValidationAlert" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Input Fields -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-header bg-white py-3">
+          <h2 class="h6 fw-bold mb-0">1. Invitation &amp; Response Details</h2>
+        </div>
+        <div class="card-body">
+          <form id="interviewReplyForm" class="vstack gap-3" novalidate>
+            <div>
+              <label for="replyTypeSelect" class="form-label small fw-semibold">Reply Type <span class="text-danger">*</span></label>
+              <select id="replyTypeSelect" name="reply_type" class="form-select form-select-sm" required>
+                {% for key, meta in reply_types.items() %}
+                <option value="{{ key }}">{{ meta.label }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text small" id="replyTypeDesc">{{ reply_types['accept'].description }}</div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="replyCompanyInput" class="form-label small fw-semibold">Company <span class="text-danger">*</span></label>
+                <input type="text" id="replyCompanyInput" name="company" class="form-control form-control-sm" value="{{ prefill_company }}" placeholder="e.g., Razorpay" required>
+              </div>
+              <div class="col-md-6">
+                <label for="replyRoleInput" class="form-label small fw-semibold">Role <span class="text-danger">*</span></label>
+                <input type="text" id="replyRoleInput" name="role" class="form-control form-control-sm" value="{{ prefill_role }}" placeholder="e.g., Software Engineer Intern" required>
+              </div>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-8">
+                <label for="replyDateInput" class="form-label small fw-semibold">Invited Date &amp; Time <span class="text-danger">*</span></label>
+                <input type="text" id="replyDateInput" name="date" class="form-control form-control-sm" placeholder="e.g., Friday, March 20 at 2:00 PM" required>
+              </div>
+              <div class="col-md-4">
+                <label for="replyTimezoneInput" class="form-label small fw-semibold">Time Zone</label>
+                <input type="text" id="replyTimezoneInput" name="time_zone" class="form-control form-control-sm" placeholder="e.g., IST">
+              </div>
+            </div>
+
+            <div id="alternativeTimeGroup">
+              <label for="replyAltTimeInput" class="form-label small fw-semibold">
+                Alternative Time <span class="text-danger d-none" id="altTimeReqStar">*</span>
+              </label>
+              <input type="text" id="replyAltTimeInput" name="alternative_time" class="form-control form-control-sm"
+                     placeholder="e.g., Monday, March 23 between 10:00 AM and 3:00 PM IST">
+              <div class="form-text small">Required when requesting a reschedule.</div>
+            </div>
+
+            <div id="reasonGroup">
+              <label for="replyReasonInput" class="form-label small fw-semibold">Reason (Optional for Reschedule/Decline)</label>
+              <input type="text" id="replyReasonInput" name="reason" class="form-control form-control-sm"
+                     placeholder="e.g., a scheduled university mid-semester examination">
+            </div>
+
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label for="replyRecruiterInput" class="form-label small fw-semibold">Recruiter Name (Optional)</label>
+                <input type="text" id="replyRecruiterInput" name="recruiter_name" class="form-control form-control-sm" placeholder="e.g., Ananya">
+              </div>
+              <div class="col-md-6">
+                <label for="replyCandidateInput" class="form-label small fw-semibold">Your Name (Optional)</label>
+                <input type="text" id="replyCandidateInput" name="candidate_name" class="form-control form-control-sm" value="{{ prefill_name }}" placeholder="e.g., Rohan Verma">
+              </div>
+            </div>
+
+            <button type="submit" id="btnGenerateInterviewReply" class="btn btn-primary btn-sm rounded-pill w-100">
+              <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i> Generate Reply Draft
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Editable Draft + Checklist + Copy -->
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">2. Edit Draft &amp; Confirm Before Copying</h2>
+          <span class="badge bg-secondary-subtle text-dark border rounded-pill" id="replyTypeBadge">Ready</span>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div>
+            <label for="replySubjectInput" class="form-label small fw-semibold">Email Subject (Editable)</label>
+            <input type="text" id="replySubjectInput" class="form-control form-control-sm" placeholder="Generated email subject will appear here...">
+          </div>
+
+          <div>
+            <label for="replyDraftBody" class="form-label small fw-semibold">Reply Body (Editable Before Copying)</label>
+            <textarea id="replyDraftBody" class="form-control form-control-sm" rows="9" placeholder="Fill out the form and click Generate Reply Draft to preview and edit your message..."></textarea>
+          </div>
+
+          <!-- Confirmation Checklist (Time zone, Mode, Documents) -->
+          <div class="p-3 rounded-3 border bg-light" id="replyConfirmationChecklistCard">
+            <div class="small fw-bold mb-2">
+              <i class="fa-solid fa-list-check text-primary me-1" aria-hidden="true"></i> Short Checklist: Confirm Before Sending
+            </div>
+            <div class="vstack gap-2">
+              {% for item in checklist %}
+              <div class="form-check small mb-0">
+                <input class="form-check-input js-confirm-check" type="checkbox" id="check_{{ item.id }}">
+                <label class="form-check-label" for="check_{{ item.id }}">
+                  <strong>{{ item.label }}:</strong> {{ item.detail }}
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+            <button type="button" id="btnCopyInterviewReply" class="btn btn-primary btn-sm rounded-pill px-4">
+              <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Subject &amp; Reply
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { writeToClipboard } from "{{ url_for('static', filename='js/modules/utils.js') }}";
+
+(function () {
+  var replyTypesMeta = {{ reply_types|tojson }};
+  var form = document.getElementById("interviewReplyForm");
+  var typeSelect = document.getElementById("replyTypeSelect");
+  var typeDesc = document.getElementById("replyTypeDesc");
+  var altReqStar = document.getElementById("altTimeReqStar");
+  var altInput = document.getElementById("replyAltTimeInput");
+  var alertBox = document.getElementById("replyValidationAlert");
+  var subjectEl = document.getElementById("replySubjectInput");
+  var bodyEl = document.getElementById("replyDraftBody");
+  var typeBadge = document.getElementById("replyTypeBadge");
+  var copyBtn = document.getElementById("btnCopyInterviewReply");
+
+  function showAlert(kind, msg) {
+    if (!alertBox) return;
+    alertBox.className = "alert alert-" + kind + " mb-3";
+    alertBox.textContent = msg;
+    alertBox.classList.remove("d-none");
+  }
+
+  function hideAlert() {
+    if (alertBox) alertBox.classList.add("d-none");
+  }
+
+  function syncTypeState() {
+    var val = typeSelect ? typeSelect.value : "accept";
+    if (typeDesc && replyTypesMeta[val]) {
+      typeDesc.textContent = replyTypesMeta[val].description;
+    }
+    var isResched = val === "reschedule";
+    if (altReqStar) altReqStar.classList.toggle("d-none", !isResched);
+    if (altInput) altInput.required = isResched;
+  }
+
+  if (typeSelect) {
+    typeSelect.addEventListener("change", syncTypeState);
+    syncTypeState();
+  }
+
+  if (form) {
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      hideAlert();
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var headers = { "Content-Type": "application/json" };
+      if (csrfMeta && csrfMeta.getAttribute("content")) {
+        headers["X-CSRFToken"] = csrfMeta.getAttribute("content");
+      }
+
+      var payload = {
+        reply_type: typeSelect.value,
+        company: document.getElementById("replyCompanyInput").value,
+        role: document.getElementById("replyRoleInput").value,
+        date: document.getElementById("replyDateInput").value,
+        time_zone: document.getElementById("replyTimezoneInput").value,
+        alternative_time: altInput ? altInput.value : "",
+        reason: document.getElementById("replyReasonInput").value,
+        recruiter_name: document.getElementById("replyRecruiterInput").value,
+        candidate_name: document.getElementById("replyCandidateInput").value
+      };
+
+      try {
+        var resp = await fetch("/api/interview-reply/generate", {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
+        var data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showAlert("danger", (data && data.error) || "Please fill in all required fields.");
+          return;
+        }
+        subjectEl.value = data.subject || "";
+        bodyEl.value = data.body || "";
+        if (typeBadge) typeBadge.textContent = data.reply_type_label || "Generated";
+      } catch (_err) {
+        showAlert("danger", "Network error generating reply draft.");
+      }
+    });
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async function () {
+      var subj = (subjectEl.value || "").trim();
+      var body = (bodyEl.value || "").trim();
+      var fullText = subj ? "Subject: " + subj + "\n\n" + body : body;
+      if (!fullText) {
+        showAlert("warning", "Generate or type a reply draft before copying.");
+        return;
+      }
+      var res = await writeToClipboard(fullText);
+      if (res.ok) {
+        showAlert("success", "Copied reply to clipboard (" + res.method + "). Nothing is sent automatically.");
+      } else {
+        showAlert("warning", "Could not copy automatically. Please select and copy the draft text manually.");
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

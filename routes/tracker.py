@@ -3911,3 +3911,83 @@ def api_delete_outreach_message_draft(draft_id: str):
     if not deleted:
         return jsonify({"success": False, "error": "Draft not found."}), 404
     return jsonify({"success": True, "deleted_id": draft_id}), 200
+
+
+# ==============================================================================
+# INTERVIEW INVITATION REPLY GENERATOR (#2217)
+# ==============================================================================
+
+@tracker_bp.route("/interview-reply", methods=["GET"])
+def interview_reply_generator_view():
+    """Render interview invitation reply generator for accept, reschedule, or decline (#2217)."""
+    from utils.interview_reply_service import CONFIRMATION_CHECKLIST, REPLY_TYPE_META
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    prefill_name = str(
+        flask_session.get("user_name")
+        or flask_session.get("user", {}).get("name")
+        or ""
+    ).strip()
+    if not prefill_name:
+        try:
+            profile = get_student_profile(str(student_id))
+            prefill_name = str((profile or {}).get("full_name") or "").strip()
+        except Exception:
+            prefill_name = ""
+
+    prefill_company = (request.args.get("company") or "").strip()
+    prefill_role = (request.args.get("role") or "").strip()
+    return render_template(
+        "interview_reply.html",
+        reply_types=REPLY_TYPE_META,
+        checklist=CONFIRMATION_CHECKLIST,
+        prefill_name=prefill_name,
+        prefill_company=prefill_company,
+        prefill_role=prefill_role,
+    )
+
+
+@tracker_bp.route("/api/interview-reply/generate", methods=["POST"])
+def api_generate_interview_reply():
+    """Generate an interview invitation reply (accept, reschedule, decline) with validation (#2217)."""
+    from utils.input_validator import ValidationError
+    from utils.interview_reply_service import generate_interview_reply
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    candidate_name = payload.get("candidate_name") or payload.get("student_name") or ""
+    if not str(candidate_name).strip():
+        try:
+            profile = get_student_profile(str(student_id))
+            candidate_name = (profile or {}).get("full_name") or flask_session.get("user_name") or ""
+        except Exception:
+            candidate_name = flask_session.get("user_name") or ""
+
+    try:
+        draft = generate_interview_reply(
+            reply_type=payload.get("reply_type", "accept"),
+            company=payload.get("company", ""),
+            role=payload.get("role", ""),
+            date=payload.get("date") or payload.get("invited_date") or "",
+            alternative_time=payload.get("alternative_time") or payload.get("alt_time") or "",
+            candidate_name=candidate_name,
+            recruiter_name=payload.get("recruiter_name", ""),
+            reason=payload.get("reason", ""),
+            time_zone=payload.get("time_zone", ""),
+        )
+        return jsonify({"success": True, **draft}), 200
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
