@@ -978,33 +978,21 @@ def standardize_resume_sections(text: str) -> Dict[str, str]:
 
     raw_text = deinterleave_two_column_text(text.strip())
 
-    section_patterns = [
-        ("summary", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:professional summary|executive summary|career objective|about me|summary|objective|profile)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("education", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:education|academic background|academics|qualifications|academic credentials|degrees?)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("skills", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:technical skills|skills & tools|core competencies|skills|technologies|tech stack|key skills|competencies)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("experience", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:work experience|professional experience|experience|employment history|internships|work history|career history)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("projects", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:academic projects|key projects|personal projects|portfolio projects|projects)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("certifications", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:certifications|certificates|licenses|achievements|awards|honors|publications|extracurricular activities|activities)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-    ]
+    from utils.resume_heading_normalizer import DIVIDER_LINE_RE, find_section_heading_matches
 
-    found_matches = []
-    for sec_key, pattern in section_patterns:
-        for match in pattern.finditer(raw_text):
-            found_matches.append({
-                "key": sec_key,
-                "start": match.start(),
-                "end": match.end(),
-                "matched_text": match.group().strip()
-            })
-
-    found_matches.sort(key=lambda m: m["start"])
-
-    filtered_matches = []
-    last_end = 0
-    for m in found_matches:
-        if m["start"] >= last_end:
-            filtered_matches.append(m)
-            last_end = m["end"]
+    allowed_sections = (
+        "summary",
+        "education",
+        "skills",
+        "experience",
+        "projects",
+        "certifications",
+    )
+    filtered_matches = find_section_heading_matches(
+        raw_text,
+        allowed_sections=allowed_sections,
+        allow_inline_colon=True,
+    )
 
     sections: Dict[str, str] = {
         "summary": "",
@@ -1019,17 +1007,27 @@ def standardize_resume_sections(text: str) -> Dict[str, str]:
         sections["summary"] = raw_text
         return {k: v for k, v in sections.items() if v}
 
-    first_start = filtered_matches[0]["start"]
+    first_start = int(filtered_matches[0]["start"])
     if first_start > 0:
-        intro_content = raw_text[:first_start].strip()
+        intro_lines = raw_text[:first_start].strip().splitlines()
+        while intro_lines and DIVIDER_LINE_RE.match(intro_lines[-1].strip()):
+            intro_lines.pop()
+        intro_content = "\n".join(intro_lines).strip()
         if intro_content:
             sections["summary"] = intro_content
 
     for idx, match_info in enumerate(filtered_matches):
-        sec_key = match_info["key"]
-        content_start = match_info["end"]
-        content_end = filtered_matches[idx + 1]["start"] if idx + 1 < len(filtered_matches) else len(raw_text)
-        chunk = raw_text[content_start:content_end].strip()
+        sec_key = str(match_info["key"])
+        content_start = int(match_info["end"])
+        content_end = (
+            int(filtered_matches[idx + 1]["start"])
+            if idx + 1 < len(filtered_matches)
+            else len(raw_text)
+        )
+        chunk_lines = raw_text[content_start:content_end].strip().splitlines()
+        while chunk_lines and DIVIDER_LINE_RE.match(chunk_lines[-1].strip()):
+            chunk_lines.pop()
+        chunk = "\n".join(chunk_lines).strip()
 
         if chunk:
             if sections.get(sec_key):
