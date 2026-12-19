@@ -1050,6 +1050,48 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_023_announcement_webhooks(cursor: sqlite3.Cursor) -> None:
+    """Create encrypted webhook channel settings and idempotent delivery log tables (#2225)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_webhook_channels (
+            id TEXT PRIMARY KEY,
+            channel_type TEXT NOT NULL,
+            channel_label TEXT NOT NULL DEFAULT 'Announcements',
+            webhook_url_encrypted TEXT NOT NULL,
+            masked_url TEXT NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            updated_by TEXT NOT NULL DEFAULT 'admin',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS announcement_webhook_deliveries (
+            id TEXT PRIMARY KEY,
+            announcement_id TEXT NOT NULL,
+            channel_id TEXT NOT NULL,
+            channel_type TEXT NOT NULL,
+            is_test INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'pending',
+            attempt_count INTEGER NOT NULL DEFAULT 0,
+            http_status INTEGER,
+            error_message TEXT NOT NULL DEFAULT '',
+            last_attempt_at TIMESTAMP,
+            delivered_at TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(channel_id, announcement_id)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_wh_deliveries_created "
+        "ON announcement_webhook_deliveries(created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_wh_deliveries_status "
+        "ON announcement_webhook_deliveries(status, last_attempt_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1073,6 +1115,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
+    Migration("023_announcement_webhooks", "Create encrypted announcement webhook settings and delivery tables", _migration_023_announcement_webhooks),
 ]
 
 

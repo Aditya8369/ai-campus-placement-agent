@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   {% set seo_noindex = True %}
   {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
   <title>Campus Urgent Announcements (Admin) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -250,7 +251,7 @@
         </div>
 
         <!-- Audit Trail -->
-        <div class="card shadow-sm border-0">
+        <div class="card shadow-sm border-0 mb-4">
           <div class="card-header bg-white py-3 border-bottom">
             <h6 class="card-title fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left me-2"></i>Admin Audit Log</h6>
           </div>
@@ -285,6 +286,97 @@
                     <tr>
                       <td colspan="5" class="text-center py-3 text-muted">No audit log entries recorded.</td>
                     </tr>
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Slack / Discord Webhook Settings & Delivery Status (#2225) -->
+        <div class="card shadow-sm border-0" id="webhookSettingsCard">
+          <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="card-title fw-bold mb-0">
+              <i class="fa-solid fa-paper-plane text-primary me-2"></i>Slack / Discord Announcement Webhook
+            </h6>
+            <span class="badge rounded-pill {{ 'bg-success' if webhook_channel and webhook_channel.enabled else 'bg-secondary' }}" id="webhookStatusPill">
+              {{ 'Connected' if webhook_channel and webhook_channel.enabled else ('Paused' if webhook_channel else 'Not Configured') }}
+            </span>
+          </div>
+          <div class="card-body">
+            {% if webhook_channel %}
+            <div class="alert alert-light border small d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3" id="savedWebhookBanner">
+              <div>
+                <strong>Saved {{ webhook_channel.channel_type|title }} Destination ({{ webhook_channel.channel_label }}):</strong>
+                <code class="ms-1" id="savedMaskedWebhook">{{ webhook_channel.masked_url }}</code>
+                <div class="text-muted">Full webhook URLs are encrypted at rest and never shown after saving.</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-danger" id="btnDeleteWebhook">Remove</button>
+            </div>
+            {% endif %}
+
+            <form id="webhookSettingsForm" class="row g-2 mb-3">
+              <div class="col-md-3">
+                <label for="webhookChannelType" class="form-label small fw-semibold">Channel Type</label>
+                <select id="webhookChannelType" class="form-select form-select-sm">
+                  <option value="slack" {% if not webhook_channel or webhook_channel.channel_type == 'slack' %}selected{% endif %}>Slack</option>
+                  <option value="discord" {% if webhook_channel and webhook_channel.channel_type == 'discord' %}selected{% endif %}>Discord</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label for="webhookChannelLabel" class="form-label small fw-semibold">Channel Label</label>
+                <input type="text" id="webhookChannelLabel" class="form-control form-control-sm" maxlength="80" value="{{ webhook_channel.channel_label if webhook_channel else 'Campus Announcements' }}">
+              </div>
+              <div class="col-md-6">
+                <label for="webhookUrlInput" class="form-label small fw-semibold">Webhook URL (HTTPS)</label>
+                <input type="password" id="webhookUrlInput" class="form-control form-control-sm" autocomplete="off" placeholder="{{ 'Leave blank to keep existing URL, or paste new URL to rotate' if webhook_channel else 'https://hooks.slack.com/services/... or https://discord.com/api/webhooks/...' }}">
+              </div>
+              <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" id="webhookEnabledCheck" {% if not webhook_channel or webhook_channel.enabled %}checked{% endif %}>
+                  <label class="form-check-label small" for="webhookEnabledCheck">Post new active announcements automatically</label>
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-sm btn-outline-primary" id="btnSendTestWebhook">Send Test Message</button>
+                  <button type="submit" class="btn btn-sm btn-primary" id="btnSaveWebhook">Save Webhook</button>
+                </div>
+              </div>
+            </form>
+            <div id="webhookActionFeedback" class="small d-none mb-3" role="status"></div>
+
+            <h6 class="small fw-bold text-secondary mb-2">Recent Webhook Deliveries</h6>
+            <div class="table-responsive" style="max-height: 220px; overflow-y: auto;">
+              <table class="table table-sm align-middle mb-0 small" id="webhookDeliveriesTable">
+                <thead>
+                  <tr>
+                    <th>Target</th>
+                    <th>Status</th>
+                    <th>Attempts</th>
+                    <th>Details</th>
+                    <th class="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="webhookDeliveriesBody">
+                  {% if webhook_deliveries %}
+                    {% for d in webhook_deliveries %}
+                    <tr>
+                      <td class="font-monospace">{{ 'Test Message' if d.is_test else d.announcement_id }} <span class="badge bg-light text-muted border text-capitalize">{{ d.channel_type }}</span></td>
+                      <td>
+                        <span class="badge {{ 'bg-success' if d.status == 'delivered' else 'bg-danger' }}">{{ d.status }}</span>
+                      </td>
+                      <td>{{ d.attempt_count }}</td>
+                      <td class="text-muted text-truncate" style="max-width: 220px;" title="{{ d.error_message }}">{{ d.error_message or ('HTTP ' ~ (d.http_status or 200)) }}</td>
+                      <td class="text-end">
+                        {% if d.status == 'failed' %}
+                        <button type="button" class="btn btn-xs btn-outline-warning py-0 px-2 btn-retry-webhook" data-delivery-id="{{ d.id }}">Retry</button>
+                        {% else %}
+                        <span class="text-muted">-</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr><td colspan="5" class="text-center text-muted py-2">No webhook deliveries yet.</td></tr>
                   {% endif %}
                 </tbody>
               </table>
@@ -438,6 +530,104 @@
         showAlert('Network or server error deleting announcement.', false);
       }
     }
+
+    // Webhook Settings & Delivery Handlers (#2225)
+    (function () {
+      const form = document.getElementById('webhookSettingsForm');
+      const testBtn = document.getElementById('btnSendTestWebhook');
+      const delBtn = document.getElementById('btnDeleteWebhook');
+      const feedbackEl = document.getElementById('webhookActionFeedback');
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+      function showWhFeedback(msg, ok) {
+        if (!feedbackEl) return;
+        feedbackEl.textContent = msg;
+        feedbackEl.className = `small mb-3 ${ok ? 'text-success fw-semibold' : 'text-danger'}`;
+        feedbackEl.classList.remove('d-none');
+      }
+
+      function whHeaders() {
+        const h = { 'Content-Type': 'application/json' };
+        if (csrfToken) h['X-CSRFToken'] = csrfToken;
+        return h;
+      }
+
+      if (form) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const urlVal = (document.getElementById('webhookUrlInput') || {}).value || '';
+          const payload = {
+            channel_type: (document.getElementById('webhookChannelType') || {}).value,
+            channel_label: (document.getElementById('webhookChannelLabel') || {}).value,
+            enabled: Boolean((document.getElementById('webhookEnabledCheck') || {}).checked),
+          };
+          if (urlVal.trim()) payload.webhook_url = urlVal.trim();
+          try {
+            const res = await fetch('/api/admin/announcements/webhooks', {
+              method: 'POST',
+              headers: whHeaders(),
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || 'Failed to save webhook');
+            showWhFeedback(`Webhook saved securely (${data.channel.masked_url}). Reloading...`, true);
+            setTimeout(() => window.location.reload(), 900);
+          } catch (err) {
+            showWhFeedback(err.message || 'Could not save webhook.', false);
+          }
+        });
+      }
+
+      if (testBtn) {
+        testBtn.addEventListener('click', async () => {
+          try {
+            const res = await fetch('/api/admin/announcements/webhooks/test', {
+              method: 'POST',
+              headers: whHeaders(),
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+              showWhFeedback('Test message delivered! Reloading delivery status...', true);
+              setTimeout(() => window.location.reload(), 900);
+            } else {
+              throw new Error((data.delivery && data.delivery.error_message) || data.error || 'Test delivery failed');
+            }
+          } catch (err) {
+            showWhFeedback(err.message || 'Test message failed.', false);
+          }
+        });
+      }
+
+      if (delBtn) {
+        delBtn.addEventListener('click', async () => {
+          if (!confirm('Remove announcement webhook configuration?')) return;
+          const res = await fetch('/api/admin/announcements/webhooks', { method: 'DELETE', headers: whHeaders() });
+          if (res.ok) window.location.reload();
+        });
+      }
+
+      document.addEventListener('click', async (e) => {
+        const retryBtn = e.target.closest('.btn-retry-webhook');
+        if (!retryBtn) return;
+        const did = retryBtn.getAttribute('data-delivery-id');
+        try {
+          const res = await fetch(`/api/admin/announcements/webhooks/retry/${encodeURIComponent(did)}`, {
+            method: 'POST',
+            headers: whHeaders(),
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            showWhFeedback('Retry succeeded!', true);
+            setTimeout(() => window.location.reload(), 800);
+          } else {
+            showWhFeedback((data.delivery && data.delivery.error_message) || 'Retry failed.', false);
+          }
+        } catch (err) {
+          showWhFeedback('Network error retrying delivery.', false);
+        }
+      });
+    })();
   </script>
 </body>
 </html>

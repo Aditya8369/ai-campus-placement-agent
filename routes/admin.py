@@ -1405,11 +1405,17 @@ def admin_announcements_view():
         get_available_audience_filters,
         list_all_announcements,
     )
+    from utils.announcement_webhook_service import (
+        get_webhook_channel,
+        list_webhook_deliveries,
+    )
 
     announcements = list_all_announcements(include_inactive=True)
     audit_logs = get_announcement_audit_logs(limit=30)
     audience_options = get_available_audience_filters()
     audience_preview = estimate_announcement_audience()
+    webhook_channel = get_webhook_channel()
+    webhook_deliveries = list_webhook_deliveries(limit=15)
 
     return render_template(
         "admin_announcements.html",
@@ -1419,6 +1425,8 @@ def admin_announcements_view():
         active_count=sum(1 for a in announcements if a.get("is_active")),
         audience_options=audience_options,
         audience_preview=audience_preview,
+        webhook_channel=webhook_channel,
+        webhook_deliveries=webhook_deliveries,
     )
 
 
@@ -1496,7 +1504,17 @@ def api_admin_create_announcement():
             target_branches=target_branches,
             ip_address=client_ip,
         )
-        return jsonify({"success": True, "announcement": announcement}), 201
+        webhook_deliveries = []
+        try:
+            from utils.announcement_webhook_service import dispatch_announcement_to_webhooks
+            webhook_deliveries = dispatch_announcement_to_webhooks(announcement)
+        except Exception as wh_err:
+            logger.warning("Webhook broadcast error after announcement create: %s", wh_err)
+        return jsonify({
+            "success": True,
+            "announcement": announcement,
+            "webhook_deliveries": webhook_deliveries,
+        }), 201
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400
     except Exception:
@@ -1547,7 +1565,17 @@ def api_admin_update_announcement(announcement_id: str):
         )
         if not updated:
             return jsonify({"success": False, "error": "Announcement not found."}), 404
-        return jsonify({"success": True, "announcement": updated}), 200
+        webhook_deliveries = []
+        try:
+            from utils.announcement_webhook_service import dispatch_announcement_to_webhooks
+            webhook_deliveries = dispatch_announcement_to_webhooks(updated)
+        except Exception as wh_err:
+            logger.warning("Webhook broadcast error after announcement update: %s", wh_err)
+        return jsonify({
+            "success": True,
+            "announcement": updated,
+            "webhook_deliveries": webhook_deliveries,
+        }), 200
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400
     except Exception:
@@ -1589,6 +1617,93 @@ def api_admin_announcements_audit_logs():
     announcement_id = request.args.get("announcement_id")
     logs = get_announcement_audit_logs(limit=limit, announcement_id=announcement_id)
     return jsonify({"success": True, "audit_logs": logs}), 200
+
+
+@admin_bp.route("/api/admin/announcements/webhooks", methods=["GET"])
+def api_admin_get_announcement_webhooks():
+    """Return masked Slack/Discord webhook configuration and recent delivery status (#2225)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_webhook_service import get_webhook_channel, list_webhook_deliveries
+
+    return jsonify({
+        "success": True,
+        "channel": get_webhook_channel(),
+        "deliveries": list_webhook_deliveries(limit=20),
+    }), 200
+
+
+@admin_bp.route("/api/admin/announcements/webhooks", methods=["POST"])
+def api_admin_save_announcement_webhook():
+    """Save encrypted Slack or Discord webhook URL without echoing the raw secret (#2225)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_webhook_service import WebhookConfigError, save_webhook_channel
+
+    payload = request.get_json(silent=True) or {}
+    admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
+    enabled_raw = payload.get("enabled", True)
+    enabled = enabled_raw.lower() in ("true", "1", "yes", "on") if isinstance(enabled_raw, str) else bool(enabled_raw)
+
+    try:
+        channel = save_webhook_channel(
+            webhook_url=payload.get("webhook_url"),
+            channel_type=payload.get("channel_type"),
+            channel_label=payload.get("channel_label") or "Campus Announcements",
+            enabled=enabled,
+            updated_by=str(admin_id),
+        )
+        return jsonify({"success": True, "channel": channel}), 200
+    except WebhookConfigError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@admin_bp.route("/api/admin/announcements/webhooks", methods=["DELETE"])
+def api_admin_delete_announcement_webhook():
+    """Delete the configured Slack/Discord announcement webhook channel (#2225)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_webhook_service import delete_webhook_channel
+
+    deleted = delete_webhook_channel()
+    return jsonify({"success": True, "deleted": deleted}), 200
+
+
+@admin_bp.route("/api/admin/announcements/webhooks/test", methods=["POST"])
+def api_admin_test_announcement_webhook():
+    """Send a verification test message to the configured Slack/Discord webhook channel (#2225)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_webhook_service import WebhookConfigError, send_test_webhook_message
+
+    try:
+        delivery = send_test_webhook_message(base_url=request.host_url.rstrip("/"))
+        status_code = 200 if delivery.get("status") == "delivered" else 502
+        return jsonify({
+            "success": delivery.get("status") == "delivered",
+            "delivery": delivery,
+        }), status_code
+    except WebhookConfigError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@admin_bp.route("/api/admin/announcements/webhooks/retry/<delivery_id>", methods=["POST"])
+def api_admin_retry_announcement_webhook(delivery_id: str):
+    """Retry a failed announcement webhook delivery (#2225)."""
+    if not _check_admin_access():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.announcement_webhook_service import retry_failed_deliveries
+
+    retried = retry_failed_deliveries(delivery_id=delivery_id)
+    if not retried:
+        return jsonify({"success": False, "error": "Delivery record not found or channel removed."}), 404
+    rec = retried[0]
+    return jsonify({"success": rec.get("status") == "delivered", "delivery": rec}), 200
 
 
 @admin_bp.route("/api/announcements/active", methods=["GET"])

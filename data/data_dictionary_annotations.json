@@ -135,6 +135,14 @@
     "schema_migrations": {
       "description": "Tracks database schema migration versions applied to the database.",
       "default_retention": "catalog_reference"
+    },
+    "announcement_webhook_channels": {
+      "description": "Admin-configured Slack or Discord webhook destinations stored encrypted at rest with masked display URLs.",
+      "default_retention": "system_telemetry"
+    },
+    "announcement_webhook_deliveries": {
+      "description": "Idempotent webhook delivery attempts, retry counts, HTTP statuses, and sanitized failure logs per announcement.",
+      "default_retention": "system_telemetry"
     }
   },
   "columns": {
@@ -263,6 +271,18 @@
       "personal_data": true,
       "pii_category": "Network / IP",
       "retention_ref": "ip_anonymization"
+    },
+    "announcement_webhook_channels.webhook_url_encrypted": {
+      "description": "Authenticated-encrypted Slack/Discord webhook URL secret (never returned in full after saving).",
+      "personal_data": false,
+      "pii_category": "Credentials",
+      "retention_ref": "system_telemetry"
+    },
+    "announcement_webhook_channels.updated_by": {
+      "description": "Administrator identifier that last configured the announcement webhook channel.",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
     }
   }
 }
