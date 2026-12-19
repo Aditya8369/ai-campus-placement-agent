@@ -375,6 +375,7 @@ def introspect_schema(project_root: Optional[Path] = None) -> Dict[str, Dict[str
             run_migrations(db_file)
 
             conn = sqlite3.connect(db_file)
+            conn.execute("PRAGMA foreign_keys = ON")
             try:
                 existing_tables = {
                     r[0]

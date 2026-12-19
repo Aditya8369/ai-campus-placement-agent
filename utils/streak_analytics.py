@@ -42,6 +42,7 @@ def _get_rw_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
     conn = sqlite3.connect(target_db)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 
     conn.execute(
@@ -85,6 +86,7 @@ def _open_readonly_connection(db_path: Optional[str] = None) -> Optional[sqlite3
     abs_path = os.path.abspath(target_db)
     uri = f"file:{quote(abs_path)}?mode=ro"
     conn = sqlite3.connect(uri, uri=True)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
 

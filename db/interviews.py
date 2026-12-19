@@ -148,7 +148,8 @@ def ensure_interview_answers_table(conn=None) -> None:
                 evaluation_json TEXT NOT NULL DEFAULT '{}',
                 attempt_number INTEGER NOT NULL DEFAULT 1,
                 submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(session_id, question_index)
+                UNIQUE(session_id, question_index),
+                FOREIGN KEY (session_id) REFERENCES interviews (id) ON DELETE CASCADE
             )
         """)
         return
@@ -171,7 +172,8 @@ def ensure_interview_answers_table(conn=None) -> None:
                 evaluation_json TEXT NOT NULL DEFAULT '{}',
                 attempt_number INTEGER NOT NULL DEFAULT 1,
                 submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(session_id, question_index)
+                UNIQUE(session_id, question_index),
+                FOREIGN KEY (session_id) REFERENCES interviews (id) ON DELETE CASCADE
             )
         """)
 
@@ -231,7 +233,8 @@ def _sync_interview_answers_table(cursor, interview_id: str, analysis_id: str, a
             evaluation_json TEXT NOT NULL DEFAULT '{}',
             attempt_number INTEGER NOT NULL DEFAULT 1,
             submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(session_id, question_index)
+            UNIQUE(session_id, question_index),
+            FOREIGN KEY (session_id) REFERENCES interviews (id) ON DELETE CASCADE
         )
     """)
     if not answers_list:

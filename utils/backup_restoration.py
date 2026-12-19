@@ -123,6 +123,7 @@ def validate_backup_file(backup_path: str) -> Dict[str, Any]:
     uri = f"file:{Path(resolved_path).as_posix()}?mode=ro"
     try:
         conn = sqlite3.connect(uri, uri=True)
+        conn.execute("PRAGMA foreign_keys = ON")
         cursor = conn.cursor()
 
         # Run integrity check
@@ -184,13 +185,16 @@ def create_pre_restoration_safety_snapshot() -> str:
         logger.warning(f"Active database not found at {active_db_path}; creating empty safety baseline.")
         # Create minimal database file
         conn = sqlite3.connect(safety_path)
+        conn.execute("PRAGMA foreign_keys = ON")
         conn.close()
         return safety_path
 
     try:
         # Use SQLite backup API for zero-lock online hot snapshot
         src_conn = sqlite3.connect(active_db_path)
+        src_conn.execute("PRAGMA foreign_keys = ON")
         dest_conn = sqlite3.connect(safety_path)
+        dest_conn.execute("PRAGMA foreign_keys = ON")
         with dest_conn:
             src_conn.backup(dest_conn)
         dest_conn.close()
@@ -252,12 +256,14 @@ def restore_database_from_backup(
     try:
         # Connect to candidate backup source
         backup_conn = sqlite3.connect(target_path)
+        backup_conn.execute("PRAGMA foreign_keys = ON")
 
         # Ensure parent dir of active database exists
         os.makedirs(os.path.dirname(active_db_path), exist_ok=True)
 
         # Target active database connection
         active_conn = sqlite3.connect(active_db_path)
+        active_conn.execute("PRAGMA foreign_keys = ON")
 
         # Copy pages transactionally
         with active_conn:
@@ -291,7 +297,9 @@ def restore_database_from_backup(
             if os.path.exists(safety_snapshot_path):
                 # Rollback from safety snapshot
                 rollback_src = sqlite3.connect(safety_snapshot_path)
+                rollback_src.execute("PRAGMA foreign_keys = ON")
                 rollback_dst = sqlite3.connect(active_db_path)
+                rollback_dst.execute("PRAGMA foreign_keys = ON")
                 with rollback_dst:
                     rollback_src.backup(rollback_dst)
                 rollback_dst.close()

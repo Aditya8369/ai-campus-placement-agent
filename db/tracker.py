@@ -199,6 +199,13 @@ def delete_job_application(
     """Deletes a specific job application record owned by student_id."""
     try:
         with transaction(db_path) as cursor:
+            try:
+                cursor.execute(
+                    "DELETE FROM drive_day_checklists WHERE application_id = ? AND student_id = ?",
+                    (app_id, student_id),
+                )
+            except Exception:
+                pass
             cursor.execute(
                 "DELETE FROM job_applications WHERE id = ? AND student_id = ?",
                 (app_id, student_id),
@@ -1317,7 +1324,14 @@ def bulk_delete_applications(
                 "message": "No matching applications owned by this user were found.",
             }
 
-        auth_placeholders = placeholder_list(len(owned_ids))
+        auth_placeholders = ",".join("?" for _ in owned_ids)
+        try:
+            cursor.execute(
+                f"DELETE FROM drive_day_checklists WHERE student_id = ? AND application_id IN ({auth_placeholders})",
+                [s_id] + owned_ids,
+            )
+        except Exception:
+            pass
         cursor.execute(
             "DELETE FROM job_applications WHERE student_id = ? AND id IN (" + auth_placeholders + ")",
             [s_id] + owned_ids,

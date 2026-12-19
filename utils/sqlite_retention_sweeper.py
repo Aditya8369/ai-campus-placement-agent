@@ -175,6 +175,7 @@ def sweep_expired_guest_sessions(
 
     t_start = time.perf_counter()
     conn = sqlite3.connect(str(target_db), timeout=10.0)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("PRAGMA busy_timeout = 5000;")

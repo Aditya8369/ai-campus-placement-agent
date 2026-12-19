@@ -308,6 +308,7 @@ def reset_demo_data(db_path: str | None = None) -> Dict[str, Any]:
     now_iso = datetime.now(timezone.utc).isoformat()
 
     conn = sqlite3.connect(target_db)
+    conn.execute("PRAGMA foreign_keys = ON")
     try:
         _ensure_demo_schema(conn)
 

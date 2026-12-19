@@ -352,6 +352,7 @@ def audit_persistent_sqlite_query_plans(
         raise SqlitePlanAuditorError("At least one production query contract must be provided.")
 
     conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
     try:
         for table_name, ddl_list in active_schemas.items():
             for ddl in ddl_list:

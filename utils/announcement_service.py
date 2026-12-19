@@ -808,6 +808,7 @@ def _get_external_batch_db_connection(primary_conn: sqlite3.Connection) -> Optio
         if os.path.abspath(batch_db_path) in primary_files:
             return None
         ext_conn = sqlite3.connect(batch_db_path)
+        ext_conn.execute("PRAGMA foreign_keys = ON")
         ext_conn.row_factory = sqlite3.Row
         return ext_conn
     except Exception:
