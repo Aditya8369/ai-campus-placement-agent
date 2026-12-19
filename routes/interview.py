@@ -206,9 +206,49 @@ def api_set_interviewer_style():
 
 
 @interview_bp.route("/interview/academic-questions")
-def academic_questions_guide() -> str:
-    """Render the guide without reading the student's profile or interview session."""
-    return render_template("academic_questions_guide.html")
+def academic_questions_guide():
+    """Render the interactive academic setback coach without reading profile or persisting inputs (#2323)."""
+    from flask import make_response
+    from utils.academic_setback_coach import get_setback_situations
+
+    resp = make_response(
+        render_template(
+            "academic_questions_guide.html",
+            situations=get_setback_situations(),
+        )
+    )
+    resp.headers["Cache-Control"] = "no-store, private"
+    return resp
+
+
+@interview_bp.route("/api/interview/academic-questions/draft", methods=["POST"])
+def api_draft_academic_setback_answer():
+    """
+    Drafts an honest, grounded answer structure for backlogs, gap years, or low scores (#2323).
+    Stateless & session-only: never stores inputs to DB, disk, or cookies.
+    """
+    from flask import make_response
+    from utils.academic_setback_coach import draft_academic_setback_answer
+
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"success": False, "error": "Invalid JSON payload."}), 400
+
+    situation = payload.get("situation")
+    facts = payload.get("facts")
+    use_ai = bool(payload.get("use_ai", False))
+
+    try:
+        result = draft_academic_setback_answer(
+            situation=str(situation or ""),
+            facts=facts,
+            use_ai=use_ai,
+        )
+        resp = make_response(jsonify({"success": True, **result}), 200)
+        resp.headers["Cache-Control"] = "no-store, private"
+        return resp
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @interview_bp.route("/video-readiness")
