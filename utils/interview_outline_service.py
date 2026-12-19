@@ -51,6 +51,20 @@ OUTLINE_TEMPLATES = {
             {"key": "clarity", "label": "Structured Flow", "desc": "Smooth logical transitions between introduction, example, and conclusion."},
             {"key": "role_alignment", "label": "Relevance to Role", "desc": "Tie the conclusion back to the role you are interviewing for."}
         ]
+    },
+    "Managerial": {
+        "headings": [
+            {"key": "intro", "title": "Context & Stakes", "placeholder": "Summarize the deadline, conflict, or ownership stakes..."},
+            {"key": "main", "title": "Personal Ownership & Judgement", "placeholder": "Explain the prioritisation criteria or decision you owned..."},
+            {"key": "example", "title": "Execution & Stakeholder Comms", "placeholder": "Describe specific actions taken and how stakeholders were aligned..."},
+            {"key": "conclusion", "title": "Outcome & Systemic Prevention", "placeholder": "Share the measurable result and guardrail added going forward."}
+        ],
+        "checklist": [
+            {"key": "ownership", "label": "Clear Personal Ownership", "desc": "Show accountability without shifting blame."},
+            {"key": "tradeoffs", "label": "Explicit Prioritisation & Trade-offs", "desc": "Explain why you prioritized one option over alternatives."},
+            {"key": "stakeholders", "label": "Early Stakeholder Communication", "desc": "Mention proactive updates to manager, teammates, or stakeholders."},
+            {"key": "prevention", "label": "Outcome & Preventive Guardrail", "desc": "Close with impact and what process/check prevents recurrence."}
+        ]
     }
 }
 
@@ -58,7 +72,9 @@ OUTLINE_TEMPLATES = {
 def get_outline_template(question_type: str = "General") -> Dict[str, Any]:
     """Returns outline headings and checklist for a specific question type."""
     q_norm = (question_type or "").capitalize()
-    if "behav" in q_norm.lower():
+    if "manag" in q_norm.lower():
+        template = OUTLINE_TEMPLATES["Managerial"]
+    elif "behav" in q_norm.lower():
         template = OUTLINE_TEMPLATES["Behavioral"]
     elif "tech" in q_norm.lower():
         template = OUTLINE_TEMPLATES["Technical"]

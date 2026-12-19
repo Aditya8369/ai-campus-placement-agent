@@ -291,7 +291,23 @@
               <a href="/interview/{{ analysis_id }}?round=Behavioral{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if (active_round is defined and active_round == 'Behavioral') else 'btn-outline-secondary border-0' }}">
                 <i class="fa-solid fa-people-arrows me-1"></i> Behavioral Round (5 Qs)
               </a>
+              <a href="/interview/{{ analysis_id }}?round=Managerial{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if (active_round is defined and active_round == 'Managerial') else 'btn-outline-secondary border-0' }}" id="btnSelectManagerialRound">
+                <i class="fa-solid fa-user-check me-1"></i> Managerial Round (5 Qs)
+              </a>
             </nav>
+            {% if active_round is defined and active_round == 'Managerial' and managerial_summary is defined and managerial_summary %}
+            <nav aria-label="Managerial round theme filter" class="d-flex flex-wrap gap-2 p-2 bg-light rounded-pill border mt-2" id="managerialThemeFilter">
+              <span class="small fw-bold text-muted align-self-center ps-2 me-1">Focus Area:</span>
+              <a href="/interview/{{ analysis_id }}?round=Managerial{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if not selected_managerial_theme else 'btn-outline-secondary border-0' }}">
+                All Themes ({{ managerial_summary.total_questions }} Qs)
+              </a>
+              {% for th in managerial_summary.themes %}
+              <a href="/interview/{{ analysis_id }}?round=Managerial&theme={{ th.id }}{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if selected_managerial_theme == th.id else 'btn-outline-secondary border-0' }}" title="{{ th.what_managers_look_for }}">
+                {{ th.label }} ({{ th.count }})
+              </a>
+              {% endfor %}
+            </nav>
+            {% endif %}
             {% endif %}
             <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
               {% if selected_difficulty == 'Beginner' %}
@@ -625,6 +641,28 @@
                   </div>
                 {% endif %}
 
+                {% if ans.evaluation.managerial_outline_feedback %}
+                <div class="card border-info-subtle bg-light p-3 my-2 small" id="managerialOutlineFeedback-{{ ans.question_index }}">
+                  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
+                    <span class="fw-bold text-dark">
+                      <i class="fa-solid fa-list-check text-primary me-1" aria-hidden="true"></i>
+                      Managerial Outline Criteria Check
+                    </span>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+                      {{ ans.evaluation.managerial_outline_feedback.coverage_score }}% Outline Coverage
+                    </span>
+                  </div>
+                  <p class="mb-2 text-secondary">{{ ans.evaluation.managerial_outline_feedback.outline_feedback_summary }}</p>
+                  <div class="d-flex flex-wrap gap-1">
+                    {% for crit in ans.evaluation.managerial_outline_feedback.criteria_breakdown %}
+                    <span class="badge rounded-pill {% if crit.status == 'covered' %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-dark border border-warning-subtle{% endif %}">
+                      <i class="fa-solid {% if crit.status == 'covered' %}fa-check{% else %}fa-circle-exclamation{% endif %} me-1"></i>{{ crit.criterion }}
+                    </span>
+                    {% endfor %}
+                  </div>
+                </div>
+                {% endif %}
+
                 {% if ans.feedback_explanation %}
                 <div class="card border-primary-subtle bg-light p-3 my-2 small" id="feedbackExplanation-{{ ans.question_index }}">
                   <div class="fw-semibold text-dark mb-1">
@@ -730,6 +768,31 @@
                   </div>
                 </div>
                 <div id="currentQuestionText" class="fw-semibold text-dark fs-6 lh-base">{{ current_q.question }}</div>
+                {% if current_q.what_managers_look_for or current_q.answer_outline %}
+                <div class="mt-2 pt-2 border-top" id="managerialGuidanceWrap">
+                  <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#managerialGuidanceCard" aria-expanded="false" aria-controls="managerialGuidanceCard" id="btnToggleManagerialGuidance">
+                    <i class="fa-solid fa-compass me-1"></i> What Managers Look For &amp; Answer Outline
+                  </button>
+                  <div class="collapse mt-2" id="managerialGuidanceCard">
+                    <div class="card border-info-subtle bg-light p-3 small">
+                      {% if current_q.theme_label %}
+                      <div class="mb-1"><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ current_q.theme_label }}</span></div>
+                      {% endif %}
+                      {% if current_q.what_managers_look_for %}
+                      <p class="mb-2 text-dark"><strong>What Managers Look For:</strong> {{ current_q.what_managers_look_for }}</p>
+                      {% endif %}
+                      {% if current_q.answer_outline %}
+                      <div class="fw-semibold text-dark mb-1">Short Answer Outline Criteria:</div>
+                      <ul class="mb-0 ps-3 text-secondary">
+                        {% for item in current_q.answer_outline %}
+                        <li><strong>{{ item.criterion }}:</strong> {{ item.point }}</li>
+                        {% endfor %}
+                      </ul>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+                {% endif %}
                 <div class="collapse mt-2" id="reportQuestionPanel">
                   <div class="card border-secondary-subtle bg-light p-2 small">
                     <div class="d-flex flex-wrap align-items-center gap-2">
