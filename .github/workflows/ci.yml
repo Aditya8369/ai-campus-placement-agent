@@ -638,3 +638,30 @@ jobs:
       - name: Verify Dead Code Checker Fails on New Findings
         run: |
           pytest tests/test_dead_code_and_dependencies.py -v --no-cov
+
+  js-unit-tests:
+    name: Client-Side JS Unit Tests (Vitest + jsdom) (#2321)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install JS Test Dependencies
+        run: |
+          npm install --no-audit --no-fund
+
+      - name: Run Client-Side Unit Tests (Vitest + jsdom)
+        run: |
+          npm test
+
+      - name: Run Legacy Node Test Suite
+        run: |
+          npm run test:node
