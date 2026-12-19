@@ -510,6 +510,7 @@ CAPTCHA_REQUIRE_AFTER_FAILURES=0
 
 ### Deployment & Cloud Hosting (Vercel)
 The project is configured for deployment on Vercel using Python Serverless Functions (`api/index.py` and `vercel.json`):
+- **Serverless Compatibility & Production Recommendations**: Refer to [docs/SERVERLESS.md](docs/SERVERLESS.md) for what works vs. what is ephemeral on serverless previews, configurable temporary writable paths (`UPLOAD_FOLDER`, `DATABASE_PATH`), the automatic Ephemeral Preview Storage banner, and recommended production hosting (managed PostgreSQL or persistent Docker/Gunicorn host).
 - **Deployment Guide & Required Settings**: Refer to [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for environment variables, architectural notes, and step-by-step instructions.
 - **Incident Runbook**: Refer to [docs/RUNBOOK.md](docs/RUNBOOK.md) for on-call troubleshooting procedures (AI outages, database locks, email failures, account compromise, and release rollbacks).
 - **Pre-Flight Smoke Check**: Run `python utils/deployment_check.py` to verify deployment integrity, configuration files, and critical public routes before releasing.
@@ -601,6 +602,7 @@ To prevent application crashes, denial-of-service, blank analyses, and confusing
 
 - **Supported Formats Only**: Accepts strictly genuine PDF (`.pdf`) and Microsoft Word (`.docx`) files. Files with invalid extensions or non-matching magic byte signatures are rejected immediately.
 - **Configurable File Size Boundary**: Uploads exceeding the maximum allowed size (default: **5 MB**, configurable via `MAX_UPLOAD_SIZE_MB`) are intercepted before parsing or storing to disk.
+- **DOCX ZIP Bomb & Archive Guards (`utils/docx_archive_guard.py`)**: Because `.docx` files are ZIP archives, every DOCX upload is inspected before extraction against configurable limits for maximum internal entry count (`MAX_DOCX_ENTRIES`, default `500`), maximum total uncompressed size (`MAX_DOCX_UNCOMPRESSED_BYTES`, default `26214400` / 25 MB), and maximum compression ratio (`MAX_DOCX_COMPRESSION_RATIO`, default `100.0`). Archives exceeding any limit are rejected with a plain-language message before parsing.
 - **Scanned Image & Empty Content Detection**: Detects documents containing no extractable text (image scans, screenshots, empty pages) across both PDF and DOCX formats, explicitly explaining that scanned images are not supported and directing students to upload text-based files with selectable text or paste resume text directly.
 - **Robustness Against Crashes**: Bad files, corrupt documents, or password locks never trigger uncaught 500 errors, crashes, or blank dashboards. All failure paths return clean HTTP 400 responses or helpful flash notices, and all temporary upload files are guaranteed to be cleaned up on failure.
 
@@ -621,6 +623,11 @@ To prevent application crashes, denial-of-service, blank analyses, and confusing
 ```env
 # Maximum allowed resume upload file size in megabytes (default: 5 MB)
 MAX_UPLOAD_SIZE_MB=5
+
+# DOCX ZIP archive bomb protection limits checked before parsing (#2071)
+MAX_DOCX_ENTRIES=500
+MAX_DOCX_UNCOMPRESSED_BYTES=26214400
+MAX_DOCX_COMPRESSION_RATIO=100.0
 
 # Number of days to keep files in uploads/ and reports/ unless tied to recent sessions (#1503)
 FILE_RETENTION_DAYS=7
@@ -675,9 +682,14 @@ GEMINI_RETRY_JITTER=true
 
 # Request timeout in seconds enforced on every Gemini/AI call to prevent stalled workers (default: 30.0)
 GEMINI_REQUEST_TIMEOUT=30.0
+
+# Ordered model list with automatic lighter fallback after retry exhaustion (#2076)
+GEMINI_MODELS=gemini-2.5-flash,gemini-2.5-flash-lite
 ```
 
 > **Timeout Behaviour (#1988)**: Every Gemini API call (including retries, streaming, and auxiliary generators) enforces `GEMINI_REQUEST_TIMEOUT` (default `30.0` seconds). If a call hangs past the deadline, it is aborted without blocking the worker thread, logged server-side, and surfaced to users with a friendly retry message (*"The AI request timed out ... Please try again in a moment."*).
+
+> **Ordered Model Fallback (#2076)**: Configure `GEMINI_MODELS` (or `GEMINI_MODEL_LIST` / `AI_MODELS`) as a comma-separated list from primary to lighter fallback models (or set `GEMINI_FALLBACK_MODELS`). Secondary models are attempted only after all retries on the previous model are exhausted for retryable errors (`429`, `500`, `503`, timeouts, network errors); permanent errors (`400`, `401`, `403`, safety blocks) fail fast without falling back. Results record the exact `model_name` that produced them.
 
 ---
 

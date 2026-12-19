@@ -267,8 +267,10 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_job_app_contacts_app ON job_application_contacts (application_id, student_id)")
 
     # Ensure deadline_date (#477) and metadata columns are verified in job_applications
+    from utils.sql_safety import build_alter_add_column_sql
+
     app_cols = set(get_table_columns(cursor, "job_applications"))
-    for col_name, col_def in [
+    migration_003_cols = (
         ("location", "TEXT DEFAULT 'Remote'"),
         ("job_type", "TEXT DEFAULT 'Full-Time'"),
         ("experience_level", "TEXT DEFAULT 'Entry-Level'"),
@@ -278,9 +280,19 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
         ("resume_version", "INTEGER"),
         ("job_description_snapshot", "TEXT"),
         ("tags", "TEXT DEFAULT ''"),
-    ]:
+    )
+    allowed_names = {c[0] for c in migration_003_cols}
+    for col_name, col_def in migration_003_cols:
         if col_name not in app_cols:
-            cursor.execute(f"ALTER TABLE job_applications ADD COLUMN {col_name} {col_def}")
+            cursor.execute(
+                build_alter_add_column_sql(
+                    "job_applications",
+                    col_name,
+                    col_def,
+                    table_allowlist={"job_applications"},
+                    column_allowlist=allowed_names,
+                )
+            )
 
 
 def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> None:

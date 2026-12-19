@@ -12,7 +12,7 @@ from utils.output_localization import (
 _LAZY_REPORT_ATTRS = {
     "normalize_report_customization": ("utils.analysis_export_service", "normalize_report_customization"),
     "letter": ("reportlab.lib.pagesizes", "letter"),
-    "colors": ("reportlab.lib", "colors"),
+    "colors": ("reportlab.lib.colors", None),
     "TA_CENTER": ("reportlab.lib.enums", "TA_CENTER"),
     "ParagraphStyle": ("reportlab.lib.styles", "ParagraphStyle"),
     "getSampleStyleSheet": ("reportlab.lib.styles", "getSampleStyleSheet"),
@@ -34,6 +34,13 @@ def __getattr__(name: str) -> Any:
         globals()[name] = obj
         return obj
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _ensure_report_deps() -> None:
+    """Populate lazy ReportLab and export dependencies into module globals on demand."""
+    for name, (mod_path, attr) in _LAZY_REPORT_ATTRS.items():
+        if name not in globals():
+            globals()[name] = lazy_import(mod_path, attr)
 
 logger = logging.getLogger(__name__)
 
@@ -130,6 +137,7 @@ def generate_fallback_pdf_report(
     Guarantees students receive a clean notification report rather than a broken page or 500 crash.
     """
     try:
+        _ensure_report_deps()
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
         doc = AccessibleDocTemplate(
             output_path,
@@ -257,6 +265,7 @@ def generate_pdf_report(
     Supports candidate name, target role, and selectable sections customization (#761).
     """
     try:
+        _ensure_report_deps()
         custom_cfg = normalize_report_customization(customization)
         locale, used_fallback = resolve_output_locale(language)
         t = lambda key: output_text(key, locale)
@@ -679,6 +688,7 @@ def generate_certificate_pdf(analysis_data: dict, output_path: str) -> str:
     and verification metadata.
     """
     try:
+        _ensure_report_deps()
         logger.info("Generating Placement Readiness Certificate PDF at: %s", output_path)
 
         cert_company = str(analysis_data.get("company_name") or "Target Company").strip()
@@ -856,6 +866,7 @@ def generate_skills_gap_pdf(
     Includes identified missing skills, priority rankings, learning resources, and mini-project recommendations.
     """
     try:
+        _ensure_report_deps()
         locale, used_fallback = resolve_output_locale(language)
         t = lambda key: output_text(key, locale)
         logger.info("Generating standalone Skills Gap PDF report at: %s", output_path)
@@ -1062,6 +1073,7 @@ def generate_interview_transcript_pdf(
     and aggregate session summary with safe XML escaping.
     """
     try:
+        _ensure_report_deps()
         logger.info("Generating Mock Interview Transcript PDF at: %s", output_path)
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
@@ -1812,6 +1824,7 @@ def generate_student_preparation_summary_pdf(
     mock interview analytics, completed preparation tasks, and identified skill gaps.
     """
     try:
+        _ensure_report_deps()
         locale, used_fallback = resolve_output_locale(language)
         t = lambda key: output_text(key, locale)
         logger.info("Generating Student Preparation Summary PDF at: %s", output_path)
@@ -2092,6 +2105,7 @@ def generate_company_cheat_sheet_pdf(
     and safely escaping XML/HTML special characters (&, <, >, quotes, C++).
     """
     try:
+        _ensure_report_deps()
         logger.info("Generating one-page Company Cheat Sheet PDF for '%s' at: %s", company_name, output_path)
 
         def _truncate(text: Any, max_chars: int) -> str:

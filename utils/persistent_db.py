@@ -326,11 +326,14 @@ def _rewrite_insert_or_replace(sql: str) -> str:
     conflict_col = "id" if "id" in cols else cols[0]
     update_cols = [c for c in cols if c != conflict_col]
     if not update_cols:
-        return f"INSERT INTO {table} ({cols_raw}) VALUES ({vals_raw}) ON CONFLICT ({conflict_col}) DO NOTHING"
-    assignments = ", ".join(f"{c} = excluded.{c}" for c in update_cols)
+        return (
+            "INSERT INTO " + table + " (" + cols_raw + ") VALUES (" + vals_raw + ") "
+            "ON CONFLICT (" + conflict_col + ") DO NOTHING"
+        )
+    assignments = ", ".join(c + " = excluded." + c for c in update_cols)
     return (
-        f"INSERT INTO {table} ({cols_raw}) VALUES ({vals_raw}) "
-        f"ON CONFLICT ({conflict_col}) DO UPDATE SET {assignments}"
+        "INSERT INTO " + table + " (" + cols_raw + ") VALUES (" + vals_raw + ") "
+        "ON CONFLICT (" + conflict_col + ") DO UPDATE SET " + assignments
     )
 
 
@@ -479,10 +482,10 @@ class PostgresCursorWrapper:
             sp_name = "_pg_lastval_probe"
             try:
                 probe = self._raw_conn.cursor()
-                probe.execute(f"SAVEPOINT {sp_name}")
+                probe.execute("SAVEPOINT " + sp_name)
                 probe.execute("SELECT LASTVAL()")
                 row = probe.fetchone()
-                probe.execute(f"RELEASE SAVEPOINT {sp_name}")
+                probe.execute("RELEASE SAVEPOINT " + sp_name)
                 probe.close()
                 if row and row[0] is not None:
                     self._cached_lastrowid = int(row[0])
@@ -490,8 +493,8 @@ class PostgresCursorWrapper:
             except Exception:
                 try:
                     probe = self._raw_conn.cursor()
-                    probe.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
-                    probe.execute(f"RELEASE SAVEPOINT {sp_name}")
+                    probe.execute("ROLLBACK TO SAVEPOINT " + sp_name)
+                    probe.execute("RELEASE SAVEPOINT " + sp_name)
                     probe.close()
                 except Exception:
                     pass
@@ -785,7 +788,9 @@ def get_table_columns(cursor: Any, table_name: str) -> List[str]:
         )
         return [row[0] for row in cursor.fetchall()]
 
-    cursor.execute(f"PRAGMA table_info({table_name})")
+    from utils.sql_safety import build_pragma_table_info_sql
+
+    cursor.execute(build_pragma_table_info_sql(table_name))
     return [row[1] for row in cursor.fetchall()]
 
 
@@ -805,9 +810,14 @@ def list_tables(cursor: Any) -> List[str]:
 def get_persistence_status() -> Dict[str, Any]:
     """
     Returns diagnostics regarding database persistence, backend engine, and configuration.
-    Useful for health checks and deployment status dashboards.
+    Useful for health checks, UI notices, and deployment status dashboards (#786, #2078).
     """
-    is_serverless = os.getenv("VERCEL") == "1" or os.getenv("AWS_LAMBDA_FUNCTION_NAME") is not None
+    is_serverless = (
+        os.getenv("VERCEL") == "1"
+        or os.getenv("AWS_LAMBDA_FUNCTION_NAME") is not None
+        or os.getenv("NETLIFY") is not None
+        or os.getenv("SERVERLESS", "").strip().lower() in ("1", "true", "yes")
+    )
     is_persistent = is_persistent_database_configured()
     try:
         backend = get_database_backend_type()
@@ -819,7 +829,9 @@ def get_persistence_status() -> Dict[str, Any]:
         "is_serverless": is_serverless,
         "backend": backend,
         "is_persistent": is_persistent,
+        "ephemeral_notice": None,
         "warning": None,
+        "recommended_mode": "stateless_preview" if (is_serverless and not is_persistent) else "persistent",
         "storage_mode": (
             "ephemeral_sqlite"
             if (is_serverless and not is_persistent)
@@ -829,8 +841,17 @@ def get_persistence_status() -> Dict[str, Any]:
     }
 
     if is_serverless and not is_persistent:
-        status["warning"] = (
+        warning_msg = (
             "Application is running in a serverless environment with ephemeral SQLite in /tmp. "
             "Data will be lost on container restart. Configure DATABASE_URL or POSTGRES_URL for persistence."
         )
+        status["warning"] = warning_msg
+        status["ephemeral_notice"] = (
+            "Preview / Serverless Temporary Mode: database records and uploaded files use ephemeral "
+            "temporary storage on this instance and may reset between visits. Download your PDF/JSON reports "
+            "locally, or deploy with DATABASE_URL (PostgreSQL) or a persistent host."
+        )
+    elif backend == "invalid":
+        status["warning"] = "Configured database URL is invalid; falling back to temporary local storage."
+        status["ephemeral_notice"] = status["warning"]
     return status

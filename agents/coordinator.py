@@ -11,7 +11,9 @@ from utils.gemini import generate_structured_json
 from utils.logger import bind_log_context, get_logger
 from utils.logger_config import get_current_request_id, register_sensitive_text
 from utils.gemini import (
+    clear_last_used_model,
     generate_json_response,
+    get_last_generation_info,
     get_last_used_model,
     stream_json_response_sections,
     create_safe_fallback_analysis_payload,
@@ -21,6 +23,7 @@ from utils.gemini import (
 )
 from utils.analysis_provenance import stamp_result_provenance
 from agents.coordinator_schema import (
+    get_coordinator_response_schema,
     validate_coordinator_payload,
     validate_coordinator_payload_with_errors,
 )
@@ -217,9 +220,14 @@ class CoordinatorAgent:
         if not isinstance(raw_result, dict):
             raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
 
+        gen_info = get_last_generation_info()
+        used_model = gen_info.get("model_name") or get_last_used_model() or self.model_name
         stamp_result_provenance(
             raw_result,
-            model_name=get_last_used_model() or self.model_name,
+            model_name=used_model,
+            fallback_used=bool(gen_info.get("fallback_used")),
+            primary_model=gen_info.get("primary_model"),
+            models_tried=gen_info.get("models_tried"),
         )
 
         stored_result = set_cached_analysis(
@@ -332,12 +340,19 @@ class CoordinatorAgent:
 
         # 5. Call the Gemini API with structured JSON configs, with one-time retry for format failures
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
+        clear_last_used_model()
         raw_json_response = None
+        analyze_call_kwargs: Dict[str, Any] = {
+            "feature": "analysis",
+            "schema_hint": get_coordinator_response_schema(),
+        }
+        if getattr(self, "_explicit_model_name", None):
+            analyze_call_kwargs["model"] = self._explicit_model_name
         try:
             raw_json_response = generate_json_response(
                 system_instruction=secure_system_instruction,
                 prompt=user_prompt,
-                feature="analysis"
+                **analyze_call_kwargs,
             )
         except AIBlockedResponseError as blocked_err:
             logger.warning(
@@ -355,7 +370,7 @@ class CoordinatorAgent:
                 raw_json_response = generate_json_response(
                     system_instruction=secure_system_instruction,
                     prompt=retry_rendered.user_prompt,
-                    feature="analysis"
+                    **analyze_call_kwargs,
                 )
             except AIResponseFormatError:
                 logger.error("CoordinatorAgent: Retry also produced malformed/invalid JSON. Re-raising format error.")
@@ -587,16 +602,24 @@ class CoordinatorAgent:
         if coordinator_jd_truncation:
             combined_payload["jd_truncation"] = coordinator_jd_truncation
         if pipeline_result.section_errors:
-            combined_payload["section_errors"] = dict(pipeline_result.section_errors)
+            merged_section_errors = dict(combined_payload.get("section_errors") or {})
+            for sec_name, sec_err in pipeline_result.section_errors.items():
+                merged_section_errors.setdefault(sec_name, sec_err)
+            combined_payload["section_errors"] = merged_section_errors
         try:
             from utils.template_phrase_detector import detect_overused_template_bullets
             combined_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text or "")
         except Exception as tpl_phrase_err:
             logger.warning(f"Non-blocking template phrase check error in CoordinatorAgent: {tpl_phrase_err}")
 
+        gen_info = get_last_generation_info()
+        used_model = gen_info.get("model_name") or get_last_used_model() or self.model_name
         stamp_result_provenance(
             combined_payload,
-            model_name=get_last_used_model() or self.model_name,
+            model_name=used_model,
+            fallback_used=bool(gen_info.get("fallback_used")),
+            primary_model=gen_info.get("primary_model"),
+            models_tried=gen_info.get("models_tried"),
         )
 
         logger.info("CoordinatorAgent: Multi-agent processing complete.")
@@ -686,6 +709,7 @@ class CoordinatorAgent:
             prompt=user_prompt,
             is_cancelled_fn=is_cancelled,
             feature="analysis",
+            schema_hint=get_coordinator_response_schema(),
         )
 
         if not bypass_cache:
@@ -804,9 +828,14 @@ class CoordinatorAgent:
         if is_cancelled and is_cancelled():
             result_payload["is_cancelled"] = True
 
+        gen_info = get_last_generation_info()
+        used_model = gen_info.get("model_name") or get_last_used_model() or self.model_name
         stamp_result_provenance(
             result_payload,
-            model_name=get_last_used_model() or self.model_name,
+            model_name=used_model,
+            fallback_used=bool(gen_info.get("fallback_used")),
+            primary_model=gen_info.get("primary_model"),
+            models_tried=gen_info.get("models_tried"),
         )
 
         return result_payload

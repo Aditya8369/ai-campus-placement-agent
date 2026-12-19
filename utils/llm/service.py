@@ -70,11 +70,150 @@ _last_used_model_var: contextvars.ContextVar[Optional[str]] = contextvars.Contex
     "last_used_llm_model",
     default=None,
 )
+_last_generation_info_var: contextvars.ContextVar[Optional[Dict[str, Any]]] = contextvars.ContextVar(
+    "last_llm_generation_info",
+    default=None,
+)
 
 
 def get_last_used_model() -> Optional[str]:
-    """Return the model identifier used by the most recent LLM invocation (#1999)."""
+    """Return the model identifier used by the most recent LLM invocation (#1999, #2076)."""
     return _last_used_model_var.get()
+
+
+def get_last_generation_info() -> Dict[str, Any]:
+    """Return metadata for the most recent successful LLM call (model, primary_model, fallback_used, models_tried)."""
+    info = _last_generation_info_var.get()
+    return dict(info) if isinstance(info, dict) else {}
+
+
+def clear_last_used_model() -> None:
+    """Reset per-context last-used model provenance before invoking a new generation."""
+    _last_used_model_var.set(None)
+    _last_generation_info_var.set(None)
+
+
+def parse_model_list(raw_models: Any) -> List[str]:
+    """
+    Normalize a comma/whitespace/newline-separated string or iterable of model names
+    into an ordered, deduplicated list of non-empty model identifiers (#2076).
+    """
+    if raw_models is None:
+        return []
+    if isinstance(raw_models, str):
+        tokens = re.split(r"[,;\r\n]+", raw_models)
+    elif isinstance(raw_models, (list, tuple, set)):
+        tokens = [str(item or "") for item in raw_models]
+    else:
+        try:
+            tokens = [str(item or "") for item in list(raw_models)]
+        except Exception:
+            tokens = [str(raw_models)]
+
+    seen: Set[str] = set()
+    ordered: List[str] = []
+    for token in tokens:
+        clean = str(token or "").strip()
+        if clean and clean not in seen:
+            seen.add(clean)
+            ordered.append(clean)
+    return ordered
+
+
+def _first_non_empty_setting(env_names: Tuple[str, ...], config_names: Tuple[str, ...]) -> Any:
+    for env_key in env_names:
+        val = os.getenv(env_key)
+        if val is not None and str(val).strip():
+            return str(val).strip()
+    for cfg_key in config_names:
+        val = getattr(config, cfg_key, None)
+        if val is not None and (isinstance(val, (list, tuple)) or str(val).strip()):
+            return val
+    return ""
+
+
+def get_configured_model_list(
+    *,
+    primary_model: Optional[str] = None,
+    models: Optional[Any] = None,
+    fallback_models: Optional[Any] = None,
+    allow_fallback: bool = True,
+    provider: Optional[LLMProvider] = None,
+) -> List[str]:
+    """
+    Resolve the ordered list of model identifiers to attempt (#2076).
+
+    Precedence:
+    1. Explicit `models` argument (ordered list or comma-separated string).
+    2. Environment/config ordered list (`GEMINI_MODELS`, `GEMINI_MODEL_LIST`, `AI_MODELS`, `AI_MODEL_LIST`)
+       filtered/anchored to `primary_model` when supplied.
+    3. Single active primary model (`primary_model` or `provider.default_model`).
+    Appends configured fallbacks (`fallback_models` arg or `GEMINI_FALLBACK_MODELS`/`AI_FALLBACK_MODELS`)
+    when `allow_fallback=True`, preserving order and removing duplicates.
+    """
+    active_provider = provider or get_provider()
+    pname = _normalize_provider_name(getattr(active_provider, "provider_name", "gemini"))
+    clean_primary = str(primary_model or "").strip()
+    explicit_models = parse_model_list(models) if models is not None else []
+
+    if explicit_models:
+        if clean_primary and clean_primary not in explicit_models:
+            ordered = [clean_primary] + explicit_models
+        elif clean_primary and clean_primary in explicit_models:
+            idx = explicit_models.index(clean_primary)
+            ordered = explicit_models[idx:]
+        else:
+            ordered = explicit_models
+    else:
+        if pname == "gemini":
+            ordered_env_keys = ("GEMINI_MODELS", "GEMINI_MODEL_LIST", "AI_MODELS", "AI_MODEL_LIST")
+            ordered_cfg_keys = ("GEMINI_MODELS", "GEMINI_MODEL_LIST", "AI_MODELS", "AI_MODEL_LIST")
+            fallback_env_keys = ("GEMINI_FALLBACK_MODELS", "AI_FALLBACK_MODELS")
+            fallback_cfg_keys = ("GEMINI_FALLBACK_MODELS", "AI_FALLBACK_MODELS")
+        elif pname == "fake":
+            ordered_env_keys = ("AI_MODELS", "AI_MODEL_LIST", "GEMINI_MODELS", "GEMINI_MODEL_LIST")
+            ordered_cfg_keys = ("AI_MODELS", "AI_MODEL_LIST", "GEMINI_MODELS", "GEMINI_MODEL_LIST")
+            fallback_env_keys = ("AI_FALLBACK_MODELS", "GEMINI_FALLBACK_MODELS")
+            fallback_cfg_keys = ("AI_FALLBACK_MODELS", "GEMINI_FALLBACK_MODELS")
+        else:
+            ordered_env_keys = ("AI_MODELS", "AI_MODEL_LIST", "OPENAI_MODELS")
+            ordered_cfg_keys = ("AI_MODELS", "AI_MODEL_LIST", "OPENAI_MODELS")
+            fallback_env_keys = ("AI_FALLBACK_MODELS",)
+            fallback_cfg_keys = ("AI_FALLBACK_MODELS",)
+
+        env_ordered = parse_model_list(_first_non_empty_setting(ordered_env_keys, ordered_cfg_keys))
+        if env_ordered:
+            if clean_primary:
+                if clean_primary in env_ordered:
+                    ordered = env_ordered[env_ordered.index(clean_primary) :]
+                else:
+                    ordered = [clean_primary] + env_ordered
+            else:
+                ordered = env_ordered
+        else:
+            base_model = clean_primary or active_provider.default_model
+            ordered = [base_model] if base_model else []
+
+        if allow_fallback:
+            if fallback_models is not None:
+                extra_fallbacks = parse_model_list(fallback_models)
+            else:
+                extra_fallbacks = parse_model_list(
+                    _first_non_empty_setting(fallback_env_keys, fallback_cfg_keys)
+                )
+            for fb in extra_fallbacks:
+                if fb not in ordered:
+                    ordered.append(fb)
+        else:
+            ordered = ordered[:1]
+
+    if not allow_fallback:
+        ordered = ordered[:1]
+
+    if not ordered:
+        fallback_default = active_provider.default_model or "gemini-2.5-flash"
+        ordered = [fallback_default]
+    return ordered
 
 STANDARD_ANALYSIS_SECTIONS: List[str] = [
     "resume_analysis",
@@ -224,14 +363,53 @@ def extract_json_string(text: str) -> str:
 
     cleaned = text.strip().lstrip("\ufeff")
 
+    # Fast path for strict JSON responses
+    if cleaned.startswith("{") or cleaned.startswith("["):
+        try:
+            json.loads(cleaned)
+            return cleaned
+        except Exception:
+            pass
+
+    decoder = json.JSONDecoder()
     fence_pattern = r"```(?:json)?\s*([\s\S]*?)\s*```"
-    match = re.search(fence_pattern, cleaned, flags=re.IGNORECASE)
-    if match:
+    fallback_fenced = ""
+    for match in re.finditer(fence_pattern, cleaned, flags=re.IGNORECASE):
         candidate = match.group(1).strip()
+        if not candidate:
+            continue
         if (candidate.startswith("{") and candidate.endswith("}")) or (
             candidate.startswith("[") and candidate.endswith("]")
         ):
-            return candidate
+            try:
+                json.loads(candidate)
+                return candidate
+            except Exception:
+                if not fallback_fenced:
+                    fallback_fenced = candidate
+        else:
+            # Handle fenced block with extra prose around the JSON payload
+            for idx, ch in enumerate(candidate):
+                if ch in "{[":
+                    try:
+                        parsed, end_idx = decoder.raw_decode(candidate, idx)
+                        if isinstance(parsed, (dict, list)):
+                            return candidate[idx:end_idx].strip()
+                    except Exception:
+                        continue
+
+    # Decode first valid JSON object/array even when surrounded by commentary containing braces
+    for idx, ch in enumerate(cleaned):
+        if ch in "{[":
+            try:
+                parsed, end_idx = decoder.raw_decode(cleaned, idx)
+                if isinstance(parsed, (dict, list)):
+                    return cleaned[idx:end_idx].strip()
+            except Exception:
+                continue
+
+    if fallback_fenced:
+        return fallback_fenced
 
     first_brace = cleaned.find("{")
     last_brace = cleaned.rfind("}")
@@ -438,6 +616,9 @@ def _execute_with_retry(
     endpoint_label: str,
     schema_hint: Optional[Dict[str, Any]] = None,
     model: Optional[str] = None,
+    models: Optional[Any] = None,
+    fallback_models: Optional[Any] = None,
+    allow_fallback: bool = True,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
     max_retries: Optional[int] = None,
@@ -455,8 +636,10 @@ def _execute_with_retry(
 ) -> Tuple[LLMResponse, TokenUsage, LLMProvider]:
     """
     Executes either `generate_json` or `generate_text` on the resolved `LLMProvider`
-    with shared retry/backoff, timeout forwarding, PII redaction, telemetry, and error mapping.
+    with shared retry/backoff, ordered fallback models on exhausted retryable errors (#2076),
+    timeout forwarding, PII redaction, telemetry, and error mapping.
     """
+    clear_last_used_model()
     active_provider = provider or get_provider()
     display_label = _provider_display_label(active_provider)
     resolved_agent = _resolve_effective_agent(agent_name, _resolve_effective_feature(feature))
@@ -494,196 +677,245 @@ def _execute_with_retry(
     effective_prompt = _apply_pii_redaction(prompt)
 
     total_attempts = max(1, retries + 1)
-    effective_model = model or active_provider.default_model
+    model_candidates = get_configured_model_list(
+        primary_model=model,
+        models=models,
+        fallback_models=fallback_models,
+        allow_fallback=allow_fallback,
+        provider=active_provider,
+    )
+    primary_model = model_candidates[0]
     effective_temp, effective_top_p = _resolve_generation_settings(temperature, top_p)
 
-    req = LLMRequest(
-        prompt=effective_prompt,
-        system_instruction=system_instruction,
-        temperature=effective_temp,
-        top_p=effective_top_p,
-        timeout=effective_timeout,
-        model=effective_model,
-        schema_hint=schema_hint,
-        feature=effective_feature,
-    )
-
-    truncation_compacted = False
     allow_truncation_retry = bool(retry_on_truncation and max_attempts != 1)
     max_loop_attempts = total_attempts + (1 if allow_truncation_retry else 0)
+    models_tried: List[str] = []
 
-    for attempt in range(1, max_loop_attempts + 1):
-        start_time = time.time()
-        try:
-            logger.info(
-                "Invoking %s model: %s (attempt %d/%d)",
+    for model_idx, effective_model in enumerate(model_candidates):
+        models_tried.append(effective_model)
+        if model_idx > 0:
+            logger.warning(
+                "Retrying %s request using fallback model '%s' (attempt 1/%d; failed models=%s).",
                 display_label,
                 effective_model,
-                attempt,
                 total_attempts,
-            )
-            def _invoke_provider():
-                return (
-                    active_provider.generate_json(req)
-                    if json_mode
-                    else active_provider.generate_text(req)
-                )
-
-            response = run_with_timeout(
-                _invoke_provider,
-                timeout_seconds=effective_timeout,
-                operation_name=f"{display_label} ({effective_model})",
-            )
-            latency_ms = int((time.time() - start_time) * 1000)
-            raw_text = getattr(response, "text", "") or ""
-            finish_reason = normalize_finish_reason(getattr(response, "finish_reason", ""))
-            was_truncated = bool(getattr(response, "truncated", False)) or is_truncated_finish_reason(
-                finish_reason
-            )
-            logger.debug(
-                "%s call completed with finish_reason=%s truncated=%s",
-                display_label,
-                finish_reason or "UNSPECIFIED",
-                was_truncated,
+                ", ".join(models_tried[:-1]),
             )
 
-            if was_truncated:
-                reason_label = finish_reason or "MAX_TOKENS"
-                logger.warning(
-                    "%s response hit output token limit (finish_reason=%s) on attempt %d.",
+        req = LLMRequest(
+            prompt=effective_prompt,
+            system_instruction=system_instruction,
+            temperature=effective_temp,
+            top_p=effective_top_p,
+            timeout=effective_timeout,
+            model=effective_model,
+            schema_hint=schema_hint,
+            feature=effective_feature,
+        )
+        truncation_compacted = False
+
+        for attempt in range(1, max_loop_attempts + 1):
+            start_time = time.time()
+            try:
+                logger.info(
+                    "Invoking %s model: %s (attempt %d/%d)",
                     display_label,
-                    reason_label,
-                    attempt,
-                )
-                if allow_truncation_retry and not truncation_compacted:
-                    truncation_compacted = True
-                    req = LLMRequest(
-                        prompt=_build_smaller_prompt_for_truncation_retry(req.prompt),
-                        system_instruction=req.system_instruction,
-                        temperature=req.temperature,
-                        timeout=req.timeout,
-                        model=req.model,
-                        schema_hint=req.schema_hint,
-                        feature=req.feature,
-                        metadata={**req.metadata, "truncation_retry": True},
-                    )
-                    logger.info(
-                        "Retrying %s request with compacted prompt (new_chars=%d) after %s.",
-                        display_label,
-                        len(req.prompt),
-                        reason_label,
-                    )
-                    continue
-
-                raise AIOutputTruncatedError(
-                    f"{display_label} response was truncated at the output token limit (finish_reason={reason_label}).",
-                    finish_reason=reason_label,
-                )
-
-            if not raw_text or not raw_text.strip():
-                logger.warning("%s returned an empty or null text response.", display_label)
-                raise AIEmptyResponseError(
-                    reason="blank text response",
-                    provider_label=f"{display_label} API",
-                )
-
-            resolved_usage = response.usage.resolved(
-                prompt_text=prompt,
-                output_text=raw_text,
-            )
-            used_model = response.model or effective_model
-            _last_used_model_var.set(used_model)
-            _record_success_telemetry(
-                endpoint=endpoint_label,
-                feature=effective_feature,
-                model_name=used_model,
-                latency_ms=latency_ms,
-                usage=resolved_usage,
-                agent_name=resolved_agent,
-            )
-            return response, resolved_usage, active_provider
-
-        except AIResponseFormatError as fmt_err:
-            latency_ms = int((time.time() - start_time) * 1000)
-            logger.warning(
-                "%s response rejected (%s): %s",
-                display_label,
-                fmt_err.__class__.__name__,
-                scrub_api_key(str(fmt_err)),
-            )
-            _record_failure_telemetry(
-                endpoint=endpoint_label,
-                feature=effective_feature,
-                model_name=effective_model,
-                latency_ms=latency_ms,
-                prompt=prompt,
-                error_type=fmt_err.__class__.__name__,
-                log_db=False,
-                agent_name=resolved_agent,
-            )
-            raise
-
-        except Exception as exc:
-            classified = classify_provider_error(exc, provider_name=f"{display_label} API")
-            latency_ms = int((time.time() - start_time) * 1000)
-            clean_err = scrub_api_key(str(exc))
-
-            _record_failure_telemetry(
-                endpoint=endpoint_label,
-                feature=effective_feature,
-                model_name=effective_model,
-                latency_ms=latency_ms,
-                prompt=prompt,
-                error_type=classified.__class__.__name__,
-                clean_err=clean_err,
-                log_db=True,
-                agent_name=resolved_agent,
-            )
-
-            if classified.retryable and attempt < total_attempts:
-                delay = calculate_backoff_delay(
-                    attempt=attempt,
-                    initial_delay=init_d,
-                    backoff_factor=factor,
-                    max_delay=max_d,
-                    use_jitter=use_jitter,
-                )
-                logger.warning(
-                    "%s API transient failure on attempt %d/%d (%s: %s). Retrying in %.2fs...",
-                    display_label,
+                    effective_model,
                     attempt,
                     total_attempts,
-                    classified.__class__.__name__,
-                    clean_err,
-                    delay,
                 )
-                _sleep_fn(delay)
-                continue
 
-            if not classified.retryable:
-                logger.error(
-                    "%s API permanent failure encountered on attempt %d (%s: %s). Failing fast.",
+                def _invoke_provider(current_req: LLMRequest = req):
+                    return (
+                        active_provider.generate_json(current_req)
+                        if json_mode
+                        else active_provider.generate_text(current_req)
+                    )
+
+                response = run_with_timeout(
+                    _invoke_provider,
+                    timeout_seconds=effective_timeout,
+                    operation_name=f"{display_label} ({effective_model})",
+                )
+                latency_ms = int((time.time() - start_time) * 1000)
+                raw_text = getattr(response, "text", "") or ""
+                finish_reason = normalize_finish_reason(getattr(response, "finish_reason", ""))
+                was_truncated = bool(getattr(response, "truncated", False)) or is_truncated_finish_reason(
+                    finish_reason
+                )
+                logger.debug(
+                    "%s call completed with finish_reason=%s truncated=%s",
                     display_label,
-                    attempt,
-                    classified.__class__.__name__,
+                    finish_reason or "UNSPECIFIED",
+                    was_truncated,
+                )
+
+                if was_truncated:
+                    reason_label = finish_reason or "MAX_TOKENS"
+                    logger.warning(
+                        "%s response hit output token limit (finish_reason=%s) on attempt %d.",
+                        display_label,
+                        reason_label,
+                        attempt,
+                    )
+                    if allow_truncation_retry and not truncation_compacted:
+                        truncation_compacted = True
+                        req = LLMRequest(
+                            prompt=_build_smaller_prompt_for_truncation_retry(req.prompt),
+                            system_instruction=req.system_instruction,
+                            temperature=req.temperature,
+                            top_p=req.top_p,
+                            timeout=req.timeout,
+                            model=req.model,
+                            schema_hint=req.schema_hint,
+                            feature=req.feature,
+                            metadata={**req.metadata, "truncation_retry": True},
+                        )
+                        logger.info(
+                            "Retrying %s request with compacted prompt (new_chars=%d) after %s.",
+                            display_label,
+                            len(req.prompt),
+                            reason_label,
+                        )
+                        continue
+
+                    raise AIOutputTruncatedError(
+                        f"{display_label} response was truncated at the output token limit (finish_reason={reason_label}).",
+                        finish_reason=reason_label,
+                    )
+
+                if not raw_text or not raw_text.strip():
+                    logger.warning("%s returned an empty or null text response.", display_label)
+                    raise AIEmptyResponseError(
+                        reason="blank text response",
+                        provider_label=f"{display_label} API",
+                    )
+
+                resolved_usage = response.usage.resolved(
+                    prompt_text=prompt,
+                    output_text=raw_text,
+                )
+                used_model = response.model or effective_model
+                response.model = used_model
+                _last_used_model_var.set(used_model)
+                _last_generation_info_var.set(
+                    {
+                        "model_name": used_model,
+                        "primary_model": primary_model,
+                        "fallback_used": model_idx > 0,
+                        "models_tried": list(models_tried),
+                    }
+                )
+                _record_success_telemetry(
+                    endpoint=endpoint_label,
+                    feature=effective_feature,
+                    model_name=used_model,
+                    latency_ms=latency_ms,
+                    usage=resolved_usage,
+                    agent_name=resolved_agent,
+                )
+                return response, resolved_usage, active_provider
+
+            except AIResponseFormatError as fmt_err:
+                latency_ms = int((time.time() - start_time) * 1000)
+                logger.warning(
+                    "%s response rejected (%s): %s",
+                    display_label,
+                    fmt_err.__class__.__name__,
+                    scrub_api_key(str(fmt_err)),
+                )
+                _record_failure_telemetry(
+                    endpoint=endpoint_label,
+                    feature=effective_feature,
+                    model_name=effective_model,
+                    latency_ms=latency_ms,
+                    prompt=prompt,
+                    error_type=fmt_err.__class__.__name__,
+                    log_db=False,
+                    agent_name=resolved_agent,
+                )
+                raise
+
+            except Exception as exc:
+                classified = classify_provider_error(exc, provider_name=f"{display_label} API")
+                latency_ms = int((time.time() - start_time) * 1000)
+                clean_err = scrub_api_key(str(exc))
+
+                _record_failure_telemetry(
+                    endpoint=endpoint_label,
+                    feature=effective_feature,
+                    model_name=effective_model,
+                    latency_ms=latency_ms,
+                    prompt=prompt,
+                    error_type=classified.__class__.__name__,
+                    clean_err=clean_err,
+                    log_db=True,
+                    agent_name=resolved_agent,
+                )
+
+                if classified.retryable and attempt < total_attempts:
+                    delay = calculate_backoff_delay(
+                        attempt=attempt,
+                        initial_delay=init_d,
+                        backoff_factor=factor,
+                        max_delay=max_d,
+                        use_jitter=use_jitter,
+                    )
+                    logger.warning(
+                        "%s API transient failure on model '%s' attempt %d/%d (%s: %s). Retrying in %.2fs...",
+                        display_label,
+                        effective_model,
+                        attempt,
+                        total_attempts,
+                        classified.__class__.__name__,
+                        clean_err,
+                        delay,
+                    )
+                    _sleep_fn(delay)
+                    continue
+
+                if not classified.retryable:
+                    logger.error(
+                        "%s API permanent failure encountered on model '%s' attempt %d (%s: %s). Failing fast.",
+                        display_label,
+                        effective_model,
+                        attempt,
+                        classified.__class__.__name__,
+                        clean_err,
+                    )
+                    raise classified from exc
+
+                has_fallback = (model_idx + 1) < len(model_candidates)
+                if has_fallback:
+                    next_model = model_candidates[model_idx + 1]
+                    logger.warning(
+                        "%s API transient retries exhausted on model '%s' after %d attempts (%s: %s). "
+                        "Falling back to '%s'.",
+                        display_label,
+                        effective_model,
+                        total_attempts,
+                        classified.__class__.__name__,
+                        clean_err,
+                        next_model,
+                    )
+                    break
+
+                logger.error(
+                    "%s API request failed after %d attempts across model(s) [%s]. "
+                    "All transient retries exhausted. Error: %s",
+                    display_label,
+                    total_attempts,
+                    ", ".join(models_tried),
                     clean_err,
                 )
+                if isinstance(classified, AITimeoutError):
+                    classified.user_friendly_message = (
+                        f"The AI request timed out after {effective_timeout:g}s and the AI service is busy. "
+                        "Please try again in a moment."
+                    )
+                else:
+                    classified.user_friendly_message = "The AI service is busy, please try again in a minute."
                 raise classified from exc
-
-            logger.error(
-                "%s API request failed after %d attempts. All transient retries exhausted. Error: %s",
-                display_label,
-                total_attempts,
-                clean_err,
-            )
-            if isinstance(classified, AITimeoutError):
-                classified.user_friendly_message = (
-                    f"The AI request timed out after {effective_timeout:g}s and the AI service is busy. "
-                    "Please try again in a moment."
-                )
-            else:
-                classified.user_friendly_message = "The AI service is busy, please try again in a minute."
-            raise classified from exc
 
     raise AIAnalysisError("Exhausted AI execution attempts unexpectedly.", retryable=False)
 
@@ -693,6 +925,9 @@ def generate_text(
     prompt: str,
     *,
     model: Optional[str] = None,
+    models: Optional[Any] = None,
+    fallback_models: Optional[Any] = None,
+    allow_fallback: bool = True,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
     max_retries: Optional[int] = None,
@@ -710,7 +945,7 @@ def generate_text(
 ) -> LLMResponse:
     """
     Generates plain text (plus normalized `TokenUsage`) via the active `LLMProvider`
-    with shared retry, timeout, PII redaction, and telemetry handling.
+    with shared retry, model fallback, timeout, PII redaction, and telemetry handling.
     """
     response, resolved_usage, _ = _execute_with_retry(
         system_instruction=system_instruction,
@@ -718,6 +953,9 @@ def generate_text(
         json_mode=False,
         endpoint_label="generate_text",
         model=model,
+        models=models,
+        fallback_models=fallback_models,
+        allow_fallback=allow_fallback,
         temperature=temperature,
         top_p=top_p,
         max_retries=max_retries,
@@ -755,6 +993,9 @@ def generate_json(
     *,
     schema_hint: Optional[Dict[str, Any]] = None,
     model: Optional[str] = None,
+    models: Optional[Any] = None,
+    fallback_models: Optional[Any] = None,
+    allow_fallback: bool = True,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
     max_retries: Optional[int] = None,
@@ -781,6 +1022,9 @@ def generate_json(
         endpoint_label="generate_json_response",
         schema_hint=schema_hint,
         model=model,
+        models=models,
+        fallback_models=fallback_models,
+        allow_fallback=allow_fallback,
         temperature=temperature,
         top_p=top_p,
         max_retries=max_retries,
@@ -937,115 +1181,161 @@ def stream_json_sections(
     feature: Optional[str] = "analysis",
     schema_hint: Optional[Dict[str, Any]] = None,
     provider: Optional[LLMProvider] = None,
+    model: Optional[str] = None,
+    models: Optional[Any] = None,
+    fallback_models: Optional[Any] = None,
+    allow_fallback: bool = True,
     temperature: Optional[float] = None,
     top_p: Optional[float] = None,
 ) -> Generator[Tuple[str, Any], None, None]:
     """
-    Streams structured JSON sections from the active `LLMProvider` (#764, #983).
-    Falls back seamlessly to single-chunk emission on providers without token streaming.
+    Streams structured JSON sections from the active `LLMProvider` (#764, #983, #2076).
+    Falls back seamlessly to secondary configured models if a retryable error occurs before output begins.
     """
     from utils.llm.errors import format_ai_error_for_user
 
+    clear_last_used_model()
     active_provider = provider or get_provider()
     display_label = _provider_display_label(active_provider)
     effective_timeout = get_gemini_request_timeout(request_timeout)
     sections_list = expected_sections or STANDARD_ANALYSIS_SECTIONS
     effective_prompt = _apply_pii_redaction(prompt)
+    model_candidates = get_configured_model_list(
+        primary_model=model,
+        models=models,
+        fallback_models=fallback_models,
+        allow_fallback=allow_fallback,
+        provider=active_provider,
+    )
+    primary_model = model_candidates[0]
+    models_tried: List[str] = []
 
     completed_sections: Set[str] = set()
     buffer = ""
-    stream_start = time.monotonic()
     _stream_end = object()
+    effective_temp, effective_top_p = _resolve_generation_settings(temperature, top_p)
 
-    logger.info(
-        "Initiating streaming %s response for feature=%s model=%s",
-        display_label,
-        feature,
-        active_provider.default_model,
-    )
+    for model_idx, stream_model in enumerate(model_candidates):
+        models_tried.append(stream_model)
+        completed_sections = set()
+        buffer = ""
+        stream_start = time.monotonic()
 
-    try:
-        effective_temp, effective_top_p = _resolve_generation_settings(temperature, top_p)
-        req = LLMRequest(
-            prompt=effective_prompt,
-            system_instruction=system_instruction,
-            temperature=effective_temp,
-            top_p=effective_top_p,
-            timeout=effective_timeout,
-            model=stream_model,
-            schema_hint=schema_hint,
-            feature=feature or "analysis",
+        logger.info(
+            "Initiating streaming %s response for feature=%s model=%s",
+            display_label,
+            feature,
+            stream_model,
         )
-        stream_iter = iter(active_provider.stream_text(req))
-        while True:
-            remaining = effective_timeout - (time.monotonic() - stream_start)
-            if remaining <= 0:
-                logger.warning(
-                    "%s streaming request timed out after %.2fs.",
-                    display_label,
-                    effective_timeout,
-                )
-                raise AITimeoutError(
-                    f"{display_label} stream timed out after {effective_timeout:.2f}s",
-                    user_friendly_message=(
-                        f"The AI request timed out after {effective_timeout:g}s and the AI service is busy. "
-                        "Please try again in a moment."
-                    ),
-                )
-            chunk_text = run_with_timeout(
-                lambda: next(stream_iter, _stream_end),
-                timeout_seconds=remaining,
-                operation_name=f"{display_label} stream ({active_provider.default_model})",
+
+        try:
+            req = LLMRequest(
+                prompt=effective_prompt,
+                system_instruction=system_instruction,
+                temperature=effective_temp,
+                top_p=effective_top_p,
+                timeout=effective_timeout,
+                model=stream_model,
+                schema_hint=schema_hint,
+                feature=feature or "analysis",
             )
-            if chunk_text is _stream_end:
-                break
+            stream_iter = iter(active_provider.stream_text(req))
+            while True:
+                remaining = effective_timeout - (time.monotonic() - stream_start)
+                if remaining <= 0:
+                    logger.warning(
+                        "%s streaming request timed out after %.2fs.",
+                        display_label,
+                        effective_timeout,
+                    )
+                    raise AITimeoutError(
+                        f"{display_label} stream timed out after {effective_timeout:.2f}s",
+                        user_friendly_message=(
+                            f"The AI request timed out after {effective_timeout:g}s and the AI service is busy. "
+                            "Please try again in a moment."
+                        ),
+                    )
+                chunk_text = run_with_timeout(
+                    lambda: next(stream_iter, _stream_end),
+                    timeout_seconds=remaining,
+                    operation_name=f"{display_label} stream ({stream_model})",
+                )
+                if chunk_text is _stream_end:
+                    break
 
-            if is_cancelled_fn and is_cancelled_fn():
-                logger.info("Cancellation detected during %s stream iteration. Halting stream.", display_label)
-                yield ("_cancelled", {"completed_sections": list(completed_sections)})
-                return
+                if is_cancelled_fn and is_cancelled_fn():
+                    logger.info("Cancellation detected during %s stream iteration. Halting stream.", display_label)
+                    yield ("_cancelled", {"completed_sections": list(completed_sections)})
+                    return
 
-            if not chunk_text:
-                continue
+                if not chunk_text:
+                    continue
 
-            buffer += chunk_text
+                buffer += chunk_text
+                for sec_name, sec_data in extract_completed_sections_from_buffer(
+                    buffer=buffer,
+                    completed=completed_sections,
+                    expected_sections=sections_list,
+                ):
+                    logger.info("Streamed section complete: '%s'", sec_name)
+                    yield (sec_name, sec_data)
+
             for sec_name, sec_data in extract_completed_sections_from_buffer(
                 buffer=buffer,
                 completed=completed_sections,
                 expected_sections=sections_list,
             ):
-                logger.info("Streamed section complete: '%s'", sec_name)
+                logger.info("Streamed final section complete: '%s'", sec_name)
                 yield (sec_name, sec_data)
 
-        for sec_name, sec_data in extract_completed_sections_from_buffer(
-            buffer=buffer,
-            completed=completed_sections,
-            expected_sections=sections_list,
-        ):
-            logger.info("Streamed final section complete: '%s'", sec_name)
-            yield (sec_name, sec_data)
+            if not buffer.strip():
+                logger.warning("%s streaming response was empty (no content chunks received).", display_label)
+                raise AIEmptyResponseError(
+                    reason="empty stream response",
+                    provider_label=f"{display_label} API",
+                )
 
-        if not buffer.strip():
-            logger.warning("%s streaming response was empty (no content chunks received).", display_label)
-            raise AIEmptyResponseError(
-                reason="empty stream response",
-                provider_label=f"{display_label} API",
+            _last_used_model_var.set(stream_model)
+            _last_generation_info_var.set(
+                {
+                    "model_name": stream_model,
+                    "primary_model": primary_model,
+                    "fallback_used": model_idx > 0,
+                    "models_tried": list(models_tried),
+                }
             )
+            return
 
-    except Exception as stream_err:
-        classified = classify_provider_error(stream_err, provider_name=f"{display_label} API")
-        clean_err = scrub_api_key(str(stream_err))
-        logger.warning(
-            "Error occurred during %s response streaming: %s. Completed sections: %s",
-            display_label,
-            clean_err,
-            list(completed_sections),
-        )
-        yield (
-            "_stream_error",
-            {
-                "error": format_ai_error_for_user(classified),
-                "error_details": clean_err,
-                "completed_sections": list(completed_sections),
-            },
-        )
+        except Exception as stream_err:
+            classified = classify_provider_error(stream_err, provider_name=f"{display_label} API")
+            clean_err = scrub_api_key(str(stream_err))
+            can_fallback = (
+                classified.retryable
+                and not buffer.strip()
+                and not completed_sections
+                and (model_idx + 1) < len(model_candidates)
+            )
+            if can_fallback:
+                logger.warning(
+                    "Streaming failed on model '%s' before output (%s). Falling back to '%s'.",
+                    stream_model,
+                    clean_err,
+                    model_candidates[model_idx + 1],
+                )
+                continue
+
+            logger.warning(
+                "Error occurred during %s response streaming: %s. Completed sections: %s",
+                display_label,
+                clean_err,
+                list(completed_sections),
+            )
+            yield (
+                "_stream_error",
+                {
+                    "error": format_ai_error_for_user(classified),
+                    "error_details": clean_err,
+                    "completed_sections": list(completed_sections),
+                },
+            )
+            return

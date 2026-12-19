@@ -34,6 +34,7 @@ from flask import (
     current_app,
     g,
 )
+from utils.safe_return_url import resolve_user_redirect
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
@@ -176,6 +177,19 @@ def health_check():
         checks["gemini_config"] = {"status": "unconfigured_or_placeholder"}
 
     latency_ms = round((time.time() - start_time) * 1000, 2)
+    try:
+        from utils.persistent_db import get_persistence_status
+
+        p_status = get_persistence_status()
+        checks["persistence"] = {
+            "status": "ephemeral" if p_status.get("storage_mode") == "ephemeral_sqlite" else "ok",
+            "mode": p_status.get("storage_mode"),
+            "is_serverless": bool(p_status.get("is_serverless")),
+            "is_persistent": bool(p_status.get("is_persistent")),
+        }
+    except Exception:
+        checks["persistence"] = {"status": "unknown"}
+
     http_status = 200 if all_healthy else 503
     if all_healthy:
         status_value = "ok" if request.path == "/health" else "healthy"
@@ -248,7 +262,13 @@ def set_language(lang_code):
         flask_session["locale"] = DEFAULT_LOCALE
 
     flash(get_translation("lang_switch_success", locale=flask_session["locale"]), "success")
-    return redirect(request.referrer or url_for("index"))
+    target = resolve_user_redirect(
+        request.args.get("next"),
+        request.referrer,
+        default_url=url_for("index"),
+        unsafe_fallback_url=url_for("index"),
+    )
+    return redirect(target)
 
 
 @api_bp.route("/api/validate/input", methods=["POST"])

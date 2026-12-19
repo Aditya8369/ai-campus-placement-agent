@@ -112,7 +112,7 @@
     </header>
 
     <div class="formula-sheet-body">
-      {{ sheet.html_content|safe }}
+      {{ sheet.html_content|sanitize_html }}
     </div>
   </article>
 

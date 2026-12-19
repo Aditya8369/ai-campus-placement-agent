@@ -2,6 +2,10 @@ import re
 from typing import Any, Dict, List, Optional
 
 from config import Config
+from utils.resume_heading_normalizer import (
+    SECTION_SYNONYMS,
+    match_section_heading,
+)
 
 MAX_PASTED_RESUME_CHARS = int(getattr(Config, "MAX_PASTED_RESUME_CHARS", 15000))
 MIN_PASTED_RESUME_CHARS = int(getattr(Config, "MIN_PASTED_RESUME_CHARS", 100))
@@ -20,45 +24,8 @@ LINKEDIN_SIDEBAR_HEADERS = {
 }
 
 CANONICAL_SECTION_ALIASES: Dict[str, List[str]] = {
-    "summary": [
-        "summary",
-        "professional summary",
-        "about",
-        "profile",
-        "objective",
-        "career objective",
-    ],
-    "skills": [
-        "skills",
-        "top skills",
-        "technical skills",
-        "core competencies",
-        "core competencies & tools",
-        "skills & tools",
-        "technical skills & tools",
-        "technologies",
-        "tech stack",
-    ],
-    "experience": [
-        "experience",
-        "work experience",
-        "employment history",
-        "professional experience",
-        "internships",
-        "internship experience",
-    ],
-    "education": [
-        "education",
-        "academic background",
-        "qualifications",
-        "academic qualifications",
-    ],
-    "projects": [
-        "projects",
-        "personal projects",
-        "academic projects",
-        "key projects",
-    ],
+    key: list(SECTION_SYNONYMS[key])
+    for key in ("summary", "skills", "experience", "education", "projects")
 }
 
 
@@ -78,12 +45,16 @@ def validate_pasted_resume_text(
 ) -> str:
     """
     Validates pasted resume text against minimum and maximum character limits.
+    Cleanly rejects empty, invisible-character-only, and non-string inputs (#2079).
     """
     upper_bound = int(max_chars if max_chars is not None else MAX_PASTED_RESUME_CHARS)
     lower_bound = int(min_chars if min_chars is not None else MIN_PASTED_RESUME_CHARS)
 
+    if raw_text is not None and not isinstance(raw_text, str):
+        raise ResumeParseValidationError("Resume text must be a plain text string.")
+
     cleaned = (raw_text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
-    if not cleaned:
+    if not cleaned or not re.sub(r"[\s\ufeff\u200b-\u200d\u2060]+", "", cleaned):
         raise ResumeParseValidationError("Please upload a resume file or paste your resume text.")
 
     if len(cleaned) < lower_bound:
@@ -121,20 +92,15 @@ def detect_linkedin_pdf_layout(text: str) -> bool:
 
 def _match_heading(line: str) -> Optional[str]:
     """
-    Matches a standalone heading line (with optional trailing colon) to a canonical section key.
+    Matches a standalone heading line (including letter-spaced, decorated, or
+    synonym headings) to a canonical section key.
     """
-    stripped = re.sub(r"[:|\-–—]+$", "", (line or "").strip()).strip()
-    if not stripped or len(stripped) > 45:
-        return None
-    # Headings typically do not end with a period or contain long sentences
-    if stripped.endswith(".") or len(stripped.split()) > 5:
-        return None
-
-    lowered = stripped.lower()
-    for canonical_key, aliases in CANONICAL_SECTION_ALIASES.items():
-        if lowered in aliases:
-            return canonical_key
-    return None
+    matched = match_section_heading(
+        line,
+        allowed_sections=("summary", "skills", "experience", "education", "projects"),
+        allow_inline_colon=False,
+    )
+    return matched[0] if matched else None
 
 
 def _normalize_linkedin_lines(raw_text: str) -> List[str]:

@@ -97,6 +97,7 @@ class TestRenderedChartSummariesAndTables(unittest.TestCase):
         self.env.filters["format_time_ist"] = lambda v: str(v or "")
         self.env.filters["safe_notes"] = lambda v: str(v or "")
         self.env.filters["safe_text"] = lambda v: str(v or "")
+        self.env.filters["sanitize_html"] = lambda v: str(v or "")
         self.env.filters["safe_url"] = lambda v: str(v or "")
         self.env.filters["is_safe_url"] = lambda v: True
         self.env.filters["safe_break"] = lambda v: str(v or "")

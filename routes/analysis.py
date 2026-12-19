@@ -124,6 +124,7 @@ from utils.malware_scanner import (
     scan_upload_before_parsing,
 )
 from utils.async_pipeline import (
+    can_access_analysis_task,
     cancel_analysis_task,
     create_analysis_task,
     get_analysis_task,
@@ -498,7 +499,7 @@ def analyze():
                 scope="ai_quota",
             ), 429)
 
-        # Section-by-section approval support (#601)
+        # Section-by-section approval & corrected preview support (#601, #2081)
         # If user approved or corrected individual sections, reassemble them into the analysis input
         approved_sections_json = request.form.get("approved_sections")
         if approved_sections_json:
@@ -510,7 +511,26 @@ def analyze():
             except Exception as e_appr:
                 logger.warning(f"Error parsing approved sections payload: {e_appr}")
 
-        selected_company = request.form.get("company", "General").strip()
+        corrected_sections_raw = (request.form.get("corrected_sections_json") or "").strip()
+        if corrected_sections_raw:
+            try:
+                from utils.resume_section_parser import assemble_resume_from_sections
+
+                corrected_sections = json.loads(corrected_sections_raw)
+                assembled = assemble_resume_from_sections(
+                    sections=corrected_sections,
+                    fallback_text=extracted_resume_text,
+                )
+                if not assembled:
+                    if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return jsonify({"success": False, "error": "Corrected resume sections cannot be empty."}), 400
+                    flash("Corrected resume sections cannot be empty.", "error")
+                    return redirect(url_for("index"))
+                extracted_resume_text = assembled
+            except Exception as e_corr:
+                logger.warning(f"Error parsing corrected sections payload: {e_corr}")
+
+        selected_company = (request.form.get("company") or request.form.get("company_name") or "General").strip()
         job_description = request.form.get("job_description", "").strip()
         student_id = flask_session["user_id"]
 
@@ -580,7 +600,11 @@ def analyze():
                         target_role=selected_company,
                     )
             else:
-                format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
+                from utils.format_checker import pop_cached_upload_format_compatibility
+
+                format_compatibility = pop_cached_upload_format_compatibility(file_uuid)
+                if format_compatibility is None:
+                    format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
                 if resume_filename.lower().endswith(".pdf"):
                     pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
                         {},
@@ -697,11 +721,19 @@ def analyze():
                     }), 200
                 return redirect(url_for("dashboard", analysis_id=cached_record["id"], from_cache="1"))
 
-        # Check for asynchronous execution request
-        if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        # Check for asynchronous execution request (#2080)
+        wants_async_job = (
+            request.args.get("async") == "true"
+            or request.form.get("async") == "true"
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            or request.is_json
+            or "application/json" in (request.headers.get("Accept") or "")
+        )
+        if wants_async_job:
             task = create_analysis_task(
                 company_name=selected_company,
-                resume_filename=resume_filename
+                resume_filename=resume_filename,
+                student_id=student_id,
             )
             stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
             stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
@@ -718,16 +750,20 @@ def analyze():
                 student_id=student_id,
                 format_compatibility=format_compatibility,
                 pdf_metadata_hygiene=pdf_metadata_hygiene,
+                stored_resume_id=stored_resume_id,
+                stored_resume_label=stored_resume_label,
                 pdf_link_audit=pdf_link_audit,
-                **async_kwargs,
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
             return jsonify({
                 "success": True,
                 "status": "started",
+                "stage": task.stage,
+                "job_id": task.task_id,
                 "task_id": task.task_id,
                 "analysis_id": file_uuid,
+                "expires_in_seconds": int(task.ttl_seconds),
                 "stream_url": f"/api/analysis/stream/{task.task_id}",
                 "status_url": f"/api/analysis/status/{task.task_id}",
                 "cancel_url": f"/api/analysis/cancel/{task.task_id}",
@@ -991,7 +1027,11 @@ def start_analysis_async():
                         target_role=selected_company,
                     )
             else:
-                format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
+                from utils.format_checker import pop_cached_upload_format_compatibility
+
+                format_compatibility = pop_cached_upload_format_compatibility(file_uuid)
+                if format_compatibility is None:
+                    format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
                 if resume_filename.lower().endswith(".pdf"):
                     pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
                         {},
@@ -1077,7 +1117,8 @@ def start_analysis_async():
 
         task = create_analysis_task(
             company_name=selected_company,
-            resume_filename=resume_filename
+            resume_filename=resume_filename,
+            student_id=student_id,
         )
 
         stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
@@ -1096,8 +1137,9 @@ def start_analysis_async():
             student_id=student_id,
             format_compatibility=format_compatibility,
             pdf_metadata_hygiene=pdf_metadata_hygiene,
-            pdf_link_audit=pdf_link_audit,
-            **async_kwargs,
+            stored_resume_id=stored_resume_id,
+            stored_resume_label=stored_resume_label,
+            pdf_link_audit=pdf_link_audit
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
@@ -1105,8 +1147,11 @@ def start_analysis_async():
         return jsonify({
             "success": True,
             "status": "started",
+            "stage": task.stage,
+            "job_id": task.task_id,
             "task_id": task.task_id,
             "analysis_id": file_uuid,
+            "expires_in_seconds": int(task.ttl_seconds),
             "stream_url": f"/api/analysis/stream/{task.task_id}",
             "status_url": f"/api/analysis/status/{task.task_id}",
             "cancel_url": f"/api/analysis/cancel/{task.task_id}",
@@ -1136,11 +1181,15 @@ def start_analysis_async():
 def stream_analysis_progress(task_id: str):
     """
     Server-Sent Events (SSE) endpoint emitting real-time multi-agent milestones.
-    Emits data: <json>\\n\\n for each agent milestone, ending upon completed or error state.
+    Enforces job ownership and expiration checks (#2080).
     """
     task = get_analysis_task(task_id)
     if not task:
-        return jsonify({"success": False, "error": f"Analysis task '{task_id}' not found"}), 404
+        return jsonify({"success": False, "error": f"Analysis job '{task_id}' not found or expired."}), 404
+
+    caller_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not can_access_analysis_task(task, caller_id):
+        return jsonify({"success": False, "error": "Unauthorized: you cannot access another user's analysis job."}), 403
 
     def generate_events():
         last_index = 0
@@ -1168,11 +1217,16 @@ def stream_analysis_progress(task_id: str):
 @analysis_bp.route("/api/analysis/status/<task_id>")
 def get_analysis_task_status(task_id: str):
     """
-    Polling fallback endpoint returning current analysis task status and milestones.
+    Polling endpoint returning current analysis job status, stage, and milestones (#2080).
+    Enforces expiration and owner authorization checks.
     """
     task = get_analysis_task(task_id)
     if not task:
-        return jsonify({"success": False, "error": f"Analysis task '{task_id}' not found"}), 404
+        return jsonify({"success": False, "error": f"Analysis job '{task_id}' not found or expired."}), 404
+
+    caller_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not can_access_analysis_task(task, caller_id):
+        return jsonify({"success": False, "error": "Unauthorized: you cannot access another user's analysis job."}), 403
 
     return jsonify({"success": True, **task.to_dict()}), 200
 
@@ -1181,26 +1235,33 @@ def get_analysis_task_status(task_id: str):
 @analysis_bp.route("/api/analysis/cancel/<task_id>", methods=["POST"])
 def cancel_analysis(task_id: Optional[str] = None):
     """
-    Cancels an in-progress or queued background placement analysis task (#465, #764).
-    Accepts task_id either as URL route param or in JSON request body {"task_id": "..."}.
+    Cancels an in-progress or queued background placement analysis task (#465, #764, #2080).
+    Accepts task_id/job_id either as URL route param or JSON/form body.
     """
     effective_task_id = task_id
     if not effective_task_id:
         req_json = request.get_json(silent=True) or {}
-        effective_task_id = req_json.get("task_id") or request.form.get("task_id")
+        effective_task_id = (
+            req_json.get("job_id")
+            or req_json.get("task_id")
+            or request.form.get("job_id")
+            or request.form.get("task_id")
+        )
 
     if not effective_task_id:
-        return jsonify({"success": False, "error": "Missing task_id parameter."}), 400
+        return jsonify({"success": False, "error": "Missing job_id / task_id parameter."}), 400
 
-    student_id = flask_session.get("student_id") or flask_session.get("user_id")
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
     success, msg = cancel_analysis_task(effective_task_id, student_id=student_id)
     if not success:
-        status_code = 404 if "not found" in msg.lower() else 400
+        msg_lower = msg.lower()
+        status_code = 403 if "unauthorized" in msg_lower else (404 if "not found" in msg_lower else 400)
         return jsonify({"success": False, "error": msg}), status_code
 
     return jsonify({
         "success": True,
         "status": "cancelled",
+        "job_id": effective_task_id,
         "task_id": effective_task_id,
         "message": msg
     }), 200
@@ -5262,13 +5323,40 @@ def resume_templates_gallery(file_uuid: Optional[str] = None):
 @csrf.exempt
 def api_resume_preview():
     """
-    Returns updated HTML preview of the ATS single-column resume (#561)
-    based on selected template and included sections.
+    Unified resume preview endpoint (#561, #2081):
+    - When `resume_file` or `pasted_resume_text` is provided, extracts text and returns
+      editable parsed sections (Experience, Education, Skills, Summary, Projects).
+    - Otherwise renders the updated HTML preview of the ATS single-column resume template.
     """
-    data = request.get_json(silent=True) or request.form
-    file_uuid = data.get("file_uuid")
-    template = (data.get("template") or "classic").strip().lower()
-    sections = data.get("sections")
+    data = request.get_json(silent=True) or {}
+    uploaded_file = request.files.get("resume_file")
+    pasted_text = request.form.get("pasted_resume_text")
+    if pasted_text is None and isinstance(data, dict):
+        pasted_text = data.get("pasted_resume_text")
+
+    if uploaded_file is not None or pasted_text is not None:
+        from utils.pdf_reader import ResumeExtractionError, extract_resume_input
+        from utils.resume_section_parser import parse_resume_sections
+
+        try:
+            extracted_text = extract_resume_input(
+                uploaded_file=uploaded_file,
+                pasted_text=pasted_text,
+            )
+            parsed_preview = parse_resume_sections(extracted_text)
+            return jsonify({
+                "success": True,
+                "extracted_text": extracted_text,
+                "char_count": len(extracted_text),
+                **parsed_preview,
+            }), 200
+        except ResumeExtractionError as exc:
+            return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+    form_or_json = data or request.form
+    file_uuid = form_or_json.get("file_uuid")
+    template = (form_or_json.get("template") or "classic").strip().lower()
+    sections = form_or_json.get("sections")
 
     resume_data = None
     if file_uuid:
@@ -6208,19 +6296,6 @@ def api_mentor_share_export():
         as_attachment=True,
         download_name=exported["filename"],
     )
-
-
-@analysis_bp.route("/api/interview/practice/history", methods=["GET"])
-def api_practice_history():
-    """Retrieves chronological practice session history for the logged-in student."""
-    student_id = flask_session.get("user_id") or "default_student"
-    history = get_student_practice_history(student_id)
-    return jsonify({
-        "status": "success",
-        "student_id": student_id,
-        "total_sessions": len(history),
-        "history": history
-    }), 200
 
 
 from services.saved_jobs_service import (

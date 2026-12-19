@@ -2056,36 +2056,25 @@ def api_admin_company_import_audit_logs():
     return jsonify({"success": True, "audit_logs": logs}), 200
 
 
-@admin_bp.route("/api/admin/cache/status", methods=["GET"])
-def api_admin_cache_status():
-    """Return in-memory JSON data cache telemetry and startup validation summary (#2000)."""
-    if not _check_admin_access():
-        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+@admin_bp.route("/api/dev/reset-demo", methods=["POST"])
+def api_reset_demo():
+    """
+    Development-only HTTP endpoint to reload demo data (#2081).
+    Refuses with HTTP 403 outside development/testing environments.
+    """
+    from utils.demo_manager import DemoResetEnvironmentError, reset_demo_data
 
-    from flask import current_app
-    from utils.dataset_cache_manager import get_json_cache_info
-
-    return jsonify(
-        {
-            "success": True,
-            "cache": get_json_cache_info(),
-            "startup_check": current_app.config.get("DATA_FILES_STARTUP_CHECK"),
-        }
-    ), 200
-
-
-@admin_bp.route("/api/admin/cache/reload-data", methods=["POST"])
-def api_admin_reload_json_data_caches():
-    """Admin action to clear and reload all cached static JSON data files (#2000)."""
-    if not _check_admin_access():
-        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
-
-    from flask import current_app
-    from utils.dataset_cache_manager import reload_json_data_caches
-
-    data_dir = current_app.config.get("DATA_DIR")
-    report = reload_json_data_caches(data_dir=data_dir)
-    validation = report.get("validation") or {}
-    current_app.config["DATA_FILES_STARTUP_CHECK"] = validation
-    status_code = 200 if validation.get("valid", True) else 500
-    return jsonify({"success": validation.get("valid", True), **report}), status_code
+    try:
+        summary = reset_demo_data()
+        return jsonify(summary), 200
+    except DemoResetEnvironmentError as exc:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Environment Not Allowed",
+                    "message": str(exc),
+                }
+            ),
+            403,
+        )

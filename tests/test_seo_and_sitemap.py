@@ -84,6 +84,7 @@ def _make_jinja_env(*, lenient: bool = False) -> Environment:
     env.filters["is_safe_url"] = lambda u: bool(u)
     env.filters["safe_notes"] = lambda s: s or ""
     env.filters["safe_text"] = lambda s: s or ""
+    env.filters["sanitize_html"] = lambda s: s or ""
     env.filters["safe_break"] = lambda s: s or ""
     env.filters["format_date_ist"] = lambda v: str(v or "")
     env.filters["format_datetime_ist"] = lambda v: str(v or "")

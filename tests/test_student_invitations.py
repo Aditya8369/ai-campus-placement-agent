@@ -312,8 +312,7 @@ def test_admin_authorization_guards(client):
 
 def test_registration_with_invite_token_flow(client):
     """Full onboarding flow: placement officer creates invite, student registers using link."""
-    from app import app
-    app.config["WTF_CSRF_ENABLED"] = False
+    client.application.config["WTF_CSRF_ENABLED"] = False
 
     test_email = f"ananya.{uuid.uuid4().hex[:8]}@college.edu"
 

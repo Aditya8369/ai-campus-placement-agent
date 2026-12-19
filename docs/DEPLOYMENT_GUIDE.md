@@ -2,6 +2,8 @@
 
 This guide details how to deploy the **AI Campus Placement Agent** to Vercel and other cloud environments, lists all required settings and environment variables, explains the root cause investigation for serverless function errors, and documents how to run lightweight pre-flight deployment checks.
 
+> **Serverless Compatibility Summary**: See the dedicated [Serverless & Vercel Compatibility Guide](SERVERLESS.md) for what works vs. what does not persist on Vercel previews, configurable writable temp paths, ephemeral mode UI notices, and recommended production hosting.
+
 ---
 
 ## 1. Vercel Architecture Overview

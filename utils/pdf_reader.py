@@ -295,9 +295,18 @@ def validate_docx_content(file_input: Union[str, bytes, io.BytesIO, Any]) -> Tup
         else:
             return False, "Unsupported file input type for DOCX verification."
 
-        if header.startswith(DOCX_MAGIC_BYTES):
-            return True, ""
-        return False, "The uploaded file is not a valid Word document (.docx). Please upload a genuine .docx resume."
+        if not header.startswith(DOCX_MAGIC_BYTES):
+            return False, "The uploaded file is not a valid Word document (.docx). Please upload a genuine .docx resume."
+
+        from utils.docx_archive_guard import validate_docx_archive
+
+        guard_res = validate_docx_archive(file_input)
+        if not guard_res.get("safe"):
+            return False, str(
+                guard_res.get("message")
+                or "The uploaded DOCX file exceeds archive safety limits and was rejected."
+            )
+        return True, ""
     except Exception as exc:
         logger.error(f"Error checking DOCX magic bytes: {exc}")
         return False, f"Failed to verify DOCX document signature: {str(exc)}"
@@ -774,7 +783,24 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
         logger.error(f"DOCX file not found: {docx_source}")
         raise FileNotFoundError(f"Resume file was not found at path: {docx_source}")
 
+    # Pre-parse ZIP bomb & archive structure guard before opening with python-docx (#2071)
+    from utils.docx_archive_guard import validate_docx_archive
+
+    archive_guard = validate_docx_archive(docx_source)
+    if not archive_guard.get("safe"):
+        guard_msg = str(
+            archive_guard.get("message")
+            or "The uploaded DOCX file failed archive safety checks and was rejected."
+        )
+        logger.warning(
+            "DOCX rejected by pre-parse archive guard (reason=%s): %s",
+            archive_guard.get("reason"),
+            guard_msg,
+        )
+        raise ValueError(guard_msg)
+
     # Scan uploaded DOCX with ClamAV before parsing (#1812)
+    raw_docx = None
     if isinstance(docx_source, str):
         scan_upload_before_parsing(file_path=docx_source, filename=docx_source)
     elif hasattr(docx_source, "read") and hasattr(docx_source, "seek"):
@@ -801,7 +827,25 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
     extracted_lines: List[str] = []
 
     try:
-        # Extract paragraph text
+        from utils.docx_hidden_text_detector import (
+            extract_visible_text_from_paragraph_element,
+            load_docx_style_context,
+        )
+
+        style_source = raw_docx if raw_docx is not None else docx_source
+        styles_map, doc_bg = load_docx_style_context(style_source)
+
+        def _visible_para_text(para) -> str:
+            p_elem = getattr(para, "_p", None)
+            if p_elem is not None and isinstance(getattr(p_elem, "tag", None), str):
+                return extract_visible_text_from_paragraph_element(
+                    p_elem,
+                    styles_map=styles_map,
+                    doc_bg=doc_bg,
+                ).strip()
+            return (para.text or "").strip()
+
+        # Extract paragraph text (excluding white/tiny/hidden-attribute runs)
         paragraph_count = len(doc.paragraphs)
         if paragraph_count > MAX_DOCX_PARAGRAPHS:
             logger.warning(
@@ -809,14 +853,23 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
             )
 
         for paragraph in doc.paragraphs:
-            text = paragraph.text.strip()
+            text = _visible_para_text(paragraph)
             if text:
                 extracted_lines.append(text)
 
         # Extract text from tables (common in resume templates for education/skills)
         for table in doc.tables:
             for row in table.rows:
-                row_cells_text = [cell.text.strip() for cell in row.cells if cell.text.strip()]
+                row_cells_text = []
+                for cell in row.cells:
+                    cell_paras = getattr(cell, "paragraphs", None)
+                    if cell_paras:
+                        c_parts = [_visible_para_text(cp) for cp in cell_paras]
+                        c_val = "\n".join(p for p in c_parts if p).strip()
+                    else:
+                        c_val = (cell.text or "").strip()
+                    if c_val:
+                        row_cells_text.append(c_val)
                 if row_cells_text:
                     # Deduplicate adjacent merged cells having identical text
                     deduped_cells = []
@@ -826,11 +879,11 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
                     if deduped_cells:
                         extracted_lines.append(" | ".join(deduped_cells))
 
-        # Extract header and footer text if present
+        # Extract header text if present (excluding hidden runs)
         for section in doc.sections:
             try:
                 for header_para in section.header.paragraphs:
-                    h_text = header_para.text.strip()
+                    h_text = _visible_para_text(header_para)
                     if h_text and h_text not in extracted_lines:
                         extracted_lines.insert(0, h_text)
             except Exception as hdr_err:
@@ -953,33 +1006,21 @@ def standardize_resume_sections(text: str) -> Dict[str, str]:
 
     raw_text = deinterleave_two_column_text(text.strip())
 
-    section_patterns = [
-        ("summary", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:professional summary|executive summary|career objective|about me|summary|objective|profile)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("education", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:education|academic background|academics|qualifications|academic credentials|degrees?)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("skills", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:technical skills|skills & tools|core competencies|skills|technologies|tech stack|key skills|competencies)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("experience", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:work experience|professional experience|experience|employment history|internships|work history|career history)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("projects", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:academic projects|key projects|personal projects|portfolio projects|projects)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-        ("certifications", re.compile(r"(?:^|\n)\s*(?:[#*_\-~=]+\s*)?(?:certifications|certificates|licenses|achievements|awards|honors|publications|extracurricular activities|activities)(?:\s*[:\n]|\s*$)", re.IGNORECASE)),
-    ]
+    from utils.resume_heading_normalizer import DIVIDER_LINE_RE, find_section_heading_matches
 
-    found_matches = []
-    for sec_key, pattern in section_patterns:
-        for match in pattern.finditer(raw_text):
-            found_matches.append({
-                "key": sec_key,
-                "start": match.start(),
-                "end": match.end(),
-                "matched_text": match.group().strip()
-            })
-
-    found_matches.sort(key=lambda m: m["start"])
-
-    filtered_matches = []
-    last_end = 0
-    for m in found_matches:
-        if m["start"] >= last_end:
-            filtered_matches.append(m)
-            last_end = m["end"]
+    allowed_sections = (
+        "summary",
+        "education",
+        "skills",
+        "experience",
+        "projects",
+        "certifications",
+    )
+    filtered_matches = find_section_heading_matches(
+        raw_text,
+        allowed_sections=allowed_sections,
+        allow_inline_colon=True,
+    )
 
     sections: Dict[str, str] = {
         "summary": "",
@@ -994,17 +1035,27 @@ def standardize_resume_sections(text: str) -> Dict[str, str]:
         sections["summary"] = raw_text
         return {k: v for k, v in sections.items() if v}
 
-    first_start = filtered_matches[0]["start"]
+    first_start = int(filtered_matches[0]["start"])
     if first_start > 0:
-        intro_content = raw_text[:first_start].strip()
+        intro_lines = raw_text[:first_start].strip().splitlines()
+        while intro_lines and DIVIDER_LINE_RE.match(intro_lines[-1].strip()):
+            intro_lines.pop()
+        intro_content = "\n".join(intro_lines).strip()
         if intro_content:
             sections["summary"] = intro_content
 
     for idx, match_info in enumerate(filtered_matches):
-        sec_key = match_info["key"]
-        content_start = match_info["end"]
-        content_end = filtered_matches[idx + 1]["start"] if idx + 1 < len(filtered_matches) else len(raw_text)
-        chunk = raw_text[content_start:content_end].strip()
+        sec_key = str(match_info["key"])
+        content_start = int(match_info["end"])
+        content_end = (
+            int(filtered_matches[idx + 1]["start"])
+            if idx + 1 < len(filtered_matches)
+            else len(raw_text)
+        )
+        chunk_lines = raw_text[content_start:content_end].strip().splitlines()
+        while chunk_lines and DIVIDER_LINE_RE.match(chunk_lines[-1].strip()):
+            chunk_lines.pop()
+        chunk = "\n".join(chunk_lines).strip()
 
         if chunk:
             if sections.get(sec_key):

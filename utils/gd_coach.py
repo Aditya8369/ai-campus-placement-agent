@@ -365,6 +365,7 @@ Return ONLY valid JSON matching this exact schema:
                 and raw.get("suggested_closing_line")
             ):
                 raw["source"] = "ai"
+                raw["model_name"] = get_last_used_model() or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
                 evaluation = raw
         except Exception as exc:
             logger.warning(

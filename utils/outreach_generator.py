@@ -186,6 +186,7 @@ Return ONLY valid JSON matching this exact schema:
                     "subject": str(ai_payload["subject"]).strip(),
                     "body": str(ai_payload["body"]).strip(),
                     "source": "ai",
+                    "model_name": get_last_used_model() or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash"),
                 }
         except Exception as exc:
             logger.warning(

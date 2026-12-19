@@ -288,6 +288,7 @@ CRITICAL RULE:
                     "speaking_rate_wpm": SPEAKING_RATE_WPM,
                     "versions": versions,
                     "source": "ai",
+                    "model_name": get_last_used_model() or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash"),
                 }
         except Exception as exc:
             logger.warning(
