@@ -446,6 +446,7 @@ jobs:
   playwright-e2e:
     name: Playwright UI Smoke Tests (E2E)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [environment-diagnostics, syntax-validation]
     steps:
       - name: Checkout Code
@@ -466,15 +467,30 @@ jobs:
           pip install --require-hashes --no-deps -r requirements-lock.txt
           pip install -r requirements.txt
           pip install pytest pytest-playwright playwright
+          echo "PLAYWRIGHT_VERSION=$(python -c 'import importlib.metadata; print(importlib.metadata.version(\"playwright\"))')" >> "$GITHUB_ENV"
+
+      - name: Cache Playwright Browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
 
       - name: Install Playwright Chromium Browser
-        run: |
-          playwright install --with-deps chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: playwright install chromium
+
+      - name: Install Playwright Chromium OS Dependencies
+        run: playwright install-deps chromium
 
       - name: Execute Playwright Student Journey Tests
         env:
           FLASK_SECRET_KEY: ci-playwright-secret-key-2026
           RATE_LIMIT_ENABLED: "false"
+          LLM_PROVIDER: stub
+          AI_PROVIDER: stub
+          AI_STUB_ENABLED: "true"
+          GEMINI_API_KEY: ""
         run: |
           pytest tests/test_playwright_student_journey.py -v --tracing=retain-on-failure --screenshot=only-on-failure --output=test-results
 

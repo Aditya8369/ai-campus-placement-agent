@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-VALID_AI_PROVIDERS = frozenset({"gemini", "ollama", "mock", "none"})
+VALID_AI_PROVIDERS = frozenset({"gemini", "ollama", "mock", "fake", "stub", "deterministic", "none"})
 _PLACEHOLDER_PREFIXES = ("your-", "change-this", "replace-me", "placeholder")
 
 
@@ -44,7 +44,7 @@ SETTING_SPECS: Tuple[SettingSpec, ...] = (
         is_secret=False,
         kind="provider",
         default="gemini",
-        description="AI provider backend (gemini, ollama, mock, none).",
+        description="AI provider backend (gemini, ollama, stub, fake, mock, none).",
     ),
     SettingSpec(
         name="GEMINI_API_KEY",
