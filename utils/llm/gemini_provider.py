@@ -445,7 +445,7 @@ class GeminiProvider(LLMProvider):
         }
         if json_mode:
             cfg_kwargs["response_mime_type"] = "application/json"
-            if request.schema_hint:
+            if request.schema_hint and isinstance(request.schema_hint, dict):
                 cfg_kwargs["response_json_schema"] = request.schema_hint
 
         try:
@@ -459,12 +459,16 @@ class GeminiProvider(LLMProvider):
             try:
                 return types.GenerateContentConfig(**cfg_kwargs)
             except Exception:
-                # Fallback if older google-genai version rejects response_json_schema
-                cfg_kwargs.pop("response_json_schema", None)
+                # Fallback if google-genai rejects response_json_schema: try response_schema, then MIME-only.
+                if "response_json_schema" in cfg_kwargs:
+                    schema_val = cfg_kwargs.pop("response_json_schema")
+                    try:
+                        return types.GenerateContentConfig(response_schema=schema_val, **cfg_kwargs)
+                    except Exception:
+                        pass
                 return types.GenerateContentConfig(**cfg_kwargs)
         except ImportError:
             cfg_kwargs.pop("http_options", None)
-            cfg_kwargs.pop("response_json_schema", None)
             return cfg_kwargs
 
     _BLOCKED_REASONS = frozenset(
@@ -592,15 +596,32 @@ class GeminiProvider(LLMProvider):
             total_tokens=total_tokens,
         )
 
-    def _prepare_prompt(self, request: LLMRequest) -> str:
+    @staticmethod
+    def _config_has_schema(cfg: Any) -> bool:
+        if isinstance(cfg, dict):
+            return bool(cfg.get("response_json_schema") or cfg.get("response_schema"))
+        for attr in ("response_json_schema", "response_schema"):
+            val = getattr(cfg, attr, None)
+            if isinstance(val, dict) and val:
+                return True
+            if val is not None and not hasattr(val, "_mock_return_value"):
+                return True
+        return False
+
+    def _prepare_prompt(self, request: LLMRequest, cfg: Any = None) -> str:
         prompt = request.prompt
         if request.schema_hint and not isinstance(request.schema_hint, str):
-            # Include schema hint compactly if SDK fallback drops response_json_schema
+            if cfg is not None:
+                if self._config_has_schema(cfg):
+                    return prompt
+                schema_str = json.dumps(request.schema_hint)
+                return f"{prompt}\n\nExpected JSON schema:\n{schema_str}"
+            # Standalone fallback when called without a built config object
             try:
                 from google.genai import types
 
                 fields = getattr(types.GenerateContentConfig, "model_fields", {})
-                if "response_json_schema" not in fields:
+                if "response_json_schema" not in fields and "response_schema" not in fields:
                     schema_str = json.dumps(request.schema_hint)
                     return f"{prompt}\n\nExpected JSON schema:\n{schema_str}"
             except Exception:
@@ -632,7 +653,7 @@ class GeminiProvider(LLMProvider):
         model = request.model or self.default_model
         client = self._resolve_client(timeout=request.timeout)
         cfg = self._build_generate_config(request, json_mode=True)
-        effective_prompt = self._prepare_prompt(request)
+        effective_prompt = self._prepare_prompt(request, cfg=cfg)
         response = client.models.generate_content(
             model=model,
             contents=effective_prompt,
@@ -654,9 +675,10 @@ class GeminiProvider(LLMProvider):
         model = request.model or self.default_model
         client = self._resolve_client(timeout=request.timeout)
         cfg = self._build_generate_config(request, json_mode=True)
+        effective_prompt = self._prepare_prompt(request, cfg=cfg)
         stream = client.models.generate_content_stream(
             model=model,
-            contents=request.prompt,
+            contents=effective_prompt,
             config=cfg,
         )
         last_finish_reason = ""

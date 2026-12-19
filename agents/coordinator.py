@@ -23,6 +23,7 @@ from utils.gemini import (
 )
 from utils.analysis_provenance import stamp_result_provenance
 from agents.coordinator_schema import (
+    get_coordinator_response_schema,
     validate_coordinator_payload,
     validate_coordinator_payload_with_errors,
 )
@@ -193,7 +194,11 @@ Candidate Resume Text:
         else:
             prompt = self._build_coordinator_prompt(resume_text=resume_text, selected_options=options)
         clear_last_used_model()
-        raw_result = generate_structured_json(prompt=prompt, model=self._explicit_model_name)
+        raw_result = generate_structured_json(
+            prompt=prompt,
+            model=self._explicit_model_name,
+            schema_hint=get_coordinator_response_schema(),
+        )
 
         if not isinstance(raw_result, dict):
             raise ValueError("CoordinatorAgent received non-dictionary response from Gemini.")
@@ -320,7 +325,10 @@ Candidate Resume Text:
         logger.info("CoordinatorAgent: Issuing request to Gemini model.")
         clear_last_used_model()
         raw_json_response = None
-        analyze_call_kwargs: Dict[str, Any] = {"feature": "analysis"}
+        analyze_call_kwargs: Dict[str, Any] = {
+            "feature": "analysis",
+            "schema_hint": get_coordinator_response_schema(),
+        }
         if getattr(self, "_explicit_model_name", None):
             analyze_call_kwargs["model"] = self._explicit_model_name
         try:
@@ -577,7 +585,10 @@ Candidate Resume Text:
         if coordinator_jd_truncation:
             combined_payload["jd_truncation"] = coordinator_jd_truncation
         if pipeline_result.section_errors:
-            combined_payload["section_errors"] = dict(pipeline_result.section_errors)
+            merged_section_errors = dict(combined_payload.get("section_errors") or {})
+            for sec_name, sec_err in pipeline_result.section_errors.items():
+                merged_section_errors.setdefault(sec_name, sec_err)
+            combined_payload["section_errors"] = merged_section_errors
         try:
             from utils.template_phrase_detector import detect_overused_template_bullets
             combined_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text or "")
@@ -681,6 +692,7 @@ Candidate Resume Text:
             prompt=user_prompt,
             is_cancelled_fn=is_cancelled,
             feature="analysis",
+            schema_hint=get_coordinator_response_schema(),
         )
 
         if not bypass_cache:
