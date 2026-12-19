@@ -34,7 +34,7 @@ _LAZY_GEN_ATTRS = {
     "HRFlowable": ("reportlab.platypus", "HRFlowable"),
     "getSampleStyleSheet": ("reportlab.lib.styles", "getSampleStyleSheet"),
     "ParagraphStyle": ("reportlab.lib.styles", "ParagraphStyle"),
-    "colors": ("reportlab.lib", "colors"),
+    "colors": ("reportlab.lib.colors", None),
     "AccessibleDocTemplate": ("utils.pdf_accessibility", "AccessibleDocTemplate"),
 }
 
@@ -46,6 +46,13 @@ def __getattr__(name: str) -> Any:
         globals()[name] = obj
         return obj
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _ensure_pdf_gen_deps() -> None:
+    """Populate lazy ReportLab dependencies into module globals for PDF rendering."""
+    for name, (mod_path, attr) in _LAZY_GEN_ATTRS.items():
+        if not mod_path.startswith("docx") and name not in globals():
+            globals()[name] = lazy_import(mod_path, attr)
 
 # Supported template IDs
 TEMPLATES = {
@@ -499,6 +506,7 @@ def generate_resume_pdf(
     Generates an ATS-compliant PDF in memory using ReportLab.
     Enforces a pure single-column stream without layout tables or image elements.
     """
+    _ensure_pdf_gen_deps()
     tpl = TEMPLATES.get(template, TEMPLATES["classic"])
     font_body = tpl["font_family_pdf"]
     font_bold = tpl["font_family_bold_pdf"]

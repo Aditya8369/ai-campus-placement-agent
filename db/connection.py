@@ -49,9 +49,9 @@ def configure_sqlite_connection(
     so concurrent openers wait on initial mode switch), WAL journal mode, NORMAL
     synchronization, and foreign key enforcement (#1492).
     """
-    timeout_ms = _resolve_sqlite_busy_timeout_ms(busy_timeout_ms)
+    timeout_ms = int(_resolve_sqlite_busy_timeout_ms(busy_timeout_ms))
     conn.row_factory = sqlite3.Row
-    conn.execute(f"PRAGMA busy_timeout = {timeout_ms}")
+    conn.execute("PRAGMA busy_timeout = " + str(timeout_ms))
     mode_row = conn.execute("PRAGMA journal_mode").fetchone()
     current_mode = str(mode_row[0]).lower() if mode_row else ""
     if current_mode not in ("wal", "memory"):

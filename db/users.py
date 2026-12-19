@@ -607,7 +607,7 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
         )
         deleted_counts["interviews"] = cursor.rowcount
 
-        cascade_tables = [
+        cascade_tables = (
             "analyses", "batch_comparisons", "job_applications",
             "email_notification_preferences", "interview_experiences",
             "preparation_calendar_events", "company_preparation_checklists",
@@ -615,13 +615,22 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             "interview_preparation_notes", "analysis_annotations",
             "saved_job_descriptions", "student_profiles",
             "bookmarked_coding_questions", "bookmarked_interview_questions",
-            "recently_viewed_jobs", "auth_sessions"
-        ]
+            "recently_viewed_jobs", "auth_sessions",
+        )
+
+        from utils.sql_safety import build_delete_sql
 
         for table in cascade_tables:
             if table_exists(cursor, table):
                 try:
-                    cursor.execute(f"DELETE FROM {table} WHERE student_id = ?", (student_id,))
+                    cursor.execute(
+                        build_delete_sql(
+                            table,
+                            "WHERE student_id = ?",
+                            table_allowlist=cascade_tables,
+                        ),
+                        (student_id,),
+                    )
                     deleted_counts[table] = cursor.rowcount
                 except Exception:
                     pass

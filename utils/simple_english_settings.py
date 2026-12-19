@@ -57,8 +57,8 @@ def ensure_simple_english_table(conn: sqlite3.Connection) -> None:
     """Create the feedback_language_preferences table if it does not exist."""
     cursor = conn.cursor()
     cursor.execute(
-        f"""
-        CREATE TABLE IF NOT EXISTS {PREFERENCES_TABLE} (
+        """
+        CREATE TABLE IF NOT EXISTS feedback_language_preferences (
             student_id TEXT PRIMARY KEY,
             simple_english INTEGER NOT NULL DEFAULT 0,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -91,7 +91,7 @@ def get_simple_english_preference(
             ensure_simple_english_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"SELECT simple_english FROM {PREFERENCES_TABLE} WHERE student_id = ?",
+                "SELECT simple_english FROM feedback_language_preferences WHERE student_id = ?",
                 (clean_id,),
             )
             row = cursor.fetchone()
@@ -136,8 +136,8 @@ def set_simple_english_preference(
             ensure_simple_english_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"""
-                INSERT INTO {PREFERENCES_TABLE} (student_id, simple_english, updated_at)
+                """
+                INSERT INTO feedback_language_preferences (student_id, simple_english, updated_at)
                 VALUES (?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(student_id) DO UPDATE SET
                     simple_english = excluded.simple_english,
