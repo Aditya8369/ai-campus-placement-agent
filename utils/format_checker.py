@@ -1027,6 +1027,28 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
         return _fallback_text_check("")
 
 
+_UPLOAD_FORMAT_CACHE: Dict[str, Dict[str, Any]] = {}
+_MAX_UPLOAD_FORMAT_CACHE = 256
+
+
+def cache_upload_format_compatibility(file_uuid: Optional[str], report: Optional[Dict[str, Any]]) -> None:
+    """Cache precomputed format compatibility report (e.g., before temp DOCX cleanup)."""
+    if not file_uuid or not isinstance(report, dict):
+        return
+    if len(_UPLOAD_FORMAT_CACHE) >= _MAX_UPLOAD_FORMAT_CACHE:
+        oldest_key = next(iter(_UPLOAD_FORMAT_CACHE), None)
+        if oldest_key is not None:
+            _UPLOAD_FORMAT_CACHE.pop(oldest_key, None)
+    _UPLOAD_FORMAT_CACHE[str(file_uuid)] = report
+
+
+def pop_cached_upload_format_compatibility(file_uuid: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Retrieve and consume a precomputed upload format compatibility report if available."""
+    if not file_uuid:
+        return None
+    return _UPLOAD_FORMAT_CACHE.pop(str(file_uuid), None)
+
+
 def check_resume_format_compatibility(
     file_or_text: Union[str, bytes, io.BytesIO, Path],
     extracted_text: Optional[str] = None
@@ -1048,20 +1070,53 @@ def check_resume_format_compatibility(
     if isinstance(file_or_text, (bytes, bytearray)):
         if file_or_text[:5] == b"%PDF-":
             return check_pdf_format_compatibility(file_or_text)
+        if file_or_text[:2] == b"PK":
+            return _check_docx_format_compatibility(bytes(file_or_text))
 
     return _fallback_text_check(extracted_text or "")
 
 
-def _check_docx_format_compatibility(docx_path: str) -> Dict[str, Any]:
-    """Rule-based check for Word .docx documents."""
+def _count_docx_tables_fallback(docx_source: Union[str, bytes, bytearray, Path]) -> int:
+    import zipfile
+    import xml.etree.ElementTree as ET
+
     try:
-        import docx
-        doc = docx.Document(docx_path)
-        tables_count = len(doc.tables)
-        text_parts = [p.text for p in doc.paragraphs if p.text.strip()]
-        full_text = "\n".join(text_parts)
+        zf_ctx = (
+            zipfile.ZipFile(io.BytesIO(docx_source), "r")
+            if isinstance(docx_source, (bytes, bytearray))
+            else zipfile.ZipFile(os.fspath(docx_source), "r")
+        )
+        with zf_ctx as zf:
+            if "word/document.xml" not in zf.namelist():
+                return 0
+            root = ET.fromstring(zf.read("word/document.xml"))
+            return sum(1 for el in root.iter() if el.tag.rsplit("}", 1)[-1] == "tbl")
+    except Exception:
+        return 0
+
+
+def _check_docx_format_compatibility(docx_source: Union[str, bytes, bytearray, Path]) -> Dict[str, Any]:
+    """Rule-based check for Word .docx documents, including hidden/white/tiny text audit (#2072)."""
+    try:
+        from utils.docx_hidden_text_detector import inspect_docx_hidden_text
+
+        hidden_report = inspect_docx_hidden_text(docx_source)
+        full_text = hidden_report.get("visible_text") or ""
+
+        tables_count = 0
+        try:
+            import docx
+
+            doc_arg: Any = io.BytesIO(docx_source) if isinstance(docx_source, (bytes, bytearray)) else os.fspath(docx_source)
+            doc = docx.Document(doc_arg)
+            tables_count = len(doc.tables)
+            if not full_text:
+                full_text = "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+        except ImportError:
+            tables_count = _count_docx_tables_fallback(docx_source)
+
         word_count = len(full_text.split())
-        est_pages = max(1, round(word_count / 450))
+        est_pages = max(1, round(word_count / 450)) if word_count > 0 else 1
 
         c_page = {
             "id": "page_count",
@@ -1099,11 +1154,48 @@ def _check_docx_format_compatibility(docx_path: str) -> Dict[str, Any]:
         }
         c_text = check_text_legibility(full_text, page_count=est_pages)
 
-        checks = [c_page, c_col, c_tables, c_img, c_text]
+        hidden_detected = bool(hidden_report.get("detected"))
+        affected_chars = int(hidden_report.get("affected_chars") or 0)
+        c_hidden = {
+            "id": "hidden_text",
+            "name": "Hidden or Invisible Text",
+            "status": "warn" if hidden_detected else "pass",
+            "explanation": hidden_report.get("summary", "No hidden text detected."),
+            "fix": (
+                "Remove white/near-background, tiny (< 5 pt), or hidden-attribute text so "
+                "recruiters and ATS parsers evaluate only visible qualifications."
+            ),
+            "affected_chars": affected_chars,
+            "value": hidden_detected,
+        }
+
+        checks = [c_page, c_col, c_tables, c_img, c_text, c_hidden]
         warn_count = sum(1 for c in checks if c["status"] == "warn")
         passed_count = sum(1 for c in checks if c["status"] == "pass")
 
         problems = detect_all_formatting_problems(reader=None, text=full_text, checks=checks, total_images=0)
+        if hidden_detected:
+            problems.append({
+                "id": "hidden_text",
+                "category": "hidden_text",
+                "name": "Hidden or Invisible Text Detected",
+                "severity": "warning",
+                "affected_chars": affected_chars,
+                "hidden_run_count": int(hidden_report.get("hidden_run_count") or 0),
+                "categories": hidden_report.get("categories", {}),
+                "reasons": list(hidden_report.get("reasons", [])),
+                "risk_explanation": hidden_report.get("risk_explanation", ""),
+                "problem": hidden_report.get("summary", ""),
+                "where_found": (
+                    f"DOCX run formatting: {'; '.join(hidden_report.get('reasons', []))} "
+                    f"({affected_chars} characters affected)"
+                ),
+                "how_to_fix": (
+                    "Remove hidden keyword stuffing, tiny (< 5 pt) text, and white/near-background "
+                    "font colors; present all relevant skills cleanly in visible sections."
+                ),
+            })
+
         summary = build_format_summary(problems, checks)
         overall_status = "fail" if summary["status"] == "fail" else ("warn" if summary["status"] == "warning" else "pass")
 
@@ -1116,6 +1208,9 @@ def _check_docx_format_compatibility(docx_path: str) -> Dict[str, Any]:
             "total_checks": len(checks),
             "score_percentage": round((passed_count / len(checks)) * 100),
             "checks": checks,
+            "hidden_text_audit": {
+                k: v for k, v in hidden_report.items() if k != "visible_text"
+            },
         }
     except Exception as e:
         logger.warning(f"Error checking DOCX format: {e}")

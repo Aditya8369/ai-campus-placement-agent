@@ -30,6 +30,7 @@ DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "instance", "
 def _get_db_connection() -> sqlite3.Connection:
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -130,19 +131,31 @@ class TimedGroupDiscussionService:
             "conclusion": "conclusion_statement"
         }.get(current)
 
+        from utils.sql_safety import build_update_sql, require_allowlisted
+
+        allowed_phase_cols = (
+            "preparation_notes",
+            "opening_statement",
+            "discussion_points",
+            "conclusion_statement",
+        )
         conn = _get_db_connection()
         try:
             with conn:
                 if col_to_update:
-                    conn.execute(f"""
-                        UPDATE timed_gd_sessions
-                        SET {col_to_update} = ?,
-                            current_phase = ?,
-                            phase_duration_seconds = ?,
-                            phase_start_time = ?,
-                            updated_at = CURRENT_TIMESTAMP
-                        WHERE id = ? AND user_id = ?
-                    """, (submission_text, next_phase, next_duration, now.isoformat(), session_id, user_id))
+                    valid_col = require_allowlisted(col_to_update, allowed_phase_cols, kind="column")
+                    update_sql = build_update_sql(
+                        "timed_gd_sessions",
+                        valid_col
+                        + " = ?, current_phase = ?, phase_duration_seconds = ?, "
+                        "phase_start_time = ?, updated_at = CURRENT_TIMESTAMP",
+                        "WHERE id = ? AND user_id = ?",
+                        table_allowlist={"timed_gd_sessions"},
+                    )
+                    conn.execute(
+                        update_sql,
+                        (submission_text, next_phase, next_duration, now.isoformat(), session_id, user_id),
+                    )
                 else:
                     conn.execute("""
                         UPDATE timed_gd_sessions

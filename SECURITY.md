@@ -90,8 +90,9 @@ Every ignored advisory in either file **strictly requires**:
 
 ### Automated Security & Dependency Scanning
 
-- **Dependabot (`.github/dependabot.yml`)**: Automatically checks `pip` packages and `github-actions` workflows on a weekly schedule and opens update pull requests.
+- **Dependabot (`.github/dependabot.yml`)**: Automatically checks `pip` packages and `github-actions` workflows on a weekly schedule and opens update pull requests (preserving SHA pins with version comments).
 - **CodeQL Static Analysis (`.github/workflows/codeql.yml`)**: Runs CodeQL analysis for `python` and `javascript-typescript` on every push to `main`, every pull request targeting `main`, and on a weekly schedule. Findings appear in the repository's **Security -> Code scanning** tab.
+- **OpenSSF Scorecard (`.github/workflows/scorecard.yml`)**: Evaluates repository supply-chain security hygiene on `main`, branch-protection changes, and weekly schedules, uploading SARIF findings directly to **Security -> Code scanning**. All third-party GitHub Actions are pinned to full commit SHAs with least-privilege workflow `permissions`.
 
 ### GitHub Secret Scanning & Push Protection
 

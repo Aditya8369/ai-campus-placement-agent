@@ -607,7 +607,7 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
         )
         deleted_counts["interviews"] = cursor.rowcount
 
-        cascade_tables = [
+        cascade_tables = (
             "analyses", "batch_comparisons", "job_applications",
             "email_notification_preferences", "interview_experiences",
             "preparation_calendar_events", "company_preparation_checklists",
@@ -616,18 +616,54 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             "saved_job_descriptions", "student_profiles",
             "bookmarked_coding_questions", "bookmarked_interview_questions",
             "recently_viewed_jobs", "auth_sessions", "student_courses"
+            "recently_viewed_jobs", "auth_sessions", "phone_screening_progress"
+            "recently_viewed_jobs", "auth_sessions", "student_referral_codes"
+            "recently_viewed_jobs", "auth_sessions",
+            "hackathon_achievements"
+            "extempore_attempts"
+            "email_writing_attempts"
         ]
 
         for table in cascade_tables:
             if table_exists(cursor, table):
                 try:
-                    cursor.execute(f"DELETE FROM {table} WHERE student_id = ?", (student_id,))
+                    cursor.execute(
+                        build_delete_sql(
+                            table,
+                            "WHERE student_id = ?",
+                            table_allowlist=cascade_tables,
+                        ),
+                        (student_id,),
+                    )
                     deleted_counts[table] = cursor.rowcount
                 except Exception:
                     pass
 
+        if table_exists(cursor, "student_referral_signups"):
+            try:
+                cursor.execute(
+                    "DELETE FROM student_referral_signups WHERE referrer_student_id = ? OR invitee_student_id = ?",
+                    (student_id, student_id),
+                )
+                deleted_counts["student_referral_signups"] = cursor.rowcount
+            except Exception:
+                pass
+
         cursor.execute("DELETE FROM users WHERE id = ?", (student_id,))
         deleted_counts["users"] = cursor.rowcount
+
+        if table_exists(cursor, "placement_qa_votes"):
+            cursor.execute("DELETE FROM placement_qa_votes WHERE voter_user_id = ?", (student_id,))
+            deleted_counts["placement_qa_votes"] = cursor.rowcount
+        if table_exists(cursor, "placement_qa_reports"):
+            cursor.execute("DELETE FROM placement_qa_reports WHERE reporter_user_id = ?", (student_id,))
+            deleted_counts["placement_qa_reports"] = cursor.rowcount
+        if table_exists(cursor, "placement_qa_answers"):
+            cursor.execute("DELETE FROM placement_qa_answers WHERE author_user_id = ?", (student_id,))
+            deleted_counts["placement_qa_answers"] = cursor.rowcount
+        if table_exists(cursor, "placement_qa_questions"):
+            cursor.execute("DELETE FROM placement_qa_questions WHERE author_user_id = ?", (student_id,))
+            deleted_counts["placement_qa_questions"] = cursor.rowcount
 
     # File system cleanup
     try:

@@ -600,7 +600,11 @@ def analyze():
                         target_role=selected_company,
                     )
             else:
-                format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
+                from utils.format_checker import pop_cached_upload_format_compatibility
+
+                format_compatibility = pop_cached_upload_format_compatibility(file_uuid)
+                if format_compatibility is None:
+                    format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
                 if resume_filename.lower().endswith(".pdf"):
                     pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
                         {},
@@ -1023,7 +1027,11 @@ def start_analysis_async():
                         target_role=selected_company,
                     )
             else:
-                format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
+                from utils.format_checker import pop_cached_upload_format_compatibility
+
+                format_compatibility = pop_cached_upload_format_compatibility(file_uuid)
+                if format_compatibility is None:
+                    format_compatibility = check_resume_format_compatibility(extracted_resume_text, extracted_resume_text)
                 if resume_filename.lower().endswith(".pdf"):
                     pdf_metadata_hygiene = analyze_pdf_metadata_hygiene(
                         {},
@@ -3802,7 +3810,6 @@ def api_get_analysis_pdf_page_issues(analysis_id: str):
                     "issue_count": 0,
                     "word_count": len((analysis_record.get("resume_text") or "").split()),
                     "char_count": len((analysis_record.get("resume_text") or "").strip()),
-                    "snippet": (analysis_record.get("resume_text") or "")[:200],
                     "issues": []
                 }],
                 "summary_message": "Single-page text representation analyzed.",
@@ -4353,7 +4360,7 @@ def api_analyze_skill_gap():
         analysis_id = data.get("analysis_id")
         if not candidate_skills and analysis_id:
             analysis_record = get_analysis(analysis_id)
-            if analysis_record:
+            if analysis_record and _is_student_authorized(analysis_record):
                 candidate_skills = analysis_record
 
         result = analyze_role_skill_gap(candidate_skills, role_id)
@@ -5604,7 +5611,7 @@ def api_role_prep_for_analysis(analysis_id: str):
     Supports switching target roles dynamically (Python Developer, Data Analyst, Data Scientist, Software Engineer).
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record:
+    if not analysis_record or not _is_student_authorized(analysis_record):
         return jsonify({"success": False, "error": "Analysis record not found"}), 404
 
     target_role = request.args.get("role")
@@ -5637,7 +5644,7 @@ def api_all_career_recommendations(analysis_id: str):
     Returns AI recommendation explanations across all supported career roles (#295).
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record:
+    if not analysis_record or not _is_student_authorized(analysis_record):
         return jsonify({"success": False, "error": "Analysis record not found"}), 404
 
     results = analysis_record.get("results") or {}

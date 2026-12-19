@@ -874,6 +874,16 @@ export function initMockInterview() {
   // 2. Web Speech API (Speech-to-Text) & Audio Visualizer (#758)
   // -------------------------------------------------------------
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const voiceLangSelect = document.getElementById("voiceRecognitionLangSelect");
+  const voiceLangNotice = document.getElementById("voiceRecognitionLangNotice");
+  const voiceLangHelper = window.VoiceRecognitionLanguage || null;
+
+  function resolveVoiceRecognitionLang() {
+    if (voiceLangHelper) {
+      return voiceLangHelper.getPreferredLanguage();
+    }
+    return (voiceLangSelect && voiceLangSelect.value) || "en-US";
+  }
 
   if (btnDismissMicNotice && micDeniedNotice) {
     btnDismissMicNotice.addEventListener("click", () => {
@@ -885,7 +895,19 @@ export function initMockInterview() {
     recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = "en-US";
+    if (voiceLangHelper && voiceLangSelect) {
+      recognition.lang = voiceLangHelper.syncSelectElement(
+        voiceLangSelect,
+        voiceLangNotice,
+        (nextLang) => {
+          if (!isRecording && recognition) {
+            recognition.lang = nextLang;
+          }
+        }
+      );
+    } else {
+      recognition.lang = resolveVoiceRecognitionLang();
+    }
 
     let finalTranscript = "";
     let lastSpeechTimestamp = 0;
@@ -948,6 +970,7 @@ export function initMockInterview() {
 
     function startVoiceRecording() {
       try {
+        recognition.lang = resolveVoiceRecognitionLang();
         finalTranscript = liveInterimText ? liveInterimText.innerText.trim() : "";
         lastSpeechTimestamp = Date.now();
         recognition.start();
@@ -1037,6 +1060,21 @@ export function initMockInterview() {
           recordingStatusText.innerText = "Microphone access denied. You can continue typing your answer below.";
           recordingStatusText.className = "small fw-semibold text-danger";
         }
+      } else if (event.error === "language-not-supported") {
+        const failedLang = recognition.lang;
+        if (voiceLangHelper) {
+          recognition.lang = voiceLangHelper.handleLanguageNotSupportedError(
+            failedLang,
+            voiceLangSelect,
+            voiceLangNotice
+          );
+        } else {
+          recognition.lang = "en-US";
+        }
+        if (recordingStatusText) {
+          recordingStatusText.innerText = `Speech recognition language "${failedLang}" is not supported in this browser.`;
+          recordingStatusText.className = "small fw-semibold text-warning";
+        }
       } else if (event.error === "no-speech") {
         if (recordingStatusText) {
           recordingStatusText.innerText = "No speech detected. Speak clearly into your microphone.";
@@ -1105,7 +1143,10 @@ export function initMockInterview() {
     }
 
   } else {
-    // Web Speech API not supported in browser (#758)
+    // Web Speech API not supported in browser (#758, #2232)
+    if (voiceLangHelper && voiceLangSelect) {
+      voiceLangHelper.syncSelectElement(voiceLangSelect, voiceLangNotice);
+    }
     if (unsupportedBrowserNotice) {
       unsupportedBrowserNotice.classList.remove("d-none");
     }
@@ -1788,6 +1829,26 @@ export function initMockInterview() {
         `;
       }
 
+      let managerialOutlineHtml = "";
+      if (evalData.managerial_outline_feedback && evalData.managerial_outline_feedback.outline_feedback_summary) {
+        const mof = evalData.managerial_outline_feedback;
+        const critBadges = (mof.criteria_breakdown || []).map(c => {
+          const isCov = c.status === "covered";
+          const cls = isCov ? "bg-success-subtle text-success border border-success-subtle" : "bg-warning-subtle text-dark border border-warning-subtle";
+          return `<span class="badge rounded-pill ${cls}">${escapeHtml(c.criterion)}</span>`;
+        }).join(" ");
+        managerialOutlineHtml = `
+          <div class="card border-info-subtle bg-light p-3 my-2 small">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold text-dark"><i class="fa-solid fa-list-check text-primary me-1"></i> Managerial Outline Criteria Check</span>
+              <span class="badge bg-primary-subtle text-primary border rounded-pill">${Number(mof.coverage_score || 0)}% Coverage</span>
+            </div>
+            <p class="mb-2 text-secondary">${escapeHtml(mof.outline_feedback_summary)}</p>
+            <div class="d-flex flex-wrap gap-1">${critBadges}</div>
+          </div>
+        `;
+      }
+
       // Retry Action Button (#467)
       let retryBarHtml = "";
       const retriesLeft = typeof result.retries_left === "number" ? result.retries_left : (2 - (result.retry_count || 0));
@@ -1833,6 +1894,7 @@ export function initMockInterview() {
         ${probingFollowUpHtml}
         ${perAnswerFeedbackHtml}
         ${comparisonHtml}
+        ${managerialOutlineHtml}
         <b>Suggestions:</b><br/>
         <ul class="mb-0 mt-1 list-unstyled">
           ${(evalData.suggestions || []).map(s => `
@@ -1923,10 +1985,30 @@ export function initMockInterview() {
         // Move to next question with TTS vocalization
         const nextQ = result.next_question;
         setTimeout(() => {
+          let nextGuidanceHtml = "";
+          if (nextQ.what_managers_look_for || (Array.isArray(nextQ.answer_outline) && nextQ.answer_outline.length > 0)) {
+            const outlineLis = (nextQ.answer_outline || []).map(item =>
+              `<li><strong>${escapeHtml(item.criterion || "")}:</strong> ${escapeHtml(item.point || "")}</li>`
+            ).join("");
+            const guideId = `managerialGuidanceCard-${Number(nextQ.index || 0)}`;
+            nextGuidanceHtml = `
+              <div class="mt-2 pt-2 border-top">
+                <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#${guideId}" aria-expanded="false" aria-controls="${guideId}">
+                  <i class="fa-solid fa-compass me-1"></i> What Managers Look For &amp; Answer Outline
+                </button>
+                <div class="collapse mt-2" id="${guideId}">
+                  <div class="card border-info-subtle bg-light p-3 small">
+                    ${nextQ.what_managers_look_for ? `<p class="mb-2 text-dark"><strong>What Managers Look For:</strong> ${escapeHtml(nextQ.what_managers_look_for)}</p>` : ""}
+                    ${outlineLis ? `<div class="fw-semibold text-dark mb-1">Short Answer Outline Criteria:</div><ul class="mb-0 ps-3 text-secondary">${outlineLis}</ul>` : ""}
+                  </div>
+                </div>
+              </div>
+            `;
+          }
           const nextBubbleHtml = `
             <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
               <span class="badge bg-primary text-white rounded-pill px-3 py-1 shadow-sm">
-                <i class="fa-solid fa-play me-1"></i> Active Question ${nextQ.index + 1} &bull; ${nextQ.type}
+                <i class="fa-solid fa-play me-1"></i> Active Question ${nextQ.index + 1} &bull; ${escapeHtml(nextQ.type || "Technical")}
               </span>
               <div class="d-flex align-items-center gap-1">
                 <button type="button" class="btn btn-sm btn-outline-warning btn-bookmark-interview-q py-0 px-2 rounded-pill" title="Bookmark question" aria-label="Bookmark question" data-question-id="q-${nextQ.index}" data-question="${nextQ.question.replace(/"/g, '&quot;')}" data-category="${nextQ.type || 'Technical'}">
@@ -1937,7 +2019,8 @@ export function initMockInterview() {
                 </button>
               </div>
             </div>
-            <div class="fw-semibold text-dark fs-6 lh-base">${nextQ.question}</div>
+            <div class="fw-semibold text-dark fs-6 lh-base">${escapeHtml(nextQ.question)}</div>
+            ${nextGuidanceHtml}
           `;
           const newBubble = appendChatBubble(nextBubbleHtml, "question");
           chatForm.setAttribute("data-question-index", nextQ.index);

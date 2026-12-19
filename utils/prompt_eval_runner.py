@@ -200,7 +200,10 @@ class FakePromptProvider:
         if "json" not in system_instruction.lower():
             return "ERROR: system instruction does not require JSON output."
 
-        json_block = _extract_json_block_from_prompt(user_prompt)
+        json_block = (
+            _extract_json_block_from_prompt(system_instruction)
+            or _extract_json_block_from_prompt(user_prompt)
+        )
         if not json_block:
             return "ERROR: could not locate JSON schema in prompt."
 
@@ -226,7 +229,7 @@ class FakePromptProvider:
             re.DOTALL,
         )
         resume_match = re.search(
-            r"Candidate Resume Text:\s*(.*?)\s*Analyze the inputs",
+            r"Candidate Resume Text:\s*(.*?)(?:\s*Analyze the inputs|\Z)",
             user_prompt,
             re.DOTALL,
         )
@@ -515,7 +518,15 @@ def validate_prompt_template_contract(
             errors.append(f"Prompt '{prompt_key}' failed string formatting: {exc}")
             return errors
 
-        json_block = _extract_json_block_from_prompt(rendered)
+        try:
+            rendered_sys = sys_text.format(**dummy_kwargs) if "{" in sys_text else sys_text
+        except Exception:
+            rendered_sys = sys_text
+
+        json_block = (
+            _extract_json_block_from_prompt(rendered_sys)
+            or _extract_json_block_from_prompt(rendered)
+        )
         if not json_block:
             errors.append(f"Prompt '{prompt_key}' does not contain a balanced JSON schema block.")
             return errors
@@ -547,12 +558,15 @@ def evaluate_all_resume_cases(
     results: List[Dict[str, Any]] = []
 
     for case in cases:
-        rendered_user = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.format(
-            company_name=case["company_name"],
-            company_details=case["company_details"],
-            job_description=case["job_description"],
-            resume_text=case["resume_text"],
+        wrapped_inputs = prompts.wrap_user_data_blocks(
+            {
+                "company_name": case["company_name"],
+                "company_details": case["company_details"],
+                "job_description": case["job_description"],
+                "resume_text": case["resume_text"],
+            }
         )
+        rendered_user = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.format(**wrapped_inputs)
         raw_output = active_provider.generate(prompts.ANALYSIS_SYSTEM_INSTRUCTION, rendered_user)
         passed, errors, parsed = validate_analysis_output(raw_output, case)
         results.append({

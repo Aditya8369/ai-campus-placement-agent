@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}5-Minute Phone Screening Simulator – AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="phoneScreeningRoot" data-csrf-token="{{ csrf_token() if csrf_token is defined else '' }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">
+        <i class="fa-solid fa-phone-volume text-primary me-2" aria-hidden="true"></i>5-Minute Recruiter Phone Screening Simulator
+      </h1>
+      <p class="text-secondary mb-0">
+        Practise crisp {{ state.questions|length }}-question screening calls covering availability, notice/NOC, location, expectations, and quick fit &mdash; via text or voice.
+      </p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 fs-6 font-monospace" id="screeningTimerBadge" aria-live="off">
+        <i class="fa-regular fa-clock me-1" aria-hidden="true"></i><span id="screeningTimerDisplay">05:00</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Quiet-Call Environment Checklist (#2229) -->
+  <section class="card border-0 shadow-sm mb-4" aria-labelledby="quietChecklistHeading">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h2 id="quietChecklistHeading" class="h5 fw-bold mb-0">
+          <i class="fa-solid fa-volume-xmark text-success me-2" aria-hidden="true"></i>Quiet-Call Setup Checklist
+        </h2>
+        <small class="text-muted">Tick each step before taking a recruiter call &mdash; progress is saved automatically.</small>
+      </div>
+      <span class="badge rounded-pill {% if state.checklist_ready %}bg-success{% else %}bg-secondary{% endif %} px-3 py-2" id="quietChecklistBadge">
+        <span id="quietChecklistCount">{{ state.checked_count }}</span> / {{ state.total_checklist_count }} Ready
+      </span>
+    </div>
+    <div class="card-body">
+      <div class="row g-2" id="quietCallChecklistContainer">
+        {% for item in state.quiet_call_checklist %}
+        <div class="col-md-6">
+          <label class="d-flex align-items-start gap-2 p-2 rounded border bg-light-subtle h-100 cursor-pointer">
+            <input type="checkbox" class="form-check-input mt-1 quiet-call-check" value="{{ item.id }}" {% if item.checked %}checked{% endif %}>
+            <span class="small text-dark">{{ item.label }}</span>
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="small text-success mt-2 d-none" id="checklistSavedNotice" role="status">Checklist progress saved.</div>
+    </div>
+  </section>
+
+  <!-- Active Simulation Workspace -->
+  <section class="card border-0 shadow-sm mb-4" aria-labelledby="simulationHeading">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h2 id="simulationHeading" class="h5 fw-bold mb-0">Screening Call Practice ({{ state.questions|length }} Questions)</h2>
+        <small class="text-muted">Target ~{{ state.recommended_seconds_per_question }}s per answer to finish cleanly within 5 minutes.</small>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Answer input mode">
+          <button type="button" class="btn btn-primary active" id="btnModeText" aria-pressed="true">
+            <i class="fa-solid fa-keyboard me-1" aria-hidden="true"></i>Text Mode
+          </button>
+          <button type="button" class="btn btn-outline-primary" id="btnModeVoice" aria-pressed="false">
+            <i class="fa-solid fa-microphone me-1" aria-hidden="true"></i>Voice Mode
+          </button>
+        </div>
+        <button type="button" class="btn btn-sm btn-success rounded-pill px-3" id="btnStartScreeningCall">
+          <i class="fa-solid fa-play me-1" aria-hidden="true"></i>Start 5-Min Call
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnResetScreeningCall">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="progress rounded-pill mb-3" style="height: 8px;">
+        <div class="progress-bar bg-primary" id="screeningProgressBar" style="width: 14%;" role="progressbar" aria-valuenow="1" aria-valuemin="1" aria-valuemax="{{ state.questions|length }}"></div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mb-2 small">
+        <span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-3 py-1" id="currentTopicBadge">
+          {{ state.questions[0].topic }}
+        </span>
+        <span class="text-muted fw-semibold" id="questionStepLabel">
+          Question <span id="currentQuestionIndex">1</span> of {{ state.questions|length }}
+        </span>
+      </div>
+
+      <div class="p-3 p-md-4 rounded-4 bg-light border mb-3">
+        <div class="small fw-semibold text-primary mb-1">
+          <i class="fa-solid fa-headset me-1" aria-hidden="true"></i>Recruiter asks:
+        </div>
+        <p class="fs-5 fw-semibold text-dark mb-2" id="currentRecruiterPrompt">{{ state.questions[0].recruiter_prompt }}</p>
+        <small class="text-secondary d-block" id="currentQuestionTip">
+          <i class="fa-regular fa-lightbulb text-warning me-1" aria-hidden="true"></i>Tip: {{ state.questions[0].tip }}
+        </small>
+      </div>
+
+      <!-- Voice Mode Controls -->
+      <div id="voiceModePanel" class="p-3 rounded-3 border bg-light-subtle mb-3 d-none">
+        <div id="voiceUnsupportedAlert" class="alert alert-warning small py-2 px-3 d-none mb-2" role="alert">
+          Browser speech recognition is unavailable here. Please switch to <strong>Text Mode</strong> or type/edit directly in the answer box below.
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-danger rounded-pill px-3" id="btnRecordScreeningVoice">
+              <i class="fa-solid fa-microphone me-1" aria-hidden="true"></i>Speak Answer
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnStopScreeningVoice" disabled>
+              <i class="fa-solid fa-stop me-1" aria-hidden="true"></i>Stop
+            </button>
+          </div>
+          <span class="small text-muted" id="voiceScreeningStatus">Ready to record (browser speech recognition)</span>
+        </div>
+        <small class="text-muted">Spoken speech transcribes directly into your answer box below where you can review or edit before advancing.</small>
+      </div>
+
+      <!-- Answer Input -->
+      <div class="mb-3">
+        <label for="screeningAnswerInput" class="form-label small fw-semibold d-flex justify-content-between">
+          <span>Your Response (editable in both text &amp; voice modes):</span>
+          <span class="text-muted" id="screeningWordCounter">0 words</span>
+        </label>
+        <textarea class="form-control" id="screeningAnswerInput" rows="3" placeholder="Give a clear, brief, polite recruiter-ready response (aim for 20-55 words)..."></textarea>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPrevQuestion" disabled>
+          <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i>Previous
+        </button>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-primary btn-sm" id="btnNextQuestion">
+            Save &amp; Next <i class="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm px-4" id="btnFinishScreening">
+            <i class="fa-solid fa-flag-checkered me-1" aria-hidden="true"></i>Finish &amp; Get Feedback
+          </button>
+        </div>
+      </div>
+
+      <div id="screeningErrorBanner" class="alert alert-danger small mt-3 d-none" role="alert"></div>
+    </div>
+  </section>
+
+  <!-- Evaluation Results Section -->
+  <section class="card border-0 shadow-sm {% if not state.last_session %}d-none{% endif %}" id="screeningResultsSection" aria-labelledby="resultsHeading">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h2 id="resultsHeading" class="h5 fw-bold mb-0">
+        <i class="fa-solid fa-chart-simple text-primary me-2" aria-hidden="true"></i>Phone Screening Feedback Report
+      </h2>
+      <span class="badge rounded-pill {% if state.last_session and state.last_session.within_five_minutes %}bg-success{% else %}bg-warning text-dark{% endif %} px-3 py-2" id="screeningTimingBadge">
+        {% if state.last_session %}
+          {{ state.last_session.total_elapsed_seconds }}s / 300s
+        {% endif %}
+      </span>
+    </div>
+    <div class="card-body" id="screeningResultsBody">
+      {% if state.last_session %}
+      <div class="row g-3 mb-3 text-center">
+        <div class="col-6 col-md-3">
+          <div class="p-3 rounded-3 border bg-light">
+            <small class="text-secondary fw-semibold text-uppercase d-block">Overall</small>
+            <div class="fs-3 fw-bold text-primary">{{ state.last_session.overall_score }}/10</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-3 rounded-3 border bg-light">
+            <small class="text-secondary fw-semibold text-uppercase d-block">Clarity</small>
+            <div class="fs-3 fw-bold text-dark">{{ state.last_session.clarity_score }}/10</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-3 rounded-3 border bg-light">
+            <small class="text-secondary fw-semibold text-uppercase d-block">Brevity</small>
+            <div class="fs-3 fw-bold text-dark">{{ state.last_session.brevity_score }}/10</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="p-3 rounded-3 border bg-light">
+            <small class="text-secondary fw-semibold text-uppercase d-block">Professionalism</small>
+            <div class="fs-3 fw-bold text-dark">{{ state.last_session.professionalism_score }}/10</div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<script id="phoneScreeningQuestionsData" type="application/json">{{ state.questions|tojson }}</script>
+<script src="{{ url_for('static', filename='js/phone_screening.js') }}"></script>
+{% endblock %}

@@ -116,6 +116,9 @@
             <li><a class="dropdown-item" href="/coding-practice/output-prediction">
               <i class="fa-solid fa-terminal me-2 text-info"></i>Code Reading &amp; Output Prediction
             </a></li>
+            <li><a class="dropdown-item" href="/coding-practice/code-review">
+              <i class="fa-solid fa-code-compare me-2 text-primary"></i>Code Review Practice
+            </a></li>
             {% endif %}
             <li><a class="dropdown-item" href="/notes">
               <i class="fa-solid fa-note-sticky me-2 text-warning"></i>Prep Notes
@@ -147,8 +150,14 @@
             <li><a class="dropdown-item" href="/pronunciation-practice">
               <i class="fa-solid fa-volume-high me-2 text-primary"></i>Pronunciation &amp; Intro Practice
             </a></li>
+            <li><a class="dropdown-item" href="/extempore">
+              <i class="fa-solid fa-microphone-lines me-2 text-primary"></i>1-Minute Extempore Practice
+            </a></li>
             <li><a class="dropdown-item" href="/outreach-messages">
               <i class="fa-solid fa-paper-plane me-2 text-primary"></i>Alumni &amp; Recruiter Outreach
+            </a></li>
+            <li><a class="dropdown-item" href="/interview-reply">
+              <i class="fa-solid fa-reply me-2 text-primary"></i>Interview Reply Generator
             </a></li>
             <li><a class="dropdown-item" href="/reference-letter">
               <i class="fa-solid fa-envelope-open-text me-2 text-primary"></i>Reference Letter Helper
@@ -182,6 +191,9 @@
             </a></li>
             <li><a class="dropdown-item" href="/interview/async-rehearsal">
               <i class="fa-solid fa-clapperboard me-2 text-primary"></i>Async Video Rehearsal
+            </a></li>
+            <li><a class="dropdown-item" href="/phone-screening">
+              <i class="fa-solid fa-phone-volume me-2 text-primary"></i>5-Min Phone Screening
             </a></li>
             <li><a class="dropdown-item" href="/saved-job-descriptions">
               <i class="fa-solid fa-bookmark me-2 text-primary"></i>Saved Job Descriptions
@@ -885,6 +897,12 @@
                       <i class="fa-solid fa-file-lines me-1"></i> Paste Text
                     </button>
                   </li>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link py-2" id="gdoc-tab" data-bs-toggle="pill" data-bs-target="#gdoc-pane"
+                      type="button" role="tab" aria-controls="gdoc-pane" aria-selected="false">
+                      <i class="fa-brands fa-google-drive me-1"></i> Google Docs Link
+                    </button>
+                  </li>
                 </ul>
 
                 <div class="tab-content">
@@ -1074,6 +1092,25 @@
                         <i class="fa-solid fa-triangle-exclamation text-warning flex-shrink-0"></i>
                         <span><strong>Draft Privacy Notice:</strong> Pasted resume text will be temporarily saved in your local browser storage so you don't lose progress on page refresh. It is never uploaded to any server until you click Analyze, and is deleted when you clear or complete the form.</span>
                       </div>
+                    </div>
+                  </div>
+
+                  <!-- Google Docs / Drive Public Link Import Pane (#2218) -->
+                  <div class="tab-pane fade" id="gdoc-pane" role="tabpanel" aria-labelledby="gdoc-tab" tabindex="0">
+                    <div class="card border rounded-3 p-3 bg-light">
+                      <label for="googleDocUrlInput" class="form-label small fw-semibold text-dark">
+                        Public Google Docs or Drive Share Link
+                      </label>
+                      <div class="input-group input-group-sm mb-2">
+                        <input type="url" class="form-control" name="google_doc_url" id="googleDocUrlInput"
+                               placeholder="https://docs.google.com/document/d/.../edit or https://drive.google.com/file/d/.../view"
+                               aria-label="Public Google Docs or Google Drive share URL">
+                        <button type="button" class="btn btn-outline-primary" id="btnVerifyGoogleDocUrl">Check Link</button>
+                      </div>
+                      <div class="form-text small text-muted">
+                        Share settings must be set to <strong>Anyone with the link (Viewer)</strong>. Only <code>docs.google.com</code> and <code>drive.google.com</code> links are accepted.
+                      </div>
+                      <div id="googleDocImportStatus" class="alert d-none mt-2 mb-0 py-2 px-3 small" role="status" aria-live="polite"></div>
                     </div>
                   </div>
                 </div>
@@ -1852,9 +1889,10 @@
   <!-- Footer -->
   <footer class="bg-white border-top py-4 mt-auto">
     <div class="container text-center text-secondary small">
-      <div class="mb-2 d-flex align-items-center justify-content-center">
+      <div class="mb-2 d-flex align-items-center justify-content-center flex-wrap gap-2">
         {% include "_footer_app_icon.html" %}
         <span>{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</span>
+        <span class="badge bg-light text-secondary border rounded-pill" id="appVersionBadge" title="Running application version">v{{ app_version|default('1.0.0') }}</span>
       </div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>

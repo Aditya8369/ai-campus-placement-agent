@@ -47,6 +47,7 @@
     "aptitude_attempts": { "type": "array" },
     "gd_practice_attempts": { "type": "array" },
     "tracked_courses": { "type": "array" },
+    "hackathon_achievements": { "type": "array" },
     "summary_counts": {
       "type": "object",
       "required": [

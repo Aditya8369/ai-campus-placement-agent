@@ -57,10 +57,14 @@ class TestPromptEvaluationSuite(unittest.TestCase):
         case = fixtures["cases"][0]
         provider = FakePromptProvider()
         rendered = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.format(
-            company_name=case["company_name"],
-            company_details=case["company_details"],
-            job_description=case["job_description"],
-            resume_text=case["resume_text"],
+            **prompts.wrap_user_data_blocks(
+                {
+                    "company_name": case["company_name"],
+                    "company_details": case["company_details"],
+                    "job_description": case["job_description"],
+                    "resume_text": case["resume_text"],
+                }
+            )
         )
         raw = provider.generate(prompts.ANALYSIS_SYSTEM_INSTRUCTION, rendered)
         payload = json.loads(raw)
@@ -73,25 +77,25 @@ class TestPromptEvaluationSuite(unittest.TestCase):
 
     def test_breaking_prompt_output_format_fails_evaluation(self):
         # 1. Break JSON format inside prompt template (trailing comma)
-        broken_template = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.replace(
+        broken_system = prompts.ANALYSIS_SYSTEM_INSTRUCTION.replace(
             '"overall_recommendation": "Main recommended action path for the student."',
             '"overall_recommendation": "Main recommended action path for the student.",',
         )
-        contract_errors = validate_prompt_template_contract("analysis", user_template=broken_template)
+        contract_errors = validate_prompt_template_contract("analysis", system_instruction=broken_system)
         self.assertTrue(contract_errors, "Broken JSON in prompt template must fail contract validation")
 
-        with patch.object(prompts, "ANALYSIS_USER_PROMPT_TEMPLATE", broken_template):
+        with patch.object(prompts, "ANALYSIS_SYSTEM_INSTRUCTION", broken_system):
             summary = evaluate_all_resume_cases(provider=FakePromptProvider())
             self.assertFalse(summary["all_passed"])
             self.assertEqual(summary["failed_cases"], summary["total_cases"])
 
     def test_removing_required_field_from_prompt_fails_evaluation(self):
         # Remove ats_score from the prompt's schema
-        broken_template = prompts.ANALYSIS_USER_PROMPT_TEMPLATE.replace('    "ats_score": 75,\n', "")
-        contract_errors = validate_prompt_template_contract("analysis", user_template=broken_template)
+        broken_system = prompts.ANALYSIS_SYSTEM_INSTRUCTION.replace('    "ats_score": 75,\n', "")
+        contract_errors = validate_prompt_template_contract("analysis", system_instruction=broken_system)
         self.assertEqual(contract_errors, [])  # still valid JSON, but missing ats_score!
 
-        with patch.object(prompts, "ANALYSIS_USER_PROMPT_TEMPLATE", broken_template):
+        with patch.object(prompts, "ANALYSIS_SYSTEM_INSTRUCTION", broken_system):
             summary = evaluate_all_resume_cases(provider=FakePromptProvider())
             self.assertFalse(summary["all_passed"])
             self.assertTrue(

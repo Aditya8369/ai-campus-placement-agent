@@ -72,7 +72,7 @@ def init_feedback_reports_table() -> None:
                 admin_notes TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 resolved_at TIMESTAMP,
-                FOREIGN KEY (analysis_id) REFERENCES analyses(id)
+                FOREIGN KEY (analysis_id) REFERENCES analyses(id) ON DELETE CASCADE
             )
             """
         )

@@ -42,6 +42,9 @@
         <a href="/group-discussion" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-users-rectangle me-1"></i>GD Practice</a>
         {% endif %}
         <a href="/companies" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-building me-1"></i>Companies</a>
+        <a href="/placement-qa" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-comments me-1"></i>Q&amp;A</a>
+        <a href="/hackathons" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-trophy me-1"></i>Hackathons</a>
+        <a href="/case-practice" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-chart-line me-1"></i>Case Prep</a>
         <a href="/higher-studies" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-route me-1"></i>MS/MBA/GATE</a>
         <a href="/courses" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-graduation-cap me-1"></i>Courses</a>
         <a href="/history" class="btn btn-sm btn-outline-secondary">History</a>
@@ -125,7 +128,7 @@
 
   <footer class="bg-white border-top py-3 mt-4 text-center text-secondary small d-print-none">
     <div class="container">
-      <div class="mb-1 d-flex align-items-center justify-content-center">{% include "_footer_app_icon.html" %}<span>{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</span></div>
+      <div class="mb-1 d-flex align-items-center justify-content-center flex-wrap gap-2">{% include "_footer_app_icon.html" %}<span>{{ branding.footer_text if branding is defined else '© 2026 AI Campus Placement Agent. Built by Deepika Gandla.' }}</span><span class="badge bg-light text-secondary border rounded-pill" id="appVersionBadge" title="Running application version">v{{ app_version|default('1.0.0') }}</span></div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
