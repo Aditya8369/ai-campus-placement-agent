@@ -1,0 +1,17 @@
+{
+  "default_language": "en-US",
+  "languages": [
+    { "code": "en-US", "label": "English (US)", "native_name": "English (United States)" },
+    { "code": "en-IN", "label": "English (India)", "native_name": "English (India)" },
+    { "code": "en-GB", "label": "English (UK)", "native_name": "English (United Kingdom)" },
+    { "code": "hi-IN", "label": "Hindi (India)", "native_name": "हिन्दी" },
+    { "code": "ta-IN", "label": "Tamil (India)", "native_name": "தமிழ்" },
+    { "code": "te-IN", "label": "Telugu (India)", "native_name": "తెలుగు" },
+    { "code": "kn-IN", "label": "Kannada (India)", "native_name": "ಕನ್ನಡ" },
+    { "code": "mr-IN", "label": "Marathi (India)", "native_name": "मराठी" },
+    { "code": "bn-IN", "label": "Bengali (India)", "native_name": "বাংলা" },
+    { "code": "es-ES", "label": "Spanish (Spain)", "native_name": "Español" },
+    { "code": "fr-FR", "label": "French (France)", "native_name": "Français" },
+    { "code": "de-DE", "label": "German (Germany)", "native_name": "Deutsch" }
+  ]
+}

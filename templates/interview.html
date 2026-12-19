@@ -1092,6 +1092,18 @@
 
             <form id="chatForm" data-question-index="{{ interview.current_question_index }}" data-analysis-id="{{ analysis_id }}" data-session-id="{{ session_id or analysis_id }}" data-total-questions="{{ interview.questions|length }}" data-question-type="{{ active_q_type }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2" id="voiceRecognitionLangBar">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <label for="voiceRecognitionLangSelect" class="small fw-semibold text-secondary mb-0">
+                    <i class="fa-solid fa-language text-primary me-1" aria-hidden="true"></i>Voice Input Language:
+                  </label>
+                  <select id="voiceRecognitionLangSelect" class="form-select form-select-sm w-auto rounded-pill" aria-label="Voice recognition input language">
+                    <option value="en-US" selected>English (US)</option>
+                  </select>
+                  <span class="small text-muted" id="voiceRecognitionLangHint">Applies to your next voice recording (feedback language unchanged).</span>
+                </div>
+              </div>
+              <div id="voiceRecognitionLangNotice" class="alert alert-warning d-none py-1 px-3 small mb-2 rounded-3" role="alert" aria-live="polite"></div>
               <div class="input-group">
                 <textarea id="answerInput" class="form-control rounded-start-3" rows="3" placeholder="Type or speak your answer here... Be descriptive and structured (STAR method)." aria-label="Type your interview answer"></textarea>
                 <button class="btn btn-outline-secondary px-3 d-flex align-items-center gap-1" type="button" id="btnToggleVideoCoach" title="Enable AI Video & Non-Verbal Composure Coach" aria-label="Video coach toggle">
@@ -1910,6 +1922,7 @@
   </div>
 
   <!-- Custom JS -->
+  <script src="{{ url_for('static', filename='js/voice_recognition_language.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/interview.js') }}"></script>
@@ -2050,7 +2063,12 @@
         recognition = new SpeechRecognition();
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.lang = "en-US";
+        const langSelectEl = document.getElementById("voiceRecognitionLangSelect");
+        const langNoticeEl = document.getElementById("voiceRecognitionLangNotice");
+        const langHelper = window.VoiceRecognitionLanguage;
+        recognition.lang = langHelper
+          ? langHelper.getPreferredLanguage()
+          : ((langSelectEl && langSelectEl.value) || "en-US");
 
         recognition.onresult = (event) => {
           let transcript = "";
@@ -2059,6 +2077,16 @@
           }
           panel.classList.remove("d-none");
           preview.value = transcript.trim();
+        };
+
+        recognition.onerror = (event) => {
+          if (event && event.error === "language-not-supported" && langHelper) {
+            recognition.lang = langHelper.handleLanguageNotSupportedError(
+              recognition.lang,
+              langSelectEl,
+              langNoticeEl
+            );
+          }
         };
 
         recognition.onend = () => {
@@ -2078,6 +2106,11 @@
           isRecording = false;
           if (statusBadge) statusBadge.textContent = "Stopped";
         } else {
+          const langHelper = window.VoiceRecognitionLanguage;
+          const langSelectEl = document.getElementById("voiceRecognitionLangSelect");
+          recognition.lang = langHelper
+            ? langHelper.getPreferredLanguage()
+            : ((langSelectEl && langSelectEl.value) || "en-US");
           panel.classList.remove("d-none");
           if (statusBadge) statusBadge.textContent = "Listening...";
           isRecording = true;
