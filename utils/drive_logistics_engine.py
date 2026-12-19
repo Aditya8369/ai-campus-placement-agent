@@ -102,13 +102,23 @@ def get_logistics_db_connection(db_path: Optional[str] = None) -> sqlite3.Connec
         "CREATE INDEX IF NOT EXISTS idx_drive_logistics_user ON drive_logistics_plans(user_id)"
     )
     existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(drive_logistics_plans)").fetchall()}
+    from utils.sql_safety import build_alter_add_column_sql
+
     for col_name, col_def in (
         ("archived_at", "TEXT"),
         ("archived_season", "TEXT"),
         ("rollover_id", "TEXT"),
     ):
         if col_name not in existing_cols:
-            conn.execute(f"ALTER TABLE drive_logistics_plans ADD COLUMN {col_name} {col_def}")
+            conn.execute(
+                build_alter_add_column_sql(
+                    "drive_logistics_plans",
+                    col_name,
+                    col_def,
+                    table_allowlist={"drive_logistics_plans"},
+                    column_allowlist={"archived_at", "archived_season", "rollover_id"},
+                )
+            )
     return conn
 
 
@@ -436,11 +446,7 @@ def list_logistics_plans(
     try:
         archive_clause = "" if include_archived else " AND archived_at IS NULL"
         rows = conn.execute(
-            f"""
-            SELECT * FROM drive_logistics_plans
-            WHERE user_id = ?{archive_clause}
-            ORDER BY drive_date ASC, reporting_time ASC
-            """,
+            "SELECT * FROM drive_logistics_plans WHERE user_id = ?" + archive_clause + " ORDER BY drive_date ASC, reporting_time ASC",
             (user_id,),
         ).fetchall()
         return [_serialize_plan_row(r) for r in rows]

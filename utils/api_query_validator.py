@@ -12,6 +12,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from utils.sql_safety import require_valid_identifier
+
 
 DEFAULT_PAGE = 1
 DEFAULT_PER_PAGE = 20
@@ -59,8 +61,9 @@ class ValidatedListQuery:
         column = column_map.get(self.sort_by)
         if not column:
             raise ValueError(f"Unmapped sort field: {self.sort_by}")
+        safe_col = require_valid_identifier(column, kind="column")
         direction = "ASC" if self.sort_dir == "asc" else "DESC"
-        return f"ORDER BY {column} {direction}"
+        return "ORDER BY " + safe_col + " " + direction
 
     def build_where_sql(
         self,
@@ -73,7 +76,8 @@ class ValidatedListQuery:
             column = column_map.get(key)
             if not column:
                 continue
-            clauses.append(f"{column} = ?")
+            safe_col = require_valid_identifier(column, kind="column")
+            clauses.append(safe_col + " = ?")
             params.append(value)
         if not clauses:
             return "", []

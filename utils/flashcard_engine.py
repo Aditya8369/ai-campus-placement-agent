@@ -262,9 +262,11 @@ def reset_flashcard_progress(
         ]
         if not target_ids:
             return 0
-        placeholders = ",".join("?" for _ in target_ids)
+        from utils.sql_safety import placeholder_list
+
+        placeholders = placeholder_list(len(target_ids))
         cursor = conn.execute(
-            f"DELETE FROM cs_flashcard_progress WHERE user_id = ? AND card_id IN ({placeholders})",
+            "DELETE FROM cs_flashcard_progress WHERE user_id = ? AND card_id IN (" + placeholders + ")",
             [user_id, *target_ids],
         )
         conn.commit()

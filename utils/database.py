@@ -798,7 +798,15 @@ def init_db() -> None:
         for col_name in ["company_name", "role_title", "salary_range", "apply_url"]:
             if col_name not in rvj_cols:
                 try:
-                    cursor.execute(f"ALTER TABLE recently_viewed_jobs ADD COLUMN {col_name} TEXT")
+                    cursor.execute(
+            build_alter_add_column_sql(
+                "recently_viewed_jobs",
+                col_name,
+                "TEXT",
+                table_allowlist={"recently_viewed_jobs"},
+                column_allowlist={"company_name", "role_title", "salary_range", "apply_url"},
+            )
+        )
                 except Exception:
                     pass
 
@@ -1777,13 +1785,14 @@ def get_analyses_history(limit: Optional[int] = None) -> List[Dict[str, Any]]:
         has_stored_cols = "stored_resume_label" in col_names and "stored_resume_id" in col_names
 
         extra_cols = ", stored_resume_id, stored_resume_label" if has_stored_cols else ""
-        query = f"""
-            SELECT id, resume_filename, company_name, job_description, results_json,
-                   student_id, version_number, created_at{extra_cols}
-            FROM analyses
-            WHERE student_id != 'demo_visitor' AND id NOT IN ('demo-sample-analysis', 'demo_sample_analysis', 'demo')
-            ORDER BY created_at DESC, rowid DESC
-        """
+        query = (
+            "SELECT id, resume_filename, company_name, job_description, results_json, "
+            "student_id, version_number, created_at"
+            + extra_cols
+            + " FROM analyses "
+            "WHERE student_id != 'demo_visitor' AND id NOT IN ('demo-sample-analysis', 'demo_sample_analysis', 'demo') "
+            "ORDER BY created_at DESC, rowid DESC"
+        )
         params: List[Any] = []
         if limit is not None and limit > 0:
             query += " LIMIT ?"
@@ -2127,17 +2136,22 @@ def get_job_applications(
             conditions.append("LOWER(experience_level) = LOWER(?)")
             params.append(experience_level_filter.strip())
 
-        where_clause = f"WHERE {' AND '.join(conditions)}"
+        from utils.sql_safety import build_select_sql, build_where_sql, resolve_sort_clause
 
-        if sort_by == "oldest":
-            order_clause = "ORDER BY application_date ASC, created_at ASC, id ASC"
-        elif sort_by in ("company", "company_asc", "company_desc"):
-            comp_dir = "DESC" if sort_by == "company_desc" else "ASC"
-            order_clause = f"ORDER BY LOWER(company_name) {comp_dir}, created_at DESC, id ASC"
-        else:
-            order_clause = "ORDER BY application_date DESC, created_at DESC, id ASC"
-
-        query = f"SELECT * FROM job_applications {where_clause} {order_clause}"
+        where_clause = build_where_sql(conditions)
+        sort_map = {
+            "recent": "ORDER BY application_date DESC, created_at DESC, id ASC",
+            "oldest": "ORDER BY application_date ASC, created_at ASC, id ASC",
+            "company": "ORDER BY LOWER(company_name) ASC, created_at DESC, id ASC",
+            "company_asc": "ORDER BY LOWER(company_name) ASC, created_at DESC, id ASC",
+            "company_desc": "ORDER BY LOWER(company_name) DESC, created_at DESC, id ASC",
+        }
+        order_clause = resolve_sort_clause(sort_by, sort_map, "recent")
+        query = build_select_sql(
+            "job_applications",
+            where_sql=where_clause,
+            order_by_sql=order_clause,
+        )
         cursor.execute(query, params)
         rows = cursor.fetchall()
         return [dict(r) for r in rows]
@@ -2691,15 +2705,19 @@ def get_cohort_benchmarks(
             conditions.append("(LOWER(cb.student_handle) LIKE ? OR LOWER(cb.target_company) LIKE ? OR LOWER(cb.department) LIKE ?)")
             params.extend([kw, kw, kw])
 
-        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-        query = f"""
-            SELECT cb.* FROM cohort_benchmarks cb
-            LEFT JOIN analyses a ON cb.analysis_id = a.id
-            LEFT JOIN users u ON a.student_id = u.id
-            {where_clause}
-            ORDER BY cb.overall_score DESC, cb.ats_score DESC, cb.job_match_score DESC
-            LIMIT ? OFFSET ?
-        """
+        from utils.sql_safety import build_where_sql
+
+        where_clause = build_where_sql(conditions)
+        query_parts = [
+            "SELECT cb.* FROM cohort_benchmarks cb",
+            "LEFT JOIN analyses a ON cb.analysis_id = a.id",
+            "LEFT JOIN users u ON a.student_id = u.id",
+        ]
+        if where_clause:
+            query_parts.append(where_clause)
+        query_parts.append("ORDER BY cb.overall_score DESC, cb.ats_score DESC, cb.job_match_score DESC")
+        query_parts.append("LIMIT ? OFFSET ?")
+        query = " ".join(query_parts)
         params.extend([limit, offset])
 
         cursor.execute(query, params)
@@ -2746,24 +2764,27 @@ def get_cohort_stats(
             conditions.append("cb.grad_year = ?")
             params.append(int(grad_year))
 
-        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        from utils.sql_safety import build_where_sql
 
-        cursor.execute(f"""
-            SELECT
-                COUNT(*) as total_students,
-                COALESCE(AVG(cb.ats_score), 0) as avg_ats,
-                COALESCE(AVG(cb.job_match_score), 0) as avg_match,
-                COALESCE(AVG(cb.overall_score), 0) as avg_overall,
-                COALESCE(MAX(cb.overall_score), 0) as max_overall,
-                COALESCE(SUM(CASE WHEN cb.tier = 'Platinum' THEN 1 ELSE 0 END), 0) as platinum_count,
-                COALESCE(SUM(CASE WHEN cb.tier = 'Gold' THEN 1 ELSE 0 END), 0) as gold_count,
-                COALESCE(SUM(CASE WHEN cb.tier = 'Silver' THEN 1 ELSE 0 END), 0) as silver_count,
-                COALESCE(SUM(CASE WHEN cb.tier = 'Bronze' THEN 1 ELSE 0 END), 0) as bronze_count
-            FROM cohort_benchmarks cb
-            LEFT JOIN analyses a ON cb.analysis_id = a.id
-            LEFT JOIN users u ON a.student_id = u.id
-            {where_clause}
-        """, params)
+        where_clause = build_where_sql(conditions)
+
+        stats_parts = [
+            "SELECT COUNT(*) as total_students,",
+            "COALESCE(AVG(cb.ats_score), 0) as avg_ats,",
+            "COALESCE(AVG(cb.job_match_score), 0) as avg_match,",
+            "COALESCE(AVG(cb.overall_score), 0) as avg_overall,",
+            "COALESCE(MAX(cb.overall_score), 0) as max_overall,",
+            "COALESCE(SUM(CASE WHEN cb.tier = 'Platinum' THEN 1 ELSE 0 END), 0) as platinum_count,",
+            "COALESCE(SUM(CASE WHEN cb.tier = 'Gold' THEN 1 ELSE 0 END), 0) as gold_count,",
+            "COALESCE(SUM(CASE WHEN cb.tier = 'Silver' THEN 1 ELSE 0 END), 0) as silver_count,",
+            "COALESCE(SUM(CASE WHEN cb.tier = 'Bronze' THEN 1 ELSE 0 END), 0) as bronze_count",
+            "FROM cohort_benchmarks cb",
+            "LEFT JOIN analyses a ON cb.analysis_id = a.id",
+            "LEFT JOIN users u ON a.student_id = u.id",
+        ]
+        if where_clause:
+            stats_parts.append(where_clause)
+        cursor.execute(" ".join(stats_parts), params)
 
         stats = dict(cursor.fetchone())
         stats["avg_ats"] = round(float(stats.get("avg_ats", 0)), 1)
@@ -2772,15 +2793,16 @@ def get_cohort_stats(
         stats["max_overall"] = round(float(stats.get("max_overall", 0)), 1)
 
         # Department distribution
-        cursor.execute(f"""
-            SELECT cb.department, COUNT(*) as count
-            FROM cohort_benchmarks cb
-            LEFT JOIN analyses a ON cb.analysis_id = a.id
-            LEFT JOIN users u ON a.student_id = u.id
-            {where_clause}
-            GROUP BY cb.department
-            ORDER BY count DESC
-        """, params)
+        dept_parts = [
+            "SELECT cb.department, COUNT(*) as count",
+            "FROM cohort_benchmarks cb",
+            "LEFT JOIN analyses a ON cb.analysis_id = a.id",
+            "LEFT JOIN users u ON a.student_id = u.id",
+        ]
+        if where_clause:
+            dept_parts.append(where_clause)
+        dept_parts.append("GROUP BY cb.department ORDER BY count DESC")
+        cursor.execute(" ".join(dept_parts), params)
         stats["department_breakdown"] = [dict(r) for r in cursor.fetchall()]
 
         return stats
@@ -3611,15 +3633,21 @@ def get_interview_experiences(
             conditions.append("(LOWER(company_name) LIKE ? OR LOWER(role_title) LIKE ? OR LOWER(tips_and_preparation) LIKE ?)")
             params.extend([kw, kw, kw])
 
-        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        from utils.sql_safety import build_select_sql, build_where_sql, resolve_sort_clause
 
-        order_by = "ORDER BY interview_date DESC, created_at DESC"
-        if sort_by in ("helpful_desc", "most_helpful"):
-            order_by = "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC"
-        elif sort_by == "date_asc":
-            order_by = "ORDER BY interview_date ASC, created_at ASC"
-
-        query = f"SELECT * FROM interview_experiences {where_clause} {order_by}"
+        where_clause = build_where_sql(conditions)
+        sort_map = {
+            "date_desc": "ORDER BY interview_date DESC, created_at DESC",
+            "date_asc": "ORDER BY interview_date ASC, created_at ASC",
+            "helpful_desc": "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC",
+            "most_helpful": "ORDER BY helpful_count DESC, interview_date DESC, created_at DESC",
+        }
+        order_by = resolve_sort_clause(sort_by, sort_map, "date_desc")
+        query = build_select_sql(
+            "interview_experiences",
+            where_sql=where_clause,
+            order_by_sql=order_by,
+        )
 
         cursor.execute(query, params)
         rows = cursor.fetchall()
@@ -3787,8 +3815,14 @@ def get_calendar_events(
             conditions.append("event_type = ?")
             params.append(event_type.strip().lower())
 
-        where_clause = f"WHERE {' AND '.join(conditions)}"
-        query = f"SELECT * FROM preparation_calendar_events {where_clause} ORDER BY event_date ASC, event_time ASC"
+        from utils.sql_safety import build_select_sql, build_where_sql
+
+        where_clause = build_where_sql(conditions)
+        query = build_select_sql(
+            "preparation_calendar_events",
+            where_sql=where_clause,
+            order_by_sql="ORDER BY event_date ASC, event_time ASC",
+        )
 
         cursor.execute(query, params)
         rows = cursor.fetchall()
@@ -4120,8 +4154,14 @@ def get_coding_submissions(
             elif status_filter.strip().lower() == "failed":
                 conditions.append("passed = 0")
 
-        where_clause = f"WHERE {' AND '.join(conditions)}"
-        query = f"SELECT * FROM coding_submissions {where_clause} ORDER BY submitted_at DESC, id DESC"
+        from utils.sql_safety import build_select_sql, build_where_sql
+
+        where_clause = build_where_sql(conditions)
+        query = build_select_sql(
+            "coding_submissions",
+            where_sql=where_clause,
+            order_by_sql="ORDER BY submitted_at DESC, id DESC",
+        )
 
         cursor.execute(query, params)
         rows = cursor.fetchall()
@@ -4859,14 +4899,30 @@ def get_interview_bookmarks(
         elif practiced_only is False:
             conditions.append("is_practiced = 0")
 
-        query = f"""
-            SELECT id, student_id, question_id, question_text, category, company_name, notes, metadata_json,
-                   is_practiced, last_practiced_at, practice_answer, practice_evaluation_json,
-                   last_score, good_score_count, created_at
-            FROM bookmarked_interview_questions
-            WHERE {" AND ".join(conditions)}
-            ORDER BY created_at DESC
-        """
+        from utils.sql_safety import build_select_sql, build_where_sql
+
+        query = build_select_sql(
+            "bookmarked_interview_questions",
+            columns=(
+                "id",
+                "student_id",
+                "question_id",
+                "question_text",
+                "category",
+                "company_name",
+                "notes",
+                "metadata_json",
+                "is_practiced",
+                "last_practiced_at",
+                "practice_answer",
+                "practice_evaluation_json",
+                "last_score",
+                "good_score_count",
+                "created_at",
+            ),
+            where_sql=build_where_sql(conditions),
+            order_by_sql="ORDER BY created_at DESC",
+        )
         cursor.execute(query, tuple(params))
 
         rows = cursor.fetchall()
@@ -5174,13 +5230,15 @@ def get_preparation_notes(
             conditions.append("(LOWER(title) LIKE ? OR LOWER(description) LIKE ?)")
             params.extend([term, term])
 
-        where_clause = " WHERE " + " AND ".join(conditions)
-        query = f"""
-            SELECT id, student_id, title, description, category, created_at, updated_at
-            FROM interview_preparation_notes
-            {where_clause}
-            ORDER BY updated_at DESC, created_at DESC
-        """
+        from utils.sql_safety import build_select_sql, build_where_sql
+
+        where_clause = build_where_sql(conditions)
+        query = build_select_sql(
+            "interview_preparation_notes",
+            columns=("id", "student_id", "title", "description", "category", "created_at", "updated_at"),
+            where_sql=where_clause,
+            order_by_sql="ORDER BY updated_at DESC, created_at DESC",
+        )
         cursor.execute(query, tuple(params))
         rows = cursor.fetchall()
         return [dict(r) for r in rows]
@@ -7610,9 +7668,11 @@ def merge_job_applications(
             if not primary.get(field) and duplicate.get(field):
                 updates[field] = duplicate[field]
 
-        assignments = ", ".join(f"{field} = ?" for field in updates)
+        from utils.sql_safety import build_assignments_sql, build_update_sql
+
+        assignments = build_assignments_sql(updates.keys())
         cursor.execute(
-            f"UPDATE job_applications SET {assignments} WHERE id = ? AND student_id = ?",
+            build_update_sql("job_applications", assignments, "WHERE id = ? AND student_id = ?"),
             (*updates.values(), primary_id, owner_id),
         )
 
@@ -7916,15 +7976,11 @@ def merge_imported_application_into_existing(
                 )
 
         if updates:
-            assignments = ", ".join(
-                f"{field} = ?" for field in updates
-            )
+            from utils.sql_safety import build_assignments_sql, build_update_sql
+
+            assignments = build_assignments_sql(updates.keys())
             cursor.execute(
-                f"""
-                UPDATE job_applications
-                SET {assignments}
-                WHERE id = ? AND student_id = ?
-                """,
+                build_update_sql("job_applications", assignments, "WHERE id = ? AND student_id = ?"),
                 (*updates.values(), target_id, owner_id),
             )
 
@@ -8025,10 +8081,11 @@ def update_imported_application(
             )
 
         if updates:
-            assignments = ", ".join(f"{field} = ?" for field in updates)
+            from utils.sql_safety import build_assignments_sql, build_update_sql
+
+            assignments = build_assignments_sql(updates.keys())
             cursor.execute(
-                f"UPDATE job_applications SET {assignments} "
-                "WHERE id = ? AND student_id = ?",
+                build_update_sql("job_applications", assignments, "WHERE id = ? AND student_id = ?"),
                 (*updates.values(), target_id, owner_id),
             )
             if cursor.rowcount != 1:

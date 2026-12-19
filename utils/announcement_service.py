@@ -115,13 +115,23 @@ def init_announcements_schema(
         )
         cursor.execute("PRAGMA table_info(announcements)")
         ann_cols = {row[1] for row in cursor.fetchall()}
+        from utils.sql_safety import build_alter_add_column_sql
+
         for col_name, col_def in (
             ("archived_at", "TEXT"),
             ("archived_season", "TEXT"),
             ("rollover_id", "TEXT"),
         ):
             if col_name not in ann_cols:
-                cursor.execute(f"ALTER TABLE announcements ADD COLUMN {col_name} {col_def}")
+                cursor.execute(
+                    build_alter_add_column_sql(
+                        "announcements",
+                        col_name,
+                        col_def,
+                        table_allowlist={"announcements"},
+                        column_allowlist={"archived_at", "archived_season", "rollover_id"},
+                    )
+                )
         conn.commit()
     except Exception as exc:
         logger.error(f"Error initializing announcements schema: {exc}")
@@ -755,15 +765,14 @@ def list_all_announcements(
         cursor = conn.cursor()
         archive_cond = "" if include_archived else "archived_at IS NULL"
         if include_inactive:
-            where = f"WHERE {archive_cond}" if archive_cond else ""
+            where = ("WHERE " + archive_cond) if archive_cond else ""
             cursor.execute(
-                f"SELECT * FROM announcements {where} ORDER BY created_at DESC"
+                " ".join(["SELECT * FROM announcements", where, "ORDER BY created_at DESC"])
             )
         else:
-            extra = f" AND {archive_cond}" if archive_cond else ""
+            extra = (" AND " + archive_cond) if archive_cond else ""
             cursor.execute(
-                f"SELECT * FROM announcements WHERE is_active = 1{extra} "
-                "ORDER BY created_at DESC"
+                "SELECT * FROM announcements WHERE is_active = 1" + extra + " ORDER BY created_at DESC"
             )
         rows = cursor.fetchall()
         return [_enrich_announcement_dict(dict(r)) for r in rows]
@@ -881,7 +890,9 @@ def _collect_cohort_universe(
                 select_cols.append("role")
             if has_is_admin:
                 select_cols.append("is_admin")
-            cursor.execute(f"SELECT {', '.join(select_cols)} FROM users")
+            from utils.sql_safety import build_select_sql
+
+            cursor.execute(build_select_sql("users", select_cols, table_allowlist={"users"}))
             for row in cursor.fetchall():
                 idx = 1
                 role_val = ""

@@ -136,27 +136,46 @@ def _read_existing_activity_events(
             ).fetchall()
         }
 
+        from utils.sql_safety import (
+            build_pragma_table_info_sql,
+            build_select_sql,
+            build_where_sql,
+            require_valid_identifier,
+        )
+
+        allowed_tables = {spec[0] for spec in table_specs}
+
         for table_name, ts_col, user_col, bucket, label in table_specs:
             if table_name not in existing_tables:
                 continue
 
             cols = {
                 row["name"]
-                for row in conn.execute(f"PRAGMA table_info({table_name})").fetchall()
+                for row in conn.execute(
+                    build_pragma_table_info_sql(table_name, allowlist=allowed_tables)
+                ).fetchall()
             }
             if ts_col not in cols:
                 continue
 
+            valid_ts = require_valid_identifier(ts_col, kind="column")
             # Exclude demo rows if `is_demo` column is present
-            where_clauses = [f"{ts_col} IS NOT NULL", f"TRIM({ts_col}) != ''"]
+            where_clauses = [valid_ts + " IS NOT NULL", "TRIM(" + valid_ts + ") != ''"]
             params: List[Any] = []
             if "is_demo" in cols:
                 where_clauses.append("COALESCE(is_demo, 0) = 0")
             if user_col and user_col in cols:
-                where_clauses.append(f"{user_col} = ?")
+                valid_ucol = require_valid_identifier(user_col, kind="column")
+                where_clauses.append(valid_ucol + " = ?")
                 params.append(user_id)
 
-            query = f"SELECT {ts_col} AS ts FROM {table_name} WHERE {' AND '.join(where_clauses)}"
+            query = build_select_sql(
+                table_name,
+                columns=(valid_ts,),
+                where_sql=build_where_sql(where_clauses),
+                table_allowlist=allowed_tables,
+            )
+            query = query.replace("SELECT " + valid_ts + " FROM", "SELECT " + valid_ts + " AS ts FROM", 1)
             for row in conn.execute(query, params).fetchall():
                 day = _parse_iso_day(row["ts"])
                 if day is not None:

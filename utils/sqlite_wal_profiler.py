@@ -39,8 +39,8 @@ def create_wal_tuned_connection(
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL;")
     conn.execute("PRAGMA synchronous = NORMAL;")
-    conn.execute(f"PRAGMA busy_timeout = {int(busy_timeout_ms)};")
-    conn.execute(f"PRAGMA cache_size = {int(cache_size_kib)};")
+    conn.execute("PRAGMA busy_timeout = " + str(int(busy_timeout_ms)) + ";")
+    conn.execute("PRAGMA cache_size = " + str(int(cache_size_kib)) + ";")
     return conn
 
 

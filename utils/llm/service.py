@@ -363,14 +363,53 @@ def extract_json_string(text: str) -> str:
 
     cleaned = text.strip().lstrip("\ufeff")
 
+    # Fast path for strict JSON responses
+    if cleaned.startswith("{") or cleaned.startswith("["):
+        try:
+            json.loads(cleaned)
+            return cleaned
+        except Exception:
+            pass
+
+    decoder = json.JSONDecoder()
     fence_pattern = r"```(?:json)?\s*([\s\S]*?)\s*```"
-    match = re.search(fence_pattern, cleaned, flags=re.IGNORECASE)
-    if match:
+    fallback_fenced = ""
+    for match in re.finditer(fence_pattern, cleaned, flags=re.IGNORECASE):
         candidate = match.group(1).strip()
+        if not candidate:
+            continue
         if (candidate.startswith("{") and candidate.endswith("}")) or (
             candidate.startswith("[") and candidate.endswith("]")
         ):
-            return candidate
+            try:
+                json.loads(candidate)
+                return candidate
+            except Exception:
+                if not fallback_fenced:
+                    fallback_fenced = candidate
+        else:
+            # Handle fenced block with extra prose around the JSON payload
+            for idx, ch in enumerate(candidate):
+                if ch in "{[":
+                    try:
+                        parsed, end_idx = decoder.raw_decode(candidate, idx)
+                        if isinstance(parsed, (dict, list)):
+                            return candidate[idx:end_idx].strip()
+                    except Exception:
+                        continue
+
+    # Decode first valid JSON object/array even when surrounded by commentary containing braces
+    for idx, ch in enumerate(cleaned):
+        if ch in "{[":
+            try:
+                parsed, end_idx = decoder.raw_decode(cleaned, idx)
+                if isinstance(parsed, (dict, list)):
+                    return cleaned[idx:end_idx].strip()
+            except Exception:
+                continue
+
+    if fallback_fenced:
+        return fallback_fenced
 
     first_brace = cleaned.find("{")
     last_brace = cleaned.rfind("}")

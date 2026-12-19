@@ -91,10 +91,19 @@ class ResumeSectionValidator:
 
     def extract_detected_keywords(self, resume_text: str) -> Dict[str, List[str]]:
         """Extracts matched keyword samples per section for student transparency."""
+        from utils.resume_heading_normalizer import find_section_heading_matches
+
         text_lower = resume_text.lower()
+        heading_matches = find_section_heading_matches(resume_text, allow_inline_colon=True)
+        heading_by_key: Dict[str, List[str]] = {}
+        for hm in heading_matches:
+            key = str(hm["key"])
+            mapped = "contact" if key == "contact_info" else key
+            heading_by_key.setdefault(mapped, []).append(str(hm["matched_text"]).lower())
+
         keyword_map: Dict[str, List[str]] = {}
         for key, config in self.sections.items():
-            found: Set[str] = set()
+            found: Set[str] = set(heading_by_key.get(key, []))
             for pat in config["patterns"]:
                 matches = re.findall(pat, text_lower, re.IGNORECASE)
                 for m in matches:
@@ -110,6 +119,8 @@ class ResumeSectionValidator:
         Scans resume text against standard sections, computes a completeness score (0-100),
         and returns detailed status and non-blocking warnings.
         """
+        from utils.resume_heading_normalizer import find_section_heading_matches
+
         if not resume_text or not resume_text.strip():
             return {
                 "completeness_score": 0,
@@ -123,6 +134,10 @@ class ResumeSectionValidator:
             }
 
         text_lower = resume_text.lower()
+        heading_keys = {
+            ("contact" if str(m["key"]) == "contact_info" else str(m["key"]))
+            for m in find_section_heading_matches(resume_text, allow_inline_colon=True)
+        }
         section_results: Dict[str, Any] = {}
         missing_sections: List[str] = []
         warnings: List[str] = []
@@ -135,6 +150,8 @@ class ResumeSectionValidator:
             for pat in config["patterns"]:
                 if re.search(pat, text_lower, re.IGNORECASE):
                     matched_patterns += 1
+            if key in heading_keys and matched_patterns == 0:
+                matched_patterns = 1
 
             is_present = matched_patterns > 0
             score_earned = config["weight"] if is_present else 0

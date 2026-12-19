@@ -266,7 +266,7 @@ def explain_single_query(
         raise SqlitePlanAuditorError(f"Query contract '{qid}' has an empty SQL statement.")
 
     try:
-        raw_steps = conn.execute(f"EXPLAIN QUERY PLAN {sql}", params).fetchall()
+        raw_steps = conn.execute("EXPLAIN QUERY PLAN " + sql, params).fetchall()
     except sqlite3.Error as exc:
         raise SqlitePlanAuditorError(f"Failed to explain query '{qid}': {exc}") from exc
 

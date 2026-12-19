@@ -381,6 +381,20 @@ AGENT_BLOCK_JSON_SCHEMAS: Dict[str, Dict[str, Any]] = {
 }
 
 
+COORDINATOR_RESPONSE_JSON_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": copy.deepcopy(AGENT_BLOCK_JSON_SCHEMAS),
+    "required": [
+        "resume_analysis",
+        "job_match",
+        "skill_gap",
+        "learning_roadmap",
+        "interview_questions",
+        "overall_recommendation_summary",
+    ],
+}
+
+
 def get_agent_block_schemas() -> Dict[str, Dict[str, Any]]:
     """Return JSON Schema definitions for each coordinator agent block."""
     schemas = copy.deepcopy(AGENT_BLOCK_JSON_SCHEMAS)
@@ -394,6 +408,11 @@ def get_agent_block_schemas() -> Dict[str, Dict[str, Any]]:
             OverallRecommendationSummarySchema.model_json_schema()
         )
     return schemas
+
+
+def get_coordinator_response_schema() -> Dict[str, Any]:
+    """Return the unified root JSON Schema for CoordinatorAgent structured output."""
+    return copy.deepcopy(COORDINATOR_RESPONSE_JSON_SCHEMA)
 
 
 def _validate_resume_block_manual(raw_resume: Dict[str, Any]) -> Dict[str, Any]:

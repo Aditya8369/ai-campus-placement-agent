@@ -237,8 +237,15 @@ def iter_sqlite_table_rows(
             if not table_exists:
                 return
 
-            col_sql = ", ".join(columns)
-            sql = f"SELECT {col_sql} FROM {table_name} WHERE user_id = ? ORDER BY {order_by}"
+            from utils.sql_safety import build_select_sql
+
+            sql = build_select_sql(
+                table_name,
+                columns=columns,
+                where_sql="WHERE user_id = ?",
+                order_by_sql="ORDER BY " + order_by,
+                table_allowlist=ALLOWED_STREAM_TABLES.keys(),
+            )
             cursor = conn.execute(sql, (user_id,))
             while True:
                 batch = cursor.fetchmany(fetch_batch_size)
