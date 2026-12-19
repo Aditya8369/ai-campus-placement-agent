@@ -577,6 +577,17 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
 
         try:
             extracted_resume_text = extract_text_from_file(saved_file_path)
+            if ext == ".docx":
+                try:
+                    from utils.format_checker import (
+                        cache_upload_format_compatibility,
+                        check_resume_format_compatibility,
+                    )
+
+                    fc_report = check_resume_format_compatibility(saved_file_path, extracted_resume_text)
+                    cache_upload_format_compatibility(file_uuid, fc_report)
+                except Exception as fc_cache_err:
+                    logger.debug(f"Could not precompute DOCX format report before cleanup: {fc_cache_err}")
             if upload_folder is None:
                 register_sensitive_text(extracted_resume_text)
             # Delete original file immediately as soon as extraction finishes unless configured to keep (#922)

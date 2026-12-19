@@ -80,8 +80,9 @@ def _execute_incremental_or_compact_vacuum(
 
     if current_mode == 2:  # 2 == INCREMENTAL
         if max_incremental_pages is not None and int(max_incremental_pages) > 0:
-            conn.execute(f"PRAGMA incremental_vacuum({int(max_incremental_pages)});")
-            strategy = f"PRAGMA incremental_vacuum({int(max_incremental_pages)})"
+            pages_int = int(max_incremental_pages)
+            conn.execute("PRAGMA incremental_vacuum(" + str(pages_int) + ");")
+            strategy = "PRAGMA incremental_vacuum(" + str(pages_int) + ")"
         else:
             conn.execute("PRAGMA incremental_vacuum;")
             strategy = "PRAGMA incremental_vacuum"
@@ -96,7 +97,7 @@ def _execute_incremental_or_compact_vacuum(
     conn.execute("PRAGMA auto_vacuum = INCREMENTAL;")
     conn.execute("VACUUM;")
     if max_incremental_pages is not None and int(max_incremental_pages) > 0:
-        conn.execute(f"PRAGMA incremental_vacuum({int(max_incremental_pages)});")
+        conn.execute("PRAGMA incremental_vacuum(" + str(int(max_incremental_pages)) + ");")
     else:
         conn.execute("PRAGMA incremental_vacuum;")
 
@@ -174,6 +175,7 @@ def sweep_expired_guest_sessions(
 
     t_start = time.perf_counter()
     conn = sqlite3.connect(str(target_db), timeout=10.0)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     try:
         conn.execute("PRAGMA busy_timeout = 5000;")
@@ -199,8 +201,15 @@ def sweep_expired_guest_sessions(
                 )
                 continue
 
+            from utils.sql_safety import build_delete_sql, build_select_sql, require_valid_identifier
+
+            valid_tbl = require_valid_identifier(tbl, kind="table")
+            valid_u_col = require_valid_identifier(u_col, kind="column")
+            valid_ts_col = require_valid_identifier(ts_col, kind="column")
+            cond_sql = "WHERE " + valid_u_col + " LIKE ? AND " + valid_ts_col + " < ?"
+
             count_row = conn.execute(
-                f"SELECT COUNT(*) FROM {tbl} WHERE {u_col} LIKE ? AND {ts_col} < ?",
+                build_select_sql(valid_tbl, ("COUNT(*)",), where_sql=cond_sql),
                 (like_pattern, cutoff_iso),
             ).fetchone()
             matched_rows = int(count_row[0]) if count_row else 0
@@ -209,7 +218,7 @@ def sweep_expired_guest_sessions(
             purged_rows = 0
             if not dry_run and matched_rows > 0:
                 cur = conn.execute(
-                    f"DELETE FROM {tbl} WHERE {u_col} LIKE ? AND {ts_col} < ?",
+                    build_delete_sql(valid_tbl, cond_sql),
                     (like_pattern, cutoff_iso),
                 )
                 purged_rows = max(0, int(cur.rowcount))

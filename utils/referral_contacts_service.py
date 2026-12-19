@@ -72,7 +72,8 @@ def ensure_referral_contacts_table(conn: sqlite3.Connection) -> None:
             application_id TEXT,
             notes TEXT NOT NULL DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (application_id) REFERENCES job_applications(id) ON DELETE SET NULL
         )
         """
     )

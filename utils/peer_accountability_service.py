@@ -710,13 +710,13 @@ def get_group_details(
         # Fetch progress across all goals
         progress_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
         if goal_ids:
-            placeholders = ",".join("?" for _ in goal_ids)
+            from utils.sql_safety import placeholder_list
+
+            placeholders = placeholder_list(len(goal_ids))
             cursor.execute(
-                f"""
-                SELECT goal_id, student_id, completed_count, is_completed, completed_at
-                FROM peer_group_member_progress
-                WHERE goal_id IN ({placeholders})
-                """,
+                "SELECT goal_id, student_id, completed_count, is_completed, completed_at "
+                "FROM peer_group_member_progress "
+                "WHERE goal_id IN (" + placeholders + ")",
                 tuple(goal_ids),
             )
             for p in cursor.fetchall():

@@ -602,10 +602,12 @@ def send_push_to_user(
                     logger.warning(f"Transient web push error for endpoint '{sub['endpoint']}': {exc}")
 
         if invalid_endpoints:
+            from utils.sql_safety import placeholder_list
+
             cursor = conn.cursor()
-            placeholders = ",".join("?" for _ in invalid_endpoints)
+            placeholders = placeholder_list(len(invalid_endpoints))
             cursor.execute(
-                f"DELETE FROM web_push_subscriptions WHERE user_id = ? AND endpoint IN ({placeholders})",
+                "DELETE FROM web_push_subscriptions WHERE user_id = ? AND endpoint IN (" + placeholders + ")",
                 [uid] + invalid_endpoints,
             )
             conn.commit()

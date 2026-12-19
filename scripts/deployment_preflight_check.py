@@ -32,6 +32,7 @@ def run_readonly_deployment_check(
         if os.path.exists(db_path):
             try:
                 conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+                conn.execute("PRAGMA foreign_keys = ON")
                 try:
                     conn.execute("SELECT 1").fetchone()
                     db_reachable = True
