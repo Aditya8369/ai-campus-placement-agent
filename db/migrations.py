@@ -1050,6 +1050,31 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
+    """Create email_writing_attempts table for workplace & recruiter email draft practice (#2216)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS email_writing_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            scenario_id TEXT NOT NULL,
+            scenario_title TEXT NOT NULL,
+            attempt_number INTEGER NOT NULL DEFAULT 1,
+            student_subject TEXT NOT NULL,
+            student_body TEXT NOT NULL,
+            overall_score INTEGER NOT NULL DEFAULT 0,
+            scores_json TEXT NOT NULL DEFAULT '{}',
+            feedback_json TEXT NOT NULL DEFAULT '{}',
+            suggested_subject TEXT NOT NULL DEFAULT '',
+            suggested_body TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_ew_attempts_student_scenario "
+        "ON email_writing_attempts(student_id, scenario_id, created_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1073,6 +1098,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
+    Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
 ]
 
 
