@@ -1050,6 +1050,29 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_023_student_referral_invites(cursor: sqlite3.Cursor) -> None:
+    """Create stable per-student invite codes and privacy-safe referral signup counts (#2223)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS student_referral_codes (
+            student_id TEXT PRIMARY KEY,
+            invite_code TEXT UNIQUE NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS student_referral_signups (
+            id TEXT PRIMARY KEY,
+            referrer_student_id TEXT NOT NULL,
+            invitee_student_id TEXT UNIQUE NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_srs_referrer "
+        "ON student_referral_signups(referrer_student_id, created_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1073,6 +1096,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
+    Migration("023_student_referral_invites", "Create student referral invite code and signup count tables", _migration_023_student_referral_invites),
 ]
 
 

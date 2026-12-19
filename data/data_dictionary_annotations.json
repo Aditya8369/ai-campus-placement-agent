@@ -135,6 +135,14 @@
     "schema_migrations": {
       "description": "Tracks database schema migration versions applied to the database.",
       "default_retention": "catalog_reference"
+    },
+    "student_referral_codes": {
+      "description": "Stable personal classmate invite code assigned to each student.",
+      "default_retention": "account_delete"
+    },
+    "student_referral_signups": {
+      "description": "Deduplicated count ledger recording new account registrations via a student's invite link without storing invitee personal details.",
+      "default_retention": "account_delete"
     }
   },
   "columns": {
@@ -263,6 +271,24 @@
       "personal_data": true,
       "pii_category": "Network / IP",
       "retention_ref": "ip_anonymization"
+    },
+    "student_referral_codes.student_id": {
+      "description": "Owning student account ID associated with the personal invite link.",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
+    },
+    "student_referral_signups.referrer_student_id": {
+      "description": "Referrer student ID whose invite link was used for a new signup.",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
+    },
+    "student_referral_signups.invitee_student_id": {
+      "description": "Newly registered account ID used strictly for once-per-account deduplication (never displayed).",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
     }
   }
 }
