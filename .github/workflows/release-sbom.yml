@@ -1,0 +1,142 @@
+name: Release & CI CycloneDX SBOM
+
+on:
+  release:
+    types: [published, released]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing GitHub Release tag (e.g. v1.0.0) to attach the generated SBOM assets to"
+        required: false
+        default: ""
+        type: string
+      include_dev:
+        description: "Include dev/test dependencies as optional CycloneDX components"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-sbom:
+    name: Generate & Verify CycloneDX SBOM
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Resolve Release Version & Flags
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          DISPATCH_TAG: ${{ inputs.release_tag }}
+          INCLUDE_DEV: ${{ inputs.include_dev }}
+        run: |
+          VERSION=""
+          DEV_FLAG=""
+          if [ -n "$RELEASE_TAG" ]; then
+            VERSION="$RELEASE_TAG"
+          elif [ -n "$DISPATCH_TAG" ]; then
+            VERSION="$DISPATCH_TAG"
+          fi
+          if [ "$INCLUDE_DEV" = "true" ]; then
+            DEV_FLAG="--include-dev"
+          fi
+          echo "release_version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "dev_flag=$DEV_FLAG" >> "$GITHUB_OUTPUT"
+
+      - name: Generate & Validate CycloneDX 1.5 SBOM (Offline)
+        run: |
+          python scripts/generate_sbom.py \
+            --output dist/sbom.cdx.json \
+            --validate \
+            ${{ steps.meta.outputs.release_version != '' && format('--release-version {0}', steps.meta.outputs.release_version) || '' }} \
+            ${{ steps.meta.outputs.dev_flag }}
+
+      - name: Upload SBOM Workflow Artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cyclonedx-sbom
+          path: |
+            dist/sbom.cdx.json
+            dist/sbom.cdx.json.sha256
+          if-no-files-found: error
+
+      - name: Publish SBOM Summary
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python -c "
+          import json
+          from pathlib import Path
+          bom = json.loads(Path('dist/sbom.cdx.json').read_text(encoding='utf-8'))
+          lines = [
+              '### CycloneDX 1.5 SBOM Summary',
+              f'- **Format**: {bom[\"bomFormat\"]} v{bom[\"specVersion\"]}',
+              f'- **Application**: \`{bom[\"metadata\"][\"component\"][\"name\"]}\` ({bom[\"metadata\"][\"component\"][\"version\"]})',
+              f'- **Pinned Components**: {len(bom[\"components\"])}',
+              '',
+              '| Package | Pinned Version | Classification | PURL |',
+              '| :--- | :--- | :--- | :--- |',
+          ]
+          for c in bom['components']:
+              cls = next((p['value'] for p in c.get('properties', []) if p['name'] == 'dependency:classification'), 'runtime')
+              lines.append(f'| {c[\"name\"]} | {c[\"version\"]} | {cls} | \`{c[\"purl\"]}\` |')
+          Path('$GITHUB_STEP_SUMMARY').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+          "
+
+  attach-release-sbom:
+    name: Attach CycloneDX SBOM to GitHub Release
+    runs-on: ubuntu-latest
+    needs: [generate-sbom]
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Generate Release SBOM Assets (Offline)
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          INCLUDE_DEV: ${{ inputs.include_dev }}
+        run: |
+          DEV_FLAG=""
+          if [ "$INCLUDE_DEV" = "true" ]; then
+            DEV_FLAG="--include-dev"
+          fi
+          python scripts/generate_sbom.py \
+            --output dist/sbom.cdx.json \
+            --release-version "$RELEASE_TAG" \
+            --validate \
+            $DEV_FLAG
+
+      - name: Attach SBOM and Checksum to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" dist/sbom.cdx.json dist/sbom.cdx.json.sha256 --clobber

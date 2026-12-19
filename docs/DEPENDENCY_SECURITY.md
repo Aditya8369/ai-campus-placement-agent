@@ -17,6 +17,7 @@ Automated scanning is integrated directly into continuous integration workflows:
 - **Pull Requests**: Every pull request targeting `main` executes `dependency-vulnerability-scan` in `.github/workflows/ci.yml`.
 - **Scheduled CI**: Runs weekly every Monday at 04:00 UTC (`0 4 * * 1`) to discover newly published CVEs for existing code.
 - **Automated Update PRs**: Dependabot (`.github/dependabot.yml`) creates grouped weekly update pull requests for Python (`pip`), JavaScript (`npm`), and GitHub Actions.
+- **Release CycloneDX SBOM**: Every GitHub Release and SBOM workflow run attaches `sbom.cdx.json` and `sbom.cdx.json.sha256` generated offline from `requirements-lock.txt`; see [SBOM.md](./SBOM.md).
 
 ---
 
