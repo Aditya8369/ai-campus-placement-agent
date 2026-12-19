@@ -2313,11 +2313,13 @@ function initFormUpload() {
     }
 
     const textInput = document.getElementById("resumeTextInput");
+    const gdocInput = document.getElementById("googleDocUrlInput");
     const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
     const hasText = textInput && textInput.value.trim().length > 0;
+    const hasGdoc = gdocInput && gdocInput.value.trim().length > 0;
 
-    if (!hasFile && !hasText) {
-      alert("Please upload a PDF or DOCX resume, or paste your resume text first.");
+    if (!hasFile && !hasText && !hasGdoc) {
+      alert("Please upload a PDF or DOCX resume, paste your resume text, or enter a public Google Docs link first.");
       return;
     }
 

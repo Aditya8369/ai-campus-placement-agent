@@ -266,7 +266,7 @@ def explain_single_query(
         raise SqlitePlanAuditorError(f"Query contract '{qid}' has an empty SQL statement.")
 
     try:
-        raw_steps = conn.execute(f"EXPLAIN QUERY PLAN {sql}", params).fetchall()
+        raw_steps = conn.execute("EXPLAIN QUERY PLAN " + sql, params).fetchall()
     except sqlite3.Error as exc:
         raise SqlitePlanAuditorError(f"Failed to explain query '{qid}': {exc}") from exc
 
@@ -352,6 +352,7 @@ def audit_persistent_sqlite_query_plans(
         raise SqlitePlanAuditorError("At least one production query contract must be provided.")
 
     conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
     try:
         for table_name, ddl_list in active_schemas.items():
             for ddl in ddl_list:

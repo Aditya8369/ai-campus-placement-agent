@@ -446,6 +446,11 @@ def delete_analysis(analysis_id: str) -> bool:
         cursor.execute("DELETE FROM interviews WHERE analysis_id = ?", (analysis_id,))
         cursor.execute("DELETE FROM cohort_benchmarks WHERE analysis_id = ?", (analysis_id,))
         cursor.execute("DELETE FROM analysis_cache WHERE analysis_id = ?", (analysis_id,))
+        for aux_table in ("analysis_annotations", "analysis_section_feedback"):
+            try:
+                cursor.execute(f"DELETE FROM {aux_table} WHERE analysis_id = ?", (analysis_id,))
+            except Exception:
+                pass
         cursor.execute("DELETE FROM analyses WHERE id = ?", (analysis_id,))
         return cursor.rowcount > 0
 

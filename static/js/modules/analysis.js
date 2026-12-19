@@ -1380,6 +1380,36 @@ export function initFormUpload() {
     });
   });
 
+  const btnVerifyGdoc = document.getElementById("btnVerifyGoogleDocUrl");
+  const gdocUrlEl = document.getElementById("googleDocUrlInput");
+  const gdocStatusEl = document.getElementById("googleDocImportStatus");
+  if (btnVerifyGdoc && gdocUrlEl && gdocStatusEl) {
+    btnVerifyGdoc.addEventListener("click", async () => {
+      const urlVal = gdocUrlEl.value.trim();
+      gdocStatusEl.className = "alert alert-info mt-2 mb-0 py-2 px-3 small";
+      gdocStatusEl.textContent = "Checking shared Google link...";
+      gdocStatusEl.classList.remove("d-none");
+      try {
+        const resp = await fetch("/api/resume/import-google-doc", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ google_doc_url: urlVal }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          gdocStatusEl.className = "alert alert-danger mt-2 mb-0 py-2 px-3 small";
+          gdocStatusEl.textContent = data.error || "Unable to import link.";
+          return;
+        }
+        gdocStatusEl.className = "alert alert-success mt-2 mb-0 py-2 px-3 small";
+        gdocStatusEl.textContent = `Imported ${data.filename} (${data.word_count} words) — ready for analysis.`;
+      } catch (_err) {
+        gdocStatusEl.className = "alert alert-danger mt-2 mb-0 py-2 px-3 small";
+        gdocStatusEl.textContent = "Network error checking Google Docs link.";
+      }
+    });
+  }
+
   uploadForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (isSubmitting || isAnalysisRunning || reviewDialog.open || !uploadForm.reportValidity()) return;
@@ -1387,9 +1417,10 @@ export function initFormUpload() {
 
     const file = fileInput?.files[0];
     const text = document.getElementById("resumeTextInput").value.trim();
+    const gdocUrl = document.getElementById("googleDocUrlInput")?.value.trim() || "";
     const stored = uploadForm.querySelector("[name='stored_resume_id']:checked");
-    if (!file && !text && !stored) {
-      alert("Please upload a PDF or DOCX resume, paste resume text, or choose a stored resume.");
+    if (!file && !text && !stored && !gdocUrl) {
+      alert("Please upload a PDF or DOCX resume, paste resume text, enter a public Google Docs link, or choose a stored resume.");
       return;
     }
     const company = document.getElementById("companySelect");

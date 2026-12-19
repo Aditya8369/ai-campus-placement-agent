@@ -67,9 +67,9 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 ## Prompt Catalog (`prompts/*.txt`)
 
 ### `analysis`
-- **Source Template:** [`prompts/analysis.txt`](../prompts/analysis.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/analysis.txt`](../prompts/analysis.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`agents/coordinator.py`](../agents/coordinator.py), [`prompts.py`](../prompts.py) (`ANALYSIS_SYSTEM_INSTRUCTION`, `ANALYSIS_USER_PROMPT_TEMPLATE`)
-- **Purpose:** Performs full resume analysis against an optional Job Description (JD) and target company hiring details to generate ATS review feedback, job match results, skill gaps, interview questions, and a 6-week learning roadmap.
+- **Purpose:** Performs full resume analysis against an optional Job Description (JD) and target company hiring details to generate ATS review feedback, job match results, skill gaps, interview questions, and a 6-week learning roadmap. All fixed rules and output JSON schema live in `=== SYSTEM ===`, while `=== USER ===` contains only company metadata and delimited `job_description` / `resume_text` blocks (#2075).
 - **Input Variables:** `company_name`, `company_details`, `job_description`, `resume_text` *(user-data wrapped: `resume_text`, `job_description`)*
 - **Output Format:** Single JSON object containing top-level blocks:
   - `resume_analysis`: `ats_score`, `summary`, `strengths`, `weaknesses`, `grammar_suggestions`, `formatting_suggestions`, `project_feedback`, `experience_feedback`, `missing_skills`, `overall_recommendation`
@@ -79,9 +79,9 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 - **Known Limitations:** Large resumes or JDs can cause output token truncation or malformed JSON (automatically retried via [`analysis_json_retry`](#analysis_json_retry)); sections failing schema validation in [`agents/coordinator_schema.py`](../agents/coordinator_schema.py) degrade independently or use rule-based fallbacks when AI is unavailable. Inputs are truncated before rendering (`resume_text` / `job_description`) by the coordinator.
 
 ### `analysis_json_retry`
-- **Source Template:** [`prompts/analysis_json_retry.txt`](../prompts/analysis_json_retry.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/analysis_json_retry.txt`](../prompts/analysis_json_retry.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`agents/coordinator.py`](../agents/coordinator.py), [`prompts.py`](../prompts.py)
-- **Purpose:** Re-prompts the model with the previously rendered prompt and strict JSON formatting instructions when [`analysis`](#analysis) returns malformed, truncated, or non-JSON text.
+- **Purpose:** Re-prompts the model with the previously delimited user data and strict JSON formatting reminders in `=== SYSTEM ===` when [`analysis`](#analysis) returns malformed, truncated, or non-JSON text.
 - **Input Variables:** `original_prompt`
 - **Output Format:** Single valid JSON object matching the [`analysis`](#analysis) schema, without markdown fences, explanations, or trailing commas.
 - **Known Limitations:** If the underlying prompt already hit the model's context or output token limit, repeating `original_prompt` may still truncate or require section-level retries (`section_retry_*`).
@@ -119,7 +119,7 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 - **Known Limitations:** Generated problems may occasionally omit one language key in `starter_code` or use inconsistent string formatting in `examples` vs `test_cases`.
 
 ### `cover_letter`
-- **Source Template:** [`prompts/cover_letter.txt`](../prompts/cover_letter.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/cover_letter.txt`](../prompts/cover_letter.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`agents/outreach_agent.py`](../agents/outreach_agent.py), [`prompts.py`](../prompts.py) (`COVER_LETTER_SYSTEM_INSTRUCTION`, `COVER_LETTER_USER_PROMPT_TEMPLATE`)
 - **Purpose:** Drafts a tailored 3–4 paragraph cover letter grounded strictly in facts, skills, and projects explicitly present in the candidate's resume.
 - **Input Variables:** `resume_text`, `job_description`, `company_name`, `role_title`, `tone` *(user-data wrapped: `resume_text`, `job_description`)*
@@ -143,7 +143,7 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 - **Known Limitations:** Short opening remarks with low `word_count` can be underscored on `balance` if multiple viewpoints were not yet raised in a brief first turn.
 
 ### `hr_answer_review`
-- **Source Template:** [`prompts/hr_answer_review.txt`](../prompts/hr_answer_review.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/hr_answer_review.txt`](../prompts/hr_answer_review.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`utils/hr_answer_bank_service.py`](../utils/hr_answer_bank_service.py), [`prompts.py`](../prompts.py) (`HR_ANSWER_REVIEW_SYSTEM_INSTRUCTION`, `HR_ANSWER_REVIEW_USER_PROMPT_TEMPLATE`)
 - **Purpose:** Reviews a student's prepared HR interview answer for clarity, pacing/length, clichés or red flags, and actionable coaching suggestions without rewriting the full answer.
 - **Input Variables:** `candidate_submission_json`
@@ -199,7 +199,7 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 - **Known Limitations:** Very terse `project_description` inputs can result in fewer than 5 questions or broader questions tied mainly to the named frameworks in `tech_stack`.
 
 ### `section_retry_interview_questions`
-- **Source Template:** [`prompts/section_retry_interview_questions.txt`](../prompts/section_retry_interview_questions.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/section_retry_interview_questions.txt`](../prompts/section_retry_interview_questions.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`utils/section_retry.py`](../utils/section_retry.py), [`prompts.py`](../prompts.py) (`SECTION_RETRY_INTERVIEW_QUESTIONS_SYSTEM_INSTRUCTION`, `SECTION_RETRY_INTERVIEW_QUESTIONS_USER_PROMPT_TEMPLATE`)
 - **Purpose:** Re-generates only the `interview_questions` dashboard block when a partial analysis fails validation or needs section-level recovery.
 - **Input Variables:** `company_name`, `target_role`, `job_description`, `resume_text` *(user-data wrapped: `job_description`, `resume_text`)*
@@ -207,7 +207,7 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 - **Known Limitations:** PII is redacted and inputs truncated (`job_description` to 4,000 chars, `resume_text` to 8,000 chars) by [`utils/section_retry.py`](../utils/section_retry.py); model output may occasionally omit `expected_focus`.
 
 ### `section_retry_job_match`
-- **Source Template:** [`prompts/section_retry_job_match.txt`](../prompts/section_retry_job_match.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/section_retry_job_match.txt`](../prompts/section_retry_job_match.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`utils/section_retry.py`](../utils/section_retry.py), [`prompts.py`](../prompts.py) (`SECTION_RETRY_JOB_MATCH_SYSTEM_INSTRUCTION`, `SECTION_RETRY_JOB_MATCH_USER_PROMPT_TEMPLATE`)
 - **Purpose:** Re-generates only the `job_match` dashboard block when the main analysis omits or corrupts job-matching fields.
 - **Input Variables:** `company_name`, `target_role`, `job_description`, `resume_text` *(user-data wrapped: `job_description`, `resume_text`)*
@@ -215,7 +215,7 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 - **Known Limitations:** Requires JD context for accurate `match_percentage`; the model can occasionally format `match_percentage` as a percentage string if coerced improperly before schema parsing.
 
 ### `section_retry_roadmap`
-- **Source Template:** [`prompts/section_retry_roadmap.txt`](../prompts/section_retry_roadmap.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/section_retry_roadmap.txt`](../prompts/section_retry_roadmap.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`utils/section_retry.py`](../utils/section_retry.py), [`prompts.py`](../prompts.py) (`SECTION_RETRY_ROADMAP_SYSTEM_INSTRUCTION`, `SECTION_RETRY_ROADMAP_USER_PROMPT_TEMPLATE`)
 - **Purpose:** Re-generates only the structured 6-week `learning_roadmap` dashboard block when partial recovery is triggered.
 - **Input Variables:** `company_name`, `target_role`, `job_description`, `resume_text` *(user-data wrapped: `job_description`, `resume_text`)*
@@ -223,7 +223,7 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 - **Known Limitations:** Can sometimes emit fewer than 6 weeks or omit `estimated_hours` when output tokens are constrained.
 
 ### `section_retry_skill_gaps`
-- **Source Template:** [`prompts/section_retry_skill_gaps.txt`](../prompts/section_retry_skill_gaps.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/section_retry_skill_gaps.txt`](../prompts/section_retry_skill_gaps.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`utils/section_retry.py`](../utils/section_retry.py), [`prompts.py`](../prompts.py) (`SECTION_RETRY_SKILL_GAPS_SYSTEM_INSTRUCTION`, `SECTION_RETRY_SKILL_GAPS_USER_PROMPT_TEMPLATE`)
 - **Purpose:** Re-generates only the prioritized `skill_gaps` remediation section when that block fails in the full analysis run.
 - **Input Variables:** `company_name`, `target_role`, `job_description`, `resume_text` *(user-data wrapped: `job_description`, `resume_text`)*
@@ -255,7 +255,7 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 - **Known Limitations:** Short answers may yield empty or paraphrased `excerpt` quotes; speech/visual telemetry fields rely on browser-supplied `speech_metrics_str` and are inferred cautiously when telemetry is absent.
 
 ### `summary`
-- **Source Template:** [`prompts/summary.txt`](../prompts/summary.txt) (`Version: 1.0.0`)
+- **Source Template:** [`prompts/summary.txt`](../prompts/summary.txt) (`Version: 1.1.0`)
 - **Primary Callers:** [`utils/section_retry.py`](../utils/section_retry.py), [`prompts.py`](../prompts.py) (`SUMMARY_SYSTEM_INSTRUCTION`, `SUMMARY_USER_PROMPT_TEMPLATE`)
 - **Purpose:** Generates the grounded executive summary, strengths, weaknesses, grammar suggestions, and formatting suggestions for a resume (used for `resume_analysis` section recovery).
 - **Input Variables:** `company_name`, `target_role`, `job_description`, `resume_text` *(user-data wrapped: `job_description`, `resume_text`)*
@@ -266,8 +266,8 @@ pytest tests/test_prompt_templates.py tests/test_prompt_evaluation.py tests/test
 
 ## Inline & Specialized Code Prompts
 
-- **`CoordinatorAgent._build_coordinator_prompt`** ([`agents/coordinator.py`](../agents/coordinator.py))
-  - **Purpose:** Builds the version-tagged (`Config.PROMPT_VERSION`) multi-agent placement evaluation prompt used for cached/versioned Gemini analysis runs.
-  - **Input Variables:** `resume_text` (truncated to 8,000 chars), `selected_options` (`company_name`, `target_role`, `job_description` truncated to 4,000 chars).
+- **`CoordinatorAgent._build_coordinator_prompt` / `_build_coordinator_prompt_parts`** ([`agents/coordinator.py`](../agents/coordinator.py))
+  - **Purpose:** Builds separated `(system_instruction, user_prompt)` via `_build_coordinator_prompt_parts()` for cached/versioned Gemini analysis runs, keeping fixed rules/schemas in `system_instruction` and delimited resume/JD blocks in `user_prompt` (#2075).
+  - **Input Variables:** `resume_text` (truncated to 8,000 chars), `selected_options` (`company_name`, `target_role`, `job_description` bounded by `JOB_DESCRIPTION_MAX_CHARS`).
   - **Output Format:** Structured JSON matching the coordinator placement schema (`agents/coordinator_schema.py`), stamped with `prompt_version`.
-  - **Known Limitations:** Non-dictionary model responses raise `ValueError`; long inputs past 8,000 / 4,000 chars are truncated prior to prompt assembly.
+  - **Known Limitations:** Non-dictionary model responses raise `ValueError`; long inputs past configured limits are truncated prior to prompt assembly.

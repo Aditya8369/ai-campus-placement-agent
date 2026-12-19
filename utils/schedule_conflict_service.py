@@ -46,8 +46,10 @@ def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
 
 
 def _table_columns(conn: sqlite3.Connection, table_name: str) -> Set[str]:
+    from utils.sql_safety import build_pragma_table_info_sql
+
     cursor = conn.cursor()
-    cursor.execute(f"PRAGMA table_info({table_name})")
+    cursor.execute(build_pragma_table_info_sql(table_name))
     return {str(row[1]) for row in cursor.fetchall()}
 
 
