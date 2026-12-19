@@ -220,15 +220,19 @@ def get_cohort_benchmarks(
                 )
                 params.extend([kw, kw, kw])
 
-            where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-            query = f"""
-                SELECT cb.* FROM cohort_benchmarks cb
-                LEFT JOIN analyses a ON cb.analysis_id = a.id
-                LEFT JOIN users u ON a.student_id = u.id
-                {where_clause}
-                ORDER BY cb.overall_score DESC, cb.ats_score DESC, cb.job_match_score DESC
-                LIMIT ? OFFSET ?
-            """
+            from utils.sql_safety import build_where_sql
+
+            where_clause = build_where_sql(conditions)
+            query_parts = [
+                "SELECT cb.* FROM cohort_benchmarks cb",
+                "LEFT JOIN analyses a ON cb.analysis_id = a.id",
+                "LEFT JOIN users u ON a.student_id = u.id",
+            ]
+            if where_clause:
+                query_parts.append(where_clause)
+            query_parts.append("ORDER BY cb.overall_score DESC, cb.ats_score DESC, cb.job_match_score DESC")
+            query_parts.append("LIMIT ? OFFSET ?")
+            query = " ".join(query_parts)
             params.extend([limit, offset])
 
             cursor.execute(query, params)
@@ -270,27 +274,26 @@ def get_cohort_stats(
                 conditions.append("cb.grad_year = ?")
                 params.append(int(grad_year))
 
-            where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+            from utils.sql_safety import build_where_sql
 
-            cursor.execute(
-                f"""
-                SELECT
-                    COUNT(*) as total_students,
-                    COALESCE(AVG(cb.ats_score), 0) as avg_ats,
-                    COALESCE(AVG(cb.job_match_score), 0) as avg_match,
-                    COALESCE(AVG(cb.overall_score), 0) as avg_overall,
-                    COALESCE(MAX(cb.overall_score), 0) as max_overall,
-                    COALESCE(SUM(CASE WHEN cb.tier = 'Platinum' THEN 1 ELSE 0 END), 0) as platinum_count,
-                    COALESCE(SUM(CASE WHEN cb.tier = 'Gold' THEN 1 ELSE 0 END), 0) as gold_count,
-                    COALESCE(SUM(CASE WHEN cb.tier = 'Silver' THEN 1 ELSE 0 END), 0) as silver_count,
-                    COALESCE(SUM(CASE WHEN cb.tier = 'Bronze' THEN 1 ELSE 0 END), 0) as bronze_count
-                FROM cohort_benchmarks cb
-                LEFT JOIN analyses a ON cb.analysis_id = a.id
-                LEFT JOIN users u ON a.student_id = u.id
-                {where_clause}
-                """,
-                params,
-            )
+            where_clause = build_where_sql(conditions)
+            stats_parts = [
+                "SELECT COUNT(*) as total_students,",
+                "COALESCE(AVG(cb.ats_score), 0) as avg_ats,",
+                "COALESCE(AVG(cb.job_match_score), 0) as avg_match,",
+                "COALESCE(AVG(cb.overall_score), 0) as avg_overall,",
+                "COALESCE(MAX(cb.overall_score), 0) as max_overall,",
+                "COALESCE(SUM(CASE WHEN cb.tier = 'Platinum' THEN 1 ELSE 0 END), 0) as platinum_count,",
+                "COALESCE(SUM(CASE WHEN cb.tier = 'Gold' THEN 1 ELSE 0 END), 0) as gold_count,",
+                "COALESCE(SUM(CASE WHEN cb.tier = 'Silver' THEN 1 ELSE 0 END), 0) as silver_count,",
+                "COALESCE(SUM(CASE WHEN cb.tier = 'Bronze' THEN 1 ELSE 0 END), 0) as bronze_count",
+                "FROM cohort_benchmarks cb",
+                "LEFT JOIN analyses a ON cb.analysis_id = a.id",
+                "LEFT JOIN users u ON a.student_id = u.id",
+            ]
+            if where_clause:
+                stats_parts.append(where_clause)
+            cursor.execute(" ".join(stats_parts), params)
 
             stats = dict(cursor.fetchone())
             stats["avg_ats"] = round(float(stats.get("avg_ats", 0)), 1)
@@ -298,18 +301,16 @@ def get_cohort_stats(
             stats["avg_overall"] = round(float(stats.get("avg_overall", 0)), 1)
             stats["max_overall"] = round(float(stats.get("max_overall", 0)), 1)
 
-            cursor.execute(
-                f"""
-                SELECT cb.department, COUNT(*) as count
-                FROM cohort_benchmarks cb
-                LEFT JOIN analyses a ON cb.analysis_id = a.id
-                LEFT JOIN users u ON a.student_id = u.id
-                {where_clause}
-                GROUP BY cb.department
-                ORDER BY count DESC
-                """,
-                params,
-            )
+            dept_parts = [
+                "SELECT cb.department, COUNT(*) as count",
+                "FROM cohort_benchmarks cb",
+                "LEFT JOIN analyses a ON cb.analysis_id = a.id",
+                "LEFT JOIN users u ON a.student_id = u.id",
+            ]
+            if where_clause:
+                dept_parts.append(where_clause)
+            dept_parts.append("GROUP BY cb.department ORDER BY count DESC")
+            cursor.execute(" ".join(dept_parts), params)
             stats["department_breakdown"] = [dict(r) for r in cursor.fetchall()]
 
             return stats

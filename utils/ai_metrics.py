@@ -330,18 +330,20 @@ def get_ai_metrics_summary(
         where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
         # 1. Overall Aggregates (total, success, failure, avg latency, tokens)
-        cursor.execute(f"""
-            SELECT
-                COUNT(*) as total_calls,
-                SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as successful_calls,
-                SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) as failed_calls,
-                COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms,
-                COALESCE(SUM(token_count), 0) as total_tokens,
-                COALESCE(SUM(prompt_tokens), 0) as total_prompt_tokens,
-                COALESCE(SUM(candidate_tokens), 0) as total_candidate_tokens
-            FROM ai_call_metrics
-            {where_sql}
-        """, params)
+        overview_sql = " ".join(
+            [
+                "SELECT COUNT(*) as total_calls,",
+                "SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as successful_calls,",
+                "SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) as failed_calls,",
+                "COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms,",
+                "COALESCE(SUM(token_count), 0) as total_tokens,",
+                "COALESCE(SUM(prompt_tokens), 0) as total_prompt_tokens,",
+                "COALESCE(SUM(candidate_tokens), 0) as total_candidate_tokens",
+                "FROM ai_call_metrics",
+                where_sql,
+            ]
+        )
+        cursor.execute(overview_sql, params)
         overview_row = cursor.fetchone()
 
         total_calls = overview_row["total_calls"] if overview_row and overview_row["total_calls"] else 0
@@ -351,29 +353,28 @@ def get_ai_metrics_summary(
         failure_rate = round((failed_calls / total_calls) * 100, 2) if total_calls > 0 else 0.0
 
         # 2. Extract latencies to compute overall 95th percentile
-        cursor.execute(f"""
-            SELECT latency_ms
-            FROM ai_call_metrics
-            {where_sql}
-            ORDER BY latency_ms ASC
-        """, params)
+        cursor.execute(
+            " ".join(["SELECT latency_ms FROM ai_call_metrics", where_sql, "ORDER BY latency_ms ASC"]),
+            params,
+        )
         all_latencies = [float(r["latency_ms"]) for r in cursor.fetchall() if r["latency_ms"] is not None]
         p95_latency = calculate_p95(all_latencies)
 
         # 3. Daily Call Counts and Daily Latencies
-        cursor.execute(f"""
-            SELECT
-                date(timestamp) as call_date,
-                COUNT(*) as daily_total,
-                SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as daily_success,
-                SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) as daily_failed,
-                COALESCE(AVG(latency_ms), 0.0) as daily_avg_latency,
-                COALESCE(SUM(token_count), 0) as daily_tokens
-            FROM ai_call_metrics
-            {where_sql}
-            GROUP BY date(timestamp)
-            ORDER BY call_date DESC
-        """, params)
+        daily_sql = " ".join(
+            [
+                "SELECT date(timestamp) as call_date,",
+                "COUNT(*) as daily_total,",
+                "SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as daily_success,",
+                "SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) as daily_failed,",
+                "COALESCE(AVG(latency_ms), 0.0) as daily_avg_latency,",
+                "COALESCE(SUM(token_count), 0) as daily_tokens",
+                "FROM ai_call_metrics",
+                where_sql,
+                "GROUP BY date(timestamp) ORDER BY call_date DESC",
+            ]
+        )
+        cursor.execute(daily_sql, params)
         daily_rows = cursor.fetchall()
 
         # Query latencies grouped by day for accurate daily p95
@@ -391,12 +392,10 @@ def get_ai_metrics_summary(
                 daily_where_clause += " AND LOWER(feature) = LOWER(?)"
                 daily_params.append(feature.strip().lower())
 
-            cursor.execute(f"""
-                SELECT latency_ms
-                FROM ai_call_metrics
-                {daily_where_clause}
-                ORDER BY latency_ms ASC
-            """, daily_params)
+            cursor.execute(
+                " ".join(["SELECT latency_ms FROM ai_call_metrics", daily_where_clause, "ORDER BY latency_ms ASC"]),
+                daily_params,
+            )
             d_lats = [float(r["latency_ms"]) for r in cursor.fetchall() if r["latency_ms"] is not None]
             d_p95 = calculate_p95(d_lats)
 
@@ -415,16 +414,17 @@ def get_ai_metrics_summary(
         error_where_sql = "WHERE success = 0 AND error_type IS NOT NULL AND error_type != ''"
         if where_clauses:
             error_where_sql += " AND " + " AND ".join(where_clauses)
-        cursor.execute(f"""
-            SELECT
-                error_type,
-                COUNT(*) as count,
-                MAX(timestamp) as last_occurred
-            FROM ai_call_metrics
-            {error_where_sql}
-            GROUP BY error_type
-            ORDER BY count DESC
-        """, params)
+        cursor.execute(
+            " ".join(
+                [
+                    "SELECT error_type, COUNT(*) as count, MAX(timestamp) as last_occurred",
+                    "FROM ai_call_metrics",
+                    error_where_sql,
+                    "GROUP BY error_type ORDER BY count DESC",
+                ]
+            ),
+            params,
+        )
         error_rows = cursor.fetchall()
 
         common_errors = []
@@ -439,19 +439,21 @@ def get_ai_metrics_summary(
             })
 
         # 5. Feature Breakdown Table (analysis, interview, outreach)
-        cursor.execute(f"""
-            SELECT
-                feature,
-                COUNT(*) as call_count,
-                SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as success_count,
-                SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) as failure_count,
-                COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms,
-                COALESCE(SUM(token_count), 0) as total_tokens
-            FROM ai_call_metrics
-            {where_sql}
-            GROUP BY feature
-            ORDER BY call_count DESC
-        """, params)
+        cursor.execute(
+            " ".join(
+                [
+                    "SELECT feature, COUNT(*) as call_count,",
+                    "SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as success_count,",
+                    "SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) as failure_count,",
+                    "COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms,",
+                    "COALESCE(SUM(token_count), 0) as total_tokens",
+                    "FROM ai_call_metrics",
+                    where_sql,
+                    "GROUP BY feature ORDER BY call_count DESC",
+                ]
+            ),
+            params,
+        )
         feature_rows = cursor.fetchall()
 
         feature_breakdown = []
@@ -470,19 +472,21 @@ def get_ai_metrics_summary(
             })
 
         # 6. Model Breakdown Table
-        cursor.execute(f"""
-            SELECT
-                model,
-                COUNT(*) as call_count,
-                SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as success_count,
-                SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) as failure_count,
-                COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms,
-                COALESCE(SUM(token_count), 0) as total_tokens
-            FROM ai_call_metrics
-            {where_sql}
-            GROUP BY model
-            ORDER BY call_count DESC
-        """, params)
+        cursor.execute(
+            " ".join(
+                [
+                    "SELECT model, COUNT(*) as call_count,",
+                    "SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) as success_count,",
+                    "SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) as failure_count,",
+                    "COALESCE(AVG(latency_ms), 0.0) as avg_latency_ms,",
+                    "COALESCE(SUM(token_count), 0) as total_tokens",
+                    "FROM ai_call_metrics",
+                    where_sql,
+                    "GROUP BY model ORDER BY call_count DESC",
+                ]
+            ),
+            params,
+        )
         model_rows = cursor.fetchall()
 
         model_breakdown = []
@@ -501,14 +505,18 @@ def get_ai_metrics_summary(
             })
 
         # 7. Recent Invocations (sanitized metadata, last 50)
-        cursor.execute(f"""
-            SELECT id, timestamp, feature, agent_name, model, latency_ms, token_count,
-                   prompt_tokens, candidate_tokens, success, outcome, error_type
-            FROM ai_call_metrics
-            {where_sql}
-            ORDER BY timestamp DESC
-            LIMIT 50
-        """, params)
+        cursor.execute(
+            " ".join(
+                [
+                    "SELECT id, timestamp, feature, agent_name, model, latency_ms, token_count,",
+                    "prompt_tokens, candidate_tokens, success, outcome, error_type",
+                    "FROM ai_call_metrics",
+                    where_sql,
+                    "ORDER BY timestamp DESC LIMIT 50",
+                ]
+            ),
+            params,
+        )
         recent_calls = [dict(r) for r in cursor.fetchall()]
 
         last_24h_agent_telemetry = _compute_window_agent_telemetry_from_cursor(
@@ -619,22 +627,18 @@ def export_ai_metrics_csv(
 
         where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
 
-        cursor.execute(f"""
-            SELECT
-                id,
-                timestamp,
-                feature,
-                model,
-                latency_ms,
-                token_count,
-                prompt_tokens,
-                candidate_tokens,
-                success,
-                COALESCE(error_type, '') as error_type
-            FROM ai_call_metrics
-            {where_sql}
-            ORDER BY timestamp DESC
-        """, params)
+        cursor.execute(
+            " ".join(
+                [
+                    "SELECT id, timestamp, feature, model, latency_ms, token_count,",
+                    "prompt_tokens, candidate_tokens, success, COALESCE(error_type, '') as error_type",
+                    "FROM ai_call_metrics",
+                    where_sql,
+                    "ORDER BY timestamp DESC",
+                ]
+            ),
+            params,
+        )
         rows = cursor.fetchall()
 
         output = io.StringIO()

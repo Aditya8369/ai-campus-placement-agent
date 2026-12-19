@@ -25,6 +25,7 @@ DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "instance", "
 def _get_db_connection() -> sqlite3.Connection:
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -80,10 +81,12 @@ class BulkApplicationsService:
         params = parameters or {}
         conn = _get_db_connection()
         try:
+            from utils.sql_safety import placeholder_list
+
             with conn:
                 # 1. Filter only IDs that belong to the user
-                placeholders = ",".join("?" for _ in application_ids)
-                check_query = f"SELECT id FROM applications WHERE user_id = ? AND id IN ({placeholders})"
+                placeholders = placeholder_list(len(application_ids))
+                check_query = "SELECT id FROM applications WHERE user_id = ? AND id IN (" + placeholders + ")"
                 rows = conn.execute(check_query, [user_id] + application_ids).fetchall()
                 authorized_ids = [r["id"] for r in rows]
 
@@ -95,7 +98,7 @@ class BulkApplicationsService:
                         "message": "No matching applications owned by this user."
                     }
 
-                auth_placeholders = ",".join("?" for _ in authorized_ids)
+                auth_placeholders = placeholder_list(len(authorized_ids))
 
                 # 2. Execute requested action
                 if action == "status_update":
@@ -103,19 +106,19 @@ class BulkApplicationsService:
                     if not new_status or new_status not in cls.VALID_STATUSES:
                         raise ValueError(f"Invalid status '{new_status}'.")
                     conn.execute(
-                        f"UPDATE applications SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN ({auth_placeholders})",
+                        "UPDATE applications SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN (" + auth_placeholders + ")",
                         [new_status] + authorized_ids
                     )
 
                 elif action == "archive":
                     conn.execute(
-                        f"UPDATE applications SET status = 'archived', updated_at = CURRENT_TIMESTAMP WHERE id IN ({auth_placeholders})",
+                        "UPDATE applications SET status = 'archived', updated_at = CURRENT_TIMESTAMP WHERE id IN (" + auth_placeholders + ")",
                         authorized_ids
                     )
 
                 elif action == "delete":
                     conn.execute(
-                        f"DELETE FROM applications WHERE id IN ({auth_placeholders})",
+                        "DELETE FROM applications WHERE id IN (" + auth_placeholders + ")",
                         authorized_ids
                     )
 
@@ -125,7 +128,7 @@ class BulkApplicationsService:
                         raise ValueError("Tag parameter is required for add_tag action.")
                     # In applications table, update notes or tag field
                     conn.execute(
-                        f"UPDATE applications SET notes = notes || ' [Tag: ' || ? || ']', updated_at = CURRENT_TIMESTAMP WHERE id IN ({auth_placeholders})",
+                        "UPDATE applications SET notes = notes || ' [Tag: ' || ? || ']', updated_at = CURRENT_TIMESTAMP WHERE id IN (" + auth_placeholders + ")",
                         [tag] + authorized_ids
                     )
 

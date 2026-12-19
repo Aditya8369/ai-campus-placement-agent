@@ -68,7 +68,8 @@ def _migration_001_core_schema(cursor: sqlite3.Cursor) -> None:
             evaluation_json TEXT NOT NULL DEFAULT '{}',
             attempt_number INTEGER NOT NULL DEFAULT 1,
             submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(session_id, question_index)
+            UNIQUE(session_id, question_index),
+            FOREIGN KEY (session_id) REFERENCES interviews (id) ON DELETE CASCADE
         )
     """)
     cursor.execute("""
@@ -267,8 +268,10 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_job_app_contacts_app ON job_application_contacts (application_id, student_id)")
 
     # Ensure deadline_date (#477) and metadata columns are verified in job_applications
+    from utils.sql_safety import build_alter_add_column_sql
+
     app_cols = set(get_table_columns(cursor, "job_applications"))
-    for col_name, col_def in [
+    migration_003_cols = (
         ("location", "TEXT DEFAULT 'Remote'"),
         ("job_type", "TEXT DEFAULT 'Full-Time'"),
         ("experience_level", "TEXT DEFAULT 'Entry-Level'"),
@@ -278,9 +281,19 @@ def _migration_003_tracker_and_events(cursor: sqlite3.Cursor) -> None:
         ("resume_version", "INTEGER"),
         ("job_description_snapshot", "TEXT"),
         ("tags", "TEXT DEFAULT ''"),
-    ]:
+    )
+    allowed_names = {c[0] for c in migration_003_cols}
+    for col_name, col_def in migration_003_cols:
         if col_name not in app_cols:
-            cursor.execute(f"ALTER TABLE job_applications ADD COLUMN {col_name} {col_def}")
+            cursor.execute(
+                build_alter_add_column_sql(
+                    "job_applications",
+                    col_name,
+                    col_def,
+                    table_allowlist={"job_applications"},
+                    column_allowlist=allowed_names,
+                )
+            )
 
 
 def _migration_004_coding_practice_and_interviews(cursor: sqlite3.Cursor) -> None:
@@ -1076,6 +1089,48 @@ def _migration_023_hackathon_achievements(cursor: sqlite3.Cursor) -> None:
     cursor.execute(
         "CREATE INDEX IF NOT EXISTS idx_hackathons_student_result "
         "ON hackathon_achievements(student_id, result)"
+def _migration_023_extempore_attempts(cursor: sqlite3.Cursor) -> None:
+    """Create extempore_attempts table for 1-minute speaking practice history (#2215)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS extempore_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            topic_id TEXT NOT NULL,
+            topic_title TEXT NOT NULL,
+            category TEXT NOT NULL,
+            input_mode TEXT NOT NULL DEFAULT 'typed',
+            duration_seconds INTEGER NOT NULL DEFAULT 60,
+            word_count INTEGER NOT NULL DEFAULT 0,
+            words_per_minute REAL NOT NULL DEFAULT 0.0,
+            filler_count INTEGER NOT NULL DEFAULT 0,
+            structure_score INTEGER NOT NULL DEFAULT 0,
+            overall_score INTEGER NOT NULL DEFAULT 0,
+            transcript TEXT NOT NULL,
+            feedback_json TEXT NOT NULL DEFAULT '{}',
+def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
+    """Create email_writing_attempts table for workplace & recruiter email draft practice (#2216)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS email_writing_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            scenario_id TEXT NOT NULL,
+            scenario_title TEXT NOT NULL,
+            attempt_number INTEGER NOT NULL DEFAULT 1,
+            student_subject TEXT NOT NULL,
+            student_body TEXT NOT NULL,
+            overall_score INTEGER NOT NULL DEFAULT 0,
+            scores_json TEXT NOT NULL DEFAULT '{}',
+            feedback_json TEXT NOT NULL DEFAULT '{}',
+            suggested_subject TEXT NOT NULL DEFAULT '',
+            suggested_body TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_extempore_student_created "
+        "ON extempore_attempts(student_id, created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_ew_attempts_student_scenario "
+        "ON email_writing_attempts(student_id, scenario_id, created_at DESC)"
     )
 
 
@@ -1103,6 +1158,8 @@ MIGRATIONS: List[Migration] = [
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
     Migration("023_hackathon_achievements", "Create hackathon_achievements table for hackathon/contest tracking and resume bullets", _migration_023_hackathon_achievements),
+    Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
+    Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
 ]
 
 

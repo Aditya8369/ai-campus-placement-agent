@@ -1,0 +1,186 @@
+{
+  "version": "1.0",
+  "description": "Curated workplace and recruiter email communication practice scenarios for campus placement candidates.",
+  "scenarios": [
+    {
+      "id": "deadline_extension",
+      "title": "Ask Recruiter for Offer Acceptance Deadline Extension",
+      "category": "Recruiter Communication",
+      "difficulty": "Intermediate",
+      "recipient": "Campus Recruiter",
+      "prompt": "You received a full-time offer from NovaPay with a Friday acceptance deadline, but another shortlisted company's final interview takes place next Tuesday. Write a polite email asking for a 5-day extension.",
+      "key_elements": [
+        "Express genuine enthusiasm for the NovaPay offer.",
+        "Specify the exact requested extension date cleanly.",
+        "Avoid naming competing companies or sounding transactional."
+      ],
+      "model_subject": "Request for Offer Decision Extension – Software Engineer Offer",
+      "model_body": "Dear Hiring Team,\n\nThank you very much for extending the offer to join NovaPay as a Software Engineer. I am genuinely excited about the team and the payments infrastructure problems you shared during my interviews.\n\nTo make a thoughtful commitment with my family and academic advisors, could I kindly request an extension on the acceptance deadline until next Wednesday?\n\nPlease let me know if that timeline works for your recruiting team. Thank you again for your time and consideration.\n\nBest regards,\nAarav Mehta"
+    },
+    {
+      "id": "interview_reschedule",
+      "title": "Reschedule Campus Interview Clashing With Exam",
+      "category": "Interview Scheduling",
+      "difficulty": "Beginner",
+      "recipient": "Recruiting Coordinator",
+      "prompt": "Your technical round for FinGrid is scheduled for Thursday at 10:00 AM, which overlaps directly with a mandatory university semester exam. Ask politely to move the interview.",
+      "key_elements": [
+        "Alert the coordinator immediately with zero excuses.",
+        "Offer 2 clear alternative time windows.",
+        "Reaffirm enthusiasm for the FinGrid role."
+      ],
+      "model_subject": "Request to Reschedule Technical Interview – Backend Engineer",
+      "model_body": "Dear Recruiting Team,\n\nThank you for shortlisting me for the Backend Engineer technical interview at FinGrid. I am looking forward to speaking with your engineering team.\n\nUnfortunately, the proposed slot on Thursday at 10:00 AM conflicts directly with a mandatory university semester examination. Would it be possible to reschedule to Thursday after 3:00 PM IST or anytime on Friday?\n\nI apologize for any inconvenience and appreciate your flexibility.\n\nBest regards,\nRiya Nair"
+    },
+    {
+      "id": "recruiter_followup",
+      "title": "Seven-Day Post-Interview Status Check-In",
+      "category": "Recruiter Follow-Up",
+      "difficulty": "Beginner",
+      "recipient": "Talent Acquisition Specialist",
+      "prompt": "It has been 7 business days since your final panel interview at CloudNest and you have not heard back yet. Write a concise follow-up asking for a timeline update without sounding pushy.",
+      "key_elements": [
+        "Reference the exact role and final interview date.",
+        "Keep it short (under 150 words) and upbeat.",
+        "Ask politely about next steps or updated timeline."
+      ],
+      "model_subject": "Follow-Up: Final Round Interview for SDE-1 at CloudNest",
+      "model_body": "Dear Talent Acquisition Team,\n\nI hope your week is going well. I wanted to follow up on my final round interview for the Software Development Engineer role at CloudNest last Tuesday.\n\nSpeaking with the engineering panel further strengthened my interest in joining your distributed systems team. Whenever convenient, could you share an update on the hiring timeline or let me know if you need any additional information from me?\n\nThank you again for your time and support throughout the process.\n\nBest regards,\nKaran Joshi"
+    },
+    {
+      "id": "offer_clarification",
+      "title": "Clarify CTC Breakdown & Relocation Stipend",
+      "category": "Offer & Compensation",
+      "difficulty": "Intermediate",
+      "recipient": "HR Partner",
+      "prompt": "You received an offer letter mentioning a total package of 12 LPA, but fixed base salary, joining bonus clawback terms, and relocation support are unclear. Ask HR politely for clarification.",
+      "key_elements": [
+        "Express appreciation for the written offer first.",
+        "List questions cleanly in numbered/bulleted points.",
+        "Keep tone collaborative and fact-seeking rather than demanding."
+      ],
+      "model_subject": "Clarification Questions on Compensation Breakdown – Data Analyst Offer",
+      "model_body": "Dear HR Team,\n\nThank you very much for sharing the formal offer letter for the Data Analyst position. I am thrilled about the opportunity to join the team.\n\nBefore completing my acceptance formalities, could you please help clarify two points in the compensation structure?\n1. What is the exact fixed base versus variable/bonus split within the annual package?\n2. Does the relocation allowance require receipts, and what is the minimum tenure condition on the joining bonus?\n\nThank you for your help, and I look forward to hearing from you.\n\nBest regards,\nSneha Kulkarni"
+    },
+    {
+      "id": "project_delay_manager",
+      "title": "Report Internship Task Slippage to Manager",
+      "category": "Workplace Communication",
+      "difficulty": "Intermediate",
+      "recipient": "Engineering Manager",
+      "prompt": "During your summer internship, you discover that migrating an API module will take 2 extra days due to an undocumented schema mismatch. Inform your manager early with options.",
+      "key_elements": [
+        "State the slippage and root cause upfront in the first paragraph.",
+        "Propose concrete mitigation options (MVP fallback vs 2-day push).",
+        "Commit to a realistic revised ETA."
+      ],
+      "model_subject": "Status Update: API Migration ETA & Proposed Mitigation",
+      "model_body": "Dear Engineering Lead,\n\nI am writing to share an early timeline update on the authentication API migration originally targeted for Wednesday.\n\nWhile integrating the staging fixtures today, I uncovered an undocumented schema mismatch in legacy token payloads that adds roughly two days of mapping and verification tests. We have two options:\n- Ship the core login flow by Wednesday with a compatibility adapter for legacy fields, or\n- Deliver the full unified schema on Friday afternoon after end-to-end integration tests pass.\n\nI recommend the second option to keep test coverage intact, unless Wednesday's demo requires early login access. Please let me know which path you prefer.\n\nBest regards,\nVikram Rao"
+    },
+    {
+      "id": "take_home_extension",
+      "title": "Request Extra Time on Take-Home Coding Assignment",
+      "category": "Assessment & Deadlines",
+      "difficulty": "Beginner",
+      "recipient": "Hiring Team",
+      "prompt": "You received a 48-hour take-home backend assignment just as your team capstone project presentation was scheduled. Politely ask for an additional 24 hours before submission.",
+      "key_elements": [
+        "Make the request well before the deadline expires.",
+        "Cite the academic commitment concisely without oversharing.",
+        "Commit to a specific revised submission timestamp."
+      ],
+      "model_subject": "Extension Request for Backend Take-Home Assignment – MetricWave",
+      "model_body": "Dear MetricWave Hiring Team,\n\nThank you for sending over the backend take-home assignment. I have reviewed the specification and am excited to build a clean, well-tested solution.\n\nBecause I have my mandatory final-year capstone project evaluation tomorrow morning, could I request a 24-hour extension to submit the repository by Thursday at 6:00 PM IST instead of Wednesday?\n\nThank you for understanding, and I look forward to sharing my work.\n\nBest regards,\nMeera Desai"
+    },
+    {
+      "id": "missing_documents_hr",
+      "title": "Explain Delayed Official Transcript for Onboarding",
+      "category": "Onboarding & HR",
+      "difficulty": "Beginner",
+      "recipient": "Onboarding Coordinator",
+      "prompt": "HR asked for your final-semester official mark sheet for background verification by Monday, but your university controller of examinations takes two more weeks to issue it. Write to HR.",
+      "key_elements": [
+        "Attach/offer an interim provisional transcript or university letter.",
+        "Give a clear expected date for the official document.",
+        "Keep communication proactive and reassuring."
+      ],
+      "model_subject": "Background Verification Update: Official Mark Sheet Timeline",
+      "model_body": "Dear Onboarding Team,\n\nThank you for guiding me smoothly through the pre-joining verification steps.\n\nOur university Examination Office confirmed that consolidated official mark sheets for the graduating batch will be issued in two weeks (expected by May 28). In the meantime, I can upload the signed provisional grade sheet and an official registrar letter confirming all credits are completed.\n\nPlease let me know if that interim documentation works for verification.\n\nBest regards,\nDevansh Kapoor"
+    },
+    {
+      "id": "cold_referral_alumni",
+      "title": "Polite Alumni Referral Ask With Personal Context",
+      "category": "Networking & Referrals",
+      "difficulty": "Intermediate",
+      "recipient": "Senior Alumnus Engineer",
+      "prompt": "An alumnus from your college works on the ML platform team at ScaleGrid, where an ML Engineer Intern role just opened. Write a respectful email introducing yourself and asking for a referral if comfortable.",
+      "key_elements": [
+        "Reference shared campus or technical work sincerely.",
+        "Keep self-pitch concise (2-3 relevant highlights).",
+        "Make the referral ask low-pressure."
+      ],
+      "model_subject": "Fellow Campus Alumnus – ML Platform Intern Opening at ScaleGrid",
+      "model_body": "Dear Ananya,\n\nI hope you are doing well. As a final-year CSE student from NIT, I enjoyed reading your recent engineering post on feature-store caching at ScaleGrid.\n\nI noticed the ML Engineer Intern role just opened on your team. Over the past year, I built a PyTorch latency profiler and interned on batch inference pipelines using Python and SQL. If you feel my background fits, would you be open to referring me or sharing any advice on the application?\n\nI have attached my resume below for convenience—no pressure at all if your schedule is packed.\n\nBest regards,\nTanya Bansal"
+    },
+    {
+      "id": "bug_report_escalation",
+      "title": "Escalate Critical Production Bug to Cross-Team Owner",
+      "category": "Workplace Communication",
+      "difficulty": "Advanced",
+      "recipient": "Payments Platform Lead",
+      "prompt": "You spot a retry bug in another team's webhook service causing duplicate notifications during campus peak load. Write a collaborative, zero-blame escalation email.",
+      "key_elements": [
+        "Summarize impact and reproduction steps clearly.",
+        "Keep tone collaborative (never blameful).",
+        "Offer assistance with testing or a minimal PR."
+      ],
+      "model_subject": "Collaboration Request: Duplicate Webhook Retries Observed Under Load",
+      "model_body": "Dear Payments Platform Team,\n\nWhile testing peak checkout throughput in staging today, we observed duplicate webhook deliveries when upstream requests timed out after 5 seconds.\n\nKey details for quick reproduction:\n- Endpoint: `/v2/webhooks/dispatch` under >=200 req/s\n- Observation: Retries fired without an idempotency key header, creating duplicate receipt events.\n\nHappy to share request traces or pair on a small idempotency-key guard today if helpful. Let us know what works best for your team.\n\nBest regards,\nSiddharth Menon"
+    },
+    {
+      "id": "thank_you_technical",
+      "title": "Thank-You Email After Challenging Technical Round",
+      "category": "Recruiter Follow-Up",
+      "difficulty": "Beginner",
+      "recipient": "Senior Interviewer",
+      "prompt": "You finished a deep 60-minute system design interview discussing caching trade-offs and database sharding. Send a concise thank-you email reinforcing one key insight.",
+      "key_elements": [
+        "Thank the interviewer within 24 hours.",
+        "Reference one genuine technical detail discussed.",
+        "Keep concise and warm without sounding generic."
+      ],
+      "model_subject": "Thank You – System Design Interview for Software Engineer Role",
+      "model_body": "Dear Interviewer,\n\nThank you very much for taking the time to discuss the distributed feed architecture and read-through caching trade-offs with me today.\n\nOur conversation about mitigating hot-key spikes during campus result releases gave me a clearer picture of the scale your engineering team solves daily, and made me even more excited to contribute.\n\nBest regards,\nNikhil Verma"
+    },
+    {
+      "id": "decline_accepted_offer_ethically",
+      "title": "Withdraw Respectfully Before Joining After Exceptional Shift",
+      "category": "Offer & Compensation",
+      "difficulty": "Advanced",
+      "recipient": "HR Lead",
+      "prompt": "Two months before joining, you decide to pursue a funded MS research offer instead of joining a full-time corporate role. Write a respectful, accountable email.",
+      "key_elements": [
+        "Take clear accountability and inform HR as early as possible.",
+        "Avoid vague excuses; express sincere gratitude.",
+        "Leave the bridge positive and respectful."
+      ],
+      "model_subject": "Important Update Regarding Upcoming Full-Time Joining – Aditya Sen",
+      "model_body": "Dear HR Team,\n\nI am writing with an early update regarding my upcoming July joining as a Software Engineer. After receiving admission to a funded graduate research program that begins this fall, I have decided to pursue higher studies and must respectfully withdraw from the cohort.\n\nI deeply appreciate the time your team invested during interviews and wanted to share this decision as early as possible so you can reallocate the seat cleanly. Thank you again for your support and understanding.\n\nSincerely,\nAditya Sen"
+    },
+    {
+      "id": "negotiate_start_date",
+      "title": "Request Later Joining Date Due to Convocation / Relocation",
+      "category": "Onboarding & HR",
+      "difficulty": "Intermediate",
+      "recipient": "University Recruiting Lead",
+      "prompt": "Your offer lists a joining date of June 1, two days before your mandatory university convocation and thesis defense clearance. Request shifting joining to June 15.",
+      "key_elements": [
+        "Confirm clear enthusiasm for joining.",
+        "Give exact academic dates creating the overlap.",
+        "Propose a clean target onboarding cohort date."
+      ],
+      "model_subject": "Joining Date Request: Shifting Start Date to June 15 – SDE-1",
+      "model_body": "Dear Recruiting Team,\n\nThank you once again for welcoming me into the upcoming engineering cohort. I am very excited to start my career with the team.\n\nMy university's mandatory thesis clearance and convocation take place on June 3 in a different city. Would it be possible to move my joining date from June 1 to June 15 so I can complete graduation formalities and relocate cleanly before Day 1?\n\nThank you for considering this request, and please let me know if June 15 aligns with your onboarding batch.\n\nBest regards,\nPooja Bhat"
+    }
+  ]
+}

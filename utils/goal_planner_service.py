@@ -213,7 +213,12 @@ class PreparationGoalPlannerService:
             conn.close()
             return False
 
-        query = f"UPDATE preparation_goals SET {', '.join(updates)} WHERE id = ? AND student_id = ?"
+        from utils.sql_safety import require_valid_identifier
+
+        for clause in updates:
+            require_valid_identifier(clause.split("=", 1)[0].strip(), kind="column")
+
+        query = "UPDATE preparation_goals SET " + ", ".join(updates) + " WHERE id = ? AND student_id = ?"
         params.extend([goal_id, student_id])
 
         cursor.execute(query, tuple(params))

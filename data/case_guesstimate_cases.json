@@ -1,0 +1,459 @@
+{
+  "version": "1.0",
+  "description": "Curated market-sizing guesstimates and business case problems for consulting, analytics, and business roles.",
+  "cases": [
+    {
+      "id": "case_01",
+      "title": "Coffee Cups Sold Daily in Bengaluru",
+      "category": "Guesstimate / Market Sizing",
+      "difficulty": "Beginner",
+      "prompt": "Estimate the number of disposable coffee cups sold per day across cafes and quick-service kiosks in Bengaluru.",
+      "context": "Include office districts, college hubs, and weekend retail footfall.",
+      "clarifying_prompts": [
+        "Does the scope include filter-coffee darshinis or only modern cafe chains and kiosks?",
+        "Should reusable dine-in mugs be excluded so only disposable cups are counted?"
+      ],
+      "key_dimensions": ["population segmentation", "coffee drinkers %", "out-of-home frequency", "disposable share"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Confirm geography (greater Bengaluru ~1.3 crore / 13M residents) and whether darshinis count alongside branded cafes.",
+          "Exclude home-brewed and dine-in ceramic cups."
+        ],
+        "issue_tree": [
+          "Segment population into Working Tech Professionals (~4M), College Students (~1.5M), and Other Adults (~4M).",
+          "Estimate share buying cafe/kiosk coffee on a typical day (e.g., 15% of tech workers = 600k, 10% of students = 150k, 5% of others = 200k).",
+          "Multiply by cups per buyer per day (~1.2) and disposable cup ratio (~85%)."
+        ],
+        "sample_math": "0.85 * ((600,000 + 150,000 + 200,000) * 1.2) ≈ 970,000 disposable cups/day (~1M cups/day).",
+        "sanity_check": "With ~5,000 cafes/kiosks serving ~200 disposable cups/day on average, 5,000 * 200 = 1M cups/day matches."
+      }
+    },
+    {
+      "id": "case_02",
+      "title": "Annual Smartphone Chargers Sold in India",
+      "category": "Guesstimate / Market Sizing",
+      "difficulty": "Beginner",
+      "prompt": "Estimate the annual unit sales volume of standalone smartphone wall chargers sold separately from phone boxes in India.",
+      "context": "Account for replacement demand and OEM in-box charger removals.",
+      "clarifying_prompts": [
+        "Should chargers bundled inside new phone retail boxes be excluded?",
+        "Are car chargers and wireless charging pads excluded?"
+      ],
+      "key_dimensions": ["smartphone installed base", "replacement cycle", "unbundled new phones", "aftermarket share"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Focus purely on standalone AC adapter bricks sold separately (both OEM and third-party).",
+          "Exclude power banks and wireless pads."
+        ],
+        "issue_tree": [
+          "Segment demand into (A) New phones shipped without an in-box charger (~20% of ~150M annual shipments = 30M; assume 60% buy a brick -> 18M) and (B) Replacement/extra chargers across ~700M active smartphones.",
+          "Replacement lifecycle averages ~2.5 years -> ~40% replace/add annually -> 280M? Filter active extra-adapter buyers (~15% per year = ~105M)."
+        ],
+        "sample_math": "18M (unbundled new phone buyers) + 105M (replacement/spare adapters) ≈ 123M standalone wall chargers/year.",
+        "sanity_check": "At an average selling price of ₹500, total aftermarket retail market size is ~₹6,150 crore (~$740M)."
+      }
+    },
+    {
+      "id": "case_03",
+      "title": "Campus Canteen Revenue Drop Investigation",
+      "category": "Business Case / Profitability",
+      "difficulty": "Beginner",
+      "prompt": "Your university's main student canteen has seen monthly profit drop by 25% over the past two quarters despite stable enrollment. Diagnose why and recommend fixes.",
+      "context": "Think across both Revenue (volume x price/mix) and Cost (fixed + variable) drivers.",
+      "clarifying_prompts": [
+        "Did total order count decline, average order value drop, or did food/labor costs surge?",
+        "Have new external food delivery discounts or nearby kiosks opened recently?"
+      ],
+      "key_dimensions": ["revenue vs cost split", "footfall vs ticket size", "cogs and wastage", "competitor impact"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Check if the 25% drop occurred uniformly across breakfast, lunch, and evening snacks.",
+          "Ask whether ingredient prices (dairy, oil) increased during the same two quarters."
+        ],
+        "issue_tree": [
+          "Profit = Revenue - Costs.",
+          "Revenue = Orders/day x Avg Order Value (check queue drop-offs, cashless outages, app delivery competition).",
+          "Costs = Fixed (rent, kitchen staff) + Variable (raw ingredients, high spoilage on slow-moving menu items, power)."
+        ],
+        "sample_math": "If daily orders fell 15% (1,000 -> 850 at ₹80 AOV = -₹12k/day) while ingredient cost rose 4%, net margin compresses sharply.",
+        "sanity_check": "Verify top-5 SKUs: trimming perishable bottom-20% items and adding UPI self-checkout recovers throughput and cuts spoilage."
+      }
+    },
+    {
+      "id": "case_04",
+      "title": "Monthly Metro Ridership in Delhi",
+      "category": "Guesstimate / Market Sizing",
+      "difficulty": "Beginner",
+      "prompt": "Estimate the total number of passenger trips (boardings) on the Delhi Metro on a typical weekday.",
+      "context": "Include office commuters, students, and non-work travel.",
+      "clarifying_prompts": [
+        "Do we count a round trip as 2 trips and an interchange as 1 journey or 2?",
+        "Should NCR feeder extensions (Noida/Gurugram) be included?"
+      ],
+      "key_dimensions": ["network population catchment", "mode share", "commuter frequency", "capacity cross-check"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Count each end-to-end paid journey (round trip = 2 journeys; interchanges stay 1 journey).",
+          "Include NCR commuter towns served by DMRC lines."
+        ],
+        "issue_tree": [
+          "Catchment population ~30M -> Working/Student commuters (~45% = ~13.5M).",
+          "Public transit mode share ~30%, Metro share of transit ~45% -> ~1.8M daily metro users * 2 trips = 3.6M.",
+          "Add ~20% non-commute trips (shopping, airport, errands) -> ~4.3M trips."
+        ],
+        "sample_math": "~300 trains x 8 coaches x ~250 avg passengers per train run x ~7 round trips/day ≈ 4.2M-5M passenger trips/day.",
+        "sanity_check": "Supply-side capacity check confirms ~4-6 million weekday journeys aligns realistically with ~285 stations."
+      }
+    },
+    {
+      "id": "case_05",
+      "title": "Pricing Strategy for a Student Mock-Interview SaaS",
+      "category": "Business Case / Pricing & GTM",
+      "difficulty": "Beginner",
+      "prompt": "A placement-prep startup has built an AI mock-interview platform. Propose how it should price and package its offering for Indian college students and placement cells.",
+      "context": "Consider willingness to pay, B2C vs B2B college licensing, and freemium conversion.",
+      "clarifying_prompts": [
+        "Is the primary revenue target B2C individual students or B2B university placement cells?",
+        "What is the variable AI compute cost per mock interview hour?"
+      ],
+      "key_dimensions": ["unit economics/cogs", "willingness to pay", "b2c vs b2b segmentation", "freemium funnel"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Confirm variable AI API/audio processing cost (~₹5-₹15 per session) so margins stay positive.",
+          "Identify peak buying season (pre-placement 4 months)."
+        ],
+        "issue_tree": [
+          "Value-based & Cost-plus anchor: cost ~₹10/session, competing human coaching costs ₹1,000+.",
+          "B2C Tier: Free (2 mocks) -> Placement Season Pass (₹499 for 4 months, unlimited mocks).",
+          "B2B Institutional Tier: ₹250/student/year bundled cleanly via Training & Placement Office."
+        ],
+        "sample_math": "At ₹499 season pass and avg 12 AI sessions per user (~₹120 variable cost), gross margin is ~76% before acquisition cost.",
+        "sanity_check": "Batch B2B sales slash CAC vs solo B2C ads while giving students zero out-of-pocket friction."
+      }
+    },
+    {
+      "id": "case_06",
+      "title": "College Shuttle Fleet Sizing",
+      "category": "Guesstimate / Operations",
+      "difficulty": "Beginner",
+      "prompt": "Estimate how many electric campus shuttle buses a residential university with 12,000 students needs during morning peak hours.",
+      "context": "Hostel blocks are 2 km from academic blocks and 8:30-9:30 AM classes overlap.",
+      "clarifying_prompts": [
+        "What fraction of students live on campus vs walk/cycle?",
+        "What is the seating + standing capacity per shuttle and round-trip cycle time?"
+      ],
+      "key_dimensions": ["peak hour load", "mode split", "cycle turnaround time", "bus capacity"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Assume 75% live on campus (9,000) and ~50% have 9:00 AM peak classes -> 4,500 commuters in the peak 45-minute window.",
+          "Assume 40% walk/cycle and 60% want the shuttle (~2,700 riders)."
+        ],
+        "issue_tree": [
+          "Peak riders in 45 min = 2,700.",
+          "2 km route round trip + boarding/alighting = 15 minutes -> 3 round trips per shuttle during the 45-minute rush.",
+          "Shuttle capacity = 45 riders (seated + safe standing) -> 135 riders/shuttle across 3 trips."
+        ],
+        "sample_math": "2,700 / 135 = 20 active shuttles + 2 standby spares (10% charging/maintenance buffer) = 22 shuttles.",
+        "sanity_check": "With 20 active buses on a 15-min loop, headway is 45 seconds between departures—realistic for clearing queues."
+      }
+    },
+    {
+      "id": "case_07",
+      "title": "Quick-Commerce Delivery Rider Supply vs Order Surge",
+      "category": "Business Case / Operations",
+      "difficulty": "Intermediate",
+      "prompt": "A 10-minute grocery delivery app sees Saturday evening order cancellations spike from 3% to 14% in two Tier-1 zones, while dark-store inventory stockouts remain flat. Diagnose and solve.",
+      "context": "Evaluate fulfillment funnel, rider utilization, batching, and incentive design.",
+      "clarifying_prompts": [
+        "Are cancellations user-initiated after long ETAs or system-rejected due to zero rider assignment?",
+        "Did rain, festival traffic, or a competitor promo alter rider login hours?"
+      ],
+      "key_dimensions": ["rider supply vs demand curve", "eta promise accuracy", "batching and zone radius", "surge incentives"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Break cancellations into pre-dispatch timeout vs post-dispatch delay.",
+          "Check active riders per hour and average delivery trip time (minutes per drop)."
+        ],
+        "issue_tree": [
+          "Orders/hr exceeded Active Riders * Deliveries/rider/hr.",
+          "Supply drops: riders logging off due to high traffic time per trip lowering hourly pay.",
+          "Throughput drops: larger basket weights or longer outer-ring distances raise trip time from 12 min to 22 min."
+        ],
+        "sample_math": "If active riders drop 20% (100 -> 80) and trips/hr drop from 3.5 to 2.5, capacity drops 43% (350 -> 200 orders/hr).",
+        "sanity_check": "Temporarily shrink delivery radius by 500m, enable multi-order clustering on nearby drops, and deploy peak-slot guarantees."
+      }
+    },
+    {
+      "id": "case_08",
+      "title": "TAM for AI Interview Prep Software in India",
+      "category": "Guesstimate / Market Sizing",
+      "difficulty": "Intermediate",
+      "prompt": "Estimate the annual Total Addressable Market (TAM) in INR for AI-powered placement and interview preparation tools among Indian undergraduate/postgraduate students.",
+      "context": "Combine top-down enrollment data with willingness-to-pay tiers across college tiers.",
+      "clarifying_prompts": [
+        "Include engineering, MCA, and MBA/BBA cohorts targeting white-collar jobs or all degrees?",
+        "Calculate potential TAM assuming full target-segment pricing vs realistic SAM?"
+      ],
+      "key_dimensions": ["annual graduating cohorts", "tech/business relevance", "willingness to pay", "arpu"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Define TAM as annual active final/pre-final year college students in placement-oriented degrees (Engg/Tech ~1.5M/yr + MBA/Mgmt ~0.4M/yr + Commerce/Science targeting corporate ~2M/yr = ~3.9M, say 4M graduating cohort; active 2 years = ~8M total eligible students? Stick to ~4M annual job-seeking cohort).",
+          "Exclude UPSC/government-only exam candidates."
+        ],
+        "issue_tree": [
+          "Segment job-seeking grads (~4M/year): Tier-1/Private premium (20% = 0.8M @ ₹2,000/yr), Tier-2/3 value (50% = 2.0M @ ₹600/yr), Price-sensitive (30% = 1.2M @ ₹200/yr)."
+        ],
+        "sample_math": "(0.8M * ₹2,000) + (2.0M * ₹600) + (1.2M * ₹200) = ₹160 Cr + ₹120 Cr + ₹24 Cr ≈ ₹304 crore (~₹300 Cr/yr).",
+        "sanity_check": "Cross-check with B2B college side: ~4,000 active placement cells * ₹7.5L avg annual software budget ≈ ₹300 Cr confirms order of magnitude."
+      }
+    },
+    {
+      "id": "case_09",
+      "title": "Market Entry: EV Two-Wheeler Battery Swapping in Tier-2 Cities",
+      "category": "Business Case / Market Entry",
+      "difficulty": "Intermediate",
+      "prompt": "Should a venture-backed EV battery-swapping startup expand from metro cities into two Tier-2 university/industrial cities this year?",
+      "context": "Analyze demand density, unit economics, capex payback, and fleet partnerships.",
+      "clarifying_prompts": [
+        "Is the target user B2C commuters or B2B delivery/e-rickshaw fleets?",
+        "What is the upfront capex per swapping kiosk and target breakeven swaps/day?"
+      ],
+      "key_dimensions": ["fleet density & utilization", "capex payback", "competitive home charging", "partner strategy"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "In Tier-2 cities, residential independent houses often have easy overnight home plug-in charging—reducing commuter urgency.",
+          "Therefore B2B gig delivery fleets & intra-city logistics are the key anchor demand."
+        ],
+        "issue_tree": [
+          "Attractiveness: local EV delivery fleet size + daily km run (>80 km/day requires midday swap).",
+          "Economics: Swap station capex ₹10L -> contribution margin ₹15/swap -> need ~35 swaps/day to recover investment in <18 months.",
+          "Risk: Lower grid reliability and sparse geographic demand."
+        ],
+        "sample_math": "35 swaps/day * ₹15 margin * 30 days = ₹15,750/mo -> ₹1.89L/yr? Wait: need ~65 swaps/day (₹29k/mo -> ~₹3.5L/yr -> ~2.8 yr payback), or co-locate via fleet contracts guaranteeing baseline swaps.",
+        "sanity_check": "Enter ONLY one pilot city contingent on signing a 300-rider delivery fleet anchor before deploying stations."
+      }
+    },
+    {
+      "id": "case_10",
+      "title": "Airline Fuel Cost for Domestic Flights in India",
+      "category": "Guesstimate / Market Sizing",
+      "difficulty": "Intermediate",
+      "prompt": "Estimate the daily aviation turbine fuel (ATF) spend in INR for domestic commercial passenger flights across India.",
+      "context": "Structure from fleet size / daily departures, average flight duration, burn rate, and fuel price.",
+      "clarifying_prompts": [
+        "Focus on domestic commercial passenger routes only (excluding cargo and international legs)?",
+        "Assume an average narrow-body jet (A320/737 class)?"
+      ],
+      "key_dimensions": ["daily departures", "avg block hours", "fuel burn rate per hr", "atf price per litre"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Scope: domestic narrow-body commercial passenger operations (~3,000-3,500 departures/day across ~650 active domestic-deployable aircraft doing ~5 legs/day)."
+        ],
+        "issue_tree": [
+          "Daily flights ≈ 3,200; Avg flight duration ≈ 1.8 hours -> ~5,760 flight hours/day.",
+          "Fuel burn rate of A320/737 ≈ 2,500 kg/hr ≈ 3,125 litres/hr (density 0.8 kg/L).",
+          "Total daily fuel ≈ 5,760 * 3,125 = 18M litres/day. ATF price ≈ ₹100/litre."
+        ],
+        "sample_math": "18M litres/day * ₹100/L = ₹180 crore/day (~₹65,000 Cr/yr across airlines).",
+        "sanity_check": "At ~400,000 daily domestic passengers paying ~₹5,500 avg fare = ₹220 Cr daily airline revenue; ₹180 Cr? Wait: 400k pax * ₹5,500 = ₹220 Cr revenue -> fuel is ~35-45% of airline cost (~₹80-100 Cr/day). Re-check: if avg flight is 1.5 hrs and 2,500 L/hr: 3,000 * 1.5 * 2,500 = 11.25M L * ₹95 ≈ ₹107 Cr/day—sanity check caught an over-estimate!"
+      }
+    },
+    {
+      "id": "case_11",
+      "title": "EdTech Free-to-Paid Conversion Funnel Stagnation",
+      "category": "Business Case / Product Analytics",
+      "difficulty": "Intermediate",
+      "prompt": "A coding prep platform grew free signups by 60% YoY, yet paid subscriptions remained completely flat. How do you investigate and fix the conversion funnel?",
+      "context": "Analyze traffic quality, activation milestones, paywall placement, and churn.",
+      "clarifying_prompts": [
+        "Where did the 60% new signups originate (paid social, campus ambassadors, SEO)?",
+        "At which step between signup, first solved problem, and checkout does drop-off happen?"
+      ],
+      "key_dimensions": ["cohort segmentation", "activation metric", "paywall friction", "willingness to pay"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Isolate existing organic cohorts vs. new acquisition channels to see if conversion dropped overall or only within the new traffic."
+        ],
+        "issue_tree": [
+          "Channel mix shift: non-intent social ads or prize contests inflate signups with zero exam urgency.",
+          "Activation failure: users fail first-week 'Aha!' habit (e.g., never pass 3 test cases).",
+          "Paywall timing: either locked too early before trust builds or free tier is already too generous."
+        ],
+        "sample_math": "100k signups @ 4% conversion (4,000 paid) -> 160k signups @ 2.5% conversion (4,000 paid). Fixing onboarding from 25% -> 40% activation adds +2,400 paid users.",
+        "sanity_check": "Audit conversion by channel first before redesigning pricing so good traffic isn't disrupted."
+      }
+    },
+    {
+      "id": "case_12",
+      "title": "Peak Cloud Storage & Bandwidth Sizing for Live Lecture Recordings",
+      "category": "Guesstimate / Analytics",
+      "difficulty": "Intermediate",
+      "prompt": "Estimate the monthly AWS S3 storage (TB) and egress bandwidth cost driver for a 50-campus engineering edtech network recording daily 1080p classes.",
+      "context": "Combine recording hours, bitrate, retention window, and replay view counts.",
+      "clarifying_prompts": [
+        "How many parallel classes run per campus and what video compression/bitrate is used?",
+        "How many students replay each recorded lecture on average?"
+      ],
+      "key_dimensions": ["recording hours/month", "bitrate size per hour", "monthly new storage", "replay egress multiplier"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Assume 50 campuses * 10 live lecture halls * 4 hours/day * 22 days/month = 44,000 lecture hours/month.",
+          "1080p compressed bitrate ~1.5 Mbps (~0.675 GB/hr), plus 720p/480p ABR variants (~1.2 GB/hr stored total)."
+        ],
+        "issue_tree": [
+          "Monthly Storage Added = 44,000 hrs * 1.2 GB/hr ≈ 52.8 TB/month.",
+          "Replay Egress = avg 30 student viewers/lecture * 0.6 GB avg viewed/stream -> 44,000 * 30 * 0.6 GB ≈ 792 TB/month egress."
+        ],
+        "sample_math": "Storage ~53 TB/mo (~₹1L/mo at S3 Standard) is tiny compared to CDN egress (~792 TB/mo -> optimize via lower default 720p bitrate & caching!).",
+        "sanity_check": "Identifies immediately that video bandwidth/CDN egress dwarfs raw disk storage by ~15x."
+      }
+    },
+    {
+      "id": "case_13",
+      "title": "Launch Decision: Paid Tier vs Ad-Supported Campus Utility App",
+      "category": "Business Case / Monetisation Trade-off",
+      "difficulty": "Advanced",
+      "prompt": "A campus timetable, notes, and placement-alert app has 150,000 monthly active students and 12 months of runway left. Evaluate whether to monetize via native recruiter/local ads or a ₹199/semester Pro subscription.",
+      "context": "Compare revenue ceiling, retention backlash risk, sales complexity, and runway math.",
+      "clarifying_prompts": [
+        "What is the current monthly cash burn and DAU/MAU engagement depth?",
+        "Do competing university clubs or platforms already buy campus sponsorship inventory?"
+      ],
+      "key_dimensions": ["revenue potential", "churn/ux impact", "sales cycle vs self-serve", "runway extension"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Estimate monthly burn (say ₹8L/mo across 4 engineers + infra -> ₹96L needed annually) and DAU/MAU (~35%, high intent during placements)."
+        ],
+        "issue_tree": [
+          "Option A (Ads): 150k MAU * 20 sessions/mo = 3M monthly views -> at ₹120 blended direct sponsor CPM = ₹3.6L/mo gross, slower direct-sales ramp.",
+          "Option B (Subscription): 150k MAU * 4% Pro conversion * ₹199/sem = ₹11.9L/semester (~₹2.0L/mo) recurring self-serve.",
+          "Hybrid Option: High-value B2B recruiter promoted listings (zero annoying banners) + Pro exam/resume bundle."
+        ],
+        "sample_math": "Sponsored placement/internship spotlights (₹25k/drive * 15 drives/mo = ₹3.75L/mo) + 3% Pro tier (~₹1.5L/mo) = ₹5.25L/mo, extending runway >2x.",
+        "sanity_check": "Never run intrusive consumer banner ads that trigger student churn from the core daily utility loop."
+      }
+    },
+    {
+      "id": "case_14",
+      "title": "UPI Merchant Transaction Fee Breakeven Analysis",
+      "category": "Business Case / FinTech Strategy",
+      "difficulty": "Advanced",
+      "prompt": "A fintech payments app offers free QR payments to small campus merchants and wants to launch an instant-settlement working capital loan product. Size the opportunity and key risk drivers.",
+      "context": "Link merchant base, active frequency, average loan ticket, default/NPA rate, and net interest spread.",
+      "clarifying_prompts": [
+        "How many active QR merchants exist with >=6 months of steady transaction history?",
+        "Is the fintech lending off its own NBFC balance sheet or co-lending with partner banks?"
+      ],
+      "key_dimensions": ["eligible merchant funnel", "underwriting take-rate", "net interest yield vs npa", "cac savings"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Assume 1M merchants using QR; 40% meet steady transaction volume criteria (400k eligible)."
+        ],
+        "issue_tree": [
+          "Adoption: 10% take a ₹50,000 90-day working capital loan (repaid via daily QR auto-deductions) -> 40,000 active loans = ₹200 Cr loan book.",
+          "Unit Margin per Loan: 6% gross yield/quarter (₹3,000) - 1.5% cost of capital (₹750) - 2% expected NPA loss (₹1,000) - ₹250 servicing = ₹1,000 net profit/loan."
+        ],
+        "sample_math": "40,000 active loans * ₹1,000 net profit/quarter = ₹4 Cr quarterly net credit margin (~₹16 Cr/year) with near-zero CAC.",
+        "sanity_check": "Default rates are the sensitivity lever: if NPA slips from 2% to 4.5%, net profitability vanishes unless dynamic credit limits tighten early."
+      }
+    },
+    {
+      "id": "case_15",
+      "title": "Electric Scooter Sharing Fleet Profitability Turnaround",
+      "category": "Business Case / Unit Economics",
+      "difficulty": "Advanced",
+      "prompt": "A shared electric micro-mobility operator runs 2,000 scooters in a metro tech corridor and loses ₹18/ride on average. Identify levers to turn unit contribution positive within 6 months.",
+      "context": "Break down per-scooter per-day revenue vs depreciation, battery swaps, rebalancing, and vandalism.",
+      "clarifying_prompts": [
+        "What is the current utilization (rides per scooter per day) and average ride fare?",
+        "Are variable operational costs driven more by van rebalancing or battery charging/repairs?"
+      ],
+      "key_dimensions": ["utilization (rides/day)", "revenue per ride", "variable ops costs", "asset depreciation/theft"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Audit current P&L per ride: Avg fare ₹35 (3.2 rides/day = ₹112/day rev) vs Cost ₹53/ride (₹20 rebalancing van + ₹18 depreciation + ₹10 repairs + ₹5 charging/support)."
+        ],
+        "issue_tree": [
+          "Boost Revenue/Asset: Cluster drop zones near metro/IT gates to lift utilization from 3.2 -> 4.8 rides/day and introduce ₹199 weekly pass.",
+          "Cut Cost/Ride: Geo-fence out low-demand zones (cuts empty-van rebalancing 40%) and swap to modular battery packs + durable solid tires (extends scooter life 12 -> 24 months, halving depreciation/ride)."
+        ],
+        "sample_math": "Depreciation drops ₹18 -> ₹7/ride, Rebalancing drops ₹20 -> ₹11/ride, Repairs ₹7 -> ₹33 total cost vs ₹38 avg rev = +₹5 profit/ride.",
+        "sanity_check": "Stopping unprofitable geographic sprawl boosts both rides/scooter AND cuts van mileage simultaneously."
+      }
+    },
+    {
+      "id": "case_16",
+      "title": "SaaS Customer Churn Spike After UI Redesign",
+      "category": "Business Case / Product Strategy",
+      "difficulty": "Advanced",
+      "prompt": "Three months after shipping a major dashboard redesign, an HR analytics B2B SaaS company sees quarterly logo churn double from 4% to 8% among SMB clients. Diagnose and prioritize a recovery roadmap.",
+      "context": "Separate UI learnability issues, broken workflows, pricing changes, and support capacity.",
+      "clarifying_prompts": [
+        "Did churn jump equally across new users and tenured power users?",
+        "Were any key CSV exports or automated report workflows removed or relocated in the redesign?"
+      ],
+      "key_dimensions": ["power-user workflow breakage", "support ticket spike", "cohort retention", "rollback vs patch plan"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Segment churned accounts by usage before vs after redesign and inspect top cancellation exit-survey tags."
+        ],
+        "issue_tree": [
+          "Workflow Regression: Tenured HR managers lost 1-click payroll/compliance export or saved filters.",
+          "Onboarding Gap: Existing teams weren't offered a toggle back or interactive migration tour.",
+          "Account Impact: 8% quarterly churn threatens 30% annual revenue compounding."
+        ],
+        "sample_math": "1,000 SMB clients @ $300/mo: +4% quarterly churn = 40 extra lost logos/quarter = $144k ARR lost/quarter -> prioritizing top-3 broken exports pays back immediately.",
+        "sanity_check": "Ship a temporary 'Classic View / Quick Export' bridge plus proactive CSM outreach to red-health accounts before another redesign."
+      }
+    },
+    {
+      "id": "case_17",
+      "title": "Automated Resume Screening Latency vs Accuracy Budget",
+      "category": "Guesstimate / AI Product Economics",
+      "difficulty": "Advanced",
+      "prompt": "Estimate the monthly LLM inference cost and latency trade-off for a campus portal running AI evaluations on 200,000 student resume-JD pairs per month during placement season.",
+      "context": "Account for prompt+resume token volume, caching hits, and model tier routing.",
+      "clarifying_prompts": [
+        "What percentage of submissions re-analyze the exact same resume-JD pair?",
+        "Can rule-based parsing handle basic formatting before invoking a heavier LLM?"
+      ],
+      "key_dimensions": ["token count per request", "cache hit rate", "model tier routing", "total monthly spend"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Avg request: 1,500 input tokens (system prompt + 1-page resume + JD) + 600 output JSON tokens."
+        ],
+        "issue_tree": [
+          "Cache deduplication trims repeat clicks by ~25% -> 150,000 live AI calls/month.",
+          "Token volume = 225M input + 90M output tokens/mo.",
+          "Blended Light Model (~$0.10/1M in, $0.40/1M out) vs Heavy Model ($2.50/1M in, $10/1M out)."
+        ],
+        "sample_math": "Light tier: (225 * $0.10) + (90 * $0.40) = $22.5 + $36 = $58.50/mo vs Heavy tier: $562.5 + $900 = $1,462.50/mo (25x cost savings!).",
+        "sanity_check": "Two-stage routing (deterministic ATS + Light LLM, falling back to Heavy only on complex cases) keeps spend under $200/mo."
+      }
+    },
+    {
+      "id": "case_18",
+      "title": "Hospital Emergency Room Waiting Time Bottleneck",
+      "category": "Business Case / Operations",
+      "difficulty": "Advanced",
+      "prompt": "A 400-bed city hospital emergency department has average patient wait-to-treatment times rise from 25 minutes to 70 minutes despite no increase in patient arrivals. Identify root causes and interventions.",
+      "context": "Analyze Little's Law, downstream ward bed blocking, triage delays, and diagnostic bottlenecks.",
+      "clarifying_prompts": [
+        "Where does time accumulate: registration, triage, doctor consult, lab/imaging, or inpatient bed admission?",
+        "Have inpatient discharge delays upstairs blocked ER beds from freeing up?"
+      ],
+      "key_dimensions": ["step-level timestamps", "downstream inpatient blocking", "lab/diagnostic turnaround", "staff shift alignment"],
+      "sample_framework": {
+        "clarifying_questions": [
+          "Since arrivals stayed flat, wait time jumped either because Service Rate dropped or Downstream Exit blocked (ER boarding)."
+        ],
+        "issue_tree": [
+          "Intake/Triage -> Doctor Consult -> Lab/X-Ray Turnaround -> Disposition (Discharge Home vs Admit to Ward).",
+          "Hidden Root Cause Check: If upstairs ICU/General wards delay morning discharges until 5 PM, admitted patients occupy ER bays all day—halving effective ER bay capacity!"
+        ],
+        "sample_math": "If 12 of 24 ER bays are blocked by boarding patients, effective throughput halves and Little's Law predicts queue wait times triple (25 min -> 70+ min).",
+        "sanity_check": "Prioritize moving stable lab-waiting patients to fast-track chairs and instituting 11 AM ward discharge targets upstairs."
+      }
+    }
+  ]
+}

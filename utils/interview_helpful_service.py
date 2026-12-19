@@ -216,11 +216,13 @@ def get_user_helpful_votes(
         cursor = conn.cursor()
 
         if experience_ids:
-            placeholders = ",".join("?" for _ in experience_ids)
-            query = f"""
-                SELECT experience_id FROM interview_experience_helpful_votes
-                WHERE student_id = ? AND experience_id IN ({placeholders})
-            """
+            from utils.sql_safety import placeholder_list
+
+            placeholders = placeholder_list(len(experience_ids))
+            query = (
+                "SELECT experience_id FROM interview_experience_helpful_votes "
+                "WHERE student_id = ? AND experience_id IN (" + placeholders + ")"
+            )
             params = [clean_student_id] + list(experience_ids)
             cursor.execute(query, params)
         else:

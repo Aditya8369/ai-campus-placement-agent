@@ -1,0 +1,405 @@
+{% extends "base.html" %}
+{% block meta %}
+<meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block title %}Extempore 1-Minute Speaking Practice – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-2" id="extemporeRoot">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+        <i class="fa-solid fa-microphone-lines me-1" aria-hidden="true"></i> HR &amp; GD Warmup
+      </span>
+      <h1 class="h3 fw-bold mb-1">1-Minute Extempore Speaking Practice</h1>
+      <p class="text-muted small mb-0">
+        Draw a topic from 4 categories, prepare during the 30-second thinking timer, speak or type during the 60-second timer, and get structure, filler-word, and pace feedback.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/group-discussion" class="btn btn-outline-primary btn-sm">GD Practice</a>
+    </div>
+  </div>
+
+  <!-- Category Picker & Random Topic Card -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body">
+      <div class="row g-2 align-items-end mb-3">
+        <div class="col-md-6">
+          <label for="extCategorySelect" class="form-label small fw-semibold mb-1">Topic Category ({{ catalog.total_topics }} Topics)</label>
+          <select id="extCategorySelect" class="form-select form-select-sm">
+            <option value="">All Categories ({{ catalog.total_topics }})</option>
+            {% for cat in catalog.categories %}
+            <option value="{{ cat.id }}" {% if selected_category == cat.id %}selected{% endif %}>
+              {{ cat.label }} ({{ cat.count }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6 d-flex gap-2 justify-content-md-end">
+          <button type="button" id="btnNextRandomTopic" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-shuffle me-1" aria-hidden="true"></i> New Random Topic
+          </button>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-3 bg-light border">
+        <div class="small text-uppercase fw-bold text-primary mb-1" id="extTopicCategoryLabel">{{ initial_topic.category_label }}</div>
+        <h2 class="h5 fw-bold mb-0" id="extTopicTitle">{{ initial_topic.title }}</h2>
+        <input type="hidden" id="extTopicIdInput" value="{{ initial_topic.id }}">
+      </div>
+    </div>
+  </section>
+
+  <!-- Sequential Timer (30s Thinking -> 60s Speaking) + Speech/Typed Capture -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 pb-3 border-bottom">
+        <div>
+          <span class="badge bg-info-subtle text-dark border rounded-pill px-3 py-1" id="extPhaseBadge">Ready</span>
+          <span class="ms-2 h4 fw-bold font-monospace mb-0" id="extTimerDisplay">{{ "%02d:%02d"|format(0, catalog.thinking_seconds) }}</span>
+          <div class="small text-muted mt-1" id="extTimerHint">
+            Sequence: {{ catalog.thinking_seconds }}s Thinking Timer followed automatically by {{ catalog.speaking_seconds }}s Speaking Timer.
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="btnExtStart" class="btn btn-primary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-play me-1" aria-hidden="true"></i> Start Session
+          </button>
+          <button type="button" id="btnExtPause" class="btn btn-outline-warning btn-sm rounded-pill px-3" disabled>
+            <i class="fa-solid fa-pause me-1" aria-hidden="true"></i> Pause
+          </button>
+          <button type="button" id="btnExtReset" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Browser Speech Recognition Fallback Notice -->
+      <div id="extSpeechFallbackNotice" class="alert alert-info py-2 px-3 small d-none" role="status">
+        Speech recognition is unavailable in this browser. Type your 1-minute response below and feedback will evaluate your text seamlessly.
+      </div>
+      <div id="extAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+      <div class="mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label for="extTranscriptInput" class="form-label small fw-semibold mb-0">
+            Your Spoken Transcript or Typed Response
+          </label>
+          <span class="badge bg-secondary-subtle text-dark border" id="extInputModeBadge">Mode: Typed / Ready</span>
+        </div>
+        <textarea id="extTranscriptInput" class="form-control form-control-sm" rows="5" maxlength="4000"
+                  placeholder="Speak aloud during the 60s speaking timer (when supported) or type your structured 1-minute response here..."></textarea>
+      </div>
+
+      <div class="d-flex justify-content-end">
+        <button type="button" id="btnExtSubmitNow" class="btn btn-success btn-sm rounded-pill px-4">
+          <i class="fa-solid fa-check me-1" aria-hidden="true"></i> Finish &amp; View Feedback
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feedback Results Panel -->
+  <section id="extFeedbackPanel" class="card border-0 shadow-sm rounded-4 mb-4 d-none">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0">Delivery &amp; Structure Feedback</h2>
+      <span class="badge bg-primary rounded-pill px-3 py-1" id="extOverallBadge">Score: --/100</span>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="p-3 rounded-3 border bg-light h-100 small">
+            <div class="fw-bold mb-1">Structure (<span id="extStructScore">--</span>/100)</div>
+            <div class="text-muted" id="extStructFb"></div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-3 rounded-3 border bg-light h-100 small">
+            <div class="fw-bold mb-1">Filler Words (<span id="extFillerCount">0</span>)</div>
+            <div class="text-muted" id="extFillerFb"></div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-3 rounded-3 border bg-light h-100 small">
+            <div class="fw-bold mb-1">Pace (<span id="extPaceWpm">0</span> WPM)</div>
+            <div class="text-muted" id="extPaceFb"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Past Attempts History -->
+  <section class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0">Recent Extempore Attempts (<span id="extAttemptCount">{{ attempts|length }}</span>)</h2>
+    </div>
+    <div class="card-body">
+      <div id="extAttemptsList" class="vstack gap-2">
+        {% if attempts %}
+          {% for att in attempts %}
+          <div class="p-3 rounded-3 border bg-light small js-ext-attempt-row">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+              <strong>{{ att.topic_title }}</strong>
+              <span class="badge bg-primary-subtle text-primary border">{{ att.overall_score }}/100 &bull; {{ att.words_per_minute }} WPM &bull; {{ att.filler_count }} fillers</span>
+            </div>
+            <div class="text-muted">{{ att.category }} &bull; Mode: {{ att.input_mode|capitalize }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted small mb-0">No extempore attempts logged yet. Start the 30s + 60s timer above to practice!</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var THINK_SECS = {{ catalog.thinking_seconds }};
+  var SPEAK_SECS = {{ catalog.speaking_seconds }};
+  var SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  var phaseBadge = document.getElementById("extPhaseBadge");
+  var timerDisplay = document.getElementById("extTimerDisplay");
+  var startBtn = document.getElementById("btnExtStart");
+  var pauseBtn = document.getElementById("btnExtPause");
+  var resetBtn = document.getElementById("btnExtReset");
+  var submitBtn = document.getElementById("btnExtSubmitNow");
+  var nextTopicBtn = document.getElementById("btnNextRandomTopic");
+  var categorySelect = document.getElementById("extCategorySelect");
+  var transcriptEl = document.getElementById("extTranscriptInput");
+  var modeBadge = document.getElementById("extInputModeBadge");
+  var fallbackNotice = document.getElementById("extSpeechFallbackNotice");
+  var alertBanner = document.getElementById("extAlertBanner");
+  var feedbackPanel = document.getElementById("extFeedbackPanel");
+
+  if (!SpeechRecognitionCtor && fallbackNotice) {
+    fallbackNotice.classList.remove("d-none");
+  }
+
+  var phase = "idle"; // idle | thinking | speaking | finished
+  var remaining = THINK_SECS;
+  var speakingElapsed = 0;
+  var paused = false;
+  var intervalId = null;
+  var recognition = null;
+  var activeInputMode = "typed";
+
+  function formatSec(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function updateDisplay() {
+    if (timerDisplay) timerDisplay.textContent = formatSec(Math.max(0, remaining));
+    if (phaseBadge) {
+      if (phase === "thinking") phaseBadge.textContent = paused ? "Thinking (Paused)" : "Thinking (30s)";
+      else if (phase === "speaking") phaseBadge.textContent = paused ? "Speaking (Paused)" : "Speaking (60s)";
+      else if (phase === "finished") phaseBadge.textContent = "Completed";
+      else phaseBadge.textContent = "Ready";
+    }
+  }
+
+  function stopRecognition() {
+    if (recognition) {
+      try { recognition.stop(); } catch (_e) {}
+      recognition = null;
+    }
+  }
+
+  function startRecognition() {
+    if (!SpeechRecognitionCtor) return;
+    stopRecognition();
+    try {
+      recognition = new SpeechRecognitionCtor();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = "en-US";
+      var committed = transcriptEl.value ? transcriptEl.value + " " : "";
+      recognition.onresult = function (event) {
+        var interim = "";
+        for (var i = event.resultIndex; i < event.results.length; i++) {
+          var part = event.results[i][0].transcript;
+          if (event.results[i].isFinal) committed += part + " ";
+          else interim += part;
+        }
+        transcriptEl.value = (committed + interim).trim();
+        activeInputMode = "speech";
+        if (modeBadge) modeBadge.textContent = "Mode: Speech Recognition";
+      };
+      recognition.start();
+      activeInputMode = "speech";
+      if (modeBadge) modeBadge.textContent = "Mode: Speech Recognition";
+    } catch (_err) {
+      if (fallbackNotice) fallbackNotice.classList.remove("d-none");
+    }
+  }
+
+  function clearTimer() {
+    if (intervalId) {
+      clearInterval(intervalId);
+      intervalId = null;
+    }
+  }
+
+  async function evaluateAttempt() {
+    clearTimer();
+    stopRecognition();
+    phase = "finished";
+    updateDisplay();
+    if (pauseBtn) pauseBtn.disabled = true;
+
+    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    var headers = { "Content-Type": "application/json" };
+    if (csrfMeta && csrfMeta.getAttribute("content")) {
+      headers["X-CSRFToken"] = csrfMeta.getAttribute("content");
+    }
+    var dur = speakingElapsed > 0 ? speakingElapsed : SPEAK_SECS;
+
+    try {
+      var resp = await fetch("/api/extempore/evaluate", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({
+          topic_id: document.getElementById("extTopicIdInput").value,
+          transcript: transcriptEl.value,
+          duration_seconds: dur,
+          input_mode: activeInputMode
+        })
+      });
+      var data = await resp.json();
+      if (!resp.ok || !data.success) {
+        if (alertBanner) {
+          alertBanner.className = "alert alert-warning";
+          alertBanner.textContent = (data && data.error) || "Please provide a spoken or typed response before finishing.";
+          alertBanner.classList.remove("d-none");
+        }
+        return;
+      }
+      if (alertBanner) alertBanner.classList.add("d-none");
+      document.getElementById("extOverallBadge").textContent = "Score: " + data.overall_score + "/100";
+      document.getElementById("extStructScore").textContent = data.structure_score;
+      document.getElementById("extStructFb").textContent = data.feedback.structure;
+      document.getElementById("extFillerCount").textContent = data.filler_count;
+      document.getElementById("extFillerFb").textContent = data.feedback.filler_words;
+      document.getElementById("extPaceWpm").textContent = data.words_per_minute;
+      document.getElementById("extPaceFb").textContent = data.feedback.pace;
+      if (feedbackPanel) feedbackPanel.classList.remove("d-none");
+
+      var listEl = document.getElementById("extAttemptsList");
+      if (listEl) {
+        var row = document.createElement("div");
+        row.className = "p-3 rounded-3 border bg-light small js-ext-attempt-row";
+        var strong = document.createElement("strong");
+        strong.textContent = data.topic_title + " — " + data.overall_score + "/100 (" + data.words_per_minute + " WPM, " + data.filler_count + " fillers)";
+        row.appendChild(strong);
+        if (listEl.querySelector("p")) listEl.innerHTML = "";
+        listEl.prepend(row);
+        var cnt = document.getElementById("extAttemptCount");
+        if (cnt) cnt.textContent = String(listEl.querySelectorAll(".js-ext-attempt-row").length);
+      }
+    } catch (_err) {
+      if (alertBanner) {
+        alertBanner.className = "alert alert-danger";
+        alertBanner.textContent = "Network error submitting extempore attempt.";
+        alertBanner.classList.remove("d-none");
+      }
+    }
+  }
+
+  function startLoop() {
+    clearTimer();
+    intervalId = setInterval(function () {
+      if (paused) return;
+      if (remaining > 0) {
+        remaining -= 1;
+        if (phase === "speaking") speakingElapsed += 1;
+        updateDisplay();
+        if (remaining === 0) {
+          if (phase === "thinking") {
+            phase = "speaking";
+            remaining = SPEAK_SECS;
+            speakingElapsed = 0;
+            startRecognition();
+            updateDisplay();
+          } else if (phase === "speaking") {
+            evaluateAttempt();
+          }
+        }
+      }
+    }, 1000);
+  }
+
+  if (startBtn) {
+    startBtn.addEventListener("click", function () {
+      if (phase === "idle" || phase === "finished") {
+        phase = "thinking";
+        remaining = THINK_SECS;
+        speakingElapsed = 0;
+        paused = false;
+        if (alertBanner) alertBanner.classList.add("d-none");
+        if (pauseBtn) {
+          pauseBtn.disabled = false;
+          pauseBtn.textContent = "Pause";
+        }
+        updateDisplay();
+        startLoop();
+      }
+    });
+  }
+
+  if (pauseBtn) {
+    pauseBtn.addEventListener("click", function () {
+      paused = !paused;
+      pauseBtn.textContent = paused ? "Resume" : "Pause";
+      if (paused) stopRecognition();
+      else if (phase === "speaking") startRecognition();
+      updateDisplay();
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", function () {
+      clearTimer();
+      stopRecognition();
+      phase = "idle";
+      remaining = THINK_SECS;
+      speakingElapsed = 0;
+      paused = false;
+      if (pauseBtn) {
+        pauseBtn.disabled = true;
+        pauseBtn.textContent = "Pause";
+      }
+      updateDisplay();
+    });
+  }
+
+  if (submitBtn) {
+    submitBtn.addEventListener("click", function () {
+      evaluateAttempt();
+    });
+  }
+
+  if (nextTopicBtn) {
+    nextTopicBtn.addEventListener("click", async function () {
+      var cat = categorySelect ? categorySelect.value : "";
+      var curId = document.getElementById("extTopicIdInput").value;
+      var resp = await fetch("/api/extempore/topic?category=" + encodeURIComponent(cat) + "&exclude_id=" + encodeURIComponent(curId));
+      var data = await resp.json();
+      if (resp.ok && data.success && data.topic) {
+        document.getElementById("extTopicIdInput").value = data.topic.id;
+        document.getElementById("extTopicTitle").textContent = data.topic.title;
+        document.getElementById("extTopicCategoryLabel").textContent = data.topic.category_label;
+        resetBtn.click();
+      }
+    });
+  }
+
+  updateDisplay();
+})();
+</script>
+{% endblock %}
