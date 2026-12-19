@@ -107,7 +107,8 @@ def ensure_reflections_tables() -> None:
                     status TEXT NOT NULL DEFAULT 'scheduled',
                     completed_at TIMESTAMP,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (application_id) REFERENCES job_applications(id) ON DELETE CASCADE
                 )
             """)
             conn.execute(
@@ -128,7 +129,9 @@ def ensure_reflections_tables() -> None:
                     topics_to_revise_json TEXT NOT NULL DEFAULT '[]',
                     confidence_rating INTEGER NOT NULL DEFAULT 3,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (application_id) REFERENCES job_applications(id) ON DELETE CASCADE,
+                    FOREIGN KEY (round_id) REFERENCES application_rounds(id) ON DELETE CASCADE
                 )
             """)
             conn.execute(

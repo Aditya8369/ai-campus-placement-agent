@@ -57,7 +57,7 @@ def ensure_interview_session_pause_table(conn=None) -> None:
                 last_paused_at TIMESTAMP,
                 last_resumed_at TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (analysis_id) REFERENCES analyses(id)
+                FOREIGN KEY (analysis_id) REFERENCES analyses(id) ON DELETE CASCADE
             )
         """)
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_sess_state_student ON interview_session_state (student_id, status)")

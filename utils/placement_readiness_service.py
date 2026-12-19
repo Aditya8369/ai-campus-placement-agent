@@ -175,10 +175,12 @@ class PlacementReadinessService:
                     "grad_year" if "grad_year" in sp_cols
                     else ("graduation_year" if "graduation_year" in sp_cols else None)
                 )
-                query = (
-                    f"SELECT student_id, department"
-                    f"{', ' + year_col if year_col else ''} FROM student_profiles"
-                )
+                from utils.sql_safety import build_select_sql
+
+                select_cols = ["student_id", "department"]
+                if year_col:
+                    select_cols.append(year_col)
+                query = build_select_sql("student_profiles", columns=select_cols, table_allowlist={"student_profiles"})
                 cursor.execute(query)
                 for row in cursor.fetchall():
                     sid = str(row[0]).strip()

@@ -96,7 +96,9 @@ def _extract_pdf_metadata_raw(pdf_bytes: bytes) -> dict:
         "subject": _find_info_field("Subject"),
         "lang": _find_info_field("Lang"),
         "has_outlines": "/Outlines" in text and "/Type /Outlines" in text,
-        "all_titles": re.findall(r"/Title\s*\(([^)]*)\)", text),
+        "display_doc_title": "/DisplayDocTitle true" in text,
+        "use_outlines": "/PageMode /UseOutlines" in text,
+        "all_titles": re.findall(r"/Title\s*\(((?:\\.|[^()])*)\)", text),
     }
     return info
 
@@ -182,6 +184,8 @@ class TestGeneratedReportPdfMetadataAndOutlines(unittest.TestCase):
         self.assertTrue(len(parsed["subject"]) > 5)
         self.assertEqual(parsed["lang"], expected_lang)
         self.assertTrue(parsed["has_outlines"], f"Expected /Outlines bookmark dictionary in {pdf_path.name}")
+        self.assertTrue(parsed["display_doc_title"], f"Expected /DisplayDocTitle true in {pdf_path.name}")
+        self.assertTrue(parsed["use_outlines"], f"Expected /PageMode /UseOutlines in {pdf_path.name}")
 
         meta_joined = f"{parsed['title']} | {parsed['author']} | {parsed['subject']}"
         for forbidden in (

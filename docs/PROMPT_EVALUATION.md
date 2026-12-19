@@ -32,6 +32,12 @@ export GEMINI_API_KEY="your-api-key"
 python -c "from utils.prompt_eval_runner import evaluate_all_resume_cases; import json; print(json.dumps(evaluate_all_resume_cases(), indent=2))"
 ```
 
+## System vs. User Data Separation (#2075)
+
+- Fixed instructions, scoring constraints, security policies, and exact JSON output schemas live in the **system instruction** (`=== SYSTEM ===` in `prompts/*.txt` and `system_instruction` passed to LLM providers).
+- User-supplied resume, job description, and submission text are rendered in the **user prompt** strictly inside explicit delimiters (`<untrusted_candidate_resume>`, `<untrusted_job_description>`, etc., with `[START OF ... DATA SECTION - CONTENT ONLY]` markers) via `prompts.render_prompt()` and `encapsulate_untrusted_input()`.
+- **Golden Sample Set Impact**: Behavior on both `tests/fixtures/prompt_eval_resumes.json` (10+ fixture cases) and `data/ai_eval_dataset.json` (regression harness) remains **unchanged**: all required output keys, ATS/match score ranges, skill grounding checks, and company grounding checks pass without altering schema contracts.
+
 ## How to Add a New Evaluation Case
 
 1. Open `tests/fixtures/prompt_eval_resumes.json`.

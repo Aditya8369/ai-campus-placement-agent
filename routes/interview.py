@@ -245,7 +245,7 @@ def api_async_rehearsal_config():
 def interview(analysis_id: str) -> str:
     """
     Bootstraps or loads an existing interactive mock interview session.
-    Supports optional ?round=HR|Technical|Behavioral filter to practice focused rounds.
+    Supports optional ?round=HR|Technical|Behavioral|Managerial filter to practice focused rounds.
     """
     analysis_record = get_analysis(analysis_id)
     if not analysis_record and analysis_id.startswith("saved_analysis_"):
@@ -275,7 +275,12 @@ def interview(analysis_id: str) -> str:
         if has_explicit_round
         else ("" if reset_requested else saved_filters.get("round", ""))
     ).strip().lower()
-    round_map = {"hr": "HR", "technical": "Technical", "behavioral": "Behavioral"}
+    round_map = {
+        "hr": "HR",
+        "technical": "Technical",
+        "behavioral": "Behavioral",
+        "managerial": "Managerial",
+    }
     active_round = round_map.get(raw_round, "All")
 
     # Difficulty selection (#266)
@@ -325,6 +330,12 @@ def interview(analysis_id: str) -> str:
         normalize_data_ml_topic,
         normalize_interview_track,
     )
+    from utils.managerial_round_service import (
+        ROUND_MANAGERIAL,
+        build_managerial_session_questions,
+        get_managerial_round_summary,
+        normalize_managerial_theme,
+    )
 
     has_explicit_track = "track" in request.args
     raw_track = (
@@ -337,10 +348,19 @@ def interview(analysis_id: str) -> str:
         request.args.get("topic") if "topic" in request.args else saved_filters.get("topic", "")
     ) if selected_track == TRACK_DATA_ML else ""
     data_ml_summary = get_data_ml_track_summary()
+    selected_managerial_theme = (
+        normalize_managerial_theme(
+            request.args.get("theme") if "theme" in request.args else saved_filters.get("managerial_theme", "")
+        )
+        if active_round == ROUND_MANAGERIAL
+        else ""
+    )
+    managerial_summary = get_managerial_round_summary()
 
     if not reset_requested:
         saved_filters_map[analysis_id]["track"] = selected_track
         saved_filters_map[analysis_id]["topic"] = selected_topic
+        saved_filters_map[analysis_id]["managerial_theme"] = selected_managerial_theme
         flask_session["interview_filters"] = saved_filters_map
     req_style = request.args.get("style") or flask_session.get("interviewer_style") or "friendly"
     selected_style = normalize_style_id(req_style)
@@ -361,6 +381,8 @@ def interview(analysis_id: str) -> str:
                 session_id_parts.append(selected_topic)
         elif active_round in round_map.values():
             session_id_parts.append(raw_round)
+            if active_round == ROUND_MANAGERIAL and selected_managerial_theme:
+                session_id_parts.append(selected_managerial_theme)
         if diff_slug != "intermediate":
             session_id_parts.append(diff_slug)
         if selected_style != "friendly":
@@ -377,6 +399,12 @@ def interview(analysis_id: str) -> str:
                 difficulty=selected_difficulty,
                 topic=selected_topic or None,
                 count=10,
+            )
+        elif active_round == ROUND_MANAGERIAL:
+            flat_questions_list = build_managerial_session_questions(
+                difficulty=selected_difficulty,
+                theme=selected_managerial_theme or None,
+                count=5,
             )
         elif diff_slug != "intermediate":
             flat_questions_list = generate_difficulty_interview_questions(
@@ -413,7 +441,7 @@ def interview(analysis_id: str) -> str:
                     q_idx += 1
 
         # Ensure session contains at least 5 questions (#496)
-        if selected_track != TRACK_DATA_ML:
+        if selected_track != TRACK_DATA_ML and active_round != ROUND_MANAGERIAL:
             flat_questions_list = live_interview_agent.ensure_minimum_session_questions(
                 flat_questions_list,
                 round_type=active_round,
@@ -436,7 +464,7 @@ def interview(analysis_id: str) -> str:
         interview_session = get_interview_session(session_id)
 
     # Ensure existing in-progress session has at least 5 questions
-    elif not interview_session.get("completed") and len(interview_session.get("questions", [])) < 5:
+    elif active_round != ROUND_MANAGERIAL and not interview_session.get("completed") and len(interview_session.get("questions", [])) < 5:
         topped_up_questions = live_interview_agent.ensure_minimum_session_questions(
             interview_session.get("questions", []),
             round_type=active_round,
@@ -510,7 +538,30 @@ def interview(analysis_id: str) -> str:
         selected_track=selected_track,
         selected_topic=selected_topic,
         data_ml_summary=data_ml_summary,
+        selected_managerial_theme=selected_managerial_theme,
+        managerial_summary=managerial_summary,
     )
+
+
+@interview_bp.route("/api/interview/managerial-questions", methods=["GET"])
+def api_managerial_interview_questions():
+    """Return curated Managerial round bank (25+ questions with outlines and expectations) (#2221)."""
+    from utils.managerial_round_service import (
+        filter_managerial_questions,
+        get_managerial_round_summary,
+    )
+
+    theme = request.args.get("theme")
+    difficulty = request.args.get("difficulty")
+    questions = filter_managerial_questions(theme=theme, difficulty=difficulty)
+    return jsonify(
+        {
+            "success": True,
+            "summary": get_managerial_round_summary(),
+            "count": len(questions),
+            "questions": questions,
+        }
+    ), 200
 
 
 @interview_bp.route("/api/interview/data-ml-questions", methods=["GET"])
@@ -607,13 +658,48 @@ def submit_interview_answer(analysis_id: str):
             **simple_kwargs,
         )
 
-        # Attach response-grounded feedback explanation
+        # Attach response-grounded feedback explanation (with managerial outline criteria when applicable #2221)
         from utils.answer_feedback_explainer import build_feedback_explanation
+        managerial_eval = None
+        if str(q_type or "").strip().lower() == "managerial" or target_question.get("outline_criteria"):
+            from utils.managerial_round_service import evaluate_answer_against_outline
+            managerial_eval = evaluate_answer_against_outline(
+                question_obj=target_question,
+                answer_text=candidate_response,
+                simple_english=simple_english,
+            )
+            evaluation_results["managerial_outline_feedback"] = managerial_eval
+
+            outline_summary = managerial_eval.get("outline_feedback_summary") or ""
+            if outline_summary:
+                existing_feedback = str(evaluation_results.get("feedback") or "").strip()
+                if existing_feedback:
+                    evaluation_results["feedback"] = f"{existing_feedback} {outline_summary}"
+                else:
+                    evaluation_results["feedback"] = outline_summary
+
+                existing_structure = str(evaluation_results.get("structure") or "").strip()
+                if existing_structure and not any(c.lower() in existing_structure.lower() for c in managerial_eval.get("outline_criteria", [])):
+                    evaluation_results["structure"] = f"{existing_structure} {outline_summary}"
+
+            missing_crit = managerial_eval.get("missing_criteria") or []
+            if missing_crit:
+                sug_list = list(evaluation_results.get("suggestions") or [])
+                for item in managerial_eval.get("criteria_breakdown", []):
+                    if item.get("status") == "missing":
+                        crit_msg = f"Outline Criterion ({item['criterion']}): {item['guidance']}"
+                        if crit_msg not in sug_list:
+                            sug_list.append(crit_msg)
+                evaluation_results["suggestions"] = sug_list
+                if not evaluation_results.get("tip") or "concrete technical" in str(evaluation_results.get("tip", "")).lower():
+                    evaluation_results["tip"] = f"Address missing outline criteria: {', '.join(missing_crit)}."
+
         evaluation_results["feedback_explanation"] = build_feedback_explanation(
             answer=candidate_response,
             question_type=q_type,
             evaluation_results=evaluation_results,
-            **simple_kwargs,
+            simple_english=simple_english,
+            managerial_eval=managerial_eval,
         )
 
         # Enhance behavioral answers with deep STAR evaluation and speech telemetry;

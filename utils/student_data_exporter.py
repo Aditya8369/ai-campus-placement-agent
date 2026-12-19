@@ -30,8 +30,28 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
 
 from utils.database import get_db_connection
+from utils.sql_safety import build_pragma_table_info_sql, build_select_sql
 
 logger = logging.getLogger(__name__)
+
+_EXPORT_TABLE_ALLOWLIST = frozenset(
+    {
+        "users",
+        "student_profiles",
+        "analyses",
+        "job_applications",
+        "interview_preparation_notes",
+        "interviews",
+        "bookmarked_coding_questions",
+        "bookmarked_interview_questions",
+        "analysis_annotations",
+        "preparation_calendar_events",
+        "batch_comparisons",
+        "coding_submissions",
+        "aptitude_attempts",
+        "gd_practice_attempts",
+    }
+)
 
 _SECRET_KEY_SUBSTRINGS = (
     "password",
@@ -91,7 +111,7 @@ def _table_exists(cursor: sqlite3.Cursor, table_name: str) -> bool:
 def _table_columns(cursor: sqlite3.Cursor, table_name: str) -> set:
     if not _table_exists(cursor, table_name):
         return set()
-    cursor.execute(f"PRAGMA table_info({table_name})")
+    cursor.execute(build_pragma_table_info_sql(table_name, allowlist=_EXPORT_TABLE_ALLOWLIST))
     return {row["name"] for row in cursor.fetchall()}
 
 
@@ -141,6 +161,13 @@ def _transform_gd_row(row: sqlite3.Row) -> Dict[str, Any]:
     return rec
 
 
+def _transform_hackathon_achievement_row(row: sqlite3.Row) -> Dict[str, Any]:
+    rec = dict(row)
+    rec["suggested_bullets"] = _parse_json_field(rec.pop("suggested_bullets_json", None), [])
+    rec["added_to_resume"] = bool(rec.get("added_to_resume"))
+    return rec
+
+
 def _fetch_profile_section(conn: sqlite3.Connection, sid: str) -> Dict[str, Any]:
     cursor = conn.cursor()
     user_cols = _table_columns(cursor, "users")
@@ -151,7 +178,12 @@ def _fetch_profile_section(conn: sqlite3.Connection, sid: str) -> Dict[str, Any]
     ]
     if user_select_cols:
         cursor.execute(
-            f"SELECT {', '.join(user_select_cols)} FROM users WHERE id = ?",
+            build_select_sql(
+                "users",
+                columns=user_select_cols,
+                where_sql="WHERE id = ?",
+                table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+            ),
             (sid,),
         )
         user_row = cursor.fetchone()
@@ -219,7 +251,13 @@ def _build_analyses_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[st
     if not wanted:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM analyses WHERE student_id = ? ORDER BY created_at DESC",
+        build_select_sql(
+            "analyses",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY created_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -244,9 +282,19 @@ def _build_applications_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tupl
     ]
     if not wanted:
         return None
-    order_col = "application_date" if "application_date" in cols else "created_at"
+    order_clause = (
+        "ORDER BY application_date DESC"
+        if "application_date" in cols
+        else "ORDER BY created_at DESC"
+    )
     return (
-        f"SELECT {', '.join(wanted)} FROM job_applications WHERE student_id = ? ORDER BY {order_col} DESC",
+        build_select_sql(
+            "job_applications",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql=order_clause,
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -257,7 +305,13 @@ def _build_notes_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, 
     if not wanted:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM interview_preparation_notes WHERE student_id = ? ORDER BY updated_at DESC",
+        build_select_sql(
+            "interview_preparation_notes",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY updated_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -282,7 +336,13 @@ def _build_coding_bookmarks_query(cursor: sqlite3.Cursor, sid: str) -> Optional[
     if not wanted:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM bookmarked_coding_questions WHERE student_id = ? ORDER BY created_at DESC",
+        build_select_sql(
+            "bookmarked_coding_questions",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY created_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -307,7 +367,13 @@ def _build_interview_bookmarks_query(cursor: sqlite3.Cursor, sid: str) -> Option
     if not wanted:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM bookmarked_interview_questions WHERE student_id = ? ORDER BY created_at DESC",
+        build_select_sql(
+            "bookmarked_interview_questions",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY created_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -322,7 +388,13 @@ def _build_annotations_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple
     if not wanted:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM analysis_annotations WHERE student_id = ? ORDER BY updated_at DESC",
+        build_select_sql(
+            "analysis_annotations",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY updated_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -347,7 +419,13 @@ def _build_calendar_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[st
     if not wanted:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM preparation_calendar_events WHERE student_id = ? ORDER BY event_date ASC",
+        build_select_sql(
+            "preparation_calendar_events",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY event_date ASC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -358,7 +436,13 @@ def _build_batch_comparisons_query(cursor: sqlite3.Cursor, sid: str) -> Optional
     if not wanted or "student_id" not in cols:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM batch_comparisons WHERE student_id = ? ORDER BY created_at DESC",
+        build_select_sql(
+            "batch_comparisons",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY created_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -388,7 +472,13 @@ def _build_coding_submissions_query(cursor: sqlite3.Cursor, sid: str) -> Optiona
     if not wanted or "student_id" not in cols:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM coding_submissions WHERE student_id = ? ORDER BY submitted_at DESC",
+        build_select_sql(
+            "coding_submissions",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY submitted_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -416,7 +506,13 @@ def _build_aptitude_attempts_query(cursor: sqlite3.Cursor, sid: str) -> Optional
     if not wanted or "student_id" not in cols:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM aptitude_attempts WHERE student_id = ? ORDER BY created_at DESC",
+        build_select_sql(
+            "aptitude_attempts",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY created_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
         (sid,),
     )
 
@@ -448,7 +544,41 @@ def _build_gd_attempts_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple
     if not wanted or "student_id" not in cols:
         return None
     return (
-        f"SELECT {', '.join(wanted)} FROM gd_practice_attempts WHERE student_id = ? ORDER BY created_at DESC",
+        build_select_sql(
+            "gd_practice_attempts",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY created_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
+        (sid,),
+    )
+
+
+def _build_hackathon_achievements_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "hackathon_achievements")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "event_name",
+            "event_date",
+            "event_year",
+            "role",
+            "project_name",
+            "result",
+            "project_link",
+            "added_to_resume",
+            "suggested_bullets_json",
+            "created_at",
+            "updated_at",
+        )
+        if c in cols
+    ]
+    if not wanted or "student_id" not in cols:
+        return None
+    return (
+        f"SELECT {', '.join(wanted)} FROM hackathon_achievements WHERE student_id = ? ORDER BY event_year DESC, event_date DESC",
         (sid,),
     )
 
@@ -466,6 +596,7 @@ _EXPORT_SECTIONS = (
     ("coding_submissions", "coding_submissions", _build_coding_submissions_query, _transform_coding_submission_row),
     ("aptitude_attempts", "aptitude_attempts", _build_aptitude_attempts_query, _transform_aptitude_row),
     ("gd_practice_attempts", "gd_practice_attempts", _build_gd_attempts_query, _transform_gd_row),
+    ("hackathon_achievements", "hackathon_achievements", _build_hackathon_achievements_query, _transform_hackathon_achievement_row),
 )
 
 
@@ -482,6 +613,7 @@ def _build_summary_counts(counts: Dict[str, int]) -> Dict[str, int]:
         "coding_submissions_count": counts.get("coding_submissions", 0),
         "aptitude_attempts_count": counts.get("aptitude_attempts", 0),
         "gd_practice_attempts_count": counts.get("gd_practice_attempts", 0),
+        "hackathon_achievements_count": counts.get("hackathon_achievements", 0),
     }
 
 
@@ -609,7 +741,7 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
         if manifest.get("analysis_annotations"):
             zf.writestr("analysis_annotations.json", json.dumps(manifest["analysis_annotations"], indent=2))
         zf.writestr("calendar_events.json", json.dumps(manifest["calendar_events"], indent=2))
-        for extra_key in ("batch_comparisons", "coding_submissions", "aptitude_attempts", "gd_practice_attempts"):
+        for extra_key in ("batch_comparisons", "coding_submissions", "aptitude_attempts", "gd_practice_attempts", "hackathon_achievements"):
             if manifest.get(extra_key):
                 zf.writestr(f"{extra_key}.json", json.dumps(manifest[extra_key], indent=2))
 
