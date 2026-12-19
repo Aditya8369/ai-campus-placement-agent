@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 
 import config
 from db.connection import get_connection, is_integrity_error, table_exists, transaction
+from utils.sql_safety import build_delete_sql
 
 logger = logging.getLogger(__name__)
 
@@ -615,14 +616,11 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             "interview_preparation_notes", "analysis_annotations",
             "saved_job_descriptions", "student_profiles",
             "bookmarked_coding_questions", "bookmarked_interview_questions",
-            "recently_viewed_jobs", "auth_sessions", "student_courses"
-            "recently_viewed_jobs", "auth_sessions", "phone_screening_progress"
-            "recently_viewed_jobs", "auth_sessions", "student_referral_codes"
-            "recently_viewed_jobs", "auth_sessions",
-            "hackathon_achievements"
-            "extempore_attempts"
-            "email_writing_attempts"
-        ]
+            "recently_viewed_jobs", "auth_sessions", "student_courses",
+            "phone_screening_progress", "student_referral_codes",
+            "hackathon_achievements", "extempore_attempts",
+            "email_writing_attempts", "post_interview_journal_entries",
+        )
 
         for table in cascade_tables:
             if table_exists(cursor, table):
