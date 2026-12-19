@@ -6,6 +6,10 @@
 ## Overview
 
 - **Total Tables**: 195
+- **Total Columns**: 1894
+- **Foreign Keys**: 13
+- **Database Indexes**: 457 (248 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 347 across 174 tables
 - **Total Columns**: 1892
 - **Foreign Keys**: 13
 - **Database Indexes**: 457 (248 explicit DDL indexes + unique/PK constraint indexes)
@@ -151,6 +155,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`email_writing_attempts`](#email_writing_attempts) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating saved email writing attempts. |
 | [`experience_moderation_logs`](#experience_moderation_logs) | `action` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`explanation_feedback`](#explanation_feedback) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
+| [`extempore_attempts`](#extempore_attempts) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating extempore speaking attempts. |
+| [`extempore_attempts`](#extempore_attempts) | `transcript` | `TEXT` | **Resume & Career Content** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`faculty_interventions`](#faculty_interventions) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`faculty_interventions`](#faculty_interventions) | `student_name` | `TEXT` | **Identity** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Display or person name. |
 | [`faculty_interventions`](#faculty_interventions) | `student_email` | `TEXT` | **Contact Info** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Email address used for identification or notifications. |
@@ -599,6 +605,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`experience_moderation_logs`](#experience_moderation_logs) | `idx_mod_logs_exp` | No | Explicit CREATE INDEX | `experience_id` |
 | [`experience_moderation_logs`](#experience_moderation_logs) | `sqlite_autoindex_experience_moderation_logs_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`explanation_feedback`](#explanation_feedback) | `sqlite_autoindex_explanation_feedback_1` | YES | PRIMARY KEY autoindex | `user_id`, `explanation_id` |
+| [`extempore_attempts`](#extempore_attempts) | `idx_extempore_student_created` | No | Explicit CREATE INDEX | `student_id`, `created_at` |
+| [`extempore_attempts`](#extempore_attempts) | `sqlite_autoindex_extempore_attempts_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`faculty_interventions`](#faculty_interventions) | `idx_fac_int_category` | No | Explicit CREATE INDEX | `category` |
 | [`faculty_interventions`](#faculty_interventions) | `idx_fac_int_status` | No | Explicit CREATE INDEX | `status`, `urgency_level` |
 | [`faculty_interventions`](#faculty_interventions) | `idx_fac_int_student` | No | Explicit CREATE INDEX | `student_id`, `category` |
@@ -966,6 +974,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`email_writing_attempts`](#email_writing_attempts) *(contains sensitive/personal data)*
 - [`experience_moderation_logs`](#experience_moderation_logs) *(contains sensitive/personal data)*
 - [`explanation_feedback`](#explanation_feedback) *(contains sensitive/personal data)*
+- [`extempore_attempts`](#extempore_attempts) *(contains sensitive/personal data)*
 - [`faculty_interventions`](#faculty_interventions) *(contains sensitive/personal data)*
 - [`failed_login_attempts`](#failed_login_attempts) *(contains sensitive/personal data)*
 - [`feature_flag_audit_logs`](#feature_flag_audit_logs) *(contains sensitive/personal data)*
@@ -2571,6 +2580,31 @@ Stores `explanation_feedback` records.
 
 - **Foreign Keys:** None
 - **Indexes:** `sqlite_autoindex_explanation_feedback_1` (user_id, explanation_id; UNIQUE pk)
+
+## extempore_attempts
+
+One-minute extempore speaking practice transcripts, pace/filler metrics, and structure feedback.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `extempore_attempts`. |
+| `student_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating extempore speaking attempts. |
+| `topic_id` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `topic_id` field stored on `extempore_attempts`. |
+| `topic_title` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `topic_title` field stored on `extempore_attempts`. |
+| `category` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `category` field stored on `extempore_attempts`. |
+| `input_mode` | `TEXT` | `NOT NULL, DEFAULT 'typed'` | NO | `'typed'` |  | No | — | `input_mode` field stored on `extempore_attempts`. |
+| `duration_seconds` | `INTEGER` | `NOT NULL, DEFAULT 60` | NO | `60` |  | No | — | `duration_seconds` field stored on `extempore_attempts`. |
+| `word_count` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `word_count` field stored on `extempore_attempts`. |
+| `words_per_minute` | `REAL` | `NOT NULL, DEFAULT 0.0` | NO | `0.0` |  | No | — | `words_per_minute` field stored on `extempore_attempts`. |
+| `filler_count` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `filler_count` field stored on `extempore_attempts`. |
+| `structure_score` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `structure_score` field stored on `extempore_attempts`. |
+| `overall_score` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `overall_score` field stored on `extempore_attempts`. |
+| `transcript` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Resume & Career Content) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
+| `feedback_json` | `TEXT` | `NOT NULL, DEFAULT '{}'` | NO | `'{}'` |  | No | — | `feedback_json` field stored on `extempore_attempts`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_extempore_student_created` (student_id, created_at; c); `sqlite_autoindex_extempore_attempts_1` (id; UNIQUE pk)
 
 ## faculty_interventions
 

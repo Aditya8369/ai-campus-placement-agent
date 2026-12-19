@@ -1063,6 +1063,24 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_023_extempore_attempts(cursor: sqlite3.Cursor) -> None:
+    """Create extempore_attempts table for 1-minute speaking practice history (#2215)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS extempore_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            topic_id TEXT NOT NULL,
+            topic_title TEXT NOT NULL,
+            category TEXT NOT NULL,
+            input_mode TEXT NOT NULL DEFAULT 'typed',
+            duration_seconds INTEGER NOT NULL DEFAULT 60,
+            word_count INTEGER NOT NULL DEFAULT 0,
+            words_per_minute REAL NOT NULL DEFAULT 0.0,
+            filler_count INTEGER NOT NULL DEFAULT 0,
+            structure_score INTEGER NOT NULL DEFAULT 0,
+            overall_score INTEGER NOT NULL DEFAULT 0,
+            transcript TEXT NOT NULL,
+            feedback_json TEXT NOT NULL DEFAULT '{}',
 def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
     """Create email_writing_attempts table for workplace & recruiter email draft practice (#2216)."""
     cursor.execute("""
@@ -1083,6 +1101,8 @@ def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
         )
     """)
     cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_extempore_student_created "
+        "ON extempore_attempts(student_id, created_at DESC)"
         "CREATE INDEX IF NOT EXISTS idx_ew_attempts_student_scenario "
         "ON email_writing_attempts(student_id, scenario_id, created_at DESC)"
     )
@@ -1111,6 +1131,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
+    Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
     Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
 ]
 
