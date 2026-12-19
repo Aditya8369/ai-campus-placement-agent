@@ -193,6 +193,24 @@ Dependabot submits automated pull requests every Monday. When reviewing Dependab
 
 ---
 
-## 7. Security Contacts & Support
+## 7. Container Base Image & OS Package Scanning (Trivy) (#2230)
+
+In addition to Python (`pip-audit`) and JavaScript (`npm audit`) scans, container builds in [`.github/workflows/docker.yml`](../.github/workflows/docker.yml) build the production image from [`Dockerfile`](../Dockerfile) and scan base-image and OS packages using **Trivy**:
+
+- **Failing Gate**: Unignored **HIGH** and **CRITICAL** vulnerabilities fail the workflow (`--severity HIGH,CRITICAL --exit-code 1`).
+- **Artifacts**: Every workflow run uploads `trivy-container-report` containing `reports/trivy-container-report.json` and `reports/trivy-container-summary.md` (`if: always()`, 30-day retention).
+- **Accepted-Risk Exemptions (`.trivyignore.yaml`)**: Temporary exemptions are managed in [`.trivyignore.yaml`](../.trivyignore.yaml) under `ignored_vulnerabilities`. Every entry strictly requires:
+  1. `id`: Valid advisory ID (`CVE-*`, `GHSA-*`, `DLA-*`, `DSA-*`).
+  2. `package`: Affected OS or container package name.
+  3. `reason`: Clear technical justification (`>= 15` characters, no placeholders).
+  4. `expiry`: `YYYY-MM-DD` date within 180 days (expired entries fail validation).
+- **Local Validation**:
+  ```bash
+  python scripts/validate_trivy_ignore.py --ignore-yaml .trivyignore.yaml --render-ignorefile /tmp/trivyignore
+  ```
+
+---
+
+## 8. Security Contacts & Support
 
 For questions or private vulnerability disclosures, consult [`SECURITY.md`](file:///SECURITY.md) or submit a private advisory via [GitHub Security Advisories](https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new).
