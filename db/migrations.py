@@ -1063,345 +1063,29 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
-def _migration_023_foreign_key_cascade_enforcement(cursor: sqlite3.Cursor) -> None:
-    """Enforce ON DELETE CASCADE / SET NULL foreign keys on existing SQLite child tables (#2063)."""
-    if is_postgres_connection(getattr(cursor, "connection", None)):
-        return
-
-    def _tbl_exists(name: str) -> bool:
-        cursor.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-            (name,),
+def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
+    """Create email_writing_attempts table for workplace & recruiter email draft practice (#2216)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS email_writing_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            scenario_id TEXT NOT NULL,
+            scenario_title TEXT NOT NULL,
+            attempt_number INTEGER NOT NULL DEFAULT 1,
+            student_subject TEXT NOT NULL,
+            student_body TEXT NOT NULL,
+            overall_score INTEGER NOT NULL DEFAULT 0,
+            scores_json TEXT NOT NULL DEFAULT '{}',
+            feedback_json TEXT NOT NULL DEFAULT '{}',
+            suggested_subject TEXT NOT NULL DEFAULT '',
+            suggested_body TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
-        return cursor.fetchone() is not None
-
-    def _has_fk(table: str, col: str, ref_table: str, on_delete: str) -> bool:
-        cursor.execute(f'PRAGMA foreign_key_list("{table}")')
-        return any(
-            str(r[3]) == col
-            and str(r[2]) == ref_table
-            and str(r[6]).upper() == on_delete.upper()
-            for r in cursor.fetchall()
-        )
-
-    def _rebuild_table(
-        table: str,
-        create_tmp_sql: str,
-        tmp_name: str,
-        copy_columns: List[str],
-        where_clause: str = "",
-        post_indexes: Optional[List[str]] = None,
-    ) -> None:
-        cols_csv = ", ".join(f'"{c}"' for c in copy_columns)
-        where_sql = f" WHERE {where_clause}" if where_clause else ""
-        cursor.execute(f'DROP TABLE IF EXISTS "{tmp_name}"')
-        cursor.execute(create_tmp_sql)
-        cursor.execute(
-            f'INSERT INTO "{tmp_name}" ({cols_csv}) SELECT {cols_csv} FROM "{table}"{where_sql}'
-        )
-        cursor.execute(f'DROP TABLE "{table}"')
-        cursor.execute(f'ALTER TABLE "{tmp_name}" RENAME TO "{table}"')
-        for idx_sql in (post_indexes or []):
-            cursor.execute(idx_sql)
-
-    # 1. interviews -> analyses(id) ON DELETE CASCADE (drop pre-FK child reference from interview_answers first if needed)
-    if _tbl_exists("interviews") and not _has_fk("interviews", "analysis_id", "analyses", "CASCADE"):
-        cursor.execute("PRAGMA table_info(interviews)")
-        cols = [str(r[1]) for r in cursor.fetchall()]
-        has_status = "status" in cols
-        status_col_ddl = ",\n                status TEXT DEFAULT 'In Progress'" if has_status else ""
-        _rebuild_table(
-            "interviews",
-            f"""
-            CREATE TABLE _mig023_interviews (
-                id TEXT PRIMARY KEY,
-                analysis_id TEXT NOT NULL,
-                current_question_index INTEGER NOT NULL DEFAULT 0,
-                questions_json TEXT NOT NULL,
-                answers_json TEXT NOT NULL,
-                completed INTEGER NOT NULL DEFAULT 0{status_col_ddl},
-                FOREIGN KEY (analysis_id) REFERENCES analyses (id) ON DELETE CASCADE
-            )
-            """,
-            "_mig023_interviews",
-            [c for c in ("id", "analysis_id", "current_question_index", "questions_json", "answers_json", "completed", "status") if c in cols],
-            where_clause="analysis_id IN (SELECT id FROM analyses)",
-        )
-
-    # 2. interview_answers -> interviews(id) ON DELETE CASCADE
-    if not _tbl_exists("interview_answers"):
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS interview_answers (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                session_id TEXT NOT NULL,
-                analysis_id TEXT NOT NULL DEFAULT '',
-                question_index INTEGER NOT NULL,
-                question_text TEXT NOT NULL DEFAULT '',
-                question_type TEXT NOT NULL DEFAULT 'Technical',
-                answer_text TEXT NOT NULL DEFAULT '',
-                score REAL NOT NULL DEFAULT 0.0,
-                technical_accuracy REAL,
-                communication_score REAL,
-                confidence_score REAL,
-                verbal_clarity_score REAL,
-                evaluation_json TEXT NOT NULL DEFAULT '{}',
-                attempt_number INTEGER NOT NULL DEFAULT 1,
-                submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(session_id, question_index),
-                FOREIGN KEY (session_id) REFERENCES interviews (id) ON DELETE CASCADE
-            )
-        """)
-    elif not _has_fk("interview_answers", "session_id", "interviews", "CASCADE"):
-        cursor.execute("PRAGMA table_info(interview_answers)")
-        cols = [str(r[1]) for r in cursor.fetchall()]
-        _rebuild_table(
-            "interview_answers",
-            """
-            CREATE TABLE _mig023_interview_answers (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                session_id TEXT NOT NULL,
-                analysis_id TEXT NOT NULL DEFAULT '',
-                question_index INTEGER NOT NULL,
-                question_text TEXT NOT NULL DEFAULT '',
-                question_type TEXT NOT NULL DEFAULT 'Technical',
-                answer_text TEXT NOT NULL DEFAULT '',
-                score REAL NOT NULL DEFAULT 0.0,
-                technical_accuracy REAL,
-                communication_score REAL,
-                confidence_score REAL,
-                verbal_clarity_score REAL,
-                evaluation_json TEXT NOT NULL DEFAULT '{}',
-                attempt_number INTEGER NOT NULL DEFAULT 1,
-                submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(session_id, question_index),
-                FOREIGN KEY (session_id) REFERENCES interviews (id) ON DELETE CASCADE
-            )
-            """,
-            "_mig023_interview_answers",
-            [c for c in (
-                "id", "session_id", "analysis_id", "question_index", "question_text",
-                "question_type", "answer_text", "score", "technical_accuracy",
-                "communication_score", "confidence_score", "verbal_clarity_score",
-                "evaluation_json", "attempt_number", "submitted_at"
-            ) if c in cols],
-            where_clause="session_id IN (SELECT id FROM interviews)",
-        )
-
-    # 3. interview_session_state -> analyses(id) ON DELETE CASCADE
-    if _tbl_exists("interview_session_state") and not _has_fk("interview_session_state", "analysis_id", "analyses", "CASCADE"):
-        cursor.execute("PRAGMA table_info(interview_session_state)")
-        cols = [str(r[1]) for r in cursor.fetchall()]
-        _rebuild_table(
-            "interview_session_state",
-            """
-            CREATE TABLE _mig023_interview_session_state (
-                session_id TEXT PRIMARY KEY,
-                student_id TEXT NOT NULL,
-                analysis_id TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'In Progress',
-                current_question_index INTEGER NOT NULL DEFAULT 0,
-                total_questions INTEGER NOT NULL DEFAULT 0,
-                saved_draft_answer TEXT,
-                last_paused_at TIMESTAMP,
-                last_resumed_at TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (analysis_id) REFERENCES analyses(id) ON DELETE CASCADE
-            )
-            """,
-            "_mig023_interview_session_state",
-            [c for c in (
-                "session_id", "student_id", "analysis_id", "status", "current_question_index",
-                "total_questions", "saved_draft_answer", "last_paused_at",
-                "last_resumed_at", "updated_at"
-            ) if c in cols],
-            where_clause="analysis_id IN (SELECT id FROM analyses)",
-            post_indexes=[
-                "CREATE INDEX IF NOT EXISTS idx_sess_state_student ON interview_session_state (student_id, status)",
-                "CREATE INDEX IF NOT EXISTS idx_sess_state_analysis ON interview_session_state (analysis_id)",
-            ],
-        )
-
-    # 4. ai_analysis_feedback_reports -> analyses(id) ON DELETE CASCADE
-    if _tbl_exists("ai_analysis_feedback_reports") and not _has_fk("ai_analysis_feedback_reports", "analysis_id", "analyses", "CASCADE"):
-        cursor.execute("PRAGMA table_info(ai_analysis_feedback_reports)")
-        cols = [str(r[1]) for r in cursor.fetchall()]
-        _rebuild_table(
-            "ai_analysis_feedback_reports",
-            """
-            CREATE TABLE _mig023_ai_analysis_feedback_reports (
-                report_id TEXT PRIMARY KEY,
-                analysis_id TEXT NOT NULL,
-                student_id TEXT NOT NULL,
-                category TEXT NOT NULL,
-                field_affected TEXT NOT NULL DEFAULT 'general',
-                claim_detail TEXT NOT NULL,
-                proposed_correction TEXT,
-                status TEXT NOT NULL DEFAULT 'pending',
-                admin_notes TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                resolved_at TIMESTAMP,
-                FOREIGN KEY (analysis_id) REFERENCES analyses(id) ON DELETE CASCADE
-            )
-            """,
-            "_mig023_ai_analysis_feedback_reports",
-            [c for c in (
-                "report_id", "analysis_id", "student_id", "category", "field_affected",
-                "claim_detail", "proposed_correction", "status", "admin_notes",
-                "created_at", "resolved_at"
-            ) if c in cols],
-            where_clause="analysis_id IN (SELECT id FROM analyses)",
-            post_indexes=[
-                "CREATE INDEX IF NOT EXISTS idx_ai_fb_analysis ON ai_analysis_feedback_reports(analysis_id)",
-                "CREATE INDEX IF NOT EXISTS idx_ai_fb_student ON ai_analysis_feedback_reports(student_id)",
-                "CREATE INDEX IF NOT EXISTS idx_ai_fb_status ON ai_analysis_feedback_reports(status)",
-            ],
-        )
-
-    # 5. application_round_reflections & application_rounds (child before parent!)
-    if _tbl_exists("application_round_reflections") and (
-        not _has_fk("application_round_reflections", "application_id", "job_applications", "CASCADE")
-        or not _has_fk("application_round_reflections", "round_id", "application_rounds", "CASCADE")
-    ):
-        cursor.execute("PRAGMA table_info(application_round_reflections)")
-        cols = [str(r[1]) for r in cursor.fetchall()]
-        _rebuild_table(
-            "application_round_reflections",
-            """
-            CREATE TABLE _mig023_app_round_reflections (
-                id TEXT PRIMARY KEY,
-                student_id TEXT NOT NULL,
-                application_id TEXT NOT NULL,
-                round_id TEXT NOT NULL UNIQUE,
-                round_name TEXT NOT NULL DEFAULT '',
-                company_name TEXT NOT NULL DEFAULT '',
-                role_title TEXT NOT NULL DEFAULT '',
-                went_well TEXT NOT NULL DEFAULT '',
-                what_was_hard TEXT NOT NULL DEFAULT '',
-                topics_to_revise_json TEXT NOT NULL DEFAULT '[]',
-                confidence_rating INTEGER NOT NULL DEFAULT 3,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (application_id) REFERENCES job_applications(id) ON DELETE CASCADE,
-                FOREIGN KEY (round_id) REFERENCES application_rounds(id) ON DELETE CASCADE
-            )
-            """,
-            "_mig023_app_round_reflections",
-            [c for c in (
-                "id", "student_id", "application_id", "round_id", "round_name",
-                "company_name", "role_title", "went_well", "what_was_hard",
-                "topics_to_revise_json", "confidence_rating", "created_at", "updated_at"
-            ) if c in cols],
-            where_clause=(
-                "application_id IN (SELECT id FROM job_applications) "
-                "AND round_id IN (SELECT id FROM application_rounds)"
-            ),
-            post_indexes=[
-                "CREATE INDEX IF NOT EXISTS idx_reflections_student_created ON application_round_reflections (student_id, updated_at DESC)",
-                "CREATE INDEX IF NOT EXISTS idx_reflections_app_student ON application_round_reflections (application_id, student_id)",
-            ],
-        )
-
-    if _tbl_exists("application_rounds") and not _has_fk("application_rounds", "application_id", "job_applications", "CASCADE"):
-        cursor.execute("PRAGMA table_info(application_rounds)")
-        cols = [str(r[1]) for r in cursor.fetchall()]
-        _rebuild_table(
-            "application_rounds",
-            """
-            CREATE TABLE _mig023_application_rounds (
-                id TEXT PRIMARY KEY,
-                application_id TEXT NOT NULL,
-                student_id TEXT NOT NULL,
-                round_name TEXT NOT NULL,
-                round_number INTEGER NOT NULL DEFAULT 1,
-                status TEXT NOT NULL DEFAULT 'scheduled',
-                completed_at TIMESTAMP,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (application_id) REFERENCES job_applications(id) ON DELETE CASCADE
-            )
-            """,
-            "_mig023_application_rounds",
-            [c for c in (
-                "id", "application_id", "student_id", "round_name", "round_number",
-                "status", "completed_at", "created_at", "updated_at"
-            ) if c in cols],
-            where_clause="application_id IN (SELECT id FROM job_applications)",
-            post_indexes=[
-                "CREATE INDEX IF NOT EXISTS idx_app_rounds_app_student ON application_rounds (application_id, student_id, round_number ASC)",
-            ],
-        )
-
-    # 6. job_application_activity_timeline -> job_applications(id) ON DELETE CASCADE
-    if _tbl_exists("job_application_activity_timeline") and not _has_fk("job_application_activity_timeline", "application_id", "job_applications", "CASCADE"):
-        cursor.execute("PRAGMA table_info(job_application_activity_timeline)")
-        cols = [str(r[1]) for r in cursor.fetchall()]
-        _rebuild_table(
-            "job_application_activity_timeline",
-            """
-            CREATE TABLE _mig023_app_timeline (
-                id TEXT PRIMARY KEY,
-                application_id TEXT NOT NULL,
-                student_id TEXT NOT NULL,
-                event_type TEXT NOT NULL DEFAULT 'status_change',
-                previous_status TEXT,
-                new_status TEXT NOT NULL,
-                notes TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (application_id) REFERENCES job_applications(id) ON DELETE CASCADE
-            )
-            """,
-            "_mig023_app_timeline",
-            [c for c in (
-                "id", "application_id", "student_id", "event_type",
-                "previous_status", "new_status", "notes", "created_at"
-            ) if c in cols],
-            where_clause="application_id IN (SELECT id FROM job_applications)",
-            post_indexes=[
-                "CREATE INDEX IF NOT EXISTS idx_timeline_app ON job_application_activity_timeline(application_id, created_at ASC)",
-                "CREATE INDEX IF NOT EXISTS idx_timeline_student ON job_application_activity_timeline(student_id)",
-            ],
-        )
-
-    # 7. referral_contacts -> job_applications(id) ON DELETE SET NULL
-    if _tbl_exists("referral_contacts") and not _has_fk("referral_contacts", "application_id", "job_applications", "SET NULL"):
-        cursor.execute("PRAGMA table_info(referral_contacts)")
-        cols = [str(r[1]) for r in cursor.fetchall()]
-        cursor.execute(
-            "UPDATE referral_contacts SET application_id = NULL "
-            "WHERE application_id IS NOT NULL AND application_id NOT IN (SELECT id FROM job_applications)"
-        )
-        _rebuild_table(
-            "referral_contacts",
-            """
-            CREATE TABLE _mig023_referral_contacts (
-                id TEXT PRIMARY KEY,
-                student_id TEXT NOT NULL,
-                name TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT '',
-                company TEXT NOT NULL,
-                source TEXT NOT NULL DEFAULT '',
-                contact_link TEXT NOT NULL DEFAULT '',
-                outreach_status TEXT NOT NULL DEFAULT 'planned',
-                next_follow_up_date TEXT NOT NULL DEFAULT '',
-                application_id TEXT,
-                notes TEXT NOT NULL DEFAULT '',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (application_id) REFERENCES job_applications(id) ON DELETE SET NULL
-            )
-            """,
-            "_mig023_referral_contacts",
-            [c for c in (
-                "id", "student_id", "name", "role", "company", "source",
-                "contact_link", "outreach_status", "next_follow_up_date",
-                "application_id", "notes", "created_at", "updated_at"
-            ) if c in cols],
-            post_indexes=[
-                "CREATE INDEX IF NOT EXISTS idx_referral_contacts_owner ON referral_contacts(student_id, company)",
-                "CREATE INDEX IF NOT EXISTS idx_referral_contacts_followup ON referral_contacts(student_id, next_follow_up_date)",
-                "CREATE INDEX IF NOT EXISTS idx_referral_contacts_app ON referral_contacts(student_id, application_id)",
-            ],
-        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_ew_attempts_student_scenario "
+        "ON email_writing_attempts(student_id, scenario_id, created_at DESC)"
+    )
 
 
 MIGRATIONS: List[Migration] = [
@@ -1427,7 +1111,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
-    Migration("023_foreign_key_cascade_enforcement", "Enforce ON DELETE CASCADE / SET NULL foreign keys on child tables", _migration_023_foreign_key_cascade_enforcement),
+    Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
 ]
 
 

@@ -575,11 +575,9 @@ TIMELINE_GAP_THRESHOLD_MONTHS = max(1, int(os.getenv("TIMELINE_GAP_THRESHOLD_MON
 # Short-lived retention window for async analysis job status & results (#2080)
 ANALYSIS_JOB_TTL_SECONDS = max(60, int(os.getenv("ANALYSIS_JOB_TTL_SECONDS", "1800")))
 
-# Public Coding Profile Snapshot Cache & Timeout Settings (#1941)
-CODING_PROFILE_CACHE_TTL_SECONDS = max(0, int(os.getenv("CODING_PROFILE_CACHE_TTL_SECONDS", "3600")))
-CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(
-    1.0, float(os.getenv("CODING_PROFILE_REQUEST_TIMEOUT_SECONDS", "5.0"))
-)
+# GitHub/LeetCode profile fetcher cache & request timeout defaults
+CODING_PROFILE_CACHE_TTL_SECONDS = max(60, int(os.getenv("CODING_PROFILE_CACHE_TTL_SECONDS", "900")))
+CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(1, int(os.getenv("CODING_PROFILE_REQUEST_TIMEOUT_SECONDS", "8")))
 
 
 # Compatibility alias for modules or tests importing `Config` class / namespace

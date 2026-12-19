@@ -5,11 +5,11 @@
 
 ## Overview
 
-- **Total Tables**: 201
-- **Total Columns**: 1958
-- **Foreign Keys**: 27
-- **Database Indexes**: 463 (247 explicit DDL indexes + unique/PK constraint indexes)
-- **Sensitive / Personal Data Columns Marked (`PII`)**: 356 across 180 tables
+- **Total Tables**: 195
+- **Total Columns**: 1892
+- **Foreign Keys**: 13
+- **Database Indexes**: 457 (248 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 346 across 174 tables
 
 ## Personal Data Retention & Deletion Paths
 
@@ -148,6 +148,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`email_notification_preferences`](#email_notification_preferences) | `email` | `TEXT` | **Contact Info** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Email address used for identification or notifications. |
 | [`email_verification_tokens`](#email_verification_tokens) | `user_id` | `TEXT` | **Account Identifier** | [Short-Lived Token Expiry + Account Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`email_verification_tokens`](#email_verification_tokens) | `token_hash` | `TEXT` | **Auth / Verification Token** | [Short-Lived Token Expiry + Account Delete](#personal-data-retention--deletion-paths) | Single-use or session authentication token. |
+| [`email_writing_attempts`](#email_writing_attempts) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating saved email writing attempts. |
 | [`experience_moderation_logs`](#experience_moderation_logs) | `action` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`explanation_feedback`](#explanation_feedback) | `user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`faculty_interventions`](#faculty_interventions) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
@@ -593,6 +594,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`email_verification_tokens`](#email_verification_tokens) | `idx_email_verif_tokens` | No | Explicit CREATE INDEX | `token_hash` |
 | [`email_verification_tokens`](#email_verification_tokens) | `sqlite_autoindex_email_verification_tokens_2` | YES | UNIQUE constraint | `token_hash` |
 | [`email_verification_tokens`](#email_verification_tokens) | `sqlite_autoindex_email_verification_tokens_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`email_writing_attempts`](#email_writing_attempts) | `idx_ew_attempts_student_scenario` | No | Explicit CREATE INDEX | `student_id`, `scenario_id`, `created_at` |
+| [`email_writing_attempts`](#email_writing_attempts) | `sqlite_autoindex_email_writing_attempts_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`experience_moderation_logs`](#experience_moderation_logs) | `idx_mod_logs_exp` | No | Explicit CREATE INDEX | `experience_id` |
 | [`experience_moderation_logs`](#experience_moderation_logs) | `sqlite_autoindex_experience_moderation_logs_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`explanation_feedback`](#explanation_feedback) | `sqlite_autoindex_explanation_feedback_1` | YES | PRIMARY KEY autoindex | `user_id`, `explanation_id` |
@@ -960,6 +963,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`dsa_topic_progress`](#dsa_topic_progress) *(contains sensitive/personal data)*
 - [`email_notification_preferences`](#email_notification_preferences) *(contains sensitive/personal data)*
 - [`email_verification_tokens`](#email_verification_tokens) *(contains sensitive/personal data)*
+- [`email_writing_attempts`](#email_writing_attempts) *(contains sensitive/personal data)*
 - [`experience_moderation_logs`](#experience_moderation_logs) *(contains sensitive/personal data)*
 - [`explanation_feedback`](#explanation_feedback) *(contains sensitive/personal data)*
 - [`faculty_interventions`](#faculty_interventions) *(contains sensitive/personal data)*
@@ -2511,6 +2515,29 @@ Single-use email verification tokens issued during registration.
 
 - **Foreign Keys:** None
 - **Indexes:** `idx_email_verif_tokens` (token_hash; c); `sqlite_autoindex_email_verification_tokens_2` (token_hash; UNIQUE u); `sqlite_autoindex_email_verification_tokens_1` (id; UNIQUE pk)
+
+## email_writing_attempts
+
+Student-written workplace and recruiter email practice drafts, five-dimension feedback, and suggested improvements.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `email_writing_attempts`. |
+| `student_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating saved email writing attempts. |
+| `scenario_id` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `scenario_id` field stored on `email_writing_attempts`. |
+| `scenario_title` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `scenario_title` field stored on `email_writing_attempts`. |
+| `attempt_number` | `INTEGER` | `NOT NULL, DEFAULT 1` | NO | `1` |  | No | — | `attempt_number` field stored on `email_writing_attempts`. |
+| `student_subject` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `student_subject` field stored on `email_writing_attempts`. |
+| `student_body` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `student_body` field stored on `email_writing_attempts`. |
+| `overall_score` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `overall_score` field stored on `email_writing_attempts`. |
+| `scores_json` | `TEXT` | `NOT NULL, DEFAULT '{}'` | NO | `'{}'` |  | No | — | `scores_json` field stored on `email_writing_attempts`. |
+| `feedback_json` | `TEXT` | `NOT NULL, DEFAULT '{}'` | NO | `'{}'` |  | No | — | `feedback_json` field stored on `email_writing_attempts`. |
+| `suggested_subject` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `suggested_subject` field stored on `email_writing_attempts`. |
+| `suggested_body` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `suggested_body` field stored on `email_writing_attempts`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_ew_attempts_student_scenario` (student_id, scenario_id, created_at; c); `sqlite_autoindex_email_writing_attempts_1` (id; UNIQUE pk)
 
 ## experience_moderation_logs
 
