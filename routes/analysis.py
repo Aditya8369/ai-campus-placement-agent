@@ -2410,6 +2410,18 @@ def dashboard(analysis_id: str) -> str:
             "linked_skills_completed": 0,
         },
     }
+    skill_refresh_summary = {
+        "due_today": [],
+        "total_due": 0,
+        "overdue_count": 0,
+        "due_today_count": 0,
+        "fresh_count": 0,
+        "unpractised_skills": [],
+        "unpractised_count": 0,
+        "tracked_count": 0,
+        "intervals_days": [1, 3, 7, 14],
+        "notify_opted_in": False,
+    }
     if current_uid:
         try:
             from utils.course_tracker_service import (
@@ -2425,6 +2437,21 @@ def dashboard(analysis_id: str) -> str:
                 )
         except Exception as crs_err:
             logger.warning(f"Error attaching course tracker roadmap status: {crs_err}")
+        try:
+            from utils.roadmap_skill_refresh_service import attach_skill_refresh_to_roadmap
+            from db.users import get_email_notification_preferences
+            if initial_timeline_roadmap.get("plan"):
+                skill_refresh_summary = attach_skill_refresh_to_roadmap(
+                    initial_timeline_roadmap["plan"],
+                    student_id=str(current_uid),
+                )
+            else:
+                from utils.roadmap_skill_refresh_service import get_today_refresh_proposal
+                skill_refresh_summary = get_today_refresh_proposal(str(current_uid))
+            prefs_refresh = get_email_notification_preferences(str(current_uid))
+            skill_refresh_summary["notify_opted_in"] = bool(prefs_refresh.get("notify_skill_refresh", False))
+        except Exception as srf_err:
+            logger.warning(f"Error attaching skill refresh roadmap metadata: {srf_err}")
 
         # Drive Day Checklist Reminder (#651)
     drive_reminder = None
@@ -2509,6 +2536,17 @@ def dashboard(analysis_id: str) -> str:
                     )
             except Exception as crs_rm_err:
                 logger.warning(f"Error enriching roadmap_reschedule with courses: {crs_rm_err}")
+            try:
+                from utils.roadmap_skill_refresh_service import attach_skill_refresh_to_roadmap
+                if isinstance(roadmap_reschedule, dict) and roadmap_reschedule.get("plan"):
+                    attach_skill_refresh_to_roadmap(roadmap_reschedule["plan"], student_id=str(current_uid))
+                if isinstance(analysis_record["results"].get("learning_roadmap"), list):
+                    attach_skill_refresh_to_roadmap(
+                        analysis_record["results"]["learning_roadmap"],
+                        student_id=str(current_uid),
+                    )
+            except Exception as srf_rm_err:
+                logger.warning(f"Error enriching roadmap_reschedule with skill refresh: {srf_rm_err}")
 
     from utils.comparison_state_helper import classify_comparison_state
     _jm = (analysis_record.get("results") or {}).get("job_match") or {}
@@ -2590,6 +2628,7 @@ def dashboard(analysis_id: str) -> str:
         personal_details_advice=personal_details_advice,
         template_phrase_audit=template_phrase_audit,
         course_tracker_summary=course_tracker_summary,
+        skill_refresh_summary=skill_refresh_summary,
     )
 
     return jsonify({
@@ -3069,6 +3108,11 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
             apply_course_progress_to_roadmap(roadmap_data["plan"], student_id=current_uid)
         except Exception as crs_err:
             logger.warning(f"Error attaching course tracker status to custom roadmap: {crs_err}")
+        try:
+            from utils.roadmap_skill_refresh_service import attach_skill_refresh_to_roadmap
+            attach_skill_refresh_to_roadmap(roadmap_data["plan"], student_id=str(current_uid))
+        except Exception as srf_err:
+            logger.warning(f"Error attaching skill refresh metadata to custom roadmap: {srf_err}")
 
     return jsonify(roadmap_data), 200
 
@@ -3244,8 +3288,96 @@ def api_reschedule_analysis_roadmap(analysis_id: str):
             apply_course_progress_to_roadmap(rescheduled["plan"], student_id=str(_resched_uid))
         except Exception as crs_err:
             logger.warning(f"Error attaching course tracker status to rescheduled roadmap: {crs_err}")
+        try:
+            from utils.roadmap_skill_refresh_service import attach_skill_refresh_to_roadmap
+            attach_skill_refresh_to_roadmap(rescheduled["plan"], student_id=str(_resched_uid))
+        except Exception as srf_err:
+            logger.warning(f"Error attaching skill refresh status to rescheduled roadmap: {srf_err}")
 
     return jsonify(rescheduled), 200
+
+
+@analysis_bp.route("/api/roadmap/skills/refresh", methods=["GET"])
+def api_get_roadmap_skill_refresh():
+    """Return today's spaced refresh proposal & tracked roadmap skills (#2327)."""
+    from utils.roadmap_skill_refresh_service import (
+        SkillRefreshValidationError,
+        get_today_refresh_proposal,
+    )
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    raw_skills = request.args.get("skills", "")
+    roadmap_skills = [s.strip() for s in raw_skills.split(",") if s.strip()] if raw_skills else None
+    ref_date = request.args.get("reference_date")
+    try:
+        proposal = get_today_refresh_proposal(
+            student_id,
+            roadmap_skills=roadmap_skills,
+            reference_date=ref_date,
+        )
+        return jsonify({"success": True, **proposal}), 200
+    except SkillRefreshValidationError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+
+
+@analysis_bp.route("/api/roadmap/skills/practice", methods=["POST"])
+def api_record_roadmap_skill_practice():
+    """Record a roadmap skill's last-practised date and confidence rating (1-5) (#2327)."""
+    from utils.roadmap_skill_refresh_service import (
+        SkillRefreshValidationError,
+        get_today_refresh_proposal,
+        record_skill_practice,
+    )
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or {}
+    skill_name = payload.get("skill_name") or payload.get("skill")
+    confidence_rating = payload.get("confidence_rating")
+    practised_date = payload.get("practised_date") or payload.get("last_practised_date")
+    notes = payload.get("notes") or ""
+
+    try:
+        skill_record = record_skill_practice(
+            student_id=student_id,
+            skill_name=skill_name,
+            confidence_rating=confidence_rating,
+            practised_date=practised_date,
+            notes=notes,
+        )
+        proposal = get_today_refresh_proposal(student_id)
+        return jsonify({"success": True, "skill": skill_record, "proposal": proposal}), 200
+    except SkillRefreshValidationError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+
+
+@analysis_bp.route("/api/roadmap/skills/reminders/send", methods=["POST"])
+def api_dispatch_roadmap_skill_refresh_reminders():
+    """Trigger opt-in spaced skill refresh reminders across existing channels (#2327)."""
+    from utils.roadmap_skill_refresh_service import (
+        SkillRefreshValidationError,
+        dispatch_skill_refresh_reminders,
+    )
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or {}
+    ref_date = payload.get("reference_date")
+    try:
+        result = dispatch_skill_refresh_reminders(
+            student_id=student_id,
+            reference_date=ref_date,
+        )
+        return jsonify({"success": True, **result}), 200
+    except SkillRefreshValidationError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
 
 
 # ---------------------------------------------------------------------------

@@ -789,6 +789,69 @@ class EmailNotificationService:
                 f"{preparation_message}"
             )
 
+        # 10b. Spaced Roadmap Skill Refresh Reminder (#2327)
+        elif etype == "skill_refresh_reminder":
+            raw_name = kwargs.get("student_name") or "Candidate"
+            safe_name = html.escape(str(raw_name))
+            raw_skills = kwargs.get("due_skills") or []
+            ref_date_str = str(kwargs.get("reference_date") or "").strip()
+            portal_url = kwargs.get("portal_url") or f"{self.base_url}/"
+
+            skill_items = []
+            for sk in raw_skills[:10]:
+                if isinstance(sk, dict):
+                    s_name = str(sk.get("skill_name") or sk.get("skill") or "Skill")
+                    missed = int(sk.get("missed_days") or 0)
+                    conf = sk.get("confidence_rating")
+                    detail_parts = []
+                    if missed > 0:
+                        detail_parts.append(f"{missed}d overdue")
+                    else:
+                        detail_parts.append("due today")
+                    if conf is not None:
+                        detail_parts.append(f"confidence {conf}/5")
+                    skill_items.append((s_name, ", ".join(detail_parts)))
+                else:
+                    skill_items.append((str(sk), "due today"))
+
+            count = len(raw_skills) if raw_skills else len(skill_items)
+            title = "Roadmap Skills Due for Refresh"
+            headline = (
+                f"{count} Roadmap Skill{'s' if count != 1 else ''} Due Today"
+                if count
+                else "Roadmap Skill Refresh Reminder"
+            )
+            subject = (
+                f"Skill Refresh Reminder: {count} roadmap topic{'s' if count != 1 else ''} ready to practice"
+            )
+            cta_url = portal_url
+            cta_text = "Review Roadmap Skills"
+
+            list_html = "".join(
+                f"<li style='margin-bottom:6px;'><strong>{html.escape(name)}</strong> "
+                f"<span style='color:#475569;'>({html.escape(detail)})</span></li>"
+                for name, detail in skill_items
+            )
+            date_clause = (
+                f" for <strong>{html.escape(ref_date_str)}</strong>" if ref_date_str else ""
+            )
+            body_html = f"""
+            <p>Hello {safe_name},</p>
+            <p>Based on your spaced refresh schedule (1, 3, 7, 14 days){date_clause}, these roadmap skills are ready for a quick refresher:</p>
+            <ul style="padding-left: 20px; margin: 12px 0;">
+              {list_html or '<li>Check your roadmap dashboard to pick your next skill.</li>'}
+            </ul>
+            <p>Log a short practice session and update your confidence rating (1&ndash;5) to adjust your next review date.</p>
+            """
+
+            plain_lines = "\n".join(f"- {name} ({detail})" for name, detail in skill_items) or "- Open your roadmap dashboard"
+            plain_body = (
+                f"Hello {raw_name},\n\n"
+                f"Based on your spaced refresh schedule (1, 3, 7, 14 days), these roadmap skills are due today:\n\n"
+                f"{plain_lines}\n\n"
+                "Log a quick practice session and update your confidence rating (1-5) to schedule your next refresh."
+            )
+
         # 10. Inactive Account Warning (#888)
         elif etype == "inactive_account_warning":
             raw_name = kwargs.get("student_name") or "there"
@@ -1170,6 +1233,31 @@ class EmailNotificationService:
             plain_text=plain_text,
         )
 
+    def send_skill_refresh_reminder_email(
+        self,
+        recipient_email: str,
+        student_name: str,
+        due_skills: List[Any],
+        reference_date: Optional[str] = None,
+        portal_url: Optional[str] = None,
+        locale: str = DEFAULT_OUTPUT_LOCALE,
+    ) -> bool:
+        """Dispatches spaced roadmap skill refresh reminder email when opted in (#2327)."""
+        data = self.build_templated_email(
+            "skill_refresh_reminder",
+            locale=locale,
+            student_name=student_name,
+            due_skills=due_skills,
+            reference_date=reference_date,
+            portal_url=portal_url,
+        )
+        return self.send_email(
+            recipient_email=recipient_email,
+            subject=data["subject"],
+            html_content=data["html"],
+            plain_text=data["plain_text"],
+        )
+
     def send_inactive_account_warning(
         self,
         recipient_email: str,
@@ -1327,6 +1415,31 @@ class EmailNotificationService:
             company_name=company_name,
             deadline_date=deadline_date,
             days_remaining=days_remaining,
+            portal_url=portal_url,
+        )
+        return self.send_email(
+            recipient_email=recipient_email,
+            subject=data["subject"],
+            html_content=data["html"],
+            plain_text=data["plain_text"],
+        )
+
+    def send_skill_refresh_reminder_email(
+        self,
+        recipient_email: str,
+        student_name: str,
+        due_skills: List[Any],
+        reference_date: Optional[str] = None,
+        portal_url: Optional[str] = None,
+        locale: str = DEFAULT_OUTPUT_LOCALE,
+    ) -> bool:
+        """Dispatches spaced roadmap skill refresh reminder email when opted in (#2327)."""
+        data = self.build_templated_email(
+            "skill_refresh_reminder",
+            locale=locale,
+            student_name=student_name,
+            due_skills=due_skills,
+            reference_date=reference_date,
             portal_url=portal_url,
         )
         return self.send_email(

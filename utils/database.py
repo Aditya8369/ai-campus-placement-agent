@@ -681,12 +681,16 @@ def init_db() -> None:
             "CREATE INDEX IF NOT EXISTS idx_admin_user_audit_action ON admin_user_audit_logs(action)"
         )
 
-        # Schema migration for generated-output language preferences
+        # Schema migration for generated-output language & opt-in refresh preferences
         cursor.execute("PRAGMA table_info(email_notification_preferences)")
         email_pref_cols = [col[1] for col in cursor.fetchall()]
         if "output_language" not in email_pref_cols:
             cursor.execute(
                 "ALTER TABLE email_notification_preferences ADD COLUMN output_language TEXT NOT NULL DEFAULT 'en'"
+            )
+        if "notify_skill_refresh" not in email_pref_cols:
+            cursor.execute(
+                "ALTER TABLE email_notification_preferences ADD COLUMN notify_skill_refresh INTEGER NOT NULL DEFAULT 0"
             )
 
         # Schema migration for student_profiles table (#654)
@@ -3465,7 +3469,8 @@ def get_email_notification_preferences(student_id: str) -> Dict[str, Any]:
                 "notify_application_created": bool(rec.get("notify_application_created", 1)),
                 "notify_status_change": bool(rec.get("notify_status_change", 1)),
                 "notify_interview_reminder": bool(rec.get("notify_interview_reminder", 1)),
-                "notify_deadline_reminder": bool(rec.get("notify_deadline_reminder", 1))
+                "notify_deadline_reminder": bool(rec.get("notify_deadline_reminder", 1)),
+                "notify_skill_refresh": bool(rec.get("notify_skill_refresh", 0)),
             }
         return {
             "student_id": effective_id,
@@ -3476,7 +3481,8 @@ def get_email_notification_preferences(student_id: str) -> Dict[str, Any]:
             "notify_application_created": True,
             "notify_status_change": True,
             "notify_interview_reminder": True,
-            "notify_deadline_reminder": True
+            "notify_deadline_reminder": True,
+            "notify_skill_refresh": False,
         }
     except Exception as e:
         logger.error(f"Error fetching email preferences for {student_id}: {e}")
@@ -3489,7 +3495,8 @@ def get_email_notification_preferences(student_id: str) -> Dict[str, Any]:
             "notify_application_created": True,
             "notify_status_change": True,
             "notify_interview_reminder": True,
-            "notify_deadline_reminder": True
+            "notify_deadline_reminder": True,
+            "notify_skill_refresh": False,
         }
     finally:
         conn.close()
@@ -3504,21 +3511,31 @@ def update_email_notification_preferences(
     notify_application_created: bool = True,
     notify_status_change: bool = True,
     notify_interview_reminder: bool = True,
-    notify_deadline_reminder: bool = True
+    notify_deadline_reminder: bool = True,
+    notify_skill_refresh: bool = False,
 ) -> bool:
     """
-    Saves or updates email notification settings for a student (#186, #298).
+    Saves or updates email notification settings for a student (#186, #298, #2327).
     """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         effective_id = (student_id or "default_student").strip()
+        pref_cols = {
+            str(r[1])
+            for r in cursor.execute("PRAGMA table_info(email_notification_preferences)").fetchall()
+        }
+        if "notify_skill_refresh" not in pref_cols:
+            cursor.execute(
+                "ALTER TABLE email_notification_preferences "
+                "ADD COLUMN notify_skill_refresh INTEGER NOT NULL DEFAULT 0"
+            )
         cursor.execute("""
             INSERT INTO email_notification_preferences (
                 student_id, email, output_language, email_enabled, notify_welcome,
                 notify_application_created, notify_status_change, notify_interview_reminder,
-                notify_deadline_reminder, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                notify_deadline_reminder, notify_skill_refresh, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(student_id) DO UPDATE SET
                 email = coalesce(excluded.email, email_notification_preferences.email),
                 output_language = excluded.output_language,
@@ -3528,6 +3545,7 @@ def update_email_notification_preferences(
                 notify_status_change = excluded.notify_status_change,
                 notify_interview_reminder = excluded.notify_interview_reminder,
                 notify_deadline_reminder = excluded.notify_deadline_reminder,
+                notify_skill_refresh = excluded.notify_skill_refresh,
                 updated_at = CURRENT_TIMESTAMP
         """, (
             effective_id,
@@ -3538,7 +3556,8 @@ def update_email_notification_preferences(
             1 if notify_application_created else 0,
             1 if notify_status_change else 0,
             1 if notify_interview_reminder else 0,
-            1 if notify_deadline_reminder else 0
+            1 if notify_deadline_reminder else 0,
+            1 if notify_skill_refresh else 0,
         ))
         conn.commit()
         return True
