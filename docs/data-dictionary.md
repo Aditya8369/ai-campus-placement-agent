@@ -5,6 +5,11 @@
 
 ## Overview
 
+- **Total Tables**: 196
+- **Total Columns**: 1886
+- **Foreign Keys**: 13
+- **Database Indexes**: 460 (248 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 348 across 175 tables
 - **Total Tables**: 198
 - **Total Columns**: 1921
 - **Foreign Keys**: 14
@@ -357,6 +362,9 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`student_profiles`](#student_profiles) | `github_url` | `TEXT` | **Social / Portfolio Link** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Student's GitHub profile URL. |
 | [`student_profiles`](#student_profiles) | `college` | `TEXT` | **Academic Profile** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Student's college or university name. |
 | [`student_profiles`](#student_profiles) | `grade_value` | `REAL` | **Academic & Career Profile** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
+| [`student_referral_codes`](#student_referral_codes) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID associated with the personal invite link. |
+| [`student_referral_signups`](#student_referral_signups) | `referrer_student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Referrer student ID whose invite link was used for a new signup. |
+| [`student_referral_signups`](#student_referral_signups) | `invitee_student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Newly registered account ID used strictly for once-per-account deduplication (never displayed). |
 | [`student_resumes`](#student_resumes) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`student_resumes`](#student_resumes) | `resume_filename` | `TEXT` | **Resume & Career Content** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`student_setup_checklists`](#student_setup_checklists) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
@@ -869,6 +877,11 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`student_outreach_drafts`](#student_outreach_drafts) | `idx_outreach_drafts_sid` | No | Explicit CREATE INDEX | `student_id`, `updated_at` |
 | [`student_outreach_drafts`](#student_outreach_drafts) | `sqlite_autoindex_student_outreach_drafts_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`student_profiles`](#student_profiles) | `sqlite_autoindex_student_profiles_1` | YES | PRIMARY KEY autoindex | `student_id` |
+| [`student_referral_codes`](#student_referral_codes) | `sqlite_autoindex_student_referral_codes_2` | YES | UNIQUE constraint | `invite_code` |
+| [`student_referral_codes`](#student_referral_codes) | `sqlite_autoindex_student_referral_codes_1` | YES | PRIMARY KEY autoindex | `student_id` |
+| [`student_referral_signups`](#student_referral_signups) | `idx_srs_referrer` | No | Explicit CREATE INDEX | `referrer_student_id`, `created_at` |
+| [`student_referral_signups`](#student_referral_signups) | `sqlite_autoindex_student_referral_signups_2` | YES | UNIQUE constraint | `invitee_student_id` |
+| [`student_referral_signups`](#student_referral_signups) | `sqlite_autoindex_student_referral_signups_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`student_resumes`](#student_resumes) | `idx_student_resumes_student_id` | No | Explicit CREATE INDEX | `student_id` |
 | [`student_resumes`](#student_resumes) | `sqlite_autoindex_student_resumes_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`student_setup_checklists`](#student_setup_checklists) | `idx_ssc_student_task` | No | Explicit CREATE INDEX | `student_id`, `task_id` |
@@ -1110,6 +1123,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`student_notification_preferences`](#student_notification_preferences) *(contains sensitive/personal data)*
 - [`student_outreach_drafts`](#student_outreach_drafts) *(contains sensitive/personal data)*
 - [`student_profiles`](#student_profiles) *(contains sensitive/personal data)*
+- [`student_referral_codes`](#student_referral_codes) *(contains sensitive/personal data)*
+- [`student_referral_signups`](#student_referral_signups) *(contains sensitive/personal data)*
 - [`student_resumes`](#student_resumes) *(contains sensitive/personal data)*
 - [`student_setup_checklists`](#student_setup_checklists) *(contains sensitive/personal data)*
 - [`student_streaks`](#student_streaks) *(contains sensitive/personal data)*
@@ -4715,6 +4730,33 @@ Candidate academic and career profile used for placement readiness, eligibility 
 
 - **Foreign Keys:** None
 - **Indexes:** `sqlite_autoindex_student_profiles_1` (student_id; UNIQUE pk)
+
+## student_referral_codes
+
+Stable personal classmate invite code assigned to each student.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `student_id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID associated with the personal invite link. |
+| `invite_code` | `TEXT` | `NOT NULL, UNIQUE` | NO | — |  | No | — | `invite_code` field stored on `student_referral_codes`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `sqlite_autoindex_student_referral_codes_2` (invite_code; UNIQUE u); `sqlite_autoindex_student_referral_codes_1` (student_id; UNIQUE pk)
+
+## student_referral_signups
+
+Deduplicated count ledger recording new account registrations via a student's invite link without storing invitee personal details.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `student_referral_signups`. |
+| `referrer_student_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Referrer student ID whose invite link was used for a new signup. |
+| `invitee_student_id` | `TEXT` | `NOT NULL, UNIQUE` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Newly registered account ID used strictly for once-per-account deduplication (never displayed). |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_srs_referrer` (referrer_student_id, created_at; c); `sqlite_autoindex_student_referral_signups_2` (invitee_student_id; UNIQUE u); `sqlite_autoindex_student_referral_signups_1` (id; UNIQUE pk)
 
 ## student_resumes
 

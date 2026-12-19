@@ -1063,6 +1063,20 @@ def _migration_022_mock_assessment_attempts(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_023_student_referral_invites(cursor: sqlite3.Cursor) -> None:
+    """Create stable per-student invite codes and privacy-safe referral signup counts (#2223)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS student_referral_codes (
+            student_id TEXT PRIMARY KEY,
+            invite_code TEXT UNIQUE NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS student_referral_signups (
+            id TEXT PRIMARY KEY,
+            referrer_student_id TEXT NOT NULL,
+            invitee_student_id TEXT UNIQUE NOT NULL,
 def _migration_023_placement_qa_forum(cursor: sqlite3.Cursor) -> None:
     """Create peer Placement Q&A forum questions, answers, votes, and reports tables (#2222)."""
     cursor.execute("""
@@ -1211,6 +1225,8 @@ def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
         )
     """)
     cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_srs_referrer "
+        "ON student_referral_signups(referrer_student_id, created_at DESC)"
         "CREATE INDEX IF NOT EXISTS idx_extempore_student_created "
         "ON extempore_attempts(student_id, created_at DESC)"
         "CREATE INDEX IF NOT EXISTS idx_ew_attempts_student_scenario "
@@ -1241,6 +1257,7 @@ MIGRATIONS: List[Migration] = [
     Migration("020_terms_of_service_acceptance", "Track accepted Terms of Service version and timestamp per user", _migration_020_terms_of_service_acceptance),
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
+    Migration("023_student_referral_invites", "Create student referral invite code and signup count tables", _migration_023_student_referral_invites),
     Migration("023_placement_qa_forum", "Create placement Q&A questions, answers, votes, and moderation report tables", _migration_023_placement_qa_forum),
     Migration("023_hackathon_achievements", "Create hackathon_achievements table for hackathon/contest tracking and resume bullets", _migration_023_hackathon_achievements),
     Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),

@@ -1178,6 +1178,22 @@ def profile_view():
             "public_data_only": True,
         }
 
+    is_authenticated_student = bool(
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+    )
+    invite_summary = None
+    if is_authenticated_student:
+        try:
+            from utils.student_referral_invite_service import get_student_invite_summary
+            invite_summary = get_student_invite_summary(
+                student_id,
+                base_url=request.host_url.rstrip("/"),
+            )
+        except Exception as inv_err:
+            logger.warning(f"Error loading student invite link summary: {inv_err}")
+
     return render_template(
         "profile.html",
         completion=completion_info,
@@ -1195,7 +1211,28 @@ def profile_view():
         badge_summary=badge_summary,
         coding_handles=coding_handles,
         coding_profile_snapshot=coding_profile_snapshot,
+        invite_summary=invite_summary,
     )
+
+
+@auth_bp.route("/api/profile/invite-link", methods=["GET"])
+def api_student_invite_link():
+    """Return signed-in student's stable personal invite link and signup count (zero PII) (#2223)."""
+    uid = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or flask_session.get("student_id")
+    )
+    if not uid:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.student_referral_invite_service import get_student_invite_summary
+
+    summary = get_student_invite_summary(
+        str(uid),
+        base_url=request.host_url.rstrip("/"),
+    )
+    return jsonify({"success": True, **summary}), 200
 
 
 @auth_bp.route("/profile/coding-handles", methods=["POST"])
@@ -1770,6 +1807,12 @@ def register():
         else request.args.get("invite_token")
     )
     invite_token = (invite_token or "").strip()
+    ref_code = (
+        request.form.get("ref")
+        if request.method == "POST"
+        else request.args.get("ref")
+    )
+    ref_code = (ref_code or "").strip()
     invited_info = None
 
     if invite_token:
@@ -1798,6 +1841,7 @@ def register():
                     email=email,
                     college=college,
                     invite_token=invite_token,
+                    ref_code=ref_code,
                 )
             invited_info = token_check.get("invitation")
 
@@ -1811,6 +1855,7 @@ def register():
                 college=college,
                 invite_token=invite_token,
                 invited_info=invited_info,
+                ref_code=ref_code,
             )
 
         if not name or not email or not password:
@@ -1822,6 +1867,7 @@ def register():
                 college=college,
                 invite_token=invite_token,
                 invited_info=invited_info,
+                ref_code=ref_code,
             )
 
         if not is_email_domain_allowed(email):
@@ -1833,6 +1879,7 @@ def register():
                 college=college,
                 invite_token=invite_token,
                 invited_info=invited_info,
+                ref_code=ref_code,
             )
 
         valid, pwd_err = validate_password_security(password, email=email, name=name)
@@ -1845,6 +1892,7 @@ def register():
                 college=college,
                 invite_token=invite_token,
                 invited_info=invited_info,
+                ref_code=ref_code,
             )
 
         from utils.terms_service import (
@@ -1862,6 +1910,7 @@ def register():
                 college=college,
                 invite_token=invite_token,
                 invited_info=invited_info,
+                ref_code=ref_code,
             ), 400
 
         password_hash = generate_password_hash(password)
@@ -1887,6 +1936,7 @@ def register():
                 college=college,
                 invite_token=invite_token,
                 invited_info=invited_info,
+                ref_code=ref_code,
             )
 
         record_terms_acceptance(
@@ -1894,6 +1944,19 @@ def register():
             terms_version=terms_version,
             source="registration",
         )
+
+        # Record privacy-safe classmate invite signup count once per new account (#2223)
+        if ref_code:
+            try:
+                from utils.student_referral_invite_service import record_referral_signup
+                record_referral_signup(
+                    ref_code,
+                    user_id,
+                    new_email=email,
+                    active_session_student_id=str(flask_session.get("user_id") or ""),
+                )
+            except Exception as ref_err:
+                logger.warning(f"Could not record classmate referral signup: {ref_err}")
 
         # Consume single-use invitation token (#690)
         if invite_token and invited_info:
@@ -1959,6 +2022,7 @@ def register():
         email=initial_email,
         invite_token=invite_token,
         invited_info=invited_info,
+        ref_code=ref_code,
     )
 
 

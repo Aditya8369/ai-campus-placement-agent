@@ -615,6 +615,7 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             "interview_preparation_notes", "analysis_annotations",
             "saved_job_descriptions", "student_profiles",
             "bookmarked_coding_questions", "bookmarked_interview_questions",
+            "recently_viewed_jobs", "auth_sessions", "student_referral_codes"
             "recently_viewed_jobs", "auth_sessions",
             "hackathon_achievements"
             "extempore_attempts"
@@ -635,6 +636,16 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
                     deleted_counts[table] = cursor.rowcount
                 except Exception:
                     pass
+
+        if table_exists(cursor, "student_referral_signups"):
+            try:
+                cursor.execute(
+                    "DELETE FROM student_referral_signups WHERE referrer_student_id = ? OR invitee_student_id = ?",
+                    (student_id, student_id),
+                )
+                deleted_counts["student_referral_signups"] = cursor.rowcount
+            except Exception:
+                pass
 
         cursor.execute("DELETE FROM users WHERE id = ?", (student_id,))
         deleted_counts["users"] = cursor.rowcount
