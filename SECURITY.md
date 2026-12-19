@@ -123,3 +123,5 @@ If push protection blocks a commit locally, remove the secret from the staged/co
 - [Python Security Documentation](https://docs.python.org/3/library/security_warnings.html)
 
 Thank you for helping keep the AI Campus Placement Agent and its users safe!
+
+
