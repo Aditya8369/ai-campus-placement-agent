@@ -15,6 +15,7 @@ def build_feedback_explanation(
     question_type: str = "Technical",
     evaluation_results: Dict[str, Any] | None = None,
     simple_english: bool = False,
+    managerial_eval: Dict[str, Any] | None = None,
 ) -> Dict[str, str]:
     """
     Produces a structured explanation grounded in the student's actual response.
@@ -65,8 +66,19 @@ def build_feedback_explanation(
             )
 
     # 2. Completeness analysis
-    is_behavioral = (question_type or "").strip().lower() == "behavioral"
-    if word_count < 30:
+    q_norm = (question_type or "").strip().lower()
+    is_managerial = (q_norm == "managerial") or bool(managerial_eval)
+    is_behavioral = q_norm == "behavioral"
+    if is_managerial and isinstance(managerial_eval, dict):
+        completeness_note = str(managerial_eval.get("outline_feedback_summary") or "").strip()
+        if not completeness_note:
+            criteria_list = managerial_eval.get("outline_criteria") or []
+            completeness_note = (
+                f"Managerial outline criteria to cover: {', '.join(criteria_list)}."
+                if criteria_list
+                else "Cover ownership, trade-offs, stakeholder communication, and outcome prevention."
+            )
+    elif word_count < 30:
         if simple_english:
             if is_behavioral:
                 completeness_note = (
@@ -147,9 +159,12 @@ def build_feedback_explanation(
                 "would better support your claims."
             )
 
-    return {
+    explanation = {
         "excerpt": excerpt,
         "clarity_note": clarity_note,
         "completeness_note": completeness_note,
         "example_note": example_note,
     }
+    if isinstance(managerial_eval, dict) and managerial_eval.get("outline_feedback_summary"):
+        explanation["outline_criteria_note"] = str(managerial_eval["outline_feedback_summary"])
+    return explanation
