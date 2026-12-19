@@ -150,7 +150,12 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
         if page_txt.strip():
             pages_text.append(page_txt)
 
-    extracted = "\n".join(pages_text).strip()
+    raw_extracted = "\n".join(pages_text).strip()
+    extracted = normalize_resume_text(
+        raw_extracted,
+        pages_text=pages_text if len(pages_text) > 1 else None,
+        store_raw=False,
+    )
     min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
@@ -565,8 +570,9 @@ def extract_text_from_pdf(pdf_source: Union[str, bytes, bytearray, io.BytesIO]) 
                 logger.info("Attempting local OCR fallback as ENABLE_OCR_FALLBACK is enabled...")
                 try:
                     ocr_candidate = extract_text_with_ocr_fallback(pdf_source)
-                    if len(ocr_candidate.strip()) >= min_chars:
-                        cleaned_text = ocr_candidate.strip()
+                    normalized_ocr = normalize_resume_text(ocr_candidate, store_raw=False)
+                    if len(normalized_ocr) >= min_chars:
+                        cleaned_text = normalized_ocr
                         logger.info(f"Local OCR fallback succeeded ({len(cleaned_text)} characters extracted).")
                     else:
                         logger.warning("Local OCR fallback yielded insufficient text.")
