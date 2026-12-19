@@ -17,6 +17,25 @@ This is an independently developed open-source application.
 
 ## Quick Start
 
+Use the `Makefile` shortcuts or run commands directly:
+
+```bash
+make setup   # Prepare .venv, install pinned dependencies, and copy .env.example -> .env
+make run     # Start local Flask app on http://127.0.0.1:5000
+make test    # Run pytest test suite (matches CI)
+make lint    # Run flake8 and black checks (matches CI)
+make clean   # Remove caches, SQLite sidecars, and coverage artifacts
+```
+
+| Target | Purpose | Underlying Command |
+| :--- | :--- | :--- |
+| `make setup` | Fresh-clone setup | Creates `.venv`, installs `requirements-lock.txt` (`--require-hashes`) & `requirements.txt`, initializes `.env` |
+| `make run` | Run local server | `python app.py` |
+| `make test` | Run tests (CI-equivalent) | `FLASK_SECRET_KEY=... RATE_LIMIT_ENABLED=false python -m pytest -v` |
+| `make lint` | Run linters (CI-equivalent) | `flake8 . ...` and `black --check .` |
+| `make clean` | Clean workspace artifacts | `python scripts/clean_local_artifacts.py --apply` + build/coverage files |
+
+Or manually:
 1. **Install dependencies:** `pip install -r requirements.txt`
 2. **Configure environment:** Copy `.env.example` to `.env` and set `SECRET_KEY` (and optional `GEMINI_API_KEY`).
 3. **Run locally:** `python app.py` (opens on `http://127.0.0.1:5000`).
