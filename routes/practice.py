@@ -73,6 +73,40 @@ def api_extempore_random_topic():
 def api_extempore_evaluate():
     """Evaluates spoken or typed extempore response across structure, filler words, and pace (#2215)."""
     from utils.extempore_practice_service import evaluate_extempore_attempt
+@practice_bp.route("/email-practice", methods=["GET"])
+def email_writing_practice_view():
+    """Renders Workplace & Recruiter Email Writing Practice workspace (#2216)."""
+    from utils.email_writing_service import (
+        MAX_BODY_LEN,
+        MAX_SUBJECT_LEN,
+        list_email_attempts,
+        load_email_scenarios,
+    )
+
+    student_id = flask_session.get("user_id") or "default_student"
+    scenarios = load_email_scenarios()
+    attempts = list_email_attempts(student_id=str(student_id), limit=20)
+    return render_template(
+        "email_writing_practice.html",
+        scenarios=scenarios,
+        attempts=attempts,
+        limits={"subject_max": MAX_SUBJECT_LEN, "body_max": MAX_BODY_LEN},
+    )
+
+
+@practice_bp.route("/api/email-practice/scenarios", methods=["GET"])
+def api_email_practice_scenarios():
+    """Lists curated workplace & recruiter email practice scenarios (#2216)."""
+    from utils.email_writing_service import load_email_scenarios
+
+    scenarios = load_email_scenarios()
+    return jsonify({"success": True, "count": len(scenarios), "scenarios": scenarios}), 200
+
+
+@practice_bp.route("/api/email-practice/evaluate", methods=["POST"])
+def api_email_practice_evaluate():
+    """Evaluates an email draft across 5 criteria, returns separate suggested revision, and stores attempt (#2216)."""
+    from utils.email_writing_service import submit_email_practice_attempt
     from utils.input_validator import ValidationError
 
     student_id = flask_session.get("user_id") or "default_student"
@@ -87,6 +121,11 @@ def api_extempore_evaluate():
             transcript=payload.get("transcript", ""),
             duration_seconds=payload.get("duration_seconds", 60),
             input_mode=str(payload.get("input_mode") or "typed"),
+        res = submit_email_practice_attempt(
+            student_id=str(student_id),
+            scenario_id=str(payload.get("scenario_id") or "").strip(),
+            subject=payload.get("subject", ""),
+            body=payload.get("body", ""),
         )
         return jsonify({"success": True, **res}), 200
     except ValidationError as ve:
@@ -104,3 +143,30 @@ def api_extempore_attempts():
     category = (request.args.get("category") or "").strip() or None
     attempts = list_extempore_attempts(student_id=str(student_id), category=category)
     return jsonify({"success": True, "count": len(attempts), "attempts": attempts}), 200
+@practice_bp.route("/api/email-practice/attempts", methods=["GET"])
+def api_email_practice_attempts():
+    """Lists saved email writing attempts for side-by-side comparison (#2216)."""
+    from utils.email_writing_service import list_email_attempts
+
+    student_id = flask_session.get("user_id") or "default_student"
+    scenario_id = (request.args.get("scenario_id") or "").strip() or None
+    attempts = list_email_attempts(student_id=str(student_id), scenario_id=scenario_id)
+    return jsonify({"success": True, "count": len(attempts), "attempts": attempts}), 200
+
+
+@practice_bp.route("/api/email-practice/compare", methods=["GET"])
+def api_email_practice_compare():
+    """Compares two stored email practice attempts across all 5 criteria (#2216)."""
+    from utils.email_writing_service import compare_email_attempts
+
+    student_id = flask_session.get("user_id") or "default_student"
+    a_id = (request.args.get("attempt_a") or "").strip()
+    b_id = (request.args.get("attempt_b") or "").strip()
+    if not a_id or not b_id:
+        return jsonify({"success": False, "error": "attempt_a and attempt_b query params are required."}), 400
+
+    try:
+        comparison = compare_email_attempts(str(student_id), a_id, b_id)
+        return jsonify({"success": True, **comparison}), 200
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404

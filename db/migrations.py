@@ -1081,12 +1081,30 @@ def _migration_023_extempore_attempts(cursor: sqlite3.Cursor) -> None:
             overall_score INTEGER NOT NULL DEFAULT 0,
             transcript TEXT NOT NULL,
             feedback_json TEXT NOT NULL DEFAULT '{}',
+def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
+    """Create email_writing_attempts table for workplace & recruiter email draft practice (#2216)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS email_writing_attempts (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            scenario_id TEXT NOT NULL,
+            scenario_title TEXT NOT NULL,
+            attempt_number INTEGER NOT NULL DEFAULT 1,
+            student_subject TEXT NOT NULL,
+            student_body TEXT NOT NULL,
+            overall_score INTEGER NOT NULL DEFAULT 0,
+            scores_json TEXT NOT NULL DEFAULT '{}',
+            feedback_json TEXT NOT NULL DEFAULT '{}',
+            suggested_subject TEXT NOT NULL DEFAULT '',
+            suggested_body TEXT NOT NULL DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
     cursor.execute(
         "CREATE INDEX IF NOT EXISTS idx_extempore_student_created "
         "ON extempore_attempts(student_id, created_at DESC)"
+        "CREATE INDEX IF NOT EXISTS idx_ew_attempts_student_scenario "
+        "ON email_writing_attempts(student_id, scenario_id, created_at DESC)"
     )
 
 
@@ -1114,6 +1132,7 @@ MIGRATIONS: List[Migration] = [
     Migration("021_grade_scale_profile_fields", "Store student grade scale, raw value, and university multiplier", _migration_021_grade_scale_profile_fields),
     Migration("022_mock_assessment_attempts", "Create mock_assessment_attempts table for multi-section timed mock OAs", _migration_022_mock_assessment_attempts),
     Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
+    Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
 ]
 
 
