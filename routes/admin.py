@@ -602,6 +602,85 @@ def admin_experience_moderation_logs_endpoint(exp_id: str):
     }), 200
 
 
+@admin_bp.route("/admin/moderation", methods=["GET"])
+def admin_moderation_dashboard_view():
+    """Unified admin moderation queue linking interview experiences and Placement Q&A reports (#252, #2222)."""
+    if not _is_admin_request_authorized():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.placement_qa_service import get_qa_moderation_queue
+
+    qa_status = (request.args.get("qa_status") or "flagged").strip().lower()
+    exp_filter = (request.args.get("exp_status") or "all").strip().lower()
+    qa_queue = get_qa_moderation_queue(status_filter=qa_status)
+    exp_queue = get_moderation_queue(
+        status_filter=None if exp_filter == "all" else exp_filter,
+        flagged_only=(exp_filter == "flagged"),
+        limit=50,
+    )
+    return render_template(
+        "admin_moderation.html",
+        qa_queue=qa_queue,
+        exp_queue=exp_queue,
+        qa_status=qa_status,
+        exp_filter=exp_filter,
+    )
+
+
+@admin_bp.route("/api/admin/moderation/qa", methods=["GET"])
+def api_admin_qa_moderation_queue():
+    """Returns reported/flagged Placement Q&A posts for admin moderation (#2222)."""
+    if not _is_admin_request_authorized():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.placement_qa_service import get_qa_moderation_queue
+
+    status_filter = (request.args.get("status") or "flagged").strip().lower()
+    limit = request.args.get("limit", 50, type=int)
+    queue_data = get_qa_moderation_queue(status_filter=status_filter, limit=limit)
+    return jsonify({"success": True, "data": queue_data}), 200
+
+
+@admin_bp.route("/api/admin/moderation/qa/<target_type>/<target_id>/action", methods=["POST"])
+@admin_bp.route("/admin/moderation/qa/<target_type>/<target_id>/action", methods=["POST"])
+def api_admin_qa_moderation_action(target_type: str, target_id: str):
+    """Executes moderation action (approve, dismiss_report, reject) on a reported Q&A post (#2222)."""
+    if not _is_admin_request_authorized():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    from utils.input_validator import ValidationError
+    from utils.placement_qa_service import moderate_qa_post
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    action = (payload.get("action") or "").strip().lower()
+    reason = (payload.get("reason") or "").strip()
+    moderator_id = flask_session.get("user_id") or "admin"
+
+    try:
+        result = moderate_qa_post(
+            target_type=target_type,
+            target_id=target_id,
+            action=action,
+            moderator_id=str(moderator_id),
+            reason=reason,
+        )
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+    if request.is_json or request.path.startswith("/api/"):
+        return jsonify(result), 200
+
+    flash(f"Q&A post {target_id} updated ({result['moderation_status']}).", "success")
+    return redirect(url_for("admin.admin_moderation_dashboard_view"))
+
+
 @admin_bp.route("/admin/company-suggestions", methods=["GET"])
 def admin_company_suggestions_view():
     """

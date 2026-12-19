@@ -639,6 +639,19 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
         cursor.execute("DELETE FROM users WHERE id = ?", (student_id,))
         deleted_counts["users"] = cursor.rowcount
 
+        if table_exists(cursor, "placement_qa_votes"):
+            cursor.execute("DELETE FROM placement_qa_votes WHERE voter_user_id = ?", (student_id,))
+            deleted_counts["placement_qa_votes"] = cursor.rowcount
+        if table_exists(cursor, "placement_qa_reports"):
+            cursor.execute("DELETE FROM placement_qa_reports WHERE reporter_user_id = ?", (student_id,))
+            deleted_counts["placement_qa_reports"] = cursor.rowcount
+        if table_exists(cursor, "placement_qa_answers"):
+            cursor.execute("DELETE FROM placement_qa_answers WHERE author_user_id = ?", (student_id,))
+            deleted_counts["placement_qa_answers"] = cursor.rowcount
+        if table_exists(cursor, "placement_qa_questions"):
+            cursor.execute("DELETE FROM placement_qa_questions WHERE author_user_id = ?", (student_id,))
+            deleted_counts["placement_qa_questions"] = cursor.rowcount
+
     # File system cleanup
     try:
         for folder in [getattr(config, "UPLOAD_FOLDER", ""), getattr(config, "REPORT_FOLDER", "")]:

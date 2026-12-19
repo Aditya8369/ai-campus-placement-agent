@@ -3948,3 +3948,335 @@ def api_pre_interview_routine():
     from utils.pre_interview_routine import get_pre_interview_routine_content
 
     return jsonify({"success": True, "routine": get_pre_interview_routine_content()}), 200
+
+
+# ==============================================================================
+# PEER PLACEMENT Q&A FORUM & MODERATION INTEGRATION (#2222)
+# ==============================================================================
+
+def _resolve_signed_in_qa_student():
+    """
+    Ensures the caller is a signed-in student (excluding unauthenticated and demo_visitor sessions).
+    Returns `(user_id, author_label, error_response)`.
+    """
+    raw_uid = flask_session.get("user_id") or flask_session.get("user", {}).get("id")
+    uid = str(raw_uid or "").strip()
+    is_demo = bool(flask_session.get("is_demo_mode")) or uid == "demo_visitor"
+    if not uid or is_demo:
+        is_api = (
+            request.is_json
+            or request.path.startswith("/api/")
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        )
+        if is_api:
+            return None, None, (
+                jsonify({"success": False, "error": "Please sign in as a student to participate in Placement Q&A."}),
+                401,
+            )
+        flash("Please sign in to access Placement Q&A.", "warning")
+        return None, None, redirect(url_for("login", next=request.path))
+
+    raw_name = (
+        flask_session.get("user_name")
+        or flask_session.get("user", {}).get("name")
+        or "Student"
+    )
+    from utils.placement_qa_service import sanitize_author_label
+
+    return uid, sanitize_author_label(raw_name, fallback="Student"), None
+
+
+@interview_bp.route("/placement-qa", methods=["GET"])
+def placement_qa_view():
+    """Renders the Peer Placement Q&A Forum page for signed-in students (#2222)."""
+    uid, _author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.placement_qa_service import (
+        MAX_ANSWER_BODY_LEN,
+        MAX_QUESTION_BODY_LEN,
+        MAX_QUESTION_TITLE_LEN,
+        MAX_REPORT_REASON_LEN,
+        MAX_TAG_LEN,
+        ROUND_TAG_OPTIONS,
+        TOPIC_TAG_OPTIONS,
+        list_available_tags,
+        list_questions,
+        normalize_sort_option,
+    )
+
+    tag_filter = (request.args.get("tag") or "").strip()
+    company_filter = (request.args.get("company") or "").strip()
+    round_filter = (request.args.get("round") or "").strip()
+    topic_filter = (request.args.get("topic") or "").strip()
+    search_query = (request.args.get("search") or "").strip()
+    sort_by = normalize_sort_option(request.args.get("sort"))
+
+    questions = list_questions(
+        tag=tag_filter,
+        company_tag=company_filter,
+        round_tag=round_filter,
+        topic_tag=topic_filter,
+        search_query=search_query,
+        sort_by=sort_by,
+        current_user_id=uid,
+        include_answers=True,
+    )
+    available_tags = list_available_tags()
+    is_admin = bool(
+        flask_session.get("is_admin")
+        or flask_session.get("user", {}).get("role") == "admin"
+        or flask_session.get("role") == "admin"
+    )
+
+    return render_template(
+        "placement_qa.html",
+        questions=questions,
+        available_tags=available_tags,
+        round_tag_options=ROUND_TAG_OPTIONS,
+        topic_tag_options=TOPIC_TAG_OPTIONS,
+        tag_filter=tag_filter,
+        company_filter=company_filter,
+        round_filter=round_filter,
+        topic_filter=topic_filter,
+        search_query=search_query,
+        sort_by=sort_by,
+        is_admin=is_admin,
+        moderation_url="/admin/moderation",
+        limits={
+            "title_max": MAX_QUESTION_TITLE_LEN,
+            "body_max": MAX_QUESTION_BODY_LEN,
+            "answer_max": MAX_ANSWER_BODY_LEN,
+            "tag_max": MAX_TAG_LEN,
+            "report_reason_max": MAX_REPORT_REASON_LEN,
+        },
+    )
+
+
+@interview_bp.route("/api/placement-qa", methods=["GET", "POST"])
+def api_placement_qa_questions():
+    """Lists filtered/sorted Placement Q&A posts (GET) or publishes a new question (POST) (#2222)."""
+    uid, author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.input_validator import ValidationError
+    from utils.placement_qa_service import (
+        create_question,
+        list_available_tags,
+        list_questions,
+        normalize_sort_option,
+    )
+
+    if request.method == "GET":
+        tag_filter = (request.args.get("tag") or "").strip()
+        company_filter = (request.args.get("company") or "").strip()
+        round_filter = (request.args.get("round") or "").strip()
+        topic_filter = (request.args.get("topic") or "").strip()
+        search_query = (request.args.get("search") or "").strip()
+        sort_by = normalize_sort_option(request.args.get("sort"))
+
+        questions = list_questions(
+            tag=tag_filter,
+            company_tag=company_filter,
+            round_tag=round_filter,
+            topic_tag=topic_filter,
+            search_query=search_query,
+            sort_by=sort_by,
+            current_user_id=uid,
+            include_answers=True,
+        )
+        return jsonify({
+            "success": True,
+            "count": len(questions),
+            "sort_by": sort_by,
+            "filters": {
+                "tag": tag_filter,
+                "company": company_filter,
+                "round": round_filter,
+                "topic": topic_filter,
+                "search": search_query,
+            },
+            "available_tags": list_available_tags(),
+            "moderation_url": "/admin/moderation",
+            "questions": questions,
+        }), 200
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    try:
+        question = create_question(
+            author_user_id=uid,
+            author_label=author_label,
+            title=payload.get("title", ""),
+            body=payload.get("body", ""),
+            company_tag=payload.get("company_tag", ""),
+            round_tag=payload.get("round_tag", ""),
+            topic_tag=payload.get("topic_tag", ""),
+        )
+        return jsonify({"success": True, "question": question}), 201
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+
+
+@interview_bp.route("/api/placement-qa/tags", methods=["GET"])
+def api_placement_qa_tags():
+    """Returns distinct tags available for filtering Placement Q&A posts (#2222)."""
+    _uid, _author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.placement_qa_service import list_available_tags
+
+    return jsonify({"success": True, "tags": list_available_tags()}), 200
+
+
+@interview_bp.route("/api/placement-qa/<question_id>", methods=["GET"])
+def api_placement_qa_question_detail(question_id: str):
+    """Returns a single Placement Q&A question thread with ordered answers (#2222)."""
+    uid, _author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.placement_qa_service import get_question_detail
+
+    question = get_question_detail(question_id=question_id, current_user_id=uid)
+    if not question:
+        return jsonify({"success": False, "error": "Question not found."}), 404
+    return jsonify({"success": True, "question": question, "moderation_url": "/admin/moderation"}), 200
+
+
+@interview_bp.route("/api/placement-qa/<question_id>/answers", methods=["POST"])
+def api_placement_qa_post_answer(question_id: str):
+    """Submits a peer/senior answer to a Placement Q&A question (#2222)."""
+    uid, author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.input_validator import ValidationError
+    from utils.placement_qa_service import create_answer
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    try:
+        answer = create_answer(
+            question_id=question_id,
+            author_user_id=uid,
+            author_label=author_label,
+            body=payload.get("body", ""),
+        )
+        return jsonify({"success": True, "answer": answer}), 201
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+
+@interview_bp.route("/api/placement-qa/questions/<question_id>/upvote", methods=["POST"])
+@interview_bp.route("/api/placement-qa/<question_id>/upvote", methods=["POST"])
+@rate_limit(max_requests=30, window_seconds=60, scope="qa_upvote", is_api=True)
+def api_placement_qa_upvote_question(question_id: str):
+    """Records a single upvote per signed-in student on a Placement Q&A question (#2222)."""
+    uid, _author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.input_validator import ValidationError
+    from utils.placement_qa_service import DuplicateVoteError, upvote_post
+
+    try:
+        result = upvote_post(target_type="question", target_id=question_id, voter_user_id=uid)
+        return jsonify(result), 200
+    except DuplicateVoteError as dve:
+        return jsonify(dve.to_dict()), 409
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+
+@interview_bp.route("/api/placement-qa/answers/<answer_id>/upvote", methods=["POST"])
+@rate_limit(max_requests=30, window_seconds=60, scope="qa_upvote", is_api=True)
+def api_placement_qa_upvote_answer(answer_id: str):
+    """Records a single upvote per signed-in student on a Placement Q&A answer (#2222)."""
+    uid, _author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.input_validator import ValidationError
+    from utils.placement_qa_service import DuplicateVoteError, upvote_post
+
+    try:
+        result = upvote_post(target_type="answer", target_id=answer_id, voter_user_id=uid)
+        return jsonify(result), 200
+    except DuplicateVoteError as dve:
+        return jsonify(dve.to_dict()), 409
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+
+@interview_bp.route("/api/placement-qa/<question_id>/answers/<answer_id>/accept", methods=["POST"])
+def api_placement_qa_accept_answer(question_id: str, answer_id: str):
+    """Marks a chosen answer as accepted (restricted to the question's author) (#2222)."""
+    uid, _author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.input_validator import ValidationError
+    from utils.placement_qa_service import accept_answer
+
+    try:
+        result = accept_answer(question_id=question_id, answer_id=answer_id, acting_user_id=uid)
+        return jsonify(result), 200
+    except PermissionError as pe:
+        return jsonify({"success": False, "error": str(pe)}), 403
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+
+@interview_bp.route("/api/placement-qa/<target_type>/<target_id>/report", methods=["POST"])
+@rate_limit(max_requests=15, window_seconds=60, scope="qa_report", is_api=True)
+def api_placement_qa_report_post(target_type: str, target_id: str):
+    """Reports a Placement Q&A question or answer to the moderation queue (#2222)."""
+    uid, _author_label, err_resp = _resolve_signed_in_qa_student()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.input_validator import ValidationError
+    from utils.placement_qa_service import DuplicateReportError, report_post
+
+    normalized_type = target_type.strip().lower()
+    if normalized_type == "questions":
+        normalized_type = "question"
+    elif normalized_type == "answers":
+        normalized_type = "answer"
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    reason = payload.get("reason", "Inappropriate or misleading placement post.")
+    try:
+        result = report_post(
+            target_type=normalized_type,
+            target_id=target_id,
+            reporter_user_id=uid,
+            reason=reason,
+        )
+        return jsonify(result), 200
+    except DuplicateReportError as dre:
+        return jsonify(dre.to_dict()), 409
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
