@@ -571,16 +571,6 @@
       </div>
     </section>
 
-    {% if comparison_state and comparison_state.state != 'matched' %}
-    <div class="alert alert-warning border-warning-subtle shadow-sm mt-3 mb-0 small" id="comparisonDataStatusBanner" role="status">
-      <div class="fw-bold mb-1">
-        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
-        Comparison Status: <span class="badge bg-warning text-dark ms-1">{{ comparison_state.label }}</span>
-      </div>
-      <p class="mb-1">{{ comparison_state.explanation }}</p>
-      <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
-    </div>
-    {% endif %}
     <!-- Cached Analysis Banner (#296) -->
     {% if is_cached %}
     <div

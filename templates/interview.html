@@ -309,15 +309,6 @@
             </nav>
             {% endif %}
             {% endif %}
-            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
-              {% if selected_difficulty == 'Beginner' %}
-                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
-              {% elif selected_difficulty == 'Advanced' %}
-                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
-              {% else %}
-                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
-              {% endif %}
-            </div>
 
             <p class="small mb-0">
               <a href="{{ url_for('interview.academic_questions_guide') }}">How to answer questions about a gap year, backlogs, or CGPA</a>
@@ -350,15 +341,6 @@
                 <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
               {% endif %}
             </div>
-            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
-              {% if selected_difficulty == 'Beginner' %}
-                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
-              {% elif selected_difficulty == 'Advanced' %}
-                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
-              {% else %}
-                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
-              {% endif %}
-            </div>
 
             <!-- Interviewer Persona / Style Selector (#686) -->
             {% if available_styles %}
@@ -377,15 +359,6 @@
               </span>
               {% endif %}
             </nav>
-            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
-              {% if selected_difficulty == 'Beginner' %}
-                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
-              {% elif selected_difficulty == 'Advanced' %}
-                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
-              {% else %}
-                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
-              {% endif %}
-            </div>
             {% endif %}
           </div>
 

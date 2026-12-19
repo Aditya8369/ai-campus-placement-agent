@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "rules_never_baselined": [
+    "duplicate-id",
+    "missing-form-label"
+  ],
+  "entries": [
+    {
+      "template": "interview.html",
+      "rule_id": "stray-end-tag",
+      "detail_key": "mismatched:h6:expected=h3",
+      "count": 1,
+      "sample_message": "Unexpected closing tag </h6> at line 1549; expected </h3>."
+    },
+    {
+      "template": "interview.html",
+      "rule_id": "unclosed-tag",
+      "detail_key": "unclosed:h3:before=div",
+      "count": 1,
+      "sample_message": "Unclosed <h3> opened at line 1545 before </div> at line 1555."
+    },
+    {
+      "template": "applications.html",
+      "rule_id": "stray-end-tag",
+      "detail_key": "mismatched:body:expected=div",
+      "count": 1,
+      "sample_message": "Pre-existing mismatched wrapper tag before </body>."
+    }
+  ]
+}
