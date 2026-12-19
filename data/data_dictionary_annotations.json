@@ -135,6 +135,10 @@
     "schema_migrations": {
       "description": "Tracks database schema migration versions applied to the database.",
       "default_retention": "catalog_reference"
+    },
+    "phone_screening_progress": {
+      "description": "Stores per-student quiet-call pre-flight checklist progress and latest 5-minute phone screening simulation summary.",
+      "default_retention": "account_delete"
     }
   },
   "columns": {
@@ -263,6 +267,12 @@
       "personal_data": true,
       "pii_category": "Network / IP",
       "retention_ref": "ip_anonymization"
+    },
+    "phone_screening_progress.student_id": {
+      "description": "Owning student account ID isolating phone screening checklist and session state.",
+      "personal_data": true,
+      "pii_category": "Account Identifier",
+      "retention_ref": "account_delete"
     }
   }
 }
