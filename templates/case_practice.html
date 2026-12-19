@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Case &amp; Guesstimate Practice – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<div class="container py-2" id="casePracticeRoot">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 mb-2">
+        <i class="fa-solid fa-chart-line me-1" aria-hidden="true"></i> Consulting &amp; Analytics Prep
+      </span>
+      <h1 class="h3 fw-bold mb-1">Case &amp; Guesstimate Practice</h1>
+      <p class="text-muted small mb-0">
+        Clarify scope, structure a MECE tree, estimate assumptions &amp; arithmetic, and unlock the sample framework after submitting.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/aptitude" class="btn btn-outline-secondary btn-sm">Aptitude Practice</a>
+      <a href="/" class="btn btn-outline-primary btn-sm">Resume Analyzer</a>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <section class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body">
+      <form method="GET" action="/case-practice" class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label for="caseDiffFilter" class="form-label small fw-semibold mb-1">Difficulty</label>
+          <select id="caseDiffFilter" name="difficulty" class="form-select form-select-sm">
+            <option value="">All Difficulties ({{ summary.total_cases }} Cases)</option>
+            {% for diff in difficulty_options %}
+            <option value="{{ diff }}" {% if difficulty_filter|lower == diff|lower %}selected{% endif %}>
+              {{ diff }} ({{ summary.difficulties.get(diff, 0) }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label for="caseCategoryFilter" class="form-label small fw-semibold mb-1">Case Type</label>
+          <select id="caseCategoryFilter" name="category" class="form-select form-select-sm">
+            <option value="">All Categories</option>
+            {% for cat in summary.categories %}
+            <option value="{{ cat }}" {% if category_filter|lower == cat|lower %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="submit" class="btn btn-outline-primary btn-sm">Filter</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <div class="row g-4">
+    <!-- Case Selector Sidebar -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">Select a Case ({{ cases|length }})</h2>
+        </div>
+        <div class="list-group list-group-flush" id="caseSelectorList" style="max-height: 540px; overflow-y: auto;">
+          {% for c in cases %}
+          <button type="button"
+                  class="list-group-item list-group-item-action js-select-case {% if loop.first %}active{% endif %}"
+                  data-case-id="{{ c.id }}">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="badge {% if c.difficulty == 'Beginner' %}bg-success{% elif c.difficulty == 'Intermediate' %}bg-warning text-dark{% else %}bg-danger{% endif %} small">{{ c.difficulty }}</span>
+              <span class="small opacity-75">{{ c.category }}</span>
+            </div>
+            <div class="fw-semibold small">{{ c.title }}</div>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Guided 3-Step Workbench -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body">
+          {% if cases %}
+          {% set first_case = cases[0] %}
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="badge bg-info-subtle text-dark border" id="activeCaseCategory">{{ first_case.category }}</span>
+            <span class="badge bg-secondary-subtle text-dark border" id="activeCaseDifficulty">{{ first_case.difficulty }}</span>
+          </div>
+          <h2 class="h5 fw-bold mb-2" id="activeCaseTitle">{{ first_case.title }}</h2>
+          <p class="mb-1" id="activeCasePrompt">{{ first_case.prompt }}</p>
+          <p class="small text-muted mb-3" id="activeCaseContext">{{ first_case.context }}</p>
+
+          <div id="caseAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+          <form id="caseAttemptForm" class="vstack gap-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <input type="hidden" id="activeCaseIdInput" value="{{ first_case.id }}">
+
+            <div>
+              <label for="caseClarifyInput" class="form-label small fw-bold">
+                Step 1: Clarify Scope &amp; Constraints
+              </label>
+              <div class="small text-muted mb-1" id="caseClarifyHints">
+                Prompts to consider: {{ first_case.clarifying_prompts|join(' | ') }}
+              </div>
+              <textarea id="caseClarifyInput" class="form-control form-control-sm" rows="2" maxlength="3000"
+                        placeholder="List what scope boundaries or definitions you would confirm first..."></textarea>
+            </div>
+
+            <div>
+              <label for="caseStructureInput" class="form-label small fw-bold">
+                Step 2: Structure &amp; Formula / Issue Tree <span class="text-danger">*</span>
+              </label>
+              <textarea id="caseStructureInput" class="form-control form-control-sm" rows="3" maxlength="3000" required
+                        placeholder="Break the problem into MECE segments or equation drivers before plugging in numbers..."></textarea>
+            </div>
+
+            <div>
+              <label for="caseMathInput" class="form-label small fw-bold">
+                Step 3: Explicit Assumptions, Arithmetic &amp; Sanity Check <span class="text-danger">*</span>
+              </label>
+              <textarea id="caseMathInput" class="form-control form-control-sm" rows="3" maxlength="3000" required
+                        placeholder="State your assumptions (e.g., population share %, frequency), show intermediate calculations, and run a quick sanity check..."></textarea>
+            </div>
+
+            <div class="d-flex justify-content-end">
+              <button type="submit" id="btnEvaluateCase" class="btn btn-primary btn-sm rounded-pill px-4">
+                <i class="fa-solid fa-paper-plane me-1" aria-hidden="true"></i> Evaluate Approach &amp; Unlock Sample Framework
+              </button>
+            </div>
+          </form>
+
+          <!-- Evaluation & Post-Submit Sample Framework Reveal -->
+          <div id="caseResultPanel" class="mt-4 d-none">
+            <div class="border-top pt-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h3 class="h5 fw-bold mb-0">Evaluation Feedback</h3>
+                <span class="badge bg-primary rounded-pill px-3 py-2" id="caseOverallScoreBadge">Score: --/100</span>
+              </div>
+              <p class="small text-secondary mb-3" id="caseSummaryText"></p>
+
+              <div class="row g-2 mb-3">
+                <div class="col-md-4">
+                  <div class="p-3 rounded-3 border bg-light h-100">
+                    <div class="d-flex justify-content-between small fw-bold mb-1">
+                      <span>Structure</span>
+                      <span id="caseScoreStructure">--/100</span>
+                    </div>
+                    <p class="small text-muted mb-0" id="caseFbStructure"></p>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="p-3 rounded-3 border bg-light h-100">
+                    <div class="d-flex justify-content-between small fw-bold mb-1">
+                      <span>Assumptions</span>
+                      <span id="caseScoreAssumptions">--/100</span>
+                    </div>
+                    <p class="small text-muted mb-0" id="caseFbAssumptions"></p>
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <div class="p-3 rounded-3 border bg-light h-100">
+                    <div class="d-flex justify-content-between small fw-bold mb-1">
+                      <span>Arithmetic</span>
+                      <span id="caseScoreArithmetic">--/100</span>
+                    </div>
+                    <p class="small text-muted mb-0" id="caseFbArithmetic"></p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sample Framework (Unlocked ONLY After Submission) -->
+              <div class="card border-success-subtle bg-success-subtle bg-opacity-10 p-3" id="caseSampleFrameworkBox">
+                <h4 class="h6 fw-bold text-success mb-2">
+                  <i class="fa-solid fa-sitemap me-1" aria-hidden="true"></i> Sample Framework (Unlocked Post-Submission)
+                </h4>
+                <div class="small mb-2">
+                  <strong>Clarifying Steps:</strong>
+                  <ul class="mb-0 ps-3" id="sampleClarifyList"></ul>
+                </div>
+                <div class="small mb-2">
+                  <strong>Issue Tree / Equation:</strong>
+                  <ul class="mb-0 ps-3" id="sampleTreeList"></ul>
+                </div>
+                <div class="small mb-1">
+                  <strong>Sample Calculation:</strong> <span id="sampleMathText"></span>
+                </div>
+                <div class="small mb-0">
+                  <strong>Sanity Check:</strong> <span id="sampleSanityText"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <p class="text-muted small mb-0">No cases match this filter.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var casesData = {{ cases|tojson }};
+  var caseMap = {};
+  casesData.forEach(function (c) { caseMap[c.id] = c; });
+
+  var csrfInput = document.querySelector('#caseAttemptForm input[name="csrf_token"]');
+  var csrfToken = csrfInput ? csrfInput.value : '';
+  var alertBanner = document.getElementById('caseAlertBanner');
+  var resultPanel = document.getElementById('caseResultPanel');
+
+  function renderSelectedCase(cid) {
+    var c = caseMap[cid];
+    if (!c) return;
+    document.getElementById('activeCaseIdInput').value = c.id;
+    document.getElementById('activeCaseTitle').textContent = c.title;
+    document.getElementById('activeCaseCategory').textContent = c.category;
+    document.getElementById('activeCaseDifficulty').textContent = c.difficulty;
+    document.getElementById('activeCasePrompt').textContent = c.prompt;
+    document.getElementById('activeCaseContext').textContent = c.context || '';
+    document.getElementById('caseClarifyHints').textContent = 'Prompts to consider: ' + (c.clarifying_prompts || []).join(' | ');
+    document.getElementById('caseAttemptForm').reset();
+    document.getElementById('activeCaseIdInput').value = c.id;
+    if (resultPanel) resultPanel.classList.add('d-none');
+    if (alertBanner) alertBanner.classList.add('d-none');
+  }
+
+  document.querySelectorAll('.js-select-case').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.js-select-case').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      renderSelectedCase(btn.getAttribute('data-case-id'));
+    });
+  });
+
+  function fillList(el, items) {
+    if (!el) return;
+    el.innerHTML = '';
+    (items || []).forEach(function (txt) {
+      var li = document.createElement('li');
+      li.textContent = txt;
+      el.appendChild(li);
+    });
+  }
+
+  var form = document.getElementById('caseAttemptForm');
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var payload = {
+        case_id: document.getElementById('activeCaseIdInput').value,
+        clarifying_questions: document.getElementById('caseClarifyInput').value,
+        framework_structure: document.getElementById('caseStructureInput').value,
+        assumptions_and_math: document.getElementById('caseMathInput').value
+      };
+      fetch('/api/case-practice/evaluate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify(payload)
+      }).then(function (resp) {
+        return resp.json().then(function (data) { return { ok: resp.ok, data: data }; });
+      }).then(function (res) {
+        if (!res.ok) {
+          if (alertBanner) {
+            alertBanner.className = 'alert alert-danger';
+            alertBanner.textContent = res.data.error || 'Could not evaluate case submission.';
+            alertBanner.classList.remove('d-none');
+          }
+          return;
+        }
+        if (alertBanner) alertBanner.classList.add('d-none');
+        var d = res.data;
+        document.getElementById('caseOverallScoreBadge').textContent = 'Score: ' + d.overall_score + '/100';
+        document.getElementById('caseSummaryText').textContent = d.summary || '';
+        document.getElementById('caseScoreStructure').textContent = d.scores.structure + '/100';
+        document.getElementById('caseScoreAssumptions').textContent = d.scores.assumptions + '/100';
+        document.getElementById('caseScoreArithmetic').textContent = d.scores.arithmetic + '/100';
+        document.getElementById('caseFbStructure').textContent = d.feedback.structure || '';
+        document.getElementById('caseFbAssumptions').textContent = d.feedback.assumptions || '';
+        document.getElementById('caseFbArithmetic').textContent = d.feedback.arithmetic || '';
+
+        var fw = d.sample_framework || {};
+        fillList(document.getElementById('sampleClarifyList'), fw.clarifying_questions);
+        fillList(document.getElementById('sampleTreeList'), fw.issue_tree);
+        document.getElementById('sampleMathText').textContent = fw.sample_math || '';
+        document.getElementById('sampleSanityText').textContent = fw.sanity_check || '';
+
+        if (resultPanel) resultPanel.classList.remove('d-none');
+      }).catch(function () {
+        if (alertBanner) {
+          alertBanner.className = 'alert alert-danger';
+          alertBanner.textContent = 'Network error evaluating submission.';
+          alertBanner.classList.remove('d-none');
+        }
+      });
+    });
+  }
+})();
+</script>
+{% endblock %}
