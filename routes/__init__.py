@@ -85,6 +85,7 @@ from utils.proxy_security import (
     configure_proxy_fix,
     validate_request_host,
 )
+from utils.safe_return_url import get_safe_redirect_target
 from utils.malware_scanner import log_clamav_startup_status
 import config
 
@@ -170,6 +171,7 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["render_safe_markdown"] = render_safe_markdown
     app.jinja_env.filters["safe_url"] = sanitize_url
     app.jinja_env.filters["is_safe_url"] = is_safe_url
+    app.jinja_env.filters["safe_redirect_target"] = get_safe_redirect_target
     app.jinja_env.filters["safe_break"] = break_long_words
     app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
 
@@ -558,7 +560,8 @@ def create_app(config_override=None) -> Flask:
 
                 if request.endpoint not in public_endpoints and endpoint_name not in public_endpoints:
                     flash("Your session has expired due to inactivity. Please log in again.", "warning")
-                    next_url = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+                    raw_next = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+                    next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
                     login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
                     resp = make_response(redirect(login_url))
                     resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
@@ -599,7 +602,8 @@ def create_app(config_override=None) -> Flask:
                 resp.status_code = 401
                 return resp
 
-            next_url = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+            raw_next = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+            next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
             login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
             return redirect(login_url)
 
@@ -667,7 +671,7 @@ def create_app(config_override=None) -> Flask:
                 "message": msg,
             }), 403
         flash(msg, "warning")
-        return redirect(request.referrer or "/")
+        return redirect(get_safe_redirect_target(request.referrer, fallback_url="/"))
 
 
     @app.context_processor
@@ -1383,6 +1387,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(resume_diff_bp)
     from blueprints.higher_studies import higher_studies_bp
     app.register_blueprint(higher_studies_bp)
+    from blueprints.code_review_practice import code_review_bp
+    app.register_blueprint(code_review_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {

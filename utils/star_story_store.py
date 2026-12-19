@@ -36,6 +36,7 @@ def get_star_story_db_connection(db_path: Optional[str] = None) -> sqlite3.Conne
     target_db = db_path or Config.DATABASE_PATH
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
     conn = sqlite3.connect(target_db)
+    conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
 
     conn.execute(

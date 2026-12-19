@@ -3911,3 +3911,211 @@ def api_delete_outreach_message_draft(draft_id: str):
     if not deleted:
         return jsonify({"success": False, "error": "Draft not found."}), 404
     return jsonify({"success": True, "deleted_id": draft_id}), 200
+
+
+# ==============================================================================
+# HACKATHONS & CONTESTS ACHIEVEMENT TRACKER (#2220)
+# ==============================================================================
+
+def _resolve_hackathon_owner():
+    """Resolves the signed-in student owner for private hackathon/contest records (#2220)."""
+    return _resolve_reflection_owner()
+
+
+@tracker_bp.route("/hackathons", methods=["GET"])
+def hackathons_tracker_view():
+    """Renders the Hackathons & Contests Tracker page with bullet suggestions and filters (#2220)."""
+    owner_id, err_resp = _resolve_hackathon_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.hackathon_tracker_service import RESULT_OPTIONS, list_hackathon_entries
+    from utils.input_validator import ValidationError
+
+    year_filter = (request.args.get("year") or "").strip()
+    result_filter = (request.args.get("result") or "").strip()
+    resume_filter = (request.args.get("resume_status") or "").strip()
+
+    try:
+        listing = list_hackathon_entries(
+            student_id=owner_id,
+            year=year_filter or None,
+            result=result_filter or None,
+            resume_status=resume_filter or None,
+        )
+    except ValidationError:
+        listing = list_hackathon_entries(student_id=owner_id)
+        year_filter = ""
+        result_filter = ""
+        resume_filter = ""
+
+    return render_template(
+        "hackathons.html",
+        entries=listing["entries"],
+        summary=listing["summary"],
+        result_options=RESULT_OPTIONS,
+        year_filter=year_filter,
+        result_filter=result_filter,
+        resume_filter=resume_filter,
+        student_id=owner_id,
+    )
+
+
+@tracker_bp.route("/api/hackathons", methods=["GET", "POST"])
+def api_hackathons_collection():
+    """Lists filtered hackathon entries (GET) or adds a new entry with resume bullets (POST) (#2220)."""
+    owner_id, err_resp = _resolve_hackathon_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.hackathon_tracker_service import add_hackathon_entry, list_hackathon_entries
+    from utils.input_validator import ValidationError
+
+    if request.method == "GET":
+        try:
+            listing = list_hackathon_entries(
+                student_id=owner_id,
+                year=request.args.get("year"),
+                result=request.args.get("result"),
+                resume_status=request.args.get("resume_status"),
+            )
+            return jsonify({"success": True, **listing}), 200
+        except ValidationError as ve:
+            return jsonify(ve.to_dict()), 400
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    try:
+        entry = add_hackathon_entry(student_id=owner_id, payload=payload)
+        return jsonify({"success": True, "entry": entry}), 201
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+
+
+@tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
+def api_hackathon_item(entry_id: str):
+    """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
+    owner_id, err_resp = _resolve_hackathon_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.hackathon_tracker_service import delete_hackathon_entry, update_hackathon_entry
+    from utils.input_validator import ValidationError
+
+    if request.method == "DELETE":
+        deleted = delete_hackathon_entry(student_id=owner_id, entry_id=entry_id)
+        if not deleted:
+            return jsonify({"success": False, "error": "Hackathon entry not found."}), 404
+        return jsonify({"success": True, "deleted_id": entry_id}), 200
+# INTERVIEW INVITATION REPLY GENERATOR (#2217)
+# ==============================================================================
+
+@tracker_bp.route("/interview-reply", methods=["GET"])
+def interview_reply_generator_view():
+    """Render interview invitation reply generator for accept, reschedule, or decline (#2217)."""
+    from utils.interview_reply_service import CONFIRMATION_CHECKLIST, REPLY_TYPE_META
+
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    prefill_name = str(
+        flask_session.get("user_name")
+        or flask_session.get("user", {}).get("name")
+        or ""
+    ).strip()
+    if not prefill_name:
+        try:
+            profile = get_student_profile(str(student_id))
+            prefill_name = str((profile or {}).get("full_name") or "").strip()
+        except Exception:
+            prefill_name = ""
+
+    prefill_company = (request.args.get("company") or "").strip()
+    prefill_role = (request.args.get("role") or "").strip()
+    return render_template(
+        "interview_reply.html",
+        reply_types=REPLY_TYPE_META,
+        checklist=CONFIRMATION_CHECKLIST,
+        prefill_name=prefill_name,
+        prefill_company=prefill_company,
+        prefill_role=prefill_role,
+    )
+
+
+@tracker_bp.route("/api/interview-reply/generate", methods=["POST"])
+def api_generate_interview_reply():
+    """Generate an interview invitation reply (accept, reschedule, decline) with validation (#2217)."""
+    from utils.input_validator import ValidationError
+    from utils.interview_reply_service import generate_interview_reply
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    try:
+        entry = update_hackathon_entry(student_id=owner_id, entry_id=entry_id, payload=payload)
+        return jsonify({"success": True, "entry": entry}), 200
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+
+@tracker_bp.route("/api/hackathons/<entry_id>/toggle-resume", methods=["POST"])
+def api_hackathon_toggle_resume(entry_id: str):
+    """Marks or toggles whether a hackathon entry has been added to the resume (#2220)."""
+    owner_id, err_resp = _resolve_hackathon_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.hackathon_tracker_service import toggle_hackathon_resume_status
+    from utils.input_validator import ValidationError
+
+    payload = request.get_json(silent=True) or {}
+    added_val = payload.get("added_to_resume") if isinstance(payload, dict) and "added_to_resume" in payload else None
+
+    try:
+        entry = toggle_hackathon_resume_status(
+            student_id=owner_id,
+            entry_id=entry_id,
+            added_to_resume=bool(added_val) if added_val is not None else None,
+        )
+        return jsonify({"success": True, "entry": entry}), 200
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+    student_id = (
+        flask_session.get("user", {}).get("id")
+        or flask_session.get("user_id")
+        or _application_import_student_id()
+        or "default_student"
+    )
+    candidate_name = payload.get("candidate_name") or payload.get("student_name") or ""
+    if not str(candidate_name).strip():
+        try:
+            profile = get_student_profile(str(student_id))
+            candidate_name = (profile or {}).get("full_name") or flask_session.get("user_name") or ""
+        except Exception:
+            candidate_name = flask_session.get("user_name") or ""
+
+    try:
+        draft = generate_interview_reply(
+            reply_type=payload.get("reply_type", "accept"),
+            company=payload.get("company", ""),
+            role=payload.get("role", ""),
+            date=payload.get("date") or payload.get("invited_date") or "",
+            alternative_time=payload.get("alternative_time") or payload.get("alt_time") or "",
+            candidate_name=candidate_name,
+            recruiter_name=payload.get("recruiter_name", ""),
+            reason=payload.get("reason", ""),
+            time_zone=payload.get("time_zone", ""),
+        )
+        return jsonify({"success": True, **draft}), 200
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400

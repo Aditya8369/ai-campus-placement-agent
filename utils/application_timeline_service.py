@@ -48,7 +48,8 @@ def ensure_application_timeline_table(conn: sqlite3.Connection) -> None:
             previous_status TEXT,
             new_status TEXT NOT NULL,
             notes TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (application_id) REFERENCES job_applications(id) ON DELETE CASCADE
         )
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_timeline_app ON job_application_activity_timeline(application_id, created_at ASC)")

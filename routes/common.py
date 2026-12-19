@@ -406,6 +406,11 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
     """
     stored_resume_id = req.form.get("stored_resume_id", "").strip() if upload_folder is None else ""
     pasted_text = req.form.get("resume_text", "").strip() if upload_folder is None else ""
+    google_doc_url = (
+        (req.form.get("google_doc_url") or req.form.get("resume_url") or "").strip()
+        if upload_folder is None
+        else ""
+    )
     uploaded_file = req.files.get("resume")
     file_uuid = str(uuid.uuid4())
 
@@ -463,6 +468,23 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
         except Exception as e:
             logger.warning(f"Could not persist pasted resume text: {e}")
         return clean_text, "Pasted_Resume.txt", file_uuid, None
+    elif google_doc_url:
+        from utils.google_docs_import_service import (
+            GoogleDocsImportError,
+            import_resume_from_google_url,
+        )
+
+        try:
+            clean_text, gdoc_filename = import_resume_from_google_url(google_doc_url)
+        except GoogleDocsImportError as g_err:
+            logger.warning("Google Docs resume import rejected: %s", g_err)
+            return None, None, None, str(g_err)
+        except Exception as g_exc:
+            logger.error("Unexpected error importing Google Docs link: %s", g_exc)
+            return None, None, None, "Could not import resume from that Google Docs/Drive link. Please verify sharing settings or upload a PDF."
+
+        register_sensitive_text(clean_text)
+        return clean_text, gdoc_filename, file_uuid, None
     elif uploaded_file and uploaded_file.filename != "":
         filename_lower = uploaded_file.filename.lower()
         ext = os.path.splitext(uploaded_file.filename)[1].lower()
@@ -577,6 +599,17 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
 
         try:
             extracted_resume_text = extract_text_from_file(saved_file_path)
+            if ext == ".docx":
+                try:
+                    from utils.format_checker import (
+                        cache_upload_format_compatibility,
+                        check_resume_format_compatibility,
+                    )
+
+                    fc_report = check_resume_format_compatibility(saved_file_path, extracted_resume_text)
+                    cache_upload_format_compatibility(file_uuid, fc_report)
+                except Exception as fc_cache_err:
+                    logger.debug(f"Could not precompute DOCX format report before cleanup: {fc_cache_err}")
             if upload_folder is None:
                 register_sensitive_text(extracted_resume_text)
             # Delete original file immediately as soon as extraction finishes unless configured to keep (#922)

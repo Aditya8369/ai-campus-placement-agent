@@ -231,6 +231,7 @@ def _execute_in_isolated_memory_db(
     `set_progress_handler`, and returns `(columns, rows, elapsed_ms)`.
     """
     conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
     try:
         for ddl_or_seed in setup_sql:
             conn.execute(ddl_or_seed)

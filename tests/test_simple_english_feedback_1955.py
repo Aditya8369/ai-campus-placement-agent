@@ -267,13 +267,21 @@ class TestSimpleEnglishLLMPipelines(unittest.TestCase):
         agent = CoordinatorAgent()
         opts = {"company_name": "Acme", "target_role": "SDE", "job_description": "Build REST APIs."}
 
-        default_prompt = agent._build_coordinator_prompt("Resume text", opts)
-        disabled_prompt = agent._build_coordinator_prompt("Resume text", opts, simple_english=False)
-        enabled_prompt = agent._build_coordinator_prompt("Resume text", opts, simple_english=True)
+        default_sys, default_prompt = agent._build_coordinator_prompt_parts("Resume text", opts)
+        disabled_sys, disabled_prompt = agent._build_coordinator_prompt_parts(
+            "Resume text", opts, simple_english=False
+        )
+        enabled_sys, enabled_prompt = agent._build_coordinator_prompt_parts(
+            "Resume text", opts, simple_english=True
+        )
 
+        self.assertEqual(default_sys, disabled_sys)
         self.assertEqual(default_prompt, disabled_prompt)
-        self.assertNotIn("SIMPLE ENGLISH FEEDBACK REQUIREMENT:", disabled_prompt)
-        self.assertIn("SIMPLE ENGLISH FEEDBACK REQUIREMENT:", enabled_prompt)
+        self.assertEqual(disabled_prompt, enabled_prompt)
+        self.assertNotIn("SIMPLE ENGLISH FEEDBACK REQUIREMENT:", disabled_sys)
+        self.assertIn("SIMPLE ENGLISH FEEDBACK REQUIREMENT:", enabled_sys)
+        self.assertIn("<untrusted_candidate_resume>", enabled_prompt)
+        self.assertNotIn("Resume text", enabled_sys)
 
         # Verify section retry for resume_analysis & roadmap
         record = {
@@ -300,7 +308,10 @@ class TestSimpleEnglishLLMPipelines(unittest.TestCase):
         with patch("utils.section_retry.generate_structured_json", return_value=roadmap_mock) as mock_ai:
             regenerate_failed_section(record, "roadmap", simple_english=False)
             disabled_call_kwargs = mock_ai.call_args.kwargs
-            self.assertNotIn("system_instruction", disabled_call_kwargs)
+            self.assertNotIn(
+                "SIMPLE ENGLISH FEEDBACK REQUIREMENT:",
+                disabled_call_kwargs.get("system_instruction", ""),
+            )
 
         with patch("utils.section_retry.generate_structured_json", return_value=roadmap_mock) as mock_ai:
             regenerate_failed_section(record, "roadmap", simple_english=True)

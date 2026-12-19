@@ -52,6 +52,16 @@ All AI prompt templates live in `prompts/*.txt`. Before editing an existing prom
 
 ## Development Setup
 
+Quickest option on a fresh clone (or see manual steps below):
+
+```bash
+make setup   # creates .venv, installs hashed lockfile & dev tools, copies .env.example -> .env
+make run     # starts local app server (python app.py)
+make test    # runs pytest with CI defaults
+make lint    # runs flake8 and black --check matching CI
+make clean   # removes caches and temporary coverage/build artifacts
+```
+
 1. Create and activate a virtual environment:
    ```bash
    python -m venv .venv
@@ -61,11 +71,31 @@ All AI prompt templates live in `prompts/*.txt`. Before editing an existing prom
    source .venv/bin/activate
    ```
 
-2. Install dependencies (including testing and linting tools):
+2. Install hash-verified dependencies (including testing and linting tools):
    ```bash
+   python -m pip install --upgrade pip
+   pip install --require-hashes --no-deps -r requirements-lock.txt
    pip install -r requirements.txt
    pip install flake8 black isort pytest pytest-cov pre-commit ruff
    ```
+
+### Updating the Dependency Lock File
+
+`requirements-lock.txt` pins exact versions with SHA-256 hashes generated from `requirements.txt` (`pip-tools`), and CI installs with `--require-hashes` after validating it via `utils/lockfile_validator.py`.
+
+Whenever you add, remove, or upgrade a package in `requirements.txt`:
+
+1. Update the requirement constraint in `requirements.txt`.
+2. Regenerate `requirements-lock.txt` with hashes using `pip-tools`:
+   ```bash
+   pip install pip-tools
+   pip-compile --generate-hashes --output-file=requirements-lock.txt requirements.txt
+   ```
+3. Verify the runtime pin and hashed lock file before committing:
+   ```bash
+   python utils/lockfile_validator.py
+   ```
+   CI will fail automatically if any requirement in `requirements.txt` is missing from `requirements-lock.txt`, unpinned, or missing `--hash=sha256:...` digests.
 
 2. Set up pre-commit hooks:
    ```bash

@@ -34,6 +34,7 @@ from flask import (
     current_app,
     g,
 )
+from utils.safe_return_url import resolve_user_redirect
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
@@ -263,7 +264,13 @@ def set_language(lang_code):
         flask_session["locale"] = DEFAULT_LOCALE
 
     flash(get_translation("lang_switch_success", locale=flask_session["locale"]), "success")
-    return redirect(request.referrer or url_for("index"))
+    target = resolve_user_redirect(
+        request.args.get("next"),
+        request.referrer,
+        default_url=url_for("index"),
+        unsafe_fallback_url=url_for("index"),
+    )
+    return redirect(target)
 
 
 @api_bp.route("/api/validate/input", methods=["POST"])

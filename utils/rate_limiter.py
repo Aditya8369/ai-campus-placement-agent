@@ -140,6 +140,7 @@ class SharedRateLimiter(InMemoryRateLimiter):
 
     def _connect(self) -> _sqlite3.Connection:
         conn = _sqlite3.connect(self.db_path, timeout=10.0, isolation_level=None)
+        conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA journal_mode=WAL;")
         return conn
 

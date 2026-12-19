@@ -125,6 +125,16 @@ def get_accessible_doc_template_class():
                 **kwargs,
             )
 
+        def handle_documentBegin(self) -> None:
+            """Set viewer preferences so PDF viewers show the document title instead of filename."""
+            super().handle_documentBegin()
+            canv = getattr(self, "canv", None)
+            if canv is not None and hasattr(canv, "setViewerPreference"):
+                try:
+                    canv.setViewerPreference("DisplayDocTitle", "true")
+                except Exception:
+                    pass
+
         def afterFlowable(self, flowable: Any) -> None:
             style = getattr(flowable, "style", None)
             style_name = getattr(style, "name", None)

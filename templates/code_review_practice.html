@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Code Review Practice – AI Campus Placement Agent{% endblock %}
+
+{% block content %}
+<div class="container py-4" id="codeReviewPracticeRoot" data-csrf-token="{{ csrf_token() if csrf_token is defined else '' }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold text-primary mb-1">
+        <i class="fa-solid fa-code-compare me-2" aria-hidden="true"></i>Code Review Practice (Python &amp; Java)
+      </h1>
+      <p class="text-secondary mb-0">
+        Inspect realistic pull-request diffs for planted <strong>bug</strong>, <strong>security</strong>, <strong>style</strong>, and <strong>performance</strong> issues. Explanations appear after you submit your review.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/coding-practice/output-prediction" class="btn btn-outline-info btn-sm rounded-pill px-3 text-dark">Output Prediction</a>
+      <a href="/coding-practice" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Back to Coding Practice</a>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <section class="card border-0 shadow-sm mb-4" aria-label="Filter code review diffs">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label for="crFilterLanguage" class="form-label small fw-semibold mb-1">Language</label>
+          <select id="crFilterLanguage" class="form-select form-select-sm">
+            <option value="all">All Languages (Python &amp; Java)</option>
+            {% for lang in languages %}
+            <option value="{{ lang }}" {% if selected_language == lang %}selected{% endif %}>{{ lang|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="crFilterDifficulty" class="form-label small fw-semibold mb-1">Difficulty</label>
+          <select id="crFilterDifficulty" class="form-select form-select-sm">
+            <option value="all">All Difficulties</option>
+            {% for d in difficulties %}
+            <option value="{{ d }}" {% if selected_difficulty == d %}selected{% endif %}>{{ d|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="crFilterCategory" class="form-label small fw-semibold mb-1">Issue Category</label>
+          <select id="crFilterCategory" class="form-select form-select-sm">
+            <option value="all">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3 d-flex justify-content-between align-items-center gap-2">
+          <span class="small text-muted fw-semibold" id="crDiffCountLabel">{{ diffs|length }} diff(s)</span>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary" id="btnPrevDiff" disabled>Prev</button>
+            <button type="button" class="btn btn-outline-secondary" id="btnNextDiff">Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Active Diff Workspace -->
+  {% if diffs %}
+  {% set first = diffs[0] %}
+  <section class="card border-0 shadow-sm mb-4" id="crWorkspaceCard" aria-labelledby="crDiffTitle">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+          <span class="badge bg-primary-subtle text-primary border rounded-pill text-capitalize" id="crLangBadge">{{ first.language }}</span>
+          <span class="badge bg-secondary-subtle text-secondary border rounded-pill text-capitalize" id="crDiffBadge">{{ first.difficulty }}</span>
+          <code class="small text-muted" id="crFilePath">{{ first.file_path }}</code>
+        </div>
+        <h2 id="crDiffTitle" class="h5 fw-bold mb-0">{{ first.title }}</h2>
+      </div>
+      <span class="badge bg-info-subtle text-info-emphasis border rounded-pill px-3 py-2" id="crIssueCountHint">
+        Find {{ first.expected_issue_count }} planted issue(s)
+      </span>
+    </div>
+
+    <div class="card-body">
+      <p class="small text-secondary mb-3" id="crDiffContext">{{ first.context }}</p>
+
+      <!-- Accessible HTML Diff Table (zero code editor dependencies) -->
+      <div class="table-responsive rounded-3 border mb-4" role="region" aria-label="Pull request diff viewer">
+        <table class="table table-sm font-monospace small mb-0" id="crDiffTable">
+          <caption class="visually-hidden">Line-by-line code diff showing context, removed lines (-), and added lines (+)</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="text-muted text-end" style="width: 3.5rem;">Line</th>
+              <th scope="col" class="text-muted text-center" style="width: 3.5rem;">Change</th>
+              <th scope="col" class="text-muted">Code</th>
+            </tr>
+          </thead>
+          <tbody id="crDiffLinesBody">
+            {% for dl in first.diff_lines %}
+            <tr class="{% if dl.type == 'added' %}table-success{% elif dl.type == 'removed' %}table-danger{% else %}bg-white{% endif %}">
+              <td class="text-muted text-end user-select-none">{{ dl.line }}</td>
+              <td class="text-center fw-bold user-select-none" aria-label="{% if dl.type == 'added' %}Added line{% elif dl.type == 'removed' %}Removed line{% else %}Context line{% endif %}">
+                {% if dl.type == 'added' %}+{% elif dl.type == 'removed' %}-{% else %}&nbsp;{% endif %}
+              </td>
+              <td><pre class="mb-0" style="white-space: pre-wrap;">{{ dl.text }}</pre></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Review Submission Form -->
+      <form id="crSubmissionForm">
+        <div class="mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <label for="crReviewIssuesInput" class="form-label small fw-semibold mb-0">
+            List the issues you spotted (one issue per line; optionally include category like <code>security:</code>, <code>bug:</code>, <code>performance:</code>, <code>style:</code>):
+          </label>
+          <span class="small text-muted">Partial credit awarded for category or partial findings</span>
+        </div>
+        <textarea class="form-control mb-3" id="crReviewIssuesInput" rows="4" required placeholder="Example:&#10;security: SQL injection via f-string query on line 2&#10;SELECT * exposes sensitive columns instead of id and role"></textarea>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button type="submit" class="btn btn-primary px-4" id="btnSubmitCodeReview">
+            <i class="fa-solid fa-paper-plane me-1" aria-hidden="true"></i>Submit Review &amp; Reveal Explanations
+          </button>
+          <button type="button" class="btn btn-outline-secondary" id="btnClearReview">Clear</button>
+        </div>
+      </form>
+
+      <div id="crErrorBanner" class="alert alert-danger small mt-3 d-none" role="alert"></div>
+
+      <!-- Explanations revealed ONLY after submission -->
+      <div id="crResultsPanel" class="mt-4 d-none" aria-live="polite"></div>
+    </div>
+  </section>
+  {% else %}
+  <div class="alert alert-warning">No diffs match the selected filters.</div>
+  {% endif %}
+</div>
+
+<script id="codeReviewDiffsData" type="application/json">{{ diffs|tojson }}</script>
+<script src="{{ url_for('static', filename='js/code_review_practice.js') }}"></script>
+{% endblock %}

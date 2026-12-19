@@ -396,6 +396,7 @@ def run_audits(
 
         # Seed test user
         conn = sqlite3.connect(temp_db_path)
+        conn.execute("PRAGMA foreign_keys = ON")
         cur = conn.cursor()
         pw_hash = generate_password_hash(DEFAULT_TEST_PASSWORD)
         cur.execute(
