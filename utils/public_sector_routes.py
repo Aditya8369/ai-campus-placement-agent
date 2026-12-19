@@ -52,8 +52,8 @@ def ensure_public_sector_checklist_table(conn: sqlite3.Connection) -> None:
     """Create the per-student public-sector checklist progress table if missing."""
     cursor = conn.cursor()
     cursor.execute(
-        f"""
-        CREATE TABLE IF NOT EXISTS {CHECKLIST_TABLE} (
+        """
+        CREATE TABLE IF NOT EXISTS public_sector_checklist_progress (
             student_id TEXT NOT NULL,
             item_id TEXT NOT NULL,
             route_id TEXT NOT NULL,
@@ -132,7 +132,7 @@ def _read_checked_item_ids(
             ensure_public_sector_checklist_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"SELECT item_id FROM {CHECKLIST_TABLE} WHERE student_id = ? AND completed = 1",
+                "SELECT item_id FROM public_sector_checklist_progress WHERE student_id = ? AND completed = 1",
                 (clean_id,),
             )
             rows = cursor.fetchall()
@@ -243,8 +243,8 @@ def toggle_public_sector_checklist_item(
             ensure_public_sector_checklist_table(db_conn)
             cursor = db_conn.cursor()
             cursor.execute(
-                f"""
-                INSERT INTO {CHECKLIST_TABLE} (student_id, item_id, route_id, completed, updated_at)
+                """
+                INSERT INTO public_sector_checklist_progress (student_id, item_id, route_id, completed, updated_at)
                 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(student_id, item_id) DO UPDATE SET
                     route_id = excluded.route_id,

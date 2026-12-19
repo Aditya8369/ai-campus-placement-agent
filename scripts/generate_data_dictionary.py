@@ -439,8 +439,11 @@ def introspect_schema(project_root: Optional[Path] = None) -> Dict[str, Dict[str
                     tbl_sql = tbl_sql_row[0] if tbl_sql_row else None
                     ddl_meta = _parse_ddl_constraints(tbl_sql)
 
-                    cols_raw = conn.execute(f'PRAGMA table_info("{tbl}")').fetchall()
-                    fks_raw = conn.execute(f'PRAGMA foreign_key_list("{tbl}")').fetchall()
+                    from utils.sql_safety import build_pragma_table_info_sql, require_valid_identifier
+
+                    valid_tbl = require_valid_identifier(tbl, kind="table")
+                    cols_raw = conn.execute(build_pragma_table_info_sql(valid_tbl)).fetchall()
+                    fks_raw = conn.execute('PRAGMA foreign_key_list("' + valid_tbl + '")').fetchall()
                     fk_map = {fk[3]: f"{fk[2]}.{fk[4]}" for fk in fks_raw}
                     foreign_keys = [
                         {
@@ -454,16 +457,16 @@ def introspect_schema(project_root: Optional[Path] = None) -> Dict[str, Dict[str
                         for fk in fks_raw
                     ]
 
-                    idx_raw = conn.execute(f'PRAGMA index_list("{tbl}")').fetchall()
+                    idx_raw = conn.execute('PRAGMA index_list("' + valid_tbl + '")').fetchall()
                     indexes: List[Dict[str, Any]] = []
                     single_unique_cols: set = set()
                     composite_unique_groups: List[Tuple[str, ...]] = list(ddl_meta["unique_groups"])
 
                     for idx in idx_raw:
-                        idx_name = str(idx[1])
+                        idx_name = require_valid_identifier(str(idx[1]), kind="index")
                         is_unique = bool(idx[2])
                         origin = str(idx[3])
-                        info_rows = conn.execute(f'PRAGMA index_info("{idx_name}")').fetchall()
+                        info_rows = conn.execute('PRAGMA index_info("' + idx_name + '")').fetchall()
                         idx_cols = [str(ir[2]) for ir in info_rows if ir[2] is not None]
                         if is_unique and len(idx_cols) == 1:
                             single_unique_cols.add(idx_cols[0])

@@ -334,7 +334,9 @@ def _table_exists(cursor: sqlite3.Cursor, table_name: str) -> bool:
 def _get_table_columns(cursor: sqlite3.Cursor, table_name: str) -> set[str]:
     if not _table_exists(cursor, table_name):
         return set()
-    cursor.execute(f"PRAGMA table_info({table_name})")
+    from utils.sql_safety import build_pragma_table_info_sql
+
+    cursor.execute(build_pragma_table_info_sql(table_name))
     return {row[1] for row in cursor.fetchall()}
 
 
@@ -435,11 +437,8 @@ def collect_user_calendar_events(
         if app_cols:
             archived_clause = " AND (is_archived IS NULL OR is_archived = 0)" if "is_archived" in app_cols else ""
             cursor.execute(
-                f"""
-                SELECT id, company_name, role_title, status, deadline_date
-                FROM job_applications
-                WHERE student_id = ?{archived_clause}
-                """,
+                "SELECT id, company_name, role_title, status, deadline_date "
+                "FROM job_applications WHERE student_id = ?" + archived_clause,
                 (uid,),
             )
             for row in cursor.fetchall():

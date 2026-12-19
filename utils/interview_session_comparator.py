@@ -83,25 +83,19 @@ def compare_interview_sessions(session_ids: List[str], student_id: str) -> Dict[
     if not session_ids or len(session_ids) < 2:
         raise ValueError("At least two interview session IDs are required for comparison.")
 
+    from utils.sql_safety import placeholder_list
+
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        placeholders = ",".join("?" for _ in session_ids)
-        query = f"""
-            SELECT
-                i.id,
-                i.analysis_id,
-                i.current_question_index,
-                i.questions_json,
-                i.answers_json,
-                i.completed,
-                a.company_name,
-                a.created_at,
-                a.student_id
-            FROM interviews i
-            JOIN analyses a ON i.analysis_id = a.id
-            WHERE i.id IN ({placeholders})
-        """
+        placeholders = placeholder_list(len(session_ids))
+        query = (
+            "SELECT i.id, i.analysis_id, i.current_question_index, "
+            "i.questions_json, i.answers_json, i.completed, "
+            "a.company_name, a.created_at, a.student_id "
+            "FROM interviews i JOIN analyses a ON i.analysis_id = a.id "
+            "WHERE i.id IN (" + placeholders + ")"
+        )
         cursor.execute(query, session_ids)
         rows = cursor.fetchall()
 

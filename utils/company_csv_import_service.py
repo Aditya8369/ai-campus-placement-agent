@@ -556,8 +556,14 @@ def _upsert_company_row(
         params.append(row_data["industry"])
     params.append(existing_id)
 
+    from utils.sql_safety import require_valid_identifier
+
+    for clause in set_clauses:
+        col_part = clause.split("=", 1)[0].strip()
+        require_valid_identifier(col_part, kind="column")
+
     cursor.execute(
-        f"UPDATE company_profiles SET {', '.join(set_clauses)} WHERE id = ?",
+        "UPDATE company_profiles SET " + ", ".join(set_clauses) + " WHERE id = ?",
         params,
     )
     return str(existing_id)
