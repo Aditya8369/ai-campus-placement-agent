@@ -1,0 +1,4 @@
+{
+  "description": "Explicit allowlist of dynamic url_for(<expression>, ...) calls in Jinja2 templates (#2308). Every entry must document both the expression and a non-empty reason.",
+  "dynamic_endpoints": []
+}

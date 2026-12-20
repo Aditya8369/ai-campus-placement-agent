@@ -821,9 +821,11 @@
         </div>
 
         <!-- "Not now" button / form -->
-        <form method="POST" action="{{ url_for('dismiss_recommended_action_view', analysis_id=analysis_id) }}"
+        <form method="POST" action="{{ url_for('analysis.api_dismiss_recommendation') }}"
           class="m-0" id="formDismissAction">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+          <input type="hidden" name="recommendation_id" value="{{ recommended_action.primary.id }}">
+          <input type="hidden" name="recommendation_title" value="{{ recommended_action.primary.title }}">
           <input type="hidden" name="action_id" value="{{ recommended_action.primary.id }}">
           <button type="submit" class="btn btn-link text-muted p-0 text-decoration-none small" id="btnDismissAction"
             title="Hide this suggestion for 24 hours">
