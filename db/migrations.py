@@ -48,6 +48,7 @@ def _migration_001_core_schema(cursor: sqlite3.Cursor) -> None:
             questions_json TEXT NOT NULL,
             answers_json TEXT NOT NULL,
             completed INTEGER NOT NULL DEFAULT 0,
+            interviewer_style TEXT NOT NULL DEFAULT 'friendly',
             FOREIGN KEY (analysis_id) REFERENCES analyses (id) ON DELETE CASCADE
         )
     """)
@@ -1342,6 +1343,20 @@ def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_024_interviewer_style_column(cursor: sqlite3.Cursor) -> None:
+    """Store selected interviewer style directly on interview sessions for cross-style comparison (#2324)."""
+    cursor.execute("PRAGMA table_info(interviews)")
+    cols = {row[1] for row in cursor.fetchall()}
+    if "interviewer_style" not in cols:
+        cursor.execute(
+            "ALTER TABLE interviews ADD COLUMN interviewer_style TEXT NOT NULL DEFAULT 'friendly'"
+        )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_interviews_style "
+        "ON interviews(analysis_id, interviewer_style)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1373,6 +1388,7 @@ MIGRATIONS: List[Migration] = [
     Migration("023_hackathon_achievements", "Create hackathon_achievements table for hackathon/contest tracking and resume bullets", _migration_023_hackathon_achievements),
     Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
     Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
+    Migration("024_interviewer_style_column", "Add interviewer_style column and index on interviews table (#2324)", _migration_024_interviewer_style_column),
 ]
 
 

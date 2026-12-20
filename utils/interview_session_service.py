@@ -265,13 +265,19 @@ def get_student_interview_sessions_with_status(student_id: str) -> List[Dict[str
     ensure_interview_session_pause_table()
     conn = get_db_connection()
     try:
+        from db.interviews import ensure_interviews_style_column
+        from utils.interviewer_style_service import get_style_config
+
         cursor = conn.cursor()
+        ensure_interviews_style_column(cursor)
+        conn.commit()
         cursor.execute("""
             SELECT
                 i.id AS session_id,
                 i.analysis_id,
                 i.current_question_index,
                 i.completed,
+                i.interviewer_style,
                 COALESCE(s.status, CASE WHEN i.completed = 1 THEN 'Completed' ELSE 'In Progress' END) AS status,
                 COALESCE(s.saved_draft_answer, '') AS saved_draft_answer,
                 s.last_paused_at,
@@ -287,12 +293,15 @@ def get_student_interview_sessions_with_status(student_id: str) -> List[Dict[str
 
         results = []
         for row in cursor.fetchall():
+            style_cfg = get_style_config(row["interviewer_style"])
             results.append({
                 "session_id": row["session_id"],
                 "analysis_id": row["analysis_id"],
                 "company_name": row["company_name"] or "General",
                 "current_question_index": row["current_question_index"],
                 "completed": bool(row["completed"]),
+                "interviewer_style": style_cfg["id"],
+                "interviewer_style_name": style_cfg["name"],
                 "status": row["status"] if row["status"] in VALID_STATUSES else (STATUS_COMPLETED if row["completed"] else STATUS_IN_PROGRESS),
                 "draft_answer": row["saved_draft_answer"],
                 "last_paused_at": row["last_paused_at"],

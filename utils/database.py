@@ -164,6 +164,7 @@ def init_db() -> None:
                 questions_json TEXT NOT NULL,
                 answers_json TEXT NOT NULL,
                 completed INTEGER NOT NULL DEFAULT 0,
+                interviewer_style TEXT NOT NULL DEFAULT 'friendly',
                 FOREIGN KEY (analysis_id) REFERENCES analyses (id) ON DELETE CASCADE
             )
         """)

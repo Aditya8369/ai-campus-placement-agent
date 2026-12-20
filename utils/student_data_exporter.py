@@ -29,7 +29,7 @@ import zipfile
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Generator, Iterable, List, Optional, Tuple
 
-from utils.database import get_db_connection
+from db.connection import get_connection as get_db_connection
 from utils.sql_safety import build_pragma_table_info_sql, build_select_sql
 
 logger = logging.getLogger(__name__)
@@ -50,6 +50,8 @@ _EXPORT_TABLE_ALLOWLIST = frozenset(
         "coding_submissions",
         "aptitude_attempts",
         "gd_practice_attempts",
+        "student_courses",
+        "hackathon_achievements",
     }
 )
 
@@ -125,6 +127,10 @@ def _transform_interview_row(row: sqlite3.Row) -> Dict[str, Any]:
     rec = dict(row)
     rec["questions"] = _parse_json_field(rec.pop("questions_json", None), [])
     rec["answers"] = _parse_json_field(rec.pop("answers_json", None), [])
+    style_raw = rec.get("interviewer_style")
+    if not style_raw and rec["questions"] and isinstance(rec["questions"][0], dict):
+        style_raw = rec["questions"][0].get("interviewer_style")
+    rec["interviewer_style"] = style_raw or "friendly"
     return rec
 
 
@@ -319,6 +325,17 @@ def _build_notes_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, 
 def _build_interviews_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
     if not _table_exists(cursor, "analyses"):
         return None
+    cols = _table_columns(cursor, "interviews")
+    if "interviewer_style" in cols:
+        return (
+            """
+            SELECT i.id, i.analysis_id, i.current_question_index, i.questions_json, i.answers_json, i.completed, i.interviewer_style
+            FROM interviews i
+            JOIN analyses a ON i.analysis_id = a.id
+            WHERE a.student_id = ?
+            """,
+            (sid,),
+        )
     return (
         """
         SELECT i.id, i.analysis_id, i.current_question_index, i.questions_json, i.answers_json, i.completed
