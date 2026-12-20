@@ -189,7 +189,14 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
     app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
     app.config["BASE_URL"] = getattr(config, "BASE_URL", "http://localhost:5000")
-    app.config["SECURITY_TXT_CONTACT"] = getattr(config, "SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu")
+    default_security_contact = "https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new"
+    security_contact = getattr(config, "SECURITY_TXT_CONTACT", "") or default_security_contact
+    if "security@aicampus.edu" in str(security_contact).lower():
+        app.logger.warning(
+            "Placeholder SECURITY_TXT_CONTACT (%s) is active. Configure a monitored disclosure contact.",
+            security_contact,
+        )
+    app.config["SECURITY_TXT_CONTACT"] = security_contact
     app.config["SECURITY_TXT_EXPIRES"] = getattr(config, "SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z")
     app.config["SECURITY_TXT_LANGUAGES"] = getattr(config, "SECURITY_TXT_LANGUAGES", "en")
     app.config["SECURITY_TXT_POLICY_URL"] = getattr(config, "SECURITY_TXT_POLICY_URL", "")
