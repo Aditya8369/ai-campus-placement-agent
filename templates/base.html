@@ -33,7 +33,12 @@
         {% endif %}
         <span class="app-brand-name">{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</span>
       </a>
-      <div class="ms-auto d-flex gap-2">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#baseNavbarContent"
+        aria-controls="baseNavbarContent" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="baseNavbarContent">
+      <div class="ms-auto d-flex flex-wrap align-items-center gap-2 pt-2 pt-lg-0">
         <a href="/" class="btn btn-sm btn-outline-secondary">Home</a>
         {% if feature_flags is not defined or feature_flags.get('aptitude', True) %}
         <a href="/aptitude" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-stopwatch me-1"></i>Aptitude</a>
@@ -55,8 +60,19 @@
         <button type="button" class="btn btn-sm btn-outline-secondary lite-mode-toggle-btn" id="navLiteModeBtn" aria-pressed="false" title="Enable Lite mode for slow networks" aria-label="Toggle Lite mode">
           <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i><span class="lite-mode-btn-label">Lite</span>
         </button>
+        <select class="form-select form-select-sm theme-mode-select" style="width: auto;" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
         <button type="button" id="btnReportProblem" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-bug me-1"></i>Report a problem</button>
         <button type="button" id="btnClearMyDataNow" class="btn btn-sm btn-outline-danger">Clear my data now</button>
+        {% if session.get('user_id') %}
+        <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-secondary">Log out</a>
+        {% else %}
+        <a href="{{ url_for('login') }}" class="btn btn-sm btn-primary">Sign in</a>
+        {% endif %}
+      </div>
       </div>
     </div>
   </nav>
