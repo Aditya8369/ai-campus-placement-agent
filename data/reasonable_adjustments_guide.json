@@ -1,0 +1,95 @@
+{
+  "guide_version": "1.0",
+  "last_reviewed": "2026-12-20",
+  "disclosure_principles": [
+    {
+      "id": "optional_disclosure",
+      "title": "Disclosure is completely optional",
+      "summary": "You choose whether, when, and with whom to share personal health information. Sharing a medical diagnosis is not required to request practical interview adjustments."
+    },
+    {
+      "id": "focus_on_needs",
+      "title": "Describe the adjustment, not the condition",
+      "summary": "Focus your request on what helps you demonstrate your skills fairly—such as 25% additional test time, screen-reader-compatible platforms, step-free venue access, or a sign-language interpreter."
+    },
+    {
+      "id": "no_default_storage",
+      "title": "No medical details stored by default",
+      "summary": "Selections and notes in this builder stay only in your current browser tab and are never saved to the server database or browser storage."
+    }
+  ],
+  "common_adjustments": [
+    {
+      "id": "extra_time",
+      "title": "Extra Time on Assessments & Tests",
+      "short_label": "Extra time on timed tests or coding rounds",
+      "category": "Timing & Pacing",
+      "description": "Additional time (commonly 25% to 50%) on online aptitude tests, coding challenges, or written tasks, as well as short breaks between consecutive rounds.",
+      "examples": [
+        "Requesting 25% or 50% extended time on timed online assessments",
+        "Requesting short 10-minute breaks between back-to-back interviews"
+      ],
+      "email_phrase": "extended time on timed written or coding assessments (and brief breaks between consecutive rounds if applicable)"
+    },
+    {
+      "id": "screen_reader",
+      "title": "Screen-Reader & Keyboard-Compatible Assessments",
+      "short_label": "Screen-reader or keyboard-only test compatibility",
+      "category": "Assistive Technology",
+      "description": "Online testing platforms that work properly with NVDA, JAWS, VoiceOver, zoom/magnification, high-contrast themes, and full keyboard navigation without mouse-only drag-and-drop.",
+      "examples": [
+        "Confirming whether the assessment platform supports screen readers and keyboard navigation",
+        "Providing alt-text or structured text descriptions for charts and diagrams"
+      ],
+      "email_phrase": "assessments compatible with screen-reader and keyboard-only navigation (with text alternatives for visual charts or diagrams)"
+    },
+    {
+      "id": "accessible_venue",
+      "title": "Step-Free & Accessible Interview Venue",
+      "short_label": "Step-free venue access and accessible seating",
+      "category": "Physical Access",
+      "description": "For in-person campus drives or office visits: ground-floor or elevator-accessible rooms, step-free entry, nearby accessible restrooms, and comfortable seating.",
+      "examples": [
+        "Confirming elevator or ramp access before onsite placement rounds",
+        "Requesting an accessible room near campus entry points"
+      ],
+      "email_phrase": "step-free, elevator-accessible interview rooms and seating arrangements for any in-person rounds"
+    },
+    {
+      "id": "sign_interpreter",
+      "title": "Sign-Language Interpreter or Live Captioning",
+      "short_label": "Sign-language interpreter or live captioning",
+      "category": "Communication",
+      "description": "Certified sign-language interpretation (such as ISL/ASL) for spoken interviews or group discussions, automatic/CART live captioning on video calls, or written prompts in chat.",
+      "examples": [
+        "Enabling live closed captions or sharing questions in video-call chat",
+        "Arranging a sign-language interpreter for interviews or campus briefing sessions"
+      ],
+      "email_phrase": "live captioning (or written questions in chat) for virtual rounds, or a sign-language interpreter for spoken discussions"
+    },
+    {
+      "id": "quiet_written_format",
+      "title": "Quiet Environment or Written Instructions",
+      "short_label": "Distraction-reduced space or written interview questions",
+      "category": "Sensory & Format",
+      "description": "Sharing multi-part interview questions in writing alongside speech, scheduling in a quieter room away from noisy waiting halls, or allowing a brief pause before answering.",
+      "examples": [
+        "Receiving multi-part technical questions in written chat as well as verbally",
+        "Conducting in-person discussions in a low-noise room"
+      ],
+      "email_phrase": "questions shared in writing alongside verbal prompts and, for onsite visits, a quiet interview setting"
+    },
+    {
+      "id": "scheduling_breaks",
+      "title": "Flexible Scheduling & Medical Breaks",
+      "short_label": "Preferred interview time window or scheduled breaks",
+      "category": "Scheduling",
+      "description": "Short scheduled breaks during long assessment loops or coordinating an interview window that supports essential routines without disclosing health details.",
+      "examples": [
+        "Splitting a 3-hour interview loop with short breaks between panels",
+        "Scheduling timed rounds during morning or afternoon availability windows"
+      ],
+      "email_phrase": "short scheduled breaks between longer interview rounds and coordination on interview timing windows"
+    }
+  ]
+}
