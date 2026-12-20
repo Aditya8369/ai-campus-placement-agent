@@ -103,6 +103,21 @@
       if (extendBtn) extendBtn.addEventListener("click", extendSession);
       clearBtns.forEach(function (b) { if (b) b.addEventListener("click", clearNow); });
 
+      var lastResetAt = 0;
+      function resetOnActivity() {
+        var nowMs = Date.now();
+        if (nowMs - lastResetAt < 1000) return;
+        lastResetAt = nowMs;
+        remaining = timeoutSec;
+        if (banner && !banner.classList.contains("d-none")) {
+          banner.classList.add("d-none");
+          banner.classList.remove("d-flex");
+        }
+      }
+      ["keydown", "pointerdown", "scroll", "mousemove", "touchstart"].forEach(function (evt) {
+        document.addEventListener(evt, resetOnActivity, { passive: true });
+      });
+
       setInterval(function () {
         remaining -= 1;
         if (remaining <= 0) {
