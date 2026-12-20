@@ -82,66 +82,12 @@ def get_display_timezone(tz_name: Optional[str] = None) -> dt.tzinfo:
 def parse_utc_datetime(val: Any) -> Tuple[Optional[dt.datetime], bool]:
     """
     Parses a raw database or model timestamp into a UTC-aware datetime.
-    Returns:
-        (utc_datetime, has_time_component)
+    Delegates to ``utils.utc_datetime.parse_utc_datetime`` so legacy and
+    ISO-8601 UTC formats share one consistent parser (#2312).
     """
-    if val is None or val == "":
-        return None, False
+    from utils.utc_datetime import parse_utc_datetime as _core_parse_utc_datetime
 
-    if isinstance(val, dt.datetime):
-        if val.tzinfo is None:
-            return val.replace(tzinfo=dt.timezone.utc), True
-        return val.astimezone(dt.timezone.utc), True
-
-    if isinstance(val, dt.date):
-        return dt.datetime(val.year, val.month, val.day, tzinfo=dt.timezone.utc), False
-
-    if isinstance(val, (int, float)):
-        try:
-            return dt.datetime.fromtimestamp(float(val), tz=dt.timezone.utc), True
-        except (ValueError, OverflowError, OSError):
-            return None, False
-
-    s = str(val).strip()
-    if not s:
-        return None, False
-
-    # Standard YYYY-MM-DD date-only check
-    if len(s) == 10 and s.count("-") == 2:
-        try:
-            parts = [int(p) for p in s.split("-")]
-            return dt.datetime(parts[0], parts[1], parts[2], tzinfo=dt.timezone.utc), False
-        except (ValueError, IndexError):
-            pass
-
-    # Try dateutil parser if available
-    if parser is not None:
-        try:
-            parsed = parser.parse(s)
-            if parsed.tzinfo is None:
-                return parsed.replace(tzinfo=dt.timezone.utc), True
-            return parsed.astimezone(dt.timezone.utc), True
-        except (ValueError, TypeError, OverflowError):
-            pass
-
-    # Fallback to standard ISO / SQL datetime formats
-    for fmt in (
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%d %H:%M:%S.%f",
-        "%Y-%m-%dT%H:%M:%S",
-        "%Y-%m-%dT%H:%M:%SZ",
-        "%Y-%m-%dT%H:%M:%S.%fZ",
-        "%Y-%m-%d %H:%M",
-        "%d/%m/%Y %H:%M:%S",
-        "%d/%m/%Y",
-    ):
-        try:
-            d = dt.datetime.strptime(s.rstrip("Z"), fmt)
-            return d.replace(tzinfo=dt.timezone.utc), True
-        except ValueError:
-            continue
-
-    return None, False
+    return _core_parse_utc_datetime(val)
 
 
 def format_date_ist(

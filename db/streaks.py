@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 import config
 from db.connection import get_connection, transaction
+from utils.utc_datetime import reference_date_for_timezone, resolve_tzinfo, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -27,20 +28,15 @@ def get_streak_reference_date(
 ) -> Tuple[str, str]:
     """
     Resolves the canonical calendar date (YYYY-MM-DD) for streak calculations
-    using a single explicit IANA timezone rule, safely handling DST transitions.
+    using a single explicit IANA timezone rule, safely handling midnight and DST transitions.
     """
-    tz_name = (timezone_name or getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata") or "UTC").strip()
-    try:
-        tz = ZoneInfo(tz_name)
-    except Exception:
-        tz_name = "UTC"
-        tz = datetime.timezone.utc
-
-    utc_dt = now_utc if now_utc is not None else datetime.datetime.now(datetime.timezone.utc)
-    if utc_dt.tzinfo is None:
-        utc_dt = utc_dt.replace(tzinfo=datetime.timezone.utc)
-    local_dt = utc_dt.astimezone(tz)
-    return local_dt.date().isoformat(), tz_name
+    raw_tz = (timezone_name or getattr(config, "DISPLAY_TIMEZONE", "Asia/Kolkata") or "UTC").strip()
+    _, resolved_name = resolve_tzinfo(raw_tz)
+    ref_date = reference_date_for_timezone(
+        now_utc=now_utc if now_utc is not None else utc_now(),
+        timezone_name=resolved_name,
+    )
+    return ref_date.isoformat(), resolved_name
 
 
 def record_preparation_activity(
@@ -201,12 +197,13 @@ def _recalculate_student_streak(
 def get_student_streak(
     student_id: str,
     db_path: Optional[str] = None,
+    timezone_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Retrieves current streak stats for a student, dynamically evaluating if streak broke."""
     try:
         with transaction(db_path) as cursor:
             effective_student_id = (student_id or "default_student").strip()
-            return _recalculate_student_streak(cursor, effective_student_id)
+            return _recalculate_student_streak(cursor, effective_student_id, timezone_name=timezone_name)
     except Exception as e:
         logger.error(f"Error fetching student streak for {student_id}: {e}")
         return {
@@ -225,6 +222,7 @@ def get_streak_calendar(
     year: Optional[int] = None,
     month: Optional[int] = None,
     db_path: Optional[str] = None,
+    timezone_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Returns monthly calendar matrix indicating active preparation days for tracker (#236)."""
     effective_student_id = (student_id or "default_student").strip()

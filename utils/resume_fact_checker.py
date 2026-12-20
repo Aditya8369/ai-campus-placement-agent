@@ -6,8 +6,9 @@ external links (GitHub, LinkedIn, Portfolio), and potential timeline overlaps (I
 """
 
 import re
-import datetime
 from typing import Dict, Any, List, Optional
+
+from utils.utc_datetime import utc_now
 
 
 def check_date_timeline_consistency(resume_text: str) -> List[Dict[str, Any]]:
@@ -17,7 +18,7 @@ def check_date_timeline_consistency(resume_text: str) -> List[Dict[str, Any]]:
     ('Present') roles or expected graduation years within 5 years.
     """
     issues = []
-    current_year = datetime.datetime.now().year
+    current_year = utc_now().year
 
     # Match year ranges: 2018 - 2022 or 2021-Present
     range_pattern = re.compile(

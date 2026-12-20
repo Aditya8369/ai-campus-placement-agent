@@ -395,7 +395,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 openssl rand -hex 32
 ```
 
-> **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git. In production (`FLASK_ENV=production`, `APP_ENV=production`, or `VERCEL=1`), the app refuses to start if `FLASK_SECRET_KEY`/`SECRET_KEY` is missing, a default/placeholder, or shorter than 32 characters; in development mode, a warning is logged instead.
+> **Security Note**: Never commit your real `.env` file or credentials to version control. All values in `.env.example` are safe placeholders, and `.env` is ignored by Git. In production (`FLASK_ENV=production`, `APP_ENV=production`, or `VERCEL=1`), the app refuses to start if `FLASK_SECRET_KEY`/`SECRET_KEY` is missing, a default/placeholder, or shorter than 32 characters; in development mode, a warning is logged instead. Every configurable environment variable is documented with comments in `.env.example` (verified automatically by `tests/test_env_example_coverage_2309.py`).
 
 #### 6. Start the Application
 

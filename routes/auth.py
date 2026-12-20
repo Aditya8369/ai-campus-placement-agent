@@ -1629,8 +1629,9 @@ def api_student_data_export_download():
     export_format = (request.args.get("format") or default_format).strip().lower()
     safe_sid = re.sub(r"[^A-Za-z0-9_.-]+", "_", student_id) or "student"
 
-    import datetime as dt
-    timestamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    from utils.utc_datetime import utc_now
+
+    timestamp = utc_now().strftime("%Y%m%d_%H%M%S")
 
     try:
         if export_format == "json":

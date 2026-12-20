@@ -13,6 +13,7 @@ import sqlite3
 from typing import Any, Dict, List, Optional
 
 from utils.database import get_db_connection
+from utils.utc_datetime import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -177,6 +178,7 @@ def update_student_preferences(
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
+        now_str = utc_now_iso()
         now_str = dt.datetime.now(dt.timezone.utc).isoformat()
 
         for item in preferences_payload:
@@ -228,6 +230,7 @@ def set_master_notification_toggle(user_id: Any, enabled: bool) -> Dict[str, Any
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
+        now_str = utc_now_iso()
         now_str = dt.datetime.now(dt.timezone.utc).isoformat()
         flag = 1 if enabled else 0
 

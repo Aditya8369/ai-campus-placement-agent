@@ -1451,6 +1451,9 @@ def export_calendar_ics():
             mimetype="text/plain"
         )
 
+    from utils.utc_datetime import utc_now
+
+    now_utc = utc_now().strftime("%Y%m%dT%H%M%SZ")
     now_utc = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = [
         "BEGIN:VCALENDAR",

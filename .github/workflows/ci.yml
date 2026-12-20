@@ -77,6 +77,10 @@ jobs:
         run: |
           python utils/deployment_check.py
 
+      - name: Verify Template Syntax & url_for() Endpoints (#2308)
+        run: |
+          python scripts/check_templates.py
+
       - name: Verify Route Contract & Frontend URLs
         run: |
           python utils/route_contract.py
@@ -728,6 +732,8 @@ jobs:
 
   css-lint-and-audit:
     name: CSS Linting (Stylelint) & Unused Selector Audit (#2311)
+  template-audit:
+    name: Template Syntax & url_for() Endpoint Audit (#2308)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -771,3 +777,17 @@ jobs:
             unused-css-report.json
             unused-css-report.md
           retention-days: 14
+          cache: 'pip'
+
+      - name: Install Minimal Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes --no-deps -r requirements-lock.txt
+
+      - name: Check Template Syntax & url_for() Endpoints
+        run: |
+          python scripts/check_templates.py
+
+      - name: Run Template Audit Tests
+        run: |
+          python -m unittest tests/test_template_syntax_and_url_for_2308.py -v
