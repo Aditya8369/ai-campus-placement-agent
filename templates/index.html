@@ -2281,9 +2281,11 @@
         .then(function (info) {
           var badge = document.getElementById("activeProviderBadge");
           if (!info || !badge) return;
-          var label = info.is_local
-            ? "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination
-            : "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination;
+          var modeLabel = info.is_local ? "Local / On-device" : "Cloud Provider";
+          var label = "Active AI Provider [" + modeLabel + "]: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination;
+          badge.setAttribute("data-provider-mode", info.is_local ? "local" : "cloud");
+          badge.classList.toggle("text-success", Boolean(info.is_local));
+          badge.classList.toggle("text-primary", !info.is_local);
           badge.textContent = label;
           badge.classList.remove("d-none");
         })
