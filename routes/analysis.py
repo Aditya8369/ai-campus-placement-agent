@@ -2576,11 +2576,17 @@ def dashboard(analysis_id: str) -> str:
     )
 
     from utils.analysis_provenance import extract_result_provenance
+    from utils.dashboard_layout_service import get_dashboard_layout
 
     result_provenance = extract_result_provenance(analysis_record)
+    dashboard_layout = get_dashboard_layout(
+        student_id=str(current_uid or student_id or ""),
+        session_store=flask_session,
+    )
 
     return render_template(
         "dashboard.html",
+        dashboard_layout=dashboard_layout,
         result_provenance=result_provenance,
         comparison_state=comparison_state,
         verified_skill_lookup=verified_skill_lookup,
