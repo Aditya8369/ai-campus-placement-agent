@@ -31,6 +31,13 @@ from utils.database import (
     get_user_by_id
 )
 from utils.email_service import EmailNotificationService
+from utils.utc_datetime import (
+    parse_utc_timestamp,
+    reference_date_for_timezone,
+    utc_now,
+    utc_now_iso,
+    utc_today,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +113,7 @@ def get_student_deadline_preferences(student_id: str) -> Dict[str, Any]:
             "email_alerts_enabled": 1,
             "dashboard_alerts_enabled": 1,
             "urgency_threshold_hours": 24,
-            "updated_at": datetime.now(timezone.utc).isoformat()
+            "updated_at": utc_now_iso()
         }
         cursor.execute("""
             INSERT INTO student_deadline_preferences (
@@ -138,7 +145,7 @@ def update_student_deadline_preferences(
     new_email = int(email_alerts_enabled) if email_alerts_enabled is not None else current["email_alerts_enabled"]
     new_dash = int(dashboard_alerts_enabled) if dashboard_alerts_enabled is not None else current["dashboard_alerts_enabled"]
     new_thresh = urgency_threshold_hours if urgency_threshold_hours is not None else current["urgency_threshold_hours"]
-    now = datetime.now(timezone.utc).isoformat()
+    now = utc_now_iso()
 
     with get_db_connection() as conn:
         ensure_deadline_reminders_table(conn)
@@ -170,7 +177,7 @@ def scan_and_generate_student_reminders(
     preferences = get_student_deadline_preferences(sid)
     lead_days = preferences.get("alert_lead_days", 3)
 
-    today = reference_date or datetime.now(timezone.utc).date()
+    today = reference_date or utc_today()
     max_scan_date = today + timedelta(days=lead_days)
 
     generated_reminders: List[Dict[str, Any]] = []
@@ -392,11 +399,10 @@ def send_upcoming_deadline_reminders(
     - Never logs email bodies.
     - Unit tests can mock the mail client and supply fixed reference_time clock.
     """
-    ref_now = reference_time or datetime.now(timezone.utc)
-    if isinstance(ref_now, datetime):
-        ref_date = ref_now.date()
-    else:
-        ref_date = ref_now
+    ref_now = parse_utc_timestamp(reference_time) if reference_time is not None else utc_now()
+    if ref_now is None:
+        ref_now = utc_now()
+    ref_date = ref_now.date()
 
     email_svc = EmailNotificationService()
 
@@ -516,7 +522,7 @@ def send_upcoming_deadline_reminders(
                 locale=email_pref.get("output_language", "en")
             )
             if sent:
-                now_iso = ref_now.isoformat() if isinstance(ref_now, datetime) else datetime.now(timezone.utc).isoformat()
+                now_iso = utc_now_iso() if reference_time is None else ref_now.isoformat()
                 with get_db_connection() as conn:
                     c = conn.cursor()
                     c.execute("""
@@ -550,7 +556,7 @@ def send_upcoming_deadline_reminders(
         try:
             from utils.web_push_service import dispatch_due_deadline_push_notifications
 
-            push_now = ref_now if isinstance(ref_now, datetime) else datetime.now(timezone.utc)
+            push_now = ref_now if reference_time is not None else utc_now()
             push_summary = dispatch_due_deadline_push_notifications(
                 due_reminders_for_push,
                 now_dt=push_now,

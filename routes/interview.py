@@ -2940,8 +2940,10 @@ def export_interview_bookmarks():
     student_id = request.args.get("student_id") or _get_current_student_id()
     category = request.args.get("category", "").strip() or None
     bookmarks = get_interview_bookmarks(student_id, category=category)
+    from utils.utc_datetime import utc_now_iso
+
     export_payload = {
-        "exported_at": datetime.now().isoformat(),
+        "exported_at": utc_now_iso(),
         "student_id": student_id,
         "total_bookmarks": len(bookmarks),
         "bookmarks": bookmarks
@@ -3024,7 +3026,7 @@ def interview_saved_practice_view():
                 "is_practiced": False,
                 "practice_answer": "",
                 "practice_evaluation": {},
-                "created_at": datetime.now().isoformat(),
+                "created_at": utc_now_iso(),
             }
             all_bookmarks.insert(0, adhoc_entry)
             filtered.insert(0, adhoc_entry)

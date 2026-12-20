@@ -4,24 +4,35 @@ Protects preparation streaks when a candidate misses an isolated day due to illn
 Limits grace periods to prevent repeated exploitation and preserves authentic date history.
 """
 
-from datetime import datetime, timezone, timedelta
-from typing import Dict, Any, List, Set
+from datetime import datetime, timedelta
+from typing import Dict, Any, List, Optional, Set
 
-def calculate_streak_with_grace(activity_dates_iso: List[str], current_date_iso: str = None, grace_days_allowed: int = 1) -> Dict[str, Any]:
+from utils.utc_datetime import parse_utc_timestamp, reference_date_for_timezone
+
+
+def calculate_streak_with_grace(
+    activity_dates_iso: List[str],
+    current_date_iso: str = None,
+    grace_days_allowed: int = 1,
+    timezone_name: Optional[str] = None,
+) -> Dict[str, Any]:
     if not current_date_iso:
-        today = datetime.now(timezone.utc).date()
+        today = reference_date_for_timezone(timezone_name=timezone_name)
     else:
-        try:
-            today = datetime.strptime(current_date_iso[:10], "%Y-%m-%d").date()
-        except Exception:
-            today = datetime.now(timezone.utc).date()
+        parsed_ref = parse_utc_timestamp(current_date_iso)
+        if parsed_ref is not None:
+            today = reference_date_for_timezone(parsed_ref, timezone_name=timezone_name) if "T" in str(current_date_iso) or ":" in str(current_date_iso) else parsed_ref.date()
+        else:
+            today = reference_date_for_timezone(timezone_name=timezone_name)
 
     date_set: Set = set()
     for d_str in activity_dates_iso:
-        try:
-            date_set.add(datetime.strptime(d_str[:10], "%Y-%m-%d").date())
-        except Exception:
-            pass
+        parsed_d = parse_utc_timestamp(d_str)
+        if parsed_d is not None:
+            if timezone_name and ("T" in str(d_str) or ":" in str(d_str)):
+                date_set.add(reference_date_for_timezone(parsed_d, timezone_name=timezone_name))
+            else:
+                date_set.add(parsed_d.date())
 
     if not date_set:
         return {
