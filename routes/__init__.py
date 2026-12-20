@@ -452,6 +452,7 @@ def create_app(config_override=None) -> Flask:
             "api_get_pronunciation_practice",
             "api_add_custom_pronunciation_term",
             "api_delete_custom_pronunciation_term",
+            "calm_reset_view",
         }
 
         user_id = flask_session.get("user_id")
