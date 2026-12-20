@@ -394,6 +394,7 @@ def create_app(config_override=None) -> Flask:
             "contributors_page",
             "robots_txt",
             "sitemap_xml",
+            "favicon",
             "healthz",
             "health",
             "api_health",
@@ -1457,6 +1458,11 @@ def create_app(config_override=None) -> Flask:
     if "interview.interview_notes_view" in app.view_functions:
         app.view_functions["preparation_notes_view"] = app.view_functions["interview.interview_notes_view"]
         app.view_functions["interview_notes_view"] = app.view_functions["interview.interview_notes_view"]
+
+    @app.route("/favicon.ico")
+    def favicon():
+        """Serve the app SVG icon at /favicon.ico with the proper image MIME type (#2238)."""
+        return app.send_static_file("icons/icon.svg"), 200, {"Content-Type": "image/svg+xml"}
 
     # Initialize API versioning (/api/v1/...) with legacy alias support & RFC 8594 headers (#445)
     register_api_versioning(app)
