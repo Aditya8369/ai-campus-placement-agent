@@ -1194,6 +1194,25 @@ def profile_view():
         except Exception as inv_err:
             logger.warning(f"Error loading student invite link summary: {inv_err}")
 
+    try:
+        from utils.skill_endorsements_service import get_student_endorsement_dashboard
+        endorsement_dashboard = get_student_endorsement_dashboard(
+            student_id,
+            base_url=request.host_url.rstrip("/"),
+        )
+    except Exception as end_err:
+        logger.warning(f"Error loading student skill endorsements: {end_err}")
+        endorsement_dashboard = {
+            "links": [],
+            "approved": [],
+            "pending": [],
+            "hidden": [],
+            "visible_count": 0,
+            "allowed_relationships": [],
+            "verification_source": "peer_teacher_endorsement",
+            "separate_from_quiz": True,
+        }
+
     return render_template(
         "profile.html",
         completion=completion_info,
@@ -1212,6 +1231,7 @@ def profile_view():
         coding_handles=coding_handles,
         coding_profile_snapshot=coding_profile_snapshot,
         invite_summary=invite_summary,
+        endorsement_dashboard=endorsement_dashboard,
     )
 
 

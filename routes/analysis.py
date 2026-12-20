@@ -2579,12 +2579,22 @@ def dashboard(analysis_id: str) -> str:
 
     result_provenance = extract_result_provenance(analysis_record)
 
+    approved_endorsements = []
+    endorsement_owner = str(analysis_record.get("student_id") or current_uid or "").strip()
+    if endorsement_owner:
+        try:
+            from utils.skill_endorsements_service import get_visible_endorsements
+            approved_endorsements = get_visible_endorsements(endorsement_owner)
+        except Exception as end_err:
+            logger.warning(f"Error loading approved endorsements for dashboard: {end_err}")
+
     return render_template(
         "dashboard.html",
         result_provenance=result_provenance,
         comparison_state=comparison_state,
         verified_skill_lookup=verified_skill_lookup,
         get_verified_badge=get_verified_badge,
+        approved_endorsements=approved_endorsements,
         portfolio_recommendations=portfolio_recommendations,
         portfolio_recommendations_json=json.dumps(portfolio_recommendations),
         study_weekly_data=study_weekly_data,

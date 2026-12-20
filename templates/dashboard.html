@@ -5720,6 +5720,36 @@
               </div>
             </div>
 
+            {% if approved_endorsements is defined and approved_endorsements %}
+            <!-- Peer & Teacher Skill Endorsements Card (#2372) - Separate from Quiz Verification -->
+            <div class="col-12" id="peerEndorsementsAnalysisSection">
+              <div class="p-3 bg-light rounded-4 border">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <h6 class="fw-bold text-info-emphasis mb-0 d-flex align-items-center">
+                    <i class="fa-solid fa-user-check me-2"></i> Peer &amp; Teacher Skill Endorsements
+                    <span class="badge bg-info text-dark rounded-pill ms-2 small">{{ approved_endorsements|length }}</span>
+                  </h6>
+                  <small class="text-muted">Observed project skills &mdash; separate from quiz verification</small>
+                </div>
+                <div class="d-flex flex-column gap-2 mt-2">
+                  {% for end in approved_endorsements %}
+                  <div class="p-2 px-3 bg-white rounded-3 border small">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                      <span>
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill me-1">{{ end.skill_name }}</span>
+                        <strong>{{ end.endorser_name }}</strong>
+                        <span class="text-muted">&bull; {{ end.relationship }}</span>
+                      </span>
+                      <span class="badge bg-light text-secondary border rounded-pill">Endorsed (Non-Quiz)</span>
+                    </div>
+                    <div class="text-secondary">&ldquo;{{ end.comment }}&rdquo;</div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
           </div>
         </div>
       </div>
