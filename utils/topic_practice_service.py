@@ -81,6 +81,11 @@ SUPPORTED_TOPICS = {
         "title": "Java & JVM Architecture",
         "keywords": ["jvm", "garbage collection", "spring boot", "concurrency", "collections", "classloader", "multithreading"],
         "description": "Java virtual machine mechanics, GC tuning, OOP architectural patterns, and enterprise frameworks."
+    },
+    "cloud_fundamentals": {
+        "title": "Cloud Fundamentals (Models, VMs, Containers, Serverless, Storage, Networking)",
+        "keywords": ["iaas", "paas", "saas", "virtual machine", "container", "serverless", "s3", "ebs", "vpc", "cdn"],
+        "description": "Foundational cloud concepts covering service models, VMs vs containers, serverless, storage, and VPC networking."
     }
 }
 
@@ -195,6 +200,36 @@ TOPIC_QUESTION_BANK = {
                 "id": "db-x1",
                 "question": "Discuss two-phase commit (2PC) protocol in distributed databases. Under what failure conditions can 2PC block indefinitely?",
                 "expected_points": ["Prepare and Commit phases", "Coordinator failure after prepare causes participant blocking", "Comparison with Paxos/Spanner TrueTime"]
+            }
+        ]
+    },
+    "cloud_fundamentals": {
+        "easy": [
+            {
+                "id": "cf-topic-e1",
+                "question": "Compare IaaS, PaaS, and SaaS under the Shared Responsibility Model, and explain when object storage beats block storage.",
+                "expected_points": ["IaaS OS control vs PaaS runtime vs SaaS software", "Provider security of cloud vs customer security in cloud", "Object blobs over HTTP vs block random RDBMS writes"]
+            }
+        ],
+        "medium": [
+            {
+                "id": "cf-topic-m1",
+                "question": "Contrast Linux containers with Virtual Machines, and explain how serverless cold starts occur.",
+                "expected_points": ["Containers share host kernel via namespaces/cgroups", "VMs run full guest kernel via hypervisor", "Serverless microVM/runtime initialization latency after idle"]
+            }
+        ],
+        "hard": [
+            {
+                "id": "cf-topic-h1",
+                "question": "Walk through designing a VPC with public and private subnets, NAT Gateway, L7 Load Balancer, and IMDSv2 hardening.",
+                "expected_points": ["Internet Gateway in public subnet route table", "Outbound-only NAT Gateway for private backend", "L7 ALB host/path routing and PUT token session for IMDSv2"]
+            }
+        ],
+        "expert": [
+            {
+                "id": "cf-topic-x1",
+                "question": "Explain how serverless queues combine connection pooling, idempotency keys, and Dead-Letter Queues (DLQs) to handle burst failures cleanly.",
+                "expected_points": ["RDS Proxy/PgBouncer avoids max_connections burst exhaust", "At-least-once delivery handled via idempotency keys", "DLQ bounds retry loops for poison-pill events"]
             }
         ]
     }
