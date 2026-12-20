@@ -2628,12 +2628,16 @@ textarea:focus-visible {
   /* Improved touch targets for buttons and form elements (min 44px touch height) */
   .btn,
   .form-control,
-  .form-select,
   .dropdown-toggle {
     min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+
+  /* Avoid inline-flex on native <select> so Chromium does not break the arrow onto a second line */
+  .form-select {
+    min-height: 44px;
   }
 
   /* Prevent awkward table overflow on smaller viewports */
