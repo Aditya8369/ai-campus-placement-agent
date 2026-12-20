@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {% set seo_path = '/limitations' %}
+  {% set seo_title = 'AI Limitations & Score Guide | ' ~ (branding.product_name if branding is defined else 'AI Campus Placement Agent') %}
+  {% set seo_description = 'Understand what ATS and role match scores mean, common parser and AI failure cases, why results vary, and how to report issues safely.' %}
+  {% include "_seo_meta.html" %}
+  <title>AI Limitations &amp; Score Guide – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+  <!-- FontAwesome Icons -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <!-- Custom CSS -->
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  {% include "_brand_head.html" %}
+</head>
+
+<body class="bg-light">
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom py-2 py-md-3" aria-label="Primary navigation">
+    <div class="container d-flex align-items-center justify-content-between">
+      <a class="navbar-brand navbar-brand-custom fs-5" href="/">
+        {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
+      </a>
+      <div class="d-flex align-items-center gap-2">
+        <a href="/" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Back to Home
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4 py-md-5" id="main-content" tabindex="-1">
+    <div class="row justify-content-center">
+      <div class="col-lg-9 col-xl-8">
+
+        <header class="card shadow-sm border-0 rounded-4 p-4 p-md-5 mb-4 bg-white">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="p-3 bg-primary-subtle text-primary rounded-circle fs-3 d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;" aria-hidden="true">
+              <i class="fa-solid fa-scale-balanced"></i>
+            </div>
+            <div>
+              <h1 class="h3 fw-bold mb-1 text-dark">AI Limitations &amp; What Scores Mean</h1>
+              <p class="text-secondary small mb-0">How automated resume scores and placement recommendations work — and where they can be wrong</p>
+            </div>
+          </div>
+          <p class="text-secondary mb-0">
+            {{ limitations.short_notice if limitations is defined else 'Advisory notice: Scores and AI advice are automated practice estimates, not facts or hiring guarantees — results can vary.' }}
+          </p>
+        </header>
+
+        <section class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white" aria-labelledby="scores-heading">
+          <h2 class="h5 fw-bold text-dark mb-3" id="scores-heading">
+            <i class="fa-solid fa-chart-simple text-primary me-2" aria-hidden="true"></i>1. What the Scores Mean
+          </h2>
+          <ul class="list-unstyled mb-0">
+            {% for item in (limitations.score_meanings if limitations is defined else []) %}
+            <li class="mb-3 pb-3 border-bottom">
+              <h3 class="h6 fw-bold text-dark mb-1">{{ item.name }}</h3>
+              <p class="text-secondary small mb-0">{{ item.description }}</p>
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+
+        <section class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white" aria-labelledby="failures-heading">
+          <h2 class="h5 fw-bold text-dark mb-3" id="failures-heading">
+            <i class="fa-solid fa-triangle-exclamation text-warning me-2" aria-hidden="true"></i>2. Common Failure Cases &amp; Biases
+          </h2>
+          <ul class="text-secondary small mb-0 ps-3">
+            {% for reason in (limitations.failure_cases if limitations is defined else []) %}
+            <li class="mb-2">{{ reason }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+
+        <section class="card shadow-sm border-0 rounded-4 p-4 mb-4 bg-white" aria-labelledby="variability-heading">
+          <h2 class="h5 fw-bold text-dark mb-3" id="variability-heading">
+            <i class="fa-solid fa-shuffle text-info me-2" aria-hidden="true"></i>3. Why Results Can Vary
+          </h2>
+          <ul class="text-secondary small mb-0 ps-3">
+            {% for item in (limitations.variability_reasons if limitations is defined else []) %}
+            <li class="mb-2">{{ item }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+
+        <section class="card shadow-sm border-0 rounded-4 p-4 bg-white" aria-labelledby="report-heading">
+          <h2 class="h5 fw-bold text-dark mb-2" id="report-heading">
+            <i class="fa-solid fa-bug text-danger me-2" aria-hidden="true"></i>4. Report a Problem Safely
+          </h2>
+          <p class="text-secondary small mb-3">
+            Notice an unfair score, parser error, misleading suggestion, or biased output? Open a pre-filled bug report on GitHub. Your link does not include resume text or personal details — please avoid pasting sensitive contact info into public issues.
+          </p>
+          <a href="{{ report_problem_url }}" target="_blank" rel="noopener noreferrer"
+             class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold" id="btnLimitationsReportProblem">
+            <i class="fa-brands fa-github me-1" aria-hidden="true"></i> Report a problem
+          </a>
+        </section>
+
+      </div>
+    </div>
+  </main>
+</body>
+
+</html>

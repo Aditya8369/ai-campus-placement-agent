@@ -159,6 +159,9 @@
     data-date="{{ analysis.created_at }}">
     {% set result = (analysis.results if (analysis is defined and analysis.results is mapping) else (analysis if
     (analysis is defined and analysis is mapping) else {})) %}
+    {% with advisory_page='dashboard', advisory_company=(analysis.company_name if analysis is defined and analysis else none), advisory_role=(analysis.target_role if analysis is defined and analysis else none), advisory_analysis_id=analysis_id %}
+      {% include "_ai_advisory_notice.html" %}
+    {% endwith %}
 
     <!-- Basic Analysis (AI Unavailable) Banner (#849) -->
     {% if result.is_basic_analysis or analysis.is_basic_analysis or result.ai_unavailable or analysis.ai_unavailable %}

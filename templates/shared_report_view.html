@@ -24,6 +24,10 @@
                 </div>
             </div>
 
+            {% with advisory_page='shared_report', advisory_company=(report.company_name if report is defined and report else none) %}
+              {% include "_ai_advisory_notice.html" %}
+            {% endwith %}
+
             <!-- Report Header Card -->
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-body p-4">
