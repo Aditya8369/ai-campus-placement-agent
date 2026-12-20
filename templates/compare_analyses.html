@@ -70,6 +70,9 @@
   {% endif %}
 
   {% if rec_a and rec_b %}
+  {% with advisory_page='compare_analyses' %}
+    {% include "_ai_advisory_notice.html" %}
+  {% endwith %}
   {% set score_a = rec_a.get('ats_score') or rec_a.get('overall_score') or 0 %}
   {% set score_b = rec_b.get('ats_score') or rec_b.get('overall_score') or 0 %}
   {% set score_delta = score_b - score_a %}

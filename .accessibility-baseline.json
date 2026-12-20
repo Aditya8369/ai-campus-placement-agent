@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0",
+  "tracked_impacts": [
+    "critical",
+    "serious"
+  ],
+  "entries": [
+    {
+      "page": "results",
+      "route": "/dashboard/fixture_a11y_1",
+      "rule_id": "label",
+      "impact": "critical",
+      "target": "#coverLetterCompanyInput",
+      "issue_url": "https://github.com/deepikagandla74/ai-campus-placement-agent/issues/2320",
+      "reason": "Legacy cover letter modal company input missing explicit label association."
+    },
+    {
+      "page": "results",
+      "route": "/dashboard/fixture_a11y_1",
+      "rule_id": "label",
+      "impact": "critical",
+      "target": "#selectTimetableSlot",
+      "issue_url": "https://github.com/deepikagandla74/ai-campus-placement-agent/issues/2320",
+      "reason": "Legacy study timetable slot selector missing explicit aria-label."
+    },
+    {
+      "page": "tracker",
+      "route": "/tracker",
+      "rule_id": "label",
+      "impact": "critical",
+      "target": "#followUpSubjectInput",
+      "issue_url": "https://github.com/deepikagandla74/ai-campus-placement-agent/issues/2320",
+      "reason": "Legacy follow-up modal subject field missing explicit label association."
+    },
+    {
+      "page": "tracker",
+      "route": "/tracker",
+      "rule_id": "label",
+      "impact": "critical",
+      "target": "#followUpDraftTextarea",
+      "issue_url": "https://github.com/deepikagandla74/ai-campus-placement-agent/issues/2320",
+      "reason": "Legacy follow-up modal draft textarea missing explicit label association."
+    },
+    {
+      "page": "tracker",
+      "route": "/tracker",
+      "rule_id": "label",
+      "impact": "critical",
+      "target": "#newRoundNameInput",
+      "issue_url": "https://github.com/deepikagandla74/ai-campus-placement-agent/issues/2320",
+      "reason": "Legacy interview round input missing explicit label association."
+    }
+  ]
+}

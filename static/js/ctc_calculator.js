@@ -1,4 +1,11 @@
-document.addEventListener("DOMContentLoaded", () => {
+import {
+  buildTaxSlabBoundariesText,
+  formatInr,
+  normalizeCtcPayload,
+  validateCtcPayload,
+} from "./modules/ctc_formatters.js";
+
+function initCtcCalculator() {
   const form = document.getElementById("ctcCalculatorForm");
   const alertBanner = document.getElementById("ctcAlertBanner");
   const exportMdBtn = document.getElementById("btnExportCtcMarkdown");
@@ -15,13 +22,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return div.innerHTML;
   }
 
-  function formatInr(val, decimals = 0) {
-    return Number(val || 0).toLocaleString("en-IN", {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    });
-  }
-
   function showBanner(type, message) {
     if (!alertBanner) return;
     alertBanner.className = `alert alert-${type}`;
@@ -29,17 +29,19 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function collectPayload(format) {
-    return {
-      company_name: document.getElementById("ctcCompanyName")?.value || "Target Employer",
-      ctc_lpa: parseFloat(document.getElementById("ctcTotalLpa")?.value || "12.0"),
-      joining_bonus_lpa: parseFloat(document.getElementById("ctcJoiningBonusLpa")?.value || "0"),
-      variable_pct: parseFloat(document.getElementById("ctcVariablePct")?.value || "10"),
-      basic_pct: parseFloat(document.getElementById("ctcBasicPct")?.value || "50"),
-      pf_mode: document.getElementById("ctcPfMode")?.value || "twelve_pct_basic",
-      professional_tax_monthly: parseFloat(document.getElementById("ctcProfTax")?.value || "200"),
-      financial_year: document.getElementById("ctcFinancialYear")?.value || "FY 2025-26",
-      ...(format ? { format } : {}),
-    };
+    return normalizeCtcPayload(
+      {
+        company_name: document.getElementById("ctcCompanyName")?.value,
+        ctc_lpa: document.getElementById("ctcTotalLpa")?.value,
+        joining_bonus_lpa: document.getElementById("ctcJoiningBonusLpa")?.value,
+        variable_pct: document.getElementById("ctcVariablePct")?.value,
+        basic_pct: document.getElementById("ctcBasicPct")?.value,
+        pf_mode: document.getElementById("ctcPfMode")?.value,
+        professional_tax_monthly: document.getElementById("ctcProfTax")?.value,
+        financial_year: document.getElementById("ctcFinancialYear")?.value,
+      },
+      format
+    );
   }
 
   function renderBreakdown(bd) {
@@ -91,29 +93,24 @@ document.addEventListener("DOMContentLoaded", () => {
     if (rebateLimit) rebateLimit.textContent = `\u20B9${formatInr(assumptions.rebate_limit_inr || 0)}`;
     if (maximumRebate) maximumRebate.textContent = `\u20B9${formatInr(assumptions.maximum_rebate_inr || 0)}`;
     if (slabBoundaries) {
-      let previousLimit = 0;
-      const slabs = assumptions.slabs || [];
-      slabBoundaries.textContent = slabs.map((slab) => {
-        const upper = slab.upper_limit_inr;
-        const range = upper === null
-          ? `Above \u20B9${formatInr(previousLimit)}`
-          : previousLimit === 0
-            ? `Up to \u20B9${formatInr(upper)}`
-            : `\u20B9${formatInr(previousLimit + 1)}?\u20B9${formatInr(upper)}`;
-        if (upper !== null) previousLimit = upper;
-        return `${range}: ${slab.rate_pct}%`;
-      }).join("; ");
+      slabBoundaries.textContent = buildTaxSlabBoundariesText(assumptions.slabs || []);
     }
   }
 
   async function recalculate() {
+    const payload = collectPayload();
+    const validation = validateCtcPayload(payload);
+    if (!validation.valid) {
+      showBanner("danger", validation.errors[0]);
+      return;
+    }
     const resp = await fetch("/api/ctc-calculator/breakdown", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         ...(getCsrfToken() ? { "X-CSRFToken": getCsrfToken() } : {}),
       },
-      body: JSON.stringify(collectPayload()),
+      body: JSON.stringify(payload),
     });
     const data = await resp.json();
     if (!resp.ok || !data.success) {
@@ -162,4 +159,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (exportMdBtn) exportMdBtn.addEventListener("click", () => downloadExport("markdown"));
   if (exportCsvBtn) exportCsvBtn.addEventListener("click", () => downloadExport("csv"));
-});
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initCtcCalculator);
+  } else {
+    initCtcCalculator();
+  }
+}

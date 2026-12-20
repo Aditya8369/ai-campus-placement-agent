@@ -103,6 +103,9 @@
         <a href="/video-readiness" target="_blank" rel="noopener noreferrer" class="btn btn-outline-info btn-sm rounded-pill px-2 px-sm-3" title="Check camera, microphone, lighting, and internet connection">
           <i class="fa-solid fa-video me-1"></i> <span class="d-none d-sm-inline">Tech</span> Check
         </a>
+        <a href="/interview/calm-reset" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm rounded-pill px-2 px-sm-3" title="2-minute pre-interview breathing reset and checklist">
+          <i class="fa-solid fa-wind me-1"></i> <span class="d-none d-sm-inline">Calm</span> Reset
+        </a>
         <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn" title="Toggle theme" aria-label="Toggle dark/light theme">
           <i class="fa-solid fa-moon"></i>
         </button>
@@ -309,15 +312,6 @@
             </nav>
             {% endif %}
             {% endif %}
-            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
-              {% if selected_difficulty == 'Beginner' %}
-                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
-              {% elif selected_difficulty == 'Advanced' %}
-                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
-              {% else %}
-                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
-              {% endif %}
-            </div>
 
             <p class="small mb-0">
               <a href="{{ url_for('interview.academic_questions_guide') }}">How to answer questions about a gap year, backlogs, or CGPA</a>
@@ -341,15 +335,6 @@
                 </span>
               </span>
             </nav>
-            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
-              {% if selected_difficulty == 'Beginner' %}
-                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
-              {% elif selected_difficulty == 'Advanced' %}
-                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
-              {% else %}
-                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
-              {% endif %}
-            </div>
             <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
               {% if selected_difficulty == 'Beginner' %}
                 <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.

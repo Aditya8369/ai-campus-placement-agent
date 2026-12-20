@@ -58,10 +58,20 @@ Create `placement-data` first and grant the application process write access. Co
 #### Concurrent access and backups
 
 - The application opens SQLite connections in WAL mode with `busy_timeout=5000` (five seconds). Readers can continue while a writer is active, and SQLite serializes writers. Keep write transactions short. If lock errors persist, inspect long transactions and worker count before raising the timeout. See [SQLite WAL concurrency](https://sqlite.org/wal.html#concurrency).
-- Create a new snapshot using the app's admin backup operation or `db.system.create_database_backup()`. Both use SQLite's online backup API so committed WAL data is included. Copy the completed backup to protected storage outside the application host. Copying just the live `.db` file can miss committed transactions that still reside in the WAL. See the [SQLite Online Backup API](https://sqlite.org/backup.html).
-- To restore, pause application traffic and stop all writers. Keep a fresh safety snapshot and validate the selected backup with `utils.backup_restoration.validate_backup_file()`. Run `restore_database_from_backup()` with the deployment's `DATABASE_PATH` from a maintenance process using the same storage. It validates the replacement and records a safety snapshot. Confirm the integrity check and expected data after restoration, then restart traffic.
+- Create a consistent online snapshot using the CLI tool (`scripts/sqlite_backup.py`) or `utils.backup_restoration.create_sqlite_online_backup()`. Both use Python's SQLite online backup API (`sqlite3.Connection.backup`), write via an atomic temporary file, verify `PRAGMA integrity_check`, and prune old backups according to configurable retention (`BACKUP_RETENTION_DAYS=7`, `BACKUP_MIN_PRESERVED=3`, `BACKUP_MAX_BACKUPS=0`). Copying just the live `.db` file on disk can miss committed transactions still in the WAL. See the [SQLite Online Backup API](https://sqlite.org/backup.html).
+- **Scheduled backups (cron / systemd / GitHub Actions):**
+  ```bash
+  # Daily 02:00 cron entry keeping at least 3 backups and pruning backups older than 7 days
+  0 2 * * * cd /path/to/app && python3 scripts/sqlite_backup.py backup --retention-days 7 --keep 3
+  ```
+- **Restore workflow (pre-checked with `PRAGMA integrity_check`):**
+  ```bash
+  python3 scripts/sqlite_backup.py verify backups/placement_backup_<timestamp>.db
+  python3 scripts/sqlite_backup.py restore backups/placement_backup_<timestamp>.db
+  ```
+  Both CLI `restore` and `restore_database_from_backup()` run `PRAGMA integrity_check` BEFORE touching the active database, record an automatic pre-restore safety snapshot, replace pages via the online backup API, and re-verify integrity afterwards.
 
-For a disposable local verification, run `python -m pytest tests/test_database_backup.py tests/test_backup_restoration.py tests/test_deployment.py` from the repository root. Rehearse a restore against a temporary copy before scheduling a production recovery.
+For a disposable local verification, run `python -m unittest -v tests/test_sqlite_backup_restore_2318.py` (or `python -m pytest tests/test_database_backup.py tests/test_backup_restoration.py tests/test_backup_retention.py tests/test_sqlite_backup_restore_2318.py`) from the repository root. Rehearse a restore against a temporary copy before scheduling a production recovery.
 
 ---
 

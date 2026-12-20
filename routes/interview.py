@@ -206,9 +206,49 @@ def api_set_interviewer_style():
 
 
 @interview_bp.route("/interview/academic-questions")
-def academic_questions_guide() -> str:
-    """Render the guide without reading the student's profile or interview session."""
-    return render_template("academic_questions_guide.html")
+def academic_questions_guide():
+    """Render the interactive academic setback coach without reading profile or persisting inputs (#2323)."""
+    from flask import make_response
+    from utils.academic_setback_coach import get_setback_situations
+
+    resp = make_response(
+        render_template(
+            "academic_questions_guide.html",
+            situations=get_setback_situations(),
+        )
+    )
+    resp.headers["Cache-Control"] = "no-store, private"
+    return resp
+
+
+@interview_bp.route("/api/interview/academic-questions/draft", methods=["POST"])
+def api_draft_academic_setback_answer():
+    """
+    Drafts an honest, grounded answer structure for backlogs, gap years, or low scores (#2323).
+    Stateless & session-only: never stores inputs to DB, disk, or cookies.
+    """
+    from flask import make_response
+    from utils.academic_setback_coach import draft_academic_setback_answer
+
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"success": False, "error": "Invalid JSON payload."}), 400
+
+    situation = payload.get("situation")
+    facts = payload.get("facts")
+    use_ai = bool(payload.get("use_ai", False))
+
+    try:
+        result = draft_academic_setback_answer(
+            situation=str(situation or ""),
+            facts=facts,
+            use_ai=use_ai,
+        )
+        resp = make_response(jsonify({"success": True, **result}), 200)
+        resp.headers["Cache-Control"] = "no-store, private"
+        return resp
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @interview_bp.route("/video-readiness")
@@ -3299,43 +3339,68 @@ def aptitude_view():
 
 @interview_bp.route("/aptitude/formulas", methods=["GET"])
 def aptitude_formula_index_view():
-    """Render browsable index of printable formula sheets across all aptitude topics (#990)."""
+    """Render browsable index of printable formula sheets across all aptitude topics (#990, #2314)."""
     from utils.formula_sheet_service import (
+        APTITUDE_QUESTIONS_PATH,
+        FORMULA_SHEETS_DIR,
         get_formula_sheets_by_category,
         load_all_formula_sheets,
     )
+    from utils.response_optimizer import serve_with_conditional_cache
 
-    all_sheets = load_all_formula_sheets()
-    sheets_by_category = get_formula_sheets_by_category()
-    return render_template(
-        "aptitude_formula_index.html",
-        sheets_by_category=sheets_by_category,
-        category_labels=VALID_CATEGORIES,
-        total_sheets=len(all_sheets),
+    def _build_index():
+        all_sheets = load_all_formula_sheets()
+        sheets_by_category = get_formula_sheets_by_category()
+        return render_template(
+            "aptitude_formula_index.html",
+            sheets_by_category=sheets_by_category,
+            category_labels=VALID_CATEGORIES,
+            total_sheets=len(all_sheets),
+        )
+
+    tpl_path = Path(config.BASE_DIR) / "templates" / "aptitude_formula_index.html"
+    return serve_with_conditional_cache(
+        request,
+        source_paths=[FORMULA_SHEETS_DIR, APTITUDE_QUESTIONS_PATH, tpl_path],
+        builder_fn=_build_index,
+        cache_key="aptitude_formula_index",
+        is_user_specific=bool(flask_session.get("user_id")),
     )
 
 
 @interview_bp.route("/aptitude/formulas/<topic_slug>", methods=["GET"])
 def aptitude_formula_sheet_view(topic_slug: str):
-    """Render a single printable aptitude formula sheet & shortcut reference (#990)."""
+    """Render a single printable aptitude formula sheet & shortcut reference (#990, #2314)."""
     from utils.formula_sheet_service import (
+        FORMULA_SHEETS_DIR,
         get_formula_sheet_by_slug,
         get_formula_sheets_by_category,
     )
+    from utils.response_optimizer import serve_with_conditional_cache
 
-    sheet = get_formula_sheet_by_slug(topic_slug)
-    if sheet is None:
-        return jsonify({"status": "error", "message": "Formula sheet not found."}), 404
+    def _build_sheet():
+        sheet = get_formula_sheet_by_slug(topic_slug)
+        if sheet is None:
+            return jsonify({"status": "error", "message": "Formula sheet not found."}), 404
 
-    by_category = get_formula_sheets_by_category()
-    related_sheets = [
-        item for item in by_category.get(sheet["category"], [])
-        if item["slug"] != sheet["slug"]
-    ]
-    return render_template(
-        "aptitude_formula_sheet.html",
-        sheet=sheet,
-        related_sheets=related_sheets,
+        by_category = get_formula_sheets_by_category()
+        related_sheets = [
+            item for item in by_category.get(sheet["category"], [])
+            if item["slug"] != sheet["slug"]
+        ]
+        return render_template(
+            "aptitude_formula_sheet.html",
+            sheet=sheet,
+            related_sheets=related_sheets,
+        )
+
+    tpl_path = Path(config.BASE_DIR) / "templates" / "aptitude_formula_sheet.html"
+    return serve_with_conditional_cache(
+        request,
+        source_paths=[FORMULA_SHEETS_DIR, tpl_path],
+        builder_fn=_build_sheet,
+        cache_key=f"aptitude_formula_sheet:{topic_slug}",
+        is_user_specific=bool(flask_session.get("user_id")),
     )
 
 
@@ -3951,6 +4016,14 @@ def pre_interview_routine_view():
 
     routine = get_pre_interview_routine_content()
     return render_template("pre_interview_routine.html", routine=routine)
+
+
+@interview_bp.route("/interview/calm-reset", methods=["GET"])
+def calm_reset_view():
+    """Render the stateless 2-minute guided breathing reset and pre-interview checklist (#2315)."""
+    from utils.calm_reset_service import get_calm_reset_config
+
+    return render_template("calm_reset.html", reset_config=get_calm_reset_config())
 
 
 @interview_bp.route("/api/interview/calm-routine", methods=["GET"])

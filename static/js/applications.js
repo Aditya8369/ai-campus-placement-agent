@@ -1,4 +1,11 @@
-document.addEventListener("DOMContentLoaded", () => {
+import {
+    STATUS_OPTIONS,
+    buildFilterSummaryState,
+    computeUrgentCount,
+    escapeHtmlText as escapeHtml,
+} from "./modules/application_filters.js";
+
+function initApplicationsTracker() {
     const form = document.getElementById("applicationTrackerForm");
     const tableBody = document.getElementById("applicationsTableBody");
     const filterSelect = document.getElementById("filterApplicationStatus");
@@ -6,36 +13,37 @@ document.addEventListener("DOMContentLoaded", () => {
     const alertBanner = document.getElementById("trackerAlertBanner");
     const urgentCounter = document.getElementById("urgentDeadlineCounter");
 
-    const STATUS_OPTIONS = [
-        ["saved", "Saved"],
-        ["applied", "Applied"],
-        ["online_assessment", "Online Assessment"],
-        ["interview", "Interview"],
-        ["offer", "Offer"],
-        ["rejected", "Rejected"],
-    ];
-
     let currentSortBy = "deadline";
     let currentSortDir = "asc";
     let currentStatusFilter = "all";
+    let currentSearchQuery = "";
+    let searchDebounceTimer = null;
     let unfilteredTotalCount = tableBody
         ? tableBody.querySelectorAll("tr[data-id]").length
         : 0;
 
+    const searchInput = document.getElementById("searchApplicationsInput");
+    const btnClearSearch = document.getElementById("btnClearSearch");
     const resultsCountSummary = document.getElementById("resultsCountSummary");
     const activeFilterChips = document.getElementById("activeFilterChips");
     const btnResetAllFilters = document.getElementById("btnResetAllFilters");
 
     function updateFilterSummary(filteredCount) {
-        const isFiltered = currentStatusFilter && currentStatusFilter !== "all" && currentStatusFilter !== "All";
-        if (!isFiltered) {
+        const state = buildFilterSummaryState(
+            filteredCount,
+            unfilteredTotalCount,
+            currentStatusFilter,
+            currentSearchQuery
+        );
+        if (!state.hasStatusFilter) {
             unfilteredTotalCount = filteredCount;
         }
-        const total = Math.max(unfilteredTotalCount, filteredCount);
+        const total = state.totalCount;
+        const isFiltered = state.hasStatusFilter;
 
         if (resultsCountSummary) {
             if (isFiltered) {
-                resultsCountSummary.innerHTML = `Showing <strong>${filteredCount}</strong> of <strong>${total}</strong> applications <span class="badge bg-info-subtle text-info-emphasis ms-1">Filtered</span>`;
+                resultsCountSummary.innerHTML = `Showing <strong>${state.filteredCount}</strong> of <strong>${total}</strong> applications <span class="badge bg-info-subtle text-info-emphasis ms-1">Filtered</span>`;
             } else {
                 resultsCountSummary.innerHTML = `Showing <strong>${total}</strong> applications (unfiltered)`;
             }
@@ -81,12 +89,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return meta ? meta.getAttribute("content") : "";
     }
 
-    function escapeHtml(val) {
-        const div = document.createElement("div");
-        div.textContent = val == null ? "" : String(val);
-        return div.innerHTML;
-    }
-
     function showAlert(type, message) {
         if (!alertBanner) return;
         alertBanner.className = `alert alert-${type}`;
@@ -98,7 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         updateFilterSummary(applications.length);
 
-        const urgentTotal = applications.filter((a) => a.is_due_within_3_days).length;
+        const urgentTotal = computeUrgentCount(applications);
         if (urgentCounter) {
             urgentCounter.textContent = `${urgentTotal} Due Within 3 Days`;
         }
@@ -391,4 +393,12 @@ document.addEventListener("DOMContentLoaded", () => {
             await refreshApplications();
         });
     }
-});
+}
+
+if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initApplicationsTracker);
+    } else {
+        initApplicationsTracker();
+    }
+}
