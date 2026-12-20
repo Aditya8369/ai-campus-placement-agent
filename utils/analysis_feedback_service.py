@@ -19,6 +19,7 @@ import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 from utils.database import get_db_connection
+from utils.utc_datetime import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +134,7 @@ def submit_analysis_feedback(
             raise PermissionError(f"Unauthorized: You cannot submit feedback on analysis '{analysis_id}'")
 
         report_id = f"fb_{uuid.uuid4().hex[:12]}"
-        now_str = dt.datetime.utcnow().isoformat()
+        now_str = utc_now_iso()
 
         cursor.execute(
             """
@@ -244,7 +245,7 @@ def update_feedback_report_status(
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        now_str = dt.datetime.utcnow().isoformat()
+        now_str = utc_now_iso()
         resolved_at = now_str if st_clean in {"resolved", "rejected"} else None
 
         cursor.execute(

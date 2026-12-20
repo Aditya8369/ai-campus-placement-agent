@@ -18,6 +18,7 @@ import traceback
 from typing import Any, Dict, List, Optional
 
 from utils.database import get_db_connection
+from utils.utc_datetime import utc_now, utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ def generate_error_reference_id() -> str:
     Generate an ergonomic, human-shareable unique reference identifier.
     Format: ERR-YYYYMMDD-<6_CHAR_HEX>
     """
-    today_str = dt.datetime.utcnow().strftime("%Y%m%d")
+    today_str = utc_now().strftime("%Y%m%d")
     random_hex = secrets.token_hex(3).upper()
     return f"ERR-{today_str}-{random_hex}"
 
@@ -105,7 +106,7 @@ def record_application_error(
     raw_tb = traceback.format_exc()
     sanitized_tb = sanitize_error_text(raw_tb)
 
-    now_str = dt.datetime.utcnow().isoformat()
+    now_str = utc_now_iso()
 
     conn = get_db_connection()
     try:

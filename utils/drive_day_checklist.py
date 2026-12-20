@@ -20,6 +20,8 @@ import sqlite3
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+from utils.utc_datetime import parse_utc_timestamp, utc_now, utc_now_iso
+
 logger = logging.getLogger(__name__)
 
 CATEGORIES = ["documents", "technical_setup", "logistics", "mindset"]
@@ -489,7 +491,7 @@ def get_drive_day_checklist(
                 "progress_label": progress["progress_label"],
                 "category_stats": progress["category_stats"],
                 "all_completed": progress["all_completed"],
-                "updated_at": datetime.datetime.now().isoformat(),
+                "updated_at": utc_now_iso(),
             }
     finally:
         conn.close()
@@ -774,23 +776,10 @@ def switch_drive_mode(
 
 
 def parse_date_string(date_val: Any) -> Optional[datetime.datetime]:
-    """Helper attempting to parse varied date representations into a naive datetime."""
+    """Parse stored ISO-8601 UTC or legacy date strings into a UTC-aware datetime."""
     if not date_val or not isinstance(date_val, str):
         return None
-
-    clean = date_val.strip()
-    for fmt in (
-        "%Y-%m-%d",
-        "%Y-%m-%d %H:%M",
-        "%Y-%m-%dT%H:%M",
-        "%Y-%m-%d %H:%M:%S",
-        "%Y-%m-%dT%H:%M:%S",
-    ):
-        try:
-            return datetime.datetime.strptime(clean, fmt)
-        except ValueError:
-            continue
-    return None
+    return parse_utc_timestamp(date_val)
 
 
 def get_dashboard_drive_reminder(
@@ -799,10 +788,10 @@ def get_dashboard_drive_reminder(
     """
     Checks if the student has any tracked application with an upcoming drive or deadline
     within 2 days (48 hours) where the drive day checklist is incomplete (< 100% ready).
-    Returns reminder data dictionary or None (#651).
+    Returns reminder data dictionary or None (#651, #2312).
     """
     effective_student_id = (student_id or "default_student").strip()
-    now = datetime.datetime.now()
+    now = utc_now()
     two_days_later = now + datetime.timedelta(days=2, hours=1)
 
     conn = get_db_connection(db_path)

@@ -4,18 +4,30 @@ Aggregates application deadlines, interview appointments, and preparation milest
 into Today, This Week, and Later groups with overdue detection and direct links.
 """
 
-from datetime import datetime, timezone, timedelta
-from typing import Dict, Any, List
+from datetime import datetime, timedelta
+from typing import Dict, Any, List, Optional
 from db.connection import get_db_connection
+from utils.utc_datetime import parse_utc_timestamp, reference_date_for_timezone
 
-def get_placement_deadline_digest(student_id: str, current_date_str: str = None) -> Dict[str, Any]:
+
+def get_placement_deadline_digest(
+    student_id: str,
+    current_date_str: str = None,
+    timezone_name: Optional[str] = None,
+) -> Dict[str, Any]:
     if not current_date_str:
-        today = datetime.now(timezone.utc).date()
+        today = reference_date_for_timezone(timezone_name=timezone_name)
     else:
-        try:
-            today = datetime.strptime(current_date_str, "%Y-%m-%d").date()
-        except Exception:
-            today = datetime.now(timezone.utc).date()
+        parsed_ref = parse_utc_timestamp(current_date_str)
+        if parsed_ref is not None:
+            has_time = "T" in str(current_date_str) or ":" in str(current_date_str)
+            today = (
+                reference_date_for_timezone(parsed_ref, timezone_name=timezone_name)
+                if has_time
+                else parsed_ref.date()
+            )
+        else:
+            today = reference_date_for_timezone(timezone_name=timezone_name)
 
     end_of_week = today + timedelta(days=7)
 
