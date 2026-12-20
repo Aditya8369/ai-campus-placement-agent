@@ -1451,9 +1451,11 @@
                 (function () {
                   const toggle = document.getElementById("usageCountersConsentToggle");
                   if (!toggle) return;
-                  fetch("/api/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
+                  {% if session.get('user_id') %}
+                  fetch("/api/usage-consent").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
                     if (d && d.success) toggle.checked = Boolean(d.consent_granted);
                   }).catch(function () {});
+                  {% endif %}
                   toggle.addEventListener("change", function () {
                     fetch("/api/usage-consent", {
                       method: "POST",
