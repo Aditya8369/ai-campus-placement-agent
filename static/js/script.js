@@ -1244,6 +1244,11 @@ function initCompanyExplorer() {
 
     try {
       const res = await fetch(`/api/company/${encodeURIComponent(company)}`);
+      if (res.status === 401) {
+        const nextUrl = encodeURIComponent(window.location.pathname + window.location.search);
+        modalBody.innerHTML = `<div class="alert alert-info mb-0"><h6 class="fw-bold mb-1">Sign in required</h6><p class="small mb-2">Please sign in to view the hiring guide for <strong>${escapeHtml(company)}</strong>.</p><a href="/login?next=${nextUrl}" class="btn btn-sm btn-primary">Sign in</a></div>`;
+        return;
+      }
       const data = await res.json();
       if (data.success && data.details) {
         const d = data.details;
