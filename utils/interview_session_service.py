@@ -114,7 +114,7 @@ def pause_interview_session(
         total_questions = len(questions)
 
         current_idx = row["current_question_index"] if question_index is None else int(question_index)
-        now_iso = dt.datetime.utcnow().isoformat()
+        now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
 
         # Update base interviews table status
         cursor.execute("UPDATE interviews SET status = ? WHERE id = ?", (STATUS_PAUSED, session_id))
@@ -213,7 +213,7 @@ def resume_interview_session(
         if questions:
             current_idx = min(current_idx, len(questions) - 1)
 
-        now_iso = dt.datetime.utcnow().isoformat()
+        now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
 
         cursor.execute("UPDATE interviews SET status = ? WHERE id = ?", (status, session_id))
         cursor.execute("""
