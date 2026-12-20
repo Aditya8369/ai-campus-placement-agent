@@ -4,7 +4,7 @@
  * Generates and customizes elevator pitches, behavioral stories, and practice scripts.
  */
 
-import { escapeHtml, showToast, getCsrfToken, copyToClipboard } from "./utils.js";
+import { showToast } from "./utils.js";
 
 export function initSelfIntroductionStudio() {
   const card = document.getElementById("selfIntroSectionCard");

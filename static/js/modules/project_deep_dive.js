@@ -4,7 +4,7 @@
  * Architecture defense simulator and deep-dive technical follow-up questions (#466).
  */
 
-import { escapeHtml, showToast, getCsrfToken } from "./utils.js";
+import { showToast } from "./utils.js";
 
 export function initProjectDeepDive() {
   const pDataStore = document.getElementById("projectsDataStore");
@@ -12,7 +12,6 @@ export function initProjectDeepDive() {
 
   const mainContainer = document.getElementById("main-content");
   const analysisId = mainContainer ? mainContainer.getAttribute("data-analysis-id") : "";
-  const companyName = mainContainer ? mainContainer.getAttribute("data-company-name") : "Placement";
 
   let rawProjects = [];
   try {

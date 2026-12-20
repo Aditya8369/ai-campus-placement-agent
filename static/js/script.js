@@ -21,6 +21,7 @@
 import { getCsrfToken, escapeHtml, showToast, copyToClipboard, extractPlainText, writeToClipboard, announceCopyStatus, copyWithFeedback } from "./modules/utils.js";
 import { getPreferredTheme, setTheme, updateThemeIcon, initThemeToggle } from "./modules/theme.js";
 import { initCommon, initBackToTop, initAccessibility, initRecentAnalysesDrawer, initSessionTimeout, clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./modules/common.js";
+import { initKeyboardShortcuts, openShortcutsModal, closeShortcutsModal } from "./modules/keyboard_shortcuts.js";
 import { initChartAccessibility, toggleChartTableView } from "./modules/chart_accessibility.js";
 import { initFormUpload, initCharacterCounters, initCircularProgress } from "./modules/analysis.js";
 import { initDashboard, initSkillGapFilter, initRoleSkillGapSelector, initRoadmapTracker, initRoadmapExport, initProgressTracker, initOutreachGenerator, initCopySuggestions, initRoleBasedPrep, initSkillsComparisonChart, initResumeKeywordHighlighter, initSectionFeedback, initUserWalkthrough } from "./modules/dashboard.js";
@@ -435,8 +436,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const aiRetryMeta = document.getElementById("aiRetryRecordMeta");
     const aiRetryStatusBadge = document.getElementById("aiRetryRecordStatusBadge");
-    const aiRetryExpiry = document.getElementById("aiRetryRecordExpiry");
-    const aiRetryAttempts = document.getElementById("aiRetryRecordAttempts");
     if (aiRetryMeta) aiRetryMeta.classList.remove("d-none");
     if (aiRetryStatusBadge) {
       aiRetryStatusBadge.textContent = "Replaying...";
@@ -4106,7 +4105,7 @@ function initMockInterview() {
     });
 
     // Periodic draft autosave every 2.5 seconds (#475)
-    const draftAutosaveInterval = setInterval(saveCurrentDraft, 2500);
+    setInterval(saveCurrentDraft, 2500);
 
     // Persist draft immediately before accidental page unload or reload
     window.addEventListener("beforeunload", saveCurrentDraft);
@@ -6567,7 +6566,7 @@ function initSkillsComparisonChart() {
     ? createAccessiblePattern(ctx, "cross-hatch", OKABE_ITO.vermilion, isDark ? "rgba(213, 94, 0, 0.35)" : "rgba(213, 94, 0, 0.20)")
     : OKABE_ITO.vermilion;
 
-  const chartInstance = new window.Chart(ctx, {
+  new window.Chart(ctx, {
     type: "doughnut",
     data: {
       labels: ["Matching Skills", "Missing Skills"],
@@ -8745,7 +8744,7 @@ function initSelfIntroductionStudio() {
  * Enables students to select target companies and view contributor-maintained
  * typical hiring rounds, commonly tested topics, preparation tips, and freshness.
  */
-function initCompanyInterviewPrep() {
+export function initCompanyInterviewPrep() {
   const selector = document.getElementById("companyPrepSelector");
   if (!selector) return;
 

@@ -5,8 +5,6 @@
  * and job descriptions, with tone toggles, live stats, copy, and downloads (#537).
  */
 
-import { escapeHtml, showToast, getCsrfToken, countParas, countWords } from "./utils.js";
-
 export function initTailoredCoverLetterStudio() {
   function countParas(text) {
     if (!text || !text.trim()) return 0;

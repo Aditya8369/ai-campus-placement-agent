@@ -4,8 +4,6 @@
  * Password visibility toggle, real-time strength meter, and credential rules (#290).
  */
 
-import { escapeHtml } from "./utils.js";
-
 export function initPasswordStrengthIndicator() {
   const passwordInput = document.getElementById("regPassword");
   const toggleBtn = document.getElementById("togglePasswordBtn");

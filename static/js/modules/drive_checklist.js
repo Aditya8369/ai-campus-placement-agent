@@ -5,7 +5,7 @@
  * switching drive presets (offline vs. online), and application binding (#651).
  */
 
-import { getCsrfToken, escapeHtml, showToast } from "./utils.js";
+import { getCsrfToken, escapeHtml } from "./utils.js";
 
 /**
  * Updates progress indicators in the DOM from server progress payload.

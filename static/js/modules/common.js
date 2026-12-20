@@ -11,7 +11,7 @@
 
 import { escapeHtml, initCsrfFetch } from "./utils.js";
 import { initThemeToggle } from "./theme.js";
-import { initChartAccessibility, toggleChartTableView } from "./chart_accessibility.js";
+import { initChartAccessibility } from "./chart_accessibility.js";
 import { getMotionPreference, initMotionPreference, isReducedMotion, setMotionPreference } from "./motion.js";
 import { initKeyboardShortcuts } from "./keyboard_shortcuts.js";
 import { initSessionDrafts, flushAllDrafts, clearAllSessionDrafts } from "./session_drafts.js";

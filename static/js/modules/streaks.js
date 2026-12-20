@@ -4,8 +4,6 @@
  * Preparation streaks calendar, active days tracker, and motivation stats.
  */
 
-import { escapeHtml } from "./utils.js";
-
 export function initStreakTracker() {
   const container = document.getElementById("streakCalendarContainer");
   if (!container) return;

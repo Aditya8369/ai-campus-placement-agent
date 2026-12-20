@@ -6,7 +6,7 @@
  * section feedback, and interactive walkthrough tours.
  */
 
-import { escapeHtml, showToast, getCsrfToken, copyToClipboard, extractPlainText, writeToClipboard, announceCopyStatus, copyWithFeedback } from "./utils.js";
+import { escapeHtml, showToast, getCsrfToken, extractPlainText, writeToClipboard, announceCopyStatus, copyWithFeedback } from "./utils.js";
 import { OKABE_ITO, createAccessiblePattern, getChartThemeTokens } from "./chart_palette.js";
 import { isReducedMotion } from "./motion.js";
 import { readWalkthroughPreference, saveWalkthroughPreference } from "./walkthrough_preferences.js";
@@ -2000,7 +2000,7 @@ export function initSkillsComparisonChart() {
     ? createAccessiblePattern(ctx, "cross-hatch", OKABE_ITO.vermilion, isDark ? "rgba(213, 94, 0, 0.35)" : "rgba(213, 94, 0, 0.20)")
     : OKABE_ITO.vermilion;
 
-  const chartInstance = new window.Chart(ctx, {
+  new window.Chart(ctx, {
     type: "doughnut",
     data: {
       labels: ["Matching Skills", "Missing Skills"],
