@@ -22,12 +22,24 @@ import zlib
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Union
 
-try:
-    from PyPDF2 import PdfReader  # type: ignore
-    HAS_PYPDF2 = True
-except ImportError:
-    PdfReader = None
-    HAS_PYPDF2 = False
+PdfReader = None
+
+
+def _get_pdf_reader_class():
+    if PdfReader is not None:
+        return PdfReader
+    try:
+        from PyPDF2 import PdfReader as _PdfReader  # type: ignore
+
+        return _PdfReader
+    except ImportError:
+        return None
+
+
+def __getattr__(name: str) -> Any:
+    if name == "HAS_PYPDF2":
+        return _get_pdf_reader_class() is not None
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 # Non-URL extensions frequently found in technical resumes (`React.js`, `resume.pdf`, `config.yaml`)
 _NON_URL_SUFFIXES: Set[str] = {
@@ -159,9 +171,10 @@ def extract_pdf_annotations_and_text(
     annotations: List[str] = []
     text_parts: List[str] = []
 
-    if HAS_PYPDF2 and PdfReader is not None:
+    pdf_reader_cls = _get_pdf_reader_class()
+    if pdf_reader_cls is not None:
         try:
-            reader = PdfReader(io.BytesIO(raw_bytes))
+            reader = pdf_reader_cls(io.BytesIO(raw_bytes))
             for page in reader.pages:
                 if extracted_text is None:
                     try:

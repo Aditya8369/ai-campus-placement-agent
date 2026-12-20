@@ -14,9 +14,14 @@ import re
 import json
 import logging
 from typing import Dict, Any, List, Optional
-import docx
-from docx.shared import Inches, Pt, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+
+def _load_docx_tools():
+    import docx
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Inches, Pt, RGBColor
+
+    return docx, Inches, Pt, RGBColor, WD_ALIGN_PARAGRAPH
 
 import config
 import prompts
@@ -430,6 +435,7 @@ class OutreachGeneratorAgent:
         - Cold Recruiter Email & Subject Line Variants
         - Key Highlights
         """
+        docx, Inches, Pt, RGBColor, WD_ALIGN_PARAGRAPH = _load_docx_tools()
         doc = docx.Document()
 
         # Set page margins (1 inch all sides)
@@ -1001,6 +1007,7 @@ class OutreachGeneratorAgent:
         """
         Exports a clean, professionally styled single cover letter to Word (.docx) format.
         """
+        docx, Inches, Pt, RGBColor, WD_ALIGN_PARAGRAPH = _load_docx_tools()
         doc = docx.Document()
 
         # Page margins
