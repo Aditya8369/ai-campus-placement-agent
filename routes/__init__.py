@@ -1409,6 +1409,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(phone_screening_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.ctc_benchmarks import ctc_benchmarks_bp
+    app.register_blueprint(ctc_benchmarks_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
