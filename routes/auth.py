@@ -2120,6 +2120,7 @@ def notification_settings_view():
         notify_status_change = request.form.get("notify_status_change") == "on"
         notify_interview_reminder = request.form.get("notify_interview_reminder") == "on"
         notify_deadline_reminder = request.form.get("notify_deadline_reminder") == "on"
+        notify_skill_refresh = request.form.get("notify_skill_refresh") == "on"
         requested_output_language = request.form.get("output_language", DEFAULT_OUTPUT_LOCALE)
         output_language, output_language_fallback = resolve_output_locale(requested_output_language)
 
@@ -2132,7 +2133,8 @@ def notification_settings_view():
             notify_application_created=notify_application_created,
             notify_status_change=notify_status_change,
             notify_interview_reminder=notify_interview_reminder,
-            notify_deadline_reminder=notify_deadline_reminder
+            notify_deadline_reminder=notify_deadline_reminder,
+            notify_skill_refresh=notify_skill_refresh,
         )
         try:
             update_student_deadline_preferences(

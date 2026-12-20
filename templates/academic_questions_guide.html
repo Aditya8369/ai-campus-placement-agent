@@ -1,13 +1,182 @@
 {% extends "base.html" %}
 
-{% block title %}Answering questions about your academic record – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+{% block title %}Answering Questions About Backlogs, Gap Years &amp; Low Scores – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
 <article class="container py-4 py-md-5">
-  <h1 class="mb-3">Answering questions about your academic record</h1>
-  <p>State the facts, give a brief explanation, then describe what you learned or changed. Close with something that helps the interviewer assess your readiness for the role.</p>
-  <p class="alert alert-info">Be honest and adapt these outlines to your own experience. Share only the personal details you are comfortable discussing. Keep dates, grades, and backlog status consistent with your records.</p>
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="mb-2">Honest Answer Coach: Backlogs, Gap Year &amp; Low Scores</h1>
+      <p class="text-secondary mb-0">
+        Turn sensitive academic questions into a calm, structured response:
+        <strong>what happened</strong>, <strong>what changed</strong>, and <strong>evidence of improvement</strong>.
+      </p>
+    </div>
+    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2" id="sessionPrivacyBadge">
+      <i class="fa-solid fa-user-shield me-1" aria-hidden="true"></i> Session-only: inputs are never saved
+    </span>
+  </div>
 
+  <p class="alert alert-info mb-4">
+    <strong>No invented facts:</strong> This tool uses only the facts you enter below and flags anything missing.
+    Nothing is saved to your profile, database, or browser storage after you leave or clear the form.
+  </p>
+
+  <!-- Interactive Session-Only Coach (#2323) -->
+  <section class="card border-0 shadow-sm rounded-4 p-4 mb-5" aria-labelledby="coach-heading">
+    <h2 class="h4 fw-bold mb-3" id="coach-heading">Draft Your Honest Answer Structure</h2>
+
+    <form id="academicSetbackForm" novalidate>
+      <fieldset class="mb-4">
+        <legend class="form-label fw-semibold small text-uppercase text-muted mb-2">1. Select Your Situation</legend>
+        <div class="d-flex flex-wrap gap-2">
+          <input type="radio" class="btn-check" name="setbackSituation" id="sitBacklog" value="backlog" checked>
+          <label class="btn btn-outline-primary rounded-pill px-3" for="sitBacklog">Backlogs / Arrears</label>
+
+          <input type="radio" class="btn-check" name="setbackSituation" id="sitGap" value="gap">
+          <label class="btn btn-outline-primary rounded-pill px-3" for="sitGap">Gap Year / Academic Break</label>
+
+          <input type="radio" class="btn-check" name="setbackSituation" id="sitLowScore" value="low_score">
+          <label class="btn btn-outline-primary rounded-pill px-3" for="sitLowScore">Low Semester Score / CGPA</label>
+        </div>
+      </fieldset>
+
+      <!-- Situation-specific factual fields -->
+      <div id="situationFieldsBacklog" class="row g-3 mb-3">
+        <div class="col-md-4">
+          <label for="factBacklogStatus" class="form-label small fw-semibold">Backlog status</label>
+          <select id="factBacklogStatus" class="form-select">
+            <option value="">Not specified</option>
+            <option value="cleared">Cleared</option>
+            <option value="active">Active / Pending</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="factSubjectOrCount" class="form-label small fw-semibold">Subject(s) &amp; count</label>
+          <input type="text" id="factSubjectOrCount" class="form-control" maxlength="140" placeholder="e.g. 1 backlog in Database Systems">
+        </div>
+        <div class="col-md-4">
+          <label for="factTimelineOrNextExam" class="form-label small fw-semibold">Cleared date / next confirmed exam</label>
+          <input type="text" id="factTimelineOrNextExam" class="form-control" maxlength="140" placeholder="e.g. Cleared Dec 2025 / Next exam May 2026">
+        </div>
+      </div>
+
+      <div id="situationFieldsGap" class="row g-3 mb-3 d-none">
+        <div class="col-md-6">
+          <label for="factGapDates" class="form-label small fw-semibold">Gap dates or duration</label>
+          <input type="text" id="factGapDates" class="form-control" maxlength="140" placeholder="e.g. June 2024 – April 2025 (10 months)">
+        </div>
+      </div>
+
+      <div id="situationFieldsLowScore" class="row g-3 mb-3 d-none">
+        <div class="col-md-6">
+          <label for="factScoreWithScale" class="form-label small fw-semibold">Official score with grading scale</label>
+          <input type="text" id="factScoreWithScale" class="form-control" maxlength="80" placeholder="e.g. 6.4 / 10 CGPA">
+        </div>
+      </div>
+
+      <!-- Core factual inputs -->
+      <div class="row g-3 mb-3">
+        <div class="col-12">
+          <label for="factWhatHappened" class="form-label small fw-semibold">2. What happened (1–2 brief factual sentences, no blame)</label>
+          <textarea id="factWhatHappened" class="form-control" rows="2" maxlength="400" placeholder="e.g. I struggled balancing coursework while managing a family health issue in semester 4."></textarea>
+        </div>
+        <div class="col-md-6">
+          <label for="factWhatChanged" class="form-label small fw-semibold">3. What you changed</label>
+          <textarea id="factWhatChanged" class="form-control" rows="2" maxlength="400" placeholder="e.g. Built a fixed daily revision block and practiced past exam problems weekly."></textarea>
+        </div>
+        <div class="col-md-6">
+          <label for="factEvidence" class="form-label small fw-semibold">4. Evidence of improvement (verified results/projects)</label>
+          <textarea id="factEvidence" class="form-control" rows="2" maxlength="400" placeholder="e.g. Cleared all subjects on re-attempt and scored 8.2 SGPA in semester 7."></textarea>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="toggleUseAiPolish">
+          <label class="form-check-label small text-muted" for="toggleUseAiPolish">
+            Optional AI phrasing polish (strictly fact-checked; falls back cleanly if unavailable)
+          </label>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" id="btnClearSetbackForm" class="btn btn-outline-secondary rounded-pill px-3">
+            Clear Form
+          </button>
+          <button type="submit" id="btnDraftSetbackAnswer" class="btn btn-primary rounded-pill px-4 fw-semibold">
+            Draft Structured Answer
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <div id="setbackErrorAlert" class="alert alert-danger mt-3 d-none" role="alert"></div>
+
+    <!-- Structured Output -->
+    <div id="setbackResultPanel" class="mt-4 pt-3 border-top d-none" aria-live="polite">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h3 class="h5 fw-bold mb-0">Structured Interview Answer</h3>
+        <span id="setbackSourceBadge" class="badge bg-light text-secondary border rounded-pill"></span>
+      </div>
+
+      <div id="setbackMissingBox" class="alert alert-warning d-none" role="status">
+        <div class="fw-bold small mb-1"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i> Missing Facts Flagged (Add these instead of guessing):</div>
+        <ul id="setbackMissingList" class="small mb-0 ps-3"></ul>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <div class="p-3 bg-light rounded-3 border h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small text-primary">1. What Happened</strong>
+              <span id="badgeWhatHappened"></span>
+            </div>
+            <p id="structWhatHappened" class="small text-dark mb-0"></p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-3 bg-light rounded-3 border h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small text-primary">2. What Changed</strong>
+              <span id="badgeWhatChanged"></span>
+            </div>
+            <p id="structWhatChanged" class="small text-dark mb-0"></p>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="p-3 bg-light rounded-3 border h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small text-primary">3. Evidence of Improvement</strong>
+              <span id="badgeEvidence"></span>
+            </div>
+            <p id="structEvidence" class="small text-dark mb-0"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-white rounded-3 border mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="small text-dark">Concise Spoken Draft</strong>
+          <div class="d-flex align-items-center gap-2">
+            <span id="setbackCopyFeedback" class="small text-success"></span>
+            <button type="button" id="btnCopySetbackDraft" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+              <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Draft
+            </button>
+          </div>
+        </div>
+        <p id="setbackConciseDraft" class="mb-0 text-dark"></p>
+      </div>
+
+      <div class="p-3 bg-info-subtle rounded-3 border border-info-subtle">
+        <div class="fw-bold small text-dark mb-1">
+          <i class="fa-solid fa-circle-question text-info me-1" aria-hidden="true"></i> One Follow-Up Question to Expect:
+        </div>
+        <p id="setbackFollowupQuestion" class="fw-semibold small text-dark mb-1"></p>
+        <p id="setbackFollowupTip" class="small text-secondary mb-0"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Best-Practice Reference Outlines -->
   <section class="my-4" aria-labelledby="gap-year">
     <h2 class="h4" id="gap-year">Gap year</h2>
     <p><strong>Structure.</strong> Name the period, explain why you took time away in a sentence, and describe what you did before returning or preparing for work.</p>
@@ -15,7 +184,7 @@
       <li><strong>Do.</strong> Mention a genuine responsibility, activity, or step that helped you resume your plans.</li>
       <li><strong>Avoid.</strong> Filling the gap with invented courses, jobs, or achievements.</li>
     </ul>
-    <p><strong>Example outline.</strong> Dates of the gap → family responsibilities, if applicable → the course or project you actually resumed → what that work shows about your readiness.</p>
+    <p><strong>Example outline.</strong> Dates of the gap &rarr; family responsibilities, if applicable &rarr; the course or project you actually resumed &rarr; what that work shows about your readiness.</p>
   </section>
 
   <section class="my-4" aria-labelledby="backlogs">
@@ -25,7 +194,7 @@
       <li><strong>Do.</strong> Give a verified result or the actual next exam date if you know it.</li>
       <li><strong>Avoid.</strong> Calling an active backlog cleared or predicting a result you cannot confirm.</li>
     </ul>
-    <p><strong>Example outline.</strong> One course still active → what made it difficult → the weekly practice you started → the next scheduled attempt, if confirmed.</p>
+    <p><strong>Example outline.</strong> One course still active &rarr; what made it difficult &rarr; the weekly practice you started &rarr; the next scheduled attempt, if confirmed.</p>
   </section>
 
   <section class="my-4" aria-labelledby="low-cgpa">
@@ -35,7 +204,9 @@
       <li><strong>Do.</strong> Use a real project, later result, or work sample and name your contribution.</li>
       <li><strong>Avoid.</strong> Rounding up, leaving out the scale, or blaming others for the result.</li>
     </ul>
-    <p><strong>Example outline.</strong> Actual CGPA out of ten → early difficulty with a subject → the study change you made → a recent project that demonstrates a relevant skill.</p>
+    <p><strong>Example outline.</strong> Actual CGPA out of ten &rarr; early difficulty with a subject &rarr; the study change you made &rarr; a recent project that demonstrates a relevant skill.</p>
   </section>
 </article>
+
+<script src="{{ url_for('static', filename='js/academic_setback_coach.js') }}"></script>
 {% endblock %}

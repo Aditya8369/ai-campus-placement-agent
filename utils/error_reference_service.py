@@ -39,6 +39,12 @@ def sanitize_error_text(text: str) -> str:
     sanitized = str(text)
     for pattern, replacement in REDACTION_PATTERNS:
         sanitized = pattern.sub(replacement, sanitized)
+    try:
+        from utils.logger_config import redact_text
+
+        sanitized = redact_text(sanitized)
+    except Exception:
+        pass
     return sanitized
 
 
@@ -80,6 +86,7 @@ def generate_error_reference_id() -> str:
     Format: ERR-YYYYMMDD-<6_CHAR_HEX>
     """
     today_str = utc_now().strftime("%Y%m%d")
+    today_str = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d")
     random_hex = secrets.token_hex(3).upper()
     return f"ERR-{today_str}-{random_hex}"
 
@@ -107,6 +114,7 @@ def record_application_error(
     sanitized_tb = sanitize_error_text(raw_tb)
 
     now_str = utc_now_iso()
+    now_str = dt.datetime.now(dt.timezone.utc).isoformat()
 
     conn = get_db_connection()
     try:

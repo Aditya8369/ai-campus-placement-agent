@@ -179,6 +179,7 @@ def update_student_preferences(
     try:
         cursor = conn.cursor()
         now_str = utc_now_iso()
+        now_str = dt.datetime.now(dt.timezone.utc).isoformat()
 
         for item in preferences_payload:
             category = item.get("category_id") or item.get("category")
@@ -230,6 +231,7 @@ def set_master_notification_toggle(user_id: Any, enabled: bool) -> Dict[str, Any
     try:
         cursor = conn.cursor()
         now_str = utc_now_iso()
+        now_str = dt.datetime.now(dt.timezone.utc).isoformat()
         flag = 1 if enabled else 0
 
         for cat_id in NOTIFICATION_CATEGORIES:

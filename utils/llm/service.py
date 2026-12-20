@@ -253,19 +253,62 @@ def _register_builtin_providers() -> None:
         OpenAICompatibleProvider,
         aliases=["openai", "local", "ollama"],
     )
-    register_provider("fake", FakeLLMProvider, aliases=["mock", "test", "offline"])
+    register_provider(
+        "fake",
+        FakeLLMProvider,
+        aliases=["mock", "test", "offline", "stub", "deterministic"],
+    )
 
 
 _register_builtin_providers()
 
 
+def _is_stub_config_enabled() -> bool:
+    """Return True when deterministic AI stub mode is enabled via env, Flask config, or config module."""
+    for env_key in ("AI_STUB_ENABLED", "USE_AI_STUB"):
+        raw = os.getenv(env_key)
+        if raw is not None and raw.strip() != "":
+            return raw.strip().lower() in ("1", "true", "yes", "on")
+    try:
+        from flask import current_app, has_app_context
+
+        if has_app_context():
+            for cfg_key in ("AI_STUB_ENABLED", "USE_AI_STUB"):
+                if cfg_key in current_app.config:
+                    val = current_app.config.get(cfg_key)
+                    if isinstance(val, bool):
+                        return val
+                    return str(val).strip().lower() in ("1", "true", "yes", "on")
+    except Exception:
+        pass
+    return bool(getattr(config, "AI_STUB_ENABLED", False))
+
+
 def get_configured_provider_name() -> str:
     """
-    Resolve active provider name from environment (`LLM_PROVIDER`, `AI_PROVIDER`)
-    or `config.LLM_PROVIDER`, defaulting to `'gemini'`.
+    Resolve active provider name from stub flags, Flask app config,
+    environment (`LLM_PROVIDER`, `AI_PROVIDER`), or `config.LLM_PROVIDER`,
+    defaulting to `'gemini'`.
     """
+    if _is_stub_config_enabled():
+        return "fake"
+
+    app_cfg_provider = ""
+    try:
+        from flask import current_app, has_app_context
+
+        if has_app_context():
+            app_cfg_provider = str(
+                current_app.config.get("LLM_PROVIDER")
+                or current_app.config.get("AI_PROVIDER")
+                or ""
+            ).strip()
+    except Exception:
+        app_cfg_provider = ""
+
     raw = (
-        os.getenv("LLM_PROVIDER")
+        app_cfg_provider
+        or os.getenv("LLM_PROVIDER")
         or os.getenv("AI_PROVIDER")
         or getattr(config, "LLM_PROVIDER", "")
         or getattr(config, "AI_PROVIDER", "")

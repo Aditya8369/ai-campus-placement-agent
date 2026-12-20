@@ -1,0 +1,63 @@
+name: Scheduled SQLite Online Backup & Verification
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: "Delete backups older than N days beyond min_preserved"
+        required: false
+        default: "7"
+      min_preserved:
+        description: "Minimum number of recent backups to retain"
+        required: false
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-backup-check:
+    name: SQLite Online Backup & Restore Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Verify SQLite backup, retention, and PRAGMA integrity_check tests
+        run: |
+          python -m unittest -v tests/test_sqlite_backup_restore_2318.py
+
+      - name: Run scheduled SQLite online backup when database file exists
+        env:
+          BACKUP_RETENTION_DAYS: ${{ github.event.inputs.retention_days || '7' }}
+          BACKUP_MIN_PRESERVED: ${{ github.event.inputs.min_preserved || '3' }}
+        run: |
+          if [ -f "placement_agent.db" ]; then
+            mkdir -p scheduled-backups
+            python3 scripts/sqlite_backup.py backup \
+              --db placement_agent.db \
+              --backup-dir scheduled-backups \
+              --retention-days "$BACKUP_RETENTION_DAYS" \
+              --keep "$BACKUP_MIN_PRESERVED" \
+              --json | tee scheduled-backup-report.json
+          else
+            echo "No live placement_agent.db in ephemeral runner; backup/restore verification passed."
+          fi
+
+      - name: Upload scheduled backup artifact (when created)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sqlite-scheduled-backup
+          path: |
+            scheduled-backups/*.db
+            scheduled-backup-report.json
+          if-no-files-found: ignore
+          retention-days: 7

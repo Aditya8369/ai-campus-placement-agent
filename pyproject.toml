@@ -166,6 +166,53 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --cov=. --cov-report=html --cov-report=term"
+# Fail tests on any DeprecationWarning from project code (#2313).
+# Filters are applied in order (later entries override earlier ones), so all project
+# warnings error by default and third-party packages are listed individually with reasons.
+filterwarnings = [
+    # Treat all DeprecationWarning (including project code in app, routes, utils, agents, blueprints, db, scripts, tests) as errors.
+    "error::DeprecationWarning",
+    # Reason: PyPDF2 3.0.1 emits a package-level deprecation warning recommending pypdf until full PDF migration completes.
+    "ignore::DeprecationWarning:PyPDF2(\\..*)?$",
+    # Reason: ReportLab 5.1.3 internal canvas/font helpers rely on upstream stdlib patterns outside project control.
+    "ignore::DeprecationWarning:reportlab(\\..*)?$",
+    # Reason: Google GenAI SDK / protobuf / auth internals may emit upstream deprecations across minor releases.
+    "ignore::DeprecationWarning:google(\\..*)?$",
+    # Reason: Pydantic (transitive dependency of google-genai) emits upstream validator/schema deprecation notices.
+    "ignore::DeprecationWarning:pydantic(\\..*)?$",
+    # Reason: python-docx 1.2.0 internal OpenXML/packaging helpers are maintained upstream.
+    "ignore::DeprecationWarning:docx(\\..*)?$",
+    # Reason: Flask 3.x internals across Python 3.11-3.12 test client execution.
+    "ignore::DeprecationWarning:flask(\\..*)?$",
+    # Reason: Werkzeug WSGI/test client internals across Python minor upgrades.
+    "ignore::DeprecationWarning:werkzeug(\\..*)?$",
+    # Reason: httpx (transitive dependency of google-genai) transport deprecations.
+    "ignore::DeprecationWarning:httpx(\\..*)?$",
+    # Reason: httpcore (transitive dependency of google-genai) socket/stream backend deprecations.
+    "ignore::DeprecationWarning:httpcore(\\..*)?$",
+    # Reason: urllib3 TLS/connection-pool warnings across CI OpenSSL builds.
+    "ignore::DeprecationWarning:urllib3(\\..*)?$",
+    # Reason: requests optional charset-detection dependency deprecation notices.
+    "ignore::DeprecationWarning:requests(\\..*)?$",
+    # Reason: BeautifulSoup4 4.15.0 internal parser notices.
+    "ignore::DeprecationWarning:bs4(\\..*)?$",
+    # Reason: soupsieve (transitive dependency of beautifulsoup4) CSS selector internals.
+    "ignore::DeprecationWarning:soupsieve(\\..*)?$",
+    # Reason: lxml (transitive dependency of python-docx) C-extension/XML warnings.
+    "ignore::DeprecationWarning:lxml(\\..*)?$",
+    # Reason: Hypothesis 6.x property-testing framework internals across Python 3.11-3.12.
+    "ignore::DeprecationWarning:hypothesis(\\..*)?$",
+    # Reason: Third-party plugin discovery triggering setuptools pkg_resources deprecation warnings.
+    "ignore::DeprecationWarning:pkg_resources(\\..*)?$",
+    # Reason: pytest 9.x internal runner/fixture hooks across minor upgrades.
+    "ignore::DeprecationWarning:_pytest(\\..*)?$",
+    # Reason: coverage / pytest-cov internal AST/database collection notices across Python upgrades.
+    "ignore::DeprecationWarning:coverage(\\..*)?$",
+    # Reason: pluggy internal pytest plugin hooks.
+    "ignore::DeprecationWarning:pluggy(\\..*)?$",
+    # Reason: cryptography optional cipher/hash notices in CI container environments.
+    "ignore::DeprecationWarning:cryptography(\\..*)?$",
+]
 
 [tool.interrogate]
 # Minimum docstring coverage (%) enforced in CI — ratchet upward only as coverage improves (#1147).

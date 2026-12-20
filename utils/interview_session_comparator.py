@@ -20,7 +20,7 @@ import json
 import logging
 from typing import Any, Dict, List, Optional
 
-from utils.database import get_db_connection
+from db.connection import get_connection as get_db_connection
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,19 @@ def extract_session_metrics(session_record: Dict[str, Any]) -> Dict[str, Any]:
     avg_hr = round(sum(cat_scores["HR"]) / len(cat_scores["HR"]), 1) if cat_scores["HR"] else 0.0
     avg_beh = round(sum(cat_scores["Behavioral"]) / len(cat_scores["Behavioral"]), 1) if cat_scores["Behavioral"] else 0.0
 
+    from utils.interviewer_style_service import get_style_config
+
+    raw_style = session_record.get("interviewer_style")
+    if not raw_style and questions and isinstance(questions[0], dict):
+        raw_style = questions[0].get("interviewer_style")
+    if not raw_style and answers and isinstance(answers[0], dict):
+        raw_style = answers[0].get("interviewer_style") or (
+            answers[0].get("evaluation", {}).get("interviewer_style")
+            if isinstance(answers[0].get("evaluation"), dict)
+            else None
+        )
+    style_cfg = get_style_config(raw_style)
+
     return {
         "session_id": session_record.get("id") or session_record.get("session_id"),
         "analysis_id": session_record.get("analysis_id"),
@@ -66,6 +79,11 @@ def extract_session_metrics(session_record: Dict[str, Any]) -> Dict[str, Any]:
         "total_questions": len(questions),
         "total_answered": len(answers),
         "completed": bool(session_record.get("completed")),
+        "interviewer_style": style_cfg["id"],
+        "interviewer_style_name": style_cfg["name"],
+        "interviewer_style_tone": style_cfg["tone"],
+        "interviewer_style_follow_up_depth": style_cfg["follow_up_depth"],
+        "interviewer_style_pace": style_cfg["pace"],
         "overall_score": avg_overall,
         "category_scores": {
             "Technical": avg_tech,
@@ -85,17 +103,27 @@ def compare_interview_sessions(session_ids: List[str], student_id: str) -> Dict[
 
     from utils.sql_safety import placeholder_list
 
-    conn = get_db_connection()
-    try:
+    with get_db_connection() as conn:
         cursor = conn.cursor()
+        cursor.execute("PRAGMA table_info(interviews)")
+        has_style_col = "interviewer_style" in {row[1] for row in cursor.fetchall()}
         placeholders = placeholder_list(len(session_ids))
-        query = (
-            "SELECT i.id, i.analysis_id, i.current_question_index, "
-            "i.questions_json, i.answers_json, i.completed, "
-            "a.company_name, a.created_at, a.student_id "
-            "FROM interviews i JOIN analyses a ON i.analysis_id = a.id "
-            "WHERE i.id IN (" + placeholders + ")"
-        )
+        if has_style_col:
+            query = (
+                "SELECT i.id, i.analysis_id, i.current_question_index, "
+                "i.questions_json, i.answers_json, i.completed, i.interviewer_style, "
+                "a.company_name, a.created_at, a.student_id "
+                "FROM interviews i JOIN analyses a ON i.analysis_id = a.id "
+                "WHERE i.id IN (" + placeholders + ")"
+            )
+        else:
+            query = (
+                "SELECT i.id, i.analysis_id, i.current_question_index, "
+                "i.questions_json, i.answers_json, i.completed, "
+                "a.company_name, a.created_at, a.student_id "
+                "FROM interviews i JOIN analyses a ON i.analysis_id = a.id "
+                "WHERE i.id IN (" + placeholders + ")"
+            )
         cursor.execute(query, session_ids)
         rows = cursor.fetchall()
 
@@ -148,6 +176,17 @@ def compare_interview_sessions(session_ids: List[str], student_id: str) -> Dict[
         elif hr_delta < -3:
             attention_areas.append(f"HR round scores dipped ({hr_delta}%); refine career trajectory and motivation articulation.")
 
+        styles_differ = baseline["interviewer_style"] != latest["interviewer_style"]
+        style_transition = f"{baseline['interviewer_style_name']} \u2192 {latest['interviewer_style_name']}"
+        if styles_differ and overall_delta >= 0:
+            improvements.append(
+                f"Sustained or improved readiness ({overall_delta:+}%) when shifting interviewer style ({style_transition})."
+            )
+        elif styles_differ and overall_delta < 0:
+            attention_areas.append(
+                f"Score shifted by {overall_delta}% under {latest['interviewer_style_name']} ({latest['interviewer_style_pace']} pace); drill additional sessions in this style."
+            )
+
         if not improvements:
             improvements.append("Performance maintained consistency across sessions.")
         if not attention_areas:
@@ -160,6 +199,12 @@ def compare_interview_sessions(session_ids: List[str], student_id: str) -> Dict[
             "comparison_summary": {
                 "baseline_session_id": baseline["session_id"],
                 "latest_session_id": latest["session_id"],
+                "baseline_style": baseline["interviewer_style"],
+                "baseline_style_name": baseline["interviewer_style_name"],
+                "latest_style": latest["interviewer_style"],
+                "latest_style_name": latest["interviewer_style_name"],
+                "styles_differ": styles_differ,
+                "style_transition": style_transition,
                 "overall_score_delta": overall_delta,
                 "overall_trajectory": "Improved" if overall_delta > 0 else ("Declined" if overall_delta < 0 else "Unchanged"),
                 "category_deltas": {
@@ -171,5 +216,3 @@ def compare_interview_sessions(session_ids: List[str], student_id: str) -> Dict[
                 "attention_areas": attention_areas
             }
         }
-    finally:
-        conn.close()

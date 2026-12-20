@@ -1704,7 +1704,7 @@ export function initMockInterview() {
       if (evalData.probing_follow_up) {
         probingFollowUpHtml = `
           <div class="p-2 bg-warning-subtle text-warning-emphasis rounded-3 border border-warning-subtle mb-2 probing-follow-up-card">
-            <div class="fw-bold small mb-1"><i class="fa-solid fa-bolt me-1"></i> Strict Technical Probing Follow-Up:</div>
+            <div class="fw-bold small mb-1"><i class="fa-solid fa-bolt me-1"></i> ${escapeHtml(evalData.interviewer_style_name || "Strict Technical")} Probing Follow-Up:</div>
             <div class="small">${escapeHtml(evalData.probing_follow_up)}</div>
           </div>
         `;

@@ -223,14 +223,32 @@ class FakeLLMProvider(LLMProvider):
             item = self._responder(request)
         elif self._default_response is not None:
             item = self._default_response
-        elif os.getenv("FAKE_LLM_RESPONSE"):
-            item = os.getenv("FAKE_LLM_RESPONSE")
         else:
-            item = (
-                _default_json_for_request(request)
-                if json_mode
-                else "Deterministic fake LLM response."
-            )
+            configured_stub = os.getenv("AI_STUB_RESPONSE") or os.getenv("FAKE_LLM_RESPONSE")
+            if not configured_stub:
+                try:
+                    from flask import current_app, has_app_context
+
+                    if has_app_context():
+                        configured_stub = current_app.config.get("AI_STUB_RESPONSE")
+                except Exception:
+                    configured_stub = None
+            if not configured_stub:
+                try:
+                    import config
+
+                    configured_stub = getattr(config, "AI_STUB_RESPONSE", "")
+                except Exception:
+                    configured_stub = ""
+
+            if configured_stub:
+                item = configured_stub
+            else:
+                item = (
+                    _default_json_for_request(request)
+                    if json_mode
+                    else "Deterministic fake LLM response."
+                )
 
         if isinstance(item, type) and issubclass(item, Exception):
             raise item()

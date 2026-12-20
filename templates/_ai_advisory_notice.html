@@ -1,0 +1,26 @@
+{% set advisory_page = advisory_page | default('results') %}
+{% set advisory_company = advisory_company | default(none) %}
+{% set advisory_role = advisory_role | default(none) %}
+{% set advisory_analysis_id = advisory_analysis_id | default(none) %}
+{% set advisory_report_url = build_report_problem_url(page_name=advisory_page, company_name=advisory_company, target_role=advisory_role, analysis_id=advisory_analysis_id) if build_report_problem_url is defined else 'https://github.com/deepikagandla74/ai-campus-placement-agent/issues/new?template=bug_report.md&labels=bug' %}
+<aside class="ai-advisory-notice alert alert-light border border-secondary-subtle rounded-4 shadow-sm mb-3 px-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2 d-print-block"
+       role="note"
+       aria-label="AI Limitations Advisory Notice"
+       id="aiAdvisoryNotice">
+  <div class="d-flex align-items-start align-items-sm-center gap-2 small text-body-emphasis mb-0">
+    <i class="fa-solid fa-circle-info text-primary mt-1 mt-sm-0 flex-shrink-0" aria-hidden="true"></i>
+    <span>
+      <strong>Advisory notice:</strong>
+      Scores and AI advice are automated practice estimates, not facts or hiring guarantees — results can vary.
+    </span>
+  </div>
+  <div class="d-flex align-items-center flex-wrap gap-3 small flex-shrink-0">
+    <a href="/limitations" class="fw-semibold text-primary text-decoration-underline" id="aiLimitationsLink">
+      Read limitations &amp; what scores mean
+    </a>
+    <a href="{{ advisory_report_url }}" target="_blank" rel="noopener noreferrer"
+       class="fw-semibold text-secondary text-decoration-underline" id="reportProblemLink">
+      Report a problem
+    </a>
+  </div>
+</aside>

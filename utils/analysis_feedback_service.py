@@ -135,6 +135,7 @@ def submit_analysis_feedback(
 
         report_id = f"fb_{uuid.uuid4().hex[:12]}"
         now_str = utc_now_iso()
+        now_str = dt.datetime.now(dt.timezone.utc).isoformat()
 
         cursor.execute(
             """
@@ -246,6 +247,7 @@ def update_feedback_report_status(
     try:
         cursor = conn.cursor()
         now_str = utc_now_iso()
+        now_str = dt.datetime.now(dt.timezone.utc).isoformat()
         resolved_at = now_str if st_clean in {"resolved", "rejected"} else None
 
         cursor.execute(

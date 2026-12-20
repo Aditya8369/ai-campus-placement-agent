@@ -1454,6 +1454,7 @@ def export_calendar_ics():
     from utils.utc_datetime import utc_now
 
     now_utc = utc_now().strftime("%Y%m%dT%H%M%SZ")
+    now_utc = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -3790,6 +3791,207 @@ def api_application_reflections_list(app_id: str):
         })
         resp.headers["Cache-Control"] = "no-store, private"
         return resp, 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/interview-journal", methods=["GET"])
+@tracker_bp.route("/tracker/interview-journal", methods=["GET"])
+def post_interview_journal_page():
+    """Renders the owner's private post-interview & rejection reflection journal (#2325)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.post_interview_journal_service import (
+        VALID_OUTCOMES,
+        VALID_ROUND_TYPES,
+        summarize_monthly_journal,
+    )
+
+    month = (request.args.get("month") or "").strip() or None
+    include_ai = str(request.args.get("ai_summary") or "").strip().lower() in ("1", "true", "yes")
+    try:
+        summary = summarize_monthly_journal(
+            owner_id,
+            month=month,
+            include_ai_summary=include_ai,
+        )
+    except Exception:
+        summary = summarize_monthly_journal(owner_id)
+
+    resp = make_response(
+        render_template(
+            "interview_journal.html",
+            summary=summary,
+            round_types=VALID_ROUND_TYPES,
+            outcomes=VALID_OUTCOMES,
+            student_id=owner_id,
+        )
+    )
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    return resp
+
+
+@tracker_bp.route("/api/interview-journal", methods=["GET", "POST"])
+def api_post_interview_journal_collection():
+    """Lists private journal entries + monthly summary or saves a new entry (#2325)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.post_interview_journal_service import (
+        JournalValidationError,
+        list_journal_entries,
+        save_journal_entry,
+        summarize_monthly_journal,
+    )
+
+    if request.method == "GET":
+        month = (request.args.get("month") or "").strip() or None
+        round_type = (request.args.get("round_type") or "").strip() or None
+        outcome = (request.args.get("outcome") or "").strip() or None
+        include_ai = str(request.args.get("ai_summary") or "").strip().lower() in ("1", "true", "yes")
+        try:
+            entries = list_journal_entries(
+                owner_id,
+                month=month,
+                round_type=round_type,
+                outcome=outcome,
+            )
+            summary = summarize_monthly_journal(
+                owner_id,
+                month=month,
+                include_ai_summary=include_ai,
+            )
+            resp = jsonify({"success": True, "entries": entries, "summary": summary})
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp, 200
+        except JournalValidationError as jve:
+            return jsonify({"success": False, "error": str(jve)}), 400
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    try:
+        entry = save_journal_entry(
+            student_id=owner_id,
+            company_name=payload.get("company_name", ""),
+            round_type=payload.get("round_type", ""),
+            outcome=payload.get("outcome", "completed"),
+            interview_date=payload.get("interview_date"),
+            questions_remembered=payload.get("questions_remembered"),
+            what_went_well=payload.get("what_went_well", ""),
+            what_to_improve=payload.get("what_to_improve", ""),
+            themes=payload.get("themes"),
+        )
+        return jsonify({"success": True, "entry": entry}), 201
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/interview-journal/<entry_id>", methods=["GET", "PUT", "PATCH", "DELETE"])
+def api_post_interview_journal_detail(entry_id: str):
+    """Owner-only read, update, or delete endpoint for a post-interview journal entry (#2325)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.post_interview_journal_service import (
+        delete_journal_entry,
+        get_journal_entry,
+        save_journal_entry,
+    )
+
+    try:
+        if request.method == "GET":
+            entry = get_journal_entry(owner_id, entry_id)
+            resp = jsonify({"success": True, "entry": entry})
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp, 200
+
+        if request.method == "DELETE":
+            delete_journal_entry(owner_id, entry_id)
+            return jsonify({"success": True, "deleted": True, "id": entry_id}), 200
+
+        existing = get_journal_entry(owner_id, entry_id)
+        payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+        if not isinstance(payload, dict):
+            payload = {}
+
+        updated = save_journal_entry(
+            student_id=owner_id,
+            entry_id=entry_id,
+            company_name=payload.get("company_name", existing["company_name"]),
+            round_type=payload.get("round_type", existing["round_type"]),
+            outcome=payload.get("outcome", existing["outcome"]),
+            interview_date=payload.get("interview_date", existing["interview_date"]),
+            questions_remembered=payload.get("questions_remembered", existing["questions_remembered"]),
+            what_went_well=payload.get("what_went_well", existing["what_went_well"]),
+            what_to_improve=payload.get("what_to_improve", existing["what_to_improve"]),
+            themes=payload.get("themes", existing["themes"]),
+        )
+        return jsonify({"success": True, "entry": updated}), 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/interview-journal/monthly-summary", methods=["GET"])
+def api_post_interview_journal_monthly_summary():
+    """Returns monthly repeated-theme counts and optional AI summary for the owner (#2325)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.post_interview_journal_service import summarize_monthly_journal
+
+    month = (request.args.get("month") or "").strip() or None
+    include_ai = str(request.args.get("ai_summary") or "").strip().lower() in ("1", "true", "yes")
+    try:
+        summary = summarize_monthly_journal(
+            owner_id,
+            month=month,
+            include_ai_summary=include_ai,
+        )
+        resp = jsonify({"success": True, "summary": summary})
+        resp.headers["Cache-Control"] = "no-store, private"
+        return resp, 200
+    except Exception as exc:
+        return _reflection_error_response(exc)
+
+
+@tracker_bp.route("/api/interview-journal/export", methods=["GET"])
+def api_export_post_interview_journal():
+    """Exports owner-private journal entries & monthly summary as JSON or Markdown (#2325)."""
+    owner_id, err_resp = _resolve_reflection_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.post_interview_journal_service import (
+        export_journal_markdown,
+        export_journal_payload,
+    )
+
+    fmt = (request.args.get("format") or "json").strip().lower()
+    month = (request.args.get("month") or "").strip() or None
+    include_ai = str(request.args.get("ai_summary") or "").strip().lower() in ("1", "true", "yes")
+
+    try:
+        if fmt in ("md", "markdown"):
+            md_text = export_journal_markdown(owner_id, month=month)
+            resp = make_response(md_text)
+            resp.headers["Content-Type"] = "text/markdown; charset=utf-8"
+            resp.headers["Content-Disposition"] = 'attachment; filename="interview-reflection-journal.md"'
+            resp.headers["Cache-Control"] = "no-store, private"
+            return resp
+
+        payload = export_journal_payload(owner_id, month=month, include_ai_summary=include_ai)
+        resp = make_response(json.dumps(payload, indent=2, ensure_ascii=False))
+        resp.headers["Content-Type"] = "application/json; charset=utf-8"
+        resp.headers["Content-Disposition"] = 'attachment; filename="interview-reflection-journal.json"'
+        resp.headers["Cache-Control"] = "no-store, private"
+        return resp
     except Exception as exc:
         return _reflection_error_response(exc)
 

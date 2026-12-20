@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 
 import config
 from db.connection import get_connection, is_integrity_error, table_exists, transaction
+from utils.sql_safety import build_delete_sql
 
 logger = logging.getLogger(__name__)
 
@@ -473,6 +474,7 @@ def get_email_notification_preferences(student_id: str) -> Dict[str, Any]:
                 "notify_status_change": bool(rec.get("notify_status_change", 1)),
                 "notify_interview_reminder": bool(rec.get("notify_interview_reminder", 1)),
                 "notify_deadline_reminder": bool(rec.get("notify_deadline_reminder", 1)),
+                "notify_skill_refresh": bool(rec.get("notify_skill_refresh", 0)),
             }
         return {
             "student_id": student_id,
@@ -483,7 +485,8 @@ def get_email_notification_preferences(student_id: str) -> Dict[str, Any]:
             "notify_application_created": True,
             "notify_status_change": True,
             "notify_interview_reminder": True,
-            "notify_deadline_reminder": True
+            "notify_deadline_reminder": True,
+            "notify_skill_refresh": False,
         }
 
 
@@ -497,19 +500,29 @@ def update_email_notification_preferences(
     notify_status_change: bool = True,
     notify_interview_reminder: bool = True,
     notify_deadline_reminder: bool = True,
+    notify_skill_refresh: bool = False,
     db_path: Optional[str] = None,
 ) -> bool:
-    """Saves or updates email notification settings for a student (#186, #298)."""
+    """Saves or updates email notification settings for a student (#186, #298, #2327)."""
     try:
         effective_id = (student_id or "default_student").strip()
         with transaction(db_path) as cursor:
+            pref_cols = {
+                str(r[1])
+                for r in cursor.execute("PRAGMA table_info(email_notification_preferences)").fetchall()
+            }
+            if "notify_skill_refresh" not in pref_cols:
+                cursor.execute(
+                    "ALTER TABLE email_notification_preferences "
+                    "ADD COLUMN notify_skill_refresh INTEGER NOT NULL DEFAULT 0"
+                )
             cursor.execute(
                 """
                 INSERT INTO email_notification_preferences (
                     student_id, email, output_language, email_enabled, notify_welcome,
                     notify_application_created, notify_status_change, notify_interview_reminder,
-                    notify_deadline_reminder, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    notify_deadline_reminder, notify_skill_refresh, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(student_id) DO UPDATE SET
                     email = coalesce(excluded.email, email_notification_preferences.email),
                     output_language = excluded.output_language,
@@ -519,6 +532,7 @@ def update_email_notification_preferences(
                     notify_status_change = excluded.notify_status_change,
                     notify_interview_reminder = excluded.notify_interview_reminder,
                     notify_deadline_reminder = excluded.notify_deadline_reminder,
+                    notify_skill_refresh = excluded.notify_skill_refresh,
                     updated_at = CURRENT_TIMESTAMP
                 """,
                 (
@@ -531,6 +545,7 @@ def update_email_notification_preferences(
                     1 if notify_status_change else 0,
                     1 if notify_interview_reminder else 0,
                     1 if notify_deadline_reminder else 0,
+                    1 if notify_skill_refresh else 0,
                 ),
             )
             return True
@@ -555,6 +570,7 @@ def save_email_notification_preferences(
         notify_status_change=bool(prefs.get("notify_status_change", True)),
         notify_interview_reminder=bool(prefs.get("notify_interview_reminder", True)),
         notify_deadline_reminder=bool(prefs.get("notify_deadline_reminder", True)),
+        notify_skill_refresh=bool(prefs.get("notify_skill_refresh", False)),
         db_path=db_path,
     )
 
@@ -615,14 +631,13 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             "interview_preparation_notes", "analysis_annotations",
             "saved_job_descriptions", "student_profiles",
             "bookmarked_coding_questions", "bookmarked_interview_questions",
-            "recently_viewed_jobs", "auth_sessions", "student_courses"
-            "recently_viewed_jobs", "auth_sessions", "phone_screening_progress"
-            "recently_viewed_jobs", "auth_sessions", "student_referral_codes"
-            "recently_viewed_jobs", "auth_sessions",
-            "hackathon_achievements"
-            "extempore_attempts"
-            "email_writing_attempts"
-        ]
+            "recently_viewed_jobs", "auth_sessions", "student_courses",
+            "phone_screening_progress", "student_referral_codes",
+            "hackathon_achievements", "extempore_attempts",
+            "email_writing_attempts", "roadmap_skill_practice",
+            "email_writing_attempts", "post_interview_journal_entries",
+            "email_writing_attempts",
+        )
 
         for table in cascade_tables:
             if table_exists(cursor, table):

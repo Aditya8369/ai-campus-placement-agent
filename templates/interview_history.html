@@ -338,6 +338,48 @@
       </div>
     </div>
 
+    <!-- Cross-Style Feedback Comparison (#2324) -->
+    {% if analytics.style_comparison %}
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4" id="interviewerStyleComparisonCard">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="fw-bold mb-0"><i class="fa-solid fa-sliders text-primary me-2"></i>Performance by Interviewer Style</h5>
+        <span class="small text-muted">Compare how your answers score across different interviewer tones, follow-up depths, and paces.</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Interviewer Style</th>
+              <th>Tone &amp; Pace</th>
+              <th>Sessions</th>
+              <th>Avg Score</th>
+              <th>Technical</th>
+              <th>HR</th>
+              <th>Behavioral</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sc in analytics.style_comparison %}
+            <tr>
+              <td>
+                <span class="badge {{ sc.badge_class }} rounded-pill small">
+                  <i class="fa-solid {{ sc.icon }} me-1"></i>{{ sc.style_name }}
+                </span>
+              </td>
+              <td class="small text-muted">{{ sc.tone }} &middot; {{ sc.pace }}</td>
+              <td class="small fw-semibold">{{ sc.sessions_count }} ({{ sc.completed_count }} done)</td>
+              <td><span class="badge bg-primary-subtle text-primary rounded-pill">{{ sc.average_score }}/100</span></td>
+              <td class="small">{{ sc.technical_average or '-' }}</td>
+              <td class="small">{{ sc.hr_average or '-' }}</td>
+              <td class="small">{{ sc.behavioral_average or '-' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Historical Sessions List -->
     <div class="card border-0 shadow-sm rounded-4 p-4">
       {% set display_sessions = analytics.paginated_sessions if analytics.paginated_sessions is defined else analytics.sessions %}
@@ -394,7 +436,7 @@
                 {% endif %}
               </td>
               <td>
-                <a href="/interview/{{ s.analysis_id }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                <a href="/interview/{{ s.analysis_id }}?style={{ s.interviewer_style or 'friendly' }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
                   <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Practice
                 </a>
               </td>

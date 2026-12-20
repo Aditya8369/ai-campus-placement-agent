@@ -422,6 +422,27 @@ def generate_pdf_report(
             t("language_fallback") if used_fallback else t("language_notice"),
             subtitle_style,
         ))
+        from utils.ai_disclaimer_service import (
+            LIMITATIONS_SHORT_NOTICE,
+            build_report_problem_issue_url,
+        )
+
+        report_issue_url = build_report_problem_issue_url(
+            page_name="pdf_report",
+            company_name=analysis_data.get("company_name"),
+            target_role=custom_cfg.get("target_role"),
+            analysis_id=analysis_data.get("analysis_id"),
+        )
+        story.append(Spacer(1, 8))
+        story.append(
+            Paragraph(
+                f"<b>{escape_xml(LIMITATIONS_SHORT_NOTICE)}</b> "
+                'See <u>/limitations</u> for score meanings and failure cases, or '
+                f'<a href="{escape_xml(report_issue_url)}" color="#155eef">Report a problem</a> '
+                "(never include private resume content).",
+                subtitle_style,
+            )
+        )
         story.append(Spacer(1, 20))
 
         # Modular Section Block Builders
@@ -670,6 +691,14 @@ def generate_pdf_report(
                             story.append(PageBreak())
                         story.extend(sec_story)
                         added += 1
+
+        story.append(Spacer(1, 14))
+        story.append(
+            Paragraph(
+                f"<i>{escape_xml(LIMITATIONS_SHORT_NOTICE)} Learn more at /limitations.</i>",
+                body_style,
+            )
+        )
 
         doc.build(story)
         logger.info("PDF report compiled successfully.")
