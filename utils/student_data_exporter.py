@@ -777,8 +777,8 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
             "aptitude_attempts",
             "gd_practice_attempts",
             "tracked_courses",
+            "hackathon_achievements",
         ):
-        for extra_key in ("batch_comparisons", "coding_submissions", "aptitude_attempts", "gd_practice_attempts", "hackathon_achievements"):
             if manifest.get(extra_key):
                 zf.writestr(f"{extra_key}.json", json.dumps(manifest[extra_key], indent=2))
 

@@ -10,7 +10,6 @@ import logging
 import re
 import urllib.parse
 from typing import Dict, Any, List, Optional
-import requests
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +61,8 @@ class GitHubAnalyzerAgent:
             "User-Agent": "AI-Campus-Placement-Agent-v1.0"
         }
         try:
+            import requests
+
             resp = requests.get(url, headers=headers, timeout=self.timeout)
             if resp.status_code == 200:
                 return resp.json()
@@ -94,6 +95,8 @@ class GitHubAnalyzerAgent:
             "type": "public"
         }
         try:
+            import requests
+
             resp = requests.get(url, headers=headers, params=params, timeout=self.timeout)
             if resp.status_code == 200:
                 return resp.json()
