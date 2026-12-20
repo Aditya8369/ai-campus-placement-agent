@@ -168,6 +168,17 @@
                   <input class="form-check-input" type="checkbox" id="notify_deadline_reminder" name="notify_deadline_reminder" {% if prefs.notify_deadline_reminder %}checked{% endif %} aria-label="Upcoming Application and Interview Deadline Reminders">
                 </div>
               </div>
+
+              <!-- Spaced Roadmap Skill Refresh Reminders (#2327) -->
+              <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-3">
+                <div>
+                  <div class="fw-semibold">Roadmap Skill Refresh Reminders <span class="badge bg-info-subtle text-info border ms-1">Opt-In</span></div>
+                  <div class="text-muted small">Spaced repetition nudges (1, 3, 7, 14 days) across email &amp; push notifications when a roadmap skill needs practice.</div>
+                </div>
+                <div class="form-switch">
+                  <input class="form-check-input" type="checkbox" id="notify_skill_refresh" name="notify_skill_refresh" {% if prefs.notify_skill_refresh %}checked{% endif %} aria-label="Roadmap Skill Refresh Reminders">
+                </div>
+              </div>
             </div>
 
             <div class="text-end">

@@ -191,6 +191,10 @@
     "student_referral_signups": {
       "description": "Deduplicated count ledger recording new account registrations via a student's invite link without storing invitee personal details.",
       "default_retention": "account_delete"
+    },
+    "roadmap_skill_practice": {
+      "description": "Per-student roadmap skill last-practised dates, confidence ratings (1-5), spaced refresh intervals (1/3/7/14 days), and opt-in reminder timestamps.",
+      "default_retention": "account_delete"
     }
   },
   "columns": {
@@ -410,6 +414,8 @@
       "pii_category": "Account Identifier",
       "retention_ref": "account_delete"
     },
+    "roadmap_skill_practice.student_id": {
+      "description": "Owning student account ID isolating roadmap skill practice dates and confidence ratings.",
     "post_interview_journal_entries.student_id": {
       "description": "Owning student account ID keeping retrospective journal entries private.",
       "personal_data": true,

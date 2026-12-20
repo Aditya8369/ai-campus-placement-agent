@@ -6,6 +6,10 @@
 ## Overview
 
 - **Total Tables**: 212
+- **Total Columns**: 2046
+- **Foreign Keys**: 20
+- **Database Indexes**: 495 (263 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 366 across 189 tables
 - **Total Columns**: 2044
 - **Foreign Keys**: 20
 - **Database Indexes**: 494 (263 explicit DDL indexes + unique/PK constraint indexes)
@@ -266,6 +270,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`resume_versions`](#resume_versions) | `target_role` | `TEXT` | **Academic & Career Profile** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
 | [`resume_versions`](#resume_versions) | `resume_text` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | [`resume_versions`](#resume_versions) | `notes` | `TEXT` | **Resume & Career Content** | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
+| [`roadmap_skill_practice`](#roadmap_skill_practice) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating roadmap skill practice dates and confidence ratings. |
+| [`roadmap_skill_practice`](#roadmap_skill_practice) | `notes` | `TEXT` | **Career & Learning Data** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Optional practice/revision notes logged by the student for a roadmap skill. |
 | [`roadmap_task_progress`](#roadmap_task_progress) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`roadmap_task_progress`](#roadmap_task_progress) | `target_role` | `TEXT` | **Academic & Career Profile** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Candidate academic or placement preference attribute. |
 | [`saved_internships`](#saved_internships) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
@@ -788,6 +794,9 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`resume_version_custom_labels`](#resume_version_custom_labels) | `sqlite_autoindex_resume_version_custom_labels_1` | YES | UNIQUE constraint | `user_id`, `resume_id` |
 | [`resume_versions`](#resume_versions) | `idx_resume_versions_user` | No | Explicit CREATE INDEX | `user_id`, `created_at` |
 | [`resume_versions`](#resume_versions) | `sqlite_autoindex_resume_versions_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`roadmap_skill_practice`](#roadmap_skill_practice) | `idx_roadmap_skill_practice_student` | No | Explicit CREATE INDEX | `student_id`, `next_review_date` |
+| [`roadmap_skill_practice`](#roadmap_skill_practice) | `sqlite_autoindex_roadmap_skill_practice_2` | YES | UNIQUE constraint | `student_id`, `skill_key` |
+| [`roadmap_skill_practice`](#roadmap_skill_practice) | `sqlite_autoindex_roadmap_skill_practice_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`roadmap_task_progress`](#roadmap_task_progress) | `sqlite_autoindex_roadmap_task_progress_1` | YES | UNIQUE constraint | `student_id`, `task_key`, `scope`, `target_role`, `company_name` |
 | [`saved_internships`](#saved_internships) | `sqlite_autoindex_saved_internships_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`saved_job_descriptions`](#saved_job_descriptions) | `idx_saved_jd_student_company` | No | Explicit CREATE INDEX | `student_id`, `company_name` |
@@ -1074,6 +1083,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`resume_upload_fingerprints`](#resume_upload_fingerprints) *(contains sensitive/personal data)*
 - [`resume_version_custom_labels`](#resume_version_custom_labels) *(contains sensitive/personal data)*
 - [`resume_versions`](#resume_versions) *(contains sensitive/personal data)*
+- [`roadmap_skill_practice`](#roadmap_skill_practice) *(contains sensitive/personal data)*
 - [`roadmap_task_progress`](#roadmap_task_progress) *(contains sensitive/personal data)*
 - [`saved_internships`](#saved_internships) *(contains sensitive/personal data)*
 - [`saved_job_descriptions`](#saved_job_descriptions) *(contains sensitive/personal data)*
@@ -2454,6 +2464,7 @@ Per-student email address, opt-in flags, and preferred output locale for notific
 | `notify_interview_reminder` | `INTEGER` | `NOT NULL, DEFAULT 1` | NO | `1` |  | No | — | `notify_interview_reminder` field stored on `email_notification_preferences`. |
 | `notify_deadline_reminder` | `INTEGER` | `NOT NULL, DEFAULT 1` | NO | `1` |  | No | — | `notify_deadline_reminder` field stored on `email_notification_preferences`. |
 | `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `notify_skill_refresh` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | Explicit opt-in flag (default 0) enabling spaced roadmap skill refresh reminders across existing channels. |
 
 - **Foreign Keys:** None
 - **Indexes:** `sqlite_autoindex_email_notification_preferences_1` (student_id; UNIQUE pk)
@@ -4009,6 +4020,30 @@ Stores `resume_versions` records.
 
 - **Foreign Keys:** None
 - **Indexes:** `idx_resume_versions_user` (user_id, created_at; c); `sqlite_autoindex_resume_versions_1` (id; UNIQUE pk)
+
+## roadmap_skill_practice
+
+Per-student roadmap skill last-practised dates, confidence ratings (1-5), spaced refresh intervals (1/3/7/14 days), and opt-in reminder timestamps.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `roadmap_skill_practice`. |
+| `student_id` | `TEXT` | `NOT NULL, UNIQUE (student_id, skill_key)` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID isolating roadmap skill practice dates and confidence ratings. |
+| `skill_name` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `skill_name` field stored on `roadmap_skill_practice`. |
+| `skill_key` | `TEXT` | `NOT NULL, UNIQUE (student_id, skill_key)` | NO | — |  | No | — | `skill_key` field stored on `roadmap_skill_practice`. |
+| `last_practised_date` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `last_practised_date` field stored on `roadmap_skill_practice`. |
+| `confidence_rating` | `INTEGER` | `NOT NULL, DEFAULT 3` | NO | `3` |  | No | — | `confidence_rating` field stored on `roadmap_skill_practice`. |
+| `interval_index` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `interval_index` field stored on `roadmap_skill_practice`. |
+| `interval_days` | `INTEGER` | `NOT NULL, DEFAULT 1` | NO | `1` |  | No | — | `interval_days` field stored on `roadmap_skill_practice`. |
+| `next_review_date` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `next_review_date` field stored on `roadmap_skill_practice`. |
+| `practice_count` | `INTEGER` | `NOT NULL, DEFAULT 1` | NO | `1` |  | No | — | `practice_count` field stored on `roadmap_skill_practice`. |
+| `last_reminded_date` | `TEXT` | — | YES | — |  | No | — | `last_reminded_date` field stored on `roadmap_skill_practice`. |
+| `notes` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | **Yes** (Career & Learning Data) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Optional practice/revision notes logged by the student for a roadmap skill. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_roadmap_skill_practice_student` (student_id, next_review_date; c); `sqlite_autoindex_roadmap_skill_practice_2` (student_id, skill_key; UNIQUE u); `sqlite_autoindex_roadmap_skill_practice_1` (id; UNIQUE pk)
 
 ## roadmap_task_progress
 

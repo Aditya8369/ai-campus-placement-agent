@@ -455,6 +455,14 @@ def build_safe_push_payload(
     elif event_type == "drive_alert":
         title = "Campus Drive Reminder"
         body = "An upcoming campus placement drive is scheduled soon. Tap to view dates."
+    elif event_type == "skill_refresh_reminder":
+        due_count = int(days_remaining) if days_remaining is not None else 1
+        title = "Roadmap Skill Refresh Due"
+        body = (
+            f"{due_count} roadmap skill{'s are' if due_count != 1 else ' is'} due for spaced practice today."
+            if due_count > 0
+            else "Your scheduled roadmap skill refresh is ready today."
+        )
     else:
         title = "Urgent Placement Deadline" if urgency == "urgent" else "Placement Deadline Reminder"
         if days_remaining is not None:

@@ -1343,40 +1343,38 @@ def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
     )
 
 
-def _migration_024_post_interview_journal(cursor: sqlite3.Cursor) -> None:
-    """Create post_interview_journal_entries table for private interview/rejection retrospectives (#2325)."""
+def _migration_024_roadmap_skill_refresh(cursor: sqlite3.Cursor) -> None:
+    """Create roadmap_skill_practice table & opt-in refresh notification flag (#2327)."""
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS post_interview_journal_entries (
+        CREATE TABLE IF NOT EXISTS roadmap_skill_practice (
             id TEXT PRIMARY KEY,
             student_id TEXT NOT NULL,
-            company_name TEXT NOT NULL DEFAULT '',
-            round_type TEXT NOT NULL,
-            outcome TEXT NOT NULL DEFAULT 'completed',
-            interview_date TEXT NOT NULL,
-            entry_month TEXT NOT NULL,
-            questions_remembered_json TEXT NOT NULL DEFAULT '[]',
-            what_went_well TEXT NOT NULL,
-            what_to_improve TEXT NOT NULL,
-            themes_json TEXT NOT NULL DEFAULT '[]',
+            skill_name TEXT NOT NULL,
+            skill_key TEXT NOT NULL,
+            last_practised_date TEXT NOT NULL,
+            confidence_rating INTEGER NOT NULL DEFAULT 3,
+            interval_index INTEGER NOT NULL DEFAULT 0,
+            interval_days INTEGER NOT NULL DEFAULT 1,
+            next_review_date TEXT NOT NULL,
+            practice_count INTEGER NOT NULL DEFAULT 1,
+            last_reminded_date TEXT,
+            notes TEXT NOT NULL DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(student_id, skill_key)
         )
     """)
     cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_pi_journal_student_month "
-        "ON post_interview_journal_entries(student_id, entry_month DESC, interview_date DESC)"
-def _migration_024_interviewer_style_column(cursor: sqlite3.Cursor) -> None:
-    """Store selected interviewer style directly on interview sessions for cross-style comparison (#2324)."""
-    cursor.execute("PRAGMA table_info(interviews)")
-    cols = {row[1] for row in cursor.fetchall()}
-    if "interviewer_style" not in cols:
-        cursor.execute(
-            "ALTER TABLE interviews ADD COLUMN interviewer_style TEXT NOT NULL DEFAULT 'friendly'"
-        )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_interviews_style "
-        "ON interviews(analysis_id, interviewer_style)"
+        "CREATE INDEX IF NOT EXISTS idx_roadmap_skill_practice_student "
+        "ON roadmap_skill_practice(student_id, next_review_date ASC)"
     )
+
+    pref_cols = set(get_table_columns(cursor, "email_notification_preferences"))
+    if "notify_skill_refresh" not in pref_cols:
+        cursor.execute(
+            "ALTER TABLE email_notification_preferences "
+            "ADD COLUMN notify_skill_refresh INTEGER NOT NULL DEFAULT 0"
+        )
 
 
 MIGRATIONS: List[Migration] = [
@@ -1410,6 +1408,7 @@ MIGRATIONS: List[Migration] = [
     Migration("023_hackathon_achievements", "Create hackathon_achievements table for hackathon/contest tracking and resume bullets", _migration_023_hackathon_achievements),
     Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
     Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
+    Migration("024_roadmap_skill_refresh", "Create roadmap_skill_practice table and notify_skill_refresh opt-in column", _migration_024_roadmap_skill_refresh),
     Migration("024_post_interview_journal", "Create post_interview_journal_entries table for private retrospective entries", _migration_024_post_interview_journal),
     Migration("024_interviewer_style_column", "Add interviewer_style column and index on interviews table (#2324)", _migration_024_interviewer_style_column),
 ]
