@@ -157,6 +157,7 @@
   <main class="container dashboard-main py-4 fade-in" id="dashboardContainer" tabindex="-1"
     data-analysis-id="{{ analysis_id }}" data-company="{{ analysis.company_name }}"
     data-date="{{ analysis.created_at }}">
+    {% include "_support_view_banner.html" %}
     {% set result = (analysis.results if (analysis is defined and analysis.results is mapping) else (analysis if
     (analysis is defined and analysis is mapping) else {})) %}
     {% with advisory_page='dashboard', advisory_company=(analysis.company_name if analysis is defined and analysis else none), advisory_role=(analysis.target_role if analysis is defined and analysis else none), advisory_analysis_id=analysis_id %}

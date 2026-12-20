@@ -322,10 +322,34 @@ def create_app(config_override=None) -> Flask:
         return make_response("", 204)
 
     @app.before_request
+    def enforce_admin_support_read_only():
+        """Block all write actions while an admin read-only support view session is active (#2381)."""
+        from utils.admin_support_view_service import is_write_request_blocked
+
+        if is_write_request_blocked(request.method, request.path, flask_session):
+            msg = "Write action blocked: Read-Only Support View mode is active. End the support session before making changes."
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({
+                    "success": False,
+                    "error": "read_only_support_view",
+                    "message": msg,
+                }), 403
+            return make_response(msg, 403)
+        return None
+
+    @app.before_request
     def require_login():
         endpoint_name = (request.endpoint or "").split(".")[-1]
         # PWA files are public and must never redirect, whatever state the session is in (#931).
         if endpoint_name in PWA_ENDPOINTS:
+            return None
+        if flask_session.get("admin_support_view"):
             return None
         now = time.time()
         timeout_seconds = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
@@ -914,6 +938,13 @@ def create_app(config_override=None) -> Flask:
             }
         return {"whats_new": state}
 
+    @app.context_processor
+    def inject_admin_support_view():
+        """Expose active read-only admin support session metadata to all templates (#2381)."""
+        from utils.admin_support_view_service import get_active_support_view
+
+        return {"admin_support_view": get_active_support_view(flask_session)}
+
     @app.url_defaults
     def add_static_version(endpoint, values):
         """Append deterministic content hash query string (?v=...) to static asset URLs (#857)."""
@@ -1409,6 +1440,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(phone_screening_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.admin_support_view import admin_support_view_bp
+    app.register_blueprint(admin_support_view_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
