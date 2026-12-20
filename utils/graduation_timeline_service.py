@@ -8,6 +8,8 @@ the student's graduation year, degree length, and current academic standing (Iss
 import datetime
 from typing import Dict, Any, List, Optional
 
+from utils.utc_datetime import utc_now
+
 
 def calculate_graduation_timeline(
     graduation_year: int,
@@ -21,7 +23,7 @@ def calculate_graduation_timeline(
     - Groups goals into Foundations, Skill Specialization, Internship Sprint, and Full-time Drives.
     - Emits actionable semester checklist and readiness urgency status.
     """
-    now = datetime.datetime.now()
+    now = utc_now()
     cur_year = current_year if current_year is not None else now.year
     cur_month = current_month if current_month is not None else now.month
 

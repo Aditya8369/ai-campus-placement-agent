@@ -19,6 +19,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from utils.database import get_db_connection
+from utils.utc_datetime import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,7 @@ def pause_interview_session(
         total_questions = len(questions)
 
         current_idx = row["current_question_index"] if question_index is None else int(question_index)
+        now_iso = utc_now_iso()
         now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
 
         # Update base interviews table status
@@ -213,6 +215,7 @@ def resume_interview_session(
         if questions:
             current_idx = min(current_idx, len(questions) - 1)
 
+        now_iso = utc_now_iso()
         now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
 
         cursor.execute("UPDATE interviews SET status = ? WHERE id = ?", (status, session_id))

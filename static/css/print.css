@@ -132,9 +132,7 @@
   [data-bs-theme="dark"] .accordion-body,
   [data-bs-theme="dark"] .list-group-item,
   [data-bs-theme="dark"] .preview-container,
-  [data-bs-theme="dark"] .report-preview,
   .bg-dark,
-  .bg-black,
   .bg-secondary,
   .bg-primary,
   .text-bg-dark,
@@ -173,11 +171,8 @@
   header,
   footer,
   .skip-link,
-  .sidebar,
   .drawer-mobile,
-  .drawer-mobile-backdrop,
   .offcanvas,
-  .offcanvas-backdrop,
   .dashboard-overview-actions,
   .dashboard-detail-toggle,
   .d-print-none {
@@ -199,7 +194,6 @@
   .btn-copy-suggestion,
   .btn-rewrite-line,
   .copy-week-btn,
-  .theme-toggle-btn,
   .btn-close,
   .dropdown-toggle,
   .dropdown-menu,
@@ -220,11 +214,6 @@
   }
 
   /* Floating Widgets, Drawers, Modals & Overlays */
-  .floating-widget,
-  .chat-widget,
-  #chatWidget,
-  #aiChatWidget,
-  .fab,
   .fab-mobile,
   .back-to-top-btn,
   #backToTopBtn,
@@ -233,12 +222,9 @@
   .toast,
   .toast-container,
   .modal,
-  .modal-backdrop,
   .tooltip,
-  .popover,
   .mobile-action-bar,
   .progress-overlay,
-  #sessionExpiryModal,
   #sessionExpiryBanner,
   .session-warning-toast,
   .session-draft-restore-banner,
@@ -248,16 +234,8 @@
   }
 
   /* ----------------------------------------------------------------------------
-     3. Decorative Elements & Layout Width Normalization
+     3. Layout Width Normalization
      ---------------------------------------------------------------------------- */
-  .mesh-gradient,
-  .blob,
-  .glow,
-  .decorative-blob,
-  .bg-gradient,
-  .hero-glow {
-    display: none !important;
-  }
 
   .container,
   .container-fluid,
@@ -291,7 +269,6 @@
   .kpi-tile,
   .metric-card,
   .dashboard-overview-metric,
-  .chart-container,
   .walkthrough-card,
   .sem-skill-card,
   figure,
@@ -390,7 +367,6 @@
     break-after: auto !important;
   }
 
-  th,
   td,
   .table > :not(caption) > * > * {
     background: #ffffff !important;
@@ -404,7 +380,20 @@
     vertical-align: top !important;
   }
 
-  th,
+  th {
+    background-color: #f3f4f6 !important;
+    color: #000000 !important;
+    border: 1px solid #d1d5db !important;
+    padding: 6px 10px !important;
+    font-size: 9.5pt !important;
+    font-weight: 700 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    vertical-align: top !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   thead th,
   [data-bs-theme="dark"] thead.table-light th,
   [data-bs-theme="dark"] .chart-data-table-wrapper table thead th {
@@ -469,8 +458,6 @@
   canvas,
   svg,
   .circular-progress-svg,
-  .chartjs-render-monitor,
-  .chart-container,
   img {
     max-width: 100% !important;
     height: auto !important;
@@ -480,6 +467,25 @@
     break-inside: avoid !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  .chart-container {
+    max-width: 100% !important;
+    height: auto !important;
+    display: block !important;
+    visibility: visible !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 4px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    margin-bottom: 1rem !important;
+    padding: 1rem !important;
   }
 
   .badge {
@@ -512,11 +518,7 @@
     content: "";
   }
 
-  a.print-url[href^="http"]::after,
-  .print-urls a[href^="http"]::after,
-  .show-print-url[href^="http"]::after,
-  article a[href^="http"]:not([href*="javascript"]):not(.btn):not(.nav-link):not([href*="ai-campus"])::after,
-  .external-reference a[href^="http"]::after {
+  article a[href^="http"]:not([href*="javascript"]):not(.btn):not(.nav-link):not([href*="ai-campus"])::after {
     content: " (" attr(href) ")";
     font-size: 85%;
     font-weight: 400;

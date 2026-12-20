@@ -7,6 +7,8 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
+from utils.utc_datetime import utc_now, utc_today
+
 from config import Config
 
 DEFAULT_WEEKLY_GOALS: Dict[str, int] = {
@@ -222,11 +224,11 @@ def record_daily_checkin(
             raise StreakTrackerError("Check-in date must be in YYYY-MM-DD format.")
         day_iso = parsed_day.isoformat()
     else:
-        day_iso = datetime.now(timezone.utc).date().isoformat()
+        day_iso = utc_today().isoformat()
 
     clean_note = (note or "").strip()[:300]
     checkin_id = f"chk-{uuid.uuid4().hex[:12]}"
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = utc_now().isoformat()
 
     conn = _get_rw_connection(db_path)
     try:
@@ -271,7 +273,7 @@ def save_weekly_goals(
             raise StreakTrackerError(f"Weekly target for '{key}' must be between 1 and 50.")
         validated[key] = num
 
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = utc_now().isoformat()
     conn = _get_rw_connection(db_path)
     try:
         conn.execute(

@@ -39,6 +39,7 @@ except ImportError:
     dtz = _DateutilTzFallback()
 
 from utils.database import get_db_connection
+from utils.utc_datetime import parse_utc_timestamp, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -169,7 +170,7 @@ def get_student_timezone_info(user_id: Any) -> Dict[str, Any]:
     tz_id = get_student_timezone(user_id)
     tz_obj = get_tz_object(tz_id)
 
-    now_local = dt.datetime.now(tz_obj)
+    now_local = utc_now().astimezone(tz_obj)
     offset = now_local.utcoffset()
     total_seconds = int(offset.total_seconds()) if offset else 0
     sign = "+" if total_seconds >= 0 else "-"
@@ -230,20 +231,17 @@ def convert_utc_to_local(
     target_timezone_id: str,
 ) -> Dict[str, str]:
     """
-    Convert UTC timestamp to local target timezone representation.
+    Convert UTC timestamp (ISO-8601 UTC or legacy stored SQL/ISO format)
+    to local target timezone representation for display (#261, #2312).
     """
     if not is_valid_timezone(target_timezone_id):
         target_timezone_id = DEFAULT_FALLBACK_TIMEZONE
 
     target_tz = get_tz_object(target_timezone_id)
-    clean_str = utc_iso_or_datetime.strip().rstrip("Z")
+    utc_dt = parse_utc_timestamp(utc_iso_or_datetime)
+    if utc_dt is None:
+        raise ValueError(f"Unparseable UTC timestamp: {utc_iso_or_datetime!r}")
 
-    if "T" in clean_str:
-        naive_dt = dt.datetime.fromisoformat(clean_str)
-    else:
-        naive_dt = dt.datetime.strptime(clean_str, "%Y-%m-%d %H:%M:%S")
-
-    utc_dt = naive_dt.replace(tzinfo=dtz.UTC)
     local_dt = utc_dt.astimezone(target_tz)
     tz_name = local_dt.tzname() or target_timezone_id
 
