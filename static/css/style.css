@@ -5593,3 +5593,18 @@ html.lite-mode .pulse-warning {
   filter: none !important;
   opacity: 1 !important;
 }
+
+/* Career Fair QR Share Card (#2378) */
+.qr-preview-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 0.75rem;
+}
+
+.qr-print-card-sheet {
+  display: none;
+}

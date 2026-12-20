@@ -525,4 +525,84 @@
     color: #374151 !important;
     word-break: break-all;
   }
+
+  /* ----------------------------------------------------------------------------
+     9. Career Fair Printable QR Card Mode (#2378)
+     ---------------------------------------------------------------------------- */
+  body.qr-printing-active > *:not(#qrPrintCardSheet) {
+    display: none !important;
+  }
+
+  body.qr-printing-active #qrPrintCardSheet,
+  body.qr-printing-active .qr-print-card-sheet {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    padding: 1.5rem 0 !important;
+  }
+
+  .qr-print-card {
+    width: 360px !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 1.5rem !important;
+    border: 2px dashed #1f2937 !important;
+    border-radius: 12px !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    text-align: center !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .qr-print-card-header {
+    margin-bottom: 0.75rem !important;
+  }
+
+  .qr-print-card-kicker {
+    font-size: 8pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+    color: #4b5563 !important;
+    margin-bottom: 0.25rem !important;
+  }
+
+  .qr-print-card-title {
+    font-size: 13pt !important;
+    font-weight: 700 !important;
+    color: #111827 !important;
+    margin: 0 0 0.25rem 0 !important;
+  }
+
+  .qr-print-card-subtitle {
+    font-size: 9pt !important;
+    color: #374151 !important;
+    margin: 0 !important;
+  }
+
+  .qr-print-card-code {
+    margin: 0.75rem auto !important;
+    display: inline-block !important;
+    padding: 0.5rem !important;
+    background: #ffffff !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 8px !important;
+  }
+
+  .qr-print-card-url {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+    font-size: 8.5pt !important;
+    word-break: break-all !important;
+    color: #111827 !important;
+    background: #f3f4f6 !important;
+    padding: 0.4rem 0.5rem !important;
+    border-radius: 6px !important;
+    margin-bottom: 0.5rem !important;
+  }
+
+  .qr-print-card-note {
+    font-size: 7.5pt !important;
+    color: #4b5563 !important;
+    margin: 0 !important;
+  }
 }

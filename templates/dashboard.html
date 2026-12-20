@@ -8644,6 +8644,25 @@
                 <i class="fa-solid fa-copy me-1"></i> Copy
               </button>
             </div>
+            <div class="border rounded-3 p-3 bg-light mb-3">
+              <div class="d-flex flex-wrap align-items-center gap-3">
+                <div id="profileShareQrPreview" class="qr-preview-box" aria-label="QR code for shareable link"></div>
+                <div class="flex-grow-1">
+                  <div class="small fw-semibold text-dark mb-1">Career Fair QR Code</div>
+                  <div class="small text-muted mb-2">
+                    Generated locally in your browser. Tip: use a <strong>Read-Only Mentor Link</strong> or <strong>Public Portfolio</strong> when sharing publicly with recruiters.
+                  </div>
+                  <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="btnDownloadProfileQrPng">
+                      <i class="fa-solid fa-download me-1"></i> Download PNG
+                    </button>
+                    <button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-3" id="btnPrintProfileQrCard">
+                      <i class="fa-solid fa-print me-1"></i> Print Card
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="d-flex justify-content-center gap-2 mt-4">
               <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ request.url|urlencode }}" target="_blank"
                 rel="noopener noreferrer" class="btn btn-outline-primary btn-sm rounded-pill px-3"
@@ -8717,9 +8736,28 @@
                     <i class="fa-solid fa-copy me-1"></i> Copy Link
                   </button>
                 </div>
-                <div class="small text-muted mt-2">
-                  <i class="fa-solid fa-shield-halved me-1 text-info"></i> Publicly viewable without login. Mentors
-                  cannot edit, download, or view your private contact details.
+                <div id="mentorSharePublicWarning" class="alert alert-warning py-2 px-3 small mt-3 mb-2 d-flex align-items-start gap-2" role="alert">
+                  <i class="fa-solid fa-triangle-exclamation mt-1" aria-hidden="true"></i>
+                  <div>
+                    <strong>Public Link Warning:</strong> Sharing is enabled for this link. Anyone with this link or QR code can open your read-only analysis without logging in. Revoking the link below disables the QR code immediately.
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-2 pt-2 border-top">
+                  <div id="mentorShareQrPreview" class="qr-preview-box" aria-label="QR code for read-only analysis link"></div>
+                  <div class="flex-grow-1">
+                    <div class="small fw-semibold text-dark mb-1">Career Fair QR &amp; Printable Card</div>
+                    <div class="small text-muted mb-2">
+                      Generated client-side without storing the link elsewhere. Mentors cannot edit, download, or view your private contact details.
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="btnDownloadMentorQrPng">
+                        <i class="fa-solid fa-download me-1"></i> Download PNG
+                      </button>
+                      <button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-3" id="btnPrintMentorQrCard">
+                        <i class="fa-solid fa-print me-1"></i> Print Card
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -9068,6 +9106,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/self_intro.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/qr_share_card.js') }}"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       // Skill Evidence Mapping Filter
@@ -9115,6 +9154,78 @@
       const mentorShareExpiryBadge = document.getElementById("mentorShareExpiryBadge");
       const mentorActiveSharesList = document.getElementById("mentorActiveSharesList");
       const currentAnalysisId = "{{ analysis_id }}";
+      const mentorShareQrPreview = document.getElementById("mentorShareQrPreview");
+      const btnDownloadMentorQrPng = document.getElementById("btnDownloadMentorQrPng");
+      const btnPrintMentorQrCard = document.getElementById("btnPrintMentorQrCard");
+      const shareProfileModal = document.getElementById("shareProfileModal");
+      const shareProfileUrlInput = document.getElementById("shareProfileUrl");
+      const profileShareQrPreview = document.getElementById("profileShareQrPreview");
+      const btnDownloadProfileQrPng = document.getElementById("btnDownloadProfileQrPng");
+      const btnPrintProfileQrCard = document.getElementById("btnPrintProfileQrCard");
+
+      function renderProfileShareQr() {
+        if (!window.ShareQrCard || !shareProfileUrlInput || !shareProfileUrlInput.value) return;
+        const url = shareProfileUrlInput.value.trim();
+        if (profileShareQrPreview) {
+          window.ShareQrCard.renderIntoContainer(profileShareQrPreview, url, {
+            size: 132,
+            ariaLabel: "QR code for " + url
+          });
+        }
+      }
+
+      if (shareProfileModal) {
+        shareProfileModal.addEventListener("show.bs.modal", renderProfileShareQr);
+      }
+      if (btnDownloadProfileQrPng && shareProfileUrlInput) {
+        btnDownloadProfileQrPng.addEventListener("click", () => {
+          if (window.ShareQrCard && shareProfileUrlInput.value) {
+            window.ShareQrCard.downloadPng(shareProfileUrlInput.value.trim(), "placement-profile-qr");
+          }
+        });
+      }
+      if (btnPrintProfileQrCard && shareProfileUrlInput) {
+        btnPrintProfileQrCard.addEventListener("click", () => {
+          if (window.ShareQrCard && shareProfileUrlInput.value) {
+            window.ShareQrCard.printCard({
+              url: shareProfileUrlInput.value.trim(),
+              title: "Placement Readiness Link",
+              subtitle: "Scan to open the shared placement report link.",
+              warning: "Generated locally. Anyone with access to this URL can open it."
+            });
+          }
+        });
+      }
+
+      function renderMentorShareQr(fullUrl) {
+        if (!window.ShareQrCard || !fullUrl) return;
+        if (mentorShareQrPreview) {
+          window.ShareQrCard.renderIntoContainer(mentorShareQrPreview, fullUrl, {
+            size: 140,
+            ariaLabel: "QR code for " + fullUrl
+          });
+        }
+      }
+
+      if (btnDownloadMentorQrPng && mentorShareUrlInput) {
+        btnDownloadMentorQrPng.addEventListener("click", () => {
+          if (window.ShareQrCard && mentorShareUrlInput.value) {
+            window.ShareQrCard.downloadPng(mentorShareUrlInput.value.trim(), "read-only-analysis-qr");
+          }
+        });
+      }
+      if (btnPrintMentorQrCard && mentorShareUrlInput) {
+        btnPrintMentorQrCard.addEventListener("click", () => {
+          if (window.ShareQrCard && mentorShareUrlInput.value) {
+            window.ShareQrCard.printCard({
+              url: mentorShareUrlInput.value.trim(),
+              title: "Read-Only Placement Analysis",
+              subtitle: "Scan with your camera to view the read-only resume evaluation.",
+              warning: "Public read-only link. Revoke in dashboard anytime to stop this QR code from working."
+            });
+          }
+        });
+      }
 
       async function loadMentorShares() {
         if (!mentorActiveSharesList) return;
@@ -9129,23 +9240,29 @@
           let html = '<div class="list-group list-group-flush">';
           data.shares.forEach(s => {
             const fullUrl = window.location.origin + s.share_url;
+            const encodedUrl = encodeURIComponent(fullUrl);
             const statusBadge = s.is_active
               ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>'
               : '<span class="badge bg-secondary-subtle text-secondary border">Revoked</span>';
+            const qrButtons = s.is_active
+              ? `<button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-0 btn-share-row-png" data-share-url="${encodedUrl}" title="Download QR as PNG"><i class="fa-solid fa-qrcode"></i> PNG</button>` +
+                `<button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-2 py-0 btn-share-row-print" data-share-url="${encodedUrl}" title="Print Career Fair Card"><i class="fa-solid fa-print"></i> Card</button>`
+              : '';
             const revokeBtn = s.is_active
-              ? `<button class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0 ms-2 btn-revoke-share" data-share-id="${s.id}">Revoke</button>`
+              ? `<button class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0 ms-1 btn-revoke-share" data-share-id="${s.id}" data-share-url="${encodedUrl}">Revoke</button>`
               : '';
             const lastViewed = s.last_viewed_at ? s.last_viewed_at : 'Never';
             html += `
               <div class="list-group-item px-0 py-2 d-flex flex-wrap justify-content-between align-items-center">
-                <div class="me-2 text-truncate" style="max-width: 60%;">
+                <div class="me-2 text-truncate" style="max-width: 52%;">
                   <div class="fw-semibold text-dark text-truncate">${fullUrl}</div>
                   <div class="text-muted small">
                     Expires: ${s.expires_at} &bull; Views: <strong>${s.view_count || 0}</strong> &bull; Last opened: <strong>${lastViewed}</strong>
                   </div>
                 </div>
-                <div class="d-flex align-items-center gap-1">
+                <div class="d-flex flex-wrap align-items-center gap-1">
                   ${statusBadge}
+                  ${qrButtons}
                   ${revokeBtn}
                 </div>
               </div>
@@ -9154,10 +9271,33 @@
           html += '</div>';
           mentorActiveSharesList.innerHTML = html;
 
+          document.querySelectorAll(".btn-share-row-png").forEach(btn => {
+            btn.addEventListener("click", function () {
+              const u = decodeURIComponent(this.dataset.shareUrl || "");
+              if (window.ShareQrCard && u) {
+                window.ShareQrCard.downloadPng(u, "read-only-analysis-qr");
+              }
+            });
+          });
+          document.querySelectorAll(".btn-share-row-print").forEach(btn => {
+            btn.addEventListener("click", function () {
+              const u = decodeURIComponent(this.dataset.shareUrl || "");
+              if (window.ShareQrCard && u) {
+                window.ShareQrCard.printCard({
+                  url: u,
+                  title: "Read-Only Placement Analysis",
+                  subtitle: "Scan with your camera to view the read-only resume evaluation.",
+                  warning: "Public read-only link. Revoke in dashboard anytime to stop this QR code from working."
+                });
+              }
+            });
+          });
+
           // Attach revoke listeners
           document.querySelectorAll(".btn-revoke-share").forEach(btn => {
             btn.addEventListener("click", async function () {
               const sid = this.dataset.shareId;
+              const revokedUrl = decodeURIComponent(this.dataset.shareUrl || "");
               if (!confirm("Are you sure you want to revoke this mentor share link immediately?")) return;
               try {
                 const revRes = await fetch(`/api/reports/share/${sid}/revoke`, {
@@ -9166,6 +9306,10 @@
                 });
                 const revData = await revRes.json();
                 if (revData.success) {
+                  if (mentorShareUrlInput && mentorShareUrlInput.value === revokedUrl && mentorShareResultContainer) {
+                    mentorShareUrlInput.value = "";
+                    mentorShareResultContainer.classList.add("d-none");
+                  }
                   loadMentorShares();
                 } else {
                   alert(revData.error || "Failed to revoke link.");
@@ -9203,6 +9347,7 @@
               mentorShareUrlInput.value = fullUrl;
               mentorShareExpiryBadge.textContent = "Expires: " + data.expires_at;
               mentorShareResultContainer.classList.remove("d-none");
+              renderMentorShareQr(fullUrl);
               loadMentorShares();
             } else {
               alert(data.error || "Failed to generate link.");
