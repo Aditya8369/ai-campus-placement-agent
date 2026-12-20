@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import sys
+import traceback
 import uuid
 from typing import Any, Optional
 
@@ -44,8 +45,9 @@ RESUME_LEAK_MARKERS = re.compile(
 
 def redact_sensitive_text(message: Any) -> str:
     """
-    Redacts emails, phone numbers, API keys/tokens, and suppresses any string
-    resembling raw resume text before it can be emitted to stdout/stderr or files.
+    Redacts emails, phone numbers, API keys/tokens, request headers, URL query
+    strings, and suppresses any string resembling raw resume text before it can
+    be emitted to stdout/stderr or files.
     """
     if message is None:
         return ""
@@ -53,6 +55,21 @@ def redact_sensitive_text(message: Any) -> str:
 
     if RESUME_LEAK_MARKERS.search(text) and len(text) > 160:
         return "[REDACTED_RESUME_CONTENT]"
+
+    try:
+        from utils.logger_config import (
+            SENSITIVE_HEADER_LINE_REGEX,
+            URL_QUERY_REGEX,
+            sanitize_query_string_for_log,
+        )
+
+        text = URL_QUERY_REGEX.sub(
+            lambda m: f"{m.group(1)}{sanitize_query_string_for_log(m.group(2))}",
+            text,
+        )
+        text = SENSITIVE_HEADER_LINE_REGEX.sub(r"\1\2[REDACTED_HEADER]\2", text)
+    except Exception:
+        pass
 
     text = API_KEY_REGEX.sub("[REDACTED_API_KEY]", text)
     text = EMAIL_REGEX.sub("[REDACTED_EMAIL]", text)
@@ -142,6 +159,13 @@ class PrivacyAndContextLogFilter(logging.Filter):
             elif isinstance(record.args, str):
                 record.args = redact_sensitive_text(record.args)
 
+        if record.exc_info:
+            formatted_exc = "".join(traceback.format_exception(*record.exc_info)).rstrip("\n")
+            record.exc_text = redact_sensitive_text(formatted_exc)
+            record.exc_info = None
+        elif record.exc_text:
+            record.exc_text = redact_sensitive_text(record.exc_text)
+
         return True
 
 
@@ -181,6 +205,13 @@ def configure_logging(app: Optional[Flask] = None, level: Optional[str] = None) 
     stream_handler.setFormatter(formatter)
     stream_handler.addFilter(context_filter)
     root_logger.addHandler(stream_handler)
+
+    try:
+        from utils.logger_config import install_redaction_filter
+
+        install_redaction_filter(app=app)
+    except Exception:
+        pass
 
     if app is not None:
         app.logger.handlers.clear()
