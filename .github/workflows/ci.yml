@@ -730,6 +730,8 @@ jobs:
           path: html-validation-report.json
           retention-days: 14
 
+  css-lint-and-audit:
+    name: CSS Linting (Stylelint) & Unused Selector Audit (#2311)
   template-audit:
     name: Template Syntax & url_for() Endpoint Audit (#2308)
     runs-on: ubuntu-latest
@@ -739,10 +741,42 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Stylelint Dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run Stylelint on Stylesheets
+        run: npm run lint:css
+
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.11'
+
+      - name: Run Unused CSS Selector Report & Gate
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/audit_unused_css.py \
+            --report unused-css-report.json \
+            --markdown unused-css-report.md \
+            --summary-file "$GITHUB_STEP_SUMMARY" \
+            --fail-on-unused
+
+      - name: Upload Unused CSS Report Artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unused-css-report
+          path: |
+            unused-css-report.json
+            unused-css-report.md
+          retention-days: 14
           cache: 'pip'
 
       - name: Install Minimal Dependencies
