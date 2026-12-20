@@ -480,17 +480,18 @@ def test_prop_sanitize_filename_invariants(raw_name: str | None, max_length: int
 
 Turn on a Windows contrast theme or emulate `forced-colors: active` in Chromium DevTools. Using Tab, check that dashboard links, profile inputs, and interview round buttons have a visible focus outline. Confirm status badges still have readable labels and dashboard tables show the score and skill counts. Turn forced colors off and confirm the dashboard chart/table switches still work.
 
-### End-to-End Browser UI Testing with Playwright (#858)
+### End-to-End Browser UI Testing with Playwright (#858, #2326)
 
 To guard against integration breakages across HTML templates, frontend JavaScript modules, CSS stylesheets, and backend route workflows, we maintain automated end-to-end (E2E) browser UI smoke tests powered by **[Playwright](https://playwright.dev/python/)**.
 
-The browser test walks through the entire candidate journey without requiring live external network access or real API keys:
+The browser test replaces the AI client deterministically via configuration (`LLM_PROVIDER=stub`, `AI_STUB_ENABLED=true`) without external network calls or `GEMINI_API_KEY`, and walks through the entire candidate journey:
 1. Student registration with credential validation (`/register`).
 2. Authentication and session management (`/login`).
 3. Uploading a resume PDF and consenting to AI processing (`/`).
-4. Multi-agent evaluation and real-time candidate dashboard rendering (`/dashboard/<analysis_id>`).
-5. Launching an interactive mock interview session (`/interview/<analysis_id>`).
-6. Session termination and secure logout (`/logout`).
+4. Multi-agent evaluation with the stubbed AI response and real-time candidate dashboard rendering (`/dashboard/<analysis_id>`).
+5. Downloading generated reports (PDF, Markdown, JSON) in the browser (`/download/<analysis_id>*`).
+6. Launching an interactive mock interview session (`/interview/<analysis_id>`).
+7. Session termination and secure logout (`/logout`).
 
 #### Running Playwright Tests Locally:
 
@@ -506,7 +507,7 @@ The browser test walks through the entire candidate journey without requiring li
 
 3. **Execute the E2E Test Suite**:
    ```bash
-   pytest tests/test_playwright_student_journey.py -v
+   LLM_PROVIDER=stub AI_STUB_ENABLED=true pytest tests/test_playwright_student_journey.py -v
    ```
 
 4. **Capture Traces and Screenshots on Failure**:

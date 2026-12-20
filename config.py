@@ -177,8 +177,17 @@ DATABASE_URL = (
 
 # API & Security Keys
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", os.getenv("AI_PROVIDER", "gemini")).strip().lower() or "gemini"
+AI_STUB_ENABLED = (
+    os.getenv("AI_STUB_ENABLED", os.getenv("USE_AI_STUB", "false")).strip().lower()
+    in ("1", "true", "yes", "on")
+)
+LLM_PROVIDER = (
+    "stub"
+    if AI_STUB_ENABLED
+    else (os.getenv("LLM_PROVIDER", os.getenv("AI_PROVIDER", "gemini")).strip().lower() or "gemini")
+)
 AI_PROVIDER = LLM_PROVIDER
+AI_STUB_RESPONSE = os.getenv("AI_STUB_RESPONSE", os.getenv("FAKE_LLM_RESPONSE", ""))
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
@@ -619,6 +628,8 @@ class Config:
     GEMINI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
     LLM_PROVIDER = LLM_PROVIDER
     AI_PROVIDER = AI_PROVIDER
+    AI_STUB_ENABLED = AI_STUB_ENABLED
+    AI_STUB_RESPONSE = AI_STUB_RESPONSE
     OPENAI_API_KEY = OPENAI_API_KEY
     OPENAI_BASE_URL = OPENAI_BASE_URL
     OPENAI_MODEL = OPENAI_MODEL

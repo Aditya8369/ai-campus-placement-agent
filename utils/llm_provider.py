@@ -241,15 +241,24 @@ class FakeLLMProvider(BaseLLMProvider):
 
 
 def get_active_provider_name() -> str:
-    """Reads configured provider from LLM_PROVIDER env var (falls back to config)."""
-    raw = os.getenv("LLM_PROVIDER")
+    """Reads configured provider from AI_STUB_ENABLED / LLM_PROVIDER env vars or config."""
+    for env_key in ("AI_STUB_ENABLED", "USE_AI_STUB"):
+        raw_flag = os.getenv(env_key)
+        if raw_flag is not None and raw_flag.strip().lower() in ("1", "true", "yes", "on"):
+            return "fake"
+
+    raw = os.getenv("LLM_PROVIDER") or os.getenv("AI_PROVIDER")
     if not raw:
         try:
             import config
+            if getattr(config, "AI_STUB_ENABLED", False):
+                return "fake"
             raw = getattr(config, "LLM_PROVIDER", "gemini")
         except Exception:
             raw = "gemini"
     normalized = str(raw).strip().lower()
+    if normalized in ("fake", "stub", "mock", "test", "offline", "deterministic"):
+        return "fake"
     if normalized in ("ollama", "local"):
         return "ollama"
     return "gemini"
@@ -258,6 +267,8 @@ def get_active_provider_name() -> str:
 def get_active_provider() -> BaseLLMProvider:
     """Instantiates the active provider based on environment configuration."""
     name = get_active_provider_name()
+    if name == "fake":
+        return FakeLLMProvider()
     if name == "ollama":
         return OllamaLocalProvider()
     return GeminiHostedProvider()
