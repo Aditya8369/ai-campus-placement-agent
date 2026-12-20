@@ -4,8 +4,6 @@
  * Interactive company research cards, preparation checklists, and tracker links.
  */
 
-import { escapeHtml } from "./utils.js";
-
 export function initCompanyExplorer() {
   const btn = document.getElementById("btnExploreCompany");
   const select = document.getElementById("companySelect");

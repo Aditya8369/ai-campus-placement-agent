@@ -10,7 +10,7 @@
  * - Auto-save answer drafts, retry loops, completion modal, and transcript exports (#467, #475)
  */
 
-import { escapeHtml, showToast, getCsrfToken } from "./utils.js";
+import { escapeHtml, showToast } from "./utils.js";
 import { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./common.js";
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
 import { isReducedMotion } from "./motion.js";
@@ -1228,18 +1228,6 @@ export function initMockInterview() {
     return elapsedSeconds;
   }
 
-  function resetAnswerElapsedTimer() {
-    if (elapsedTimerInterval) {
-      clearInterval(elapsedTimerInterval);
-      elapsedTimerInterval = null;
-    }
-    elapsedTimerRunning = false;
-    elapsedTimerStartMs = null;
-    elapsedSeconds = 0;
-    answerTypingStartTime = null;
-    renderElapsedTimeBadge();
-  }
-
   function triggerWordCounter(inputEl) {
     const wordCountBadge = document.getElementById("wordCountBadge");
     if (!wordCountBadge || !inputEl) return;
@@ -1406,7 +1394,7 @@ export function initMockInterview() {
     });
 
     // Periodic draft autosave every 2.5 seconds (#475)
-    const draftAutosaveInterval = setInterval(saveCurrentDraft, 2500);
+    setInterval(saveCurrentDraft, 2500);
 
     // Persist draft immediately before accidental page unload or reload
     window.addEventListener("beforeunload", saveCurrentDraft);

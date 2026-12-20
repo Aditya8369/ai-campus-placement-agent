@@ -7,7 +7,7 @@
  * - Saved questions counter and toast notifications
  */
 
-import { escapeHtml, showToast } from "./utils.js";
+import { escapeHtml } from "./utils.js";
 
 export function initCodingBookmarks() {
   const page = document.querySelector(".coding-practice-page");

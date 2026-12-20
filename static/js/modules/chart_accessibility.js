@@ -146,7 +146,6 @@ export function toggleChartTableView(btn) {
   if (!chartWrapper || !tableWrapper) return;
 
   const isShowingTable = !tableWrapper.classList.contains("d-none");
-  const toggleTextEl = btn.querySelector(".toggle-text") || btn;
 
   if (isShowingTable) {
     // Switch to Chart View

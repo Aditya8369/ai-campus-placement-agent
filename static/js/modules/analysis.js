@@ -1036,11 +1036,8 @@ export function initFormUpload() {
         studentIdEl.value = draft.student_id;
       }
 
-      const analysisModeEl = document.getElementById("analysisModeInput");
       const btnModeRole = document.getElementById("btnModeRole");
       const btnModeJd = document.getElementById("btnModeJd");
-      const roleSection = document.getElementById("roleTemplateSection");
-      const customJdSection = document.getElementById("customJdSection");
 
       if (draft.analysis_mode === "jd" && btnModeJd) {
         btnModeJd.click();

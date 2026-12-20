@@ -382,6 +382,32 @@ ruff check .
 ruff check --fix .
 ```
 
+#### 5. Running JavaScript Linting & Formatting (ESLint & Prettier) (#2310)
+Client-side vanilla JavaScript under `static/js/` is checked with **ESLint** (`eslint.config.mjs`) and **Prettier** (`.prettierrc.json` / `.prettierignore`). GitHub Actions runs these checks on changed `static/js/**/*.js` files (and full-directory checks when lint configs change) in the `js-lint-and-format` job.
+
+1. Install Node.js (v20+) dependencies once locally:
+   ```bash
+   npm install
+   ```
+2. Run ESLint and Prettier formatting checks locally:
+   ```bash
+   # Lint all custom JavaScript under static/js/
+   npm run lint:js
+
+   # Verify Prettier formatting without modifying files
+   npm run format:js:check
+
+   # Auto-format JavaScript under static/js/
+   npm run format:js
+   ```
+3. Run checks on specific changed files before committing:
+   ```bash
+   npx eslint static/js/modules/analysis.js
+   npx prettier --check static/js/modules/analysis.js
+   ```
+
+> **Note:** Third-party vendored bundles (`static/js/vercel-analytics.js`) are explicitly ignored in `eslint.config.mjs`, and legacy pre-existing files in `.prettierignore` carry documented baseline comments so new or refactored files conform incrementally without large reformat diffs.
+
 ### Subresource Integrity (SRI) for Frontend Libraries (#648)
 
 To protect users against Content Delivery Network (CDN) tampering or malicious resource manipulation, **all external scripts and stylesheets loaded in `templates/` must use Subresource Integrity (SRI)**.

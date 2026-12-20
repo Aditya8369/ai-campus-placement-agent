@@ -730,6 +730,8 @@ jobs:
           path: html-validation-report.json
           retention-days: 14
 
+  js-lint-and-format:
+    name: Client-Side JS Lint & Format (ESLint & Prettier) (#2310)
   css-lint-and-audit:
     name: CSS Linting (Stylelint) & Unused Selector Audit (#2311)
   template-audit:
@@ -740,6 +742,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -747,6 +751,42 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      - name: Install ESLint & Prettier Dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run ESLint and Prettier Checks on Changed JS Files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          BASE_REF="$PUSH_BEFORE_SHA"
+          HEAD_REF="$CURRENT_SHA"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+            BASE_REF="$PR_BASE_SHA"
+            HEAD_REF="$PR_HEAD_SHA"
+          elif [ -z "$BASE_REF" ] || [ "$BASE_REF" = "0000000000000000000000000000000000000000" ]; then
+            BASE_REF="HEAD~1"
+          fi
+
+          mapfile -t CHANGED_JS < <(git diff --name-only --diff-filter=ACM "$BASE_REF" "$HEAD_REF" -- 'static/js/**/*.js' 'static/js/*.js' 2>/dev/null || true)
+          mapfile -t CHANGED_CFG < <(git diff --name-only "$BASE_REF" "$HEAD_REF" -- eslint.config.mjs .prettierrc.json .prettierignore package.json 2>/dev/null || true)
+
+          if [ "${#CHANGED_CFG[@]}" -gt 0 ] || [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_NAME" = "schedule" ]; then
+            echo "JS lint/format configuration changed or manual trigger; checking all static/js files."
+            npm run lint:js
+            npm run format:js:check
+          elif [ "${#CHANGED_JS[@]}" -gt 0 ]; then
+            echo "Checking changed JS files (${#CHANGED_JS[@]}):"
+            printf '  %s\n' "${CHANGED_JS[@]}"
+            npx eslint --no-warn-ignored "${CHANGED_JS[@]}"
+            npx prettier --check --no-error-on-unmatched-pattern "${CHANGED_JS[@]}"
+          else
+            echo "No static/js changes detected; skipping changed-file JS lint."
+          fi
       - name: Install Stylelint Dependencies
         run: npm install --no-audit --no-fund
 
