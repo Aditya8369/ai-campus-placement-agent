@@ -563,9 +563,9 @@ def create_app(config_override=None) -> Flask:
 
                 if request.endpoint not in public_endpoints and endpoint_name not in public_endpoints:
                     flash("Your session has expired due to inactivity. Please log in again.", "warning")
-                    raw_next = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+                    raw_next = (request.full_path.rstrip("?") if request.method == "GET" and not request.path.startswith("/static") else None)
                     next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
-                    login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
+                    login_url = url_for("login", next=next_url) if next_url and next_url not in ("/", "/?") else url_for("login")
                     resp = make_response(redirect(login_url))
                     resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
                     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -605,9 +605,9 @@ def create_app(config_override=None) -> Flask:
                 resp.status_code = 401
                 return resp
 
-            raw_next = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+            raw_next = (request.full_path.rstrip("?") if request.method == "GET" and not request.path.startswith("/static") else None)
             next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
-            login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
+            login_url = url_for("login", next=next_url) if next_url and next_url not in ("/", "/?") else url_for("login")
             return redirect(login_url)
 
     @app.before_request
