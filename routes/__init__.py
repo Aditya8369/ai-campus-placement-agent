@@ -386,6 +386,8 @@ def create_app(config_override=None) -> Flask:
             "dev_email_preview_view",
             "privacy_policy",
             "terms_of_service",
+            "limitations_page",
+            "limitations",
             "security_txt",
             "security_policy",
             "accept_updated_terms",
@@ -697,6 +699,19 @@ def create_app(config_override=None) -> Flask:
         from utils.rate_limiter import get_rate_limit_status
         return {
             "rate_limit_status": get_rate_limit_status,
+        }
+
+    @app.context_processor
+    def inject_ai_advisory_context():
+        """Inject AI limitations advisory notice and pre-filled GitHub issue helper (#2316)."""
+        from utils.ai_disclaimer_service import (
+            LIMITATIONS_SHORT_NOTICE,
+            build_report_problem_issue_url,
+        )
+
+        return {
+            "ai_advisory_short_notice": LIMITATIONS_SHORT_NOTICE,
+            "build_report_problem_url": build_report_problem_issue_url,
         }
 
 
