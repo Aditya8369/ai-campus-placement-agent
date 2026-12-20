@@ -1,0 +1,237 @@
+{
+  "title": "International Resume & CV Format Guide (US vs. UK vs. Europass)",
+  "last_reviewed": "2026-12-20",
+  "review_note": "Verified against US university/industry 1-page standards, UK graduate CV norms, and official EU Europass template guidelines.",
+  "comparison_dimensions": [
+    {
+      "key": "page_length",
+      "label": "Typical Length"
+    },
+    {
+      "key": "photo_policy",
+      "label": "Photo / Headshot"
+    },
+    {
+      "key": "personal_details_policy",
+      "label": "Personal Details (DOB, Marital Status, Family)"
+    },
+    {
+      "key": "section_order_summary",
+      "label": "Standard Section Order"
+    },
+    {
+      "key": "declaration_policy",
+      "label": "Declaration / Signature"
+    }
+  ],
+  "regions": [
+    {
+      "id": "us",
+      "name": "United States (US Resume)",
+      "short_name": "US Resume",
+      "badge": "1 Page Strictly",
+      "page_length": "Strictly 1 page for students and early-career engineers (0-5 years experience).",
+      "photo_policy": "Never include a photo or headshot. Equal Employment Opportunity (EEO) policies mean recruiters reject or strip resumes with photos to prevent bias.",
+      "personal_details_policy": "Omit Date of Birth, age, gender, marital status, nationality, father's name, religion, and full street address. Keep only City, State/Country, Email, Phone, LinkedIn, and GitHub.",
+      "section_order_summary": "Header -> Education (for current students/new grads) -> Technical Skills -> Experience -> Projects -> Leadership/Awards",
+      "declaration_policy": "No declaration, place/date footer, or signature block.",
+      "section_order": [
+        "Header (Name, Email, City/Country, LinkedIn/GitHub — no photo or DOB)",
+        "Education (Degree, University, Expected/Actual Graduation Month & Year, GPA/CGPA on original scale)",
+        "Technical Skills (Concise grouped keywords)",
+        "Experience / Internships (Reverse chronological, action verb + metric bullets)",
+        "Projects (Top 2-3 technical builds with stack and measurable outcomes)",
+        "Leadership / Achievements (Brief single-line bullets)"
+      ],
+      "differences_from_india": [
+        "Trim to a strict 1-page single-column layout — multi-page Indian student CVs are routinely truncated.",
+        "Remove passport-style photos, DOB, father's name, marital status, hobbies, and 'I hereby declare' footers.",
+        "Replace 'Passed out in 2026' with 'Expected May 2026' or 'Graduated May 2026'.",
+        "Keep CGPA on its native /10 scale (e.g., 8.8/10.0) instead of guessing a /4.0 conversion unless an official WES/university conversion exists.",
+        "Drop lengthy Career Objective paragraphs or keep a 1-line headline only if switching fields."
+      ],
+      "grading_note": "List 'CGPA: 8.8/10.0' or 'Percentage: 84%' cleanly; never invent an unverified 4.0 GPA conversion.",
+      "target_audience": "US software internships, new-grad SWE/Data roles, and MS career fairs."
+    },
+    {
+      "id": "uk",
+      "name": "United Kingdom (UK CV)",
+      "short_name": "UK CV",
+      "badge": "1-2 Pages",
+      "page_length": "Up to 2 full pages for graduates (1 page is also accepted for finance/tech; never use cramped fonts just to squeeze).",
+      "photo_policy": "Do not include a photograph. UK equality legislation (Equality Act 2010) discourages photos, age, and marital status.",
+      "personal_details_policy": "Omit Date of Birth, gender, marital status, nationality, photo, and father's name. Optionally state Right-to-Work / Visa status concisely if relevant.",
+      "section_order_summary": "Header -> Personal Profile (2-3 lines) -> Education -> Work Experience -> Projects/Technical Skills -> Interests/Positions of Responsibility",
+      "declaration_policy": "Never include a formal declaration or signature; 'References available on request' is also optional/unnecessary to save space.",
+      "section_order": [
+        "Header (Name, UK/Current City & Country, Email, LinkedIn/GitHub — no photo)",
+        "Personal Profile (Optional 2-3 line summary tailored to the target role)",
+        "Education (University, Degree Classification/CGPA, relevant modules)",
+        "Work Experience & Internships (Outcome-focused bullets)",
+        "Key Projects & Technical Skills",
+        "Extracurriculars / Volunteering (Concise, impact-oriented)"
+      ],
+      "differences_from_india": [
+        "Avoid personal biodata blocks (DOB, nationality, parents' names, languages table, or marital status).",
+        "Use concise 2-3 line 'Personal Profile' instead of a generic 'Career Objective' ('To work in a challenging environment...').",
+        "Mention UK-legible degree context where helpful (e.g., First-Class / Distinction equivalent alongside 8.8/10 CGPA).",
+        "Drop 'References available on request' and Indian declaration blocks to gain space for real achievements.",
+        "Use UK English spelling consistently if tailoring for London/UK employers (e.g., 'optimised', 'organised') when appropriate."
+      ],
+      "grading_note": "Keep original Indian CGPA/Percentage (e.g., '8.7/10 (First Class Honours with Distinction)') rather than guessing UK degree class without context.",
+      "target_audience": "UK graduate schemes, London/Manchester tech roles, and MSc applications."
+    },
+    {
+      "id": "europass",
+      "name": "European Union (Europass CV)",
+      "short_name": "Europass CV",
+      "badge": "2 Pages • Structured",
+      "page_length": "Typically 2 pages (more structured than US 1-page resumes; up to 3 pages for research-heavy profiles).",
+      "photo_policy": "Optional depending on country: DACH (Germany/Austria/Switzerland) & some EU roles accept a clean professional headshot, while Netherlands/Nordics/Ireland increasingly prefer photo-free CVs. Omit unless specifically customary for that country.",
+      "personal_details_policy": "Remove father's name, caste/category, marital status, and Aadhaar/PAN IDs. Standard Europass header fields focus on contact links, city/country, and optionally work-permit/EU Blue Card eligibility; omit DOB unless local law explicitly expects it.",
+      "section_order_summary": "Header -> About Me / Summary -> Work Experience -> Education & Training (with ECTS/scale) -> Language Skills (CEFR: A1-C2) -> Digital Skills & Projects",
+      "declaration_policy": "No manual 'I hereby declare' block unless a specific country application explicitly requests a GDPR consent footer.",
+      "section_order": [
+        "Header & Contact Info (City, Country, Email, LinkedIn/GitHub; photo optional only where standard)",
+        "About Me (2-3 crisp lines stating degree, role focus, and EU mobility/language strengths)",
+        "Work Experience (Reverse chronological, clear dates DD/MM/YYYY or Month YYYY)",
+        "Education and Training (Include scale e.g. 8.9/10 and key coursework)",
+        "Language Skills (Use CEFR levels e.g., English C1, German B1)",
+        "Digital Skills, Projects & Certifications"
+      ],
+      "differences_from_india": [
+        "Express spoken languages using the European CEFR scale (A1-C2) instead of vague labels like 'Fluent/Intermediate'.",
+        "Remove family details, marital status, religion, and government ID numbers (Aadhaar/PAN/Passport No.).",
+        "Clarify degree grading scale (e.g., '8.8/10, top 10% of cohort') because European universities use diverse 1.0-5.0 or 0-20 scales.",
+        "Avoid raw Indian campus abbreviations like '10th / 12th CBSE' without brief context ('Senior Secondary School Certificate, Grade 12').",
+        "Keep Europass layouts clean — avoid multi-page sparse tables with empty whitespace."
+      ],
+      "grading_note": "State full grading bounds ('8.9 / 10.0, minimum passing 5.0') so EU admissions or HR teams understand merit directly.",
+      "target_audience": "EU internships, German/Dutch/Nordic tech employers, Erasmus/EU Master's applications."
+    }
+  ],
+  "conversion_checklist": [
+    {
+      "id": "chk_remove_photo",
+      "category": "Privacy & Compliance",
+      "title": "Remove passport photo / headshot (for US & UK applications)",
+      "description": "Delete embedded images or [Photo] placeholders unless applying to an EU/DACH employer that explicitly requests one.",
+      "regions": ["us", "uk"]
+    },
+    {
+      "id": "chk_remove_dob_age",
+      "category": "Privacy & Compliance",
+      "title": "Remove Date of Birth, age, gender, and marital status",
+      "description": "Strip DOB, 'Gender: ...', 'Marital Status: Single', and religion/nationality lines required only in old biodata forms.",
+      "regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "chk_remove_family_ids",
+      "category": "Privacy & Compliance",
+      "title": "Remove Father's Name, full home address, and government IDs",
+      "description": "Keep only City & Country (no pin code/door number, no Aadhaar/PAN/Passport number, and no parents' names).",
+      "regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "chk_remove_declaration",
+      "category": "Formatting & Tone",
+      "title": "Delete 'I hereby declare...' and Place/Date/Signature footer",
+      "description": "Modern international resumes never end with legal declarations or scanned signatures.",
+      "regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "chk_fix_length",
+      "category": "Length & Layout",
+      "title": "Fit target page length (1 page US, <=2 pages UK/Europass)",
+      "description": "Cut repetitive high-school bullets and generic hobbies so every bullet earns its space.",
+      "regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "chk_reorder_sections",
+      "category": "Structure",
+      "title": "Place Education & Technical Skills near the top",
+      "description": "Lead with Header -> Education/Skills -> Experience -> Projects so international recruiters verify eligibility in seconds.",
+      "regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "chk_local_phrasing",
+      "category": "Language & Grades",
+      "title": "Replace campus idioms ('Passed out', 'Fresher', '10th/12th') & clarify CGPA scale",
+      "description": "Use 'Expected May 2027' / 'Graduated 2026', 'Entry-level Engineer', and 'CGPA 8.9/10.0' (or CEFR levels A1-C2 for Europass).",
+      "regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "chk_quantify_bullets",
+      "category": "Impact",
+      "title": "Rewrite duties into Action Verb + Metric bullets",
+      "description": "Ensure bullets lead with strong engineering verbs and verifiable impact (latency, users, coverage, throughput).",
+      "regions": ["us", "uk", "europass"]
+    }
+  ],
+  "mistake_rules": [
+    {
+      "id": "warn_dob",
+      "severity": "high",
+      "title": "Date of Birth / Age Detected",
+      "action": "Remove Date of Birth / age completely.",
+      "explanation": "US, UK, and most international employers avoid DOB on resumes due to age-discrimination laws.",
+      "affected_regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "warn_photo",
+      "severity": "high",
+      "title": "Photo or Headshot Reference Detected",
+      "action": "Remove any photo placeholder or headshot from US and UK resumes.",
+      "explanation": "US and UK HR systems reject or redact resumes containing photos to prevent unconscious bias.",
+      "affected_regions": ["us", "uk"]
+    },
+    {
+      "id": "warn_personal_biodata",
+      "severity": "high",
+      "title": "Personal Biodata Fields Detected (Marital Status / Gender / Religion)",
+      "action": "Remove marital status, gender, religion, caste, or similar personal biodata fields.",
+      "explanation": "International resumes exclude protected personal attributes unrelated to job qualification.",
+      "affected_regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "warn_family_or_gov_id",
+      "severity": "high",
+      "title": "Parents' Name or Government ID Detected",
+      "action": "Delete Father's/Mother's Name, Passport/Aadhaar/PAN numbers, and detailed home street addresses.",
+      "explanation": "Sharing family names or national IDs is an Indian biodata convention that creates privacy risk abroad.",
+      "affected_regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "warn_declaration",
+      "severity": "medium",
+      "title": "Formal Declaration / Signature Block Detected",
+      "action": "Delete the 'I hereby declare...' statement and Place/Date/Signature footer.",
+      "explanation": "Declarations waste valuable first-page space and feel outdated to US/UK/EU recruiters.",
+      "affected_regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "warn_indian_phrasing",
+      "severity": "medium",
+      "title": "Indian Campus Phrasing Detected ('Passed out' / 'Fresher' / '10th' / '12th')",
+      "action": "Replace 'Passed out' with 'Graduated' or 'Expected', replace 'Fresher' with target role, and drop or translate '10th/12th' school marks.",
+      "explanation": "'Passed out' means fainted in US/UK English; foreign recruiters also do not need Class 10/12 board scores once you hold a university degree.",
+      "affected_regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "warn_objective_paragraph",
+      "severity": "medium",
+      "title": "Generic Career Objective Statement Detected",
+      "action": "Remove generic 'Career Objective' filler or replace it with a crisp 1-2 line role-specific Summary.",
+      "explanation": "US/UK recruiters skip boilerplate objectives; lead directly with Education, Skills, and measurable outcomes.",
+      "affected_regions": ["us", "uk", "europass"]
+    },
+    {
+      "id": "warn_page_length",
+      "severity": "medium",
+      "title": "Resume Length Exceeds Target Region Norm",
+      "action": "Condense bullets and drop old/low-signal items to meet target length.",
+      "explanation": "US student/new-grad resumes should fit strictly on 1 page (~300-550 words); UK/Europass should stay concise within 2 pages.",
+      "affected_regions": ["us", "uk", "europass"]
+    }
+  ]
+}
