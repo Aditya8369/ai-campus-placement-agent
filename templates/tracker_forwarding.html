@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Email Forwarding Drafts – Application Tracker – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-envelope-circle-check me-1" aria-hidden="true"></i>Email Body Discarded &bull; Unknown Senders &amp; Attachments Ignored
+      </span>
+      <h1 class="h2 fw-bold mb-1">Forwarded Email &rarr; Application Drafts</h1>
+      <p class="text-muted mb-0">
+        Forward placement or interview emails to your private address. Company, role, and date are extracted into a draft for your confirmation &mdash; original email bodies are never stored.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/applications" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-clipboard-list me-1" aria-hidden="true"></i>Open Application Tracker
+      </a>
+    </div>
+  </div>
+
+  <div id="fwdAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Private Forwarding Address & Allowed Senders -->
+    <div class="col-lg-5 d-flex flex-column gap-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="fwdAddressHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="fwdAddressHeading">
+            <i class="fa-solid fa-at text-primary me-2" aria-hidden="true"></i>1. Your Private Forwarding Address
+          </h2>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div>
+            <label for="privateForwardingAddress" class="form-label small fw-semibold">Private Inbound Address</label>
+            <div class="input-group input-group-sm">
+              <input type="text" id="privateForwardingAddress" class="form-control font-monospace" value="{{ profile.forwarding_address }}" readonly>
+              <button type="button" id="btnCopyFwdAddr" class="btn btn-outline-primary">Copy</button>
+              <button type="button" id="btnRotateFwdAddr" class="btn btn-outline-secondary">Rotate</button>
+            </div>
+          </div>
+
+          <form id="fwdAddSenderForm" class="d-flex flex-column gap-2 border-top pt-3">
+            <label for="fwdAllowedSenderInput" class="form-label small fw-semibold">Authorized Sender Email (Required)</label>
+            <div class="d-flex gap-2">
+              <input type="email" id="fwdAllowedSenderInput" class="form-control form-control-sm" placeholder="you@university.edu" required>
+              <button type="submit" class="btn btn-primary btn-sm text-nowrap">Allow Sender</button>
+            </div>
+            <div class="small text-muted" id="allowedSendersList">
+              Allowed senders:
+              {% if profile.allowed_senders %}
+                <strong>{{ profile.allowed_senders|join(', ') }}</strong>
+              {% else %}
+                <span class="text-danger">None registered yet (add your email before forwarding; unknown senders are ignored).</span>
+              {% endif %}
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Test / Manual Paste Inbound Simulation -->
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="fwdSimulateHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h6 fw-bold mb-0" id="fwdSimulateHeading">
+            <i class="fa-solid fa-paper-plane text-secondary me-2" aria-hidden="true"></i>Test Forwarded Email Parser
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="fwdSimulateForm" class="d-flex flex-column gap-2">
+            <div>
+              <label for="simFromEmail" class="form-label small fw-semibold">From Email</label>
+              <input type="email" id="simFromEmail" class="form-control form-control-sm" value="{{ profile.allowed_senders[0] if profile.allowed_senders else '' }}" placeholder="you@university.edu" required>
+            </div>
+            <div>
+              <label for="simSubject" class="form-label small fw-semibold">Email Subject</label>
+              <input type="text" id="simSubject" class="form-control form-control-sm" placeholder="Fwd: Interview invitation at Acme Corp for Backend Engineer">
+            </div>
+            <div>
+              <label for="simBody" class="form-label small fw-semibold">Email Body (Parsed &amp; Discarded)</label>
+              <textarea id="simBody" class="form-control form-control-sm" rows="3" placeholder="Thank you for applying to Acme Corp for the Backend Engineer role. Assessment date: 2026-12-28."></textarea>
+            </div>
+            <button type="submit" id="btnSimulateFwd" class="btn btn-outline-primary btn-sm rounded-pill mt-1">
+              Parse into Pending Draft
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Pending Drafts Awaiting Confirmation -->
+    <div class="col-lg-7">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0">
+          <i class="fa-solid fa-inbox text-success me-2" aria-hidden="true"></i>2. Draft Tracker Entries Awaiting Confirmation
+        </h2>
+        <span class="badge bg-light text-dark border" id="pendingDraftsBadge">{{ drafts|length }} pending</span>
+      </div>
+
+      <div id="trackerDraftsList" class="d-flex flex-column gap-3">
+        {% if drafts %}
+          {% for d in drafts %}
+          <article class="card border-0 shadow-sm rounded-4 p-3 tracker-draft-card" data-draft-id="{{ d.id }}">
+            <div class="d-flex justify-content-between align-items-center mb-2 small">
+              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Pending Confirmation (Not Saved Yet)</span>
+              <span class="text-muted">From domain: {{ d.sender_domain or 'verified' }} &bull; Attachments ignored: {{ d.attachments_ignored_count }}</span>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="draftComp_{{ d.id }}">Company</label>
+                <input type="text" id="draftComp_{{ d.id }}" class="form-control form-control-sm draft-company" value="{{ d.detected_company }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="draftRole_{{ d.id }}">Role</label>
+                <input type="text" id="draftRole_{{ d.id }}" class="form-control form-control-sm draft-role" value="{{ d.detected_role }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="draftDate_{{ d.id }}">Detected Date</label>
+                <input type="date" id="draftDate_{{ d.id }}" class="form-control form-control-sm draft-date" value="{{ d.detected_date }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="draftStage_{{ d.id }}">Tracker Stage</label>
+                <select id="draftStage_{{ d.id }}" class="form-select form-select-sm draft-stage">
+                  {% for st in stages %}
+                  <option value="{{ st }}" {% if d.suggested_status == st %}selected{% endif %}>{{ st }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-success btn-sm rounded-pill px-4 btn-confirm-draft" data-draft-id="{{ d.id }}">
+                <i class="fa-solid fa-check me-1" aria-hidden="true"></i>Confirm &amp; Save to Tracker
+              </button>
+              <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3 btn-discard-draft" data-draft-id="{{ d.id }}">
+                Discard
+              </button>
+            </div>
+          </article>
+          {% endfor %}
+        {% else %}
+        <div class="card border-0 shadow-sm rounded-4 p-4 text-muted small">
+          No pending forwarded drafts right now. Forward an application email to your private address above to create a draft for confirmation.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const alertBox = document.getElementById("fwdAlertBanner");
+    const addrInput = document.getElementById("privateForwardingAddress");
+    const copyBtn = document.getElementById("btnCopyFwdAddr");
+    const rotateBtn = document.getElementById("btnRotateFwdAddr");
+    const senderForm = document.getElementById("fwdAddSenderForm");
+    const simForm = document.getElementById("fwdSimulateForm");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function showBanner(msg, kind) {
+      if (!alertBox) return;
+      alertBox.className = "alert alert-" + (kind || "info");
+      alertBox.textContent = msg;
+      alertBox.classList.remove("d-none");
+    }
+
+    if (copyBtn && addrInput) {
+      copyBtn.addEventListener("click", function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(addrInput.value || "");
+        }
+        showBanner("Forwarding address copied.", "success");
+      });
+    }
+
+    if (rotateBtn) {
+      rotateBtn.addEventListener("click", async function () {
+        const resp = await fetch("/api/tracker/forwarding/sender", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({ rotate: true }),
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success && addrInput) {
+          addrInput.value = data.profile.forwarding_address;
+          showBanner("Private forwarding address rotated.", "info");
+        }
+      });
+    }
+
+    if (senderForm) {
+      senderForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        const email = document.getElementById("fwdAllowedSenderInput").value;
+        const resp = await fetch("/api/tracker/forwarding/sender", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({ sender_email: email }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showBanner(data.message || "Could not add sender.", "danger");
+          return;
+        }
+        window.location.reload();
+      });
+    }
+
+    if (simForm) {
+      simForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        const resp = await fetch("/api/tracker/forwarding/inbound", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({
+            to: addrInput ? addrInput.value : "",
+            from: document.getElementById("simFromEmail").value,
+            subject: document.getElementById("simSubject").value,
+            body: document.getElementById("simBody").value,
+          }),
+        });
+        const data = await resp.json();
+        if (data.ignored) {
+          showBanner("Ignored safely: " + (data.reason || "unrecognized sender or address"), "warning");
+          return;
+        }
+        window.location.reload();
+      });
+    }
+
+    document.addEventListener("click", async function (evt) {
+      const confirmBtn = evt.target.closest(".btn-confirm-draft");
+      if (confirmBtn) {
+        const draftId = confirmBtn.getAttribute("data-draft-id");
+        const card = confirmBtn.closest(".tracker-draft-card");
+        const resp = await fetch("/api/tracker/forwarding/drafts/" + encodeURIComponent(draftId) + "/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({
+            company_name: card.querySelector(".draft-company").value,
+            role_title: card.querySelector(".draft-role").value,
+            application_date: card.querySelector(".draft-date").value,
+            status: card.querySelector(".draft-stage").value,
+          }),
+        });
+        if (resp.ok) {
+          window.location.reload();
+        } else {
+          const data = await resp.json().catch(() => ({}));
+          showBanner(data.message || "Could not confirm draft.", "danger");
+        }
+        return;
+      }
+
+      const discardBtn = evt.target.closest(".btn-discard-draft");
+      if (discardBtn) {
+        const draftId = discardBtn.getAttribute("data-draft-id");
+        const resp = await fetch("/api/tracker/forwarding/drafts/" + encodeURIComponent(draftId), {
+          method: "DELETE",
+          headers: { "X-CSRFToken": csrfToken },
+        });
+        if (resp.ok) window.location.reload();
+      }
+    });
+  })();
+</script>
+{% endblock %}
