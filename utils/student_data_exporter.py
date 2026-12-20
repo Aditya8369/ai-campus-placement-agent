@@ -52,6 +52,7 @@ _EXPORT_TABLE_ALLOWLIST = frozenset(
         "gd_practice_attempts",
         "student_courses",
         "hackathon_achievements",
+        "post_interview_journal_entries",
     }
 )
 
@@ -628,6 +629,55 @@ def _build_tracked_courses_query(cursor: sqlite3.Cursor, sid: str) -> Optional[T
     )
 
 
+def _build_post_interview_journal_query(cursor: sqlite3.Cursor, sid: str) -> Optional[Tuple[str, tuple]]:
+    cols = _table_columns(cursor, "post_interview_journal_entries")
+    wanted = [
+        c
+        for c in (
+            "id",
+            "company_name",
+            "round_type",
+            "outcome",
+            "interview_date",
+            "entry_month",
+            "questions_remembered_json",
+            "what_went_well",
+            "what_to_improve",
+            "themes_json",
+            "created_at",
+            "updated_at",
+        )
+        if c in cols
+    ]
+    if not wanted or "student_id" not in cols:
+        return None
+    return (
+        build_select_sql(
+            "post_interview_journal_entries",
+            columns=wanted,
+            where_sql="WHERE student_id = ?",
+            order_by_sql="ORDER BY interview_date DESC, updated_at DESC",
+            table_allowlist=_EXPORT_TABLE_ALLOWLIST,
+        ),
+        (sid,),
+    )
+
+
+def _transform_journal_row(rec: Dict[str, Any]) -> Dict[str, Any]:
+    out = dict(rec)
+    for json_col, out_col in (
+        ("questions_remembered_json", "questions_remembered"),
+        ("themes_json", "themes"),
+    ):
+        raw_val = out.pop(json_col, "[]")
+        try:
+            parsed = json.loads(raw_val) if isinstance(raw_val, str) else raw_val
+            out[out_col] = parsed if isinstance(parsed, list) else []
+        except Exception:
+            out[out_col] = []
+    return out
+
+
 _EXPORT_SECTIONS = (
     ("placement_analyses", "analyses", _build_analyses_query, _transform_analysis_row),
     ("job_applications", "job_applications", _build_applications_query, None),
@@ -643,6 +693,7 @@ _EXPORT_SECTIONS = (
     ("gd_practice_attempts", "gd_practice_attempts", _build_gd_attempts_query, _transform_gd_row),
     ("tracked_courses", "student_courses", _build_tracked_courses_query, None),
     ("hackathon_achievements", "hackathon_achievements", _build_hackathon_achievements_query, _transform_hackathon_achievement_row),
+    ("post_interview_journal_entries", "post_interview_journal_entries", _build_post_interview_journal_query, _transform_journal_row),
 )
 
 
@@ -661,6 +712,7 @@ def _build_summary_counts(counts: Dict[str, int]) -> Dict[str, int]:
         "gd_practice_attempts_count": counts.get("gd_practice_attempts", 0),
         "tracked_courses_count": counts.get("tracked_courses", 0),
         "hackathon_achievements_count": counts.get("hackathon_achievements", 0),
+        "post_interview_journal_entries_count": counts.get("post_interview_journal_entries", 0),
     }
 
 
@@ -795,6 +847,7 @@ def generate_student_data_zip_package(student_id: str) -> io.BytesIO:
             "gd_practice_attempts",
             "tracked_courses",
             "hackathon_achievements",
+            "post_interview_journal_entries",
         ):
             if manifest.get(extra_key):
                 zf.writestr(f"{extra_key}.json", json.dumps(manifest[extra_key], indent=2))

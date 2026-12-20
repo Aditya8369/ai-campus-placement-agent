@@ -1343,6 +1343,28 @@ def _migration_023_email_writing_practice(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_024_post_interview_journal(cursor: sqlite3.Cursor) -> None:
+    """Create post_interview_journal_entries table for private interview/rejection retrospectives (#2325)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS post_interview_journal_entries (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            company_name TEXT NOT NULL DEFAULT '',
+            round_type TEXT NOT NULL,
+            outcome TEXT NOT NULL DEFAULT 'completed',
+            interview_date TEXT NOT NULL,
+            entry_month TEXT NOT NULL,
+            questions_remembered_json TEXT NOT NULL DEFAULT '[]',
+            what_went_well TEXT NOT NULL,
+            what_to_improve TEXT NOT NULL,
+            themes_json TEXT NOT NULL DEFAULT '[]',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_pi_journal_student_month "
+        "ON post_interview_journal_entries(student_id, entry_month DESC, interview_date DESC)"
 def _migration_024_interviewer_style_column(cursor: sqlite3.Cursor) -> None:
     """Store selected interviewer style directly on interview sessions for cross-style comparison (#2324)."""
     cursor.execute("PRAGMA table_info(interviews)")
@@ -1388,6 +1410,7 @@ MIGRATIONS: List[Migration] = [
     Migration("023_hackathon_achievements", "Create hackathon_achievements table for hackathon/contest tracking and resume bullets", _migration_023_hackathon_achievements),
     Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
     Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
+    Migration("024_post_interview_journal", "Create post_interview_journal_entries table for private retrospective entries", _migration_024_post_interview_journal),
     Migration("024_interviewer_style_column", "Add interviewer_style column and index on interviews table (#2324)", _migration_024_interviewer_style_column),
 ]
 
