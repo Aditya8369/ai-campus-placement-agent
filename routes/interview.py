@@ -3942,6 +3942,14 @@ def pre_interview_routine_view():
     return render_template("pre_interview_routine.html", routine=routine)
 
 
+@interview_bp.route("/interview/calm-reset", methods=["GET"])
+def calm_reset_view():
+    """Render the stateless 2-minute guided breathing reset and pre-interview checklist (#2315)."""
+    from utils.calm_reset_service import get_calm_reset_config
+
+    return render_template("calm_reset.html", reset_config=get_calm_reset_config())
+
+
 @interview_bp.route("/api/interview/calm-routine", methods=["GET"])
 def api_pre_interview_routine():
     """Return structured 5-minute pre-interview routine and campus support contacts (#1945)."""
