@@ -21,12 +21,16 @@ Key Capabilities:
    - Sets 'Content-Encoding: br' or 'gzip' and properly adds 'Vary: Accept-Encoding'.
 """
 
+import email.utils
 import gzip
 import hashlib
 import logging
+import os
 import re
+import time
+from datetime import timezone
 from pathlib import Path
-from typing import Any, Dict, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Optional, Sequence, Set, Tuple, Union
 
 try:
     import brotli  # type: ignore[import-not-found]
@@ -241,7 +245,19 @@ def apply_cache_headers(
 
     # Personal data, authenticated sessions, or dynamic HTML/API pages
     content_type = response.headers.get("Content-Type", "").lower()
-    if is_authenticated or "text/html" in content_type or path.startswith("/api/"):
+    if is_authenticated:
+        response.headers["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        _add_vary_cookie(response)
+        return response
+
+    existing_cc = (response.headers.get("Cache-Control") or "").lower()
+    has_validators = "ETag" in response.headers or "Last-Modified" in response.headers
+    if "public" in existing_cc and has_validators:
+        return response
+
+    if "text/html" in content_type or path.startswith("/api/"):
         response.headers["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -253,3 +269,216 @@ def apply_cache_headers(
         response.headers["Expires"] = "0"
 
     return response
+
+
+STATIC_DATA_CACHE_CONTROL = "public, max-age=300, must-revalidate"
+PRIVATE_NO_STORE_CACHE_CONTROL = "private, no-cache, no-store, must-revalidate"
+_PROCESS_START_EPOCH = int(time.time())
+
+
+def _add_vary_cookie(response: Any) -> None:
+    vary = response.headers.get("Vary", "")
+    parts = [p.strip() for p in vary.split(",") if p.strip()]
+    if not any(p.lower() == "cookie" for p in parts):
+        parts.append("Cookie")
+        response.headers["Vary"] = ", ".join(parts)
+
+
+def _iter_stat_targets(source_paths: Sequence[Union[str, Path]]) -> Tuple[Tuple[str, int, int], ...]:
+    records = []
+    for raw in source_paths:
+        if not raw:
+            continue
+        p = Path(raw)
+        if not p.exists():
+            continue
+        if p.is_file():
+            st = p.stat()
+            records.append((p.as_posix(), int(st.st_size), int(st.st_mtime_ns)))
+        elif p.is_dir():
+            for child in sorted(p.iterdir()):
+                if child.is_file():
+                    st = child.stat()
+                    records.append((child.as_posix(), int(st.st_size), int(st.st_mtime_ns)))
+    return tuple(records)
+
+
+def compute_conditional_validators(
+    source_paths: Sequence[Union[str, Path]],
+    cache_key: str = "",
+    extra_fingerprint: str = "",
+) -> Tuple[str, str, int]:
+    """
+    Compute deterministic `(etag, last_modified_http, last_modified_ts)` from static
+    data/template file stats without reading or rendering the page body (#2314).
+    """
+    records = _iter_stat_targets(source_paths)
+    hasher = hashlib.sha256()
+    hasher.update(str(cache_key or "").encode("utf-8"))
+    if extra_fingerprint:
+        hasher.update(b"|")
+        hasher.update(str(extra_fingerprint).encode("utf-8"))
+
+    max_mtime_ns = 0
+    for path_str, size, mtime_ns in records:
+        hasher.update(f"|{path_str}:{size}:{mtime_ns}".encode("utf-8"))
+        if mtime_ns > max_mtime_ns:
+            max_mtime_ns = mtime_ns
+
+    etag = f'W/"{hasher.hexdigest()[:24]}"'
+    last_modified_ts = int(max_mtime_ns // 1_000_000_000) if max_mtime_ns > 0 else _PROCESS_START_EPOCH
+    last_modified_http = email.utils.formatdate(last_modified_ts, usegmt=True)
+    return etag, last_modified_http, last_modified_ts
+
+
+def _normalize_etag(raw: str) -> str:
+    val = (raw or "").strip()
+    if val.startswith(("W/", "w/")):
+        val = val[2:].strip()
+    return val
+
+
+def matches_if_none_match(header_value: Optional[str], current_etag: str) -> bool:
+    """RFC 9110 weak comparison matching for `If-None-Match`."""
+    if not header_value or not current_etag:
+        return False
+    cleaned = header_value.strip()
+    if cleaned == "*":
+        return True
+    target = _normalize_etag(current_etag)
+    if not target:
+        return False
+    return any(_normalize_etag(part) == target for part in cleaned.split(","))
+
+
+def matches_if_modified_since(header_value: Optional[str], last_modified_ts: int) -> bool:
+    """Return True when resource `last_modified_ts` is not newer than `If-Modified-Since`."""
+    if not header_value:
+        return False
+    try:
+        dt = email.utils.parsedate_to_datetime(header_value.strip())
+    except (TypeError, ValueError):
+        return False
+    if dt is None:
+        return False
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    ims_ts = int(dt.timestamp())
+    return int(last_modified_ts) <= ims_ts
+
+
+def _get_header(request: Any, name: str) -> Optional[str]:
+    headers = getattr(request, "headers", None)
+    if not headers:
+        return None
+    if hasattr(headers, "get"):
+        val = headers.get(name)
+        if val is not None:
+            return val
+        lower = name.lower()
+        for k, v in headers.items():
+            if str(k).lower() == lower:
+                return v
+    return None
+
+
+def is_conditional_cache_hit(request: Any, etag: str, last_modified_ts: int) -> bool:
+    """Evaluate `If-None-Match` / `If-Modified-Since` on GET/HEAD requests."""
+    method = str(getattr(request, "method", "GET") or "GET").upper()
+    if method not in ("GET", "HEAD"):
+        return False
+
+    if_none_match = _get_header(request, "If-None-Match")
+    if if_none_match is not None and str(if_none_match).strip() != "":
+        return matches_if_none_match(str(if_none_match), etag)
+
+    if_modified_since = _get_header(request, "If-Modified-Since")
+    if if_modified_since is not None and str(if_modified_since).strip() != "":
+        return matches_if_modified_since(str(if_modified_since), last_modified_ts)
+
+    return False
+
+
+def attach_conditional_cache_headers(
+    response: Any,
+    etag: str,
+    last_modified_http: str,
+    is_user_specific: bool = False,
+    public_cache_control: str = STATIC_DATA_CACHE_CONTROL,
+) -> Any:
+    """
+    Attach ETag and Last-Modified headers cleanly, while enforcing strict private
+    non-shared Cache-Control whenever `is_user_specific` is True (#2314).
+    """
+    if is_user_specific:
+        response.headers["Cache-Control"] = PRIVATE_NO_STORE_CACHE_CONTROL
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        _add_vary_cookie(response)
+        return response
+
+    response.headers["ETag"] = etag
+    response.headers["Last-Modified"] = last_modified_http
+    response.headers["Cache-Control"] = public_cache_control
+    return response
+
+
+def serve_with_conditional_cache(
+    request: Any,
+    source_paths: Sequence[Union[str, Path]],
+    builder_fn: Callable[[], Any],
+    cache_key: str = "",
+    extra_fingerprint: str = "",
+    is_user_specific: bool = False,
+    public_cache_control: str = STATIC_DATA_CACHE_CONTROL,
+    response_factory: Optional[Callable[[bytes, int], Any]] = None,
+) -> Any:
+    """
+    Short-circuit matching `If-None-Match` or `If-Modified-Since` requests with HTTP 304
+    WITHOUT invoking `builder_fn` / template rendering for static data pages, and guarantee
+    user-specific views are never cached by shared caches (#2314).
+    """
+    etag, last_modified_http, last_modified_ts = compute_conditional_validators(
+        source_paths=source_paths,
+        cache_key=cache_key,
+        extra_fingerprint=extra_fingerprint,
+    )
+
+    if not is_user_specific and is_conditional_cache_hit(request, etag, last_modified_ts):
+        if response_factory is not None:
+            resp304 = response_factory(b"", 304)
+        else:
+            from flask import Response
+
+            resp304 = Response(b"", status=304)
+        return attach_conditional_cache_headers(
+            resp304,
+            etag=etag,
+            last_modified_http=last_modified_http,
+            is_user_specific=False,
+            public_cache_control=public_cache_control,
+        )
+
+    built = builder_fn()
+    if response_factory is not None and not hasattr(built, "headers"):
+        resp = response_factory(built, 200)
+    elif hasattr(built, "headers") and hasattr(built, "status_code"):
+        resp = built
+    else:
+        from flask import make_response
+
+        resp = make_response(built)
+
+    if 200 <= int(getattr(resp, "status_code", 200)) < 300:
+        attach_conditional_cache_headers(
+            resp,
+            etag=etag,
+            last_modified_http=last_modified_http,
+            is_user_specific=is_user_specific,
+            public_cache_control=public_cache_control,
+        )
+    elif is_user_specific:
+        resp.headers["Cache-Control"] = PRIVATE_NO_STORE_CACHE_CONTROL
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["Expires"] = "0"
+    return resp
