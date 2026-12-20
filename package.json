@@ -1,5 +1,17 @@
 {
+  "name": "ai-campus-placement-agent",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:node": "node --test tests/js/*.test.mjs",
+    "test:all": "vitest run && node --test tests/js/*.test.mjs"
+  },
   "dependencies": {
     "@vercel/analytics": "^2.0.1"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1",
+    "vitest": "^2.1.8"
   }
 }

@@ -188,5 +188,5 @@
 </div>
 
 <script id="phoneScreeningQuestionsData" type="application/json">{{ state.questions|tojson }}</script>
-<script src="{{ url_for('static', filename='js/phone_screening.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/phone_screening.js') }}"></script>
 {% endblock %}
