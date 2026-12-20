@@ -13,18 +13,62 @@ import re
 import time
 from typing import List, Optional, Tuple, Union, Dict, Any
 from xml.etree import ElementTree as ET
-from PyPDF2 import PdfReader
-from PyPDF2.errors import PdfReadError
 
-try:
-    from PyPDF2.errors import DependencyError as _PyPDF2DependencyError
-except ImportError:  # pragma: no cover
-    _PyPDF2DependencyError = ()
+# Heavy document libraries are imported lazily inside the functions that parse files (#2319).
+# Module-level names remain available as patch targets for unit tests.
+PdfReader = None
+docx = None
 
-try:
-    from PyPDF2.errors import FileNotDecryptedError as _PyPDF2FileNotDecryptedError
-except ImportError:  # pragma: no cover
-    _PyPDF2FileNotDecryptedError = ()
+
+def _get_pdf_reader_class():
+    if PdfReader is not None:
+        return PdfReader
+    from PyPDF2 import PdfReader as _PdfReader
+
+    return _PdfReader
+
+
+def _get_pdf_read_error_type():
+    try:
+        from PyPDF2.errors import PdfReadError as _PdfReadError
+
+        return _PdfReadError
+    except Exception:
+        return ()
+
+
+def _get_pypdf2_encryption_error_types():
+    dep_err = ()
+    dec_err = ()
+    try:
+        from PyPDF2.errors import DependencyError as _DepErr
+
+        dep_err = _DepErr
+    except Exception:
+        pass
+    try:
+        from PyPDF2.errors import FileNotDecryptedError as _DecErr
+
+        dec_err = _DecErr
+    except Exception:
+        pass
+    return dep_err, dec_err
+
+
+def _get_docx_module_and_error():
+    mod = docx
+    if mod is None:
+        try:
+            import docx as _docx
+
+            mod = _docx
+        except ImportError:
+            return None, Exception
+    try:
+        from docx.opc.exceptions import PackageNotFoundError as _PkgNotFoundError
+    except Exception:
+        _PkgNotFoundError = Exception
+    return mod, _PkgNotFoundError
 
 import config
 from utils.malware_scanner import (
@@ -47,13 +91,6 @@ from utils.resume_section_parser import (
     ResumeParseValidationError,
     validate_pasted_resume_text,
 )
-
-try:
-    import docx
-    from docx.opc.exceptions import PackageNotFoundError
-except ImportError:  # pragma: no cover
-    docx = None
-    PackageNotFoundError = Exception
 
 logger = logging.getLogger(__name__)
 
@@ -86,9 +123,10 @@ IMAGE_ONLY_PDF_MESSAGE = (
 
 def _is_pdf_encryption_error(exc: Exception, raw_bytes: Optional[bytes] = None) -> bool:
     """Return True if an exception indicates an encrypted or password-protected PDF."""
-    if _PyPDF2FileNotDecryptedError and isinstance(exc, _PyPDF2FileNotDecryptedError):
+    dep_err, dec_err = _get_pypdf2_encryption_error_types()
+    if dec_err and isinstance(exc, dec_err):
         return True
-    if _PyPDF2DependencyError and isinstance(exc, _PyPDF2DependencyError):
+    if dep_err and isinstance(exc, dep_err):
         msg_lower = str(exc).lower()
         if any(term in msg_lower for term in ("pycryptodome", "aes", "crypt", "decrypt", "encrypt")):
             return True
@@ -121,8 +159,10 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
     except MalwareScanError as exc:
         raise ResumeExtractionError(str(exc), status_code=503) from exc
 
+    pdf_reader_cls = _get_pdf_reader_class()
+    pdf_read_error = _get_pdf_read_error_type()
     try:
-        reader = PdfReader(io.BytesIO(file_bytes))
+        reader = pdf_reader_cls(io.BytesIO(file_bytes))
         if getattr(reader, "is_encrypted", False):
             raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400)
         pages = list(reader.pages)
@@ -131,7 +171,7 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
     except Exception as exc:
         if _is_pdf_encryption_error(exc, file_bytes):
             raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400) from exc
-        if isinstance(exc, PdfReadError):
+        if pdf_read_error and isinstance(exc, pdf_read_error):
             raise ResumeExtractionError(
                 "The uploaded PDF is corrupted or unreadable. Please check the file and try again."
             ) from exc
@@ -516,11 +556,13 @@ def extract_text_from_pdf(pdf_source: Union[str, bytes, bytearray, io.BytesIO]) 
 
     text_content = ""
     min_chars = getattr(config, "MIN_PDF_TEXT_CHARS", getattr(config, "MIN_PDF_EXTRACTED_CHARS", MIN_PDF_EXTRACTED_CHARS))
+    pdf_reader_cls = _get_pdf_reader_class()
+    pdf_read_error = _get_pdf_read_error_type()
     try:
         logger.info(f"Initiating text extraction from PDF: {source_label}")
         if isinstance(pdf_stream, io.BytesIO):
             pdf_stream.seek(0)
-        reader = PdfReader(pdf_stream)
+        reader = pdf_reader_cls(pdf_stream)
 
         if getattr(reader, "is_encrypted", False):
             raise PasswordProtectedPDFError()
@@ -614,7 +656,7 @@ def extract_text_from_pdf(pdf_source: Union[str, bytes, bytearray, io.BytesIO]) 
     except (ScannedPDFError, ValueError) as ve:
         logger.error("Validation error reading PDF: %s", str(ve))
         raise ve
-    except PdfReadError as pre:
+    except pdf_read_error as pre:
         if _is_pdf_encryption_error(pre):
             logger.warning("Rejected password-protected PDF after parser decryption failure.")
             raise PasswordProtectedPDFError() from pre
@@ -719,7 +761,7 @@ def extract_pdf_with_ocr_metadata(
     ocr_enabled = bool(getattr(config, "ENABLE_OCR_FALLBACK", False))
     min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
 
-    reader = PdfReader(pdf_path)
+    reader = _get_pdf_reader_class()(pdf_path)
     native_parts = []
     for page in reader.pages:
         txt = page.extract_text() or ""
@@ -775,7 +817,8 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
         ValueError: If file is malformed, password-locked, empty, or fails validation checks.
         RuntimeError: For other unexpected document processing errors.
     """
-    if docx is None:
+    docx_mod, pkg_not_found_err = _get_docx_module_and_error()
+    if docx_mod is None:
         logger.error("python-docx package is not available for DOCX parsing.")
         raise ImportError(
             "DOCX parsing support requires the 'python-docx' library. Please install python-docx."
@@ -816,11 +859,11 @@ def extract_text_from_docx(docx_source: Union[str, io.BytesIO, bytes, bytearray]
         scan_upload_before_parsing(file_bytes=raw_docx, filename="uploaded.docx")
 
     try:
-        doc = docx.Document(docx_source)
+        doc = docx_mod.Document(docx_source)
     except FileNotFoundError:
         logger.error(f"DOCX file not found: {docx_source}")
         raise FileNotFoundError(f"Resume file was not found at path: {docx_source}")
-    except PackageNotFoundError as pnfe:
+    except pkg_not_found_err as pnfe:
         logger.error(f"DOCX package corrupted or not a valid zip archive: {pnfe}")
         raise ValueError(
             "The uploaded file is not a valid or readable Word document (.docx). "

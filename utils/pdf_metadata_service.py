@@ -4,14 +4,24 @@ import re
 import logging
 from typing import Any, Dict, Optional, Tuple, Union
 
-try:
-    from pypdf import PdfReader, PdfWriter
-except ImportError:
+PdfReader = None
+PdfWriter = None
+
+
+def _get_pdf_reader_writer():
+    if PdfReader is not None and PdfWriter is not None:
+        return PdfReader, PdfWriter
     try:
-        from PyPDF2 import PdfReader, PdfWriter
+        from pypdf import PdfReader as _PdfReader, PdfWriter as _PdfWriter
+
+        return _PdfReader, _PdfWriter
     except ImportError:
-        PdfReader = None
-        PdfWriter = None
+        try:
+            from PyPDF2 import PdfReader as _PdfReader, PdfWriter as _PdfWriter
+
+            return _PdfReader, _PdfWriter
+        except ImportError:
+            return None, None
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +169,8 @@ def read_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> Dict[str, Op
         "mod_date": None,
     }
 
-    if PdfReader is None:
+    pdf_reader_cls, _ = _get_pdf_reader_writer()
+    if pdf_reader_cls is None:
         try:
             raw = _read_raw_pdf_bytes(file_input)
             if not raw or not raw.lstrip().startswith(b"%PDF-"):
@@ -175,15 +186,15 @@ def read_pdf_metadata(file_input: Union[str, bytes, io.BytesIO]) -> Dict[str, Op
         if isinstance(file_input, str):
             if not os.path.exists(file_input) or os.path.getsize(file_input) == 0:
                 return metadata
-            reader = PdfReader(file_input)
+            reader = pdf_reader_cls(file_input)
         elif isinstance(file_input, (bytes, bytearray)):
             if len(file_input) == 0:
                 return metadata
-            reader = PdfReader(io.BytesIO(bytes(file_input)))
+            reader = pdf_reader_cls(io.BytesIO(bytes(file_input)))
         elif isinstance(file_input, io.BytesIO):
             pos = file_input.tell()
             file_input.seek(0)
-            reader = PdfReader(file_input)
+            reader = pdf_reader_cls(file_input)
             file_input.seek(pos)
 
         if reader and reader.metadata:
@@ -412,7 +423,8 @@ def strip_pdf_metadata(file_input: Union[str, bytes, bytearray, io.BytesIO]) -> 
     removed or blanked (author, title, subject, keywords, creator, producer,
     creation/mod dates, and software/file paths) while keeping page text intact (#1996).
     """
-    if PdfReader is None or PdfWriter is None:
+    pdf_reader_cls, pdf_writer_cls = _get_pdf_reader_writer()
+    if pdf_reader_cls is None or pdf_writer_cls is None:
         raw_bytes = _read_raw_pdf_bytes(file_input)
         cleaned_bytes = _blank_pdf_info_bytes_in_place(raw_bytes)
         out_stream = io.BytesIO(cleaned_bytes)
@@ -421,18 +433,18 @@ def strip_pdf_metadata(file_input: Union[str, bytes, bytearray, io.BytesIO]) -> 
 
     reader = None
     if isinstance(file_input, str):
-        reader = PdfReader(file_input)
+        reader = pdf_reader_cls(file_input)
     elif isinstance(file_input, (bytes, bytearray)):
-        reader = PdfReader(io.BytesIO(bytes(file_input)))
+        reader = pdf_reader_cls(io.BytesIO(bytes(file_input)))
     elif isinstance(file_input, io.BytesIO):
         pos = file_input.tell()
         file_input.seek(0)
-        reader = PdfReader(file_input)
+        reader = pdf_reader_cls(file_input)
         file_input.seek(pos)
     else:
         raise ValueError("Invalid file_input type for strip_pdf_metadata")
 
-    writer = PdfWriter()
+    writer = pdf_writer_cls()
     for page in reader.pages:
         try:
             # Remove page-level XMP /Metadata if copied from the original page object

@@ -1,7 +1,11 @@
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
-from bs4 import BeautifulSoup, Tag
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup, Tag
 
 
 NAMED_COLORS: Dict[str, str] = {
@@ -224,6 +228,8 @@ def audit_html_accessibility(
       5. Images must declare `alt` attributes
       6. Inline style foreground/background contrast ratios (>= 4.5:1)
     """
+    from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(html_content, "html.parser")
     violations: List[AccessibilityViolation] = []
 
