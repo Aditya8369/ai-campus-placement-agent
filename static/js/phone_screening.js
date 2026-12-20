@@ -1,11 +1,21 @@
-(function () {
+import {
+  MAX_SCREENING_SECONDS,
+  computeQuestionProgressPct,
+  countWords,
+  evaluateChecklistReadiness,
+  formatMmSs,
+  formatWordCountLabel,
+  stepCountdown,
+} from "./modules/screening_timer.js";
+
+function initPhoneScreening() {
   "use strict";
 
   const root = document.getElementById("phoneScreeningRoot");
   if (!root) return;
 
   const LOCAL_CHECKLIST_KEY = "phone_screening_checklist_v1";
-  const MAX_SECONDS = 300;
+  const MAX_SECONDS = MAX_SCREENING_SECONDS;
 
   let questions = [];
   try {
@@ -49,11 +59,14 @@
       .replace(/'/g, "&#39;");
   }
 
-  function formatMmSs(totalSec) {
-    const clamped = Math.max(0, Math.floor(totalSec));
-    const m = String(Math.floor(clamped / 60)).padStart(2, "0");
-    const s = String(clamped % 60).padStart(2, "0");
-    return `${m}:${s}`;
+  function refreshChecklistBadge() {
+    const checkedIds = checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
+    const readiness = evaluateChecklistReadiness(checkedIds, checkboxes.length);
+    if (checklistCountEl) checklistCountEl.textContent = String(readiness.checkedCount);
+    if (checklistBadgeEl) {
+      checklistBadgeEl.className = `badge rounded-pill ${readiness.isReady ? "bg-success" : "bg-secondary"} px-3 py-2`;
+    }
+    return checkedIds;
   }
 
   // Quiet-call checklist persistence
@@ -61,16 +74,6 @@
   const checklistCountEl = document.getElementById("quietChecklistCount");
   const checklistBadgeEl = document.getElementById("quietChecklistBadge");
   const savedNoticeEl = document.getElementById("checklistSavedNotice");
-
-  function refreshChecklistBadge() {
-    const checkedIds = checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
-    if (checklistCountEl) checklistCountEl.textContent = String(checkedIds.length);
-    if (checklistBadgeEl) {
-      const ready = checkedIds.length === checkboxes.length && checkboxes.length > 0;
-      checklistBadgeEl.className = `badge rounded-pill ${ready ? "bg-success" : "bg-secondary"} px-3 py-2`;
-    }
-    return checkedIds;
-  }
 
   // Hydrate from localStorage only if server rendered zero checked items
   if (checkboxes.length && checkboxes.every((cb) => !cb.checked)) {
@@ -133,9 +136,8 @@
 
   function updateWordCount() {
     if (!answerInput || !wordCounter) return;
-    const text = answerInput.value.trim();
-    const count = text ? text.split(/\s+/).filter(Boolean).length : 0;
-    wordCounter.textContent = `${count} word${count === 1 ? "" : "s"}`;
+    const count = countWords(answerInput.value);
+    wordCounter.textContent = formatWordCountLabel(count);
   }
 
   function saveCurrentDraft() {
@@ -161,7 +163,7 @@
       tipEl.innerHTML = `<i class="fa-regular fa-lightbulb text-warning me-1" aria-hidden="true"></i>Tip: ${escapeHtml(q.tip || "")}`;
     }
     if (progressBar) {
-      const pct = Math.round(((currentIdx + 1) / questions.length) * 100);
+      const pct = computeQuestionProgressPct(currentIdx, questions.length);
       progressBar.style.width = `${pct}%`;
       progressBar.setAttribute("aria-valuenow", String(currentIdx + 1));
     }
@@ -178,10 +180,11 @@
     isCallActive = true;
     clearInterval(timerInterval);
     timerInterval = setInterval(() => {
-      elapsedSeconds += 1;
-      timerSecondsLeft = Math.max(0, MAX_SECONDS - elapsedSeconds);
-      if (timerDisplay) timerDisplay.textContent = formatMmSs(timerSecondsLeft);
-      if (timerSecondsLeft === 0) {
+      const tick = stepCountdown(elapsedSeconds, MAX_SECONDS, 1);
+      elapsedSeconds = tick.elapsedSeconds;
+      timerSecondsLeft = tick.secondsLeft;
+      if (timerDisplay) timerDisplay.textContent = tick.formattedTime;
+      if (tick.expired) {
         clearInterval(timerInterval);
         isCallActive = false;
         submitScreeningRun();
@@ -443,4 +446,12 @@
   }
 
   renderQuestion(0);
-})();
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initPhoneScreening);
+  } else {
+    initPhoneScreening();
+  }
+}

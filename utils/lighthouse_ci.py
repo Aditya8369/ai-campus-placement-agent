@@ -30,8 +30,10 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
-from bs4 import BeautifulSoup
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 # Ensure project root is in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -239,6 +241,8 @@ def compute_heuristic_scores(
     2. Best Practices (doctype, charset, viewport, rel=noopener, HTTPS assets).
     3. Performance (page weight, response time, DOM node complexity).
     """
+    from bs4 import BeautifulSoup
+
     soup = BeautifulSoup(html, "html.parser")
     details: Dict[str, Any] = {"a11y_issues": [], "bp_issues": [], "perf_metrics": {}}
 

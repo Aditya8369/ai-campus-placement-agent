@@ -13,6 +13,7 @@ import contextvars
 import json
 import logging
 import os
+import types as _py_types
 from typing import Any, Callable, Dict, Iterator, Optional, TypeVar
 
 import config
@@ -334,11 +335,104 @@ def build_configured_gemini_client(api_key: str, timeout: Optional[float] = None
         return genai.Client(api_key=api_key)
 
 
+_STUB_PROVIDER_NAMES = frozenset({"fake", "stub", "mock", "test", "offline", "deterministic"})
+
+
+def _is_stub_mode_configured() -> bool:
+    """Return True when configuration selects the deterministic offline AI stub."""
+    for env_key in ("AI_STUB_ENABLED", "USE_AI_STUB"):
+        raw_flag = os.getenv(env_key)
+        if raw_flag is not None and raw_flag.strip().lower() in ("1", "true", "yes", "on"):
+            return True
+
+    raw_provider = (
+        os.getenv("LLM_PROVIDER")
+        or os.getenv("AI_PROVIDER")
+        or ""
+    ).strip().lower()
+    if raw_provider in _STUB_PROVIDER_NAMES:
+        return True
+
+    try:
+        from flask import current_app, has_app_context
+
+        if has_app_context():
+            flag = current_app.config.get("AI_STUB_ENABLED") or current_app.config.get("USE_AI_STUB")
+            if isinstance(flag, bool) and flag:
+                return True
+            if isinstance(flag, str) and flag.strip().lower() in ("1", "true", "yes", "on"):
+                return True
+            app_prov = str(
+                current_app.config.get("LLM_PROVIDER")
+                or current_app.config.get("AI_PROVIDER")
+                or ""
+            ).strip().lower()
+            if app_prov in _STUB_PROVIDER_NAMES:
+                return True
+    except Exception:
+        pass
+
+    if getattr(config, "AI_STUB_ENABLED", False):
+        return True
+    cfg_prov = str(
+        getattr(config, "LLM_PROVIDER", "") or getattr(config, "AI_PROVIDER", "")
+    ).strip().lower()
+    return cfg_prov in _STUB_PROVIDER_NAMES
+
+
+class StubGeminiResponse:
+    """Minimal google-genai GenerateContentResponse-compatible stub wrapper."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        part = _py_types.SimpleNamespace(text=text)
+        self.candidates = [] if not text else [{"content": {"parts": [part]}}]
+        self.usage_metadata = None
+
+
+class _StubGeminiModels:
+    def __init__(self) -> None:
+        from utils.llm.fake_provider import FakeLLMProvider
+
+        self._provider = FakeLLMProvider()
+
+    def generate_content(self, *, model: str = "fake-llm-v1", contents: Any = "", config: Any = None, **_: Any):
+        from utils.llm.base import LLMRequest
+
+        sys_instr = getattr(config, "system_instruction", "") if config is not None else ""
+        mime = getattr(config, "response_mime_type", "") if config is not None else ""
+        req = LLMRequest(
+            prompt=str(contents or ""),
+            system_instruction=str(sys_instr or ""),
+            model=model,
+            feature="analysis",
+        )
+        if str(mime).lower() == "application/json":
+            resp = self._provider.generate_json(req)
+        else:
+            resp = self._provider.generate_text(req)
+        return StubGeminiResponse(resp.text)
+
+    def generate_content_stream(self, **kwargs: Any):
+        yield self.generate_content(**kwargs)
+
+
+class StubGeminiClient:
+    """Deterministic stub client matching `google.genai.Client` for config-driven testing."""
+
+    def __init__(self) -> None:
+        self.models = _StubGeminiModels()
+
+
 def build_gemini_client(timeout: Optional[float] = None) -> Any:
     """
-    Constructs a live `google.genai.Client` using `config.GEMINI_API_KEY`.
+    Constructs a live `google.genai.Client` using `config.GEMINI_API_KEY`, or
+    returns `StubGeminiClient` when deterministic stub mode is enabled in configuration.
     Raises `AIAuthError` if credentials are missing or left as template placeholders.
     """
+    if _is_stub_mode_configured():
+        return StubGeminiClient()
+
     api_key = getattr(config, "GEMINI_API_KEY", "")
     if not api_key or api_key == _PLACEHOLDER_KEY:
         logger.error("GEMINI_API_KEY is not configured in .env file.")

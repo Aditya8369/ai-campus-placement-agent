@@ -177,8 +177,17 @@ DATABASE_URL = (
 
 # API & Security Keys
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", os.getenv("AI_PROVIDER", "gemini")).strip().lower() or "gemini"
+AI_STUB_ENABLED = (
+    os.getenv("AI_STUB_ENABLED", os.getenv("USE_AI_STUB", "false")).strip().lower()
+    in ("1", "true", "yes", "on")
+)
+LLM_PROVIDER = (
+    "stub"
+    if AI_STUB_ENABLED
+    else (os.getenv("LLM_PROVIDER", os.getenv("AI_PROVIDER", "gemini")).strip().lower() or "gemini")
+)
 AI_PROVIDER = LLM_PROVIDER
+AI_STUB_RESPONSE = os.getenv("AI_STUB_RESPONSE", os.getenv("FAKE_LLM_RESPONSE", ""))
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
@@ -590,11 +599,19 @@ CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(1.0, float(os.getenv("CODING_PROFIL
 CODING_PROFILE_CACHE_TTL_SECONDS = max(60, int(os.getenv("CODING_PROFILE_CACHE_TTL_SECONDS", "900")))
 CODING_PROFILE_REQUEST_TIMEOUT_SECONDS = max(1, int(os.getenv("CODING_PROFILE_REQUEST_TIMEOUT_SECONDS", "8")))
 
+# SQLite Online Backup & Retention defaults (#2318)
+BACKUP_RETENTION_DAYS = max(0, int(os.getenv("BACKUP_RETENTION_DAYS", "7")))
+BACKUP_MIN_PRESERVED = max(0, int(os.getenv("BACKUP_MIN_PRESERVED", "3")))
+BACKUP_MAX_BACKUPS = max(0, int(os.getenv("BACKUP_MAX_BACKUPS", "0")))
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
     IS_SERVERLESS = IS_SERVERLESS
     BACKUP_FOLDER = str(BACKUP_DIR)
+    BACKUP_RETENTION_DAYS = BACKUP_RETENTION_DAYS
+    BACKUP_MIN_PRESERVED = BACKUP_MIN_PRESERVED
+    BACKUP_MAX_BACKUPS = BACKUP_MAX_BACKUPS
     DATABASE_PATH = str(DATABASE_PATH)
     UPLOAD_FOLDER = str(UPLOAD_FOLDER)
     REPORT_FOLDER = str(REPORT_FOLDER)
@@ -611,6 +628,8 @@ class Config:
     GEMINI_REQUEST_TIMEOUT = GEMINI_REQUEST_TIMEOUT
     LLM_PROVIDER = LLM_PROVIDER
     AI_PROVIDER = AI_PROVIDER
+    AI_STUB_ENABLED = AI_STUB_ENABLED
+    AI_STUB_RESPONSE = AI_STUB_RESPONSE
     OPENAI_API_KEY = OPENAI_API_KEY
     OPENAI_BASE_URL = OPENAI_BASE_URL
     OPENAI_MODEL = OPENAI_MODEL

@@ -129,28 +129,41 @@ def get_company_profile(company_name: str):
     """
     Returns company hiring details from data/companies.json for the preview explorer modal.
     Enriched with source metadata, verification status, freshness indicators,
-    and frequently asked interview questions (#694).
+    and frequently asked interview questions (#694, #2314).
     """
-    companies_file = Path(config.BASE_DIR) / "data" / "companies.json"
-    try:
-        faqs = get_frequently_asked_questions(company_name)
-        if companies_file.exists():
-            from utils.dataset_cache_manager import load_cached_json
+    from utils.response_optimizer import serve_with_conditional_cache
 
-            data = load_cached_json(companies_file)
-            if company_name in data:
-                raw_details = data[company_name]
-                enriched_details = enrich_company_hiring_guide(company_name, raw_details)
-                enriched_details["frequently_asked_questions"] = faqs
-                return jsonify({
-                    "success": True,
-                    "company": company_name,
-                    "details": enriched_details,
-                    "frequently_asked_questions": faqs,
-                })
-    except Exception as e:
-        logger.error(f"Error fetching company details for {company_name}: {e}")
-    return jsonify({"success": False, "error": f"Profile for '{company_name}' not found."}), 404
+    companies_file = Path(config.BASE_DIR) / "data" / "companies.json"
+    prep_file = Path(config.BASE_DIR) / "data" / "company_interview_prep.json"
+
+    def _build_company_profile():
+        try:
+            faqs = get_frequently_asked_questions(company_name)
+            if companies_file.exists():
+                from utils.dataset_cache_manager import load_cached_json
+
+                data = load_cached_json(companies_file)
+                if company_name in data:
+                    raw_details = data[company_name]
+                    enriched_details = enrich_company_hiring_guide(company_name, raw_details)
+                    enriched_details["frequently_asked_questions"] = faqs
+                    return jsonify({
+                        "success": True,
+                        "company": company_name,
+                        "details": enriched_details,
+                        "frequently_asked_questions": faqs,
+                    })
+        except Exception as e:
+            logger.error(f"Error fetching company details for {company_name}: {e}")
+        return jsonify({"success": False, "error": f"Profile for '{company_name}' not found."}), 404
+
+    return serve_with_conditional_cache(
+        request,
+        source_paths=[companies_file, prep_file],
+        builder_fn=_build_company_profile,
+        cache_key=f"api_company:{company_name}",
+        is_user_specific=False,
+    )
 
 
 @jobs_bp.route("/api/company/<company_name>/eligibility", methods=["POST", "GET"])
@@ -788,11 +801,13 @@ def api_recently_viewed_jobs():
 @jobs_bp.route("/companies", methods=["GET"])
 def companies_search_view():
     """
-    Company Search and Filter Explorer Page (#354).
+    Company Search and Filter Explorer Page (#354, #2314).
     Enables candidates to discover and filter campus hiring companies by
     company name, industry, hiring tier, tech stack, and recruitment workflow.
+    Static unauthenticated views emit ETag/Last-Modified and return 304 without rendering;
+    personalized authenticated views strictly enforce private no-store caching.
     """
-    seed_default_company_profiles()
+    from utils.response_optimizer import serve_with_conditional_cache
 
     search_query = (request.args.get("search") or "").strip()
     tier_filter = (request.args.get("tier") or "All").strip()
@@ -800,88 +815,113 @@ def companies_search_view():
     tech_filter = (request.args.get("tech") or "All").strip()
     process_query = (request.args.get("process") or "").strip()
     eligible_only = request.args.get("eligible_only", "").lower() in ("true", "1", "yes")
-
-    companies = list_company_profiles(
-        search_query=search_query or None,
-        tier_filter=tier_filter if tier_filter.lower() != "all" else None,
-        industry_filter=industry_filter if industry_filter.lower() != "all" else None,
-        tech_filter=tech_filter if tech_filter.lower() != "all" else None,
-        process_query=process_query or None,
-        active_only=True
+    wants_json = bool(
+        request.is_json
+        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or request.args.get("format") == "json"
     )
+    active_user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    is_user_specific = bool(active_user_id or eligible_only)
 
-    available_tiers = get_distinct_hiring_tiers()
-    available_industries = get_distinct_industries()
-    available_techs = get_distinct_tech_stacks()
+    def _build_companies_response():
+        seed_default_company_profiles()
 
-    # Fetch current student profile for eligibility evaluations (#844)
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
-    from db.coding_practice import get_student_profile
-    profile_rec = get_student_profile(student_id) or {}
-    student_profile = {
-        "cgpa": profile_rec.get("cgpa"),
-        "backlogs": profile_rec.get("backlogs", 0),
-        "branch": profile_rec.get("department") or "",
-        "department": profile_rec.get("department") or "",
-        "passing_year": profile_rec.get("grad_year")
-    }
+        companies = list_company_profiles(
+            search_query=search_query or None,
+            tier_filter=tier_filter if tier_filter.lower() != "all" else None,
+            industry_filter=industry_filter if industry_filter.lower() != "all" else None,
+            tech_filter=tech_filter if tech_filter.lower() != "all" else None,
+            process_query=process_query or None,
+            active_only=True
+        )
 
-    from utils.company_eligibility_service import calculate_company_eligibility
-    from utils.company_watchlist_service import CompanyWatchlistService
+        available_tiers = get_distinct_hiring_tiers()
+        available_industries = get_distinct_industries()
+        available_techs = get_distinct_tech_stacks()
 
-    watchlist_svc = CompanyWatchlistService()
-    followed_ids = set(watchlist_svc.get_followed_company_ids(student_id))
+        student_id = active_user_id or "default_student"
+        from db.coding_practice import get_student_profile
+        profile_rec = get_student_profile(student_id) or {}
+        student_profile = {
+            "cgpa": profile_rec.get("cgpa"),
+            "backlogs": profile_rec.get("backlogs", 0),
+            "branch": profile_rec.get("department") or "",
+            "department": profile_rec.get("department") or "",
+            "passing_year": profile_rec.get("grad_year")
+        }
 
-    # Enriched profiles with verification & freshness for modal details and eligibility (#844, #1216)
-    assessment_lookup = load_company_assessment_lookup()
-    enriched_companies = []
-    for c in companies:
-        c_copy = dict(c)
-        comp_name = c.get("company_name", "")
-        if comp_name.strip().lower() in assessment_lookup:
-            c_copy["assessment"] = assessment_lookup[comp_name.strip().lower()]
-        c_copy["is_followed"] = c.get("id") in followed_ids or comp_name in followed_ids
-        c_copy["enriched"] = enrich_company_hiring_guide(comp_name, c_copy)
-        c_copy["frequently_asked_questions"] = get_frequently_asked_questions(comp_name)
+        from utils.company_eligibility_service import calculate_company_eligibility
+        from utils.company_watchlist_service import CompanyWatchlistService
 
-        # Calculate eligibility
-        eligibility_eval = calculate_company_eligibility(comp_name, student_profile)
-        c_copy["eligibility"] = eligibility_eval
+        watchlist_svc = CompanyWatchlistService()
+        followed_ids = set(watchlist_svc.get_followed_company_ids(student_id))
 
-        if eligible_only and not eligibility_eval.get("eligible"):
-            continue
+        assessment_lookup = load_company_assessment_lookup()
+        enriched_companies = []
+        for c in companies:
+            c_copy = dict(c)
+            comp_name = c.get("company_name", "")
+            if comp_name.strip().lower() in assessment_lookup:
+                c_copy["assessment"] = assessment_lookup[comp_name.strip().lower()]
+            c_copy["is_followed"] = c.get("id") in followed_ids or comp_name in followed_ids
+            c_copy["enriched"] = enrich_company_hiring_guide(comp_name, c_copy)
+            c_copy["frequently_asked_questions"] = get_frequently_asked_questions(comp_name)
 
-        enriched_companies.append(c_copy)
+            eligibility_eval = calculate_company_eligibility(comp_name, student_profile)
+            c_copy["eligibility"] = eligibility_eval
 
-    # Check if AJAX or JSON response is requested
-    if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.args.get("format") == "json":
-        return jsonify({
-            "status": "success",
-            "total_count": len(companies),
-            "companies": companies,
-            "filters": {
-                "search": search_query,
-                "tier": tier_filter,
-                "industry": industry_filter,
-                "tech": tech_filter,
-                "process": process_query
-            }
-        }), 200
+            if eligible_only and not eligibility_eval.get("eligible"):
+                continue
 
-    return render_template(
-        "companies.html",
-        companies=enriched_companies,
-        total_count=len(enriched_companies),
-        search_query=search_query,
-        tier_filter=tier_filter,
-        industry_filter=industry_filter,
-        tech_filter=tech_filter,
-        process_query=process_query,
-        eligible_only=eligible_only,
-        student_profile=student_profile,
-        available_tiers=available_tiers,
-        available_industries=available_industries,
-        available_techs=available_techs,
+            enriched_companies.append(c_copy)
+
+        if wants_json:
+            return jsonify({
+                "status": "success",
+                "total_count": len(companies),
+                "companies": companies,
+                "filters": {
+                    "search": search_query,
+                    "tier": tier_filter,
+                    "industry": industry_filter,
+                    "tech": tech_filter,
+                    "process": process_query
+                }
+            }), 200
+
+        return render_template(
+            "companies.html",
+            companies=enriched_companies,
+            total_count=len(enriched_companies),
+            search_query=search_query,
+            tier_filter=tier_filter,
+            industry_filter=industry_filter,
+            tech_filter=tech_filter,
+            process_query=process_query,
+            eligible_only=eligible_only,
+            student_profile=student_profile,
+            available_tiers=available_tiers,
+            available_industries=available_industries,
+            available_techs=available_techs,
+        )
+
+    base_dir = Path(config.BASE_DIR)
+    source_paths = [
+        base_dir / "data" / "companies.json",
+        base_dir / "data" / "company_interview_prep.json",
+        base_dir / "templates" / "companies.html",
+        Path(getattr(config, "DATABASE_PATH", "")),
+    ]
+    cache_key = (
+        f"companies:{search_query}:{tier_filter}:{industry_filter}:"
+        f"{tech_filter}:{process_query}:json={wants_json}"
+    )
+    return serve_with_conditional_cache(
+        request,
+        source_paths=source_paths,
+        builder_fn=_build_companies_response,
+        cache_key=cache_key,
+        is_user_specific=is_user_specific,
     )
 
 

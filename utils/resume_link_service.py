@@ -24,8 +24,6 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-import requests
-
 logger = logging.getLogger(__name__)
 
 # Pattern to extract candidate URLs, schemes, and web profile handles
@@ -265,6 +263,8 @@ def check_url_reachability(
             "status_code": None,
             "detail": "Target host cannot be reached or resolved to a non-public address."
         }
+
+    import requests
 
     sess = session or requests.Session()
     headers = {

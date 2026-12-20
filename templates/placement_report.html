@@ -69,6 +69,28 @@
       padding: 1.25rem;
     }
 
+    .report-advisory {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: .35rem solid var(--blue);
+      border-radius: .6rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .75rem 1.25rem;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      padding: .85rem 1.1rem;
+      font-size: .92rem;
+    }
+
+    .report-advisory-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-weight: 600;
+    }
+
     .report-header {
       border-top: .4rem solid var(--blue);
     }
@@ -312,6 +334,17 @@
       </dl>
       {% endif %}
     </header>
+
+    <aside class="report-advisory" role="note" aria-label="AI Limitations Advisory Notice" id="reportAdvisoryNotice">
+      <div>
+        <strong>Advisory notice:</strong> Scores and AI advice are automated practice estimates, not facts or hiring guarantees — results can vary.
+      </div>
+      <div class="report-advisory-links">
+        <a href="/limitations" id="reportLimitationsLink">Read limitations &amp; what scores mean</a>
+        <a href="{{ build_report_problem_url(page_name='placement_report', company_name=report_data.company_name, analysis_id=report_data.analysis_id) if build_report_problem_url is defined else 'https://github.com/deepikagandla74/ai-campus-placement-agent/issues/new?template=bug_report.md&labels=bug' }}"
+           target="_blank" rel="noopener noreferrer" id="reportProblemReportLink">Report a problem</a>
+      </div>
+    </aside>
 
     <!-- Customize Dialog Modal -->
     <dialog id="customizeDialog" aria-labelledby="dialogTitle">

@@ -635,6 +635,8 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             "phone_screening_progress", "student_referral_codes",
             "hackathon_achievements", "extempore_attempts",
             "email_writing_attempts", "roadmap_skill_practice",
+            "email_writing_attempts", "post_interview_journal_entries",
+            "email_writing_attempts",
         )
 
         for table in cascade_tables:

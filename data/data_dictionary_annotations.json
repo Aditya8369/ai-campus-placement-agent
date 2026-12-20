@@ -140,6 +140,10 @@
       "description": "Student-written workplace and recruiter email practice drafts, five-dimension feedback, and suggested improvements.",
       "default_retention": "account_delete"
     },
+    "post_interview_journal_entries": {
+      "description": "Private post-interview and rejection retrospective notes capturing round type, questions remembered, strengths, improvements, and monthly themes.",
+      "default_retention": "account_delete"
+    },
     "ai_call_metrics": {
       "description": "Privacy-safe operational telemetry for AI invocations (latency, tokens, error codes; zero prompts or content).",
       "default_retention": "system_telemetry"
@@ -412,19 +416,23 @@
     },
     "roadmap_skill_practice.student_id": {
       "description": "Owning student account ID isolating roadmap skill practice dates and confidence ratings.",
+    "post_interview_journal_entries.student_id": {
+      "description": "Owning student account ID keeping retrospective journal entries private.",
       "personal_data": true,
       "pii_category": "Account Identifier",
       "retention_ref": "account_delete"
     },
-    "roadmap_skill_practice.notes": {
-      "description": "Optional practice/revision notes logged by the student for a roadmap skill.",
+    "post_interview_journal_entries.what_went_well": {
+      "description": "Private student notes on what went well during an interview or round.",
       "personal_data": true,
       "pii_category": "Career & Learning Data",
       "retention_ref": "account_delete"
     },
-    "email_notification_preferences.notify_skill_refresh": {
-      "description": "Explicit opt-in flag (default 0) enabling spaced roadmap skill refresh reminders across existing channels.",
-      "personal_data": false
+    "post_interview_journal_entries.what_to_improve": {
+      "description": "Private student notes on areas to improve after an interview or rejection.",
+      "personal_data": true,
+      "pii_category": "Career & Learning Data",
+      "retention_ref": "account_delete"
     }
   }
 }

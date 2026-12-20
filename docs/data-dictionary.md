@@ -10,6 +10,15 @@
 - **Foreign Keys**: 20
 - **Database Indexes**: 495 (263 explicit DDL indexes + unique/PK constraint indexes)
 - **Sensitive / Personal Data Columns Marked (`PII`)**: 366 across 189 tables
+- **Total Columns**: 2044
+- **Foreign Keys**: 20
+- **Database Indexes**: 494 (263 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 367 across 189 tables
+- **Total Tables**: 211
+- **Total Columns**: 2032
+- **Foreign Keys**: 20
+- **Database Indexes**: 493 (263 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 364 across 188 tables
 
 ## Personal Data Retention & Deletion Paths
 
@@ -222,6 +231,9 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`placement_qa_questions`](#placement_qa_questions) | `author_user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the student who asked the placement doubt. |
 | [`placement_qa_reports`](#placement_qa_reports) | `reporter_user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the student who submitted a moderation report. |
 | [`placement_qa_votes`](#placement_qa_votes) | `voter_user_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Account ID of the user who cast an upvote (enforces single vote per post). |
+| [`post_interview_journal_entries`](#post_interview_journal_entries) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID keeping retrospective journal entries private. |
+| [`post_interview_journal_entries`](#post_interview_journal_entries) | `what_went_well` | `TEXT` | **Career & Learning Data** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Private student notes on what went well during an interview or round. |
+| [`post_interview_journal_entries`](#post_interview_journal_entries) | `what_to_improve` | `TEXT` | **Career & Learning Data** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Private student notes on areas to improve after an interview or rejection. |
 | [`preparation_activity_log`](#preparation_activity_log) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`preparation_calendar_events`](#preparation_calendar_events) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
 | [`preparation_goals`](#preparation_goals) | `student_id` | `TEXT` | **Account Identifier** | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Identifier linking record to a user account. |
@@ -655,6 +667,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`interview_session_state`](#interview_session_state) | `sqlite_autoindex_interview_session_state_1` | YES | PRIMARY KEY autoindex | `session_id` |
 | [`interviews`](#interviews) | `idx_interviews_analysis_completed` | No | Explicit CREATE INDEX | `analysis_id`, `completed` |
 | [`interviews`](#interviews) | `idx_interviews_analysis_id` | No | Explicit CREATE INDEX | `analysis_id` |
+| [`interviews`](#interviews) | `idx_interviews_style` | No | Explicit CREATE INDEX | `analysis_id`, `interviewer_style` |
 | [`interviews`](#interviews) | `sqlite_autoindex_interviews_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`job_application_activity_timeline`](#job_application_activity_timeline) | `idx_timeline_app` | No | Explicit CREATE INDEX | `application_id`, `created_at` |
 | [`job_application_activity_timeline`](#job_application_activity_timeline) | `idx_timeline_student` | No | Explicit CREATE INDEX | `student_id` |
@@ -730,6 +743,8 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`placement_qa_votes`](#placement_qa_votes) | `idx_qa_votes_target` | No | Explicit CREATE INDEX | `target_type`, `target_id` |
 | [`placement_qa_votes`](#placement_qa_votes) | `sqlite_autoindex_placement_qa_votes_2` | YES | UNIQUE constraint | `target_type`, `target_id`, `voter_user_id` |
 | [`placement_qa_votes`](#placement_qa_votes) | `sqlite_autoindex_placement_qa_votes_1` | YES | PRIMARY KEY autoindex | `id` |
+| [`post_interview_journal_entries`](#post_interview_journal_entries) | `idx_pi_journal_student_month` | No | Explicit CREATE INDEX | `student_id`, `entry_month`, `interview_date` |
+| [`post_interview_journal_entries`](#post_interview_journal_entries) | `sqlite_autoindex_post_interview_journal_entries_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`preparation_activity_log`](#preparation_activity_log) | `idx_prep_act_activity_type` | No | Explicit CREATE INDEX | `student_id`, `activity_type` |
 | [`preparation_activity_log`](#preparation_activity_log) | `idx_prep_act_student_created` | No | Explicit CREATE INDEX | `student_id`, `created_at` |
 | [`preparation_activity_log`](#preparation_activity_log) | `idx_prep_act_student_date` | No | Explicit CREATE INDEX | `student_id`, `activity_date` |
@@ -1048,6 +1063,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 - [`placement_qa_questions`](#placement_qa_questions) *(contains sensitive/personal data)*
 - [`placement_qa_reports`](#placement_qa_reports) *(contains sensitive/personal data)*
 - [`placement_qa_votes`](#placement_qa_votes) *(contains sensitive/personal data)*
+- [`post_interview_journal_entries`](#post_interview_journal_entries) *(contains sensitive/personal data)*
 - [`preparation_activity_log`](#preparation_activity_log) *(contains sensitive/personal data)*
 - [`preparation_calendar_events`](#preparation_calendar_events) *(contains sensitive/personal data)*
 - [`preparation_goals`](#preparation_goals) *(contains sensitive/personal data)*
@@ -3007,10 +3023,11 @@ Interactive mock interview sessions, generated questions, candidate answers, sco
 | `questions_json` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | `answers_json` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | `completed` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `completed` field stored on `interviews`. |
+| `interviewer_style` | `TEXT` | `NOT NULL, DEFAULT 'friendly'` | NO | `'friendly'` |  | No | — | `interviewer_style` field stored on `interviews`. |
 | `status` | `TEXT` | `DEFAULT 'In Progress'` | YES | `'In Progress'` |  | No | — | `status` field stored on `interviews`. |
 
 - **Foreign Keys:** `analysis_id` -> `analyses(id)` (ON UPDATE NO ACTION, ON DELETE CASCADE)
-- **Indexes:** `idx_interviews_analysis_completed` (analysis_id, completed; c); `idx_interviews_analysis_id` (analysis_id; c); `sqlite_autoindex_interviews_1` (id; UNIQUE pk)
+- **Indexes:** `idx_interviews_analysis_completed` (analysis_id, completed; c); `idx_interviews_analysis_id` (analysis_id; c); `idx_interviews_style` (analysis_id, interviewer_style; c); `sqlite_autoindex_interviews_1` (id; UNIQUE pk)
 
 ## job_application_activity_timeline
 
@@ -3592,6 +3609,29 @@ Per-user upvote records preventing duplicate votes on Placement Q&A questions an
 
 - **Foreign Keys:** None
 - **Indexes:** `idx_qa_votes_target` (target_type, target_id; c); `sqlite_autoindex_placement_qa_votes_2` (target_type, target_id, voter_user_id; UNIQUE u); `sqlite_autoindex_placement_qa_votes_1` (id; UNIQUE pk)
+
+## post_interview_journal_entries
+
+Private post-interview and rejection retrospective notes capturing round type, questions remembered, strengths, improvements, and monthly themes.
+
+| Column | Type | Constraints | Nullable | Default | PK | Sensitive (PII) | Retention / Deletion | Meaning |
+|---|---|---|:---:|---|:---:|:---:|---|---|
+| `id` | `TEXT` | `PRIMARY KEY, UNIQUE` | YES | — | YES | No | — | Primary key for `post_interview_journal_entries`. |
+| `student_id` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Account Identifier) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Owning student account ID keeping retrospective journal entries private. |
+| `company_name` | `TEXT` | `NOT NULL, DEFAULT ''` | NO | `''` |  | No | — | `company_name` field stored on `post_interview_journal_entries`. |
+| `round_type` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `round_type` field stored on `post_interview_journal_entries`. |
+| `outcome` | `TEXT` | `NOT NULL, DEFAULT 'completed'` | NO | `'completed'` |  | No | — | `outcome` field stored on `post_interview_journal_entries`. |
+| `interview_date` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `interview_date` field stored on `post_interview_journal_entries`. |
+| `entry_month` | `TEXT` | `NOT NULL` | NO | — |  | No | — | `entry_month` field stored on `post_interview_journal_entries`. |
+| `questions_remembered_json` | `TEXT` | `NOT NULL, DEFAULT '[]'` | NO | `'[]'` |  | No | — | `questions_remembered_json` field stored on `post_interview_journal_entries`. |
+| `what_went_well` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Career & Learning Data) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Private student notes on what went well during an interview or round. |
+| `what_to_improve` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Career & Learning Data) | [Account & Cascading Delete](#personal-data-retention--deletion-paths) | Private student notes on areas to improve after an interview or rejection. |
+| `themes_json` | `TEXT` | `NOT NULL, DEFAULT '[]'` | NO | `'[]'` |  | No | — | `themes_json` field stored on `post_interview_journal_entries`. |
+| `created_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+| `updated_at` | `TIMESTAMP` | `DEFAULT CURRENT_TIMESTAMP` | YES | `CURRENT_TIMESTAMP` |  | No | — | UTC timestamp recording when the row was created or updated. |
+
+- **Foreign Keys:** None
+- **Indexes:** `idx_pi_journal_student_month` (student_id, entry_month, interview_date; c); `sqlite_autoindex_post_interview_journal_entries_1` (id; UNIQUE pk)
 
 ## preparation_activity_log
 

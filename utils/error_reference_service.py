@@ -38,6 +38,12 @@ def sanitize_error_text(text: str) -> str:
     sanitized = str(text)
     for pattern, replacement in REDACTION_PATTERNS:
         sanitized = pattern.sub(replacement, sanitized)
+    try:
+        from utils.logger_config import redact_text
+
+        sanitized = redact_text(sanitized)
+    except Exception:
+        pass
     return sanitized
 
 

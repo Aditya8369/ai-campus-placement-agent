@@ -34,14 +34,6 @@ import threading
 import urllib.parse
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-import requests
-from bs4 import BeautifulSoup
-from requests.adapters import HTTPAdapter
-from requests.packages.urllib3.connection import HTTPConnection, HTTPSConnection
-from requests.packages.urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
-from requests.packages.urllib3.exceptions import NewConnectionError
-from requests.packages.urllib3.util.connection import create_connection
-
 logger = logging.getLogger(__name__)
 
 # Security and Resource Limits
@@ -66,128 +58,162 @@ class SSRFSecurityError(JobURLExtractionError):
     pass
 
 
-def _connect_to_pinned_address(
-    connection: Union[HTTPConnection, HTTPSConnection],
-    addresses: Tuple[str, ...],
-) -> socket.socket:
-    """Try validated addresses without resolving the hostname again."""
-    last_error: Optional[OSError] = None
-    for address in addresses:
-        try:
-            sock: socket.socket = create_connection(
-                (address, connection.port),
-                timeout=connection.timeout,
-                source_address=connection.source_address,
-                socket_options=connection.socket_options,
-            )
-            return sock
-        except OSError as exc:
-            last_error = exc
-
-    raise NewConnectionError(
-        connection, "Could not connect to any validated public address."
-    ) from last_error
+_LAZY_TRANSPORT_NAMES = frozenset(
+    {
+        "create_connection",
+        "_PinnedHTTPConnection",
+        "_PinnedHTTPSConnection",
+        "_PinnedHTTPConnectionPool",
+        "_PinnedHTTPSConnectionPool",
+        "_PinnedAddressAdapter",
+    }
+)
 
 
-class _PinnedHTTPConnection(HTTPConnection):
-    """HTTP connection that uses pinned DNS results."""
+def _ensure_pinned_transport_loaded() -> None:
+    """Lazily import requests/urllib3 and construct pinned transport classes (#2319)."""
+    if "_PinnedAddressAdapter" in globals():
+        return
 
-    def __init__(self, *args: Any, pinned_addresses: Tuple[str, ...], **kwargs: Any) -> None:
-        self._pinned_addresses = pinned_addresses
-        super().__init__(*args, **kwargs)
+    from requests.adapters import HTTPAdapter
+    from requests.packages.urllib3.connection import HTTPConnection, HTTPSConnection
+    from requests.packages.urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
+    from requests.packages.urllib3.exceptions import NewConnectionError
+    from requests.packages.urllib3.util.connection import create_connection as _urllib3_create_connection
 
-    def _new_conn(self) -> socket.socket:
-        """Create a socket to a validated IP address."""
-        return _connect_to_pinned_address(self, self._pinned_addresses)
+    globals().setdefault("create_connection", _urllib3_create_connection)
+
+    def _connect_to_pinned_address(
+        connection: Any,
+        addresses: Tuple[str, ...],
+    ) -> socket.socket:
+        """Try validated addresses without resolving the hostname again."""
+        conn_factory = globals()["create_connection"]
+        last_error: Optional[OSError] = None
+        for address in addresses:
+            try:
+                sock: socket.socket = conn_factory(
+                    (address, connection.port),
+                    timeout=connection.timeout,
+                    source_address=connection.source_address,
+                    socket_options=connection.socket_options,
+                )
+                return sock
+            except OSError as exc:
+                last_error = exc
+
+        raise NewConnectionError(
+            connection, "Could not connect to any validated public address."
+        ) from last_error
+
+    class _PinnedHTTPConnection(HTTPConnection):
+        """HTTP connection that uses pinned DNS results."""
+
+        def __init__(self, *args: Any, pinned_addresses: Tuple[str, ...], **kwargs: Any) -> None:
+            self._pinned_addresses = pinned_addresses
+            super().__init__(*args, **kwargs)
+
+        def _new_conn(self) -> socket.socket:
+            """Create a socket to a validated IP address."""
+            return _connect_to_pinned_address(self, self._pinned_addresses)
+
+    class _PinnedHTTPSConnection(HTTPSConnection):
+        """HTTPS connection that uses pinned DNS results and the origin TLS name."""
+
+        def __init__(self, *args: Any, pinned_addresses: Tuple[str, ...], **kwargs: Any) -> None:
+            self._pinned_addresses = pinned_addresses
+            super().__init__(*args, **kwargs)
+
+        def _new_conn(self) -> socket.socket:
+            """Create a socket to a validated IP address."""
+            return _connect_to_pinned_address(self, self._pinned_addresses)
+
+    class _PinnedHTTPConnectionPool(HTTPConnectionPool):
+        """HTTP pool using the pinned connection implementation."""
+
+        ConnectionCls = _PinnedHTTPConnection
+
+    class _PinnedHTTPSConnectionPool(HTTPSConnectionPool):
+        """HTTPS pool using the pinned connection implementation."""
+
+        ConnectionCls = _PinnedHTTPSConnection
+
+    class _PinnedAddressAdapter(HTTPAdapter):
+        """Connect only to IP addresses already checked by the URL safety validator."""
+
+        def __init__(self) -> None:
+            super().__init__(max_retries=0)
+            self._addresses: Dict[Tuple[str, str, int], Tuple[str, ...]] = {}
+            self._addresses_lock = threading.Lock()
+            self._pools: List[Any] = []
+
+        def pin(self, url: str, addresses: Tuple[str, ...]) -> None:
+            """Associate a validated address set with one URL origin."""
+            parsed = urllib.parse.urlsplit(url)
+            origin = _origin_key(parsed)
+            with self._addresses_lock:
+                self._addresses[origin] = addresses
+
+        def get_connection(self, url: str, proxies: Optional[Dict[str, str]] = None) -> Any:
+            """Build a direct connection pool for the validated origin."""
+            if proxies and any(proxies.values()):
+                raise SSRFSecurityError("Proxy connections are not supported for URL extraction.")
+
+            parsed = urllib.parse.urlsplit(url)
+            origin = _origin_key(parsed)
+            with self._addresses_lock:
+                addresses = self._addresses.get(origin)
+
+            if not addresses:
+                raise SSRFSecurityError("The destination was not validated for this request.")
+
+            scheme, hostname, port = origin
+            pool_class = _PinnedHTTPSConnectionPool if scheme == "https" else _PinnedHTTPConnectionPool
+            pool_options: Dict[str, Any] = {
+                "host": hostname,
+                "port": port,
+                "pinned_addresses": addresses,
+            }
+            if scheme == "https":
+                pool_options["server_hostname"] = hostname
+                pool_options["assert_hostname"] = hostname
+            pool = pool_class(**pool_options)
+            with self._addresses_lock:
+                self._pools.append(pool)
+            return pool
+
+        def get_connection_with_tls_context(
+            self,
+            request: Any,
+            verify: Union[bool, str],
+            proxies: Optional[Dict[str, str]] = None,
+            cert: Optional[Union[str, Tuple[str, str]]] = None,
+        ) -> Any:
+            """Return the pinned pool through the current Requests adapter API."""
+            if not request.url:
+                raise SSRFSecurityError("The request URL is missing.")
+            return self.get_connection(request.url, proxies)
+
+        def close(self) -> None:
+            """Close the per-request connection pools owned by this adapter."""
+            with self._addresses_lock:
+                pools, self._pools = self._pools, []
+            for pool in pools:
+                pool.close()
+            super().close()
+
+    globals()["_PinnedHTTPConnection"] = _PinnedHTTPConnection
+    globals()["_PinnedHTTPSConnection"] = _PinnedHTTPSConnection
+    globals()["_PinnedHTTPConnectionPool"] = _PinnedHTTPConnectionPool
+    globals()["_PinnedHTTPSConnectionPool"] = _PinnedHTTPSConnectionPool
+    globals()["_PinnedAddressAdapter"] = _PinnedAddressAdapter
 
 
-class _PinnedHTTPSConnection(HTTPSConnection):
-    """HTTPS connection that uses pinned DNS results and the origin TLS name."""
-
-    def __init__(self, *args: Any, pinned_addresses: Tuple[str, ...], **kwargs: Any) -> None:
-        self._pinned_addresses = pinned_addresses
-        super().__init__(*args, **kwargs)
-
-    def _new_conn(self) -> socket.socket:
-        """Create a socket to a validated IP address."""
-        return _connect_to_pinned_address(self, self._pinned_addresses)
-
-
-class _PinnedHTTPConnectionPool(HTTPConnectionPool):
-    """HTTP pool using the pinned connection implementation."""
-
-    ConnectionCls = _PinnedHTTPConnection
-
-
-class _PinnedHTTPSConnectionPool(HTTPSConnectionPool):
-    """HTTPS pool using the pinned connection implementation."""
-
-    ConnectionCls = _PinnedHTTPSConnection
-
-
-class _PinnedAddressAdapter(HTTPAdapter):
-    """Connect only to IP addresses already checked by the URL safety validator."""
-
-    def __init__(self) -> None:
-        super().__init__(max_retries=0)
-        self._addresses: Dict[Tuple[str, str, int], Tuple[str, ...]] = {}
-        self._addresses_lock = threading.Lock()
-        self._pools: List[Any] = []
-
-    def pin(self, url: str, addresses: Tuple[str, ...]) -> None:
-        """Associate a validated address set with one URL origin."""
-        parsed = urllib.parse.urlsplit(url)
-        origin = _origin_key(parsed)
-        with self._addresses_lock:
-            self._addresses[origin] = addresses
-
-    def get_connection(self, url: str, proxies: Optional[Dict[str, str]] = None) -> Any:
-        """Build a direct connection pool for the validated origin."""
-        if proxies and any(proxies.values()):
-            raise SSRFSecurityError("Proxy connections are not supported for URL extraction.")
-
-        parsed = urllib.parse.urlsplit(url)
-        origin = _origin_key(parsed)
-        with self._addresses_lock:
-            addresses = self._addresses.get(origin)
-
-        if not addresses:
-            raise SSRFSecurityError("The destination was not validated for this request.")
-
-        scheme, hostname, port = origin
-        pool_class = _PinnedHTTPSConnectionPool if scheme == "https" else _PinnedHTTPConnectionPool
-        pool_options: Dict[str, Any] = {
-            "host": hostname,
-            "port": port,
-            "pinned_addresses": addresses,
-        }
-        if scheme == "https":
-            pool_options["server_hostname"] = hostname
-            pool_options["assert_hostname"] = hostname
-        pool = pool_class(**pool_options)
-        with self._addresses_lock:
-            self._pools.append(pool)
-        return pool
-
-    def get_connection_with_tls_context(
-        self,
-        request: requests.PreparedRequest,
-        verify: Union[bool, str],
-        proxies: Optional[Dict[str, str]] = None,
-        cert: Optional[Union[str, Tuple[str, str]]] = None,
-    ) -> Any:
-        """Return the pinned pool through the current Requests adapter API."""
-        if not request.url:
-            raise SSRFSecurityError("The request URL is missing.")
-        return self.get_connection(request.url, proxies)
-
-    def close(self) -> None:
-        """Close the per-request connection pools owned by this adapter."""
-        with self._addresses_lock:
-            pools, self._pools = self._pools, []
-        for pool in pools:
-            pool.close()
-        super().close()
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_TRANSPORT_NAMES:
+        _ensure_pinned_transport_loaded()
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _normalize_hostname(hostname: str) -> str:
@@ -403,6 +429,8 @@ def _send_validated_request(
     timeout: Union[float, Tuple[float, float]],
 ) -> requests.Response:
     """Validate and perform one request using the pinned transport."""
+    import requests
+
     addresses = validate_url_safety(url)
     if adapter is not None:
         adapter.pin(url, addresses)
@@ -557,6 +585,10 @@ def fetch_job_page_html(
     Returns:
         Decoded HTML string of the webpage.
     """
+    import requests
+
+    adapter_cls = globals().get("_PinnedAddressAdapter") or __getattr__("_PinnedAddressAdapter")
+
     if session is not None and not isinstance(session, requests.Session):
         raise JobURLExtractionError(
             "A requests.Session is required to fetch URLs with SSRF protection."
@@ -569,7 +601,7 @@ def fetch_job_page_html(
     old_trust_env: Optional[bool] = None
 
     if isinstance(active_session, requests.Session):
-        pinned_adapter = _PinnedAddressAdapter()
+        pinned_adapter = adapter_cls()
         old_adapters = active_session.adapters.copy()
         old_trust_env = active_session.trust_env
         active_session.trust_env = False
@@ -625,6 +657,8 @@ def extract_job_text_from_html(html_content: str, max_length: int = MAX_EXTRACTE
         raise JobURLExtractionError(
             "Received empty HTML content. Please copy and paste the job description text manually."
         )
+
+    from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(html_content, "html.parser")
 

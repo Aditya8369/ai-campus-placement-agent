@@ -48,6 +48,7 @@ def _migration_001_core_schema(cursor: sqlite3.Cursor) -> None:
             questions_json TEXT NOT NULL,
             answers_json TEXT NOT NULL,
             completed INTEGER NOT NULL DEFAULT 0,
+            interviewer_style TEXT NOT NULL DEFAULT 'friendly',
             FOREIGN KEY (analysis_id) REFERENCES analyses (id) ON DELETE CASCADE
         )
     """)
@@ -1408,6 +1409,8 @@ MIGRATIONS: List[Migration] = [
     Migration("023_extempore_attempts", "Create extempore_attempts table for 1-minute extempore speaking practice", _migration_023_extempore_attempts),
     Migration("023_email_writing_practice", "Create email_writing_attempts table for recruiter/workplace email writing practice", _migration_023_email_writing_practice),
     Migration("024_roadmap_skill_refresh", "Create roadmap_skill_practice table and notify_skill_refresh opt-in column", _migration_024_roadmap_skill_refresh),
+    Migration("024_post_interview_journal", "Create post_interview_journal_entries table for private retrospective entries", _migration_024_post_interview_journal),
+    Migration("024_interviewer_style_column", "Add interviewer_style column and index on interviews table (#2324)", _migration_024_interviewer_style_column),
 ]
 
 

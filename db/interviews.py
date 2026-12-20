@@ -18,6 +18,42 @@ from db.connection import get_connection, transaction
 logger = logging.getLogger(__name__)
 
 
+def ensure_interviews_style_column(cursor) -> bool:
+    """Ensures `interviewer_style` exists on `interviews` (backwards-compatible schema guard)."""
+    cursor.execute("PRAGMA table_info(interviews)")
+    cols = {row[1] for row in cursor.fetchall()}
+    if "interviewer_style" not in cols:
+        try:
+            cursor.execute(
+                "ALTER TABLE interviews ADD COLUMN interviewer_style TEXT NOT NULL DEFAULT 'friendly'"
+            )
+            return True
+        except Exception as exc:
+            logger.debug(f"Could not add interviewer_style column: {exc}")
+            return False
+    return True
+
+
+def _resolve_session_style_from_parts(
+    explicit_style: Optional[str] = None,
+    questions: Any = None,
+    answers: Any = None,
+) -> str:
+    """Resolves canonical interviewer style ID from explicit argument, questions, or answers."""
+    from utils.interviewer_style_service import normalize_style_id
+
+    cand = explicit_style
+    if not cand and isinstance(questions, list) and questions and isinstance(questions[0], dict):
+        cand = questions[0].get("interviewer_style")
+    if not cand and isinstance(answers, list) and answers and isinstance(answers[0], dict):
+        cand = answers[0].get("interviewer_style") or (
+            answers[0].get("evaluation", {}).get("interviewer_style")
+            if isinstance(answers[0].get("evaluation"), dict)
+            else None
+        )
+    return normalize_style_id(cand)
+
+
 def save_interview_session(
     session_id: str,
     student_id: str,
@@ -29,6 +65,7 @@ def save_interview_session(
     improvements: Optional[List[str]] = None,
     rounds: Optional[List[Dict[str, Any]]] = None,
     analysis_id: Optional[str] = None,
+    interviewer_style: Optional[str] = None,
     db_path: Optional[str] = None,
 ) -> None:
     """Creates an interview-history record and linked analysis if absent."""
@@ -79,19 +116,22 @@ def save_interview_session(
                 "question": f"{role_title or 'Interview'} review",
             }]
 
+        resolved_style = _resolve_session_style_from_parts(interviewer_style, questions_payload)
+        ensure_interviews_style_column(cursor)
         cursor.execute(
             """
             INSERT INTO interviews (
-                id, analysis_id, current_question_index, questions_json, answers_json, completed
-            ) VALUES (?, ?, 0, ?, ?, 1)
+                id, analysis_id, current_question_index, questions_json, answers_json, completed, interviewer_style
+            ) VALUES (?, ?, 0, ?, ?, 1, ?)
             ON CONFLICT(id) DO UPDATE SET
                 analysis_id = excluded.analysis_id,
                 current_question_index = excluded.current_question_index,
                 questions_json = excluded.questions_json,
                 answers_json = excluded.answers_json,
-                completed = excluded.completed
+                completed = excluded.completed,
+                interviewer_style = excluded.interviewer_style
             """,
-            (session_id, effective_analysis_id, json.dumps(questions_payload), json.dumps([])),
+            (session_id, effective_analysis_id, json.dumps(questions_payload), json.dumps([]), resolved_style),
         )
 
 
@@ -99,30 +139,50 @@ def create_interview_session(
     interview_id: str,
     analysis_id: str,
     questions_list: list,
+    interviewer_style: Optional[str] = None,
     db_path: Optional[str] = None,
 ) -> None:
-    """Creates a new mock interview session referencing an analysis."""
+    """Creates a new mock interview session referencing an analysis and stores its interviewer style."""
+    resolved_style = _resolve_session_style_from_parts(interviewer_style, questions_list)
     with transaction(db_path) as cursor:
+        ensure_interviews_style_column(cursor)
         cursor.execute(
             """
-            INSERT INTO interviews (id, analysis_id, current_question_index, questions_json, answers_json, completed)
-            VALUES (?, ?, 0, ?, ?, 0)
+            INSERT INTO interviews (
+                id, analysis_id, current_question_index, questions_json, answers_json, completed, interviewer_style
+            ) VALUES (?, ?, 0, ?, ?, 0, ?)
             """,
-            (interview_id, analysis_id, json.dumps(questions_list), json.dumps([])),
+            (interview_id, analysis_id, json.dumps(questions_list), json.dumps([]), resolved_style),
         )
-        logger.info(f"Interview session initialized with ID: {interview_id}")
+        logger.info(f"Interview session initialized with ID: {interview_id} (style={resolved_style})")
 
 
 def get_interview_session(interview_id: str, db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """Retrieves and returns an interview session record by ID."""
+    """Retrieves and returns an interview session record by ID, enriched with interviewer style metadata."""
     with get_connection(db_path) as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM interviews WHERE id = ?", (interview_id,))
         row = cursor.fetchone()
         if row:
+            from utils.interviewer_style_service import get_style_config
+
             record = dict(row)
             record["questions"] = json.loads(record["questions_json"])
             record["answers"] = json.loads(record["answers_json"])
+            resolved_style = _resolve_session_style_from_parts(
+                record.get("interviewer_style"),
+                record["questions"],
+                record["answers"],
+            )
+            style_cfg = get_style_config(resolved_style)
+            record["interviewer_style"] = style_cfg["id"]
+            record["interviewer_style_name"] = style_cfg["name"]
+            record["interviewer_style_badge"] = style_cfg["badge_class"]
+            record["interviewer_style_icon"] = style_cfg["icon"]
+            record["interviewer_style_tone"] = style_cfg["tone"]
+            record["interviewer_style_follow_up_depth"] = style_cfg["follow_up_depth"]
+            record["interviewer_style_pace"] = style_cfg["pace"]
+            record["recommended_seconds"] = style_cfg["recommended_seconds"]
             return record
         return None
 
@@ -348,6 +408,8 @@ def get_student_interview_history(
     """
     with get_connection(db_path) as conn:
         cursor = conn.cursor()
+        ensure_interviews_style_column(cursor)
+        conn.commit()
         cursor.execute(
             """
             SELECT
@@ -357,6 +419,7 @@ def get_student_interview_history(
                 i.questions_json,
                 i.answers_json,
                 i.completed,
+                i.interviewer_style,
                 a.company_name,
                 a.created_at AS analysis_date
             FROM interviews i
@@ -407,11 +470,12 @@ def get_student_interview_history(
             )
 
             from utils.interviewer_style_service import get_style_config
-            detected_style = None
-            if questions and isinstance(questions, list) and len(questions) > 0:
-                detected_style = questions[0].get("interviewer_style")
-            if not detected_style and answers and isinstance(answers, list) and len(answers) > 0:
-                detected_style = answers[0].get("interviewer_style") or answers[0].get("evaluation", {}).get("interviewer_style")
+
+            detected_style = _resolve_session_style_from_parts(
+                rec.get("interviewer_style"),
+                questions,
+                answers,
+            )
             style_cfg = get_style_config(detected_style)
 
             history.append({
@@ -432,6 +496,9 @@ def get_student_interview_history(
                 "interviewer_style_name": style_cfg["name"],
                 "interviewer_style_badge": style_cfg["badge_class"],
                 "interviewer_style_icon": style_cfg["icon"],
+                "interviewer_style_tone": style_cfg["tone"],
+                "interviewer_style_follow_up_depth": style_cfg["follow_up_depth"],
+                "interviewer_style_pace": style_cfg["pace"],
             })
         return history
 
@@ -440,7 +507,7 @@ def get_student_interview_performance_analytics(
     student_id: str = "default_student",
     db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Computes performance analytics, score trends, and strengths/weaknesses for mock interviews."""
+    """Computes performance analytics, score trends, and style comparisons for mock interviews."""
     history = get_student_interview_history(student_id=student_id, db_path=db_path)
     if not history:
         return {
@@ -452,6 +519,7 @@ def get_student_interview_performance_analytics(
             "hr_average": 0.0,
             "behavioral_average": 0.0,
             "score_trend": [],
+            "style_comparison": [],
             "strengths": [],
             "weaknesses": [],
             "sessions": [],
@@ -478,10 +546,67 @@ def get_student_interview_performance_analytics(
             "company": s["company_name"],
             "score": s["average_score"],
             "session_id": s["session_id"],
+            "interviewer_style": s.get("interviewer_style", "friendly"),
+            "interviewer_style_name": s.get("interviewer_style_name", "Friendly HR"),
         }
         for s in reversed(history)
         if s["average_score"] > 0
     ]
+
+    # Per-style breakdown for cross-style feedback comparison (#2324)
+    from utils.interviewer_style_service import get_style_config
+
+    style_buckets: Dict[str, Dict[str, Any]] = {}
+    for s in history:
+        sid = s.get("interviewer_style") or "friendly"
+        if sid not in style_buckets:
+            cfg = get_style_config(sid)
+            style_buckets[sid] = {
+                "style_id": cfg["id"],
+                "style_name": cfg["name"],
+                "badge_class": cfg["badge_class"],
+                "icon": cfg["icon"],
+                "tone": cfg["tone"],
+                "follow_up_depth": cfg["follow_up_depth_label"],
+                "pace": cfg["pace_label"],
+                "sessions_count": 0,
+                "completed_count": 0,
+                "scores": [],
+                "tech": [],
+                "hr": [],
+                "behav": [],
+            }
+        b = style_buckets[sid]
+        b["sessions_count"] += 1
+        if s.get("completed"):
+            b["completed_count"] += 1
+        if s.get("average_score", 0) > 0:
+            b["scores"].append(s["average_score"])
+        if s.get("technical_score", 0) > 0:
+            b["tech"].append(s["technical_score"])
+        if s.get("hr_score", 0) > 0:
+            b["hr"].append(s["hr_score"])
+        if s.get("behavioral_score", 0) > 0:
+            b["behav"].append(s["behavioral_score"])
+
+    style_comparison = []
+    for b in style_buckets.values():
+        style_comparison.append({
+            "style_id": b["style_id"],
+            "style_name": b["style_name"],
+            "badge_class": b["badge_class"],
+            "icon": b["icon"],
+            "tone": b["tone"],
+            "follow_up_depth": b["follow_up_depth"],
+            "pace": b["pace"],
+            "sessions_count": b["sessions_count"],
+            "completed_count": b["completed_count"],
+            "average_score": round(sum(b["scores"]) / len(b["scores"]), 1) if b["scores"] else 0.0,
+            "technical_average": round(sum(b["tech"]) / len(b["tech"]), 1) if b["tech"] else 0.0,
+            "hr_average": round(sum(b["hr"]) / len(b["hr"]), 1) if b["hr"] else 0.0,
+            "behavioral_average": round(sum(b["behav"]) / len(b["behav"]), 1) if b["behav"] else 0.0,
+        })
+    style_comparison.sort(key=lambda item: (-item["sessions_count"], -item["average_score"], item["style_name"]))
 
     strengths = []
     weaknesses = []
@@ -512,6 +637,7 @@ def get_student_interview_performance_analytics(
         "hr_average": hr_avg,
         "behavioral_average": behav_avg,
         "score_trend": score_trend,
+        "style_comparison": style_comparison,
         "strengths": strengths,
         "weaknesses": weaknesses,
         "sessions": history,

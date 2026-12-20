@@ -5,13 +5,14 @@ VENV_PYTHON_WIN = $(VENV_DIR)/Scripts/python.exe
 ACTIVE_PYTHON = $(if $(wildcard $(VENV_PYTHON_POSIX)),$(VENV_PYTHON_POSIX),$(if $(wildcard $(VENV_PYTHON_WIN)),$(VENV_PYTHON_WIN),$(PYTHON)))
 
 .DEFAULT_GOAL := help
-.PHONY: help setup run test lint clean
+.PHONY: help setup run test test-js lint clean
 
 help:
 	@echo "AI Campus Placement Agent - Contributor Commands"
 	@echo "  make setup   Prepare virtual environment, install pinned dependencies, and initialize .env"
 	@echo "  make run     Start the local Flask development server"
 	@echo "  make test    Run the pytest suite using CI environment defaults"
+	@echo "  make test-js Run client-side JavaScript unit tests via Vitest (npm test)"
 	@echo "  make lint    Run CI flake8 and black formatting checks"
 	@echo "  make clean   Remove caches, temporary files, and test coverage artifacts"
 
@@ -31,6 +32,9 @@ run:
 
 test:
 	@FLASK_SECRET_KEY=$${FLASK_SECRET_KEY:-ci-test-secret-key} RATE_LIMIT_ENABLED=false $(ACTIVE_PYTHON) -m pytest -v
+
+test-js:
+	@npm test
 
 lint:
 	@$(ACTIVE_PYTHON) -m flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics

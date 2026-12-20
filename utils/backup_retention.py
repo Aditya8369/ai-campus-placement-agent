@@ -24,7 +24,32 @@ logger = logging.getLogger(__name__)
 # Default policy constraints
 DEFAULT_RETENTION_DAYS = 7
 DEFAULT_MIN_PRESERVED_BACKUPS = 3
+DEFAULT_MAX_BACKUPS = 0
 BACKUP_SUBDIR = "backups"
+
+
+def get_retention_config() -> Dict[str, int]:
+    """
+    Returns effective backup retention settings resolved from `config` / environment (#2318).
+    """
+    def _read_nonneg_int(attr: str, env_name: str, default: int) -> int:
+        raw_env = os.getenv(env_name)
+        if raw_env is not None and str(raw_env).strip() != "":
+            try:
+                return max(0, int(raw_env))
+            except ValueError:
+                pass
+        val = getattr(config, attr, default)
+        try:
+            return max(0, int(val))
+        except (TypeError, ValueError):
+            return default
+
+    return {
+        "retention_days": _read_nonneg_int("BACKUP_RETENTION_DAYS", "BACKUP_RETENTION_DAYS", DEFAULT_RETENTION_DAYS),
+        "min_preserved": _read_nonneg_int("BACKUP_MIN_PRESERVED", "BACKUP_MIN_PRESERVED", DEFAULT_MIN_PRESERVED_BACKUPS),
+        "max_backups": _read_nonneg_int("BACKUP_MAX_BACKUPS", "BACKUP_MAX_BACKUPS", DEFAULT_MAX_BACKUPS),
+    }
 
 
 class BackupRetentionError(Exception):
@@ -94,20 +119,27 @@ def scan_backup_catalog(backup_dir: Optional[str] = None) -> List[Dict[str, Any]
 
 
 def evaluate_backup_retention(
-    retention_days: int = DEFAULT_RETENTION_DAYS,
-    min_preserved: int = DEFAULT_MIN_PRESERVED_BACKUPS,
-    backup_dir: Optional[str] = None
+    retention_days: Optional[int] = None,
+    min_preserved: Optional[int] = None,
+    backup_dir: Optional[str] = None,
+    max_backups: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Evaluates current backup inventory against the retention policy without deleting files.
 
     Rules:
+    - Defaults are loaded dynamically from config / environment via `get_retention_config()`.
     - The top `min_preserved` most recent valid backups are ALWAYS preserved (never expired).
-    - Backups older than `retention_days` beyond the preserved count are flagged for expiration.
+    - Backups older than `retention_days` (or exceeding `max_backups` when > 0) beyond the preserved count are flagged for expiration.
     - Active live database is strictly excluded from any deletion candidacy.
     """
+    cfg = get_retention_config()
+    effective_days = cfg["retention_days"] if retention_days is None else max(0, int(retention_days))
+    effective_min = cfg["min_preserved"] if min_preserved is None else max(0, int(min_preserved))
+    effective_max = cfg["max_backups"] if max_backups is None else max(0, int(max_backups))
+
     catalog = scan_backup_catalog(backup_dir=backup_dir)
-    retention_seconds = max(1, int(retention_days)) * 86400
+    retention_seconds = effective_days * 86400
     cutoff_time = time.time() - retention_seconds
 
     preserved_backups: List[Dict[str, Any]] = []
@@ -115,16 +147,23 @@ def evaluate_backup_retention(
 
     for index, backup in enumerate(catalog):
         # Guarantee preservation of the N most recent backups regardless of age
-        if index < min_preserved:
+        if index < effective_min:
             item = dict(backup)
-            item["retention_reason"] = f"Preserved as one of top {min_preserved} recent backups."
+            item["retention_reason"] = f"Preserved as one of top {effective_min} recent backups."
             preserved_backups.append(item)
+            continue
+
+        # Check optional count cap
+        if effective_max > 0 and index >= effective_max:
+            item = dict(backup)
+            item["retention_reason"] = f"Exceeds maximum retained backup count ({effective_max})."
+            expired_backups.append(item)
             continue
 
         # Check if age exceeds retention window
         if backup["mtime"] < cutoff_time:
             item = dict(backup)
-            item["retention_reason"] = f"Exceeds retention window ({retention_days} days)."
+            item["retention_reason"] = f"Exceeds retention window ({effective_days} days)."
             expired_backups.append(item)
         else:
             item = dict(backup)
@@ -135,8 +174,9 @@ def evaluate_backup_retention(
 
     return {
         "retention_policy": {
-            "retention_days": retention_days,
-            "min_preserved": min_preserved,
+            "retention_days": effective_days,
+            "min_preserved": effective_min,
+            "max_backups": effective_max,
             "cutoff_timestamp": cutoff_time,
             "cutoff_date_str": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(cutoff_time)),
         },
@@ -152,10 +192,11 @@ def evaluate_backup_retention(
 
 
 def prune_expired_backups(
-    retention_days: int = DEFAULT_RETENTION_DAYS,
-    min_preserved: int = DEFAULT_MIN_PRESERVED_BACKUPS,
+    retention_days: Optional[int] = None,
+    min_preserved: Optional[int] = None,
     dry_run: bool = False,
-    backup_dir: Optional[str] = None
+    backup_dir: Optional[str] = None,
+    max_backups: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Executes backup pruning based on retention rules.
@@ -169,8 +210,13 @@ def prune_expired_backups(
     evaluation = evaluate_backup_retention(
         retention_days=retention_days,
         min_preserved=min_preserved,
-        backup_dir=backup_dir
+        backup_dir=backup_dir,
+        max_backups=max_backups,
     )
+    policy = evaluation["retention_policy"]
+    effective_days = policy["retention_days"]
+    effective_min = policy["min_preserved"]
+    effective_max = policy["max_backups"]
 
     expired_candidates = evaluation["expired_backups"]
     deleted_files: List[Dict[str, Any]] = []
@@ -196,6 +242,10 @@ def prune_expired_backups(
         try:
             if os.path.exists(file_path):
                 os.remove(file_path)
+                for sidecar_suffix in ("-wal", "-shm"):
+                    sidecar = file_path + sidecar_suffix
+                    if os.path.exists(sidecar):
+                        os.remove(sidecar)
                 logger.info(f"[RETENTION] Successfully pruned expired backup: {file_path}")
                 deleted_files.append(item)
                 bytes_freed += item["size_bytes"]
@@ -211,8 +261,9 @@ def prune_expired_backups(
     return {
         "status": "success",
         "dry_run": dry_run,
-        "retention_days": retention_days,
-        "min_preserved": min_preserved,
+        "retention_days": effective_days,
+        "min_preserved": effective_min,
+        "max_backups": effective_max,
         "deleted_count": len(deleted_files),
         "failed_count": len(failed_deletions),
         "bytes_freed": bytes_freed,

@@ -1,390 +1,217 @@
 {% extends "base.html" %}
-{% block title %}Interview Question Journal – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block title %}Post-Interview Reflection Journal – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-  <div class="row justify-content-center">
-    <div class="col-lg-11">
-      <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+<div class="container py-4" id="interviewJournalRoot" data-csrf-token="{{ csrf_token() if csrf_token is defined else '' }}">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+        <i class="fa-solid fa-book-open-reader me-1"></i> Private Retrospectives
+      </span>
+      <h1 class="h3 fw-bold mb-1">Post-Interview &amp; Rejection Reflection Journal</h1>
+      <p class="text-muted mb-0">
+        Capture what happened right after an interview or rejection so repeated patterns turn into targeted improvement.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/api/interview-journal/export?format=markdown{% if summary.month %}&amp;month={{ summary.month|urlencode }}{% endif %}" id="btnExportJournalMd" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-brands fa-markdown me-1"></i> Export Markdown
+      </a>
+      <a href="/api/interview-journal/export?format=json{% if summary.month %}&amp;month={{ summary.month|urlencode }}{% endif %}" id="btnExportJournalJson" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-file-code me-1"></i> Export JSON
+      </a>
+    </div>
+  </div>
+
+  <!-- Privacy Notice -->
+  <div class="alert alert-secondary border-0 shadow-sm rounded-3 py-2 px-3 small d-flex align-items-center gap-2 mb-4" role="note">
+    <i class="fa-solid fa-lock text-secondary"></i>
+    <span>
+      <strong>100% Private &amp; Exportable:</strong> Your journal entries, remembered questions, and monthly themes are scoped strictly to your account and are never shared.
+    </span>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column: Short Structured Form -->
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4 p-4" aria-labelledby="journalFormHeading">
+        <h2 class="h5 fw-bold mb-3" id="journalFormHeading">
+          <i class="fa-solid fa-pen-to-square text-primary me-2"></i>Log Reflection Entry
+        </h2>
+        <form id="postInterviewJournalForm" class="d-flex flex-column gap-3">
+          <div class="row g-2">
+            <div class="col-sm-7">
+              <label for="journalCompany" class="form-label small fw-semibold mb-1">Company (optional)</label>
+              <input type="text" id="journalCompany" name="company_name" class="form-control form-control-sm" maxlength="120" placeholder="e.g. Stripe">
+            </div>
+            <div class="col-sm-5">
+              <label for="journalDate" class="form-label small fw-semibold mb-1">Interview Date</label>
+              <input type="date" id="journalDate" name="interview_date" class="form-control form-control-sm" required>
+            </div>
+          </div>
+
+          <div class="row g-2">
+            <div class="col-sm-7">
+              <label for="journalRoundType" class="form-label small fw-semibold mb-1">Round Type <span class="text-danger">*</span></label>
+              <select id="journalRoundType" name="round_type" class="form-select form-select-sm" required>
+                {% for rtype in round_types %}
+                <option value="{{ rtype }}">{{ rtype }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-5">
+              <label for="journalOutcome" class="form-label small fw-semibold mb-1">Outcome</label>
+              <select id="journalOutcome" name="outcome" class="form-select form-select-sm">
+                {% for out in outcomes %}
+                <option value="{{ out }}">{{ out|title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
           <div>
-            <h2 class="fw-bold mb-1">
-              <i class="fa-solid fa-book-journal-whills text-primary me-2"></i>Post-Interview Question Journal
-            </h2>
-            <p class="text-muted small mb-0">
-              Log questions after real interviews, spot recurring topics and tricky rounds, turn questions into practice items, and export/import JSON. All entries stay on your device unless you export them.
-            </p>
+            <label for="journalQuestions" class="form-label small fw-semibold mb-1">Questions Remembered (one per line)</label>
+            <textarea id="journalQuestions" name="questions_remembered" class="form-control form-control-sm" rows="3" placeholder="Design a rate limiter&#10;Explain B-Tree vs LSM-Tree indexing"></textarea>
           </div>
-          <div class="d-flex gap-2">
-            <button type="button" id="btnExportJournalJson" class="btn btn-sm btn-outline-success rounded-pill px-3">
-              <i class="fa-solid fa-download me-1"></i> Export JSON
-            </button>
-            <label for="importJournalFileInput" class="btn btn-sm btn-outline-secondary rounded-pill px-3 mb-0">
-              <i class="fa-solid fa-upload me-1"></i> Import JSON
-            </label>
-            <input type="file" id="importJournalFileInput" accept=".json,application/json" class="d-none">
-          </div>
-        </div>
 
-        <div id="journalAlertBox" class="alert d-none mb-3" role="alert"></div>
+          <div>
+            <label for="journalWentWell" class="form-label small fw-semibold mb-1">What Went Well <span class="text-danger">*</span></label>
+            <textarea id="journalWentWell" name="what_went_well" class="form-control form-control-sm" rows="2" maxlength="2000" required placeholder="Clarified API constraints upfront and structured STAR story concisely."></textarea>
+          </div>
 
-        <form id="journalEntryForm" class="row g-3">
-          <input type="hidden" id="editingEntryId" value="">
-          <div class="col-md-3">
-            <label for="journalCompanyInput" class="form-label fw-semibold">Company</label>
-            <input type="text" id="journalCompanyInput" class="form-control" placeholder="e.g., Flipkart" required>
+          <div>
+            <label for="journalToImprove" class="form-label small fw-semibold mb-1">What to Improve <span class="text-danger">*</span></label>
+            <textarea id="journalToImprove" name="what_to_improve" class="form-control form-control-sm" rows="2" maxlength="2000" required placeholder="Missed edge cases on empty inputs and ran out of time writing tests."></textarea>
           </div>
-          <div class="col-md-3">
-            <label for="journalRoleInput" class="form-label fw-semibold">Role</label>
-            <input type="text" id="journalRoleInput" class="form-control" placeholder="e.g., SDE Intern" required>
+
+          <div>
+            <label for="journalThemes" class="form-label small fw-semibold mb-1">Themes / Tags (optional, comma-separated)</label>
+            <input type="text" id="journalThemes" name="themes" class="form-control form-control-sm" placeholder="Auto-detected from notes, or add custom tags e.g. System Design, Pacing">
           </div>
-          <div class="col-md-2">
-            <label for="journalRoundSelect" class="form-label fw-semibold">Round Type</label>
-            <select id="journalRoundSelect" class="form-select">
-              <option value="Technical">Technical</option>
-              <option value="Coding">Coding</option>
-              <option value="System Design">System Design</option>
-              <option value="HR">HR</option>
-              <option value="Behavioral">Behavioral</option>
-              <option value="Managerial">Managerial</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <label for="journalQualitySelect" class="form-label fw-semibold">How It Went</label>
-            <select id="journalQualitySelect" class="form-select">
-              <option value="strong">Strong</option>
-              <option value="okay">Okay</option>
-              <option value="struggled">Struggled</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <label for="journalOutcomeSelect" class="form-label fw-semibold">Outcome</label>
-            <select id="journalOutcomeSelect" class="form-select">
-              <option value="pending">Pending</option>
-              <option value="passed">Passed</option>
-              <option value="rejected">Rejected</option>
-              <option value="offer">Offer</option>
-            </select>
-          </div>
-          <div class="col-12">
-            <label for="journalQuestionsInput" class="form-label fw-semibold">Questions Asked (one per line)</label>
-            <textarea id="journalQuestionsInput" class="form-control" rows="3"
-              placeholder="e.g.&#10;Explain SQL indexing and B-trees&#10;Design a URL shortener" required></textarea>
-          </div>
-          <div class="col-12">
-            <label for="journalNotesInput" class="form-label fw-semibold">Answer Reflection Notes (optional)</label>
-            <input type="text" id="journalNotesInput" class="form-control" placeholder="What went well or what to improve...">
-          </div>
-          <div class="col-12 d-flex gap-2">
-            <button type="submit" id="btnSaveJournalEntry" class="btn btn-primary rounded-pill px-4">Save Entry</button>
-            <button type="button" id="btnCancelEditEntry" class="btn btn-outline-secondary rounded-pill px-3 d-none">Cancel Edit</button>
-          </div>
+
+          <div id="journalFormFeedback" class="small d-none" role="status"></div>
+          <button type="submit" class="btn btn-primary btn-sm rounded-pill py-2 fw-semibold" id="btnSaveJournalEntry">
+            Save Journal Entry
+          </button>
         </form>
-      </div>
+      </section>
+    </div>
 
-      <!-- Patterns Card -->
-      <div class="row g-4 mb-4">
-        <div class="col-md-6">
-          <div class="card border-0 shadow-sm rounded-4 p-4 h-100" id="journalPatternsCard">
-            <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-simple text-primary me-2"></i>Observed Patterns</h5>
-            <div class="small mb-2 fw-semibold">Most Common Topics</div>
-            <div id="commonTopicsList" class="mb-3 text-muted small">No entries logged yet.</div>
-            <div class="small mb-2 fw-semibold">Rounds Where You Struggled</div>
-            <div id="struggledRoundsList" class="text-muted small">No struggled rounds recorded yet.</div>
+    <!-- Right Column: Monthly Repeated Themes Summary & Entries -->
+    <div class="col-lg-7 d-flex flex-column gap-4">
+      <!-- Monthly Summary Card -->
+      <section class="card border-0 shadow-sm rounded-4 p-4" aria-labelledby="monthlySummaryHeading" id="monthlySummaryCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h5 fw-bold mb-0" id="monthlySummaryHeading">
+              <i class="fa-solid fa-chart-simple text-warning me-2"></i>Monthly Theme Summary (<span id="summaryMonthLabel">{{ summary.month }}</span>)
+            </h2>
+            <p class="small text-muted mb-0">Simple counts of repeated themes across your reflections in this month.</p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <input type="month" id="journalMonthFilter" class="form-control form-control-sm" value="{{ summary.month }}" aria-label="Filter summary month">
+            <button type="button" class="btn btn-outline-primary btn-sm text-nowrap rounded-pill" id="btnGenerateAiJournalSummary">
+              <i class="fa-solid fa-wand-magic-sparkles me-1"></i> AI Summary
+            </button>
           </div>
         </div>
-        <div class="col-md-6">
-          <div class="card border-0 shadow-sm rounded-4 p-4 h-100" id="journalPracticeCard">
-            <h5 class="fw-bold mb-3"><i class="fa-solid fa-dumbbell text-success me-2"></i>Practice Queue</h5>
-            <div id="practiceItemsList" class="d-flex flex-column gap-2 text-muted small">
-              Turn logged questions into practice items from any entry below.
+
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <div class="p-2 px-3 rounded-3 bg-light border text-center">
+              <div class="small text-muted">Entries</div>
+              <div class="h5 fw-bold mb-0" id="summaryTotalEntries">{{ summary.total_entries }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 px-3 rounded-3 bg-light border text-center">
+              <div class="small text-muted">Repeated Themes</div>
+              <div class="h5 fw-bold text-warning mb-0" id="summaryRepeatedCount">{{ summary.repeated_themes_count }}</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 px-3 rounded-3 bg-light border text-center">
+              <div class="small text-muted">Questions Logged</div>
+              <div class="h5 fw-bold text-primary mb-0" id="summaryQuestionsCount">{{ summary.total_questions_remembered }}</div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Logged Entries -->
-      <div class="card border-0 shadow-sm rounded-4 p-4">
-        <h5 class="fw-bold mb-3">Logged Interviews</h5>
-        <div id="journalEntriesList" class="d-flex flex-column gap-3 text-muted small">
-          No interviews logged yet.
+        <div id="monthlyThemesContainer" class="d-flex flex-wrap gap-2 mb-2">
+          {% if summary.themes %}
+            {% for t in summary.themes %}
+              <span class="badge {% if t.repeated %}bg-warning-subtle text-dark border border-warning{% else %}bg-light text-secondary border{% endif %} rounded-pill px-3 py-2">
+                {{ t.theme }} <strong>&times; {{ t.count }}</strong>
+                {% if t.repeated %}<span class="ms-1 text-danger small">(Repeated)</span>{% endif %}
+              </span>
+            {% endfor %}
+          {% else %}
+            <p class="small text-muted mb-0">No entries recorded for {{ summary.month }} yet.</p>
+          {% endif %}
         </div>
-      </div>
+
+        <div id="journalAiSummaryBox" class="mt-3 p-3 rounded-3 bg-light border {% if not summary.ai_summary %}d-none{% endif %}">
+          {% if summary.ai_summary %}
+            <div class="fw-bold small text-primary mb-1">{{ summary.ai_summary.headline }}</div>
+            {% if summary.ai_summary.action_plan %}
+            <ul class="small mb-0 ps-3">
+              {% for act in summary.ai_summary.action_plan %}
+              <li>{{ act }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          {% endif %}
+        </div>
+      </section>
+
+      <!-- Entries List -->
+      <section class="card border-0 shadow-sm rounded-4 p-4" aria-labelledby="journalEntriesHeading">
+        <h2 class="h5 fw-bold mb-3" id="journalEntriesHeading">
+          <i class="fa-solid fa-list-ul text-secondary me-2"></i>Saved Entries
+        </h2>
+        <div id="journalEntriesList" class="d-flex flex-column gap-3">
+          {% if summary.entries %}
+            {% for e in summary.entries %}
+            <article class="p-3 rounded-3 border bg-white" data-entry-id="{{ e.id }}">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <strong class="text-dark">{{ e.company_name or 'Interview Session' }}</strong>
+                  <span class="badge bg-info-subtle text-info border rounded-pill ms-1">{{ e.round_type }}</span>
+                  <span class="badge bg-secondary-subtle text-secondary border rounded-pill ms-1">{{ e.outcome|title }}</span>
+                  <span class="text-muted small ms-2">{{ e.interview_date }}</span>
+                </div>
+                <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 btn-delete-journal-entry" data-entry-id="{{ e.id }}" aria-label="Delete journal entry">&times;</button>
+              </div>
+              <div class="small mb-1"><strong class="text-success">Went well:</strong> {{ e.what_went_well }}</div>
+              <div class="small mb-1"><strong class="text-warning-emphasis">To improve:</strong> {{ e.what_to_improve }}</div>
+              {% if e.questions_remembered %}
+              <div class="small mb-1">
+                <strong>Questions remembered:</strong>
+                <ul class="mb-1 ps-3">
+                  {% for q in e.questions_remembered %}
+                  <li>{{ q }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+              {% endif %}
+              {% if e.themes %}
+              <div class="d-flex flex-wrap gap-1 mt-2">
+                {% for th in e.themes %}
+                <span class="badge bg-light text-secondary border rounded-pill small">{{ th }}</span>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </article>
+            {% endfor %}
+          {% else %}
+            <p class="small text-muted mb-0">No reflection entries logged yet. Use the form on the left to record your latest interview or rejection takeaways.</p>
+          {% endif %}
+        </div>
+      </section>
     </div>
   </div>
 </div>
 
-<script>
-  (function () {
-    const STORAGE_KEY = "ai_campus_interview_journal_v1";
-    const TOPIC_KEYWORDS = {
-      "DSA & Algorithms": ["array", "tree", "graph", "dp", "dynamic programming", "linked list", "sorting", "binary search", "recursion", "hash", "dsa", "algorithm", "complexity"],
-      "Databases & SQL": ["sql", "database", "join", "index", "normalization", "acid", "transaction", "postgres", "mysql", "mongodb", "nosql"],
-      "System Design": ["system design", "scalability", "load balancer", "cache", "redis", "microservice", "rate limit", "sharding", "kafka", "architecture"],
-      "OOP & Core CS": ["oop", "polymorphism", "inheritance", "os", "operating system", "deadlock", "thread", "process", "tcp", "udp", "http", "networking"],
-      "Web & Backend": ["api", "rest", "flask", "django", "react", "javascript", "node", "python", "java", "authentication", "jwt"],
-      "Behavioral & HR": ["conflict", "team", "weakness", "strength", "challenge", "leadership", "why ", "tell me about", "mistake", "feedback"]
-    };
-
-    let state = { entries: [], practice_items: [] };
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && Array.isArray(parsed.entries)) {
-          state = {
-            entries: parsed.entries,
-            practice_items: Array.isArray(parsed.practice_items) ? parsed.practice_items : []
-          };
-        }
-      }
-    } catch (e) {}
-
-    const alertBox = document.getElementById("journalAlertBox");
-    const form = document.getElementById("journalEntryForm");
-    const editingIdEl = document.getElementById("editingEntryId");
-    const companyEl = document.getElementById("journalCompanyInput");
-    const roleEl = document.getElementById("journalRoleInput");
-    const roundEl = document.getElementById("journalRoundSelect");
-    const qualityEl = document.getElementById("journalQualitySelect");
-    const outcomeEl = document.getElementById("journalOutcomeSelect");
-    const questionsEl = document.getElementById("journalQuestionsInput");
-    const notesEl = document.getElementById("journalNotesInput");
-    const cancelEditBtn = document.getElementById("btnCancelEditEntry");
-
-    function persist() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function showAlert(msg, kind) {
-      alertBox.className = "alert alert-" + kind + " mb-3";
-      alertBox.textContent = msg;
-    }
-
-    function inferTopics(questions) {
-      const text = questions.join(" ").toLowerCase();
-      const topics = [];
-      Object.keys(TOPIC_KEYWORDS).forEach(function (topic) {
-        if (TOPIC_KEYWORDS[topic].some(function (kw) { return text.indexOf(kw) !== -1; })) {
-          topics.push(topic);
-        }
-      });
-      return topics.length ? topics : ["General"];
-    }
-
-    function renderAll() {
-      // Patterns
-      const topicCounts = {};
-      const roundStruggles = {};
-      state.entries.forEach(function (e) {
-        (e.topics || inferTopics(e.questions || [])).forEach(function (t) {
-          topicCounts[t] = (topicCounts[t] || 0) + 1;
-        });
-        if (e.answer_quality === "struggled" || e.outcome === "rejected") {
-          roundStruggles[e.round_type] = (roundStruggles[e.round_type] || 0) + 1;
-        }
-      });
-
-      const topicsEl = document.getElementById("commonTopicsList");
-      const sortedTopics = Object.entries(topicCounts).sort(function (a, b) { return b[1] - a[1]; });
-      topicsEl.innerHTML = sortedTopics.length
-        ? sortedTopics.map(function (kv) {
-            return '<span class="badge bg-primary-subtle text-primary me-1 mb-1">' + kv[0] + " (" + kv[1] + ")</span>";
-          }).join("")
-        : "No entries logged yet.";
-
-      const roundsEl = document.getElementById("struggledRoundsList");
-      const sortedRounds = Object.entries(roundStruggles).sort(function (a, b) { return b[1] - a[1]; });
-      roundsEl.innerHTML = sortedRounds.length
-        ? sortedRounds.map(function (kv) {
-            return '<span class="badge bg-warning-subtle text-dark me-1 mb-1">' + kv[0] + " (" + kv[1] + ")</span>";
-          }).join("")
-        : "No struggled rounds recorded yet.";
-
-      // Practice queue
-      const pracEl = document.getElementById("practiceItemsList");
-      if (!state.practice_items.length) {
-        pracEl.textContent = "Turn logged questions into practice items from any entry below.";
-      } else {
-        pracEl.innerHTML = "";
-        state.practice_items.forEach(function (item) {
-          const row = document.createElement("label");
-          row.className = "d-flex align-items-start gap-2 p-2 rounded-3 bg-light mb-0 text-dark";
-          const cb = document.createElement("input");
-          cb.type = "checkbox";
-          cb.className = "form-check-input mt-1";
-          cb.checked = Boolean(item.practiced);
-          cb.addEventListener("change", function () {
-            item.practiced = cb.checked;
-            persist();
-          });
-          const span = document.createElement("span");
-          span.textContent = "[" + item.company + " - " + item.round_type + "] " + item.question;
-          row.appendChild(cb);
-          row.appendChild(span);
-          pracEl.appendChild(row);
-        });
-      }
-
-      // Entries list
-      const listEl = document.getElementById("journalEntriesList");
-      if (!state.entries.length) {
-        listEl.textContent = "No interviews logged yet.";
-        return;
-      }
-      listEl.innerHTML = "";
-      state.entries.forEach(function (entry) {
-        const card = document.createElement("div");
-        card.className = "border rounded-3 p-3 text-dark";
-        card.innerHTML =
-          '<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">' +
-            '<div><strong>' + entry.company + "</strong> — " + entry.role +
-            ' <span class="badge bg-light text-dark border ms-1">' + entry.round_type + "</span>" +
-            ' <span class="badge bg-secondary-subtle text-dark ms-1">' + entry.answer_quality + "</span>" +
-            ' <span class="badge bg-info-subtle text-dark ms-1">' + entry.outcome + "</span></div>" +
-            '<div class="d-flex gap-2">' +
-              '<button type="button" class="btn btn-sm btn-outline-success btn-practice">To Practice</button>' +
-              '<button type="button" class="btn btn-sm btn-outline-primary btn-edit">Edit</button>' +
-              '<button type="button" class="btn btn-sm btn-outline-danger btn-delete">Delete</button>' +
-            "</div>" +
-          "</div>" +
-          '<ul class="mb-1">' + (entry.questions || []).map(function (q) { return "<li>" + q + "</li>"; }).join("") + "</ul>" +
-          (entry.answer_notes ? '<div class="text-muted small">Notes: ' + entry.answer_notes + "</div>" : "");
-
-        card.querySelector(".btn-practice").addEventListener("click", function () {
-          (entry.questions || []).forEach(function (q) {
-            const exists = state.practice_items.some(function (p) {
-              return p.source_entry_id === entry.id && p.question === q;
-            });
-            if (!exists) {
-              state.practice_items.push({
-                id: "prac_" + Math.random().toString(16).slice(2, 10),
-                source_entry_id: entry.id,
-                company: entry.company,
-                role: entry.role,
-                round_type: entry.round_type,
-                question: q,
-                practiced: false
-              });
-            }
-          });
-          persist();
-          renderAll();
-        });
-
-        card.querySelector(".btn-edit").addEventListener("click", function () {
-          editingIdEl.value = entry.id;
-          companyEl.value = entry.company;
-          roleEl.value = entry.role;
-          roundEl.value = entry.round_type;
-          qualityEl.value = entry.answer_quality;
-          outcomeEl.value = entry.outcome;
-          questionsEl.value = (entry.questions || []).join("\n");
-          notesEl.value = entry.answer_notes || "";
-          cancelEditBtn.classList.remove("d-none");
-        });
-
-        card.querySelector(".btn-delete").addEventListener("click", function () {
-          state.entries = state.entries.filter(function (e) { return e.id !== entry.id; });
-          state.practice_items = state.practice_items.filter(function (p) { return p.source_entry_id !== entry.id; });
-          persist();
-          renderAll();
-        });
-
-        listEl.appendChild(card);
-      });
-    }
-
-    cancelEditBtn.addEventListener("click", function () {
-      editingIdEl.value = "";
-      form.reset();
-      cancelEditBtn.classList.add("d-none");
-    });
-
-    form.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      const questions = questionsEl.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
-      if (!questions.length) {
-        showAlert("Please enter at least one question.", "warning");
-        return;
-      }
-      const editId = editingIdEl.value;
-      if (editId) {
-        const target = state.entries.find(function (e) { return e.id === editId; });
-        if (target) {
-          target.company = companyEl.value.trim();
-          target.role = roleEl.value.trim();
-          target.round_type = roundEl.value;
-          target.answer_quality = qualityEl.value;
-          target.outcome = outcomeEl.value;
-          target.questions = questions;
-          target.topics = inferTopics(questions);
-          target.answer_notes = notesEl.value.trim();
-        }
-        editingIdEl.value = "";
-        cancelEditBtn.classList.add("d-none");
-      } else {
-        state.entries.push({
-          id: "ij_" + Math.random().toString(16).slice(2, 10),
-          company: companyEl.value.trim(),
-          role: roleEl.value.trim(),
-          round_type: roundEl.value,
-          answer_quality: qualityEl.value,
-          outcome: outcomeEl.value,
-          questions: questions,
-          topics: inferTopics(questions),
-          answer_notes: notesEl.value.trim(),
-          logged_at: new Date().toISOString()
-        });
-      }
-      persist();
-      form.reset();
-      renderAll();
-    });
-
-    document.getElementById("btnExportJournalJson").addEventListener("click", function () {
-      const payload = { version: 1, exported_at: new Date().toISOString(), entries: state.entries, practice_items: state.practice_items };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "interview-question-journal.json";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    });
-
-    document.getElementById("importJournalFileInput").addEventListener("change", function (ev) {
-      const file = ev.target.files && ev.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.entries)) {
-            throw new Error("Missing entries list.");
-          }
-          parsed.entries.forEach(function (entry) {
-            if (!entry || !entry.company || !entry.role || !entry.round_type || !Array.isArray(entry.questions) || !entry.questions.length) {
-              throw new Error("Invalid entry fields.");
-            }
-          });
-          state = {
-            entries: parsed.entries,
-            practice_items: Array.isArray(parsed.practice_items) ? parsed.practice_items : []
-          };
-          persist();
-          renderAll();
-          showAlert("Journal imported successfully.", "success");
-        } catch (err) {
-          showAlert("Invalid journal JSON file; existing data was not modified.", "danger");
-        }
-      };
-      reader.readAsText(file);
-    });
-
-    renderAll();
-  })();
-</script>
+<script src="{{ url_for('static', filename='js/interview_journal.js') }}"></script>
 {% endblock %}

@@ -409,6 +409,24 @@ def terms_of_service():
     )
 
 
+@analysis_bp.route("/limitations", methods=["GET"])
+def limitations_page():
+    """
+    Renders the plain-language AI & Scoring Limitations page explaining score meanings,
+    common failure cases, result variability, and problem reporting (#2316).
+    """
+    from utils.ai_disclaimer_service import (
+        build_report_problem_issue_url,
+        get_limitations_content,
+    )
+
+    return render_template(
+        "limitations.html",
+        limitations=get_limitations_content(),
+        report_problem_url=build_report_problem_issue_url(page_name="limitations"),
+    )
+
+
 def _check_resume_language_gate(req, resume_text: str) -> Optional[Dict[str, Any]]:
     """
     Run offline language/script check before analysis starts (#1238).
