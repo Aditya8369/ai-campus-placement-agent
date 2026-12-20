@@ -62,16 +62,18 @@
           {% if contributors %}
           <ol class="list-group list-group-numbered">
             {% for person in contributors %}
-            <li class="list-group-item d-flex flex-wrap align-items-baseline justify-content-between gap-2 border-0 border-bottom bg-transparent px-0 py-3">
-              <div>
-                <a href="{{ person.profile }}" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
-                  {{ person.name }}
-                </a>
-                <span class="text-secondary ms-2">@{{ person.username }}</span>
+            <li class="list-group-item d-flex align-items-baseline gap-2 border-0 border-bottom bg-transparent px-0 py-3">
+              <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 flex-grow-1 min-w-0">
+                <div>
+                  <a href="{{ person.profile }}" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
+                    {{ person.name }}
+                  </a>
+                  <span class="text-secondary ms-2">@{{ person.username }}</span>
+                </div>
+                {% if person.role %}
+                <span class="small text-secondary">{{ person.role }}</span>
+                {% endif %}
               </div>
-              {% if person.role %}
-              <span class="small text-secondary">{{ person.role }}</span>
-              {% endif %}
             </li>
             {% endfor %}
           </ol>
