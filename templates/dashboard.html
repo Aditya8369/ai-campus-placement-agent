@@ -7070,6 +7070,35 @@
         </div>
       </div>
 
+      {% if selected_degree_track is defined and selected_degree_track %}
+      <div class="alert alert-info border-0 rounded-4 p-3 mb-4" id="dashboardDegreeTrackBanner" role="note">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <strong class="small text-dark">
+            <i class="fa-solid fa-graduation-cap me-1" aria-hidden="true"></i>
+            Degree Track Context: {{ selected_degree_track.name }}
+          </strong>
+          <a href="/degree-tracks?degree={{ selected_degree_track.id }}" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0">
+            Change Degree Track
+          </a>
+        </div>
+        <div class="small text-dark mb-1">
+          <strong>Typical Roles:</strong> {{ selected_degree_track.common_roles[:4]|join(' · ') }}
+        </div>
+        <div class="small text-secondary mb-1">
+          <strong>Eligibility Note:</strong> {{ selected_degree_track.typical_eligibility.campus_parity_note }}
+        </div>
+        {% if degree_skill_gap %}
+        <div class="small text-dark mb-1">
+          <strong>Track Priority Coverage:</strong> {{ degree_skill_gap.readiness_pct }}%
+          ({{ degree_skill_gap.matched_skills|length }} matched)
+        </div>
+        {% endif %}
+        <div class="small text-dark mb-0">
+          <strong>Resume Tip:</strong> {{ selected_degree_track.resume_presentation_note }}
+        </div>
+      </div>
+      {% endif %}
+
       <!-- Deterministic "I'm Behind" Roadmap Rescheduler Panel (#1237) -->
       <div class="p-3 p-md-4 mb-4 rounded-4 bg-warning-subtle border border-warning shadow-sm d-none"
         id="roadmapBehindFormContainer" role="region" aria-label="Reschedule roadmap behind schedule">

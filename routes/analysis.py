@@ -2333,12 +2333,49 @@ def dashboard(analysis_id: str) -> str:
                 "advisory_only": True,
             }
 
+    # Resolve optional degree-track default context (#2371; None when unset)
+    selected_degree_track = None
+    degree_skill_gap = None
+    try:
+        from utils.degree_tracks_service import (
+            apply_degree_context_to_roadmap_inputs,
+            compute_degree_skill_gap,
+            resolve_degree_context,
+        )
+        degree_uid = str(
+            flask_session.get("user_id")
+            or getattr(g, "user_id", None)
+            or analysis_record.get("student_id")
+            or ""
+        ).strip()
+        selected_degree_track = resolve_degree_context(
+            degree_uid,
+            explicit_degree_id=request.args.get("degree"),
+            session_store=flask_session,
+        )
+        if selected_degree_track:
+            degree_skill_gap = compute_degree_skill_gap(
+                clean_matched,
+                selected_degree_track,
+            )
+    except Exception as deg_err:
+        logger.warning(f"Error resolving degree track context for dashboard: {deg_err}")
+        selected_degree_track = None
+        degree_skill_gap = None
+
     # Prepare Role-Targeted Skill Gap Benchmark (#495)
     try:
         available_roles = get_available_roles()
+        valid_role_ids = {r["id"] for r in available_roles}
+        degree_default_role = (
+            selected_degree_track.get("recommended_role_id")
+            if selected_degree_track and selected_degree_track.get("recommended_role_id") in valid_role_ids
+            else None
+        )
         selected_role_id = (
             request.args.get("role")
             or request.args.get("role_id")
+            or degree_default_role
             or (available_roles[0]["id"] if available_roles else "software_developer")
         )
         role_gap_analysis = analyze_role_skill_gap(analysis_record, selected_role_id)
@@ -2384,11 +2421,21 @@ def dashboard(analysis_id: str) -> str:
     try:
         simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
         roadmap_kwargs = {"simple_english": True} if simple_english else {}
+        roadmap_missing_inputs = clean_missing
+        roadmap_target_role = analysis_record.get("target_role") or "Target Role"
+        if selected_degree_track:
+            from utils.degree_tracks_service import apply_degree_context_to_roadmap_inputs
+            roadmap_missing_inputs, roadmap_target_role = apply_degree_context_to_roadmap_inputs(
+                clean_missing,
+                selected_degree_track,
+                target_role=roadmap_target_role,
+                candidate_skills=clean_matched,
+            )
         initial_timeline_roadmap = generate_learning_roadmap(
-            missing_skills=clean_missing,
+            missing_skills=roadmap_missing_inputs,
             weeks=6,
             hours_per_week=10,
-            target_role=analysis_record.get("target_role") or "Target Role",
+            target_role=roadmap_target_role,
             **roadmap_kwargs,
         )
     except Exception as tl_err:
@@ -2647,6 +2694,8 @@ def dashboard(analysis_id: str) -> str:
         template_phrase_audit=template_phrase_audit,
         course_tracker_summary=course_tracker_summary,
         skill_refresh_summary=skill_refresh_summary,
+        selected_degree_track=selected_degree_track,
+        degree_skill_gap=degree_skill_gap,
     )
 
     return jsonify({
@@ -3102,6 +3151,25 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
                 missing_skills.append(sg.strip())
 
     target_role = analysis_record.get("target_role") or "Target Role"
+    current_uid = flask_session.get("user_id") or getattr(g, "user_id", None)
+    try:
+        from utils.degree_tracks_service import (
+            apply_degree_context_to_roadmap_inputs,
+            resolve_degree_context,
+        )
+        degree_track = resolve_degree_context(
+            str(current_uid or analysis_record.get("student_id") or ""),
+            explicit_degree_id=payload.get("degree_id") or request.args.get("degree"),
+            session_store=flask_session,
+        )
+        if degree_track:
+            missing_skills, target_role = apply_degree_context_to_roadmap_inputs(
+                missing_skills,
+                degree_track,
+                target_role=target_role,
+            )
+    except Exception:
+        pass
 
     simple_english = resolve_request_simple_english(analysis_record.get("student_id"))
     roadmap_kwargs = {"simple_english": True} if simple_english else {}

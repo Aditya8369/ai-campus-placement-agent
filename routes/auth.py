@@ -1104,6 +1104,17 @@ def profile_view():
             grade_scale=grade_scale,
             cgpa_multiplier=cgpa_multiplier,
         )
+        degree_track_choice = request.form.get("degree_track", "__omit__")
+        if degree_track_choice != "__omit__":
+            try:
+                from utils.degree_tracks_service import set_student_degree_track
+                saved_deg = set_student_degree_track(student_id, degree_track_choice)
+                if saved_deg:
+                    flask_session["active_degree_track"] = saved_deg["id"]
+                else:
+                    flask_session.pop("active_degree_track", None)
+            except Exception as deg_err:
+                logger.warning(f"Ignoring invalid degree track selection: {deg_err}")
         flash("Profile information updated successfully!", "success")
         return redirect("/profile")
 
@@ -1194,6 +1205,21 @@ def profile_view():
         except Exception as inv_err:
             logger.warning(f"Error loading student invite link summary: {inv_err}")
 
+    try:
+        from utils.degree_tracks_service import (
+            load_degree_tracks_catalog,
+            resolve_degree_context,
+        )
+        degree_tracks_catalog = load_degree_tracks_catalog()
+        selected_degree_track = resolve_degree_context(
+            student_id,
+            session_store=flask_session,
+        )
+    except Exception as deg_load_err:
+        logger.warning(f"Error loading degree tracks context: {deg_load_err}")
+        degree_tracks_catalog = {"tracks": [], "last_reviewed": ""}
+        selected_degree_track = None
+
     return render_template(
         "profile.html",
         completion=completion_info,
@@ -1212,6 +1238,8 @@ def profile_view():
         coding_handles=coding_handles,
         coding_profile_snapshot=coding_profile_snapshot,
         invite_summary=invite_summary,
+        degree_tracks=degree_tracks_catalog.get("tracks", []),
+        selected_degree_track=selected_degree_track,
     )
 
 
