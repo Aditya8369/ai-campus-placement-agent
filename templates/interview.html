@@ -103,6 +103,9 @@
         <a href="/video-readiness" target="_blank" rel="noopener noreferrer" class="btn btn-outline-info btn-sm rounded-pill px-2 px-sm-3" title="Check camera, microphone, lighting, and internet connection">
           <i class="fa-solid fa-video me-1"></i> <span class="d-none d-sm-inline">Tech</span> Check
         </a>
+        <a href="/interview/calm-reset" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm rounded-pill px-2 px-sm-3" title="2-minute pre-interview breathing reset and checklist">
+          <i class="fa-solid fa-wind me-1"></i> <span class="d-none d-sm-inline">Calm</span> Reset
+        </a>
         <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn" title="Toggle theme" aria-label="Toggle dark/light theme">
           <i class="fa-solid fa-moon"></i>
         </button>
@@ -309,15 +312,6 @@
             </nav>
             {% endif %}
             {% endif %}
-            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
-              {% if selected_difficulty == 'Beginner' %}
-                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
-              {% elif selected_difficulty == 'Advanced' %}
-                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
-              {% else %}
-                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
-              {% endif %}
-            </div>
 
             <p class="small mb-0">
               <a href="{{ url_for('interview.academic_questions_guide') }}">How to answer questions about a gap year, backlogs, or CGPA</a>
@@ -350,22 +344,13 @@
                 <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
               {% endif %}
             </div>
-            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
-              {% if selected_difficulty == 'Beginner' %}
-                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
-              {% elif selected_difficulty == 'Advanced' %}
-                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
-              {% else %}
-                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
-              {% endif %}
-            </div>
 
-            <!-- Interviewer Persona / Style Selector (#686) -->
+            <!-- Interviewer Persona / Style Selector (#686, #2324) -->
             {% if available_styles %}
             <nav aria-label="Interviewer persona selection" class="d-flex flex-wrap gap-2 p-2 bg-light rounded-pill border shadow-sm mt-2">
               <span class="small fw-bold text-muted align-self-center ps-2 me-1">Interviewer Persona:</span>
               {% for s in available_styles %}
-              <a href="/interview/{{ analysis_id }}?style={{ s.id }}{% if active_round and active_round != 'All' %}&round={{ active_round }}{% endif %}{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary text-white shadow-sm' if current_style == s.id else 'btn-outline-secondary border-0' }}" title="{{ s.description }}">
+              <a href="/interview/{{ analysis_id }}?style={{ s.id }}{% if selected_track is defined and selected_track == 'data_ml' %}&track=data_ml{% if selected_topic %}&topic={{ selected_topic }}{% endif %}{% elif active_round and active_round != 'All' %}&round={{ active_round }}{% if selected_managerial_theme %}&theme={{ selected_managerial_theme }}{% endif %}{% endif %}{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary text-white shadow-sm' if current_style == s.id else 'btn-outline-secondary border-0' }}" title="{{ s.description }}">
                 <i class="fa-solid {{ s.icon }} me-1"></i> {{ s.name }}
               </a>
               {% endfor %}
@@ -377,15 +362,16 @@
               </span>
               {% endif %}
             </nav>
-            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
-              {% if selected_difficulty == 'Beginner' %}
-                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
-              {% elif selected_difficulty == 'Advanced' %}
-                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
-              {% else %}
-                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+            {% if style_meta %}
+            <div class="small text-muted px-2 mt-1 d-flex flex-wrap gap-3 align-items-center" id="interviewerStyleBrief">
+              <span><strong>Tone:</strong> {{ style_meta.tone }}</span>
+              <span><strong>Follow-up Depth:</strong> {{ style_meta.follow_up_depth_label }}</span>
+              <span><strong>Pace:</strong> {{ style_meta.pace_label }}</span>
+              {% if style_meta.allows_interruptions %}
+              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill">Includes Respectful Interruptions / Time-Box Pivots</span>
               {% endif %}
             </div>
+            {% endif %}
             {% endif %}
           </div>
 
@@ -509,7 +495,7 @@
                 {% endif %}
                 {% if ans.evaluation.probing_follow_up %}
                   <div class="p-2 bg-warning-subtle text-warning-emphasis rounded-3 border border-warning-subtle mb-2 probing-follow-up-card">
-                    <div class="fw-bold small mb-1"><i class="fa-solid fa-bolt me-1"></i> Strict Technical Probing Follow-Up:</div>
+                    <div class="fw-bold small mb-1"><i class="fa-solid fa-bolt me-1"></i> {{ ans.evaluation.interviewer_style_name or 'Strict Technical' }} Probing Follow-Up:</div>
                     <div class="small">{{ ans.evaluation.probing_follow_up }}</div>
                   </div>
                 {% endif %}

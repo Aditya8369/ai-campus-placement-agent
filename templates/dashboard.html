@@ -159,6 +159,9 @@
     data-date="{{ analysis.created_at }}">
     {% set result = (analysis.results if (analysis is defined and analysis.results is mapping) else (analysis if
     (analysis is defined and analysis is mapping) else {})) %}
+    {% with advisory_page='dashboard', advisory_company=(analysis.company_name if analysis is defined and analysis else none), advisory_role=(analysis.target_role if analysis is defined and analysis else none), advisory_analysis_id=analysis_id %}
+      {% include "_ai_advisory_notice.html" %}
+    {% endwith %}
 
     <!-- Basic Analysis (AI Unavailable) Banner (#849) -->
     {% if result.is_basic_analysis or analysis.is_basic_analysis or result.ai_unavailable or analysis.ai_unavailable %}
@@ -571,16 +574,6 @@
       </div>
     </section>
 
-    {% if comparison_state and comparison_state.state != 'matched' %}
-    <div class="alert alert-warning border-warning-subtle shadow-sm mt-3 mb-0 small" id="comparisonDataStatusBanner" role="status">
-      <div class="fw-bold mb-1">
-        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
-        Comparison Status: <span class="badge bg-warning text-dark ms-1">{{ comparison_state.label }}</span>
-      </div>
-      <p class="mb-1">{{ comparison_state.explanation }}</p>
-      <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
-    </div>
-    {% endif %}
     <!-- Cached Analysis Banner (#296) -->
     {% if is_cached %}
     <div
@@ -3040,8 +3033,20 @@
             </div>
           </div>
           {% endif %}
+          <div class="mx-auto mb-3 text-start" style="max-width: 340px;">
+            <label for="dashboardInterviewerStyleSelect" class="form-label small fw-semibold text-secondary mb-1">
+              <i class="fa-solid fa-user-tie text-primary me-1"></i> Choose Interviewer Style Before Session
+            </label>
+            <select id="dashboardInterviewerStyleSelect" class="form-select form-select-sm rounded-pill px-3" aria-label="Choose interviewer style before session">
+              <option value="friendly" selected>Friendly HR — Warm, supportive (~3 min/answer)</option>
+              <option value="technical">Strict Technical — Direct, deep probes (~2.5 min/answer)</option>
+              <option value="rapid_fire">Rapid-Fire — Fast-paced, punchy (~60s/answer)</option>
+              <option value="pressure">Pressure Challenge — Skeptical pivots, respectful (~90s/answer)</option>
+              <option value="panel">Multi-Stakeholder Panel — Eng + Product (~2.5 min/answer)</option>
+            </select>
+          </div>
           <div class="d-flex justify-content-center gap-2 flex-wrap">
-            <a href="/interview/{{ analysis_id }}" class="btn btn-custom-primary py-2 px-3 rounded-pill">
+            <a href="/interview/{{ analysis_id }}?style=friendly" id="btnDashboardStartMockInterview" class="btn btn-custom-primary py-2 px-3 rounded-pill">
               <i class="fa-solid fa-comments me-1"></i> Start Mock Interview
             </a>
             <a href="/interview/{{ analysis_id }}/project-deep-dive"
@@ -9695,6 +9700,20 @@
       }
       refreshVisibility();
     });
+  })();
+</script>
+<script>
+  (function () {
+    const styleSelect = document.getElementById("dashboardInterviewerStyleSelect");
+    const startBtn = document.getElementById("btnDashboardStartMockInterview");
+    if (!styleSelect || !startBtn) return;
+    const baseHref = startBtn.getAttribute("href").split("?")[0];
+    function syncStyleLink() {
+      const style = encodeURIComponent(styleSelect.value || "friendly");
+      startBtn.setAttribute("href", `${baseHref}?style=${style}`);
+    }
+    styleSelect.addEventListener("change", syncStyleLink);
+    syncStyleLink();
   })();
 </script>
 <script src="{{ url_for('static', filename='js/course_tracker.js') }}"></script>

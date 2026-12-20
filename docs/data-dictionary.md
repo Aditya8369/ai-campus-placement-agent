@@ -10,6 +10,11 @@
 - **Foreign Keys**: 20
 - **Database Indexes**: 494 (263 explicit DDL indexes + unique/PK constraint indexes)
 - **Sensitive / Personal Data Columns Marked (`PII`)**: 367 across 189 tables
+- **Total Tables**: 211
+- **Total Columns**: 2032
+- **Foreign Keys**: 20
+- **Database Indexes**: 493 (263 explicit DDL indexes + unique/PK constraint indexes)
+- **Sensitive / Personal Data Columns Marked (`PII`)**: 364 across 188 tables
 
 ## Personal Data Retention & Deletion Paths
 
@@ -656,6 +661,7 @@ Quick-reference index of every column marked sensitive (`PII`) for privacy, reda
 | [`interview_session_state`](#interview_session_state) | `sqlite_autoindex_interview_session_state_1` | YES | PRIMARY KEY autoindex | `session_id` |
 | [`interviews`](#interviews) | `idx_interviews_analysis_completed` | No | Explicit CREATE INDEX | `analysis_id`, `completed` |
 | [`interviews`](#interviews) | `idx_interviews_analysis_id` | No | Explicit CREATE INDEX | `analysis_id` |
+| [`interviews`](#interviews) | `idx_interviews_style` | No | Explicit CREATE INDEX | `analysis_id`, `interviewer_style` |
 | [`interviews`](#interviews) | `sqlite_autoindex_interviews_1` | YES | PRIMARY KEY autoindex | `id` |
 | [`job_application_activity_timeline`](#job_application_activity_timeline) | `idx_timeline_app` | No | Explicit CREATE INDEX | `application_id`, `created_at` |
 | [`job_application_activity_timeline`](#job_application_activity_timeline) | `idx_timeline_student` | No | Explicit CREATE INDEX | `student_id` |
@@ -3006,10 +3012,11 @@ Interactive mock interview sessions, generated questions, candidate answers, sco
 | `questions_json` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | `answers_json` | `TEXT` | `NOT NULL` | NO | — |  | **Yes** (Resume & Career Content) | [Per-Analysis or Account Delete](#personal-data-retention--deletion-paths) | Candidate-authored resume, code, story, or interview content. |
 | `completed` | `INTEGER` | `NOT NULL, DEFAULT 0` | NO | `0` |  | No | — | `completed` field stored on `interviews`. |
+| `interviewer_style` | `TEXT` | `NOT NULL, DEFAULT 'friendly'` | NO | `'friendly'` |  | No | — | `interviewer_style` field stored on `interviews`. |
 | `status` | `TEXT` | `DEFAULT 'In Progress'` | YES | `'In Progress'` |  | No | — | `status` field stored on `interviews`. |
 
 - **Foreign Keys:** `analysis_id` -> `analyses(id)` (ON UPDATE NO ACTION, ON DELETE CASCADE)
-- **Indexes:** `idx_interviews_analysis_completed` (analysis_id, completed; c); `idx_interviews_analysis_id` (analysis_id; c); `sqlite_autoindex_interviews_1` (id; UNIQUE pk)
+- **Indexes:** `idx_interviews_analysis_completed` (analysis_id, completed; c); `idx_interviews_analysis_id` (analysis_id; c); `idx_interviews_style` (analysis_id, interviewer_style; c); `sqlite_autoindex_interviews_1` (id; UNIQUE pk)
 
 ## job_application_activity_timeline
 

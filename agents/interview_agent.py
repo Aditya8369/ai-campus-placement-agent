@@ -327,6 +327,80 @@ class InterviewAgent:
             "tip": tip,
         }
 
+    @staticmethod
+    def _default_probing_followup(style_cfg: Dict[str, Any], simple_english: bool = False) -> Optional[str]:
+        """Returns a respectful default probing follow-up for deep-probe styles when model omits one."""
+        if not style_cfg.get("probing_follow_up"):
+            return None
+        if style_cfg.get("id") == "pressure":
+            return (
+                "Quick challenge: if load jumps 10x and you have half the deadline, what breaks first and what do you cut?"
+                if simple_english
+                else "Pressure Follow-up: Assume traffic spikes 10x and a core dependency fails mid-launch — what breaks first, and how do you defend your primary design choice?"
+            )
+        return (
+            "Follow-up: What are the trade-offs, edge cases (unusual inputs), and Big-O (speed and memory use)?"
+            if simple_english
+            else "Follow-up Challenge: What are the primary trade-offs, edge cases, and worst-case Big-O complexities of this approach?"
+        )
+
+    def build_evaluation_prompts(
+        self,
+        *,
+        question_type: str,
+        question: str,
+        answer: str,
+        interviewer_style: str = "friendly",
+        simple_english: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Builds style-aware system_instruction and user prompt for evaluating a candidate answer (#686, #2324).
+        Keeps scoring criteria consistent while adapting tone, follow-up depth, pace, and respectful bounds.
+        """
+        from utils.interviewer_style_service import (
+            build_style_prompt_bundle,
+            get_style_config,
+        )
+
+        style_cfg = get_style_config(interviewer_style)
+        safe_answer = sanitize_untrusted_text(answer.strip(), max_length=5000)
+        encapsulated_answer = encapsulate_untrusted_input(
+            safe_answer, document_type="candidate_interview_answer"
+        )
+
+        rendered = prompts.render_prompt(
+            "interview_eval",
+            question_type=question_type,
+            question=question,
+            candidate_answer=encapsulated_answer,
+        )
+
+        bundle = build_style_prompt_bundle(
+            style_cfg["id"],
+            base_system_instruction=rendered.system_instruction,
+            base_user_prompt=rendered.user_prompt,
+            question_type=question_type,
+        )
+        system_instruction = bundle["system_instruction"]
+        if simple_english:
+            from utils.simple_english_settings import apply_simple_english_instruction
+            system_instruction = apply_simple_english_instruction(system_instruction, True)
+
+        return {
+            "style_id": style_cfg["id"],
+            "style_name": style_cfg["name"],
+            "style_cfg": style_cfg,
+            "tone": bundle["tone"],
+            "follow_up_depth": bundle["follow_up_depth"],
+            "pace": bundle["pace"],
+            "recommended_seconds": bundle["recommended_seconds"],
+            "allows_interruptions": bundle["allows_interruptions"],
+            "system_instruction": system_instruction,
+            "prompt": bundle["user_prompt"],
+            "template_name": rendered.name,
+            "template_version": rendered.version,
+        }
+
     def evaluate_answer(
         self,
         question_type: str,
@@ -341,7 +415,7 @@ class InterviewAgent:
         including verbal communication indicators (clarity, filler words, STAR approach).
         For behavioral questions, evaluates STAR method parts (Situation, Task, Action, Result)
         and returns which are present, missing or weak, plus one improvement tip (#303).
-        Adapts tone and probing follow-up behavior according to interviewer_style persona (#686).
+        Adapts tone, follow-up depth, and pace according to interviewer_style persona (#686, #2324).
         """
         from utils.interviewer_style_service import get_style_config
 
@@ -370,13 +444,7 @@ class InterviewAgent:
                     "result": "missing",
                     "tip": star_tip,
                 }
-            probing_follow_up = None
-            if style_cfg.get("probing_follow_up"):
-                probing_follow_up = (
-                    "Follow-up: What are the trade-offs, edge cases (unusual inputs), and Big-O (speed and memory use)?"
-                    if simple_english
-                    else "Follow-up Challenge: What are the primary trade-offs, edge cases, and worst-case Big-O complexities of this approach?"
-                )
+            probing_follow_up = self._default_probing_followup(style_cfg, simple_english)
             return {
                 "confidence_score": 0,
                 "communication_score": 0,
@@ -409,30 +477,27 @@ class InterviewAgent:
                 "interviewer_style_name": style_cfg["name"],
                 "interviewer_style_badge": style_cfg["badge_class"],
                 "interviewer_style_icon": style_cfg["icon"],
+                "interviewer_style_tone": style_cfg["tone"],
+                "interviewer_style_follow_up_depth": style_cfg["follow_up_depth"],
+                "interviewer_style_pace": style_cfg["pace"],
+                "recommended_seconds": style_cfg["recommended_seconds"],
                 "probing_follow_up": probing_follow_up,
+                "interruption_cue": style_cfg.get("interruption_cue"),
                 "prompt_version": prompts.get_prompt_version("interview_eval"),
                 "prompt_template": "interview_eval",
             }
 
-        safe_answer = sanitize_untrusted_text(answer.strip(), max_length=5000)
-        encapsulated_answer = encapsulate_untrusted_input(safe_answer, document_type="candidate_interview_answer")
-
-        rendered = prompts.render_prompt(
-            "interview_eval",
+        prompt_bundle = self.build_evaluation_prompts(
             question_type=question_type,
             question=question,
-            candidate_answer=encapsulated_answer,
+            answer=answer,
+            interviewer_style=style_cfg["id"],
+            simple_english=simple_english,
         )
-        prompt = rendered.user_prompt
-        if style_cfg.get("prompt_fragment"):
-            prompt += f"\n\n{style_cfg['prompt_fragment']}"
-
-        system_instruction = rendered.system_instruction
-        if style_cfg.get("system_instruction_addon"):
-            system_instruction += f"\n\n{style_cfg['system_instruction_addon']}"
-        if simple_english:
-            from utils.simple_english_settings import apply_simple_english_instruction
-            system_instruction = apply_simple_english_instruction(system_instruction, True)
+        prompt = prompt_bundle["prompt"]
+        system_instruction = prompt_bundle["system_instruction"]
+        prompt_name = prompt_bundle["template_name"]
+        prompt_version = prompt_bundle["template_version"]
 
         try:
             # Query Gemini for the answer evaluation with hardened security instructions
@@ -542,9 +607,7 @@ class InterviewAgent:
                     or res.get("probing_question")
                     or res.get("follow_up")
                     or ""
-                ).strip()
-                if not probing_follow_up:
-                    probing_follow_up = "Follow-up Challenge: What are the primary trade-offs, edge cases, and worst-case Big-O complexities of this approach?"
+                ).strip() or self._default_probing_followup(style_cfg, simple_english)
 
             cleaned_suggestions = self._sanitize_list(res.get("suggestions"))
             if is_behavioral and star_analysis and star_analysis.get("missing_suggestions"):
@@ -578,9 +641,14 @@ class InterviewAgent:
                 "interviewer_style_name": style_cfg["name"],
                 "interviewer_style_badge": style_cfg["badge_class"],
                 "interviewer_style_icon": style_cfg["icon"],
+                "interviewer_style_tone": style_cfg["tone"],
+                "interviewer_style_follow_up_depth": style_cfg["follow_up_depth"],
+                "interviewer_style_pace": style_cfg["pace"],
+                "recommended_seconds": style_cfg["recommended_seconds"],
                 "probing_follow_up": probing_follow_up,
-                "prompt_version": rendered.version,
-                "prompt_template": rendered.name,
+                "interruption_cue": style_cfg.get("interruption_cue"),
+                "prompt_version": prompt_version,
+                "prompt_template": prompt_name,
             }
 
         except Exception as e:
@@ -598,9 +666,7 @@ class InterviewAgent:
             structure = "Response structure could not be fully analyzed."
             relevance = "Relevance could not be fully verified."
             tip = "Structure your answer logically with an opening summary, supporting details, and concrete results."
-            probing_follow_up = None
-            if style_cfg.get("probing_follow_up"):
-                probing_follow_up = "Follow-up Challenge: What are the primary trade-offs, edge cases, and worst-case Big-O complexities of this approach?"
+            probing_follow_up = self._default_probing_followup(style_cfg, simple_english)
             return {
                 "confidence_score": 50,
                 "communication_score": 50,
@@ -626,9 +692,14 @@ class InterviewAgent:
                 "interviewer_style_name": style_cfg["name"],
                 "interviewer_style_badge": style_cfg["badge_class"],
                 "interviewer_style_icon": style_cfg["icon"],
+                "interviewer_style_tone": style_cfg["tone"],
+                "interviewer_style_follow_up_depth": style_cfg["follow_up_depth"],
+                "interviewer_style_pace": style_cfg["pace"],
+                "recommended_seconds": style_cfg["recommended_seconds"],
                 "probing_follow_up": probing_follow_up,
-                "prompt_version": rendered.version,
-                "prompt_template": rendered.name,
+                "interruption_cue": style_cfg.get("interruption_cue"),
+                "prompt_version": prompt_version,
+                "prompt_template": prompt_name,
             }
 
     def calculate_session_summary(self, answers_list: List[Dict[str, Any]]) -> Dict[str, Any]:
