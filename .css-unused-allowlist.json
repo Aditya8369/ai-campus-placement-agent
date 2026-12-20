@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.0",
+  "dynamic_patterns": [
+    {
+      "pattern": "^priority-(high|medium|low)$",
+      "reason": "Dynamically assembled via Jinja `priority-{{ ... }}` in dashboard.html and JS template literals in script.js / modules/dashboard.js"
+    },
+    {
+      "pattern": "^badge-note-.+$",
+      "reason": "Dynamically assembled via `badge-note-{{ note.category|lower|replace(' ', '-') }}` and JS in templates/notes.html"
+    },
+    {
+      "pattern": "^hide-(skill|number|verb)-highlights$",
+      "reason": "Dynamically toggled via classList.toggle('hide-' + cat + '-highlights', ...) in static/js/script.js"
+    },
+    {
+      "pattern": "^stage-badge-(applied|assessment|interview|selected|rejected)$",
+      "reason": "Returned dynamically by stageBadgeClass() in templates/applications.html"
+    },
+    {
+      "pattern": "^strength-(bar|badge)-(weak|medium|strong)$",
+      "reason": "Selected dynamically during password strength metering in static/js/script.js and static/js/modules/auth.js"
+    }
+  ],
+  "exact_classes": [
+    {
+      "name": "collapsing",
+      "reason": "Bootstrap 5 runtime transition class added during collapse/accordion animations"
+    },
+    {
+      "name": "tooltip",
+      "reason": "Bootstrap 5 dynamically injected tooltip container hidden in print stylesheet"
+    },
+    {
+      "name": "table-dark",
+      "reason": "Bootstrap table theme class overridden in @media print and asserted by tests/test_dashboard_print_pdf.py"
+    },
+    {
+      "name": "h1",
+      "reason": "Bootstrap heading utility class styled for narrow mobile screens"
+    },
+    {
+      "name": "chart-container",
+      "reason": "Print layout container rule shared across dashboard print stylesheets"
+    },
+    {
+      "name": "action-bar",
+      "reason": "Reusable 200%-zoom flex-wrapping container helper in static/css/zoom_accessibility.css"
+    },
+    {
+      "name": "form-actions",
+      "reason": "Reusable 200%-zoom flex-wrapping form actions helper in static/css/zoom_accessibility.css"
+    },
+    {
+      "name": "application-card-header",
+      "reason": "Responsive company/card wrapping hook in static/css/company_name_overflow.css"
+    },
+    {
+      "name": "application-card-title",
+      "reason": "Long company/title overflow protection hook in static/css/company_name_overflow.css"
+    },
+    {
+      "name": "company-badge-label",
+      "reason": "Long company badge wrapping hook in static/css/company_name_overflow.css"
+    },
+    {
+      "name": "company-header-row",
+      "reason": "Responsive company header row wrapping hook in static/css/company_name_overflow.css"
+    },
+    {
+      "name": "company-name-cell",
+      "reason": "Company name cell overflow protection hook in static/css/company_name_overflow.css"
+    },
+    {
+      "name": "company-name-truncate",
+      "reason": "Company name ellipsis truncation helper in static/css/company_name_overflow.css"
+    },
+    {
+      "name": "pulse-indicator",
+      "reason": "Reduced-motion guard hook in static/css/reduced_motion.css"
+    },
+    {
+      "name": "skeleton-shimmer",
+      "reason": "Reduced-motion guard hook in static/css/reduced_motion.css"
+    },
+    {
+      "name": "benchmark-card",
+      "reason": "Responsive card spacing rule asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "btn-mobile-full",
+      "reason": "Mobile full-width button helper asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "btn-toggle-password",
+      "reason": "Password visibility toggle button styling asserted by tests/test_password_strength.py"
+    },
+    {
+      "name": "code-editor-mobile-view",
+      "reason": "Mobile code editor sizing rule asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "drawer-mobile",
+      "reason": "Mobile drawer rule asserted by tests/test_mobile_responsiveness.py and tests/test_reduced_motion.py"
+    },
+    {
+      "name": "fab-mobile",
+      "reason": "Mobile floating action button rule asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "filter-pills-container",
+      "reason": "Mobile horizontal filter pills rule asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "horizontal-chips-scroll",
+      "reason": "Mobile horizontal chips scroll helper asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "interview-question-box",
+      "reason": "Mobile interview question card rule asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "mobile-action-bar",
+      "reason": "Mobile sticky action bar rule asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "sticky-bottom-submit",
+      "reason": "Mobile sticky submit bar rule asserted by tests/test_mobile_responsiveness.py"
+    },
+    {
+      "name": "recording-dot",
+      "reason": "Reduced-motion animation guard asserted by tests/test_reduced_motion.py"
+    }
+  ],
+  "exact_ids": []
+}
