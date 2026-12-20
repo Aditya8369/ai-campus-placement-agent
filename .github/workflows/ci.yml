@@ -41,10 +41,11 @@ jobs:
           pip install -r requirements.txt
           pip install pytest pytest-cov hypothesis flake8
 
-      - name: Run Linting Checks
+      - name: Run Linting & Deprecation Policy Checks
         run: |
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
           python scripts/check_sql_safety.py
+          pytest tests/test_deprecation_policy_2313.py -v --no-cov
 
       - name: Run Automated Accessibility Regression Tests
         env:
