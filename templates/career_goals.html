@@ -1,0 +1,432 @@
+{% extends "base.html" %}
+{% block title %}1, 3 &amp; 5-Year Career Goals Planner – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Private by Default &bull; Roadmap-Linked &bull; Deterministic Outline
+      </span>
+      <h1 class="h2 fw-bold mb-1">1, 3 &amp; 5-Year Career Goals Planner</h1>
+      <p class="text-muted mb-0">
+        Turn your 1-year, 3-year, and 5-year aspirations across <strong>role</strong>, <strong>skills</strong>, and <strong>learning</strong> into actionable roadmap tasks and a crisp spoken answer for <em>&ldquo;Where do you see yourself in five years?&rdquo;</em>
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/interview-history" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-microphone-lines me-1" aria-hidden="true"></i>Interview Prep
+      </a>
+      <a href="/courses" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-graduation-cap me-1" aria-hidden="true"></i>Learning Courses
+      </a>
+    </div>
+  </div>
+
+  <div id="careerGoalsAlert" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Guided Goal Form + Saved Goals -->
+    <div class="col-lg-7">
+      <section class="card border-0 shadow-sm rounded-4 mb-4" aria-labelledby="goalFormHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="goalFormHeading">
+            <i class="fa-solid fa-compass text-primary me-2" aria-hidden="true"></i>1. Define or Edit a Horizon Goal
+          </h2>
+          <span class="badge bg-light text-secondary border">
+            <i class="fa-solid fa-shield-halved text-success me-1" aria-hidden="true"></i>Private Only
+          </span>
+        </div>
+        <div class="card-body">
+          <form id="careerGoalForm" class="d-flex flex-column gap-3">
+            <input type="hidden" id="goalEditId" value="">
+
+            <div>
+              <label for="goalHorizonSelect" class="form-label small fw-semibold">Time Horizon <span class="text-danger">*</span></label>
+              <select id="goalHorizonSelect" name="horizon_years" class="form-select form-select-sm">
+                <option value="1">1-Year Goal (Foundation &amp; Delivery)</option>
+                <option value="3">3-Year Goal (Ownership &amp; Specialization)</option>
+                <option value="5">5-Year Goal (Leadership &amp; Long-Term Impact)</option>
+              </select>
+            </div>
+
+            <div class="p-3 rounded-3 bg-light border small" id="horizonPromptGuide">
+              <div class="fw-bold text-primary mb-1" id="promptHorizonTitle">{{ prompts[1].horizon_label }}</div>
+              <div class="mb-1"><strong>Role prompt:</strong> <span id="promptRoleText">{{ prompts[1].role_prompt }}</span></div>
+              <div class="mb-1"><strong>Skills prompt:</strong> <span id="promptSkillsText">{{ prompts[1].skills_prompt }}</span></div>
+              <div><strong>Learning prompt:</strong> <span id="promptLearningText">{{ prompts[1].learning_prompt }}</span></div>
+            </div>
+
+            <div>
+              <label for="goalTargetRole" class="form-label small fw-semibold">Target Role <span class="text-danger">*</span></label>
+              <input type="text" id="goalTargetRole" name="target_role" class="form-control form-control-sm" maxlength="120" placeholder="e.g., Backend Software Engineer (SDE-1)" required>
+            </div>
+
+            <div>
+              <label for="goalSkills" class="form-label small fw-semibold">Skills to Build (comma-separated) <span class="text-danger">*</span></label>
+              <input type="text" id="goalSkills" name="skills" class="form-control form-control-sm" placeholder="e.g., Python, SQL, REST APIs, PyTest" required>
+            </div>
+
+            <div>
+              <label for="goalLearningFocus" class="form-label small fw-semibold">Key Learning Focus <span class="text-danger">*</span></label>
+              <input type="text" id="goalLearningFocus" name="learning_focus" class="form-control form-control-sm" maxlength="400" placeholder="e.g., Production debugging, CI/CD testing, and clean code reviews" required>
+            </div>
+
+            <div>
+              <label for="goalNotes" class="form-label small fw-semibold">Personal Notes (Optional)</label>
+              <input type="text" id="goalNotes" name="notes" class="form-control form-control-sm" maxlength="500" placeholder="Any personal benchmark or milestone reminder...">
+            </div>
+
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="goalIsPrivateCheckbox" checked>
+              <label class="form-check-label small" for="goalIsPrivateCheckbox">
+                Keep this goal private to my account (enabled by default)
+              </label>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" id="btnSaveCareerGoal" class="btn btn-primary rounded-pill px-4">
+                <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save Goal &amp; Suggest Roadmap Tasks
+              </button>
+              <button type="button" id="btnCancelEditGoal" class="btn btn-outline-secondary rounded-pill px-3 d-none">
+                Cancel Edit
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Saved Goals & Linked Roadmap Tasks -->
+      <section aria-labelledby="savedGoalsHeading">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h5 fw-bold mb-0" id="savedGoalsHeading">
+            <i class="fa-solid fa-list-check text-success me-2" aria-hidden="true"></i>2. Your Saved Goals &amp; Suggested Roadmap Tasks
+          </h2>
+          <span class="badge bg-light text-dark border" id="savedGoalsCountBadge">{{ goals|length }} saved</span>
+        </div>
+
+        <div id="savedCareerGoalsList" class="d-flex flex-column gap-3">
+          {% if goals %}
+            {% for g in goals %}
+            <article class="card border-0 shadow-sm rounded-4" data-goal-id="{{ g.id }}">
+              <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-primary">{{ g.horizon_years }}-Year Goal</span>
+                    {% if g.is_private %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                      <i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Private
+                    </span>
+                    {% endif %}
+                    <h3 class="h6 fw-bold mb-0">{{ g.target_role }}</h3>
+                  </div>
+                  <div class="d-flex gap-1">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary btn-edit-goal"
+                      data-goal="{{ g|tojson|forceescape }}"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger btn-delete-goal"
+                      data-goal-id="{{ g.id }}"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                  {% for sk in g.skills %}
+                  <span class="badge bg-light text-dark border">{{ sk }}</span>
+                  {% endfor %}
+                </div>
+                <p class="small mb-2"><strong>Learning Focus:</strong> {{ g.learning_focus }}</p>
+                {% if g.notes %}
+                <p class="small text-muted mb-2"><strong>Notes:</strong> {{ g.notes }}</p>
+                {% endif %}
+
+                <div class="p-2 rounded-3 bg-light border small">
+                  <div class="fw-semibold text-dark mb-1">
+                    <i class="fa-solid fa-route text-primary me-1" aria-hidden="true"></i>Suggested Roadmap Tasks:
+                  </div>
+                  <ul class="mb-0 ps-3">
+                    {% for task in g.roadmap_tasks %}
+                    <li class="mb-1">
+                      <a href="{{ task.url }}" class="fw-semibold text-decoration-none">{{ task.title }}</a>
+                      <span class="text-muted">({{ task.track }} &bull; {{ task.cadence }})</span>
+                    </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+              </div>
+            </article>
+            {% endfor %}
+          {% else %}
+          <div class="card border-0 shadow-sm rounded-4 p-4 text-muted small">
+            No career goals saved yet. Add your 1-year, 3-year, or 5-year goal above to link preparation roadmap tasks and build your spoken interview outline.
+          </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Spoken Answer Outline -->
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4 sticky-lg-top" style="top: 84px;" aria-labelledby="answerOutlineHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <h2 class="h5 fw-bold mb-0" id="answerOutlineHeading">
+              <i class="fa-solid fa-microphone text-primary me-2" aria-hidden="true"></i>3. Spoken Answer Outline
+            </h2>
+            <div class="small text-muted">&ldquo;Where do you see yourself in five years?&rdquo;</div>
+          </div>
+          <button type="button" id="btnCopyGoalOutline" class="btn btn-sm btn-outline-primary rounded-pill">
+            <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy
+          </button>
+        </div>
+        <div class="card-body" id="spokenOutlineContainer">
+          {% if outline.has_goals %}
+          <div class="d-flex justify-content-between align-items-center mb-3 small">
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">~{{ outline.estimated_seconds }}s spoken length</span>
+            <span class="text-muted">{{ outline.word_count }} words</span>
+          </div>
+          <div class="d-flex flex-column gap-2 mb-3">
+            {% for sec in outline.sections %}
+            <div class="p-3 rounded-3 bg-light border small">
+              <div class="fw-bold text-primary mb-1">{{ sec.heading }}</div>
+              <div class="text-dark">{{ sec.bullet }}</div>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="p-3 rounded-3 border bg-white small">
+            <div class="fw-bold text-dark mb-1">Concise Spoken Delivery Draft:</div>
+            <p class="mb-0 text-dark" id="conciseOutlineScript">{{ outline.concise_script }}</p>
+          </div>
+          {% else %}
+          <p class="small text-muted mb-0">{{ outline.empty_message }}</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const promptsMap = {{ prompts|tojson }};
+    const horizonSelect = document.getElementById("goalHorizonSelect");
+    const editIdInput = document.getElementById("goalEditId");
+    const roleInput = document.getElementById("goalTargetRole");
+    const skillsInput = document.getElementById("goalSkills");
+    const learningInput = document.getElementById("goalLearningFocus");
+    const notesInput = document.getElementById("goalNotes");
+    const privateCheckbox = document.getElementById("goalIsPrivateCheckbox");
+    const form = document.getElementById("careerGoalForm");
+    const saveBtn = document.getElementById("btnSaveCareerGoal");
+    const cancelEditBtn = document.getElementById("btnCancelEditGoal");
+    const alertBox = document.getElementById("careerGoalsAlert");
+    const copyBtn = document.getElementById("btnCopyGoalOutline");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showBanner(msg, kind) {
+      if (!alertBox) return;
+      alertBox.className = "alert alert-" + (kind || "info");
+      alertBox.textContent = msg;
+      alertBox.classList.remove("d-none");
+    }
+
+    function updatePromptPanel() {
+      const h = horizonSelect ? horizonSelect.value : "1";
+      const info = promptsMap[h] || promptsMap[Number(h)] || promptsMap["1"];
+      if (!info) return;
+      document.getElementById("promptHorizonTitle").textContent = info.horizon_label;
+      document.getElementById("promptRoleText").textContent = info.role_prompt;
+      document.getElementById("promptSkillsText").textContent = info.skills_prompt;
+      document.getElementById("promptLearningText").textContent = info.learning_prompt;
+    }
+
+    function resetFormMode() {
+      editIdInput.value = "";
+      horizonSelect.value = "1";
+      roleInput.value = "";
+      skillsInput.value = "";
+      learningInput.value = "";
+      notesInput.value = "";
+      privateCheckbox.checked = true;
+      saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save Goal &amp; Suggest Roadmap Tasks';
+      cancelEditBtn.classList.add("d-none");
+      updatePromptPanel();
+    }
+
+    function renderGoalsAndOutline(goals, outline) {
+      document.getElementById("savedGoalsCountBadge").textContent = (goals || []).length + " saved";
+      const listEl = document.getElementById("savedCareerGoalsList");
+      if (!goals || !goals.length) {
+        listEl.innerHTML = '<div class="card border-0 shadow-sm rounded-4 p-4 text-muted small">No career goals saved yet. Add your 1-year, 3-year, or 5-year goal above to link preparation roadmap tasks and build your spoken interview outline.</div>';
+      } else {
+        listEl.innerHTML = goals.map((g) => {
+          const privBadge = g.is_private
+            ? '<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Private</span>'
+            : "";
+          const skillBadges = (g.skills || []).map((s) => '<span class="badge bg-light text-dark border">' + escapeHtml(s) + "</span>").join(" ");
+          const notesHtml = g.notes ? '<p class="small text-muted mb-2"><strong>Notes:</strong> ' + escapeHtml(g.notes) + "</p>" : "";
+          const tasksHtml = (g.roadmap_tasks || []).map((t) =>
+            '<li class="mb-1"><a href="' + escapeHtml(t.url) + '" class="fw-semibold text-decoration-none">' + escapeHtml(t.title) + '</a> <span class="text-muted">(' + escapeHtml(t.track) + " &bull; " + escapeHtml(t.cadence) + ")</span></li>"
+          ).join("");
+          const serialized = escapeHtml(JSON.stringify(g));
+          return (
+            '<article class="card border-0 shadow-sm rounded-4" data-goal-id="' + escapeHtml(g.id) + '">' +
+            '  <div class="card-body">' +
+            '    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">' +
+            '      <div class="d-flex flex-wrap align-items-center gap-2">' +
+            '        <span class="badge bg-primary">' + escapeHtml(g.horizon_years) + "-Year Goal</span>" +
+            privBadge +
+            '        <h3 class="h6 fw-bold mb-0">' + escapeHtml(g.target_role) + "</h3>" +
+            "      </div>" +
+            '      <div class="d-flex gap-1">' +
+            '        <button type="button" class="btn btn-sm btn-outline-primary btn-edit-goal" data-goal="' + serialized + '">Edit</button>' +
+            '        <button type="button" class="btn btn-sm btn-outline-danger btn-delete-goal" data-goal-id="' + escapeHtml(g.id) + '">Delete</button>' +
+            "      </div>" +
+            "    </div>" +
+            '    <div class="d-flex flex-wrap gap-1 mb-2">' + skillBadges + "</div>" +
+            '    <p class="small mb-2"><strong>Learning Focus:</strong> ' + escapeHtml(g.learning_focus) + "</p>" +
+            notesHtml +
+            '    <div class="p-2 rounded-3 bg-light border small">' +
+            '      <div class="fw-semibold text-dark mb-1"><i class="fa-solid fa-route text-primary me-1" aria-hidden="true"></i>Suggested Roadmap Tasks:</div>' +
+            '      <ul class="mb-0 ps-3">' + tasksHtml + "</ul>" +
+            "    </div>" +
+            "  </div>" +
+            "</article>"
+          );
+        }).join("");
+      }
+
+      const outlineEl = document.getElementById("spokenOutlineContainer");
+      if (!outline || !outline.has_goals) {
+        outlineEl.innerHTML = '<p class="small text-muted mb-0">' + escapeHtml((outline && outline.empty_message) || "Save at least one goal to generate an answer outline.") + "</p>";
+      } else {
+        const secsHtml = (outline.sections || []).map((s) =>
+          '<div class="p-3 rounded-3 bg-light border small">' +
+          '  <div class="fw-bold text-primary mb-1">' + escapeHtml(s.heading) + "</div>" +
+          '  <div class="text-dark">' + escapeHtml(s.bullet) + "</div>" +
+          "</div>"
+        ).join("");
+        outlineEl.innerHTML =
+          '<div class="d-flex justify-content-between align-items-center mb-3 small">' +
+          '  <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">~' + escapeHtml(outline.estimated_seconds) + "s spoken length</span>" +
+          '  <span class="text-muted">' + escapeHtml(outline.word_count) + " words</span>" +
+          "</div>" +
+          '<div class="d-flex flex-column gap-2 mb-3">' + secsHtml + "</div>" +
+          '<div class="p-3 rounded-3 border bg-white small">' +
+          '  <div class="fw-bold text-dark mb-1">Concise Spoken Delivery Draft:</div>' +
+          '  <p class="mb-0 text-dark" id="conciseOutlineScript">' + escapeHtml(outline.concise_script) + "</p>" +
+          "</div>";
+      }
+    }
+
+    if (horizonSelect) {
+      horizonSelect.addEventListener("change", updatePromptPanel);
+    }
+
+    if (cancelEditBtn) {
+      cancelEditBtn.addEventListener("click", resetFormMode);
+    }
+
+    if (form) {
+      form.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        const editId = editIdInput.value.trim();
+        const url = editId ? "/api/career-goals/" + encodeURIComponent(editId) : "/api/career-goals";
+        const method = editId ? "PUT" : "POST";
+
+        const resp = await fetch(url, {
+          method: method,
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({
+            horizon_years: Number(horizonSelect.value),
+            target_role: roleInput.value,
+            skills: skillsInput.value,
+            learning_focus: learningInput.value,
+            notes: notesInput.value,
+            is_private: Boolean(privateCheckbox.checked),
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showBanner(data.message || "Could not save goal.", "danger");
+          return;
+        }
+        renderGoalsAndOutline(data.goals, data.answer_outline);
+        resetFormMode();
+        showBanner(editId ? "Goal updated and answer outline refreshed." : "Goal saved privately and linked to suggested roadmap tasks.", "success");
+      });
+    }
+
+    document.addEventListener("click", async function (evt) {
+      const editBtn = evt.target.closest(".btn-edit-goal");
+      if (editBtn) {
+        const g = JSON.parse(editBtn.getAttribute("data-goal") || "{}");
+        editIdInput.value = g.id || "";
+        horizonSelect.value = String(g.horizon_years || 1);
+        roleInput.value = g.target_role || "";
+        skillsInput.value = (g.skills || []).join(", ");
+        learningInput.value = g.learning_focus || "";
+        notesInput.value = g.notes || "";
+        privateCheckbox.checked = g.is_private !== false;
+        saveBtn.innerHTML = '<i class="fa-solid fa-check me-1" aria-hidden="true"></i>Update Goal';
+        cancelEditBtn.classList.remove("d-none");
+        updatePromptPanel();
+        roleInput.focus();
+        return;
+      }
+
+      const delBtn = evt.target.closest(".btn-delete-goal");
+      if (delBtn) {
+        const goalId = delBtn.getAttribute("data-goal-id");
+        if (!goalId) return;
+        const resp = await fetch("/api/career-goals/" + encodeURIComponent(goalId), {
+          method: "DELETE",
+          headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          renderGoalsAndOutline(data.goals, data.answer_outline);
+          showBanner("Goal deleted.", "info");
+        }
+      }
+    });
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        const el = document.getElementById("conciseOutlineScript");
+        if (!el) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(el.textContent || "");
+        }
+        showBanner("Spoken answer outline copied to clipboard.", "success");
+      });
+    }
+  })();
+</script>
+{% endblock %}
