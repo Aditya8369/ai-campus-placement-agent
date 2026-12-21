@@ -1518,12 +1518,21 @@ body {
 
 @media (max-width: 575.98px) {
   .back-to-top-btn {
-    bottom: 18px;
-    right: 16px;
-    width: 42px;
-    height: 42px;
-    font-size: 0.95rem;
+    bottom: 16px;
+    right: 14px;
+    width: 40px;
+    height: 40px;
+    font-size: 0.9rem;
   }
+
+  footer {
+    padding-bottom: 4.5rem !important;
+  }
+}
+
+/* Reserve clearance so the floating Back-to-Top button never overlaps footer links (#2241) */
+footer {
+  padding-bottom: 3.5rem;
 }
 
 /* ==========================================================================
