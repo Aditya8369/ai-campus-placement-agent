@@ -481,6 +481,31 @@ body {
   transform: translateY(-1px);
 }
 
+[data-bs-theme="dark"] .btn-custom-primary,
+[data-bs-theme="dark"] #analyzeBtn {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+[data-bs-theme="dark"] .btn-custom-primary:hover,
+[data-bs-theme="dark"] .btn-custom-primary:active,
+[data-bs-theme="dark"] #analyzeBtn:hover,
+[data-bs-theme="dark"] #analyzeBtn:active {
+  background-color: #3b82f6;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+[data-bs-theme="dark"] .btn-custom-primary:focus-visible,
+[data-bs-theme="dark"] #analyzeBtn:focus-visible {
+  background-color: #3b82f6;
+  border-color: #93c5fd;
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.45);
+  outline: none;
+}
+
 .btn-custom-outline {
   border: 2px solid var(--primary-blue);
   background: transparent;
