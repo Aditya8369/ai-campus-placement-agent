@@ -399,6 +399,7 @@ def create_app(config_override=None) -> Flask:
             "security_policy",
             "accept_updated_terms",
             "contributors_page",
+            "companies_search_view",
             "robots_txt",
             "sitemap_xml",
             "healthz",
