@@ -2283,14 +2283,35 @@ function initFormUpload() {
       const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
       const hasText = textInput && textInput.value.trim().length > 0;
 
+  function showInlineFormError(targetEl, message) {
+    document.querySelectorAll(".inline-form-validation-error").forEach((el) => el.remove());
+    document.querySelectorAll(".is-invalid-section").forEach((el) => el.classList.remove("border-danger", "is-invalid-section"));
+    const anchor = targetEl || document.getElementById("uploadArea") || uploadForm;
+    if (anchor) {
+      anchor.classList.add("border-danger", "is-invalid-section");
+      const err = document.createElement("div");
+      err.className = "alert alert-danger py-2 px-3 small mt-2 mb-0 inline-form-validation-error";
+      err.setAttribute("role", "alert");
+      err.textContent = message;
+      anchor.insertAdjacentElement("afterend", err);
+      anchor.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
       if (!hasFile && !hasText) {
-        alert("Please upload a PDF or DOCX resume, or paste your resume text first to review extracted info.");
+        showInlineFormError(
+          document.getElementById("uploadArea"),
+          "Please upload a PDF or DOCX resume, or paste your resume text first to review extracted info."
+        );
         return;
       }
 
       const consentCheck = document.getElementById("privacyConsentCheck");
       if (consentCheck && !consentCheck.checked) {
-        alert("Please agree to the privacy notice and consent to data processing before analyzing your resume.");
+        showInlineFormError(
+          document.getElementById("privacyConsentBox") || consentCheck.closest(".form-check") || consentCheck,
+          "Please agree to the privacy notice and consent to data processing before analyzing your resume."
+        );
         consentCheck.focus();
         return;
       }
@@ -2318,14 +2339,20 @@ function initFormUpload() {
     const hasGdoc = gdocInput && gdocInput.value.trim().length > 0;
 
     if (!hasFile && !hasText && !hasGdoc) {
-      alert("Please upload a PDF or DOCX resume, paste your resume text, or enter a public Google Docs link first.");
+      showInlineFormError(
+        document.getElementById("uploadArea"),
+        "Please upload a PDF or DOCX resume, paste your resume text, or enter a public Google Docs link first."
+      );
       return;
     }
 
     // Verify required privacy & AI processing consent (#304)
     const consentCheck = document.getElementById("privacyConsentCheck");
     if (consentCheck && !consentCheck.checked) {
-      alert("Please agree to the privacy notice and consent to data processing before analyzing your resume.");
+      showInlineFormError(
+        document.getElementById("privacyConsentBox") || consentCheck.closest(".form-check") || consentCheck,
+        "Please agree to the privacy notice and consent to data processing before analyzing your resume."
+      );
       consentCheck.focus();
       return;
     }

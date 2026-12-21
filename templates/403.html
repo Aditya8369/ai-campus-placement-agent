@@ -110,7 +110,7 @@
 
   <footer class="bg-body border-top py-3 text-center text-muted small">
     <div class="container">
-      {{ branding.footer_text if branding is defined else '&copy; AI Campus Placement Agent &bull; Powered by Gemini AI' }}
+      {{ branding.footer_text if branding is defined else '&copy; AI Campus Placement Agent &bull; Powered by {{ active_ai_provider_label|default('configured AI service') }}' }}
     </div>
   </footer>
 
