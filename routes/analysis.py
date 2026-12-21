@@ -1830,9 +1830,21 @@ def dashboard(analysis_id: str) -> str:
         all_versions = [analysis_record]
 
     current_version = analysis_record.get("version_number", 1)
-    previous_record = get_previous_analysis(student_id, current_version=current_version)
-    delta_data = calculate_version_delta(analysis_record, previous_record)
-    trend_series = build_longitudinal_series(all_versions)
+    try:
+        previous_record = get_previous_analysis(student_id, current_version=current_version)
+    except Exception as exc:
+        logger.warning("Failed to fetch previous analysis for %s: %s", student_id, exc)
+        previous_record = None
+    try:
+        delta_data = calculate_version_delta(analysis_record, previous_record)
+    except Exception as exc:
+        logger.warning("Failed to calculate version delta for %s: %s", analysis_id, exc)
+        delta_data = None
+    try:
+        trend_series = build_longitudinal_series(all_versions)
+    except Exception as exc:
+        logger.warning("Failed to build longitudinal series for %s: %s", student_id, exc)
+        trend_series = []
 
     # Demo mode detection (#435)
     is_demo = bool(

@@ -102,6 +102,9 @@
             <li><a class="dropdown-item" href="/aptitude">
               <i class="fa-solid fa-stopwatch me-2 text-primary"></i>Aptitude Practice
             </a></li>
+            <li><a class="dropdown-item" href="/aptitude/non-verbal">
+              <i class="fa-solid fa-shapes me-2 text-primary"></i>Non-Verbal Reasoning (SVG)
+            </a></li>
             {% endif %}
             <li><a class="dropdown-item" href="/interview-puzzles">
               <i class="fa-solid fa-puzzle-piece me-2 text-primary"></i>Interview Logical Puzzles
@@ -331,10 +334,6 @@
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
-        <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn"
-          type="button" title="Toggle theme" aria-label="Toggle theme mode">
-          <i class="fa-solid fa-desktop"></i>
-        </button>
 
         <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 rc-open-panel-btn"
           type="button" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel"
@@ -436,63 +435,7 @@
   <!-- Main Content -->
   <main id="main-content" tabindex="-1">
 
-  <!-- Inactivity Warning Countdown Banner (#1386) -->
-  <div class="container pt-2">
-    <div id="inactivityWarningBanner" class="alert alert-warning d-none justify-content-between align-items-center flex-wrap gap-2 mb-0 small" role="alert">
-      <div>
-        <strong>Session expiring soon:</strong> Your uploaded resume data and notes will be cleared automatically in
-        <span id="inactivityCountdownSeconds" class="fw-bold">120</span>s due to inactivity.
-      </div>
-      <div class="d-flex gap-2">
-        <button type="button" id="btnExtendSession" class="btn btn-sm btn-primary rounded-pill px-3">Extend Session</button>
-        <button type="button" id="btnBannerClearNow" class="btn btn-sm btn-outline-danger rounded-pill px-3">Clear my data now</button>
-      </div>
-    </div>
-  </div>
-  <script>
-    (function () {
-      const timeoutSec = Number({{ session_timeout_seconds|default(1800) }});
-      const warningSec = Number({{ session_warning_seconds|default(120) }});
-      const banner = document.getElementById("inactivityWarningBanner");
-      const countdownEl = document.getElementById("inactivityCountdownSeconds");
-      const extendBtn = document.getElementById("btnExtendSession");
-      const clearBtns = [document.getElementById("btnClearMyDataNow"), document.getElementById("btnBannerClearNow")];
-      let remaining = timeoutSec;
-
-      function clearNow() {
-        try { sessionStorage.clear(); } catch (e) {}
-        document.querySelectorAll("textarea, input[type='file']").forEach(function (el) { el.value = ""; });
-        fetch("/api/session/clear-now", { method: "POST" }).catch(function () {});
-        if (banner) banner.classList.add("d-none");
-      }
-
-      function extendSession() {
-        remaining = timeoutSec;
-        if (banner) {
-          banner.classList.add("d-none");
-          banner.classList.remove("d-flex");
-        }
-        fetch("/api/session/extend", { method: "POST" }).catch(function () {});
-      }
-
-      if (extendBtn) extendBtn.addEventListener("click", extendSession);
-      clearBtns.forEach(function (b) { if (b) b.addEventListener("click", clearNow); });
-
-      setInterval(function () {
-        remaining -= 1;
-        if (remaining <= 0) {
-          clearNow();
-          remaining = timeoutSec;
-          return;
-        }
-        if (remaining <= warningSec && banner) {
-          banner.classList.remove("d-none");
-          banner.classList.add("d-flex");
-          if (countdownEl) countdownEl.textContent = String(remaining);
-        }
-      }, 1000);
-    })();
-  </script>
+  {% include "_inactivity_banner.html" %}
 
   <!-- Hero Section -->
   <section class="hero-section home-hero">
@@ -1437,7 +1380,7 @@
                 <div class="form-check d-flex align-items-start gap-2 mb-2">
                   <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="privacyConsentCheck" name="privacy_consent" value="true" required>
                   <label class="form-check-label small text-secondary" for="privacyConsentCheck">
-                    I consent to having my resume text processed by the Gemini AI service and stored in accordance with the <a href="{{ url_for('privacy_policy') }}" target="_blank" class="text-primary fw-semibold text-decoration-underline">Privacy Notice</a>.
+                    I consent to having my resume text processed by the Gemini AI service and stored in accordance with the <a href="{{ url_for('privacy_policy') }}" target="_blank" rel="noopener noreferrer" class="text-primary fw-semibold text-decoration-underline">Privacy Notice</a>.
                   </label>
                 </div>
                 <div class="form-check d-flex align-items-start gap-2 mb-0 pt-2 border-top">
@@ -1451,11 +1394,14 @@
                 (function () {
                   const toggle = document.getElementById("usageCountersConsentToggle");
                   if (!toggle) return;
-                  fetch("/api/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
+                  {% if session.get('user_id') %}
+                  fetch("/api/usage-consent").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                  fetch("/api/v1/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
                     if (d && d.success) toggle.checked = Boolean(d.consent_granted);
                   }).catch(function () {});
+                  {% endif %}
                   toggle.addEventListener("change", function () {
-                    fetch("/api/usage-consent", {
+                    fetch("/api/v1/usage-consent", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ consent_granted: toggle.checked })
@@ -2129,7 +2075,7 @@
               ? document.querySelector('meta[name="csrf-token"]').getAttribute('content')
               : (saveJdForm.querySelector('input[name="csrf_token"]') ? saveJdForm.querySelector('input[name="csrf_token"]').value : '');
 
-            fetch("/api/saved-job-descriptions", {
+            fetch("/api/v1/saved-job-descriptions", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -2202,9 +2148,15 @@
         }
         jdPanel.classList.remove("d-none");
         try {
+          const resp = await fetch("/api/v1/job-description/check-quality", {
+          const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+          const csrfHeaders = { "Content-Type": "application/json" };
+          if (csrfMeta && csrfMeta.content) {
+            csrfHeaders["X-CSRFToken"] = csrfMeta.content;
+          }
           const resp = await fetch("/api/job-description/check-quality", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: csrfHeaders,
             body: JSON.stringify({ job_description: text })
           });
           const data = await resp.json();
@@ -2268,14 +2220,16 @@
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
   <script>
     (function () {
-      fetch("/api/ai-provider")
+      fetch("/api/v1/ai-provider")
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (info) {
           var badge = document.getElementById("activeProviderBadge");
           if (!info || !badge) return;
-          var label = info.is_local
-            ? "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination
-            : "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination;
+          var modeLabel = info.is_local ? "Local / On-device" : "Cloud Provider";
+          var label = "Active AI Provider [" + modeLabel + "]: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination;
+          badge.setAttribute("data-provider-mode", info.is_local ? "local" : "cloud");
+          badge.classList.toggle("text-success", Boolean(info.is_local));
+          badge.classList.toggle("text-primary", !info.is_local);
           badge.textContent = label;
           badge.classList.remove("d-none");
         })
@@ -2326,7 +2280,7 @@
         return;
       }
       try {
-        const res = await fetch("/api/resume/personal-details-check", {
+        const res = await fetch("/api/v1/resume/personal-details-check", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
           body: JSON.stringify({ resume_text: text }),
