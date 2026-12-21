@@ -240,7 +240,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script>
     // Theme toggle initialization
-    const currentTheme = localStorage.getItem("theme") || "light";
+    const currentTheme = (sessionStorage.getItem("themePreference") || localStorage.getItem("theme")) || "light";
     document.documentElement.setAttribute("data-bs-theme", currentTheme);
     document.querySelectorAll(".theme-toggle-btn").forEach(btn => {
       btn.addEventListener("click", () => {
