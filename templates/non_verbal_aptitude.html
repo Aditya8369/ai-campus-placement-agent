@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Non-Verbal Reasoning Practice (Figure Series, Odd-One-Out, Mirror Images) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<main class="container py-4 py-md-5" id="nonVerbalMain" style="max-width: 1040px;">
+  <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 mb-4 border-bottom">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+        <i class="fa-solid fa-shapes me-1" aria-hidden="true"></i> Inline SVG Non-Verbal Reasoning
+      </span>
+      <h1 class="h2 fw-bold mb-1">Non-Verbal Reasoning Aptitude Practice</h1>
+      <p class="text-secondary mb-0">
+        Timed practice across <strong>Figure Series</strong>, <strong>Odd-One-Out</strong>, and <strong>Mirror &amp; Water Images</strong> rendered as accessible inline SVGs with step-by-step pattern explanations.
+      </p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <div class="card border-primary shadow-xs px-3 py-2 d-flex flex-row align-items-center gap-3">
+        <div>
+          <div class="small text-muted fw-semibold">Timed Practice</div>
+          <span id="nvTimerDisplay" class="badge bg-primary fs-6 font-monospace" role="timer" aria-live="polite">
+            05:00
+          </span>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Non-verbal timer controls">
+          <button type="button" id="btnNvTimerStart" class="btn btn-success">Start</button>
+          <button type="button" id="btnNvTimerPause" class="btn btn-outline-secondary">Pause</button>
+          <button type="button" id="btnNvTimerReset" class="btn btn-outline-danger">Reset</button>
+        </div>
+      </div>
+      <a href="/aptitude" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        Back to Standard Aptitude
+      </a>
+    </div>
+  </header>
+
+  <!-- Subtype & Difficulty Filter Bar -->
+  <section class="card border-0 shadow-sm rounded-4 p-4 mb-4" aria-labelledby="nv-filter-heading">
+    <h2 class="visually-hidden" id="nv-filter-heading">Filter Subtype and Difficulty</h2>
+
+    <div class="row g-3 align-items-end">
+      <div class="col-lg-8">
+        <span class="d-block small fw-semibold text-uppercase text-muted mb-2">Subtype</span>
+        <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filter by non-verbal reasoning subtype" id="nvSubtypeBtns">
+          <button
+            type="button"
+            class="btn btn-sm rounded-pill nv-subtype-btn {% if selected_subtype == 'all' %}btn-primary active{% else %}btn-outline-primary{% endif %}"
+            data-subtype="all"
+          >
+            All Subtypes ({{ catalog.total_questions }})
+          </button>
+          {% for sub in catalog.subtypes %}
+          <button
+            type="button"
+            class="btn btn-sm rounded-pill nv-subtype-btn {% if selected_subtype == sub.key %}btn-primary active{% else %}btn-outline-primary{% endif %}"
+            data-subtype="{{ sub.key }}"
+            title="{{ sub.description }}"
+          >
+            {{ sub.title }} ({{ sub.question_count }})
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <label for="nvDifficultySelect" class="form-label small fw-semibold text-uppercase text-muted mb-2">
+          Difficulty
+        </label>
+        <select id="nvDifficultySelect" class="form-select form-select-sm">
+          <option value="all" {% if selected_difficulty == 'all' %}selected{% endif %}>
+            All Difficulties ({{ catalog.total_questions }})
+          </option>
+          {% for diff in catalog.difficulties %}
+          <option value="{{ diff }}" {% if selected_difficulty == diff %}selected{% endif %}>
+            {{ diff|capitalize }} ({{ catalog.difficulty_counts[diff] }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 mt-3 border-top small">
+      <div>
+        Question <strong id="nvPositionText">1 of {{ questions|length }}</strong> &bull;
+        Score: <strong id="nvScoreText">0 / 0</strong>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" id="btnNvResetSession" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+          Restart Filtered Set
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Active Question Stage -->
+  <section class="card border-0 shadow-sm rounded-4 p-4" aria-labelledby="nv-stage-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <span id="nvQuestionSubtypeBadge" class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1 small"></span>
+        <span id="nvQuestionDiffBadge" class="badge bg-light text-dark border rounded-pill px-3 py-1 small ms-1 text-capitalize"></span>
+      </div>
+      <span id="nvTimedAlertBadge" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-none rounded-pill px-3 py-1 small">
+        Time elapsed &mdash; finish reviewing at your own pace
+      </span>
+    </div>
+
+    <h2 class="h5 fw-bold mb-3" id="nv-stage-heading">
+      <span id="nvPromptText"></span>
+    </h2>
+
+    <!-- Inline SVG Visual Stimulus (with screen-reader captions) -->
+    <div id="nvStimulusContainer" class="d-flex flex-wrap align-items-center justify-content-center gap-2 p-3 rounded-4 bg-light border mb-4"></div>
+
+    <!-- 4 Inline SVG Option Cards -->
+    <fieldset class="mb-3" aria-label="Select one matching figure">
+      <legend class="visually-hidden">Answer choices</legend>
+      <div id="nvChoicesGrid" class="row g-3"></div>
+    </fieldset>
+
+    <!-- Pattern Explanation Panel (revealed immediately upon answering) -->
+    <div id="nvExplanationBox" class="d-none alert rounded-4 mb-3" role="status" aria-live="polite"></div>
+
+    <div class="d-flex justify-content-between align-items-center pt-2">
+      <button type="button" id="btnNvPrev" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        &larr; Previous
+      </button>
+      <button type="button" id="btnNvNext" class="btn btn-primary btn-sm rounded-pill px-4">
+        Next Question &rarr;
+      </button>
+    </div>
+  </section>
+
+  <div id="nvLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+</main>
+
+<script id="nvQuestionsJson" type="application/json">{{ questions|tojson }}</script>
+<script id="nvSubtypesJson" type="application/json">{{ catalog.subtypes|tojson }}</script>
+<script src="{{ url_for('static', filename='js/non_verbal_aptitude.js') }}"></script>
+{% endblock %}
