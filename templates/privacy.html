@@ -79,7 +79,7 @@
             To generate personalized placement guidance, resume text and target role details are sent to a third-party AI service:
           </p>
           <ul class="text-secondary small mb-3 ps-3">
-            <li class="mb-2"><strong>Service Provider:</strong> Google Gemini API (<code>gemini-1.5-flash</code> or configured Gemini model) via encrypted HTTPS connections.</li>
+            <li class="mb-2"><strong>Service Provider:</strong> The configured AI provider and model (for example, Google Gemini API or a local/fallback model configured for this deployment) via encrypted HTTPS connections.</li>
             <li class="mb-2"><strong>Purpose:</strong> The AI model evaluates ATS compatibility, identifies missing skills, generates a 6-week study roadmap, and crafts role-specific interview practice questions.</li>
             <li class="mb-0"><strong>PII Redaction Feature:</strong> You can optionally enable automatic Personally Identifiable Information (PII) redaction on the upload form to strip phone numbers, emails, addresses, and government IDs before sending your resume to the AI model.</li>
           </ul>
@@ -100,7 +100,7 @@
             All persistent data is stored locally on the server host:
           </p>
           <ul class="text-secondary small mb-0 ps-3">
-            <li class="mb-2"><strong>Local Database:</strong> Analysis summaries, ATS scores, skill gap breakdowns, 6-week study roadmaps, and mock interview transcripts are stored in a local SQLite database (<code>data/campus_agent.db</code>).</li>
+            <li class="mb-2"><strong>Database Storage:</strong> Analysis summaries, ATS scores, skill gap breakdowns, 6-week study roadmaps, and mock interview transcripts are stored in the deployment's configured database (local SQLite at <code>data/campus_agent.db</code> in self-hosted environments, or ephemeral/configured storage in serverless deployments such as Vercel).</li>
             <li class="mb-2"><strong>IP Address Anonymization:</strong> Client IP addresses recorded in security audit logs and account activity history are automatically truncated to /24 (IPv4) and /48 (IPv6) subnets by default (governed by <code>ANONYMIZE_IPS</code>). Full IP addresses are never permanently retained, protecting students from network-based tracking while preserving security auditability.</li>
             <li class="mb-2"><strong>Temporary Uploads:</strong> Uploaded resume files are temporarily saved to a local <code>uploads/</code> directory with a randomized UUID prefix for text extraction and validation.</li>
             <li class="mb-0"><strong>No External Data Sharing:</strong> Stored data is never sold, shared with recruiters, or used for commercial marketing.</li>
