@@ -1,5 +1,5 @@
 /* Modern Design System - AI Campus Placement Agent */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* Inter font is loaded via non-blocking <link rel="preconnect"> in HTML templates (#2268) */
 
 @font-face {
   font-family: 'OpenDyslexic';
