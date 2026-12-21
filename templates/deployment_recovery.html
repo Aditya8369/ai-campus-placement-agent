@@ -76,6 +76,7 @@
   {% include "_brand_head.html" %}
 </head>
 <body>
+<main id="main-content" tabindex="-1">
   <div class="container">
     <div class="header">
       <h1>
@@ -163,8 +164,8 @@
 
       <div class="btn-row">
         <a href="/" class="btn btn-primary">Try Reconnecting (Home)</a>
-        <a href="/api/warmup" class="btn btn-outline" target="_blank">Trigger Instance Warm-up</a>
-        <a href="/api/status" class="btn btn-outline" target="_blank">View Status API</a>
+        <a href="/api/warmup" class="btn btn-outline" target="_blank" rel="noopener noreferrer">Trigger Instance Warm-up</a>
+        <a href="/api/status" class="btn btn-outline" target="_blank" rel="noopener noreferrer">View Status API</a>
       </div>
     </div>
 
@@ -172,5 +173,6 @@
       Generated securely by {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} Recovery Subsystem &bull; Reference ID: {{ status.reference_id }}
     </div>
   </div>
+</main>
 </body>
 </html>

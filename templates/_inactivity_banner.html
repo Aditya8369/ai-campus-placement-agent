@@ -1,0 +1,18 @@
+<!-- Inactivity Warning Countdown Banner (#1386, #2276) -->
+<div class="container pt-2">
+  <div id="inactivityWarningBanner"
+       class="alert alert-warning d-none justify-content-between align-items-center flex-wrap gap-2 mb-0 small"
+       role="alert"
+       data-timeout-seconds="{{ session_timeout_seconds|default(1800) }}"
+       data-warning-seconds="{{ session_warning_seconds|default(120) }}">
+    <div>
+      <strong>Session expiring soon:</strong> Your uploaded resume data and notes will be cleared automatically in
+      <span id="inactivityCountdownSeconds" class="fw-bold">{{ session_warning_seconds|default(120) }}</span>s due to inactivity.
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" id="btnExtendSession" class="btn btn-sm btn-primary rounded-pill px-3">Extend Session</button>
+      <button type="button" id="btnBannerClearNow" class="btn btn-sm btn-outline-danger rounded-pill px-3">Clear my data now</button>
+    </div>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/inactivity_timer.js') }}" defer></script>

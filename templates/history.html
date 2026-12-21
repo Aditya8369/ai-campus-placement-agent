@@ -222,7 +222,7 @@
 
   <footer class="bg-white border-top py-3 text-center text-muted small mt-auto">
     <div class="container">
-      <div class="mb-1">{{ branding.footer_text if branding is defined else '&copy; AI Campus Placement Agent &bull; Powered by Gemini AI' }}</div>
+      <div class="mb-1">{{ branding.footer_text if branding is defined else '&copy; AI Campus Placement Agent &bull; Powered by {{ active_ai_provider_label|default('configured AI service') }}' }}</div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
@@ -240,7 +240,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script>
     // Theme toggle initialization
-    const currentTheme = localStorage.getItem("theme") || "light";
+    const currentTheme = (sessionStorage.getItem("themePreference") || localStorage.getItem("theme")) || "light";
     document.documentElement.setAttribute("data-bs-theme", currentTheme);
     document.querySelectorAll(".theme-toggle-btn").forEach(btn => {
       btn.addEventListener("click", () => {
