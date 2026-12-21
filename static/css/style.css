@@ -5614,6 +5614,22 @@ html.lite-mode .pulse-warning {
   opacity: 1 !important;
 }
 
+/* Condense stacked top banners on small mobile viewports so hero CTAs stay above the fold (#2249) */
+@media (max-width: 575.98px) {
+  #persistenceModeBanner,
+  #liteModeSuggestionBanner,
+  .announcement-banner {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+    font-size: 0.78rem !important;
+    line-height: 1.25 !important;
+  }
+
+  #persistenceModeBanner .alert-link,
+  #liteModeSuggestionBanner .btn {
+    padding: 0.15rem 0.45rem !important;
+    font-size: 0.75rem !important;
+  }
 /* Career Fair QR Share Card (#2378) */
 .qr-preview-box {
   display: inline-flex;
