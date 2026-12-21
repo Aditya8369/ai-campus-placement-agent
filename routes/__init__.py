@@ -189,7 +189,14 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
     app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
     app.config["BASE_URL"] = getattr(config, "BASE_URL", "http://localhost:5000")
-    app.config["SECURITY_TXT_CONTACT"] = getattr(config, "SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu")
+    default_security_contact = "https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new"
+    security_contact = getattr(config, "SECURITY_TXT_CONTACT", "") or default_security_contact
+    if "security@aicampus.edu" in str(security_contact).lower():
+        app.logger.warning(
+            "Placeholder SECURITY_TXT_CONTACT (%s) is active. Configure a monitored disclosure contact.",
+            security_contact,
+        )
+    app.config["SECURITY_TXT_CONTACT"] = security_contact
     app.config["SECURITY_TXT_EXPIRES"] = getattr(config, "SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z")
     app.config["SECURITY_TXT_LANGUAGES"] = getattr(config, "SECURITY_TXT_LANGUAGES", "en")
     app.config["SECURITY_TXT_POLICY_URL"] = getattr(config, "SECURITY_TXT_POLICY_URL", "")
@@ -392,8 +399,10 @@ def create_app(config_override=None) -> Flask:
             "security_policy",
             "accept_updated_terms",
             "contributors_page",
+            "companies_search_view",
             "robots_txt",
             "sitemap_xml",
+            "favicon",
             "healthz",
             "health",
             "api_health",
@@ -401,6 +410,9 @@ def create_app(config_override=None) -> Flask:
             "system_status_page",
             "status",
             "api_system_status",
+            "api_docs_ui",
+            "api_redoc_ui",
+            "api_openapi_spec",
             "gemini_api_usage_dashboard",
             "api_gemini_usage_summary",
             "api_session_status",
@@ -563,9 +575,9 @@ def create_app(config_override=None) -> Flask:
 
                 if request.endpoint not in public_endpoints and endpoint_name not in public_endpoints:
                     flash("Your session has expired due to inactivity. Please log in again.", "warning")
-                    raw_next = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+                    raw_next = (request.full_path.rstrip("?") if request.method == "GET" and not request.path.startswith("/static") else None)
                     next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
-                    login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
+                    login_url = url_for("login", next=next_url) if next_url and next_url not in ("/", "/?") else url_for("login")
                     resp = make_response(redirect(login_url))
                     resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
                     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -605,9 +617,9 @@ def create_app(config_override=None) -> Flask:
                 resp.status_code = 401
                 return resp
 
-            raw_next = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+            raw_next = (request.full_path.rstrip("?") if request.method == "GET" and not request.path.startswith("/static") else None)
             next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
-            login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
+            login_url = url_for("login", next=next_url) if next_url and next_url not in ("/", "/?") else url_for("login")
             return redirect(login_url)
 
     @app.before_request
@@ -1409,6 +1421,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(phone_screening_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
+    app.register_blueprint(non_verbal_aptitude_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
@@ -1457,6 +1471,11 @@ def create_app(config_override=None) -> Flask:
     if "interview.interview_notes_view" in app.view_functions:
         app.view_functions["preparation_notes_view"] = app.view_functions["interview.interview_notes_view"]
         app.view_functions["interview_notes_view"] = app.view_functions["interview.interview_notes_view"]
+
+    @app.route("/favicon.ico")
+    def favicon():
+        """Serve the app SVG icon at /favicon.ico with the proper image MIME type (#2238)."""
+        return app.send_static_file("icons/icon.svg"), 200, {"Content-Type": "image/svg+xml"}
 
     # Initialize API versioning (/api/v1/...) with legacy alias support & RFC 8594 headers (#445)
     register_api_versioning(app)

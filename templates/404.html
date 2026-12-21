@@ -11,7 +11,7 @@
   <script>
     // Apply preferred theme immediately to avoid flash of light background
     (function () {
-      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      const savedTheme = (sessionStorage.getItem("themePreference") || localStorage.getItem("theme")) || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.setAttribute("data-bs-theme", savedTheme);
     })();
   </script>
@@ -68,7 +68,7 @@
         HTTP 404 &bull; Page Not Found
       </span>
 
-      <h2 class="fw-bold mb-3">We Couldn't Find That Page</h2>
+      <h1 class="h2 fw-bold mb-3">We Couldn't Find That Page</h1>
 
       <p class="text-secondary fs-6 mb-4">
         The link you followed might be broken, outdated, or the page may have been moved.

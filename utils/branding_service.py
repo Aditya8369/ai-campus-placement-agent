@@ -349,10 +349,17 @@ def load_branding_config(
     else:
         footer_text = DEFAULT_FOOTER_TEXT
 
-    short_name = (
-        str(environ.get("BRAND_SHORT_NAME") or file_cfg.get("short_name") or "").strip()
-        or product_name[:24]
-    )
+    raw_short_name = str(
+        environ.get("BRAND_SHORT_NAME") or file_cfg.get("short_name") or ""
+    ).strip()
+    if raw_short_name:
+        short_name = raw_short_name
+    elif product_name == DEFAULT_PRODUCT_NAME:
+        short_name = "AI Campus"
+    elif len(product_name) <= 24:
+        short_name = product_name
+    else:
+        short_name = product_name[:24].rsplit(" ", 1)[0].strip() or product_name[:24]
 
     return {
         "product_name": product_name,

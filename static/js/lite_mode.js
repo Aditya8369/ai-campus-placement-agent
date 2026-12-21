@@ -26,7 +26,7 @@
 
   var STORAGE_KEY = "placement_lite_mode_v1";
   var DISMISSED_KEY = "placement_lite_suggestion_dismissed_v1";
-  var SLOW_EFFECTIVE_TYPES = { "slow-2g": true, "2g": true, "3g": true };
+  var SLOW_EFFECTIVE_TYPES = { "slow-2g": true, "2g": true };
 
   function readStorage(key) {
     try {
@@ -69,7 +69,7 @@
     if (eff && SLOW_EFFECTIVE_TYPES[eff]) {
       return true;
     }
-    if (typeof connection.downlink === "number" && connection.downlink > 0 && connection.downlink < 1.5) {
+    if (typeof connection.downlink === "number" && connection.downlink > 0 && connection.downlink < 0.5) {
       return true;
     }
     return false;

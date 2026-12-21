@@ -1,5 +1,5 @@
 /* Modern Design System - AI Campus Placement Agent */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* Inter font is loaded via non-blocking <link rel="preconnect"> in HTML templates (#2268) */
 
 @font-face {
   font-family: 'OpenDyslexic';
@@ -104,8 +104,6 @@
 
 * {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
 html {
@@ -2628,12 +2626,16 @@ textarea:focus-visible {
   /* Improved touch targets for buttons and form elements (min 44px touch height) */
   .btn,
   .form-control,
-  .form-select,
   .dropdown-toggle {
     min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+
+  /* Avoid inline-flex on native <select> so Chromium does not break the arrow onto a second line */
+  .form-select {
+    min-height: 44px;
   }
 
   /* Prevent awkward table overflow on smaller viewports */
@@ -3407,8 +3409,24 @@ footer a:hover {
     border-color: var(--home-border);
 }
 
+[data-bs-theme="dark"] .upload-area,
 [data-bs-theme="dark"] #uploadArea {
+    background-color: #0f172a;
     border-color: #64748b;
+    color: #f1f5f9;
+}
+
+[data-bs-theme="dark"] .upload-area:hover,
+[data-bs-theme="dark"] .upload-area.dragover-active,
+[data-bs-theme="dark"] #uploadArea:hover {
+    background-color: #1e293b;
+    border-color: #60a5fa;
+    color: #f8fafc;
+}
+
+[data-bs-theme="dark"] .upload-area .text-muted,
+[data-bs-theme="dark"] #uploadArea .text-muted {
+    color: #cbd5e1 !important;
 }
 
 [data-bs-theme="dark"] h1,
@@ -5592,4 +5610,35 @@ html.lite-mode .pulse-warning {
   animation: none !important;
   filter: none !important;
   opacity: 1 !important;
+}
+
+/* Condense stacked top banners on small mobile viewports so hero CTAs stay above the fold (#2249) */
+@media (max-width: 575.98px) {
+  #persistenceModeBanner,
+  #liteModeSuggestionBanner,
+  .announcement-banner {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+    font-size: 0.78rem !important;
+    line-height: 1.25 !important;
+  }
+
+  #persistenceModeBanner .alert-link,
+  #liteModeSuggestionBanner .btn {
+    padding: 0.15rem 0.45rem !important;
+    font-size: 0.75rem !important;
+  }
+/* Career Fair QR Share Card (#2378) */
+.qr-preview-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 0.75rem;
+}
+
+.qr-print-card-sheet {
+  display: none;
 }
