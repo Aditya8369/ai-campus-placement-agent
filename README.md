@@ -1098,6 +1098,14 @@ We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for set
 
 ---
 
+### Meet the Community
+
+<a href="https://github.com/deepikagandla74/ai-campus-placement-agent/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=deepikagandla74/ai-campus-placement-agent" alt="AI Campus Placement Agent contributors" />
+</a>
+
+*Contributor avatars are generated using the repository's public contribution graph. Displayed contributors may vary as repository activity changes.*
+
 ### Test Coverage & CI Threshold
 
 Test coverage is measured in CI (`.github/workflows/ci.yml`) using `.coveragerc` and `utils/coverage_summary.py`:
