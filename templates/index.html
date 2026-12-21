@@ -465,7 +465,7 @@
       function clearNow() {
         try { sessionStorage.clear(); } catch (e) {}
         document.querySelectorAll("textarea, input[type='file']").forEach(function (el) { el.value = ""; });
-        fetch("/api/session/clear-now", { method: "POST" }).catch(function () {});
+        fetch("/api/v1/session/clear-now", { method: "POST" }).catch(function () {});
         if (banner) banner.classList.add("d-none");
       }
 
@@ -475,7 +475,7 @@
           banner.classList.add("d-none");
           banner.classList.remove("d-flex");
         }
-        fetch("/api/session/extend", { method: "POST" }).catch(function () {});
+        fetch("/api/v1/session/extend", { method: "POST" }).catch(function () {});
       }
 
       if (extendBtn) extendBtn.addEventListener("click", extendSession);
@@ -1454,11 +1454,11 @@
                 (function () {
                   const toggle = document.getElementById("usageCountersConsentToggle");
                   if (!toggle) return;
-                  fetch("/api/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
+                  fetch("/api/v1/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
                     if (d && d.success) toggle.checked = Boolean(d.consent_granted);
                   }).catch(function () {});
                   toggle.addEventListener("change", function () {
-                    fetch("/api/usage-consent", {
+                    fetch("/api/v1/usage-consent", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ consent_granted: toggle.checked })
@@ -2132,7 +2132,7 @@
               ? document.querySelector('meta[name="csrf-token"]').getAttribute('content')
               : (saveJdForm.querySelector('input[name="csrf_token"]') ? saveJdForm.querySelector('input[name="csrf_token"]').value : '');
 
-            fetch("/api/saved-job-descriptions", {
+            fetch("/api/v1/saved-job-descriptions", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -2205,6 +2205,7 @@
         }
         jdPanel.classList.remove("d-none");
         try {
+          const resp = await fetch("/api/v1/job-description/check-quality", {
           const csrfMeta = document.querySelector('meta[name="csrf-token"]');
           const csrfHeaders = { "Content-Type": "application/json" };
           if (csrfMeta && csrfMeta.content) {
@@ -2276,7 +2277,7 @@
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
   <script>
     (function () {
-      fetch("/api/ai-provider")
+      fetch("/api/v1/ai-provider")
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (info) {
           var badge = document.getElementById("activeProviderBadge");
@@ -2336,7 +2337,7 @@
         return;
       }
       try {
-        const res = await fetch("/api/resume/personal-details-check", {
+        const res = await fetch("/api/v1/resume/personal-details-check", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
           body: JSON.stringify({ resume_text: text }),
