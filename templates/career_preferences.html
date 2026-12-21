@@ -286,7 +286,7 @@
               </h6>
               <div class="d-flex flex-wrap gap-2">
                 {% for item in recommendations.top_focus_skills %}
-                  <span class="badge {{ 'bg-success-subtle text-success border border-success-subtle' if item.already_acquired else 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' }} rounded-pill px-2.5 py-1.5 small">
+                  <span class="badge {{ 'bg-success-subtle text-success border border-success-subtle' if item.already_acquired else 'bg-warning-subtle text-warning-emphasis border border-warning-subtle' }} rounded-pill px-2.5 py-1 small">
                     <i class="fa-solid {{ 'fa-check' if item.already_acquired else 'fa-plus' }} me-1"></i>
                     {{ item.skill }}
                     <span class="opacity-75 ms-1">({{ item.frequency_in_preferred_jobs }} drives)</span>
@@ -312,13 +312,13 @@
           <!-- Tabs Navigation -->
           <ul class="nav nav-pills" id="recomTabs" role="tablist">
             <li class="nav-item" role="presentation">
-              <button class="nav-link active rounded-pill px-3 py-1.5 small" id="jobs-tab" data-bs-toggle="pill"
+              <button class="nav-link active rounded-pill px-3 py-1 small" id="jobs-tab" data-bs-toggle="pill"
                 data-bs-target="#jobsPane" type="button" role="tab" aria-controls="jobsPane" aria-selected="true">
                 <i class="fa-solid fa-briefcase me-1"></i> Matching Jobs ({{ recommendations.recommended_jobs|length }})
               </button>
             </li>
             <li class="nav-item" role="presentation">
-              <button class="nav-link rounded-pill px-3 py-1.5 small ms-1" id="tracks-tab" data-bs-toggle="pill"
+              <button class="nav-link rounded-pill px-3 py-1 small ms-1" id="tracks-tab" data-bs-toggle="pill"
                 data-bs-target="#tracksPane" type="button" role="tab" aria-controls="tracksPane" aria-selected="false">
                 <i class="fa-solid fa-graduation-cap me-1"></i> Preparation Tracks ({{ recommendations.recommended_role_tracks|length }})
               </button>
@@ -348,7 +348,7 @@
                             <i class="fa-solid fa-building me-1 text-secondary"></i><strong>{{ job.company }}</strong>
                             &bull; <span>{{ job.location }}</span>
                           </div>
-                          <div class="alert alert-light border py-1.5 px-2 rounded-3 small mb-3 text-secondary" style="font-size: 0.76rem;">
+                          <div class="alert alert-light border py-1 px-2 rounded-3 small mb-3 text-secondary" style="font-size: 0.76rem;">
                             <i class="fa-solid fa-circle-check text-success me-1"></i> {{ job.fit_reason }}
                           </div>
                           <div class="mb-2">
