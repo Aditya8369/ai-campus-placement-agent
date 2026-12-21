@@ -1630,6 +1630,40 @@ body {
   border-color: #8b949e;
 }
 
+/* High-contrast dark-mode tokens for secondary/outline/link controls (#2253) */
+[data-bs-theme="dark"] .btn-outline-secondary {
+  color: #e2e8f0;
+  border-color: #64748b;
+}
+
+[data-bs-theme="dark"] .btn-outline-secondary:hover,
+[data-bs-theme="dark"] .btn-outline-secondary:focus-visible {
+  color: #ffffff;
+  background-color: #334155;
+  border-color: #94a3b8;
+}
+
+[data-bs-theme="dark"] .btn-outline-success {
+  color: #86efac;
+  border-color: #22c55e;
+}
+
+[data-bs-theme="dark"] .btn-outline-success:hover,
+[data-bs-theme="dark"] .btn-outline-success:focus-visible {
+  color: #052e16;
+  background-color: #4ade80;
+  border-color: #4ade80;
+}
+
+[data-bs-theme="dark"] .btn-link {
+  color: #93c5fd;
+}
+
+[data-bs-theme="dark"] .btn-link:hover,
+[data-bs-theme="dark"] .btn-link:focus-visible {
+  color: #bfdbfe;
+}
+
 [data-bs-theme="dark"] .btn-bookmark-question.active {
   background-color: #e3b341 !important;
   border-color: #e3b341 !important;
