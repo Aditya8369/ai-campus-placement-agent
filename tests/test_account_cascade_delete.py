@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from tests.factories import create_analysis, create_application, create_student
 from utils.account_cascade_delete import delete_account_and_related_data
 
 
@@ -17,10 +18,14 @@ def test_account_deletion_removes_all_related_student_records():
     conn.execute("CREATE TABLE job_applications (id TEXT PRIMARY KEY, student_id TEXT)")
     conn.execute("CREATE TABLE analyses (id TEXT PRIMARY KEY, student_id TEXT)")
 
-    conn.execute("INSERT INTO users VALUES ('stu_1', 'a@example.com'), ('stu_2', 'b@example.com')")
-    conn.execute("INSERT INTO interviews VALUES ('i1', 'stu_1'), ('i2', 'stu_2')")
-    conn.execute("INSERT INTO job_applications VALUES ('j1', 'stu_1'), ('j2', 'stu_1'), ('j3', 'stu_2')")
-    conn.execute("INSERT INTO analyses VALUES ('a1', 'stu_1'), ('a2', 'stu_2')")
+    stu1 = create_student(conn=conn, id="stu_1", email="a@example.test")
+    stu2 = create_student(conn=conn, id="stu_2", email="b@example.test")
+    conn.execute("INSERT INTO interviews VALUES ('i1', ?), ('i2', ?)", (stu1["id"], stu2["id"]))
+    create_application(stu1["id"], conn=conn, app_id="j1")
+    create_application(stu1["id"], conn=conn, app_id="j2")
+    create_application(stu2["id"], conn=conn, app_id="j3")
+    create_analysis(stu1["id"], conn=conn, analysis_id="a1")
+    create_analysis(stu2["id"], conn=conn, analysis_id="a2")
     conn.commit()
 
     res = delete_account_and_related_data(conn, "stu_1")

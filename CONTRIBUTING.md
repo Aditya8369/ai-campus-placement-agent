@@ -1,5 +1,7 @@
 # Contributing to AI Campus Placement Agent
 
+> 🌐 **Language / भाषा:** **English** | [हिन्दी (Hindi)](CONTRIBUTING.hi.md) &nbsp;|&nbsp; **Project README:** [English](README.md) | [हिन्दी](README.hi.md)
+
 Thank you for your interest in contributing to the AI Campus Placement Agent! We welcome contributions from the community to help improve this open-source project.
 
 ## Table of Contents
@@ -11,6 +13,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Contributing Guidelines](#contributing-guidelines)
 - [Docstring Style & API Documentation](#docstring-style--api-documentation)
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
+- [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Release Process & Semantic Versioning](#release-process--semantic-versioning)
@@ -502,6 +505,42 @@ def test_prop_sanitize_filename_invariants(raw_name: str | None, max_length: int
     assert sanitize_filename(clean, max_length=max_length) == clean
 ```
 
+### Reusable Test Data Factories
+
+To keep unit and integration tests concise and consistent without hand-building SQL rows or large JSON dicts, use the factory helpers in [`tests/factories.py`](tests/factories.py) for **students**, **resumes**, **analyses**, and **applications**:
+
+- **Non-persisting payload builders** (`make_student` / `build_student`, `make_resume` / `build_resume`, `make_analysis` / `build_analysis`, `make_application` / `build_application`): return fresh synthetic dictionaries (using RFC 2606 `@example.test` emails and fictitious `555-` phone numbers) with overridable fields and never touch a database.
+- **Guarded SQLite-persisting helpers** (`create_student`, `create_resume`, `create_analysis`, `create_application`): insert records into an isolated SQLite `:memory:` connection (`conn=...`), a temporary database path (`db_path=...`), or a test-patched `config.DATABASE_PATH`. Attempting to persist against default or production database targets raises `ProductionDataGuardError`.
+
+#### Example Usage:
+```python
+from tests.factories import (
+    create_analysis,
+    create_application,
+    create_resume,
+    create_student,
+    make_analysis,
+    make_application,
+    make_student,
+)
+
+# 1. Pure in-memory payloads with field overrides
+student = make_student(id="stu-alice", cgpa=9.1)
+analysis_record = make_analysis(
+    student["id"],
+    company_name="Stripe",
+    ats_score=88,
+    missing_skills=["Kubernetes"],
+)
+application_payload = make_application(student["id"], company="Stripe", status="Interview")
+
+# 2. Persisting into an isolated temporary DB or :memory: SQLite connection
+create_student(conn=in_memory_conn, id="stu-alice")
+create_resume(student["id"], db_path=str(tmp_db), version_label="v2 - Tailored")
+create_analysis(student["id"], db_path=str(tmp_db), ats_score=90)
+create_application(student["id"], db_path=str(tmp_db), status="Applied")
+```
+
 ### Testing forced colors
 
 Turn on a Windows contrast theme or emulate `forced-colors: active` in Chromium DevTools. Using Tab, check that dashboard links, profile inputs, and interview round buttons have a visible focus outline. Confirm status badges still have readable labels and dashboard tables show the score and skill counts. Turn forced colors off and confirm the dashboard chart/table switches still work.
@@ -787,7 +826,11 @@ python scripts/check_resource_links.py --files data/learning_resources.json --re
 
 ## Pull Request Process
 
-1. **Update Documentation**: If your changes affect functionality, update the README or relevant documentation
+1. **Update Documentation**: If your changes affect functionality, update [README.md](README.md) or [CONTRIBUTING.md](CONTRIBUTING.md), and keep the Hindi translations ([README.hi.md](README.hi.md) and [CONTRIBUTING.hi.md](CONTRIBUTING.hi.md)) in sync.
+
+### Keeping Translations in Sync (#2445)
+
+When you update `README.md` or `CONTRIBUTING.md`, please update `README.hi.md` or `CONTRIBUTING.hi.md` in the same PR or a small follow-up `docs:` PR. Keep all CLI commands, code blocks, file paths, JSON keys, environment variables, and URLs in English and unchanged, and ask a Hindi speaker to review translated prose before merging.
 
 2. **Commit Messages**: Use clear, descriptive commit messages:
    - `feat: add new interview evaluation feature`
