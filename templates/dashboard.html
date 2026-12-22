@@ -4,16 +4,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#1a73e8' }}">
+  <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#2563eb' }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="{{ branding.short_name if branding is defined else 'AI Campus' }}">
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/icon.svg') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   {% set seo_noindex = True %}
   {% include "_seo_meta.html" %}
   <title>{% if analysis is defined and analysis and analysis.company_name %}{{ analysis.company_name }}{% if analysis.target_role %} ({{ analysis.target_role }}){% endif %} Analysis Dashboard{% else %}Student Placement Readiness Dashboard{% endif %} – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"
     integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -42,6 +46,10 @@
     })();
   </script>
   {% include "_brand_head.html" %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/company_name_overflow.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/reduced_motion.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/sticky_focus_clearance.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/zoom_accessibility.css') }}">
 </head>
 
 <body class="app-body dashboard-page">
@@ -53,7 +61,7 @@
     <div class="container app-navbar-container">
       <a class="navbar-brand app-brand" href="/" aria-label="{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }} home">
         <span class="app-brand-mark" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
-        <span class="app-brand-name">AI Campus <span>Placement Agent</span></span>
+        <span class="app-brand-name">{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</span>
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
         <select class="form-select form-select-sm theme-mode-select" style="width: auto;" aria-label="Color theme">
@@ -61,10 +69,6 @@
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
-        <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn" title="Toggle theme"
-          aria-label="Toggle theme">
-          <i class="fa-solid fa-desktop"></i>
-        </button>
         <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3 rc-open-panel-btn"
           data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel" aria-controls="readingComfortPanel"
           title="Reading Comfort Settings" aria-label="Open reading comfort settings">
@@ -97,6 +101,11 @@
           id="btnPrintThisPage" onclick="window.print()" title="Print this page" aria-label="Print this page">
           <i class="fa-solid fa-print me-1"></i> <span class="d-none d-sm-inline">Print this page</span><span
             class="d-sm-none">Print</span>
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 px-sm-3" id="btnCustomizeDashboardCards"
+          data-bs-toggle="offcanvas" data-bs-target="#dashboardLayoutOffcanvas" aria-controls="dashboardLayoutOffcanvas"
+          title="Hide or reorder dashboard cards">
+          <i class="fa-solid fa-sliders me-1" aria-hidden="true"></i> <span class="d-none d-sm-inline">Customize</span> Cards
         </button>
         <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-2 px-sm-3" id="btnShareProfileModal"
           data-bs-toggle="modal" data-bs-target="#shareProfileModal">
@@ -137,6 +146,10 @@
           class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3"
           title="Preview what a recruiter sees in the first 6 seconds">
           <i class="fa-solid fa-stopwatch me-1"></i> 6s Skim
+        <a href="/international-resume?analysis_id={{ analysis_id }}"
+          class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3"
+          title="Compare US Resume, UK CV, and Europass formats and check for items to remove">
+          <i class="fa-solid fa-globe me-1"></i> Abroad CV
         </a>
         <a href="/resume/mentor-share?analysis_id={{ analysis_id }}"
           class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3"
@@ -162,6 +175,7 @@
   <main class="container dashboard-main py-4 fade-in" id="dashboardContainer" tabindex="-1"
     data-analysis-id="{{ analysis_id }}" data-company="{{ analysis.company_name }}"
     data-date="{{ analysis.created_at }}">
+    {% include "_support_view_banner.html" %}
     {% set result = (analysis.results if (analysis is defined and analysis.results is mapping) else (analysis if
     (analysis is defined and analysis is mapping) else {})) %}
     {% with advisory_page='dashboard', advisory_company=(analysis.company_name if analysis is defined and analysis else none), advisory_role=(analysis.target_role if analysis is defined and analysis else none), advisory_analysis_id=analysis_id %}
@@ -808,6 +822,65 @@
     </div>
     {% endif %}
 
+    <!-- Customizable Dashboard Card Order & Variables (#2382) -->
+    {% set _dl = dashboard_layout if (dashboard_layout is defined and dashboard_layout) else none %}
+    {% set _visible_card_ids = _dl.ordered_visible_ids if _dl else ['next_action', 'daily_streak', 'study_timer', 'readiness_summary', 'aptitude_readiness', 'company_benchmark'] %}
+    {% set _layout_cards_list = _dl.cards if _dl else [
+      {'id': 'next_action', 'title': 'Recommended Next Step', 'visible': True},
+      {'id': 'daily_streak', 'title': 'Daily Preparation Streak', 'visible': True},
+      {'id': 'study_timer', 'title': 'Study Timer & Weekly Effort', 'visible': True},
+      {'id': 'readiness_summary', 'title': 'Placement Readiness Summary', 'visible': True},
+      {'id': 'aptitude_readiness', 'title': 'Online Aptitude Screening Readiness', 'visible': True},
+      {'id': 'company_benchmark', 'title': 'Company Hiring Readiness Benchmark', 'visible': True}
+    ] %}
+    {% set r_sum = readiness_summary if (readiness_summary is defined and readiness_summary) else {
+    'ats_score': analysis.results.resume_analysis.ats_score|default(0)|int,
+    'match_percentage': analysis.results.job_match.match_percentage|default(0)|int,
+    'has_custom_jd': (analysis.job_description and analysis.job_description|trim and analysis.job_description|trim|lower
+    != 'none provided. assume general software development engineer role.'),
+    'skill_gaps_count': (analysis.results.skill_gap|length) if (analysis.results.skill_gap is iterable and
+    analysis.results.skill_gap is not string) else 0,
+    'readiness_status': ('Placement Ready' if (analysis.results.resume_analysis.ats_score|default(0)|int >= 75 and
+    analysis.results.job_match.match_percentage|default(0)|int >= 65) else ('Targeted Prep Needed' if
+    (analysis.results.resume_analysis.ats_score|default(0)|int >= 67 and
+    analysis.results.job_match.match_percentage|default(0)|int >= 57) else 'Foundation Building Required')),
+    'readiness_badge': ('success' if (analysis.results.resume_analysis.ats_score|default(0)|int >= 75 and
+    analysis.results.job_match.match_percentage|default(0)|int >= 65) else ('primary' if
+    (analysis.results.resume_analysis.ats_score|default(0)|int >= 67 and
+    analysis.results.job_match.match_percentage|default(0)|int >= 57) else 'warning')),
+    'readiness_icon': ('fa-circle-check' if (analysis.results.resume_analysis.ats_score|default(0)|int >= 75 and
+    analysis.results.job_match.match_percentage|default(0)|int >= 65) else ('fa-chart-line' if
+    (analysis.results.resume_analysis.ats_score|default(0)|int >= 67 and
+    analysis.results.job_match.match_percentage|default(0)|int >= 57) else 'fa-triangle-exclamation')),
+    'status_summary': (analysis.results.job_match.company_benchmark.assessment if (analysis.results.job_match is mapping
+    and analysis.results.job_match.company_benchmark is mapping and
+    analysis.results.job_match.company_benchmark.assessment) else ('Profile evaluated against campus recruitment
+    benchmarks for ' ~ analysis.company_name)),
+    'target_ats': (analysis.results.job_match.company_benchmark.target_ats if (analysis.results.job_match is mapping and
+    analysis.results.job_match.company_benchmark is mapping and analysis.results.job_match.company_benchmark.target_ats)
+    else 75),
+    'target_match': (analysis.results.job_match.company_benchmark.target_match if (analysis.results.job_match is mapping
+    and analysis.results.job_match.company_benchmark is mapping and
+    analysis.results.job_match.company_benchmark.target_match) else 65),
+    'top_recommendations': []
+    } %}
+    {% set active_recommendations = r_sum.top_recommendations if (r_sum.top_recommendations and
+    r_sum.top_recommendations|length > 0) else [
+    {'category': 'Overall Assessment', 'text': analysis.results.overall_recommendation_summary, 'icon': 'fa-quote-left
+    text-primary'},
+    {'category': 'Preparation Guidance', 'text': (analysis.results.job_match.company_benchmark.guidance if
+    (analysis.results.job_match is mapping and analysis.results.job_match.company_benchmark is mapping and
+    analysis.results.job_match.company_benchmark.guidance) else 'Focus on bridging identified technical skill gaps and
+    quantifying project achievements.'), 'icon': 'fa-lightbulb text-warning'},
+    {'category': 'Priority Action Item', 'text': (analysis.results.job_match.top_5_resume_changes[0] if
+    (analysis.results.job_match is mapping and analysis.results.job_match.top_5_resume_changes and
+    analysis.results.job_match.top_5_resume_changes|length > 0) else 'Align technical terminology and keywords with
+    target job requirements.'), 'icon': 'fa-wand-magic-sparkles text-info'}
+    ] %}
+
+    <div id="customizableDashboardCards" class="d-flex flex-column">
+    {% for _card_id in _visible_card_ids %}
+    {% if _card_id == 'next_action' %}
     <!-- Recommended Next Action Card (#558) -->
     {% if recommended_action and not recommended_action.is_dismissed and recommended_action.primary %}
     <div class="card glass-card border-0 shadow-sm rounded-4 p-4 mb-4" id="nextBestActionCard"
@@ -892,55 +965,10 @@
     </div>
     {% endif %}
 
-    <!-- Placement Readiness Summary Card -->
-    {% set r_sum = readiness_summary if (readiness_summary is defined and readiness_summary) else {
-    'ats_score': analysis.results.resume_analysis.ats_score|default(0)|int,
-    'match_percentage': analysis.results.job_match.match_percentage|default(0)|int,
-    'has_custom_jd': (analysis.job_description and analysis.job_description|trim and analysis.job_description|trim|lower
-    != 'none provided. assume general software development engineer role.'),
-    'skill_gaps_count': (analysis.results.skill_gap|length) if (analysis.results.skill_gap is iterable and
-    analysis.results.skill_gap is not string) else 0,
-    'readiness_status': ('Placement Ready' if (analysis.results.resume_analysis.ats_score|default(0)|int >= 75 and
-    analysis.results.job_match.match_percentage|default(0)|int >= 65) else ('Targeted Prep Needed' if
-    (analysis.results.resume_analysis.ats_score|default(0)|int >= 67 and
-    analysis.results.job_match.match_percentage|default(0)|int >= 57) else 'Foundation Building Required')),
-    'readiness_badge': ('success' if (analysis.results.resume_analysis.ats_score|default(0)|int >= 75 and
-    analysis.results.job_match.match_percentage|default(0)|int >= 65) else ('primary' if
-    (analysis.results.resume_analysis.ats_score|default(0)|int >= 67 and
-    analysis.results.job_match.match_percentage|default(0)|int >= 57) else 'warning')),
-    'readiness_icon': ('fa-circle-check' if (analysis.results.resume_analysis.ats_score|default(0)|int >= 75 and
-    analysis.results.job_match.match_percentage|default(0)|int >= 65) else ('fa-chart-line' if
-    (analysis.results.resume_analysis.ats_score|default(0)|int >= 67 and
-    analysis.results.job_match.match_percentage|default(0)|int >= 57) else 'fa-triangle-exclamation')),
-    'status_summary': (analysis.results.job_match.company_benchmark.assessment if (analysis.results.job_match is mapping
-    and analysis.results.job_match.company_benchmark is mapping and
-    analysis.results.job_match.company_benchmark.assessment) else ('Profile evaluated against campus recruitment
-    benchmarks for ' ~ analysis.company_name)),
-    'target_ats': (analysis.results.job_match.company_benchmark.target_ats if (analysis.results.job_match is mapping and
-    analysis.results.job_match.company_benchmark is mapping and analysis.results.job_match.company_benchmark.target_ats)
-    else 75),
-    'target_match': (analysis.results.job_match.company_benchmark.target_match if (analysis.results.job_match is mapping
-    and analysis.results.job_match.company_benchmark is mapping and
-    analysis.results.job_match.company_benchmark.target_match) else 65),
-    'top_recommendations': []
-    } %}
-    {% set active_recommendations = r_sum.top_recommendations if (r_sum.top_recommendations and
-    r_sum.top_recommendations|length > 0) else [
-    {'category': 'Overall Assessment', 'text': analysis.results.overall_recommendation_summary, 'icon': 'fa-quote-left
-    text-primary'},
-    {'category': 'Preparation Guidance', 'text': (analysis.results.job_match.company_benchmark.guidance if
-    (analysis.results.job_match is mapping and analysis.results.job_match.company_benchmark is mapping and
-    analysis.results.job_match.company_benchmark.guidance) else 'Focus on bridging identified technical skill gaps and
-    quantifying project achievements.'), 'icon': 'fa-lightbulb text-warning'},
-    {'category': 'Priority Action Item', 'text': (analysis.results.job_match.top_5_resume_changes[0] if
-    (analysis.results.job_match is mapping and analysis.results.job_match.top_5_resume_changes and
-    analysis.results.job_match.top_5_resume_changes|length > 0) else 'Align technical terminology and keywords with
-    target job requirements.'), 'icon': 'fa-wand-magic-sparkles text-info'}
-    ] %}
-
     <!-- Daily Preparation Streak Tracker Summary Tile (#236) -->
+    {% elif _card_id == 'daily_streak' %}
     {% if streak is defined and streak %}
-    <div class="card border-0 rounded-4 shadow-sm mb-4 streak-dashboard-card p-3"
+    <div class="card border-0 rounded-4 shadow-sm mb-4 streak-dashboard-card p-3" id="dailyStreakCard"
       style="background: linear-gradient(135deg, rgba(255, 245, 235, 0.95) 0%, rgba(255, 255, 255, 0.98) 100%); border-left: 5px solid #ff5722 !important;">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div class="d-flex align-items-center gap-3">
@@ -984,6 +1012,7 @@
     {% endif %}
 
     <!-- Study Time Tracker & Weekly Effort Bar Chart (#917) -->
+    {% elif _card_id == 'study_timer' %}
     <div class="card border-0 rounded-4 shadow-sm mb-4 p-4 bg-white" id="studyTimeTrackerCard">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 border-bottom pb-3">
         <div>
@@ -1135,23 +1164,326 @@
 
           <!-- Topic Hours Pills -->
           <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top">
-            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1.5 small">
+            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1 small">
               💻 Coding: <strong>{{ study_weekly_data.topic_totals.coding if study_weekly_data else 0 }}h</strong>
             </span>
-            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1.5 small">
+            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1 small">
               🔢 Aptitude: <strong>{{ study_weekly_data.topic_totals.aptitude if study_weekly_data else 0 }}h</strong>
             </span>
-            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1.5 small">
+            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1 small">
               🗣️ Interview: <strong>{{ study_weekly_data.topic_totals.interview if study_weekly_data else 0
                 }}h</strong>
             </span>
-            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1.5 small">
+            <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1 small">
               📄 Resume: <strong>{{ study_weekly_data.topic_totals.resume if study_weekly_data else 0 }}h</strong>
             </span>
           </div>
         </div>
       </div>
     </div>
+
+    {% elif _card_id == 'aptitude_readiness' %}
+    <!-- Online Aptitude Screening Readiness Card (#426) -->
+    <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="aptitudeReadinessCard">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom gap-2">
+        <div>
+          <h5 class="fw-bold mb-1 text-dark">
+            <i class="fa-solid fa-stopwatch text-primary me-2"></i>Online Aptitude Round Readiness
+          </h5>
+          <p class="text-muted small mb-0">Diagnostic performance across Quantitative Aptitude, Logical Reasoning, and
+            Verbal Ability rounds.</p>
+        </div>
+        <a href="/aptitude" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1">
+          <i class="fa-solid fa-play me-1"></i> Timed Aptitude Practice
+        </a>
+      </div>
+
+      {% if aptitude_summary is defined and aptitude_summary.has_attempts %}
+      <div class="row g-3 align-items-center">
+        <div class="col-md-4 text-center border-end">
+          <div class="text-muted small fw-semibold text-uppercase">Average Accuracy</div>
+          <div
+            class="display-6 fw-bold {% if aptitude_summary.average_score >= 75 %}text-success{% elif aptitude_summary.average_score >= 60 %}text-primary{% else %}text-warning{% endif %} my-1">
+            {{ aptitude_summary.average_score }}%
+          </div>
+          <div class="small text-muted">{{ aptitude_summary.total_attempts }} test{{ 's' if
+            aptitude_summary.total_attempts != 1 else '' }} completed</div>
+        </div>
+        <div class="col-md-8 ps-md-4">
+          <div class="fw-semibold text-dark small mb-2">Identified Weak Topics (&lt;60% Accuracy):</div>
+          {% if aptitude_summary.weak_topics %}
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            {% for wt in aptitude_summary.weak_topics %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 text-start">
+              <i class="fa-solid fa-circle-exclamation me-1"></i><strong>{{ wt.topic }}</strong> ({{
+              wt.accuracy_percentage }}%)
+            </span>
+            {% endfor %}
+          </div>
+          <p class="small text-muted mb-0">Focus on these priority topics to pass initial online campus screening cutoff
+            scores.</p>
+          {% else %}
+          <div class="alert alert-success py-2 px-3 small mb-0">
+            <i class="fa-solid fa-circle-check me-1"></i> All attempted topics currently exceed 60% accuracy. Excellent
+            screening round readiness!
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="d-flex flex-wrap align-items-center justify-content-between p-3 bg-light rounded-3 gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <i class="fa-solid fa-chart-pie fa-2x text-primary opacity-75"></i>
+          <div>
+            <div class="fw-bold text-dark">No timed aptitude practice attempts yet</div>
+            <div class="text-muted small">Take a 10-minute diagnostic test in Quantitative, Logical, or Verbal ability
+              to identify your weak topics before campus drives.</div>
+          </div>
+        </div>
+        <a href="/aptitude" class="btn btn-primary btn-sm rounded-pill px-3 py-2 fw-semibold">
+          Take Diagnostic Test
+        </a>
+      </div>
+      {% endif %}
+    </div>
+
+    {% elif _card_id == 'company_benchmark' %}
+    <!-- Company Hiring Readiness Benchmark Card -->
+    {% set benchmark = analysis.results.job_match.get('company_benchmark') if analysis.results.job_match is mapping else
+    none %}
+    <div class="card glass-card p-4 border-0 mb-4" id="companyBenchmarkCard">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+          <span class="text-primary fw-semibold text-uppercase small">Hiring Readiness Benchmark</span>
+          <h4 class="fw-bold mb-0">
+            <i class="fa-solid fa-building-columns text-primary me-2"></i> {{ analysis.company_name }} Recruitment Bar
+          </h4>
+        </div>
+        <div>
+          {% if benchmark %}
+          <span
+            class="badge bg-{{ benchmark.badge }}-subtle text-{{ benchmark.badge }} border border-{{ benchmark.badge }}-subtle px-3 py-2 rounded-pill fs-6">
+            <i class="fa-solid fa-circle-check me-1"></i> {{ benchmark.status }}
+          </span>
+          {% else %}
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fs-6">
+            <i class="fa-solid fa-chart-line me-1"></i> Placement Benchmark
+          </span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="row g-4 align-items-center mt-1">
+        <div class="col-lg-6">
+          <p class="text-secondary mb-3 small">
+            {{ benchmark.assessment if benchmark else 'Evaluation against typical campus recruitment benchmarks for ' ~
+            analysis.company_name ~ '.' }}
+          </p>
+          <div
+            class="p-3 rounded-3 bg-light-subtle border small d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <i class="fa-solid fa-lightbulb text-warning me-2"></i>
+              <strong>Preparation Guidance:</strong>
+              <span class="text-secondary d-block mt-1">
+                {{ benchmark.guidance if benchmark else 'Focus on strengthening identified missing technical skills and
+                quantifying project impacts on your resume.' }}
+              </span>
+            </div>
+            <button type="button"
+              class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
+              data-copy-text="{{ (benchmark.guidance if benchmark else 'Focus on strengthening identified missing technical skills and quantifying project impacts on your resume.')|e }}"
+              title="Copy preparation guidance" aria-label="Copy preparation guidance">
+              <i class="fa-regular fa-copy"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-semibold">ATS Profile Score</span>
+              <span>
+                <strong class="text-dark">{{ analysis.results.resume_analysis.ats_score }}</strong> /
+                <span class="text-muted">Target: {{ benchmark.target_ats if benchmark else 75 }}</span>
+              </span>
+            </div>
+            <div class="progress rounded-pill" style="height: 10px;">
+              <div class="progress-bar bg-success" role="progressbar"
+                style="width: {{ analysis.results.resume_analysis.ats_score }}%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-semibold">Job Description Match</span>
+              <span>
+                <strong class="text-primary">{{ analysis.results.job_match.match_percentage }}%</strong> /
+                <span class="text-muted">Target: {{ benchmark.target_match if benchmark else 65 }}%</span>
+              </span>
+            </div>
+            <div class="progress rounded-pill" style="height: 10px;">
+              <div class="progress-bar bg-primary" role="progressbar"
+                style="width: {{ analysis.results.job_match.match_percentage }}%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% if peer_benchmark %}
+      <div class="border-top pt-3 mt-3">
+        <div class="row align-items-center g-3">
+          <div class="col-md-8">
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+              <span class="small fw-bold text-dark">
+                <i class="fa-solid fa-users text-primary me-1"></i> Campus Peer Cohort Benchmark ({{
+                peer_benchmark.department }} • {{ peer_benchmark.grad_year }} Batch):
+              </span>
+              <span
+                class="badge bg-success-subtle text-success border border-success-subtle rounded-pill fw-bold small">
+                {{ peer_benchmark.percentile_badge }}
+              </span>
+              <span class="badge tier-badge-{{ peer_benchmark.tier_badge_class }}">
+                {{ peer_benchmark.tier }} Tier
+              </span>
+            </div>
+            <p class="small text-secondary mb-0">
+              You rank <b>#{{ peer_benchmark.rank }}</b> of <b>{{ peer_benchmark.total_peers }}</b> peers.
+              Your ATS Score is <b>{{ peer_benchmark.candidate_ats }}</b> (Cohort Avg: <b>{{
+                peer_benchmark.cohort_avg_ats }}</b>, {% if peer_benchmark.ats_delta >= 0 %}+{{ peer_benchmark.ats_delta
+              }}{% else %}{{ peer_benchmark.ats_delta }}{% endif %} pts).
+              Job Match is <b>{{ peer_benchmark.candidate_match }}%</b> (Cohort Avg: <b>{{
+                peer_benchmark.cohort_avg_match }}%</b>).
+            </p>
+          </div>
+          <div class="col-md-4 text-md-end">
+            <a href="/leaderboard?analysis_id={{ analysis_id }}&branch={{ peer_benchmark.department|urlencode }}&year={{ peer_benchmark.grad_year }}"
+              class="btn btn-outline-primary btn-sm rounded-pill px-3">
+              <i class="fa-solid fa-trophy text-warning me-1"></i> View Cohort Leaderboard
+            </a>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+    </div>
+
+    <!-- Customize Dashboard Cards Offcanvas Settings Panel (#2382) -->
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="dashboardLayoutOffcanvas" aria-labelledby="dashboardLayoutOffcanvasLabel">
+      <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title fw-bold" id="dashboardLayoutOffcanvasLabel">
+          <i class="fa-solid fa-sliders text-primary me-2" aria-hidden="true"></i>Customize Dashboard Cards
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+      </div>
+      <div class="offcanvas-body d-flex flex-column gap-3">
+        <p class="small text-muted mb-0">
+          Show/hide cards or reorder with drag-and-drop, Up/Down buttons, or <kbd>ArrowUp</kbd>/<kbd>ArrowDown</kbd>.
+        </p>
+        <div id="dashPanelLiveRegion" class="visually-hidden" aria-live="polite"></div>
+        <div id="dashPanelLayoutList" class="d-flex flex-column gap-2" role="list" aria-label="Dashboard card order">
+          {% for card in _layout_cards_list %}
+          <div class="border rounded-3 p-2 bg-light d-flex align-items-center justify-content-between gap-2 dash-layout-row"
+            role="listitem" tabindex="0" draggable="true" data-card-id="{{ card.id }}" data-card-title="{{ card.title }}">
+            <div class="form-check mb-0">
+              <input class="form-check-input dash-layout-vis-chk" type="checkbox" id="dash_vis_{{ card.id }}" value="{{ card.id }}" {% if card.visible %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="dash_vis_{{ card.id }}">{{ card.title }}</label>
+            </div>
+            <div class="btn-group btn-group-sm flex-shrink-0">
+              <button type="button" class="btn btn-outline-secondary dash-move-up" aria-label="Move {{ card.title }} up"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-outline-secondary dash-move-down" aria-label="Move {{ card.title }} down"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <button type="button" id="btnSaveDashLayoutPanel" class="btn btn-primary btn-sm rounded-pill px-4">Save Layout</button>
+          <button type="button" id="btnResetDashLayoutPanel" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Reset</button>
+          <a href="/dashboard-layout" class="btn btn-link btn-sm ms-auto text-decoration-none">Full Page View</a>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        const list = document.getElementById("dashPanelLayoutList");
+        const live = document.getElementById("dashPanelLiveRegion");
+        const saveBtn = document.getElementById("btnSaveDashLayoutPanel");
+        const resetBtn = document.getElementById("btnResetDashLayoutPanel");
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+        let dragged = null;
+
+        function moveItem(row, delta) {
+          if (!row || !list) return;
+          const rows = Array.from(list.querySelectorAll(".dash-layout-row"));
+          const idx = rows.indexOf(row);
+          const next = idx + delta;
+          if (idx < 0 || next < 0 || next >= rows.length) return;
+          if (delta < 0) list.insertBefore(row, rows[next]);
+          else list.insertBefore(rows[next], row);
+          if (live) live.textContent = "Moved " + (row.getAttribute("data-card-title") || "card") + " to position " + (next + 1);
+        }
+
+        if (list) {
+          list.addEventListener("click", function (evt) {
+            const up = evt.target.closest(".dash-move-up");
+            const dn = evt.target.closest(".dash-move-down");
+            if (up) { moveItem(up.closest(".dash-layout-row"), -1); up.focus(); }
+            else if (dn) { moveItem(dn.closest(".dash-layout-row"), 1); dn.focus(); }
+          });
+          list.addEventListener("keydown", function (evt) {
+            const row = evt.target.closest(".dash-layout-row");
+            if (!row) return;
+            if (evt.key === "ArrowUp") { evt.preventDefault(); moveItem(row, -1); row.focus(); }
+            else if (evt.key === "ArrowDown") { evt.preventDefault(); moveItem(row, 1); row.focus(); }
+          });
+          list.addEventListener("dragstart", function (evt) {
+            dragged = evt.target.closest(".dash-layout-row");
+          });
+          list.addEventListener("dragover", function (evt) {
+            const row = evt.target.closest(".dash-layout-row");
+            if (row && dragged && row !== dragged) evt.preventDefault();
+          });
+          list.addEventListener("drop", function (evt) {
+            const row = evt.target.closest(".dash-layout-row");
+            if (!row || !dragged || row === dragged) return;
+            evt.preventDefault();
+            const rows = Array.from(list.querySelectorAll(".dash-layout-row"));
+            if (rows.indexOf(dragged) < rows.indexOf(row)) list.insertBefore(dragged, row.nextSibling);
+            else list.insertBefore(dragged, row);
+          });
+        }
+        if (saveBtn) {
+          saveBtn.addEventListener("click", async function () {
+            const orderIds = [];
+            const hiddenIds = [];
+            list.querySelectorAll(".dash-layout-row").forEach((r) => {
+              const cid = r.getAttribute("data-card-id");
+              const chk = r.querySelector(".dash-layout-vis-chk");
+              orderIds.push(cid);
+              if (chk && !chk.checked) hiddenIds.push(cid);
+            });
+            const resp = await fetch("/api/dashboard/layout", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+              body: JSON.stringify({ order_ids: orderIds, hidden_ids: hiddenIds }),
+            });
+            if (resp.ok) window.location.reload();
+          });
+        }
+        if (resetBtn) {
+          resetBtn.addEventListener("click", async function () {
+            const resp = await fetch("/api/dashboard/layout/reset", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+              body: JSON.stringify({}),
+            });
+            if (resp.ok) window.location.reload();
+          });
+        }
+      })();
+    </script>
 
     <!-- Manual Time Log Modal -->
     <div class="modal fade" id="manualTimeLogModal" tabindex="-1" aria-labelledby="manualTimeLogModalLabel"
@@ -1200,6 +1532,7 @@
       </div>
     </div>
 
+    {% if 'readiness_summary' in _visible_card_ids %}
     <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="placementReadinessSummaryCard">
       <!-- Executive Header -->
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 pb-3 border-bottom">
@@ -2881,6 +3214,7 @@
         </div>
       </div>
     </div>
+    {% endif %}
 
     <!-- Skill Category Coverage Radar & Accessible Table Fallback -->
     <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="skillRadarSection">
@@ -2945,70 +3279,6 @@
             </table>
           </div>
         </div>
-      </div>
-      {% endif %}
-    </div>
-
-    <!-- Online Aptitude Screening Readiness Card (#426) -->
-    <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="aptitudeReadinessCard">
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom gap-2">
-        <div>
-          <h5 class="fw-bold mb-1 text-dark">
-            <i class="fa-solid fa-stopwatch text-primary me-2"></i>Online Aptitude Round Readiness
-          </h5>
-          <p class="text-muted small mb-0">Diagnostic performance across Quantitative Aptitude, Logical Reasoning, and
-            Verbal Ability rounds.</p>
-        </div>
-        <a href="/aptitude" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1">
-          <i class="fa-solid fa-play me-1"></i> Timed Aptitude Practice
-        </a>
-      </div>
-
-      {% if aptitude_summary is defined and aptitude_summary.has_attempts %}
-      <div class="row g-3 align-items-center">
-        <div class="col-md-4 text-center border-end">
-          <div class="text-muted small fw-semibold text-uppercase">Average Accuracy</div>
-          <div
-            class="display-6 fw-bold {% if aptitude_summary.average_score >= 75 %}text-success{% elif aptitude_summary.average_score >= 60 %}text-primary{% else %}text-warning{% endif %} my-1">
-            {{ aptitude_summary.average_score }}%
-          </div>
-          <div class="small text-muted">{{ aptitude_summary.total_attempts }} test{{ 's' if
-            aptitude_summary.total_attempts != 1 else '' }} completed</div>
-        </div>
-        <div class="col-md-8 ps-md-4">
-          <div class="fw-semibold text-dark small mb-2">Identified Weak Topics (&lt;60% Accuracy):</div>
-          {% if aptitude_summary.weak_topics %}
-          <div class="d-flex flex-wrap gap-2 mb-2">
-            {% for wt in aptitude_summary.weak_topics %}
-            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 text-start">
-              <i class="fa-solid fa-circle-exclamation me-1"></i><strong>{{ wt.topic }}</strong> ({{
-              wt.accuracy_percentage }}%)
-            </span>
-            {% endfor %}
-          </div>
-          <p class="small text-muted mb-0">Focus on these priority topics to pass initial online campus screening cutoff
-            scores.</p>
-          {% else %}
-          <div class="alert alert-success py-2 px-3 small mb-0">
-            <i class="fa-solid fa-circle-check me-1"></i> All attempted topics currently exceed 60% accuracy. Excellent
-            screening round readiness!
-          </div>
-          {% endif %}
-        </div>
-      </div>
-      {% else %}
-      <div class="d-flex flex-wrap align-items-center justify-content-between p-3 bg-light rounded-3 gap-3">
-        <div class="d-flex align-items-center gap-3">
-          <i class="fa-solid fa-chart-pie fa-2x text-primary opacity-75"></i>
-          <div>
-            <div class="fw-bold text-dark">No timed aptitude practice attempts yet</div>
-            <div class="text-muted small">Take a 10-minute diagnostic test in Quantitative, Logical, or Verbal ability
-              to identify your weak topics before campus drives.</div>
-          </div>
-        </div>
-        <a href="/aptitude" class="btn btn-primary btn-sm rounded-pill px-3 py-2 fw-semibold">
-          Take Diagnostic Test
-        </a>
       </div>
       {% endif %}
     </div>
@@ -3228,124 +3498,6 @@
       <div class="text-dark"><strong>Next step:</strong> {{ comparison_state.next_step }}</div>
     </div>
     {% endif %}
-
-    <!-- Company Hiring Readiness Benchmark Card -->
-    {% set benchmark = analysis.results.job_match.get('company_benchmark') if analysis.results.job_match is mapping else
-    none %}
-    <div class="card glass-card p-4 border-0 mb-4">
-      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-        <div>
-          <span class="text-primary fw-semibold text-uppercase small">Hiring Readiness Benchmark</span>
-          <h4 class="fw-bold mb-0">
-            <i class="fa-solid fa-building-columns text-primary me-2"></i> {{ analysis.company_name }} Recruitment Bar
-          </h4>
-        </div>
-        <div>
-          {% if benchmark %}
-          <span
-            class="badge bg-{{ benchmark.badge }}-subtle text-{{ benchmark.badge }} border border-{{ benchmark.badge }}-subtle px-3 py-2 rounded-pill fs-6">
-            <i class="fa-solid fa-circle-check me-1"></i> {{ benchmark.status }}
-          </span>
-          {% else %}
-          <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill fs-6">
-            <i class="fa-solid fa-chart-line me-1"></i> Placement Benchmark
-          </span>
-          {% endif %}
-        </div>
-      </div>
-
-      <div class="row g-4 align-items-center mt-1">
-        <div class="col-lg-6">
-          <p class="text-secondary mb-3 small">
-            {{ benchmark.assessment if benchmark else 'Evaluation against typical campus recruitment benchmarks for ' ~
-            analysis.company_name ~ '.' }}
-          </p>
-          <div
-            class="p-3 rounded-3 bg-light-subtle border small d-flex justify-content-between align-items-start gap-2">
-            <div>
-              <i class="fa-solid fa-lightbulb text-warning me-2"></i>
-              <strong>Preparation Guidance:</strong>
-              <span class="text-secondary d-block mt-1">
-                {{ benchmark.guidance if benchmark else 'Focus on strengthening identified missing technical skills and
-                quantifying project impacts on your resume.' }}
-              </span>
-            </div>
-            <button type="button"
-              class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0 btn-copy-suggestion"
-              data-copy-text="{{ (benchmark.guidance if benchmark else 'Focus on strengthening identified missing technical skills and quantifying project impacts on your resume.')|e }}"
-              title="Copy preparation guidance" aria-label="Copy preparation guidance">
-              <i class="fa-regular fa-copy"></i>
-            </button>
-          </div>
-        </div>
-
-        <div class="col-lg-6">
-          <div class="mb-3">
-            <div class="d-flex justify-content-between small mb-1">
-              <span class="fw-semibold">ATS Profile Score</span>
-              <span>
-                <strong class="text-dark">{{ analysis.results.resume_analysis.ats_score }}</strong> /
-                <span class="text-muted">Target: {{ benchmark.target_ats if benchmark else 75 }}</span>
-              </span>
-            </div>
-            <div class="progress rounded-pill" style="height: 10px;">
-              <div class="progress-bar bg-success" role="progressbar"
-                style="width: {{ analysis.results.resume_analysis.ats_score }}%"></div>
-            </div>
-          </div>
-
-          <div>
-            <div class="d-flex justify-content-between small mb-1">
-              <span class="fw-semibold">Job Description Match</span>
-              <span>
-                <strong class="text-primary">{{ analysis.results.job_match.match_percentage }}%</strong> /
-                <span class="text-muted">Target: {{ benchmark.target_match if benchmark else 65 }}%</span>
-              </span>
-            </div>
-            <div class="progress rounded-pill" style="height: 10px;">
-              <div class="progress-bar bg-primary" role="progressbar"
-                style="width: {{ analysis.results.job_match.match_percentage }}%"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {% if peer_benchmark %}
-      <div class="border-top pt-3 mt-3">
-        <div class="row align-items-center g-3">
-          <div class="col-md-8">
-            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
-              <span class="small fw-bold text-dark">
-                <i class="fa-solid fa-users text-primary me-1"></i> Campus Peer Cohort Benchmark ({{
-                peer_benchmark.department }} • {{ peer_benchmark.grad_year }} Batch):
-              </span>
-              <span
-                class="badge bg-success-subtle text-success border border-success-subtle rounded-pill fw-bold small">
-                {{ peer_benchmark.percentile_badge }}
-              </span>
-              <span class="badge tier-badge-{{ peer_benchmark.tier_badge_class }}">
-                {{ peer_benchmark.tier }} Tier
-              </span>
-            </div>
-            <p class="small text-secondary mb-0">
-              You rank <b>#{{ peer_benchmark.rank }}</b> of <b>{{ peer_benchmark.total_peers }}</b> peers.
-              Your ATS Score is <b>{{ peer_benchmark.candidate_ats }}</b> (Cohort Avg: <b>{{
-                peer_benchmark.cohort_avg_ats }}</b>, {% if peer_benchmark.ats_delta >= 0 %}+{{ peer_benchmark.ats_delta
-              }}{% else %}{{ peer_benchmark.ats_delta }}{% endif %} pts).
-              Job Match is <b>{{ peer_benchmark.candidate_match }}%</b> (Cohort Avg: <b>{{
-                peer_benchmark.cohort_avg_match }}%</b>).
-            </p>
-          </div>
-          <div class="col-md-4 text-md-end">
-            <a href="/leaderboard?analysis_id={{ analysis_id }}&branch={{ peer_benchmark.department|urlencode }}&year={{ peer_benchmark.grad_year }}"
-              class="btn btn-outline-primary btn-sm rounded-pill px-3">
-              <i class="fa-solid fa-trophy text-warning me-1"></i> View Cohort Leaderboard
-            </a>
-          </div>
-        </div>
-      </div>
-      {% endif %}
-    </div>
 
     <!-- Multi-Version Resume Comparison & Longitudinal Progress Tracker -->
     <div class="card glass-card p-4 border-0 mb-4" id="progressTrackerCard" data-trend='{{ trend_series_json|safe }}'>
@@ -5725,6 +5877,36 @@
               </div>
             </div>
 
+            {% if approved_endorsements is defined and approved_endorsements %}
+            <!-- Peer & Teacher Skill Endorsements Card (#2372) - Separate from Quiz Verification -->
+            <div class="col-12" id="peerEndorsementsAnalysisSection">
+              <div class="p-3 bg-light rounded-4 border">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <h6 class="fw-bold text-info-emphasis mb-0 d-flex align-items-center">
+                    <i class="fa-solid fa-user-check me-2"></i> Peer &amp; Teacher Skill Endorsements
+                    <span class="badge bg-info text-dark rounded-pill ms-2 small">{{ approved_endorsements|length }}</span>
+                  </h6>
+                  <small class="text-muted">Observed project skills &mdash; separate from quiz verification</small>
+                </div>
+                <div class="d-flex flex-column gap-2 mt-2">
+                  {% for end in approved_endorsements %}
+                  <div class="p-2 px-3 bg-white rounded-3 border small">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                      <span>
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill me-1">{{ end.skill_name }}</span>
+                        <strong>{{ end.endorser_name }}</strong>
+                        <span class="text-muted">&bull; {{ end.relationship }}</span>
+                      </span>
+                      <span class="badge bg-light text-secondary border rounded-pill">Endorsed (Non-Quiz)</span>
+                    </div>
+                    <div class="text-secondary">&ldquo;{{ end.comment }}&rdquo;</div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
           </div>
         </div>
       </div>
@@ -7074,6 +7256,35 @@
           </button>
         </div>
       </div>
+
+      {% if selected_degree_track is defined and selected_degree_track %}
+      <div class="alert alert-info border-0 rounded-4 p-3 mb-4" id="dashboardDegreeTrackBanner" role="note">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <strong class="small text-dark">
+            <i class="fa-solid fa-graduation-cap me-1" aria-hidden="true"></i>
+            Degree Track Context: {{ selected_degree_track.name }}
+          </strong>
+          <a href="/degree-tracks?degree={{ selected_degree_track.id }}" class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0">
+            Change Degree Track
+          </a>
+        </div>
+        <div class="small text-dark mb-1">
+          <strong>Typical Roles:</strong> {{ selected_degree_track.common_roles[:4]|join(' · ') }}
+        </div>
+        <div class="small text-secondary mb-1">
+          <strong>Eligibility Note:</strong> {{ selected_degree_track.typical_eligibility.campus_parity_note }}
+        </div>
+        {% if degree_skill_gap %}
+        <div class="small text-dark mb-1">
+          <strong>Track Priority Coverage:</strong> {{ degree_skill_gap.readiness_pct }}%
+          ({{ degree_skill_gap.matched_skills|length }} matched)
+        </div>
+        {% endif %}
+        <div class="small text-dark mb-0">
+          <strong>Resume Tip:</strong> {{ selected_degree_track.resume_presentation_note }}
+        </div>
+      </div>
+      {% endif %}
 
       <!-- Deterministic "I'm Behind" Roadmap Rescheduler Panel (#1237) -->
       <div class="p-3 p-md-4 mb-4 rounded-4 bg-warning-subtle border border-warning shadow-sm d-none"
@@ -8649,6 +8860,25 @@
                 <i class="fa-solid fa-copy me-1"></i> Copy
               </button>
             </div>
+            <div class="border rounded-3 p-3 bg-light mb-3">
+              <div class="d-flex flex-wrap align-items-center gap-3">
+                <div id="profileShareQrPreview" class="qr-preview-box" aria-label="QR code for shareable link"></div>
+                <div class="flex-grow-1">
+                  <div class="small fw-semibold text-dark mb-1">Career Fair QR Code</div>
+                  <div class="small text-muted mb-2">
+                    Generated locally in your browser. Tip: use a <strong>Read-Only Mentor Link</strong> or <strong>Public Portfolio</strong> when sharing publicly with recruiters.
+                  </div>
+                  <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="btnDownloadProfileQrPng">
+                      <i class="fa-solid fa-download me-1"></i> Download PNG
+                    </button>
+                    <button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-3" id="btnPrintProfileQrCard">
+                      <i class="fa-solid fa-print me-1"></i> Print Card
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="d-flex justify-content-center gap-2 mt-4">
               <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ request.url|urlencode }}" target="_blank"
                 rel="noopener noreferrer" class="btn btn-outline-primary btn-sm rounded-pill px-3"
@@ -8722,9 +8952,28 @@
                     <i class="fa-solid fa-copy me-1"></i> Copy Link
                   </button>
                 </div>
-                <div class="small text-muted mt-2">
-                  <i class="fa-solid fa-shield-halved me-1 text-info"></i> Publicly viewable without login. Mentors
-                  cannot edit, download, or view your private contact details.
+                <div id="mentorSharePublicWarning" class="alert alert-warning py-2 px-3 small mt-3 mb-2 d-flex align-items-start gap-2" role="alert">
+                  <i class="fa-solid fa-triangle-exclamation mt-1" aria-hidden="true"></i>
+                  <div>
+                    <strong>Public Link Warning:</strong> Sharing is enabled for this link. Anyone with this link or QR code can open your read-only analysis without logging in. Revoking the link below disables the QR code immediately.
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-2 pt-2 border-top">
+                  <div id="mentorShareQrPreview" class="qr-preview-box" aria-label="QR code for read-only analysis link"></div>
+                  <div class="flex-grow-1">
+                    <div class="small fw-semibold text-dark mb-1">Career Fair QR &amp; Printable Card</div>
+                    <div class="small text-muted mb-2">
+                      Generated client-side without storing the link elsewhere. Mentors cannot edit, download, or view your private contact details.
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="btnDownloadMentorQrPng">
+                        <i class="fa-solid fa-download me-1"></i> Download PNG
+                      </button>
+                      <button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-3" id="btnPrintMentorQrCard">
+                        <i class="fa-solid fa-print me-1"></i> Print Card
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -9073,6 +9322,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/self_intro.js') }}"></script>
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/qr_share_card.js') }}"></script>
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       // Skill Evidence Mapping Filter
@@ -9120,6 +9370,78 @@
       const mentorShareExpiryBadge = document.getElementById("mentorShareExpiryBadge");
       const mentorActiveSharesList = document.getElementById("mentorActiveSharesList");
       const currentAnalysisId = "{{ analysis_id }}";
+      const mentorShareQrPreview = document.getElementById("mentorShareQrPreview");
+      const btnDownloadMentorQrPng = document.getElementById("btnDownloadMentorQrPng");
+      const btnPrintMentorQrCard = document.getElementById("btnPrintMentorQrCard");
+      const shareProfileModal = document.getElementById("shareProfileModal");
+      const shareProfileUrlInput = document.getElementById("shareProfileUrl");
+      const profileShareQrPreview = document.getElementById("profileShareQrPreview");
+      const btnDownloadProfileQrPng = document.getElementById("btnDownloadProfileQrPng");
+      const btnPrintProfileQrCard = document.getElementById("btnPrintProfileQrCard");
+
+      function renderProfileShareQr() {
+        if (!window.ShareQrCard || !shareProfileUrlInput || !shareProfileUrlInput.value) return;
+        const url = shareProfileUrlInput.value.trim();
+        if (profileShareQrPreview) {
+          window.ShareQrCard.renderIntoContainer(profileShareQrPreview, url, {
+            size: 132,
+            ariaLabel: "QR code for " + url
+          });
+        }
+      }
+
+      if (shareProfileModal) {
+        shareProfileModal.addEventListener("show.bs.modal", renderProfileShareQr);
+      }
+      if (btnDownloadProfileQrPng && shareProfileUrlInput) {
+        btnDownloadProfileQrPng.addEventListener("click", () => {
+          if (window.ShareQrCard && shareProfileUrlInput.value) {
+            window.ShareQrCard.downloadPng(shareProfileUrlInput.value.trim(), "placement-profile-qr");
+          }
+        });
+      }
+      if (btnPrintProfileQrCard && shareProfileUrlInput) {
+        btnPrintProfileQrCard.addEventListener("click", () => {
+          if (window.ShareQrCard && shareProfileUrlInput.value) {
+            window.ShareQrCard.printCard({
+              url: shareProfileUrlInput.value.trim(),
+              title: "Placement Readiness Link",
+              subtitle: "Scan to open the shared placement report link.",
+              warning: "Generated locally. Anyone with access to this URL can open it."
+            });
+          }
+        });
+      }
+
+      function renderMentorShareQr(fullUrl) {
+        if (!window.ShareQrCard || !fullUrl) return;
+        if (mentorShareQrPreview) {
+          window.ShareQrCard.renderIntoContainer(mentorShareQrPreview, fullUrl, {
+            size: 140,
+            ariaLabel: "QR code for " + fullUrl
+          });
+        }
+      }
+
+      if (btnDownloadMentorQrPng && mentorShareUrlInput) {
+        btnDownloadMentorQrPng.addEventListener("click", () => {
+          if (window.ShareQrCard && mentorShareUrlInput.value) {
+            window.ShareQrCard.downloadPng(mentorShareUrlInput.value.trim(), "read-only-analysis-qr");
+          }
+        });
+      }
+      if (btnPrintMentorQrCard && mentorShareUrlInput) {
+        btnPrintMentorQrCard.addEventListener("click", () => {
+          if (window.ShareQrCard && mentorShareUrlInput.value) {
+            window.ShareQrCard.printCard({
+              url: mentorShareUrlInput.value.trim(),
+              title: "Read-Only Placement Analysis",
+              subtitle: "Scan with your camera to view the read-only resume evaluation.",
+              warning: "Public read-only link. Revoke in dashboard anytime to stop this QR code from working."
+            });
+          }
+        });
+      }
 
       async function loadMentorShares() {
         if (!mentorActiveSharesList) return;
@@ -9134,23 +9456,29 @@
           let html = '<div class="list-group list-group-flush">';
           data.shares.forEach(s => {
             const fullUrl = window.location.origin + s.share_url;
+            const encodedUrl = encodeURIComponent(fullUrl);
             const statusBadge = s.is_active
               ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>'
               : '<span class="badge bg-secondary-subtle text-secondary border">Revoked</span>';
+            const qrButtons = s.is_active
+              ? `<button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-2 py-0 btn-share-row-png" data-share-url="${encodedUrl}" title="Download QR as PNG"><i class="fa-solid fa-qrcode"></i> PNG</button>` +
+                `<button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-2 py-0 btn-share-row-print" data-share-url="${encodedUrl}" title="Print Career Fair Card"><i class="fa-solid fa-print"></i> Card</button>`
+              : '';
             const revokeBtn = s.is_active
-              ? `<button class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0 ms-2 btn-revoke-share" data-share-id="${s.id}">Revoke</button>`
+              ? `<button class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0 ms-1 btn-revoke-share" data-share-id="${s.id}" data-share-url="${encodedUrl}">Revoke</button>`
               : '';
             const lastViewed = s.last_viewed_at ? s.last_viewed_at : 'Never';
             html += `
               <div class="list-group-item px-0 py-2 d-flex flex-wrap justify-content-between align-items-center">
-                <div class="me-2 text-truncate" style="max-width: 60%;">
+                <div class="me-2 text-truncate" style="max-width: 52%;">
                   <div class="fw-semibold text-dark text-truncate">${fullUrl}</div>
                   <div class="text-muted small">
                     Expires: ${s.expires_at} &bull; Views: <strong>${s.view_count || 0}</strong> &bull; Last opened: <strong>${lastViewed}</strong>
                   </div>
                 </div>
-                <div class="d-flex align-items-center gap-1">
+                <div class="d-flex flex-wrap align-items-center gap-1">
                   ${statusBadge}
+                  ${qrButtons}
                   ${revokeBtn}
                 </div>
               </div>
@@ -9159,10 +9487,33 @@
           html += '</div>';
           mentorActiveSharesList.innerHTML = html;
 
+          document.querySelectorAll(".btn-share-row-png").forEach(btn => {
+            btn.addEventListener("click", function () {
+              const u = decodeURIComponent(this.dataset.shareUrl || "");
+              if (window.ShareQrCard && u) {
+                window.ShareQrCard.downloadPng(u, "read-only-analysis-qr");
+              }
+            });
+          });
+          document.querySelectorAll(".btn-share-row-print").forEach(btn => {
+            btn.addEventListener("click", function () {
+              const u = decodeURIComponent(this.dataset.shareUrl || "");
+              if (window.ShareQrCard && u) {
+                window.ShareQrCard.printCard({
+                  url: u,
+                  title: "Read-Only Placement Analysis",
+                  subtitle: "Scan with your camera to view the read-only resume evaluation.",
+                  warning: "Public read-only link. Revoke in dashboard anytime to stop this QR code from working."
+                });
+              }
+            });
+          });
+
           // Attach revoke listeners
           document.querySelectorAll(".btn-revoke-share").forEach(btn => {
             btn.addEventListener("click", async function () {
               const sid = this.dataset.shareId;
+              const revokedUrl = decodeURIComponent(this.dataset.shareUrl || "");
               if (!confirm("Are you sure you want to revoke this mentor share link immediately?")) return;
               try {
                 const revRes = await fetch(`/api/reports/share/${sid}/revoke`, {
@@ -9171,6 +9522,10 @@
                 });
                 const revData = await revRes.json();
                 if (revData.success) {
+                  if (mentorShareUrlInput && mentorShareUrlInput.value === revokedUrl && mentorShareResultContainer) {
+                    mentorShareUrlInput.value = "";
+                    mentorShareResultContainer.classList.add("d-none");
+                  }
                   loadMentorShares();
                 } else {
                   alert(revData.error || "Failed to revoke link.");
@@ -9208,6 +9563,7 @@
               mentorShareUrlInput.value = fullUrl;
               mentorShareExpiryBadge.textContent = "Expires: " + data.expires_at;
               mentorShareResultContainer.classList.remove("d-none");
+              renderMentorShareQr(fullUrl);
               loadMentorShares();
             } else {
               alert(data.error || "Failed to generate link.");

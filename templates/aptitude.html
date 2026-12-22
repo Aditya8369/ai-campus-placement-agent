@@ -18,6 +18,9 @@
       </p>
     </div>
     <div class="d-flex gap-2 mt-2 mt-sm-0 align-items-center">
+      <a href="/aptitude/non-verbal" class="btn btn-outline-primary">
+        <i class="fa-solid fa-shapes me-1"></i> Non-Verbal Reasoning (SVG)
+      </a>
       <a href="/aptitude/formulas" class="btn btn-outline-primary">
         <i class="fa-solid fa-book-bookmark me-1"></i> Formula Sheets
       </a>
@@ -381,20 +384,23 @@
 
     <!-- Practice History Table -->
     <div class="mt-4" id="aptitudeHistorySection">
-      <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="fw-bold text-dark mb-0">
           <i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Recent Aptitude Attempts
         </h4>
-        <span class="badge bg-secondary-subtle text-secondary px-3 py-2">
-          {{ recent_attempts|length }} Record{{ 's' if recent_attempts|length != 1 else '' }}
-        </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          {% include "_table_density_toggle.html" %}
+          <span class="badge bg-secondary-subtle text-secondary px-3 py-2">
+            {{ recent_attempts|length }} Record{{ 's' if recent_attempts|length != 1 else '' }}
+          </span>
+        </div>
       </div>
 
       <div class="card border-0 shadow-sm">
         <div class="card-body p-0">
           {% if recent_attempts %}
           <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 table-density-target" id="aptitudeHistoryTable">
               <thead class="table-light small text-muted text-uppercase">
                 <tr>
                   <th class="ps-3 py-3">Category</th>

@@ -1,0 +1,414 @@
+{% extends "base.html" %}
+{% block title %}Company Culture Fit Guide – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+          <i class="fa-solid fa-sliders me-1" aria-hidden="true"></i>Deterministic Match • Zero AI Calls
+        </span>
+        <span class="badge bg-light text-secondary border rounded-pill" id="cultureLastReviewedBadge">
+          Data reviewed: {{ dataset.last_reviewed }}
+        </span>
+      </div>
+      <h1 class="h2 fw-bold mb-1">Company Culture Fit Questionnaire</h1>
+      <p class="text-muted mb-0">
+        Look beyond CTC packages: match your preferences on <strong>work hours</strong>, <strong>learning</strong>, <strong>remote flexibility</strong>, and <strong>stability</strong> against curated company culture notes.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/companies" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-building me-1" aria-hidden="true"></i>Company Directory
+      </a>
+      <a href="/offer-checklist" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-file-signature me-1" aria-hidden="true"></i>Offer Checklist
+      </a>
+    </div>
+  </div>
+
+  <div id="cultureStatusAlert" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Short Questionnaire & Priority Weights -->
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4 sticky-lg-top" style="top: 84px;" aria-labelledby="questionnaireHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="questionnaireHeading">
+            <i class="fa-solid fa-clipboard-question text-primary me-2" aria-hidden="true"></i>1. Your Culture Priorities
+          </h2>
+          <button type="button" id="btnRetakeCultureQuiz" class="btn btn-sm btn-outline-secondary rounded-pill">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i>Retake / Reset
+          </button>
+        </div>
+        <div class="card-body">
+          <form id="cultureFitForm" class="d-flex flex-column gap-3">
+            {% for dim in dataset.dimensions %}
+            <div class="border rounded-3 p-3 bg-light">
+              <div class="fw-bold small text-dark mb-1">{{ loop.index }}. {{ dim.label }}</div>
+              <p class="small text-muted mb-2">{{ dim.question }}</p>
+
+              <div class="mb-2">
+                <label for="ans_{{ dim.id }}" class="form-label small fw-semibold mb-1">
+                  Target Level: <span class="badge bg-primary" id="ansBadge_{{ dim.id }}">{{ result.answers[dim.id] }}/5</span>
+                </label>
+                <input
+                  type="range"
+                  class="form-range culture-answer-input"
+                  min="1"
+                  max="5"
+                  step="1"
+                  id="ans_{{ dim.id }}"
+                  data-dim-id="{{ dim.id }}"
+                  value="{{ result.answers[dim.id] }}"
+                >
+                <div class="d-flex justify-content-between text-muted" style="font-size: 0.72rem;">
+                  <span>{{ dim.low_label }}</span>
+                  <span>{{ dim.high_label }}</span>
+                </div>
+              </div>
+
+              <div>
+                <label for="wgt_{{ dim.id }}" class="form-label small fw-semibold mb-1">
+                  Priority Weight: <span class="badge bg-dark-subtle text-dark border" id="wgtBadge_{{ dim.id }}">{{ result.weights[dim.id]|int }}/5</span>
+                </label>
+                <input
+                  type="range"
+                  class="form-range culture-weight-input"
+                  min="0"
+                  max="5"
+                  step="1"
+                  id="wgt_{{ dim.id }}"
+                  data-dim-id="{{ dim.id }}"
+                  value="{{ result.weights[dim.id]|int }}"
+                >
+              </div>
+            </div>
+            {% endfor %}
+
+            <div>
+              <label for="cultureCategorySelect" class="form-label small fw-semibold">Filter by Company Type</label>
+              <select id="cultureCategorySelect" class="form-select form-select-sm">
+                <option value="all" {% if result.category == 'all' %}selected{% endif %}>All Companies ({{ dataset.companies|length }})</option>
+                {% for cat in result.available_categories %}
+                <option value="{{ cat }}" {% if result.category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <button type="submit" id="btnEvaluateCultureFit" class="btn btn-primary rounded-pill w-100">
+              <i class="fa-solid fa-ranking-star me-2" aria-hidden="true"></i>Rank Matching Companies
+            </button>
+          </form>
+
+          {% if dataset.methodology_note %}
+          <p class="small text-muted mt-3 mb-0">
+            <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>{{ dataset.methodology_note }}
+          </p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Ranked Companies & Explanations -->
+    <div class="col-lg-7">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h2 class="h5 fw-bold mb-0">
+          <i class="fa-solid fa-award text-success me-2" aria-hidden="true"></i>2. Ranked Company Fit Results
+        </h2>
+        <span class="badge bg-light text-dark border" id="rankedCountBadge">
+          {{ result.total_companies }} companies ranked
+        </span>
+      </div>
+
+      <div id="cultureResultsList" class="d-flex flex-column gap-3">
+        {% for comp in result.ranked_companies %}
+        <article class="card border-0 shadow-sm rounded-4" data-company-id="{{ comp.id }}">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+              <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge bg-dark rounded-pill">#{{ comp.rank }}</span>
+                  <h3 class="h5 fw-bold mb-0">{{ comp.name }}</h3>
+                  <span class="badge bg-light text-secondary border">{{ comp.category }}</span>
+                </div>
+              </div>
+              <div class="text-end">
+                <span class="fs-5 fw-bold {% if comp.fit_score_pct >= 80 %}text-success{% elif comp.fit_score_pct >= 62 %}text-primary{% else %}text-warning-emphasis{% endif %}">
+                  {{ comp.fit_score_pct }}% Fit
+                </span>
+                <div>
+                  <span class="badge {% if comp.fit_tier == 'Strong Match' %}bg-success-subtle text-success border border-success-subtle{% elif comp.fit_tier == 'Balanced Fit' %}bg-primary-subtle text-primary border border-primary-subtle{% else %}bg-warning-subtle text-warning-emphasis border border-warning-subtle{% endif %}">
+                    {{ comp.fit_tier }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visible Explanation -->
+            <div class="p-3 rounded-3 bg-light border mb-3 small">
+              <div class="fw-semibold text-dark mb-1">Why this ranking:</div>
+              <p class="mb-2 text-dark">{{ comp.explanation_summary }}</p>
+              {% if comp.matched_reasons %}
+              <ul class="mb-1 ps-3 text-success">
+                {% for reason in comp.matched_reasons %}
+                <li>{{ reason }}</li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+              {% if comp.mismatch_notes %}
+              <ul class="mb-0 ps-3 text-danger">
+                {% for note in comp.mismatch_notes %}
+                <li>{{ note }}</li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+            </div>
+
+            <!-- 4-Dimension Breakdown -->
+            <div class="row g-2 small mb-3">
+              {% for dim_key, dinfo in comp.breakdown.items() %}
+              <div class="col-sm-6">
+                <div class="border rounded-2 p-2 bg-white">
+                  <div class="d-flex justify-content-between mb-1">
+                    <span class="fw-semibold">{{ dinfo.label }}</span>
+                    <span>{{ dinfo.company_score|int }}/5 (Target {{ dinfo.student_target }}/5)</span>
+                  </div>
+                  <div class="progress" style="height: 6px;">
+                    <div
+                      class="progress-bar {% if dinfo.status == 'strong' %}bg-success{% elif dinfo.status == 'moderate' %}bg-primary{% else %}bg-warning{% endif %}"
+                      style="width: {{ dinfo.match_pct }}%;"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+
+            <!-- Culture Notes, Watchouts, Source & Last Reviewed -->
+            <p class="small mb-2 text-dark"><strong>Culture Notes:</strong> {{ comp.culture_notes }}</p>
+            {% if comp.watchouts %}
+            <p class="small mb-2 text-muted"><strong>Watchout before accepting on CTC alone:</strong> {{ comp.watchouts }}</p>
+            {% endif %}
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top small text-muted">
+              <span>
+                <strong>Source:</strong>
+                {% if comp.source_url %}
+                <a href="{{ comp.source_url }}" target="_blank" rel="noopener noreferrer">{{ comp.source }}</a>
+                {% else %}
+                {{ comp.source }}
+                {% endif %}
+              </span>
+              <span class="badge bg-light text-secondary border">Last reviewed: {{ comp.last_reviewed }}</span>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const form = document.getElementById("cultureFitForm");
+    const retakeBtn = document.getElementById("btnRetakeCultureQuiz");
+    const categorySelect = document.getElementById("cultureCategorySelect");
+    const resultsList = document.getElementById("cultureResultsList");
+    const statusAlert = document.getElementById("cultureStatusAlert");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showStatus(msg, kind) {
+      if (!statusAlert) return;
+      statusAlert.className = "alert alert-" + (kind || "info");
+      statusAlert.textContent = msg;
+      statusAlert.classList.remove("d-none");
+    }
+
+    function collectPayload() {
+      const answers = {};
+      const weights = {};
+      document.querySelectorAll(".culture-answer-input").forEach((el) => {
+        answers[el.getAttribute("data-dim-id")] = Number(el.value);
+      });
+      document.querySelectorAll(".culture-weight-input").forEach((el) => {
+        weights[el.getAttribute("data-dim-id")] = Number(el.value);
+      });
+      return {
+        answers: answers,
+        weights: weights,
+        category: categorySelect ? categorySelect.value : "all",
+      };
+    }
+
+    function syncControlValues(answers, weights, category) {
+      Object.keys(answers || {}).forEach((k) => {
+        const input = document.getElementById("ans_" + k);
+        const badge = document.getElementById("ansBadge_" + k);
+        if (input) input.value = String(answers[k]);
+        if (badge) badge.textContent = answers[k] + "/5";
+      });
+      Object.keys(weights || {}).forEach((k) => {
+        const input = document.getElementById("wgt_" + k);
+        const badge = document.getElementById("wgtBadge_" + k);
+        if (input) input.value = String(Math.round(weights[k]));
+        if (badge) badge.textContent = Math.round(weights[k]) + "/5";
+      });
+      if (categorySelect && category) {
+        categorySelect.value = category;
+      }
+    }
+
+    function renderResults(data) {
+      const countBadge = document.getElementById("rankedCountBadge");
+      if (countBadge) {
+        countBadge.textContent = (data.total_companies || 0) + " companies ranked";
+      }
+      if (!resultsList) return;
+      resultsList.innerHTML = (data.ranked_companies || []).map((c) => {
+        const scoreCls = c.fit_score_pct >= 80 ? "text-success" : (c.fit_score_pct >= 62 ? "text-primary" : "text-warning-emphasis");
+        const tierCls = c.fit_tier === "Strong Match"
+          ? "bg-success-subtle text-success border border-success-subtle"
+          : (c.fit_tier === "Balanced Fit"
+            ? "bg-primary-subtle text-primary border border-primary-subtle"
+            : "bg-warning-subtle text-warning-emphasis border border-warning-subtle");
+        const matchedHtml = (c.matched_reasons && c.matched_reasons.length)
+          ? '<ul class="mb-1 ps-3 text-success">' + c.matched_reasons.map((r) => "<li>" + escapeHtml(r) + "</li>").join("") + "</ul>"
+          : "";
+        const mismatchHtml = (c.mismatch_notes && c.mismatch_notes.length)
+          ? '<ul class="mb-0 ps-3 text-danger">' + c.mismatch_notes.map((n) => "<li>" + escapeHtml(n) + "</li>").join("") + "</ul>"
+          : "";
+
+        const dimsHtml = Object.keys(c.breakdown || {}).map((key) => {
+          const d = c.breakdown[key];
+          const barCls = d.status === "strong" ? "bg-success" : (d.status === "moderate" ? "bg-primary" : "bg-warning");
+          return (
+            '<div class="col-sm-6">' +
+            '  <div class="border rounded-2 p-2 bg-white">' +
+            '    <div class="d-flex justify-content-between mb-1">' +
+            '      <span class="fw-semibold">' + escapeHtml(d.label) + "</span>" +
+            "      <span>" + escapeHtml(d.company_score) + "/5 (Target " + escapeHtml(d.student_target) + "/5)</span>" +
+            "    </div>" +
+            '    <div class="progress" style="height: 6px;"><div class="progress-bar ' + barCls + '" style="width: ' + escapeHtml(d.match_pct) + '%;"></div></div>' +
+            "  </div>" +
+            "</div>"
+          );
+        }).join("");
+
+        const watchoutHtml = c.watchouts
+          ? '<p class="small mb-2 text-muted"><strong>Watchout before accepting on CTC alone:</strong> ' + escapeHtml(c.watchouts) + "</p>"
+          : "";
+        const sourceHtml = c.source_url
+          ? '<a href="' + escapeHtml(c.source_url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(c.source) + "</a>"
+          : escapeHtml(c.source);
+
+        return (
+          '<article class="card border-0 shadow-sm rounded-4" data-company-id="' + escapeHtml(c.id) + '">' +
+          '  <div class="card-body">' +
+          '    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">' +
+          '      <div><div class="d-flex align-items-center gap-2 flex-wrap">' +
+          '        <span class="badge bg-dark rounded-pill">#' + escapeHtml(c.rank) + "</span>" +
+          '        <h3 class="h5 fw-bold mb-0">' + escapeHtml(c.name) + "</h3>" +
+          '        <span class="badge bg-light text-secondary border">' + escapeHtml(c.category) + "</span>" +
+          "      </div></div>" +
+          '      <div class="text-end">' +
+          '        <span class="fs-5 fw-bold ' + scoreCls + '">' + escapeHtml(c.fit_score_pct) + "% Fit</span>" +
+          '        <div><span class="badge ' + tierCls + '">' + escapeHtml(c.fit_tier) + "</span></div>" +
+          "      </div>" +
+          "    </div>" +
+          '    <div class="p-3 rounded-3 bg-light border mb-3 small">' +
+          '      <div class="fw-semibold text-dark mb-1">Why this ranking:</div>' +
+          '      <p class="mb-2 text-dark">' + escapeHtml(c.explanation_summary) + "</p>" +
+          matchedHtml + mismatchHtml +
+          "    </div>" +
+          '    <div class="row g-2 small mb-3">' + dimsHtml + "</div>" +
+          '    <p class="small mb-2 text-dark"><strong>Culture Notes:</strong> ' + escapeHtml(c.culture_notes) + "</p>" +
+          watchoutHtml +
+          '    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top small text-muted">' +
+          "      <span><strong>Source:</strong> " + sourceHtml + "</span>" +
+          '      <span class="badge bg-light text-secondary border">Last reviewed: ' + escapeHtml(c.last_reviewed) + "</span>" +
+          "    </div>" +
+          "  </div>" +
+          "</article>"
+        );
+      }).join("");
+    }
+
+    async function evaluateNow() {
+      const resp = await fetch("/api/company-culture-fit/evaluate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify(collectPayload()),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        showStatus(data.message || "Could not rank companies.", "danger");
+        return;
+      }
+      renderResults(data);
+    }
+
+    document.querySelectorAll(".culture-answer-input").forEach((el) => {
+      el.addEventListener("input", function () {
+        const badge = document.getElementById("ansBadge_" + el.getAttribute("data-dim-id"));
+        if (badge) badge.textContent = el.value + "/5";
+      });
+      el.addEventListener("change", evaluateNow);
+    });
+
+    document.querySelectorAll(".culture-weight-input").forEach((el) => {
+      el.addEventListener("input", function () {
+        const badge = document.getElementById("wgtBadge_" + el.getAttribute("data-dim-id"));
+        if (badge) badge.textContent = el.value + "/5";
+      });
+      el.addEventListener("change", evaluateNow);
+    });
+
+    if (categorySelect) {
+      categorySelect.addEventListener("change", evaluateNow);
+    }
+
+    if (form) {
+      form.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        await evaluateNow();
+        showStatus("Companies ranked based on your updated priorities and weights.", "success");
+      });
+    }
+
+    if (retakeBtn) {
+      retakeBtn.addEventListener("click", async function () {
+        const resp = await fetch("/api/company-culture-fit/reset", {
+          method: "POST",
+          headers: { "X-CSRFToken": csrfToken },
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          syncControlValues(data.answers, data.weights, data.category);
+          renderResults(data);
+          showStatus("Questionnaire reset to defaults — adjust sliders to retake.", "info");
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

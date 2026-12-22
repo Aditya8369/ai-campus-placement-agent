@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% set seo_noindex = True %}
+{% block title %}Admin Read-Only Support View – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-user-shield me-1" aria-hidden="true"></i>Admin Only &bull; Read-Only Impersonation Guard &bull; Audited
+      </span>
+      <h1 class="h2 fw-bold mb-1">Admin Read-Only Student Support View</h1>
+      <p class="text-muted mb-0">
+        Inspect a student&rsquo;s placement dashboard without requesting screenshots. Entering a reason is mandatory, every session is recorded in the audit log, and all write endpoints are blocked while active.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/admin/users" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-users-gear me-1" aria-hidden="true"></i>User Directory
+      </a>
+    </div>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for cat, msg in messages %}
+      <div class="alert alert-{{ 'danger' if cat in ('error', 'danger') else cat }} rounded-3 small" role="alert">{{ msg }}</div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <div class="row g-4">
+    <!-- Start Read-Only Support View Form -->
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="startSupportHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="startSupportHeading">
+            <i class="fa-solid fa-eye text-primary me-2" aria-hidden="true"></i>Start Read-Only Support Session
+          </h2>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="/admin/support-view/start" id="startSupportViewForm" class="d-flex flex-column gap-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+            <div>
+              <label for="supportStudentIdInput" class="form-label small fw-semibold">Student ID <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                id="supportStudentIdInput"
+                name="student_id"
+                class="form-control form-control-sm"
+                maxlength="120"
+                value="{{ student_prefill }}"
+                placeholder="e.g., stu_12345"
+                required
+              >
+            </div>
+            <div>
+              <label for="supportReasonInput" class="form-label small fw-semibold">Support Ticket / Reason (Required) <span class="text-danger">*</span></label>
+              <textarea
+                id="supportReasonInput"
+                name="reason"
+                class="form-control form-control-sm"
+                rows="3"
+                maxlength="400"
+                placeholder="e.g., Ticket #412: reproduce missing ATS breakdown badge on student dashboard"
+                required
+              ></textarea>
+              <div class="form-text">Recorded permanently with admin ID, student ID, and timestamps.</div>
+            </div>
+            <button type="submit" id="btnLaunchSupportView" class="btn btn-primary rounded-pill">
+              <i class="fa-solid fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Open Read-Only Dashboard
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Audit Log -->
+    <div class="col-lg-7">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="supportAuditHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="supportAuditHeading">
+            <i class="fa-solid fa-clock-rotate-left text-primary me-2" aria-hidden="true"></i>Support View Audit Log
+          </h2>
+          <span class="badge bg-light text-dark border">{{ audit_logs|length }} session{{ '' if audit_logs|length == 1 else 's' }}</span>
+        </div>
+        <div class="card-body p-0">
+          {% if audit_logs %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Admin</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Started / Ended</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for entry in audit_logs %}
+                <tr>
+                  <td class="fw-semibold">{{ entry.admin_id }}</td>
+                  <td class="font-monospace">{{ entry.student_id }}</td>
+                  <td>{{ entry.reason }}</td>
+                  <td class="text-muted">
+                    <div>{{ entry.started_at }}</div>
+                    {% if entry.ended_at %}<div>Ended: {{ entry.ended_at }}</div>{% endif %}
+                  </td>
+                  <td>
+                    <span class="badge {% if entry.status == 'active' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                      {{ entry.status }}
+                    </span>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="small text-muted p-4 mb-0">No support view sessions recorded yet.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

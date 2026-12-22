@@ -5,8 +5,9 @@
    interview, profile, notes) or dynamic API responses.
    ============================================================================== */
 
-const CACHE_NAME_STATIC = 'ai-campus-static-v1';
-const CACHE_NAME_OFFLINE = 'ai-campus-offline-v1';
+const CACHE_VERSION = 'v2';
+const CACHE_NAME_STATIC = `ai-campus-static-${CACHE_VERSION}`;
+const CACHE_NAME_OFFLINE = `ai-campus-offline-${CACHE_VERSION}`;
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -17,6 +18,9 @@ const PRECACHE_ASSETS = [
   '/static/css/style.css',
   '/static/css/print.css',
   '/static/js/script.js',
+  '/static/js/theme_session.js',
+  '/static/js/reading_comfort.js',
+  '/static/js/lite_mode.js',
   '/static/icons/icon-192x192.png',
   '/static/icons/icon-512x512.png',
   '/static/icons/icon-maskable-192x192.png',
@@ -43,7 +47,23 @@ const PERSONAL_ROUTES = [
   '/login',
   '/logout',
   '/register',
-  '/my-reports'
+  '/my-reports',
+  '/admin',
+  '/resumes',
+  '/resume',
+  '/placement-cell',
+  '/batch-analytics',
+  '/faculty',
+  '/document-vault',
+  '/offer',
+  '/feedback',
+  '/compare-resumes',
+  '/settings',
+  '/notification-settings',
+  '/calendar',
+  '/coding-submissions',
+  '/search',
+  '/peer-groups'
 ];
 
 /**
