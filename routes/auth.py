@@ -1206,6 +1206,23 @@ def profile_view():
             logger.warning(f"Error loading student invite link summary: {inv_err}")
 
     try:
+        from utils.skill_endorsements_service import get_student_endorsement_dashboard
+        endorsement_dashboard = get_student_endorsement_dashboard(
+            student_id,
+            base_url=request.host_url.rstrip("/"),
+        )
+    except Exception as end_err:
+        logger.warning(f"Error loading student skill endorsements: {end_err}")
+        endorsement_dashboard = {
+            "links": [],
+            "approved": [],
+            "pending": [],
+            "hidden": [],
+            "visible_count": 0,
+            "allowed_relationships": [],
+            "verification_source": "peer_teacher_endorsement",
+            "separate_from_quiz": True,
+        }
         from utils.degree_tracks_service import (
             load_degree_tracks_catalog,
             resolve_degree_context,
@@ -1238,6 +1255,7 @@ def profile_view():
         coding_handles=coding_handles,
         coding_profile_snapshot=coding_profile_snapshot,
         invite_summary=invite_summary,
+        endorsement_dashboard=endorsement_dashboard,
         degree_tracks=degree_tracks_catalog.get("tracks", []),
         selected_degree_track=selected_degree_track,
     )
