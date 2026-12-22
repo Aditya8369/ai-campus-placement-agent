@@ -1,5 +1,7 @@
 # Contributing to AI Campus Placement Agent
 
+> 🌐 **Language / भाषा:** **English** | [हिन्दी (Hindi)](CONTRIBUTING.hi.md) &nbsp;|&nbsp; **Project README:** [English](README.md) | [हिन्दी](README.hi.md)
+
 Thank you for your interest in contributing to the AI Campus Placement Agent! We welcome contributions from the community to help improve this open-source project.
 
 ## Table of Contents
@@ -787,7 +789,11 @@ python scripts/check_resource_links.py --files data/learning_resources.json --re
 
 ## Pull Request Process
 
-1. **Update Documentation**: If your changes affect functionality, update the README or relevant documentation
+1. **Update Documentation**: If your changes affect functionality, update [README.md](README.md) or [CONTRIBUTING.md](CONTRIBUTING.md), and keep the Hindi translations ([README.hi.md](README.hi.md) and [CONTRIBUTING.hi.md](CONTRIBUTING.hi.md)) in sync.
+
+### Keeping Translations in Sync (#2445)
+
+When you update `README.md` or `CONTRIBUTING.md`, please update `README.hi.md` or `CONTRIBUTING.hi.md` in the same PR or a small follow-up `docs:` PR. Keep all CLI commands, code blocks, file paths, JSON keys, environment variables, and URLs in English and unchanged, and ask a Hindi speaker to review translated prose before merging.
 
 2. **Commit Messages**: Use clear, descriptive commit messages:
    - `feat: add new interview evaluation feature`

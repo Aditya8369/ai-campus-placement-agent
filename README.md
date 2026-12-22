@@ -1,5 +1,7 @@
 # AI Campus Placement Agent
 
+> 🌐 **Language / भाषा:** **English** | [हिन्दी (Hindi)](README.hi.md) &nbsp;|&nbsp; **Contributing:** [English](CONTRIBUTING.md) | [हिन्दी](CONTRIBUTING.hi.md)
+
 # This project is a part of Nexus Spring of Code (NSoC) 2026 - Winter Edition
 >
 [![CI](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
@@ -1080,7 +1082,11 @@ We take application security and dependency hygiene seriously:
 
 ## Contributing
 
-We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, branch naming, commit style, and how to pick issues by level label.
+We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) (or the Hindi guide in [CONTRIBUTING.hi.md](CONTRIBUTING.hi.md)) for setup instructions, branch naming, commit style, and how to pick issues by level label.
+
+### Keeping Translations in Sync (#2445)
+
+When editing [README.md](README.md) or [CONTRIBUTING.md](CONTRIBUTING.md), update the corresponding Hindi translation ([README.hi.md](README.hi.md) or [CONTRIBUTING.hi.md](CONTRIBUTING.hi.md)) in the same PR or a small follow-up `docs:` PR. Keep all CLI commands, code blocks, file paths, environment variables, and URLs in English and unchanged, and have Hindi changes reviewed by a Hindi speaker before merging.
 
 ### Templates & Guides
 - **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
