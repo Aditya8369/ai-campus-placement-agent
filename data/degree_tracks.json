@@ -1,0 +1,235 @@
+{
+  "schema_version": "1.0",
+  "last_reviewed": "2026-12-20",
+  "description": "Curated degree-based career tracks for BCA, MCA, B.Sc, and Engineering students with eligibility notes, priority skills, common roles, and non-engineering resume presentation guidance.",
+  "tracks": [
+    {
+      "id": "bca",
+      "name": "BCA (Bachelor of Computer Applications)",
+      "short_name": "BCA",
+      "duration_years": 3,
+      "is_non_engineering": true,
+      "recommended_role_id": "web_developer",
+      "overview": "Practical undergraduate computing track focusing on full-stack web apps, database tooling, and application support roles alongside preparation for MCA or direct campus placements.",
+      "common_roles": [
+        "Junior Full-Stack / Web Developer",
+        "Application Support & Maintenance Engineer",
+        "QA / Manual & Automated Testing Analyst",
+        "Database & SQL Reporting Associate",
+        "Junior Cloud & IT Infrastructure Associate"
+      ],
+      "typical_eligibility": {
+        "campus_parity_note": "Product startups and modern IT services hire BCA graduates directly on portfolio skills; some large legacy campus drives restrict entry-level SDE roles to 4-year B.Tech or MCA unless paired with relevant internships.",
+        "off_campus_pathways": "Strong portfolio deployments, TCS Smart Hiring / Wipro WILP / Infosys Operations Executive tracks, and NIMCET preparation for NIT MCA programmes.",
+        "cutoff_guidance": "Aim for 60%+ or 6.5+ CGPA with zero active backlogs to qualify cleanly across service and startup drives."
+      },
+      "priority_skills": [
+        {
+          "skill": "JavaScript",
+          "importance": "Critical",
+          "difficulty": "Beginner",
+          "reason": "Core language across web frontend and Node.js internships targeted by BCA hires."
+        },
+        {
+          "skill": "HTML & CSS",
+          "importance": "Critical",
+          "difficulty": "Beginner",
+          "reason": "Essential for accessible responsive interfaces in frontend screening tasks."
+        },
+        {
+          "skill": "SQL",
+          "importance": "Critical",
+          "difficulty": "Beginner",
+          "reason": "Asked in virtually all BCA web, QA, and application support technical rounds."
+        },
+        {
+          "skill": "Python",
+          "importance": "High",
+          "difficulty": "Beginner",
+          "reason": "Clean language for scripting, DSA rounds, and Flask/Django backend projects."
+        },
+        {
+          "skill": "Git",
+          "importance": "High",
+          "difficulty": "Beginner",
+          "reason": "Demonstrates collaborative PR workflow and clean project history."
+        },
+        {
+          "skill": "React",
+          "importance": "Medium",
+          "difficulty": "Intermediate",
+          "reason": "High-demand component framework for product startup web developer interviews."
+        }
+      ],
+      "resume_presentation_note": "Lead with deployed full-stack projects, GitHub links, and core CS subjects (DBMS, OS, Data Structures, Web Tech) rather than apologizing for a 3-year degree. State percentage or CGPA with the official scale cleanly (e.g., 8.1/10), highlight internships or freelance builds at the top, and place your degree line concisely under Education without extra filler."
+    },
+    {
+      "id": "mca",
+      "name": "MCA (Master of Computer Applications)",
+      "short_name": "MCA",
+      "duration_years": 2,
+      "is_non_engineering": true,
+      "recommended_role_id": "software_developer",
+      "overview": "Postgraduate software engineering track with wide parity alongside B.Tech CSE candidates in campus product, backend, QA automation, and data engineering hiring.",
+      "common_roles": [
+        "Software Development Engineer (Backend / Full-Stack)",
+        "Java / Python API Developer",
+        "SDET / QA Automation Engineer",
+        "Data Engineer / Analytics Developer",
+        "Systems & Cloud Operations Engineer"
+      ],
+      "typical_eligibility": {
+        "campus_parity_note": "MCA is widely accepted on par with B.Tech/BE (CS/IT) by major IT consultancies, fintechs, and product companies.",
+        "off_campus_pathways": "Direct university placement drives, lateral SDE-1 hiring, and specialized backend/testing tracks.",
+        "cutoff_guidance": "Many drives check consistency across 10th, 12th, UG, and PG (commonly 60%–65% across all stages with no active backlogs)."
+      },
+      "priority_skills": [
+        {
+          "skill": "Data Structures & Algorithms",
+          "importance": "Critical",
+          "difficulty": "Intermediate",
+          "reason": "Primary filter in online coding tests where MCA graduates compete alongside B.Tech CSE."
+        },
+        {
+          "skill": "Java",
+          "importance": "Critical",
+          "difficulty": "Intermediate",
+          "reason": "Heavily tested in MCA enterprise and fintech backend rounds (OOP, Spring Boot)."
+        },
+        {
+          "skill": "SQL",
+          "importance": "Critical",
+          "difficulty": "Beginner",
+          "reason": "Transaction isolation, joins, and query optimization appear in nearly every interview."
+        },
+        {
+          "skill": "REST APIs",
+          "importance": "High",
+          "difficulty": "Intermediate",
+          "reason": "Core requirement for production backend projects and take-home assignments."
+        },
+        {
+          "skill": "Docker",
+          "importance": "Medium",
+          "difficulty": "Intermediate",
+          "reason": "Shows practical deployment ownership and reproducible environment setup."
+        },
+        {
+          "skill": "System Design Basics",
+          "importance": "Medium",
+          "difficulty": "Intermediate",
+          "reason": "Caching, rate limiting, and DB scaling differentiate postgraduate candidates."
+        }
+      ],
+      "resume_presentation_note": "Present MCA clearly at the top of Education with your undergraduate degree (BCA/B.Sc) listed concisely right below it to clarify your multi-year CS progression. Spotlight capstone architecture, production-like APIs, automated tests, and measurable metrics so recruiters evaluate postgraduate depth immediately without treating UG/PG separately as a disadvantage."
+    },
+    {
+      "id": "bsc_cs_it",
+      "name": "B.Sc (Computer Science / Information Technology)",
+      "short_name": "B.Sc (CS/IT)",
+      "duration_years": 3,
+      "is_non_engineering": true,
+      "recommended_role_id": "data_analyst",
+      "overview": "Three-year science undergraduate degree suited for analytics, software trainee, quality engineering, technical support, and specialized IT operations roles.",
+      "common_roles": [
+        "Junior Data & Business Analyst",
+        "Graduate Software Trainee",
+        "Technical Support & Production Analyst",
+        "Web Developer (Frontend / CMS)",
+        "Cybersecurity / SOC Analyst (L1)"
+      ],
+      "typical_eligibility": {
+        "campus_parity_note": "Product companies with skill-first hiring, analytics teams, and service-line graduate trainee tracks (like Wipro WILP, TCS Smart Hiring, Deloitte B.Sc tracks) actively hire B.Sc CS/IT graduates.",
+        "off_campus_pathways": "Open-source portfolio contributions, SQL/BI analytics projects, M.Sc CS / MCA entrance prep for product parity, and off-campus junior roles.",
+        "cutoff_guidance": "Maintain 60%+ overall with clear communication and foundational quantitative aptitude readiness."
+      },
+      "priority_skills": [
+        {
+          "skill": "SQL",
+          "importance": "Critical",
+          "difficulty": "Beginner",
+          "reason": "Highest-leverage skill opening data analyst, reporting, and backend trainee doors quickly."
+        },
+        {
+          "skill": "Python",
+          "importance": "Critical",
+          "difficulty": "Beginner",
+          "reason": "Versatile across data processing, automation scripts, and entry-level technical screens."
+        },
+        {
+          "skill": "Data Structures",
+          "importance": "High",
+          "difficulty": "Intermediate",
+          "reason": "Needed to pass general problem-solving rounds on par with engineering applicants."
+        },
+        {
+          "skill": "Excel & Data Visualization",
+          "importance": "High",
+          "difficulty": "Beginner",
+          "reason": "Directly maps to analyst assignments and case interview rounds."
+        },
+        {
+          "skill": "HTML & CSS",
+          "importance": "Medium",
+          "difficulty": "Beginner",
+          "reason": "Supports portfolio showcases and web support/frontend entry tracks."
+        },
+        {
+          "skill": "Linux",
+          "importance": "Medium",
+          "difficulty": "Beginner",
+          "reason": "Differentiates candidates interviewing for technical support, cloud, and DevOps operations."
+        }
+      ],
+      "resume_presentation_note": "Because HR filters sometimes associate B.Sc strictly with pure sciences, label your major explicitly—for example, 'B.Sc in Computer Science'—and include 4–6 relevant coursework modules (Data Structures, DBMS, Python, Statistics) underneath. Pair your Projects section with live links, quantified outcomes, and analytical evidence so practical software readiness stands out before recruiters finish scanning Education."
+    },
+    {
+      "id": "btech_be",
+      "name": "B.Tech / B.E. (Engineering)",
+      "short_name": "B.Tech / B.E.",
+      "duration_years": 4,
+      "is_non_engineering": false,
+      "recommended_role_id": "software_developer",
+      "overview": "Four-year undergraduate engineering track targeting campus and off-campus SDE, data engineering, cloud, and core engineering placements.",
+      "common_roles": [
+        "Software Development Engineer (SDE-1)",
+        "Backend / Full-Stack Engineer",
+        "Data Analyst / ML Engineer",
+        "Site Reliability & Cloud Engineer",
+        "Core Engineering Graduate Trainee"
+      ],
+      "typical_eligibility": {
+        "campus_parity_note": "Meets standard 4-year degree eligibility for most campus SDE, core engineering, and GATE pathways.",
+        "off_campus_pathways": "Summer internships converting to PPOs, referral drives, and public hackathons.",
+        "cutoff_guidance": "Typical cutoffs range between 6.5 and 8.0 CGPA depending on Tier-1 vs general drives."
+      },
+      "priority_skills": [
+        {
+          "skill": "Data Structures & Algorithms",
+          "importance": "Critical",
+          "difficulty": "Intermediate",
+          "reason": "Core online assessment screen for campus SDE drives."
+        },
+        {
+          "skill": "SQL",
+          "importance": "High",
+          "difficulty": "Beginner",
+          "reason": "Expected across backend, full-stack, and analytics rounds."
+        },
+        {
+          "skill": "REST APIs",
+          "importance": "High",
+          "difficulty": "Intermediate",
+          "reason": "Key requirement for scalable project walkthroughs."
+        },
+        {
+          "skill": "Docker",
+          "importance": "Medium",
+          "difficulty": "Intermediate",
+          "reason": "Standardizes builds and shows deployment familiarity."
+        }
+      ],
+      "resume_presentation_note": "Emphasize internship impact, deployed repositories, and problem-solving depth cleanly on a single page with quantified outcomes."
+    }
+  ]
+}

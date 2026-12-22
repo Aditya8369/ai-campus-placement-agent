@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% block title %}Customize Dashboard Card Layout – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<style>
+  .layout-card-row {
+    cursor: grab;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .layout-card-row:active {
+    cursor: grabbing;
+  }
+  .layout-card-row.drag-over {
+    border-color: #2563eb !important;
+    background-color: #eff6ff !important;
+  }
+</style>
+
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-sliders me-1" aria-hidden="true"></i>Per-Student Persistent Layout &bull; Keyboard &amp; Pointer Reordering
+      </span>
+      <h1 class="h2 fw-bold mb-1">Customize Dashboard Cards</h1>
+      <p class="text-muted mb-0">
+        Show, hide, and reorder which placement dashboard cards appear for you. Use drag-and-drop or focus a row and press <kbd>ArrowUp</kbd> / <kbd>ArrowDown</kbd> (or click Up/Down buttons). Newly released cards appear automatically by default.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/history" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-chart-pie me-1" aria-hidden="true"></i>Open Latest Dashboard
+      </a>
+    </div>
+  </div>
+
+  <div id="layoutAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+  <div id="layoutLiveRegion" class="visually-hidden" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Settings Panel -->
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="layoutSettingsHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="layoutSettingsHeading">
+            <i class="fa-solid fa-grip-vertical text-primary me-2" aria-hidden="true"></i>Card Order &amp; Visibility
+          </h2>
+          <span class="badge bg-light text-secondary border" id="layoutVisibleCountBadge">
+            {{ layout.visible_count }} / {{ layout.total_count }} visible
+          </span>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div id="layoutSettingsList" class="d-flex flex-column gap-2" role="list" aria-label="Dashboard cards reorderable list">
+            {% for card in layout.cards %}
+            <div
+              class="border rounded-3 p-2 bg-light d-flex align-items-center justify-content-between gap-2 layout-card-row"
+              role="listitem"
+              tabindex="0"
+              draggable="true"
+              data-card-id="{{ card.id }}"
+              data-card-title="{{ card.title }}"
+            >
+              <div class="d-flex align-items-center gap-2">
+                <span class="text-muted px-1" aria-hidden="true" title="Drag to reorder">
+                  <i class="fa-solid fa-grip-vertical"></i>
+                </span>
+                <div class="form-check mb-0">
+                  <input
+                    class="form-check-input layout-visibility-checkbox"
+                    type="checkbox"
+                    id="vis_{{ card.id }}"
+                    value="{{ card.id }}"
+                    {% if card.visible %}checked{% endif %}
+                  >
+                  <label class="form-check-label small fw-semibold" for="vis_{{ card.id }}">
+                    {{ card.title }}
+                  </label>
+                </div>
+              </div>
+              <div class="btn-group btn-group-sm flex-shrink-0" role="group" aria-label="Reorder {{ card.title }}">
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-move-up"
+                  aria-label="Move {{ card.title }} up"
+                  title="Move up (or press ArrowUp)"
+                >
+                  <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-move-down"
+                  aria-label="Move {{ card.title }} down"
+                  title="Move down (or press ArrowDown)"
+                >
+                  <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between gap-2 pt-2 border-top">
+            <button type="button" id="btnSaveDashboardLayout" class="btn btn-primary btn-sm rounded-pill px-4">
+              <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save Layout
+            </button>
+            <button type="button" id="btnResetDashboardLayout" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+              <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i>Reset to Default
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Rendered Dashboard Cards Preview (Hidden cards are not rendered) -->
+    <div class="col-lg-7">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0">
+          <i class="fa-solid fa-table-columns text-success me-2" aria-hidden="true"></i>Rendered Dashboard Order
+        </h2>
+        <span class="small text-muted">Hidden cards are omitted completely</span>
+      </div>
+      <div id="renderedLayoutCardsPreview" class="d-flex flex-column gap-3">
+        {% if layout.cards|selectattr('visible')|list %}
+          {% for card in layout.cards %}
+            {% if card.visible %}
+            <article class="card border-0 shadow-sm rounded-4 p-3" id="{{ card.dom_id }}" data-dashboard-card="{{ card.id }}">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                <h3 class="h6 fw-bold mb-0">{{ card.title }}</h3>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">Position #{{ loop.index }}</span>
+              </div>
+              <p class="small text-muted mb-0">{{ card.description }}</p>
+            </article>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+        <div class="card border-0 shadow-sm rounded-4 p-4 text-muted small">
+          All dashboard cards are currently hidden. Enable a card or click <strong>Reset to Default</strong> to restore cards.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const listEl = document.getElementById("layoutSettingsList");
+    const liveEl = document.getElementById("layoutLiveRegion");
+    const alertEl = document.getElementById("layoutAlertBanner");
+    const saveBtn = document.getElementById("btnSaveDashboardLayout");
+    const resetBtn = document.getElementById("btnResetDashboardLayout");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+    let draggedRow = null;
+
+    function announce(text) {
+      if (liveEl) liveEl.textContent = text;
+    }
+
+    function showBanner(msg, kind) {
+      if (!alertEl) return;
+      alertEl.className = "alert alert-" + (kind || "info");
+      alertEl.textContent = msg;
+      alertEl.classList.remove("d-none");
+    }
+
+    function moveRow(row, delta) {
+      if (!row || !listEl) return;
+      const rows = Array.from(listEl.querySelectorAll(".layout-card-row"));
+      const idx = rows.indexOf(row);
+      const nextIdx = idx + delta;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= rows.length) return;
+      if (delta < 0) {
+        listEl.insertBefore(row, rows[nextIdx]);
+      } else {
+        listEl.insertBefore(rows[nextIdx], row);
+      }
+      const title = row.getAttribute("data-card-title") || "Card";
+      announce("Moved " + title + " to position " + (nextIdx + 1) + " of " + rows.length + ".");
+    }
+
+    function collectState() {
+      const orderIds = [];
+      const hiddenIds = [];
+      listEl.querySelectorAll(".layout-card-row").forEach((row) => {
+        const cid = row.getAttribute("data-card-id");
+        const chk = row.querySelector(".layout-visibility-checkbox");
+        if (cid) {
+          orderIds.push(cid);
+          if (chk && !chk.checked) hiddenIds.push(cid);
+        }
+      });
+      return { order_ids: orderIds, hidden_ids: hiddenIds };
+    }
+
+    function renderPreview(layout) {
+      document.getElementById("layoutVisibleCountBadge").textContent =
+        layout.visible_count + " / " + layout.total_count + " visible";
+      const previewEl = document.getElementById("renderedLayoutCardsPreview");
+      const visibleCards = (layout.cards || []).filter((c) => c.visible);
+      if (!visibleCards.length) {
+        previewEl.innerHTML = '<div class="card border-0 shadow-sm rounded-4 p-4 text-muted small">All dashboard cards are currently hidden. Enable a card or click <strong>Reset to Default</strong> to restore cards.</div>';
+        return;
+      }
+      previewEl.innerHTML = visibleCards.map((c, idx) =>
+        '<article class="card border-0 shadow-sm rounded-4 p-3" id="' + c.dom_id + '" data-dashboard-card="' + c.id + '">' +
+        '  <div class="d-flex justify-content-between align-items-center gap-2 mb-1">' +
+        '    <h3 class="h6 fw-bold mb-0">' + c.title + "</h3>" +
+        '    <span class="badge bg-success-subtle text-success border border-success-subtle">Position #' + (idx + 1) + "</span>" +
+        "  </div>" +
+        '  <p class="small text-muted mb-0">' + c.description + "</p>" +
+        "</article>"
+      ).join("");
+    }
+
+    async function persistLayout() {
+      const payload = collectState();
+      const resp = await fetch("/api/dashboard/layout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        showBanner(data.message || "Failed to save dashboard layout.", "danger");
+        return;
+      }
+      renderPreview(data.layout);
+      showBanner("Dashboard card order and visibility saved.", "success");
+    }
+
+    if (listEl) {
+      listEl.addEventListener("click", function (evt) {
+        const upBtn = evt.target.closest(".btn-move-up");
+        const downBtn = evt.target.closest(".btn-move-down");
+        if (upBtn) {
+          moveRow(upBtn.closest(".layout-card-row"), -1);
+          upBtn.focus();
+        } else if (downBtn) {
+          moveRow(downBtn.closest(".layout-card-row"), 1);
+          downBtn.focus();
+        }
+      });
+
+      listEl.addEventListener("keydown", function (evt) {
+        const row = evt.target.closest(".layout-card-row");
+        if (!row) return;
+        if (evt.key === "ArrowUp") {
+          evt.preventDefault();
+          moveRow(row, -1);
+          row.focus();
+        } else if (evt.key === "ArrowDown") {
+          evt.preventDefault();
+          moveRow(row, 1);
+          row.focus();
+        }
+      });
+
+      listEl.addEventListener("dragstart", function (evt) {
+        const row = evt.target.closest(".layout-card-row");
+        if (!row) return;
+        draggedRow = row;
+        if (evt.dataTransfer) {
+          evt.dataTransfer.effectAllowed = "move";
+          evt.dataTransfer.setData("text/plain", row.getAttribute("data-card-id") || "");
+        }
+      });
+
+      listEl.addEventListener("dragover", function (evt) {
+        const row = evt.target.closest(".layout-card-row");
+        if (!row || !draggedRow || row === draggedRow) return;
+        evt.preventDefault();
+        row.classList.add("drag-over");
+      });
+
+      listEl.addEventListener("dragleave", function (evt) {
+        const row = evt.target.closest(".layout-card-row");
+        if (row) row.classList.remove("drag-over");
+      });
+
+      listEl.addEventListener("drop", function (evt) {
+        const targetRow = evt.target.closest(".layout-card-row");
+        if (targetRow) targetRow.classList.remove("drag-over");
+        if (!targetRow || !draggedRow || targetRow === draggedRow) return;
+        evt.preventDefault();
+        const rows = Array.from(listEl.querySelectorAll(".layout-card-row"));
+        if (rows.indexOf(draggedRow) < rows.indexOf(targetRow)) {
+          listEl.insertBefore(draggedRow, targetRow.nextSibling);
+        } else {
+          listEl.insertBefore(draggedRow, targetRow);
+        }
+        announce("Reordered " + (draggedRow.getAttribute("data-card-title") || "card") + ".");
+      });
+
+      listEl.addEventListener("dragend", function () {
+        draggedRow = null;
+        listEl.querySelectorAll(".layout-card-row").forEach((r) => r.classList.remove("drag-over"));
+      });
+    }
+
+    if (saveBtn) saveBtn.addEventListener("click", persistLayout);
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", async function () {
+        const resp = await fetch("/api/dashboard/layout/reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({}),
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          window.location.reload();
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

@@ -50,6 +50,7 @@ except (ImportError, SyntaxError):
 _ensure_optional_stubs()
 
 import config  # noqa: E402
+from tests.factories import create_analysis, make_student  # noqa: E402
 from utils.analysis_cache import (  # noqa: E402
     build_analysis_cache_key,
     compute_analysis_hash,
@@ -199,17 +200,26 @@ class TestSHA256AnalysisCache(unittest.TestCase):
         company = "ExampleCorp"
         input_hash = compute_analysis_hash(resume, jd, company)
 
-        conn = sqlite3.connect(str(self.db_path))
-        conn.execute(
-            "INSERT INTO analyses (id, company_name, resume_text, job_description, results_json, student_id) VALUES (?, ?, ?, ?, ?, ?)",
-            ("ana-full-1", company, resume, jd, json.dumps({"resume_analysis": {"ats_score": 88}}), "stu-1"),
+        s1 = make_student(id="stu-1")["id"]
+        s2 = make_student(id="stu-2")["id"]
+        create_analysis(
+            s1,
+            db_path=str(self.db_path),
+            analysis_id="ana-full-1",
+            company_name=company,
+            resume_text=resume,
+            job_description=jd,
+            ats_score=88,
         )
-        conn.execute(
-            "INSERT INTO analyses (id, company_name, resume_text, job_description, results_json, student_id) VALUES (?, ?, ?, ?, ?, ?)",
-            ("ana-basic-1", company, resume, jd, json.dumps({"is_basic_analysis": True, "resume_analysis": {"ats_score": 50}}), "stu-2"),
+        create_analysis(
+            s2,
+            db_path=str(self.db_path),
+            analysis_id="ana-basic-1",
+            company_name=company,
+            resume_text=resume,
+            job_description=jd,
+            results={"is_basic_analysis": True, "resume_analysis": {"ats_score": 50}},
         )
-        conn.commit()
-        conn.close()
 
         set_cached_analysis(input_hash=input_hash, analysis_id="ana-full-1", student_id="stu-1", db_path=str(self.db_path))
         hit = get_cached_analysis(input_hash, student_id="stu-1", db_path=str(self.db_path))
