@@ -1449,6 +1449,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(code_review_bp)
     from blueprints.tracker_forwarding import tracker_forwarding_bp
     app.register_blueprint(tracker_forwarding_bp)
+    from blueprints.reasonable_adjustments import reasonable_adjustments_bp
+    app.register_blueprint(reasonable_adjustments_bp)
     from blueprints.cloud_fundamentals import cloud_fundamentals_bp
     app.register_blueprint(cloud_fundamentals_bp)
     from blueprints.vocabulary_practice import vocabulary_practice_bp
