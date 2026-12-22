@@ -1,8 +1,8 @@
 ---
 name: Feature request
 about: Suggest an idea for this project
-title: '[FEATURE] '
-labels: enhancement
+title: '[NSoC26][FEATURE] '
+labels: enhancement, nsoc26
 assignees: ''
 ---
 

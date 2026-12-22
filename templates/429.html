@@ -13,7 +13,7 @@
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script>
     (function () {
-      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      const savedTheme = (sessionStorage.getItem("themePreference") || localStorage.getItem("theme")) || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.setAttribute("data-bs-theme", savedTheme);
     })();
   </script>
@@ -112,7 +112,7 @@
 
   <footer class="bg-body border-top py-3 text-center text-muted small">
     <div class="container">
-      {{ branding.footer_text if branding is defined else '&copy; AI Campus Placement Agent &bull; Powered by Gemini AI' }}
+      {{ branding.footer_text if branding is defined else '© AI Campus Placement Agent • Powered by Gemini AI' }}
     </div>
   </footer>
 
