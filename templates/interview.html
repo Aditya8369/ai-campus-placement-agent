@@ -1963,7 +1963,7 @@
           </div>
         </div>
         <div class="modal-footer border-top-0 pt-0 d-flex justify-content-between">
-          <a href="/stories" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+          <a href="/stories" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill px-3">
             <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Manage My Stories
           </a>
           <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Close</button>
@@ -2078,7 +2078,7 @@
                 <div class="text-center py-4">
                   <i class="fa-solid fa-book-open text-muted fs-3 mb-2 d-block"></i>
                   <p class="text-secondary small mb-3">No matching STAR stories found in your story bank.</p>
-                  <a href="/stories" target="_blank" class="btn btn-sm btn-primary rounded-pill px-3">
+                  <a href="/stories" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary rounded-pill px-3">
                     <i class="fa-solid fa-plus me-1"></i> Create Stories in My Stories
                   </a>
                 </div>
@@ -2087,7 +2087,7 @@
           } catch (err) {
             matchingStoriesContainer.innerHTML = `
               <div class="alert alert-danger small py-2 px-3 rounded-3">
-                Failed to load your stories. Please open <a href="/stories" target="_blank" class="alert-link">My Stories</a> directly.
+                Failed to load your stories. Please open <a href="/stories" target="_blank" rel="noopener noreferrer" class="alert-link">My Stories</a> directly.
               </div>
             `;
           }

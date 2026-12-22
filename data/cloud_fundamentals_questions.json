@@ -1,0 +1,854 @@
+{
+  "schema_version": "1.0",
+  "last_reviewed": "2026-12-20",
+  "topics": [
+    {
+      "key": "cloud_models",
+      "title": "Cloud Models & Shared Responsibility",
+      "description": "IaaS, PaaS, SaaS, public/private/hybrid deployments, elasticity, and shared security responsibility."
+    },
+    {
+      "key": "virtual_machines",
+      "title": "Virtual Machines & Compute",
+      "description": "Hypervisors, instance sizing, machine images, autoscaling groups, and fault-tolerance basics."
+    },
+    {
+      "key": "containers",
+      "title": "Containers & Orchestration",
+      "description": "Containers vs VMs, image layers, Linux isolation primitives, registries, and pod health checks."
+    },
+    {
+      "key": "serverless",
+      "title": "Serverless & Event-Driven Compute",
+      "description": "Function-as-a-Service, cold starts, scale-to-zero economics, event triggers, and stateless execution."
+    },
+    {
+      "key": "storage",
+      "title": "Cloud Storage Basics",
+      "description": "Object, block, and file storage, durability vs availability, replication, and archival tiers."
+    },
+    {
+      "key": "networking",
+      "title": "Cloud Networking Basics",
+      "description": "VPCs, subnets, CIDR blocks, NAT vs Internet Gateways, L4/L7 load balancers, DNS, and CDNs."
+    }
+  ],
+  "questions": [
+    {
+      "id": "cf-mod-01",
+      "topic": "cloud_models",
+      "difficulty": "easy",
+      "question": "Which cloud service model manages the physical hardware and virtualization layer while leaving OS patching and application runtime management to the customer?",
+      "choices": [
+        "Software as a Service (SaaS)",
+        "Platform as a Service (PaaS)",
+        "Infrastructure as a Service (IaaS)",
+        "Function as a Service (FaaS)"
+      ],
+      "correct_index": 2,
+      "explanation": "With IaaS (such as raw VMs and block volumes), the provider operates the data center, physical servers, and hypervisor, while you manage the guest OS, runtime, middleware, and code.",
+      "resource_title": "NIST Definition of Cloud Computing (SP 800-145)",
+      "resource_url": "https://csrc.nist.gov/pubs/sp/800/145/final",
+      "key_concepts": ["IaaS", "hypervisor", "guest OS", "infrastructure control"]
+    },
+    {
+      "id": "cf-mod-02",
+      "topic": "cloud_models",
+      "difficulty": "easy",
+      "question": "In Platform as a Service (PaaS), what is the primary focus of the application developer?",
+      "choices": [
+        "Rack cabling and cooling efficiency",
+        "Writing and deploying application code without managing the underlying OS or server patching",
+        "Replacing failed SSD drives in storage clusters",
+        "Configuring BIOS firmware across bare-metal hosts"
+      ],
+      "correct_index": 1,
+      "explanation": "PaaS abstracts away OS installation, runtime patching, and server capacity plumbing so teams deploy application code and configuration directly.",
+      "resource_title": "Google Cloud: What is PaaS?",
+      "resource_url": "https://cloud.google.com/learn/what-is-paas",
+      "key_concepts": ["application code", "managed runtime", "no OS patching", "PaaS"]
+    },
+    {
+      "id": "cf-mod-03",
+      "topic": "cloud_models",
+      "difficulty": "easy",
+      "question": "Which model describes ready-to-use cloud applications like web email or collaborative docs accessed via a browser or API?",
+      "choices": [
+        "IaaS",
+        "SaaS (Software as a Service)",
+        "Bare Metal Hosting",
+        "Co-location"
+      ],
+      "correct_index": 1,
+      "explanation": "SaaS delivers complete, centrally managed software over the internet—the vendor handles application updates, infrastructure, and availability.",
+      "resource_title": "Cloudflare: What is SaaS?",
+      "resource_url": "https://www.cloudflare.com/learning/cloud/what-is-saas/",
+      "key_concepts": ["SaaS", "end-user software", "vendor managed", "subscription access"]
+    },
+    {
+      "id": "cf-mod-04",
+      "topic": "cloud_models",
+      "difficulty": "easy",
+      "question": "Under the Cloud Shared Responsibility Model, who is typically responsible for physical data center security versus encrypting customer database fields and IAM permissions?",
+      "choices": [
+        "The customer handles physical security; the cloud vendor owns customer IAM policies",
+        "The cloud provider secures physical infrastructure ('security OF the cloud'); the customer configures IAM, data, and OS security ('security IN the cloud')",
+        "Neither party owns IAM access reviews",
+        "Third-party registrars hold root credentials for both"
+      ],
+      "correct_index": 1,
+      "explanation": "Providers secure facilities, networking fabric, and host hardware, while customers remain responsible for access control (IAM), workload configuration, and sensitive data protection.",
+      "resource_title": "AWS Shared Responsibility Model",
+      "resource_url": "https://aws.amazon.com/compliance/shared-responsibility-model/",
+      "key_concepts": ["security of the cloud", "security in the cloud", "IAM configuration", "physical security"]
+    },
+    {
+      "id": "cf-mod-05",
+      "topic": "cloud_models",
+      "difficulty": "medium",
+      "question": "What distinguishes cloud elasticity from general system scalability?",
+      "choices": [
+        "Scalability only grows upward manually; elasticity automatically expands and shrinks capacity dynamically to match real-time demand",
+        "Elasticity requires shutting down traffic completely",
+        "Scalability applies only to relational databases",
+        "They mean identical static server provisioning"
+      ],
+      "correct_index": 0,
+      "explanation": "Scalability is the architectural ability to handle increased load, whereas elasticity emphasizes automated provisioning and de-provisioning as traffic rises and falls so you pay only for active capacity.",
+      "resource_title": "Azure Cloud Architecture Concepts",
+      "resource_url": "https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/",
+      "key_concepts": ["automatic scale-out and scale-in", "real-time demand", "pay for active usage", "elasticity"]
+    },
+    {
+      "id": "cf-mod-06",
+      "topic": "cloud_models",
+      "difficulty": "medium",
+      "question": "Why might an enterprise adopt a Hybrid Cloud deployment model?",
+      "choices": [
+        "To keep regulated datasets on-premises while bursting compute workloads into a public cloud",
+        "To avoid writing any encryption or network firewall rules",
+        "Because public clouds cannot run Linux servers",
+        "To eliminate DNS resolution across regions"
+      ],
+      "correct_index": 0,
+      "explanation": "Hybrid cloud combines private on-premises infrastructure and public cloud services over encrypted links, helping organizations satisfy strict residency rules or leverage existing data-center hardware.",
+      "resource_title": "IBM: What is Hybrid Cloud?",
+      "resource_url": "https://www.ibm.com/topics/hybrid-cloud",
+      "key_concepts": ["on-premises plus public", "compliance residency", "workload portability", "burst compute"]
+    },
+    {
+      "id": "cf-mod-07",
+      "topic": "cloud_models",
+      "difficulty": "medium",
+      "question": "What is the main financial shift when moving workloads from on-premises servers to pay-as-you-go cloud infrastructure?",
+      "choices": [
+        "Trading variable operating expense (OpEx) for upfront capital expense (CapEx)",
+        "Shifting from large upfront capital expenditure (CapEx) toward usage-based operational expenditure (OpEx)",
+        "Eliminating software licensing fees globally",
+        "Locking hardware purchases to five-year cycles"
+      ],
+      "correct_index": 1,
+      "explanation": "On-premises hardware purchases demand large upfront CapEx sized for peak forecasts, whereas pay-as-you-go cloud consumption shifts spending to flexible OpEx tied to real usage.",
+      "resource_title": "FinOps Foundation: Cloud Cost Concepts",
+      "resource_url": "https://www.finops.org/framework/",
+      "key_concepts": ["CapEx to OpEx", "pay-as-you-go", "upfront hardware", "usage-based billing"]
+    },
+    {
+      "id": "cf-mod-08",
+      "topic": "cloud_models",
+      "difficulty": "hard",
+      "question": "How do cloud Regions and Availability Zones (AZs) differ when designing high-availability systems?",
+      "choices": [
+        "Availability Zones are completely isolated countries; Regions are single physical racks",
+        "A Region is a geographic metro area containing multiple physically separated Availability Zones with independent power/cooling linked by low-latency fiber",
+        "Two instances in the same AZ survive a full substation blackout automatically",
+        "Synchronous cross-region database replication adds zero network latency"
+      ],
+      "correct_index": 1,
+      "explanation": "Deploying across multiple Availability Zones inside one Region protects against single-building power/cooling faults with ~1–2 ms latency; multi-Region protects against broader regional disasters.",
+      "resource_title": "AWS Global Infrastructure Overview",
+      "resource_url": "https://aws.amazon.com/about-aws/global-infrastructure/regions_az/",
+      "key_concepts": ["geographic Region", "isolated AZs", "independent power cooling", "low-latency multi-AZ"]
+    },
+    {
+      "id": "cf-vm-01",
+      "topic": "virtual_machines",
+      "difficulty": "easy",
+      "question": "What software component enables multiple isolated Virtual Machines to share one physical host's CPU, memory, and I/O devices?",
+      "choices": [
+        "A reverse proxy",
+        "A hypervisor",
+        "A DNS resolver",
+        "A CSS compositor"
+      ],
+      "correct_index": 1,
+      "explanation": "A hypervisor allocates virtualized CPU cycles, RAM pages, and virtual NICs to guest VMs while isolating each guest's address space and operating system.",
+      "resource_title": "Red Hat: What is a Hypervisor?",
+      "resource_url": "https://www.redhat.com/en/topics/virtualization/what-is-a-hypervisor",
+      "key_concepts": ["hypervisor", "virtualized CPU and RAM", "guest isolation", "physical host"]
+    },
+    {
+      "id": "cf-vm-02",
+      "topic": "virtual_machines",
+      "difficulty": "easy",
+      "question": "How does a Type 1 (bare-metal) hypervisor differ from a Type 2 (hosted) hypervisor?",
+      "choices": [
+        "Type 1 runs directly on host hardware and powers production clouds; Type 2 runs atop a host desktop OS like Windows or macOS",
+        "Type 2 runs strictly faster in data centers",
+        "Type 1 cannot allocate multiple CPU cores",
+        "Type 2 requires specialized hardware unavailable in laptops"
+      ],
+      "correct_index": 0,
+      "explanation": "Type 1 hypervisors (KVM, Xen, Nitro, ESXi) run on bare metal for near-native throughput and strong isolation in cloud fleets; Type 2 hypervisors run inside a conventional host OS for local dev labs.",
+      "resource_title": "VMware Virtualization Basics",
+      "resource_url": "https://www.vmware.com/topics/glossary/content/hypervisor.html",
+      "key_concepts": ["bare-metal Type 1", "hosted Type 2", "KVM/ESXi", "production cloud fleet"]
+    },
+    {
+      "id": "cf-vm-03",
+      "topic": "virtual_machines",
+      "difficulty": "easy",
+      "question": "Why are immutable VM Machine Images (like AMIs) used with cloud Auto Scaling groups?",
+      "choices": [
+        "Every newly launched instance boots with identical pre-installed OS, dependencies, and app code quickly without slow manual setup scripts",
+        "Images compress network packets across VPC peering",
+        "Machine images allow root SSH access without keys by default",
+        "They automatically migrate relational schemas without downtime"
+      ],
+      "correct_index": 0,
+      "explanation": "Baking runtime packages and application artifacts into a golden machine image speeds up horizontal auto-scaling boot times and removes configuration drift across nodes.",
+      "resource_title": "AWS EC2 AMI Concepts",
+      "resource_url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/AMIs.html",
+      "key_concepts": ["golden machine image", "fast boot", "no config drift", "horizontal scaling"]
+    },
+    {
+      "id": "cf-vm-04",
+      "topic": "virtual_machines",
+      "difficulty": "medium",
+      "question": "Why does horizontal scaling (adding VMs behind a load balancer) usually outperform vertical scaling (resizing to a huge VM) for web APIs?",
+      "choices": [
+        "Vertical scaling removes the need for databases",
+        "Horizontal scaling avoids single-machine hardware ceilings, reduces downtime during updates, and tolerates single-node failures",
+        "Vertical scaling costs zero dollars per CPU core",
+        "Horizontal scaling always runs without stateless design"
+      ],
+      "correct_index": 1,
+      "explanation": "Single machines hit physical CPU/RAM limits and require reboots during hardware upgrades. Horizontal fleets spread risk across multiple AZs and scale smoothly behind load balancers.",
+      "resource_title": "Google Cloud: Scaling Compute Engine",
+      "resource_url": "https://cloud.google.com/compute/docs/autoscaler",
+      "key_concepts": ["no hardware ceiling", "fault tolerance", "rolling updates", "load balancer"]
+    },
+    {
+      "id": "cf-vm-05",
+      "topic": "virtual_machines",
+      "difficulty": "medium",
+      "question": "When are Cloud Spot (or Preemptible) VMs a strong fit, and when should they NOT be used?",
+      "choices": [
+        "Ideal for primary transactional SQL databases; unsuitable for batch ETL",
+        "Ideal for fault-tolerant batch jobs, CI workers, and stateless caches at steep discounts; unsuitable for stateful primary workloads that cannot survive sudden preemption",
+        "Always guaranteed uptime SLA without interruption",
+        "Only usable inside private on-premises servers"
+      ],
+      "correct_index": 1,
+      "explanation": "Cloud providers reclaim Spot/Preemptible spare capacity with short notice (e.g., 30s–2m). Fault-tolerant, checkpointable workloads cut compute costs 60–90% safely, whereas critical stateful nodes belong on on-demand or reserved capacity.",
+      "resource_title": "AWS EC2 Spot Instances Guide",
+      "resource_url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-spot-instances.html",
+      "key_concepts": ["spare capacity discount", "preemption notice", "checkpointable batch jobs", "not stateful primary"]
+    },
+    {
+      "id": "cf-vm-06",
+      "topic": "virtual_machines",
+      "difficulty": "medium",
+      "question": "Why should VM instances use temporary IAM instance profiles/roles instead of saving long-lived API keys in environment files?",
+      "choices": [
+        "IAM roles supply short-lived automatically rotated credentials via instance metadata, shrinking blast radius if files leak",
+        "IAM roles double VM network bandwidth automatically",
+        "Environment files cannot store strings longer than 16 characters",
+        "Roles allow anonymous unauthenticated requests to object buckets"
+      ],
+      "correct_index": 0,
+      "explanation": "Hardcoded access keys in git repos or disk images frequently leak and stay valid until manually rotated. Instance roles issue temporary short-lived STS tokens automatically scoped to least privilege.",
+      "resource_title": "AWS IAM Roles for EC2",
+      "resource_url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html",
+      "key_concepts": ["temporary rotated credentials", "least privilege", "no hardcoded keys", "instance metadata"]
+    },
+    {
+      "id": "cf-vm-07",
+      "topic": "virtual_machines",
+      "difficulty": "medium",
+      "question": "What happens to data stored on an ephemeral local instance-store disk if the underlying VM stops or hardware fails?",
+      "choices": [
+        "It replicates automatically across three regions",
+        "The temporary disk data is lost—persistent data belongs on network block volumes or object storage",
+        "It converts directly into a database snapshot",
+        "Only files over 1 GB are removed"
+      ],
+      "correct_index": 1,
+      "explanation": "Ephemeral instance-store NVMe drives sit physically on the host server for ultra-fast scratch space or caches; stopping or terminating the VM wipes them, unlike network-attached persistent block storage.",
+      "resource_title": "AWS Instance Store vs EBS",
+      "resource_url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html",
+      "key_concepts": ["ephemeral scratch space", "lost on stop", "persistent network volume", "host-attached"]
+    },
+    {
+      "id": "cf-vm-08",
+      "topic": "virtual_machines",
+      "difficulty": "hard",
+      "question": "What security risk does SSRF (Server-Side Request Forgery) pose to cloud VMs using IMDSv1, and how does IMDSv2 mitigate it?",
+      "choices": [
+        "SSRF allows reading 169.254.169.254 metadata credentials via single GET requests; IMDSv2 requires session-oriented PUT token headers before metadata reads",
+        "IMDSv2 encrypts BIOS passwords with MD5 hashes",
+        "IMDSv1 disables outbound HTTPS TLS completely",
+        "IMDSv2 blocks all HTTP API servers from reading DNS"
+      ],
+      "correct_index": 0,
+      "explanation": "With IMDSv1, an SSRF vulnerability tricking an app into fetching http://169.254.169.254/... steals IAM role credentials. IMDSv2 enforces a PUT request returning a session token with TTL=1 hop count, defeating common open-proxy and GET SSRF attacks.",
+      "resource_title": "AWS IMDSv2 Security Documentation",
+      "resource_url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html",
+      "key_concepts": ["169.254.169.254 metadata", "SSRF credential theft", "PUT session token", "IMDSv2"]
+    },
+    {
+      "id": "cf-cnt-01",
+      "topic": "containers",
+      "difficulty": "easy",
+      "question": "How does a Linux container differ fundamentally from a Virtual Machine?",
+      "choices": [
+        "Containers boot a complete separate guest kernel each time; VMs share one host kernel",
+        "Containers share the host OS kernel while isolating user-space filesystems and processes, starting in milliseconds with minimal overhead",
+        "Containers can run only single-threaded scripts",
+        "Virtual machines do not use disk images"
+      ],
+      "correct_index": 1,
+      "explanation": "Each VM packs an entire guest kernel plus OS services atop virtual hardware. Containers share the host Linux kernel via namespaces and cgroups, packaging only user-space libraries and app binaries cleanly.",
+      "resource_title": "Docker Overview: Containers vs VMs",
+      "resource_url": "https://docs.docker.com/get-started/overview/",
+      "key_concepts": ["shared host kernel", "user-space isolation", "fast startup", "low overhead"]
+    },
+    {
+      "id": "cf-cnt-02",
+      "topic": "containers",
+      "difficulty": "easy",
+      "question": "Which two Linux kernel primitives power container isolation and resource limits?",
+      "choices": [
+        "cron jobs and systemd timers",
+        "Namespaces (visibility isolation for PIDs, network, mounts) and Control Groups / cgroups (CPU, memory quotas)",
+        "ARP tables and BGP peering",
+        "BIOS interrupts and UEFI bootloaders"
+      ],
+      "correct_index": 1,
+      "explanation": "Namespaces restrict what a process sees (own PID tree, virtual network interface, filesystem view), while cgroups enforce how much CPU, RAM, and I/O a container can consume.",
+      "resource_title": "Kubernetes Container Runtime Concepts",
+      "resource_url": "https://kubernetes.io/docs/concepts/containers/",
+      "key_concepts": ["namespaces isolate view", "cgroups enforce quotas", "PID network mount", "Linux kernel"]
+    },
+    {
+      "id": "cf-cnt-03",
+      "topic": "containers",
+      "difficulty": "easy",
+      "question": "What is the relationship between a Container Image and a running Container?",
+      "choices": [
+        "A Container Image is an immutable read-only blueprint/template; a Container is a live runtime instance with a thin writable top layer",
+        "A Container builds Dockerfiles automatically on every HTTP request",
+        "Images run inside browsers while containers stay in SQLite",
+        "They are both mutable virtual disks saved on exit"
+      ],
+      "correct_index": 0,
+      "explanation": "You build a layered, read-only container image once and start one or many isolated containers from it. Changes written inside a container's ephemeral layer disappear once removed unless saved to mounted volumes.",
+      "resource_title": "Docker Images & Layers Guide",
+      "resource_url": "https://docs.docker.com/build/guide/layers/",
+      "key_concepts": ["immutable blueprint", "runtime instance", "writable layer", "stateless"]
+    },
+    {
+      "id": "cf-cnt-04",
+      "topic": "containers",
+      "difficulty": "medium",
+      "question": "How should Dockerfile instructions be ordered to maximize build layer caching and speed up CI builds?",
+      "choices": [
+        "Copy fast-changing application source code first before installing packages",
+        "Place rarely changing base OS and dependency installation steps first, and copy frequently changing app source code near the end",
+        "Combine every command into random order per build",
+        "Disable caching completely via --no-cache in CI"
+      ],
+      "correct_index": 1,
+      "explanation": "Docker invalidates cache for an instruction and all subsequent layers whenever its files change. Installing requirements/package.json before copying app source preserves dependency layers across daily code edits.",
+      "resource_title": "Docker Build Cache Best Practices",
+      "resource_url": "https://docs.docker.com/build/cache/",
+      "key_concepts": ["layer cache invalidation", "dependencies before source", "CI speed", "ordering"]
+    },
+    {
+      "id": "cf-cnt-05",
+      "topic": "containers",
+      "difficulty": "medium",
+      "question": "Why are multi-stage Dockerfile builds recommended for production images?",
+      "choices": [
+        "They let you compile/bundle using heavy SDKs in a builder stage and copy only tiny runtime binaries/artifacts into a slim final image",
+        "They force containers to run as root user",
+        "They automatically provision load balancers across clouds",
+        "They store secrets directly inside image history safely"
+      ],
+      "correct_index": 0,
+      "explanation": "Separating build tools (gcc, npm build toolchain, maven) from the minimal runtime image slashes image size, pulls faster during deploys, and shrinks the CVE attack surface.",
+      "resource_title": "Docker Multi-Stage Builds",
+      "resource_url": "https://docs.docker.com/build/building/multi-stage/",
+      "key_concepts": ["builder vs runtime stage", "smaller image", "reduced CVE attack surface", "faster pull"]
+    },
+    {
+      "id": "cf-cnt-06",
+      "topic": "containers",
+      "difficulty": "medium",
+      "question": "In Kubernetes, what is the role of a Deployment versus a Pod?",
+      "choices": [
+        "A Pod is the smallest deployable compute unit (one or tightly coupled containers); a Deployment declaratively manages replica counts, rolling updates, and self-healing replacement Pods",
+        "A Pod manages cross-region DNS while a Deployment compiles Docker images",
+        "Deployments can hold only one Pod maximum",
+        "Pods persist across node failure without Controllers"
+      ],
+      "correct_index": 0,
+      "explanation": "Individual Pods are ephemeral and not recreated automatically on failure. A Deployment maintains desired replica counts, handles zero-downtime rolling upgrades, and supports clean rollbacks.",
+      "resource_title": "Kubernetes Deployments Documentation",
+      "resource_url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+      "key_concepts": ["Pod smallest unit", "Deployment declarative replicas", "rolling update", "self-healing"]
+    },
+    {
+      "id": "cf-cnt-07",
+      "topic": "containers",
+      "difficulty": "medium",
+      "question": "Why do Kubernetes workloads distinguish between a liveness probe and a readiness probe?",
+      "choices": [
+        "Readiness controls whether traffic is routed to a Pod; liveness decides when a deadlocked container must be restarted",
+        "Liveness deletes persistent storage volumes automatically",
+        "Readiness runs only once per month",
+        "They are identical aliases for startup scripts"
+      ],
+      "correct_index": 0,
+      "explanation": "When a Pod is temporarily warming cache or overloaded, failing its readiness probe removes it from Service endpoints without restarting it. Liveness probes recover hung processes by restarting the container.",
+      "resource_title": "Kubernetes Liveness and Readiness Probes",
+      "resource_url": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+      "key_concepts": ["readiness traffic routing", "liveness restarts hung pod", "avoid cascading restarts", "Service endpoints"]
+    },
+    {
+      "id": "cf-cnt-08",
+      "topic": "containers",
+      "difficulty": "hard",
+      "question": "Why should production containers generally run as a non-root UID instead of root (UID 0)?",
+      "choices": [
+        "Running as root increases damage if a container escape or mounted-volume exploit occurs; non-root limits privilege inside both container and host",
+        "Non-root users can bind privileged ports below 1024 without capabilities by default everywhere",
+        "Container registries reject non-root images",
+        "Linux cgroups ignore memory limits for non-root UIDs"
+      ],
+      "correct_index": 0,
+      "explanation": "Because containers share the host kernel, UID 0 inside a container maps to UID 0 on the host unless user namespaces isolate it. Adding a dedicated non-root USER follows least-privilege defense-in-depth.",
+      "resource_title": "CIS / Docker Container Security Best Practices",
+      "resource_url": "https://docs.docker.com/develop/develop-images/dockerfile_best-practices/#user",
+      "key_concepts": ["least privilege", "non-root USER", "shared kernel escape mitigation", "UID 0 risk"]
+    },
+    {
+      "id": "cf-sls-01",
+      "topic": "serverless",
+      "difficulty": "easy",
+      "question": "What defines Function as a Service (FaaS / Serverless functions) pricing and scaling compared to continuously running VMs?",
+      "choices": [
+        "You reserve a fixed monthly host even with zero requests",
+        "Functions execute on demand per trigger, scale to zero at idle, and bill by invocation count and active execution duration",
+        "You patch the Linux kernel inside each function zip file",
+        "Serverless means no physical servers exist anywhere in the cloud"
+      ],
+      "correct_index": 1,
+      "explanation": "Serverless doesn't mean 'no servers'—it means the provider abstracts server management, scaling capacity automatically down to zero when idle and up on burst events while billing per-millisecond execution.",
+      "resource_title": "CNCF Serverless Overview",
+      "resource_url": "https://glossary.cncf.io/serverless/",
+      "key_concepts": ["scale to zero", "event-triggered", "pay per execution", "no host management"]
+    },
+    {
+      "id": "cf-sls-02",
+      "topic": "serverless",
+      "difficulty": "easy",
+      "question": "What causes a 'cold start' latency spike in serverless functions?",
+      "choices": [
+        "A client sending HTTPS instead of HTTP",
+        "Provisioning an isolated sandbox, downloading the code artifact, starting the runtime, and running top-level initialization after idle periods",
+        "Writing JSON responses shorter than 1 KB",
+        "Attaching a static CDN cache header"
+      ],
+      "correct_index": 1,
+      "explanation": "When no warm execution environment is available, the platform creates a new container/microVM, initializes the language runtime, and loads dependencies before executing your handler.",
+      "resource_title": "AWS Lambda Execution Environment Lifecycle",
+      "resource_url": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html",
+      "key_concepts": ["cold start", "sandbox initialization", "runtime startup", "warm reuse"]
+    },
+    {
+      "id": "cf-sls-03",
+      "topic": "serverless",
+      "difficulty": "easy",
+      "question": "Why must serverless functions be designed to be stateless?",
+      "choices": [
+        "Local disk/memory state does not persist reliably across invocations because environments are spun down or distributed across separate workers",
+        "Serverless platforms prohibit outbound HTTPS calls to databases",
+        "Functions cannot accept JSON inputs cleanly",
+        "Stateless code skips all unit tests"
+      ],
+      "correct_index": 0,
+      "explanation": "Any in-memory variables or `/tmp` files vanish when the execution container is recycled or requests hit parallel sandboxes; durable state belongs in external DBs, Redis, or object storage.",
+      "resource_title": "AWS Lambda Best Practices: Statelessness",
+      "resource_url": "https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html",
+      "key_concepts": ["ephemeral container", "external state store", "parallel workers", "stateless"]
+    },
+    {
+      "id": "cf-sls-04",
+      "topic": "serverless",
+      "difficulty": "medium",
+      "question": "Which scenarios are a POOR fit for typical FaaS (e.g., 15-minute max execution timeout) serverless functions?",
+      "choices": [
+        "Resizing user avatars uploaded to object storage",
+        "Processing lightweight webhook payloads from payment gateways",
+        "Long-running multi-hour video transcoding or high-frequency low-latency in-memory game loops",
+        "Sending welcome emails triggered by a message queue"
+      ],
+      "correct_index": 2,
+      "explanation": "Serverless functions enforce strict execution time limits and are billed per millisecond of compute. Long-running CPU-heavy pipelines or persistent stateful WebSocket servers often suit containers or dedicated VMs better.",
+      "resource_title": "Google Cloud Functions Execution Limits",
+      "resource_url": "https://cloud.google.com/functions/quotas",
+      "key_concepts": ["execution timeout limits", "long-running batch", "containers vs FaaS", "event webhooks"]
+    },
+    {
+      "id": "cf-sls-05",
+      "topic": "serverless",
+      "difficulty": "medium",
+      "question": "Why do serverless functions interacting with traditional RDBMS (PostgreSQL/MySQL) often use a connection pool proxy (like RDS Proxy or PgBouncer)?",
+      "choices": [
+        "A traffic burst spinning up 1,000 concurrent function sandboxes can quickly exhaust a relational database's max_connections limit",
+        "Functions cannot speak TCP without a proxy",
+        "Proxies automatically convert SQL tables to NoSQL documents",
+        "PgBouncer removes the need for SQL indexes"
+      ],
+      "correct_index": 0,
+      "explanation": "Each parallel FaaS sandbox may open new TCP/DB connections. Managed connection pools multiplex thousands of short-lived serverless requests safely onto a bounded pool of long-lived database connections.",
+      "resource_title": "AWS RDS Proxy Overview",
+      "resource_url": "https://aws.amazon.com/rds/proxy/",
+      "key_concepts": ["connection exhaustion", "burst concurrency", "connection pool proxy", "multiplexing"]
+    },
+    {
+      "id": "cf-sls-06",
+      "topic": "serverless",
+      "difficulty": "medium",
+      "question": "What practical steps reduce serverless cold-start duration?",
+      "choices": [
+        "Bundle fewer/smaller dependencies, use fast-boot runtimes, initialize shared SDK clients cleanly once, or configure provisioned concurrency on latency-critical routes",
+        "Increase zip deployment bundle sizes to 250 MB",
+        "Re-create database drivers inside every HTTP handler request",
+        "Deploy identical functions inside 12 unrelated regions per call"
+      ],
+      "correct_index": 0,
+      "explanation": "Minimizing package size directly speeds code download and runtime module parsing; initializing DB clients at module scope reuses them across warm invocations, while provisioned concurrency keeps pre-warmed sandboxes ready.",
+      "resource_title": "AWS Lambda Operating Performance & Cold Starts",
+      "resource_url": "https://docs.aws.amazon.com/lambda/latest/operatorguide/execution-environments.html",
+      "key_concepts": ["trim dependencies", "module-scope client reuse", "provisioned concurrency", "package size"]
+    },
+    {
+      "id": "cf-sls-07",
+      "topic": "serverless",
+      "difficulty": "medium",
+      "question": "Why should event-driven serverless consumers (reading from queues or object upload events) be idempotent?",
+      "choices": [
+        "Messaging systems commonly offer at-least-once delivery, meaning duplicate triggers can fire; idempotent logic prevents double-charges or corrupted records",
+        "Idempotency disables retry queues permanently",
+        "Queue brokers delete messages before running handlers",
+        "Serverless events guarantee exact single network execution without locks"
+      ],
+      "correct_index": 0,
+      "explanation": "Cloud queues and event buses favor at-least-once delivery for reliability. Tracking unique idempotency keys or deduplication IDs makes duplicate deliveries harmless.",
+      "resource_title": "AWS Lambda Idempotency Concepts",
+      "resource_url": "https://docs.powertools.aws.dev/lambda/python/latest/utilities/idempotency/",
+      "key_concepts": ["at-least-once delivery", "duplicate events", "idempotency key", "safe retries"]
+    },
+    {
+      "id": "cf-sls-08",
+      "topic": "serverless",
+      "difficulty": "hard",
+      "question": "How do you prevent a 'poison-pill' malformed event in a serverless queue consumer from causing infinite retry loops?",
+      "choices": [
+        "Configure a Dead-Letter Queue (DLQ) with maxReceiveCount and route failed messages after bounded retries for offline inspection",
+        "Ignore JSON parsing errors silently everywhere without logs",
+        "Set Lambda timeout to 1 second",
+        "Disable all error alerting permanently"
+      ],
+      "correct_index": 0,
+      "explanation": "Pairing queue triggers with a Dead-Letter Queue (DLQ) bounds retry attempts so corrupt messages move safely aside for debugging instead of blocking queue throughput or inflating retry bills.",
+      "resource_title": "AWS SQS Dead-Letter Queues",
+      "resource_url": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+      "key_concepts": ["Dead-Letter Queue", "bounded retries", "poison pill message", "offline debugging"]
+    },
+    {
+      "id": "cf-str-01",
+      "topic": "storage",
+      "difficulty": "easy",
+      "question": "Which cloud storage type is designed to store unstructured files (images, backups, static assets, logs) under unique HTTP-accessible keys inside buckets?",
+      "choices": [
+        "Block Storage",
+        "Object Storage (e.g., Amazon S3, GCS)",
+        "CPU L1 Cache",
+        "Swap Partition"
+      ],
+      "correct_index": 1,
+      "explanation": "Object storage stores immutable blobs alongside metadata and flat key prefixes via REST/HTTPS APIs, scaling virtually endlessly for user media, backups, and data lakes.",
+      "resource_title": "Amazon S3 User Guide: Object Storage",
+      "resource_url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+      "key_concepts": ["object storage", "buckets and keys", "HTTP/REST API", "unstructured blobs"]
+    },
+    {
+      "id": "cf-str-02",
+      "topic": "storage",
+      "difficulty": "easy",
+      "question": "Why are relational databases hosted on Block Storage (like EBS or Persistent Disk) rather than Object Storage (like S3)?",
+      "choices": [
+        "Block storage behaves like a low-latency raw hard drive supporting random in-place byte/page writes; object storage replaces whole blobs over HTTP",
+        "Object storage cannot exceed 100 MB per bucket",
+        "Block volumes are accessible directly from browser URLs",
+        "Object storage provides zero data durability"
+      ],
+      "correct_index": 0,
+      "explanation": "Databases perform frequent random small-block reads/writes and fsync WAL updates requiring microsecond/millisecond block I/O. Object storage excels at whole-file throughput rather than in-place POSIX page modification.",
+      "resource_title": "AWS EBS Block Storage Concepts",
+      "resource_url": "https://docs.aws.amazon.com/ebs/latest/userguide/what-is-ebs.html",
+      "key_concepts": ["random block writes", "low-latency POSIX disk", "whole-object replacement", "database volumes"]
+    },
+    {
+      "id": "cf-str-03",
+      "topic": "storage",
+      "difficulty": "easy",
+      "question": "When multiple web servers in different Availability Zones need to read and write a shared POSIX filesystem concurrently, which storage category fits?",
+      "choices": [
+        "Single-attach Block Volume",
+        "Managed Shared File Storage (NFS / Amazon EFS / Azure Files)",
+        "Local ephemeral instance RAM",
+        "Cold tape glacier archive"
+      ],
+      "correct_index": 1,
+      "explanation": "Standard block volumes attach to one VM at a time (or within one AZ), whereas managed NFS file storage mounts cleanly across hundreds of concurrent instances/containers across AZs.",
+      "resource_title": "Amazon EFS Shared File Storage",
+      "resource_url": "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
+      "key_concepts": ["shared POSIX NFS", "multi-VM concurrent mount", "cross-AZ access", "file storage"]
+    },
+    {
+      "id": "cf-str-04",
+      "topic": "storage",
+      "difficulty": "medium",
+      "question": "In cloud storage SLAs, what is the difference between Durability (e.g., 99.999999999%) and Availability (e.g., 99.99%)?",
+      "choices": [
+        "Durability measures odds that objects won't be permanently lost/corrupted; Availability measures uptime percentage when API requests succeed immediately",
+        "Availability measures drive lifespan while Durability measures transfer speed",
+        "They are identical terms in billing contracts",
+        "High durability means zero access latency from anywhere on Earth"
+      ],
+      "correct_index": 0,
+      "explanation": "11 nines durability means your file won't vanish even if multiple disks/AZs fail simultaneously, whereas 99.99% availability measures how often the service is reachable on demand without 5xx downtime.",
+      "resource_title": "Google Cloud Storage Durability & Availability",
+      "resource_url": "https://cloud.google.com/storage/docs/availability-durability",
+      "key_concepts": ["won't lose data", "service uptime", "11 nines durability", "availability percentage"]
+    },
+    {
+      "id": "cf-str-05",
+      "topic": "storage",
+      "difficulty": "medium",
+      "question": "How do Presigned URLs improve security when web apps serve private user resume PDFs from Object Storage?",
+      "choices": [
+        "Buckets stay completely private while the backend issues time-limited cryptographically signed URLs for direct browser download/upload",
+        "Buckets are switched permanently to public read-all access",
+        "Users share the backend IAM root access keys",
+        "Files are converted to unencrypted query parameters"
+      ],
+      "correct_index": 0,
+      "explanation": "Presigned URLs delegate scoped GET or PUT access directly between browser and object storage for minutes rather than seconds—keeping buckets private and offloading binary bandwidth from app servers.",
+      "resource_title": "Amazon S3 Presigned URLs",
+      "resource_url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ShareObjectPreSignedURL.html",
+      "key_concepts": ["private bucket", "time-limited signature", "direct client transfer", "offload app server"]
+    },
+    {
+      "id": "cf-str-06",
+      "topic": "storage",
+      "difficulty": "medium",
+      "question": "Why should organizations configure Object Storage Lifecycle Policies on application logs or backups?",
+      "choices": [
+        "To transition aging objects automatically to cheaper infrequent-access or archive tiers and expire unneeded logs",
+        "To prevent TLS encryption on stale records",
+        "To copy every file into CPU cache permanently",
+        "Lifecycle rules increase database IOPS throughput"
+      ],
+      "correct_index": 0,
+      "explanation": "Hot standard storage is priced for frequent retrieval. Automated lifecycle policies move 30-day or 90-day logs to cold archival storage and purge expired artifacts, cutting storage bills sharply.",
+      "resource_title": "Amazon S3 Lifecycle Configuration",
+      "resource_url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html",
+      "key_concepts": ["tiered archival transition", "automatic expiration", "cost optimization", "lifecycle policy"]
+    },
+    {
+      "id": "cf-str-07",
+      "topic": "storage",
+      "difficulty": "medium",
+      "question": "How do point-in-time Block Volume Snapshots usually store incremental changes efficiently?",
+      "choices": [
+        "They copy the full raw empty and used bytes on every hourly snapshot",
+        "Snapshots are incremental—only blocks modified since the last snapshot are written cleanly to object storage",
+        "Only files created by root are included",
+        "Deleting the first snapshot automatically deletes all future snapshots' live files"
+      ],
+      "correct_index": 1,
+      "explanation": "Cloud block snapshots store only changed data blocks incrementally while referencing unchanged blocks from prior snapshots, making frequent backups fast and cost-effective.",
+      "resource_title": "Google Cloud Persistent Disk Snapshots",
+      "resource_url": "https://cloud.google.com/compute/docs/disks/snapshots",
+      "key_concepts": ["incremental changed blocks", "fast backup", "independent restore", "storage efficient"]
+    },
+    {
+      "id": "cf-str-08",
+      "topic": "storage",
+      "difficulty": "hard",
+      "question": "Why is enabling Object Versioning (or Object Lock) critical against ransomware or accidental bulk delete scripts?",
+      "choices": [
+        "Overwrites and deletes preserve prior immutable object versions rather than destroying data immediately, enabling rapid point-in-time recovery",
+        "Versioning disables multipart HTTP uploads",
+        "Versioning compresses databases into single rows",
+        "It blocks authorized users from uploading new files"
+      ],
+      "correct_index": 0,
+      "explanation": "Without versioning, an accidental `rm --recursive` or compromised script overwrites files permanently. Versioning adds delete markers while retaining prior object revisions (and Object Lock prevents even privileged deletion for WORM retention).",
+      "resource_title": "Amazon S3 Object Versioning",
+      "resource_url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html",
+      "key_concepts": ["delete markers", "immutable object revisions", "ransomware recovery", "point-in-time restore"]
+    },
+    {
+      "id": "cf-net-01",
+      "topic": "networking",
+      "difficulty": "easy",
+      "question": "What is a Virtual Private Cloud (VPC)?",
+      "choices": [
+        "A public DNS registrar domain page",
+        "An isolated virtual network you define inside a cloud provider with custom IP CIDR ranges, subnets, route tables, and firewalls",
+        "A physical Ethernet switch shared globally across customers",
+        "A Docker Hub container registry"
+      ],
+      "correct_index": 1,
+      "explanation": "A VPC provides logically isolated virtual networking per tenant so you control private IP addressing (e.g., 10.0.0.0/16), public vs private tiers, and traffic routing boundaries.",
+      "resource_title": "AWS VPC Architecture Overview",
+      "resource_url": "https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html",
+      "key_concepts": ["isolated virtual network", "CIDR IP range", "subnets and route tables", "private boundary"]
+    },
+    {
+      "id": "cf-net-02",
+      "topic": "networking",
+      "difficulty": "easy",
+      "question": "How does a Public Subnet differ from a Private Subnet inside a cloud VPC?",
+      "choices": [
+        "A Public Subnet has a route forwarding 0.0.0.0/0 traffic to an Internet Gateway; a Private Subnet lacks a direct route to the Internet Gateway",
+        "Private Subnets cannot allocate private IPv4 addresses",
+        "Public Subnets disable TLS certificates",
+        "Private Subnets are disconnected from other subnets in the same VPC"
+      ],
+      "correct_index": 0,
+      "explanation": "Databases and internal backend services belong in Private Subnets unreachable directly from the internet; only internet-facing load balancers or bastion/NAT gateways reside in Public Subnets.",
+      "resource_title": "AWS VPC Subnet Routing Basics",
+      "resource_url": "https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html",
+      "key_concepts": ["Internet Gateway route", "database isolation", "route table", "private vs public tier"]
+    },
+    {
+      "id": "cf-net-03",
+      "topic": "networking",
+      "difficulty": "easy",
+      "question": "Why do private-subnet backend servers connect outbound through a NAT Gateway?",
+      "choices": [
+        "So private instances can download security patches or call external APIs outbound while preventing unsolicited inbound connections from the internet",
+        "To let external browsers SSH directly into database containers",
+        "To increase CPU clock frequency",
+        "Because VPCs forbid TCP port 443 without NAT"
+      ],
+      "correct_index": 0,
+      "explanation": "A NAT Gateway translates private IPs to a public IP for outbound-initiated sessions and drops inbound internet-initiated connection attempts, preserving private subnet isolation.",
+      "resource_title": "AWS NAT Gateways Documentation",
+      "resource_url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html",
+      "key_concepts": ["outbound internet access", "blocks unsolicited inbound", "private subnet patches", "IP translation"]
+    },
+    {
+      "id": "cf-net-04",
+      "topic": "networking",
+      "difficulty": "easy",
+      "question": "How many IPv4 addresses are represented in a CIDR block of 10.0.1.0/24 (before cloud provider subnet reservations)?",
+      "choices": [
+        "64 addresses",
+        "256 addresses",
+        "1,024 addresses",
+        "65,536 addresses"
+      ],
+      "correct_index": 1,
+      "explanation": "A /24 prefix leaves 32 - 24 = 8 host bits, yielding 2^8 = 256 IPv4 addresses (note cloud providers typically reserve 4–5 special router/DNS/broadcast addresses inside each subnet).",
+      "resource_title": "Cloudflare: What is CIDR?",
+      "resource_url": "https://www.cloudflare.com/learning/network-layer/what-is-cidr/",
+      "key_concepts": ["host bits 32-24", "256 addresses", "CIDR notation", "reserved addresses"]
+    },
+    {
+      "id": "cf-net-05",
+      "topic": "networking",
+      "difficulty": "medium",
+      "question": "What is the key capability difference between a Layer 7 (Application) Load Balancer and a Layer 4 (Network/TCP) Load Balancer?",
+      "choices": [
+        "L7 inspects HTTP paths, hosts, and headers for smart routing and TLS termination; L4 forwards raw TCP/UDP packets at ultra-low latency without parsing HTTP",
+        "L4 parses JSON request bodies cleanly",
+        "L7 cannot forward HTTPS traffic",
+        "L4 buffers static images in S3 buckets"
+      ],
+      "correct_index": 0,
+      "explanation": "Use L7 (ALB) for host/path routing (`/api` vs `/static`), sticky HTTP cookies, and TLS termination; use L4 (NLB) for extreme throughput, static IPs, and non-HTTP TCP/UDP protocols.",
+      "resource_title": "AWS Elastic Load Balancing Types",
+      "resource_url": "https://aws.amazon.com/elasticloadbalancing/features/",
+      "key_concepts": ["HTTP path/host routing", "L4 raw TCP/UDP", "TLS termination", "latency vs inspection"]
+    },
+    {
+      "id": "cf-net-06",
+      "topic": "networking",
+      "difficulty": "medium",
+      "question": "How does a Content Delivery Network (CDN) improve latency and protect origin servers?",
+      "choices": [
+        "CDN edge locations worldwide cache static and cacheable responses near users, reducing round-trip latency and shielding origins from direct traffic spikes",
+        "CDNs replace relational database primary keys",
+        "CDNs force all users through one central VM",
+        "CDNs bypass DNS lookup completely"
+      ],
+      "correct_index": 0,
+      "explanation": "Edge PoPs serve cached assets close to the user (cutting TLS handshake + round-trip time) while coalescing cache misses and absorbing DDoS floods ahead of your backend.",
+      "resource_title": "Cloudflare: What is a CDN?",
+      "resource_url": "https://www.cloudflare.com/learning/cdn/what-is-a-cdn/",
+      "key_concepts": ["edge caching", "reduced round-trip latency", "origin offload", "DDoS protection"]
+    },
+    {
+      "id": "cf-net-07",
+      "topic": "networking",
+      "difficulty": "medium",
+      "question": "How do Security Groups differ from Network ACLs (NACLs) in cloud VPC firewalls?",
+      "choices": [
+        "Security Groups are stateful instance/ENI-level firewalls (allow-only); NACLs are stateless subnet-level rules supporting explicit allow and deny",
+        "NACLs automatically inspect HTTP payloads",
+        "Security Groups require configuring ephemeral outbound return ports manually for every inbound rule",
+        "They are both strictly stateless per packet"
+      ],
+      "correct_index": 0,
+      "explanation": "Because Security Groups are stateful, allowing inbound HTTPS automatically permits its return response packets. Stateless NACLs evaluate inbound and outbound rules independently at subnet boundaries.",
+      "resource_title": "AWS VPC Security Groups vs Network ACLs",
+      "resource_url": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-comparison.html",
+      "key_concepts": ["stateful Security Group", "stateless NACL", "explicit deny", "return traffic"]
+    },
+    {
+      "id": "cf-net-08",
+      "topic": "networking",
+      "difficulty": "hard",
+      "question": "Why must DNS TTL (Time to Live) be lowered in advance before performing a blue-green DNS cutover to a new cloud IP?",
+      "choices": [
+        "Resolvers cache DNS records for the existing TTL duration; lowering TTL beforehand makes clients pick up the new IP quickly once cutover starts",
+        "High TTL permanently locks BGP routing tables",
+        "TTL encrypts CNAME certificates cleanly",
+        "DNS updates happen instantaneously worldwide regardless of TTL"
+      ],
+      "correct_index": 0,
+      "explanation": "ISPs and client OS caches honor the previously cached TTL (e.g., 3600s = 1 hour). Lowering TTL to ~60s hours before migration shrinks stale cached hits during cutover.",
+      "resource_title": "MDN: DNS Concepts & Caching TTL",
+      "resource_url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_domain_name",
+      "key_concepts": ["DNS resolver cache", "TTL seconds", "lower before cutover", "stale IP avoidance"]
+    }
+  ]
+}

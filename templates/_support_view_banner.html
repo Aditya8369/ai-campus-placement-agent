@@ -1,0 +1,26 @@
+{% if admin_support_view is defined and admin_support_view and admin_support_view.active %}
+<div class="bg-warning-subtle border-bottom border-warning py-2 px-3" id="adminSupportViewBanner" role="region" aria-label="Read-Only Admin Support View Banner">
+  <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="badge bg-danger text-white">
+        <i class="fa-solid fa-eye me-1" aria-hidden="true"></i>READ-ONLY SUPPORT VIEW
+      </span>
+      <span>
+        Viewing student <strong>{{ admin_support_view.student_id }}</strong>
+        as admin <strong>{{ admin_support_view.admin_id }}</strong>
+      </span>
+      <span class="text-muted">
+        &bull; Reason: <em>{{ admin_support_view.reason }}</em>
+        &bull; Started: {{ admin_support_view.started_at }}
+        &bull; Write actions disabled
+      </span>
+    </div>
+    <form method="POST" action="/admin/support-view/end" class="m-0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+      <button type="submit" id="btnEndSupportSession" class="btn btn-sm btn-danger rounded-pill px-3">
+        <i class="fa-solid fa-right-from-bracket me-1" aria-hidden="true"></i>End Support Session
+      </button>
+    </form>
+  </div>
+</div>
+{% endif %}
