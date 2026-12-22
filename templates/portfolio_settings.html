@@ -56,6 +56,40 @@
         {% endif %}
       </div>
     </div>
+
+    {% if portfolio.is_published %}
+    <div id="portfolioQrSection" class="border-top mt-4 pt-4">
+      <div id="portfolioPublicWarning" class="alert alert-warning d-flex align-items-start gap-2 rounded-3 small mb-3" role="alert">
+        <i class="fa-solid fa-triangle-exclamation mt-1" aria-hidden="true"></i>
+        <div>
+          <strong>Public Link Warning:</strong> Sharing is enabled. Anyone who opens this link or scans this QR code can view your published portfolio without signing in. Use <strong>Unpublish Instantly</strong> or <strong>New Random Link</strong> above at any time to make existing QR codes stop working.
+        </div>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-4">
+        <div id="portfolioQrPreview" class="qr-preview-box" aria-label="Career fair QR code for your public portfolio link"></div>
+        <div class="flex-grow-1">
+          <h6 class="fw-bold mb-1">Career Fair QR Code &amp; Printable Card</h6>
+          <p class="small text-muted mb-2">
+            Generated locally in your browser without storing the link anywhere else. Scan or share for quick access at career fairs.
+          </p>
+          <div class="small font-monospace text-break bg-light border rounded-3 px-2 py-1 mb-3" id="portfolioFullUrlDisplay">{{ portfolio.public_path }}</div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" id="btnDownloadPortfolioQrPng">
+              <i class="fa-solid fa-download me-1"></i> Download QR (PNG)
+            </button>
+            <button type="button" class="btn btn-outline-dark btn-sm rounded-pill px-3" id="btnPrintPortfolioQrCard">
+              <i class="fa-solid fa-print me-1"></i> Print-Friendly Card
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div id="portfolioQrPrivateNotice" class="border-top mt-3 pt-3 small text-muted">
+      <i class="fa-solid fa-lock me-1" aria-hidden="true"></i>
+      Publish your portfolio to unlock a public career-fair QR code (PNG download and print-friendly card).
+    </div>
+    {% endif %}
   </div>
 
   <!-- Field Selection & Privacy Settings Form -->
@@ -131,10 +165,47 @@
   </form>
 </div>
 
+<script src="{{ url_for('static', filename='js/qr_share_card.js') }}"></script>
 <script>
   (function () {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+    const portfolioIsPublished = {{ 'true' if portfolio.is_published else 'false' }};
+    const portfolioPublicPath = {{ portfolio.public_path|tojson }};
+    const portfolioTitle = {{ (portfolio.display_name or 'Student Portfolio')|tojson }};
+    const portfolioSubtitle = {{ (portfolio.headline or 'Scan to view verified placement portfolio')|tojson }};
+
+    if (portfolioIsPublished && window.ShareQrCard) {
+      const fullShareUrl = window.location.origin + portfolioPublicPath;
+      const qrBox = document.getElementById("portfolioQrPreview");
+      const urlDisplay = document.getElementById("portfolioFullUrlDisplay");
+      if (urlDisplay) {
+        urlDisplay.textContent = fullShareUrl;
+      }
+      if (qrBox) {
+        window.ShareQrCard.renderIntoContainer(qrBox, fullShareUrl, {
+          size: 160,
+          ariaLabel: "QR code for " + fullShareUrl
+        });
+      }
+      const btnPng = document.getElementById("btnDownloadPortfolioQrPng");
+      if (btnPng) {
+        btnPng.addEventListener("click", () => {
+          window.ShareQrCard.downloadPng(fullShareUrl, "portfolio-career-fair-qr");
+        });
+      }
+      const btnPrint = document.getElementById("btnPrintPortfolioQrCard");
+      if (btnPrint) {
+        btnPrint.addEventListener("click", () => {
+          window.ShareQrCard.printCard({
+            url: fullShareUrl,
+            title: portfolioTitle,
+            subtitle: portfolioSubtitle,
+            warning: "Public portfolio link. Unpublish or regenerate your link anytime to disable this QR code."
+          });
+        });
+      }
+    }
 
     function collectPayload() {
       let projectsVal = [];

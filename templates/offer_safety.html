@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}Post-Offer Safety &amp; BGV Guide – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+          <i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>Offer Revocation Prevention &amp; BGV
+        </span>
+        <span class="badge bg-light text-secondary border rounded-pill">
+          Last reviewed: {{ state.guide.last_reviewed }}
+        </span>
+      </div>
+      <h1 class="h2 fw-bold mb-1">Post-Offer Safety &amp; Background Verification Guide</h1>
+      <p class="text-muted mb-0">
+        Protect your confirmed offer across documents, HR communication, social media, competing offers, and notice periods with a joining-date countdown checklist.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/offer-checklist" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-file-signature me-1" aria-hidden="true"></i>Offer Clause Checklist
+      </a>
+    </div>
+  </div>
+
+  <!-- Explicit Company Variation Notice -->
+  <div class="alert alert-info border-0 rounded-4 shadow-sm mb-4 small" id="offerSafetyDisclaimer" role="note">
+    <i class="fa-solid fa-circle-info me-2" aria-hidden="true"></i>{{ state.guide.company_variation_disclaimer }}
+  </div>
+
+  <div id="offerSafetyAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <!-- Joining Date Selector & Adaptive Checklist -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-7">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="joiningChecklistHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 class="h5 fw-bold mb-0" id="joiningChecklistHeading">
+            <i class="fa-solid fa-calendar-check text-success me-2" aria-hidden="true"></i>1. Joining-Date Checklist
+          </h2>
+          <span class="badge bg-success-subtle text-success border border-success-subtle" id="safetyProgressBadge">
+            {{ state.checked_count }} / {{ state.total_count }} completed ({{ state.completion_pct }}%)
+          </span>
+        </div>
+        <div class="card-body">
+          <form id="offerSafetyDateForm" class="row g-2 align-items-end mb-3">
+            <div class="col-sm-7">
+              <label for="joiningDateInput" class="form-label small fw-semibold">Expected Joining Date</label>
+              <input
+                type="date"
+                id="joiningDateInput"
+                name="joining_date"
+                class="form-control form-control-sm"
+                value="{{ state.joining_date }}"
+              >
+            </div>
+            <div class="col-sm-5 d-flex gap-2">
+              <button type="submit" id="btnApplyJoiningDate" class="btn btn-primary btn-sm rounded-pill w-100">
+                Save Date &amp; Progress
+              </button>
+            </div>
+          </form>
+
+          <div class="progress mb-3" style="height: 8px;" role="progressbar" aria-label="Post-offer safety checklist completion" aria-valuenow="{{ state.completion_pct }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-success" id="safetyProgressBar" style="width: {{ state.completion_pct }}%;"></div>
+          </div>
+
+          <div id="offerSafetyChecklistItems" class="d-flex flex-column gap-2">
+            {% for item in state.checklist %}
+            <div class="form-check border rounded-3 p-2 ps-5 bg-light" data-item-id="{{ item.id }}">
+              <input
+                class="form-check-input safety-checklist-checkbox"
+                type="checkbox"
+                id="safety_{{ item.id }}"
+                value="{{ item.id }}"
+                {% if item.checked %}checked{% endif %}
+              >
+              <label class="form-check-label d-block" for="safety_{{ item.id }}">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+                  <span>
+                    <span class="badge bg-white text-secondary border me-1">{{ item.category }}</span>
+                    <strong class="small text-dark">{{ item.title }}</strong>
+                  </span>
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle due-date-badge">
+                    {% if item.due_date %}{{ item.due_date_display }} ({{ item.relative_label }}){% else %}{{ item.relative_label }}{% endif %}
+                  </span>
+                </div>
+                <span class="d-block small text-muted">{{ item.description }}</span>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Typical Background Verification Reminders -->
+    <div class="col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="bgvRemindersHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="bgvRemindersHeading">
+            <i class="fa-solid fa-magnifying-glass-chart text-primary me-2" aria-hidden="true"></i>2. Typical BGV Verification Steps
+          </h2>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          {% for rem in state.guide.bgv_reminders %}
+          <div class="p-3 rounded-3 bg-light border small">
+            <div class="fw-bold text-dark mb-1">{{ loop.index }}. {{ rem.step }}</div>
+            <p class="mb-0 text-muted">{{ rem.detail }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Five Do & Don't Categories -->
+  <section aria-labelledby="doDontGuideHeading">
+    <h2 class="h5 fw-bold mb-3" id="doDontGuideHeading">
+      <i class="fa-solid fa-scale-balanced text-primary me-2" aria-hidden="true"></i>3. Offer Safety Do &amp; Don&rsquo;t Guide
+    </h2>
+    <div class="row g-4">
+      {% for cat in state.guide.categories %}
+      <div class="col-lg-6">
+        <article class="card border-0 shadow-sm rounded-4 h-100" data-category-id="{{ cat.id }}">
+          <div class="card-header bg-white border-bottom py-3">
+            <h3 class="h6 fw-bold mb-0">{{ cat.title }}</h3>
+          </div>
+          <div class="card-body small">
+            <div class="mb-3">
+              <div class="fw-bold text-success mb-1"><i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i>Do</div>
+              <ul class="ps-3 mb-0 d-flex flex-column gap-1">
+                {% for d in cat.do_list %}
+                <li>{{ d }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            <div>
+              <div class="fw-bold text-danger mb-1"><i class="fa-solid fa-circle-xmark me-1" aria-hidden="true"></i>Don&rsquo;t</div>
+              <ul class="ps-3 mb-0 d-flex flex-column gap-1 text-muted">
+                {% for dn in cat.dont_list %}
+                <li>{{ dn }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    const form = document.getElementById("offerSafetyDateForm");
+    const dateInput = document.getElementById("joiningDateInput");
+    const alertBox = document.getElementById("offerSafetyAlertBanner");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function showBanner(msg, kind) {
+      if (!alertBox) return;
+      alertBox.className = "alert alert-" + (kind || "info");
+      alertBox.textContent = msg;
+      alertBox.classList.remove("d-none");
+    }
+
+    async function saveProgress(notifyUser) {
+      const checkedIds = Array.from(document.querySelectorAll(".safety-checklist-checkbox:checked")).map((el) => el.value);
+      const joiningDate = dateInput ? dateInput.value : "";
+
+      const resp = await fetch("/api/offer-safety/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ checked_ids: checkedIds, joining_date: joiningDate }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        if (notifyUser) showBanner(data.message || "Could not update checklist.", "danger");
+        return;
+      }
+
+      document.getElementById("safetyProgressBadge").textContent =
+        data.checked_count + " / " + data.total_count + " completed (" + data.completion_pct + "%)";
+      const bar = document.getElementById("safetyProgressBar");
+      if (bar) {
+        bar.style.width = data.completion_pct + "%";
+        bar.parentElement.setAttribute("aria-valuenow", String(data.completion_pct));
+      }
+
+      (data.checklist || []).forEach((item) => {
+        const row = document.querySelector('#offerSafetyChecklistItems [data-item-id="' + item.id + '"]');
+        if (!row) return;
+        const badge = row.querySelector(".due-date-badge");
+        if (badge) {
+          badge.textContent = item.due_date ? (item.due_date_display + " (" + item.relative_label + ")") : item.relative_label;
+        }
+      });
+
+      if (notifyUser) {
+        showBanner("Joining date and checklist progress saved.", "success");
+      }
+    }
+
+    if (form) {
+      form.addEventListener("submit", function (evt) {
+        evt.preventDefault();
+        saveProgress(true);
+      });
+    }
+
+    document.querySelectorAll(".safety-checklist-checkbox").forEach((chk) => {
+      chk.addEventListener("change", function () {
+        saveProgress(false);
+      });
+    });
+
+    if (dateInput) {
+      dateInput.addEventListener("change", function () {
+        saveProgress(false);
+      });
+    }
+  })();
+</script>
+{% endblock %}
