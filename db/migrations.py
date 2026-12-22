@@ -1377,6 +1377,45 @@ def _migration_024_roadmap_skill_refresh(cursor: sqlite3.Cursor) -> None:
         )
 
 
+def _migration_024_post_interview_journal(cursor: sqlite3.Cursor) -> None:
+    """Create private post-interview journal entries and their lookup index (#2325)."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS post_interview_journal_entries (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            company_name TEXT NOT NULL DEFAULT '',
+            round_type TEXT NOT NULL,
+            outcome TEXT NOT NULL DEFAULT 'completed',
+            interview_date TEXT NOT NULL,
+            entry_month TEXT NOT NULL,
+            questions_remembered_json TEXT NOT NULL DEFAULT '[]',
+            what_went_well TEXT NOT NULL,
+            what_to_improve TEXT NOT NULL,
+            themes_json TEXT NOT NULL DEFAULT '[]',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_pi_journal_student_month "
+        "ON post_interview_journal_entries(student_id, entry_month DESC, interview_date DESC)"
+    )
+
+
+def _migration_024_interviewer_style_column(cursor: sqlite3.Cursor) -> None:
+    """Ensure the interviews table has the interviewer_style column (#2324)."""
+    interview_columns = set(get_table_columns(cursor, "interviews"))
+    if "interviewer_style" not in interview_columns:
+        cursor.execute(
+            "ALTER TABLE interviews "
+            "ADD COLUMN interviewer_style TEXT NOT NULL DEFAULT 'friendly'"
+        )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_interviews_interviewer_style "
+        "ON interviews(interviewer_style)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
