@@ -1447,6 +1447,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(phone_screening_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.web_fundamentals import web_fundamentals_bp
+    app.register_blueprint(web_fundamentals_bp)
     from blueprints.funding_mentorship import funding_mentorship_bp
     app.register_blueprint(funding_mentorship_bp)
     from blueprints.skill_endorsements import skill_endorsements_bp
