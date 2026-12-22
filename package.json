@@ -8,7 +8,7 @@
     "test:all": "vitest run && node --test tests/js/*.test.mjs",
     "lint:js": "eslint \"static/js/**/*.js\"",
     "format:js": "prettier --write \"static/js/**/*.js\"",
-    "format:js:check": "prettier --check --no-error-on-unmatched-pattern \"static/js/**/*.js\""
+    "format:js:check": "prettier --check --no-error-on-unmatched-pattern \"static/js/**/*.js\"",
     "lint:css": "stylelint \"static/css/**/*.css\""
   },
   "dependencies": {

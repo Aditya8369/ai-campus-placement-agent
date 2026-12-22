@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+
+{% block title %}Reasonable Adjustments Guide &amp; Request Builder – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<main class="container py-4 py-md-5" id="adjustmentsMain" style="max-width: 980px;">
+  <a href="#builder-heading" class="visually-hidden-focusable btn btn-sm btn-outline-primary mb-3">
+    Skip to adjustment email builder
+  </a>
+
+  <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+        <i class="fa-solid fa-universal-access me-1" aria-hidden="true"></i> Candidate Accessibility Support
+      </span>
+      <h1 class="h2 fw-bold mb-2">Reasonable Adjustments Guide &amp; Polite Email Builder</h1>
+      <p class="text-secondary mb-0">
+        Learn which assessment and interview adjustments you can request, and prepare a polite message focusing on practical needs without sharing a diagnosis.
+      </p>
+    </div>
+    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2" id="adjustmentsPrivacyBadge">
+      <i class="fa-solid fa-user-shield me-1" aria-hidden="true"></i> No medical details stored by default
+    </span>
+  </header>
+
+  <!-- Clear Optional Disclosure Banner -->
+  <section aria-labelledby="disclosure-heading" class="mb-4">
+    <div id="disclosureOptionalBanner" class="alert alert-info border-0 shadow-sm rounded-4 p-4" role="note">
+      <h2 class="h5 fw-bold mb-2" id="disclosure-heading">
+        <i class="fa-solid fa-circle-info me-2" aria-hidden="true"></i>Disclosure Is Optional — You Decide What to Share
+      </h2>
+      <ul class="mb-0 ps-3">
+        {% for principle in guide.disclosure_principles %}
+        <li class="mb-1">
+          <strong>{{ principle.title }}:</strong> {{ principle.summary }}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <!-- Common Adjustments Guide -->
+  <section aria-labelledby="guide-heading" class="mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+      <h2 class="h4 fw-bold mb-0" id="guide-heading">Common Interview &amp; Assessment Adjustments</h2>
+      {% if guide.last_reviewed %}
+      <span class="small text-muted">Last reviewed: {{ guide.last_reviewed }}</span>
+      {% endif %}
+    </div>
+
+    <div class="row g-3">
+      {% for item in guide.common_adjustments %}
+      <div class="col-md-6">
+        <article class="card h-100 border-0 shadow-sm rounded-4" aria-labelledby="adj-card-{{ item.id }}">
+          <div class="card-body p-3 p-md-4">
+            <span class="badge bg-light text-secondary border rounded-pill mb-2">{{ item.category }}</span>
+            <h3 class="h6 fw-bold mb-2" id="adj-card-{{ item.id }}">{{ item.title }}</h3>
+            <p class="small text-secondary mb-2">{{ item.description }}</p>
+            {% if item.examples %}
+            <p class="small fw-semibold text-dark mb-1">Common examples:</p>
+            <ul class="small text-secondary mb-0 ps-3">
+              {% for ex in item.examples %}
+              <li>{{ ex }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Accessible Diagnosis-Free Email Builder -->
+  <section aria-labelledby="builder-heading" class="card border-0 shadow-sm rounded-4 p-4">
+    <h2 class="h4 fw-bold mb-1" id="builder-heading">Draft a Polite Adjustment Request Email</h2>
+    <p class="small text-secondary mb-4">
+      Select the practical support you need. No medical condition or diagnosis is required, and nothing you select or type is saved after you leave or clear the form.
+    </p>
+
+    <form id="adjustmentsBuilderForm" novalidate>
+      <fieldset class="mb-4" aria-describedby="adjustmentNeedsHelp">
+        <legend class="col-form-label fw-semibold small text-uppercase text-muted pt-0 mb-2">
+          1. Select Practical Adjustments Needed
+        </legend>
+        <p id="adjustmentNeedsHelp" class="form-text mt-0 mb-3">
+          Use Tab to move between options and Spacebar to select one or more adjustments.
+        </p>
+
+        <div class="row g-2" id="adjustmentCheckboxesGroup">
+          {% for item in guide.common_adjustments %}
+          <div class="col-md-6">
+            <div class="form-check border rounded-3 p-3 ps-5 bg-light h-100">
+              <input
+                class="form-check-input adjustment-need-checkbox"
+                type="checkbox"
+                value="{{ item.id }}"
+                id="need_{{ item.id }}"
+                {% if item.id == 'extra_time' %}checked{% endif %}
+              >
+              <label class="form-check-label d-block fw-semibold small text-dark" for="need_{{ item.id }}">
+                {{ item.title }}
+                <span class="d-block fw-normal text-secondary mt-1">{{ item.short_label }}</span>
+              </label>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <label for="recipientNameInput" class="form-label small fw-semibold">
+            Recipient Name or Team (optional)
+          </label>
+          <input
+            type="text"
+            class="form-control"
+            id="recipientNameInput"
+            maxlength="80"
+            placeholder="e.g., Recruiting Team or Placement Coordinator"
+          >
+        </div>
+        <div class="col-md-6">
+          <label for="interviewStageSelect" class="form-label small fw-semibold">
+            Interview / Assessment Stage
+          </label>
+          <select id="interviewStageSelect" class="form-select">
+            <option value="upcoming online assessment">Online Assessment / Coding Test</option>
+            <option value="upcoming technical interview">Technical / Domain Interview</option>
+            <option value="upcoming campus placement drive">Campus Placement Drive / Onsite Round</option>
+            <option value="upcoming HR or group discussion round">HR or Group Discussion Round</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="companyNameInput" class="form-label small fw-semibold">Company Name (optional)</label>
+          <input type="text" class="form-control" id="companyNameInput" maxlength="100" placeholder="e.g., Acme Systems">
+        </div>
+        <div class="col-md-4">
+          <label for="roleTitleInput" class="form-label small fw-semibold">Role Title (optional)</label>
+          <input type="text" class="form-control" id="roleTitleInput" maxlength="100" placeholder="e.g., Software Engineer Intern">
+        </div>
+        <div class="col-md-4">
+          <label for="studentNameInput" class="form-label small fw-semibold">Your Name (optional)</label>
+          <input type="text" class="form-control" id="studentNameInput" maxlength="80" placeholder="For sign-off">
+        </div>
+        <div class="col-12">
+          <label for="practicalNoteInput" class="form-label small fw-semibold">
+            Additional Practical Detail (optional, session-only)
+          </label>
+          <input
+            type="text"
+            class="form-control"
+            id="practicalNoteInput"
+            maxlength="260"
+            aria-describedby="practicalNoteHelp"
+            placeholder="e.g., Afternoon slots after 2 PM work best, or confirming NVDA compatibility"
+          >
+          <div id="practicalNoteHelp" class="form-text">
+            Describe practical timing or setup details only — you never need to include medical details or a diagnosis.
+          </div>
+        </div>
+      </div>
+
+      <hr class="my-4">
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 class="h5 fw-bold mb-0">2. Review &amp; Edit Your Email Draft</h3>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnRegenerateDraft">
+            <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i> Regenerate Draft
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" id="btnClearAdjustmentForm">
+            <i class="fa-solid fa-eraser me-1" aria-hidden="true"></i> Clear Form
+          </button>
+          <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" id="btnCopyAdjustmentEmail">
+            <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Subject &amp; Email
+          </button>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="emailSubjectInput" class="form-label small fw-semibold">Email Subject (editable)</label>
+        <input
+          type="text"
+          class="form-control"
+          id="emailSubjectInput"
+          value="{{ initial_draft.subject }}"
+          aria-describedby="draftEditNotice"
+        >
+      </div>
+
+      <div class="mb-2">
+        <label for="emailBodyTextarea" class="form-label small fw-semibold">Email Body (editable)</label>
+        <textarea
+          class="form-control font-monospace small"
+          id="emailBodyTextarea"
+          rows="12"
+          aria-describedby="draftEditNotice"
+        >{{ initial_draft.body }}</textarea>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+        <p id="draftEditNotice" class="small text-secondary mb-0">
+          Edits made directly in the fields above are preserved until you click Regenerate Draft or Clear Form.
+        </p>
+        <span id="adjustmentActionFeedback" class="small fw-semibold text-success"></span>
+      </div>
+
+      <div id="adjustmentsLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+    </form>
+  </section>
+</main>
+
+<script id="adjustmentsCatalogData" type="application/json">{{ guide.common_adjustments|tojson }}</script>
+<script src="{{ url_for('static', filename='js/reasonable_adjustments.js') }}"></script>
+{% endblock %}

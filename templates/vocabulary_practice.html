@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Vocabulary Builder &amp; Spaced-Repetition Daily Quiz – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<main class="container py-4 py-md-5" id="vocabularyMain" style="max-width: 1080px;">
+  <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+        <i class="fa-solid fa-spell-check me-1" aria-hidden="true"></i> Verbal Ability &amp; Spoken Precision
+      </span>
+      <h1 class="h2 fw-bold mb-1">Vocabulary Practice &amp; Daily Quiz</h1>
+      <p class="text-secondary mb-0">
+        Build precision for interviews and verbal ability tests with <strong>{{ catalog.total_words }} curated words</strong>, meanings, example sentences, common confusions, and adaptive spaced repetition.
+      </p>
+    </div>
+    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
+      {{ catalog.total_words }} Words in Contributor Catalog
+    </span>
+  </header>
+
+  <!-- Per-Student Streak & Mastery Summary -->
+  <section aria-label="Your vocabulary streak and mastery summary" class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 text-center">
+        <div class="small text-uppercase fw-bold text-muted">Daily Streak</div>
+        <div class="h4 fw-bold text-primary mb-0" id="vocabCurrentStreak">{{ catalog.student_stats.current_streak }}d</div>
+        <div class="small text-secondary">Best: <span id="vocabLongestStreak">{{ catalog.student_stats.longest_streak }}</span>d</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 text-center">
+        <div class="small text-uppercase fw-bold text-muted">Mastered</div>
+        <div class="h4 fw-bold text-success mb-0" id="vocabMasteredCount">{{ catalog.student_stats.mastered_count }}</div>
+        <div class="small text-secondary">of {{ catalog.total_words }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 text-center">
+        <div class="small text-uppercase fw-bold text-muted">Due for Review</div>
+        <div class="h4 fw-bold text-warning-emphasis mb-0" id="vocabDueCount">{{ catalog.student_stats.due_count }}</div>
+        <div class="small text-secondary">Needs Review: {{ catalog.student_stats.needs_review_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-4 p-3 text-center">
+        <div class="small text-uppercase fw-bold text-muted">Accuracy</div>
+        {% set acc = ((catalog.student_stats.total_correct / catalog.student_stats.total_answered) * 100)|round|int if catalog.student_stats.total_answered else 0 %}
+        <div class="h4 fw-bold text-dark mb-0" id="vocabAccuracyPct">{{ acc }}%</div>
+        <div class="small text-secondary"><span id="vocabAnsweredCount">{{ catalog.student_stats.total_answered }}</span> answered</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Category Filter & Mode Switch -->
+  <section class="card border-0 shadow-sm rounded-4 p-4 mb-4" aria-labelledby="vocab-controls-heading">
+    <h2 class="visually-hidden" id="vocab-controls-heading">Filter Categories and Practice Mode</h2>
+
+    <div class="row g-3 align-items-end mb-3">
+      <div class="col-lg-8">
+        <span class="d-block small fw-semibold text-uppercase text-muted mb-2">Select Vocabulary Category</span>
+        <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filter vocabulary by category" id="vocabCategoryBtns">
+          <button
+            type="button"
+            class="btn btn-sm rounded-pill vocab-cat-btn {% if selected_category == 'all' %}btn-primary active{% else %}btn-outline-primary{% endif %}"
+            data-category="all"
+          >
+            All Categories ({{ catalog.total_words }})
+          </button>
+          {% for cat in catalog.categories %}
+          <button
+            type="button"
+            class="btn btn-sm rounded-pill vocab-cat-btn {% if selected_category == cat.key %}btn-primary active{% else %}btn-outline-primary{% endif %}"
+            data-category="{{ cat.key }}"
+            title="{{ cat.description }}"
+          >
+            {{ cat.title }} ({{ cat.word_count }})
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <label for="vocabSearchInput" class="form-label small fw-semibold text-uppercase text-muted mb-2">
+          Search Word List
+        </label>
+        <input
+          type="search"
+          id="vocabSearchInput"
+          class="form-control form-control-sm"
+          value="{{ search_q }}"
+          placeholder="Search word, meaning, or confusion..."
+        >
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-3 border-top">
+      <div class="btn-group" role="group" aria-label="Vocabulary view mode">
+        <button type="button" class="btn btn-primary btn-sm px-3 active" id="btnVocabQuizTab">
+          <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i> Daily Spaced Quiz
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-sm px-3" id="btnVocabBrowseTab">
+          <i class="fa-solid fa-book-open me-1" aria-hidden="true"></i> Explore Word List ({{ catalog.filtered_count }})
+        </button>
+      </div>
+      <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnReloadDailyQuiz">
+        <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i> Refresh Due Queue
+      </button>
+    </div>
+  </section>
+
+  <!-- Daily Spaced Repetition Quiz Section -->
+  <section id="vocabDailyQuizSection" aria-labelledby="vocab-quiz-heading">
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h2 class="h4 fw-bold mb-0" id="vocab-quiz-heading">Daily Adaptive Quiz</h2>
+          <p class="small text-secondary mb-0">
+            Due review words appear first; correct answers lengthen spacing (1 &rarr; 3 &rarr; 7 &rarr; 14 &rarr; 30 days) and missed words re-queue right away.
+          </p>
+        </div>
+        <span class="badge bg-light text-dark border rounded-pill px-3 py-1" id="vocabQuizProgress">
+          Question 1 of {{ quiz.quiz_items|length }}
+        </span>
+      </div>
+
+      <div id="vocabQuizCardBody"></div>
+    </div>
+  </section>
+
+  <!-- Explore Full Word List Section -->
+  <section id="vocabWordListSection" class="d-none" aria-labelledby="vocab-list-heading">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h4 fw-bold mb-0" id="vocab-list-heading">Curated Word List</h2>
+      <span class="small text-muted" id="vocabBrowseCount">{{ catalog.filtered_count }} words shown</span>
+    </div>
+    <div id="vocabWordsGrid" class="row g-3"></div>
+  </section>
+
+  <div id="vocabLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+</main>
+
+<script id="vocabInitialWordsJson" type="application/json">{{ catalog.words|tojson }}</script>
+<script id="vocabInitialQuizJson" type="application/json">{{ quiz.quiz_items|tojson }}</script>
+<script id="vocabCategoriesJson" type="application/json">{{ catalog.categories|tojson }}</script>
+<script src="{{ url_for('static', filename='js/vocabulary_practice.js') }}"></script>
+{% endblock %}

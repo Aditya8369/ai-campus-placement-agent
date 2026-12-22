@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Endorse a Student's Skills – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<main class="container py-4 py-md-5" id="publicEndorseMain" style="max-width: 720px;">
+  {% if error_message %}
+  <div class="card border-0 shadow-sm rounded-4 p-4 text-center" role="alert">
+    <h1 class="h4 fw-bold text-danger mb-2">Endorsement Link Unavailable</h1>
+    <p class="text-secondary mb-3">{{ error_message }}</p>
+    <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-4">Return Home</a>
+  </div>
+  {% else %}
+  <header class="mb-4">
+    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+      <i class="fa-solid fa-user-check me-1" aria-hidden="true"></i> Peer &amp; Teacher Endorsement (No Account Required)
+    </span>
+    <h1 class="h3 fw-bold mb-1">Endorse {{ link.student_display_name }}&rsquo;s Project Skills</h1>
+    <p class="text-secondary mb-0">
+      Share what you observed while working together in classes, labs, hackathons, or projects. This link works once per skill you endorse and requires student approval before appearing on their profile.
+    </p>
+  </header>
+
+  <section class="card border-0 shadow-sm rounded-4 p-4">
+    <div id="endorseFormAlert" class="d-none alert rounded-3 small mb-3" role="status" aria-live="polite"></div>
+
+    <form id="publicEndorseForm" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+      <div class="mb-3">
+        <label for="endorserNameInput" class="form-label small fw-semibold">
+          Your Name <span class="text-danger">*</span>
+        </label>
+        <input
+          type="text"
+          id="endorserNameInput"
+          name="endorser_name"
+          class="form-control"
+          maxlength="100"
+          required
+          placeholder="e.g., Dr. Meera Nair or Rohan Verma"
+        >
+        <div class="form-text">No account needed. Your name will appear alongside the endorsed skill once approved.</div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label for="endorserRelationshipSelect" class="form-label small fw-semibold">
+            Your Relationship
+          </label>
+          <select id="endorserRelationshipSelect" name="relationship" class="form-select">
+            {% for rel in link.allowed_relationships %}
+            <option value="{{ rel }}" {% if link.relationship_hint and link.relationship_hint == rel %}selected{% endif %}>
+              {{ rel }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-6">
+          <label for="endorseSkillSelect" class="form-label small fw-semibold">
+            Skill to Endorse
+          </label>
+          <select id="endorseSkillSelect" name="skill_name" class="form-select">
+            {% for sk in link.target_skills %}
+            <option value="{{ sk }}">{{ sk }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label for="endorseCommentInput" class="form-label small fw-semibold">
+          Short Comment (What did you observe in projects or coursework?) <span class="text-danger">*</span>
+        </label>
+        <textarea
+          id="endorseCommentInput"
+          name="comment"
+          class="form-control"
+          rows="3"
+          maxlength="400"
+          required
+          placeholder="e.g., Built the PostgreSQL indexing layer and reviewed PRs clearly during our capstone project."
+        ></textarea>
+      </div>
+
+      <div class="alert alert-light border small text-secondary mb-3">
+        <strong>Note:</strong> Endorsements reflect real-world observation from peers/teachers and are displayed separately from quiz-based skill verification.
+      </div>
+
+      <button type="submit" id="btnSubmitPublicEndorsement" class="btn btn-primary rounded-pill px-4">
+        Submit Endorsement
+      </button>
+    </form>
+  </section>
+
+  <script>
+    (function () {
+      const form = document.getElementById("publicEndorseForm");
+      const alertBox = document.getElementById("endorseFormAlert");
+      const submitBtn = document.getElementById("btnSubmitPublicEndorsement");
+      if (!form || !alertBox || !submitBtn) return;
+
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        alertBox.className = "d-none alert rounded-3 small mb-3";
+        submitBtn.disabled = true;
+
+        const payload = {
+          endorser_name: (document.getElementById("endorserNameInput").value || "").trim(),
+          relationship: document.getElementById("endorserRelationshipSelect").value,
+          skill_name: document.getElementById("endorseSkillSelect").value,
+          comment: (document.getElementById("endorseCommentInput").value || "").trim()
+        };
+
+        try {
+          const res = await fetch(window.location.pathname, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          alertBox.classList.remove("d-none");
+          if (res.ok && data.success) {
+            alertBox.classList.add("alert-success");
+            alertBox.textContent = data.message || "Thank you! Your endorsement is awaiting student approval.";
+            document.getElementById("endorseCommentInput").value = "";
+          } else {
+            alertBox.classList.add("alert-danger");
+            alertBox.textContent = data.error || "Unable to submit endorsement.";
+          }
+        } catch (err) {
+          alertBox.classList.remove("d-none");
+          alertBox.classList.add("alert-danger");
+          alertBox.textContent = "Network error while submitting endorsement.";
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+  {% endif %}
+</main>
+{% endblock %}

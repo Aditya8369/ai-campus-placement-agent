@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Cloud Fundamentals Practice (Models, VMs, Containers, Serverless, Storage, Networking) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<main class="container py-4 py-md-5" id="cloudFundamentalsMain" style="max-width: 1040px;">
+  <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+        <i class="fa-solid fa-cloud me-1" aria-hidden="true"></i> Subject-Based Cloud Practice
+      </span>
+      <h1 class="h2 fw-bold mb-1">Cloud Fundamentals Practice</h1>
+      <p class="text-secondary mb-0">
+        Curated interview questions on <strong>cloud models, VMs, containers, serverless, storage, and networking</strong>. Quick quiz scores offline without AI calls and links one official resource per question.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="badge bg-light text-dark border rounded-pill px-3 py-2" id="cfTotalCountBadge">
+        {{ catalog.total_questions }} Curated Questions
+      </span>
+      <a href="/cs-flashcards" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        Core CS Deck
+      </a>
+    </div>
+  </header>
+
+  <!-- Topic Filter, Difficulty Filter & Practice Mode Controls -->
+  <section class="card border-0 shadow-sm rounded-4 p-4 mb-4" aria-labelledby="cf-controls-heading">
+    <h2 class="visually-hidden" id="cf-controls-heading">Filter Cloud Topics and Practice Mode</h2>
+
+    <div class="row g-3 align-items-center mb-3">
+      <div class="col-lg-8">
+        <span class="d-block small fw-semibold text-uppercase text-muted mb-2">Select Cloud Area</span>
+        <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filter cloud fundamentals by topic" id="cfTopicFilters">
+          <button
+            type="button"
+            class="btn btn-sm rounded-pill cf-topic-btn {% if selected_topic == 'all' %}btn-primary active{% else %}btn-outline-primary{% endif %}"
+            data-topic="all"
+          >
+            All Cloud Topics ({{ catalog.total_questions }})
+          </button>
+          {% for topic in catalog.topics %}
+          <button
+            type="button"
+            class="btn btn-sm rounded-pill cf-topic-btn {% if selected_topic == topic.key %}btn-primary active{% else %}btn-outline-primary{% endif %}"
+            data-topic="{{ topic.key }}"
+            title="{{ topic.description }}"
+          >
+            {{ topic.title }} ({{ topic.question_count }})
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <label for="cfDifficultySelect" class="form-label small fw-semibold text-uppercase text-muted mb-2">
+          Difficulty Filter
+        </label>
+        <select id="cfDifficultySelect" class="form-select form-select-sm">
+          <option value="all" {% if selected_difficulty == 'all' %}selected{% endif %}>
+            All Difficulties ({{ catalog.total_questions }})
+          </option>
+          {% for diff in catalog.difficulties %}
+          <option value="{{ diff }}" {% if selected_difficulty == diff %}selected{% endif %}>
+            {{ diff|capitalize }} ({{ catalog.difficulty_counts[diff] }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-3 border-top">
+      <div class="btn-group" role="group" aria-label="Choose cloud practice mode">
+        <button type="button" class="btn btn-primary btn-sm px-3 active" id="btnCfModeQuiz">
+          <i class="fa-solid fa-bolt me-1" aria-hidden="true"></i> Quick Quiz Mode (No AI)
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-sm px-3" id="btnCfModeSpoken">
+          <i class="fa-solid fa-microphone-lines me-1" aria-hidden="true"></i> Spoken-Answer Mode
+        </button>
+      </div>
+
+      <div class="small text-secondary">
+        Showing <strong id="cfVisibleCount">{{ questions|length }}</strong> matching question(s)
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick Quiz Mode Workspace -->
+  <section id="cfQuizSection" aria-labelledby="cf-quiz-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h2 class="h4 fw-bold mb-0" id="cf-quiz-heading">Quick Quiz Mode</h2>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnResetCfQuiz">
+          Reset Quiz
+        </button>
+        <button type="button" class="btn btn-success btn-sm rounded-pill px-4" id="btnScoreCfQuiz">
+          <i class="fa-solid fa-check-double me-1" aria-hidden="true"></i> Score Quiz
+        </button>
+      </div>
+    </div>
+
+    <div id="cfQuizScoreBanner" class="alert alert-success d-none rounded-4 mb-4" role="status" aria-live="polite"></div>
+    <div id="cfQuizQuestionsList" class="d-flex flex-column gap-3"></div>
+  </section>
+
+  <!-- Spoken-Answer Mode Workspace -->
+  <section id="cfSpokenSection" class="d-none" aria-labelledby="cf-spoken-heading">
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1 small" id="cfSpokenTopicBadge"></span>
+          <span class="badge bg-light text-dark border rounded-pill px-3 py-1 small ms-1" id="cfSpokenDiffBadge"></span>
+        </div>
+        <div class="small text-muted" id="cfSpokenCounter">Question 1 of 1</div>
+      </div>
+
+      <h2 class="h5 fw-bold mb-3" id="cf-spoken-heading">Spoken-Answer Practice</h2>
+      <p class="fs-5 fw-semibold text-dark mb-3" id="cfSpokenPrompt"></p>
+
+      <div class="mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+          <label for="cfSpokenInput" class="form-label small fw-semibold mb-0">
+            Speak aloud or record/type your explanation, then check the short explanation and reference link
+          </label>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnCfVoiceDictate">
+            <i class="fa-solid fa-microphone me-1" aria-hidden="true"></i> Record Spoken Answer
+          </button>
+        </div>
+        <textarea
+          id="cfSpokenInput"
+          class="form-control"
+          rows="4"
+          placeholder="Answer aloud as if responding to a cloud interview prompt (or summarize key points)..."
+        ></textarea>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" id="btnCheckCfSpoken">
+          <i class="fa-solid fa-lightbulb me-1" aria-hidden="true"></i> Reveal Explanation &amp; Resource
+        </button>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnCfSpokenPrev">
+            &larr; Previous
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnCfSpokenNext">
+            Next &rarr;
+          </button>
+        </div>
+      </div>
+
+      <div id="cfSpokenFeedbackBox" class="d-none border rounded-4 p-3 bg-light" role="region" aria-live="polite">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <strong class="small text-uppercase text-primary">Short Explanation</strong>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1" id="cfSpokenCoverageBadge"></span>
+        </div>
+        <p id="cfSpokenExplanation" class="text-dark mb-2"></p>
+        <div class="small mb-3">
+          <strong>Resource:</strong>
+          <a id="cfSpokenResourceLink" href="#" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+        <div class="small">
+          <strong class="text-muted">Key Concepts:</strong>
+          <div id="cfSpokenConceptsRow" class="d-flex flex-wrap gap-2 mt-1"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="cfLiveAnnouncement" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+</main>
+
+<script id="cfQuestionBankJson" type="application/json">{{ questions|tojson }}</script>
+<script id="cfTopicsJson" type="application/json">{{ catalog.topics|tojson }}</script>
+<script src="{{ url_for('static', filename='js/cloud_fundamentals.js') }}"></script>
+{% endblock %}

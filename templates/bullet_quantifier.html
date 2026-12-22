@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% block title %}Quantified Resume Bullet Wizard – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill mb-2">
+        <i class="fa-solid fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Deterministic Fallback Templates &bull; Zero AI Calls &bull; No Invented Numbers
+      </span>
+      <h1 class="h2 fw-bold mb-1">Quantified Resume Bullet Wizard</h1>
+      <p class="text-muted mb-0">
+        Turn vague task descriptions into quantified bullets by answering up to five quick metric questions. Unknown numbers are omitted cleanly, and rough estimates are flagged so you never exaggerate by accident.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/bullet-rewriter" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-pen-nib me-1" aria-hidden="true"></i>Bullet Rewriter
+      </a>
+      <a href="/resume-builder" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-file-lines me-1" aria-hidden="true"></i>ATS Resume Builder
+      </a>
+    </div>
+  </div>
+
+  <div id="quantAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Task & 5 Metric Questions -->
+    <div class="col-lg-6">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="quantQuestionsHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="quantQuestionsHeading">
+            <i class="fa-solid fa-clipboard-list text-primary me-2" aria-hidden="true"></i>1. Answer Quick Questions About Your Task
+          </h2>
+        </div>
+        <div class="card-body">
+          <form id="bulletQuantifierForm" class="d-flex flex-column gap-3">
+            <div>
+              <label for="quantTaskAction" class="form-label small fw-semibold">What did you build, automate, or improve? <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                id="quantTaskAction"
+                name="task_action"
+                class="form-control form-control-sm"
+                maxlength="220"
+                placeholder="e.g., Built an automated CSV placement tracker and REST cache"
+                required
+              >
+            </div>
+
+            <div>
+              <label for="quantTools" class="form-label small fw-semibold">Tools / Stack Used (Optional)</label>
+              <input
+                type="text"
+                id="quantTools"
+                name="tools"
+                class="form-control form-control-sm"
+                maxlength="120"
+                placeholder="e.g., Python, FastAPI, Redis, PostgreSQL"
+              >
+            </div>
+
+            <div class="border-top pt-2">
+              <div class="small text-muted mb-2">
+                Leave any metric blank or enter <code>unknown</code> if you do not have verified numbers &mdash; unknown fields are omitted automatically.
+              </div>
+              <div class="d-flex flex-column gap-3">
+                {% for q in questions %}
+                <div class="p-3 rounded-3 bg-light border">
+                  <label for="q_{{ q.id }}" class="form-label small fw-bold text-dark mb-1">{{ loop.index }}. {{ q.label }}</label>
+                  <p class="small text-muted mb-2">{{ q.prompt }}</p>
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <input
+                      type="text"
+                      id="q_{{ q.id }}"
+                      name="{{ q.id }}"
+                      class="form-control form-control-sm flex-grow-1"
+                      maxlength="80"
+                      placeholder="{{ q.placeholder }}"
+                    >
+                    <div class="form-check ms-1">
+                      <input
+                        class="form-check-input"
+                        type="checkbox"
+                        id="guess_{{ q.id }}"
+                        name="{{ q.id }}_is_guess"
+                      >
+                      <label class="form-check-label small text-muted" for="guess_{{ q.id }}">Mark as estimate</label>
+                    </div>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <button type="submit" id="btnGenerateQuantBullets" class="btn btn-primary rounded-pill w-100">
+              <i class="fa-solid fa-sparkles me-2" aria-hidden="true"></i>Generate Two Bullet Options
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Two Bullet Options, Guess Flags & Edit/Copy Final Bullet -->
+    <div class="col-lg-6 d-flex flex-column gap-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="quantOptionsHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="quantOptionsHeading">
+            <i class="fa-solid fa-list-ol text-success me-2" aria-hidden="true"></i>2. Choose From Two Generated Options
+          </h2>
+        </div>
+        <div class="card-body d-flex flex-column gap-3" id="quantOptionsContainer">
+          <p class="small text-muted mb-0" id="quantOptionsPlaceholder">
+            Fill in your task and click <strong>Generate Two Bullet Options</strong> to compare two non-AI phrasing styles built strictly from the numbers you provided.
+          </p>
+        </div>
+      </section>
+
+      <section class="card border-0 shadow-sm rounded-4 d-none" id="guessFlagsSection" aria-labelledby="guessFlagsHeading">
+        <div class="card-header bg-warning-subtle border-bottom py-2">
+          <h2 class="h6 fw-bold mb-0 text-warning-emphasis" id="guessFlagsHeading">
+            <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Estimates / Guesses Flagged for Verification
+          </h2>
+        </div>
+        <div class="card-body small" id="guessFlagsContainer"></div>
+      </section>
+
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="finalBulletEditorHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="finalBulletEditorHeading">
+            <i class="fa-solid fa-pen-to-square text-primary me-2" aria-hidden="true"></i>3. Edit &amp; Copy Final Bullet
+          </h2>
+          <span class="badge bg-light text-secondary border" id="finalBulletCharBadge">0 chars</span>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div>
+            <label for="finalEditableBullet" class="form-label small fw-semibold">Final Resume Bullet (Editable)</label>
+            <textarea
+              id="finalEditableBullet"
+              class="form-control font-monospace small"
+              rows="4"
+              placeholder="Select Option 1 or Option 2 above, refine any wording, and copy to your resume..."
+            ></textarea>
+          </div>
+          <div class="small text-muted d-none" id="omittedFieldsSummary"></div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="btnCopyFinalQuantBullet" class="btn btn-success rounded-pill px-4">
+              <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy Final Bullet
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const form = document.getElementById("bulletQuantifierForm");
+    const alertBox = document.getElementById("quantAlertBanner");
+    const optionsContainer = document.getElementById("quantOptionsContainer");
+    const guessSection = document.getElementById("guessFlagsSection");
+    const guessContainer = document.getElementById("guessFlagsContainer");
+    const finalTextarea = document.getElementById("finalEditableBullet");
+    const charBadge = document.getElementById("finalBulletCharBadge");
+    const omittedSummary = document.getElementById("omittedFieldsSummary");
+    const copyBtn = document.getElementById("btnCopyFinalQuantBullet");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showBanner(msg, kind) {
+      if (!alertBox) return;
+      alertBox.className = "alert alert-" + (kind || "info");
+      alertBox.textContent = msg;
+      alertBox.classList.remove("d-none");
+    }
+
+    function updateCharCount() {
+      if (!finalTextarea || !charBadge) return;
+      charBadge.textContent = (finalTextarea.value || "").length + " chars";
+    }
+
+    if (finalTextarea) {
+      finalTextarea.addEventListener("input", updateCharCount);
+    }
+
+    if (form) {
+      form.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        const payload = {
+          task_action: document.getElementById("quantTaskAction").value,
+          tools: document.getElementById("quantTools").value,
+        };
+        {% for q in questions %}
+        payload["{{ q.id }}"] = document.getElementById("q_{{ q.id }}").value;
+        payload["{{ q.id }}_is_guess"] = Boolean(document.getElementById("guess_{{ q.id }}").checked);
+        {% endfor %}
+
+        const resp = await fetch("/api/bullet-quantifier/generate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showBanner(data.message || "Could not generate quantified bullets.", "danger");
+          return;
+        }
+
+        optionsContainer.innerHTML = (data.options || []).map((opt) =>
+          '<div class="border rounded-3 p-3 bg-light">' +
+          '  <div class="d-flex justify-content-between align-items-center gap-2 mb-2">' +
+          '    <strong class="small text-primary">' + escapeHtml(opt.label) + "</strong>" +
+          '    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill btn-use-quant-opt" data-bullet="' + escapeHtml(opt.text) + '">Use &amp; Edit</button>' +
+          "  </div>" +
+          '  <p class="small mb-0 font-monospace text-dark">' + escapeHtml(opt.text) + "</p>" +
+          "</div>"
+        ).join("");
+
+        if (data.options && data.options.length && finalTextarea) {
+          finalTextarea.value = data.options[0].text;
+          updateCharCount();
+        }
+
+        if (data.flagged_guesses && data.flagged_guesses.length) {
+          guessSection.classList.remove("d-none");
+          guessContainer.innerHTML = '<ul class="mb-0 ps-3">' + data.flagged_guesses.map((g) =>
+            '<li class="mb-1"><strong>' + escapeHtml(g.label) + ':</strong> ' + escapeHtml(g.reason) + "</li>"
+          ).join("") + "</ul>";
+        } else {
+          guessSection.classList.add("d-none");
+          guessContainer.innerHTML = "";
+        }
+
+        if (data.omitted_fields && data.omitted_fields.length) {
+          omittedSummary.classList.remove("d-none");
+          omittedSummary.textContent = "Omitted unknown/blank metrics (not guessed): " + data.omitted_fields.join(", ");
+        } else {
+          omittedSummary.classList.add("d-none");
+          omittedSummary.textContent = "";
+        }
+
+        showBanner("Generated two bullet options using fallback templates without inventing numbers.", "success");
+      });
+    }
+
+    document.addEventListener("click", function (evt) {
+      const btn = evt.target.closest(".btn-use-quant-opt");
+      if (!btn || !finalTextarea) return;
+      finalTextarea.value = btn.getAttribute("data-bullet") || "";
+      updateCharCount();
+      finalTextarea.focus();
+    });
+
+    if (copyBtn && finalTextarea) {
+      copyBtn.addEventListener("click", async function () {
+        const text = (finalTextarea.value || "").trim();
+        if (!text) {
+          showBanner("Select or enter a bullet first before copying.", "warning");
+          return;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            finalTextarea.select();
+            document.execCommand("copy");
+          }
+          showBanner("Final bullet copied to clipboard.", "success");
+        } catch (err) {
+          finalTextarea.select();
+          document.execCommand("copy");
+          showBanner("Final bullet copied to clipboard.", "success");
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

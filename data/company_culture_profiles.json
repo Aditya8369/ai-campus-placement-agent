@@ -1,0 +1,281 @@
+{
+  "title": "Company Culture Fit Guide & Questionnaire",
+  "last_reviewed": "2026-12-20",
+  "methodology_note": "Structured summaries compiled from official campus engineering blogs, career portals, and public hybrid/workplace policy disclosures. Always confirm team-specific hours and remote rules with your hiring manager before signing an offer.",
+  "dimensions": [
+    {
+      "id": "work_hours",
+      "label": "Work-Life Balance & Predictable Hours",
+      "short_label": "Work Hours",
+      "question": "How important are predictable 40-45 hr workweeks and low weekend/on-call pressure?",
+      "low_label": "1 — Open to intense sprint/on-call pace",
+      "high_label": "5 — Strongly prefer predictable hours & WLB"
+    },
+    {
+      "id": "learning",
+      "label": "Technical Learning & Early Ownership",
+      "short_label": "Learning",
+      "question": "What kind of engineering learning environment do you want early in your career?",
+      "low_label": "1 — Guided processes & standardized tooling",
+      "high_label": "5 — Deep architecture ownership & fast growth"
+    },
+    {
+      "id": "remote",
+      "label": "Remote & Hybrid Flexibility",
+      "short_label": "Remote / Hybrid",
+      "question": "How much flexibility do you need between remote work and in-office attendance?",
+      "low_label": "1 — Happy with 5-day on-site campus life",
+      "high_label": "5 — Strongly prefer remote or flexible hybrid"
+    },
+    {
+      "id": "stability",
+      "label": "Role Stability & Structured Progression",
+      "short_label": "Stability",
+      "question": "How much do you value low layoff sensitivity and predictable career bands?",
+      "low_label": "1 — Comfortable with high-bar, fast-changing teams",
+      "high_label": "5 — Prioritize high long-term job stability"
+    }
+  ],
+  "companies": [
+    {
+      "id": "microsoft",
+      "name": "Microsoft",
+      "category": "Product / Big Tech",
+      "dimensions": {
+        "work_hours": 5,
+        "learning": 5,
+        "remote": 4,
+        "stability": 4
+      },
+      "culture_notes": "Strong engineering mentorship, sustainable work-life balance across most product teams, flexible hybrid schedules (typically 2-3 days in office depending on team), and high technical depth on cloud/AI platforms.",
+      "watchouts": "Team culture can still vary between core Azure infrastructure on-call teams and developer tools divisions.",
+      "source": "Microsoft Careers & Early-in-Career Engineering Blog",
+      "source_url": "https://careers.microsoft.com/students/us/en",
+      "last_reviewed": "2026-12-18"
+    },
+    {
+      "id": "google",
+      "name": "Google",
+      "category": "Product / Big Tech",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 5,
+        "remote": 3,
+        "stability": 4
+      },
+      "culture_notes": "Exceptional engineering rigor, thorough design docs and code reviews, strong internal tooling, and global product scale; generally maintains a 3-day-in-office hybrid cadence.",
+      "watchouts": "Performance reviews are peer-calibrated and promotion bars take patience; team-matching shifts can alter project scope.",
+      "source": "Google Students & Early Career Engineering Portal",
+      "source_url": "https://buildyourfuture.withgoogle.com/",
+      "last_reviewed": "2026-12-18"
+    },
+    {
+      "id": "adobe",
+      "name": "Adobe",
+      "category": "Product / Big Tech",
+      "dimensions": {
+        "work_hours": 5,
+        "learning": 4,
+        "remote": 4,
+        "stability": 4
+      },
+      "culture_notes": "Known for steady product release cycles, respectful work hours, wellness days, and strong mentorship for campus hires working on creative/document cloud products.",
+      "watchouts": "Large legacy C++/web codebases in mature products may feel slower-moving than greenfield startups.",
+      "source": "Adobe Life & University Recruiting Guide",
+      "source_url": "https://www.adobe.com/careers/university.html",
+      "last_reviewed": "2026-12-15"
+    },
+    {
+      "id": "amazon",
+      "name": "Amazon",
+      "category": "Product / Big Tech",
+      "dimensions": {
+        "work_hours": 2,
+        "learning": 5,
+        "remote": 2,
+        "stability": 3
+      },
+      "culture_notes": "High end-to-end service ownership even as an SDE-1, heavy emphasis on operational excellence and Leadership Principles, and strict return-to-office expectations in most hubs.",
+      "watchouts": "On-call rotations and tight delivery timelines can create high workload pressure; strict performance calibration exists.",
+      "source": "Amazon University Recruiting & Day 1 Culture Portal",
+      "source_url": "https://www.amazon.jobs/en/teams/university-recruiting",
+      "last_reviewed": "2026-12-18"
+    },
+    {
+      "id": "flipkart",
+      "name": "Flipkart",
+      "category": "E-Commerce & Consumer Tech",
+      "dimensions": {
+        "work_hours": 3,
+        "learning": 5,
+        "remote": 2,
+        "stability": 3
+      },
+      "culture_notes": "Fast-paced scale challenges around supply chain, payments, and Big Billion Days peak traffic with high early responsibility and collaborative on-site squads.",
+      "watchouts": "Major sale events bring intense crunch periods and mostly in-office collaboration requirements.",
+      "source": "Flipkart Careers & Engineering Tech Blog",
+      "source_url": "https://www.flipkartcareers.com/",
+      "last_reviewed": "2026-12-12"
+    },
+    {
+      "id": "zoho",
+      "name": "Zoho",
+      "category": "Product Engineering / SaaS",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 4,
+        "remote": 2,
+        "stability": 5
+      },
+      "culture_notes": "Bootstrapped long-term outlook with high job security, strong product craftsmanship across SaaS suites, and close-knit campus teams in Chennai/regional hubs.",
+      "watchouts": "Largely expects regular in-office presence; internal proprietary frameworks reduce exposure to some public-cloud ecosystems.",
+      "source": "Zoho Careers & Campus Hiring FAQ",
+      "source_url": "https://www.zoho.com/careers/",
+      "last_reviewed": "2026-12-10"
+    },
+    {
+      "id": "deloitte",
+      "name": "Deloitte",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 3,
+        "learning": 4,
+        "remote": 3,
+        "stability": 4
+      },
+      "culture_notes": "Structured advisory and cloud engineering exposure across enterprise clients, polished stakeholder communication training, and hybrid project-dependent schedules.",
+      "watchouts": "Hours fluctuate around client go-live milestones; travel or client-site policies vary by engagement.",
+      "source": "Deloitte India Campus & Early Careers Portal",
+      "source_url": "https://www2.deloitte.com/in/en/careers/students.html",
+      "last_reviewed": "2026-12-10"
+    },
+    {
+      "id": "accenture",
+      "name": "Accenture",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 3,
+        "remote": 3,
+        "stability": 4
+      },
+      "culture_notes": "Broad exposure across cloud, enterprise SaaS, and digital projects with structured onboarding academies and defined promotion cycles.",
+      "watchouts": "Specific tech stack and hours depend heavily on assigned client unit after onboarding.",
+      "source": "Accenture Entry-Level Careers Portal",
+      "source_url": "https://www.accenture.com/in-en/careers/life-at-accenture/entry-level",
+      "last_reviewed": "2026-12-14"
+    },
+    {
+      "id": "tcs",
+      "name": "TCS",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 5,
+        "learning": 3,
+        "remote": 2,
+        "stability": 5
+      },
+      "culture_notes": "High employment stability, structured initial training, predictable routines across most units, and strong focus on campus onboarding with 5-day office attendance policies.",
+      "watchouts": "Project matching is largely allocation-driven (Prime/Digital vs Ninja tracks differ in depth), and increments are conservative.",
+      "source": "TCS Campus Hiring & Workplace Guidelines",
+      "source_url": "https://www.tcs.com/careers/india",
+      "last_reviewed": "2026-12-16"
+    },
+    {
+      "id": "infosys",
+      "name": "Infosys",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 3,
+        "remote": 3,
+        "stability": 5
+      },
+      "culture_notes": "Renowned Mysore campus foundation training, strong enterprise stability, and hybrid flexibility across several delivery centers once allocated.",
+      "watchouts": "Initial bench/training duration can delay hands-on production project ownership; SP/DSE roles offer sharper tech depth than standard tracks.",
+      "source": "Infosys Campus Connect & Early Careers Portal",
+      "source_url": "https://www.infosys.com/careers/graduates.html",
+      "last_reviewed": "2026-12-14"
+    },
+    {
+      "id": "capgemini",
+      "name": "Capgemini",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 3,
+        "remote": 3,
+        "stability": 4
+      },
+      "culture_notes": "Balanced enterprise delivery culture with European client standards, clear working hours in most pods, and certification incentives.",
+      "watchouts": "Deep system-level software engineering roles are rarer outside specialized engineering/cloud practices.",
+      "source": "Capgemini Early Careers India Guide",
+      "source_url": "https://www.capgemini.com/in-en/careers/",
+      "last_reviewed": "2026-12-11"
+    },
+    {
+      "id": "cognizant",
+      "name": "Cognizant",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 3,
+        "remote": 3,
+        "stability": 4
+      },
+      "culture_notes": "Structured GenC training pipeline, steady healthcare/BFSI domain exposure, and reasonable hybrid cadence in many delivery teams.",
+      "watchouts": "Support/maintenance allocations exist alongside development projects — clarify role expectations during project interviews.",
+      "source": "Cognizant GenC Campus Recruitment Portal",
+      "source_url": "https://careers.cognizant.com/india-en/students-and-graduates/",
+      "last_reviewed": "2026-12-11"
+    },
+    {
+      "id": "wipro",
+      "name": "Wipro",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 2,
+        "remote": 3,
+        "stability": 4
+      },
+      "culture_notes": "Established enterprise onboarding, predictable shift structures, and multi-domain stability across large global accounts.",
+      "watchouts": "Early project assignments may emphasize testing, QA, or L2/enterprise ops before core development openings.",
+      "source": "Wipro NextGen Campus Careers Portal",
+      "source_url": "https://careers.wipro.com/campus",
+      "last_reviewed": "2026-12-09"
+    },
+    {
+      "id": "hcltech",
+      "name": "HCLTech",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 3,
+        "remote": 2,
+        "stability": 4
+      },
+      "culture_notes": "Strong footprint in engineering R&D services, infrastructure, and enterprise SaaS operations with steady regional campus hubs.",
+      "watchouts": "Infrastructure/support accounts often require fixed on-site office rosters.",
+      "source": "HCLTech Campus & Early Career Programs",
+      "source_url": "https://www.hcltech.com/careers/campus-hiring",
+      "last_reviewed": "2026-12-09"
+    },
+    {
+      "id": "tech_mahindra",
+      "name": "Tech Mahindra",
+      "category": "IT Services & Consulting",
+      "dimensions": {
+        "work_hours": 4,
+        "learning": 2,
+        "remote": 3,
+        "stability": 4
+      },
+      "culture_notes": "Telecom, 5G, and enterprise integration exposure with stable mid-sized delivery teams across Pune, Noida, and Hyderabad.",
+      "watchouts": "Skill progression strongly depends on self-upskilling and moving off legacy telecom support assignments.",
+      "source": "Tech Mahindra Campus Recruitment Portal",
+      "source_url": "https://careers.techmahindra.com/",
+      "last_reviewed": "2026-12-08"
+    }
+  ]
+}
