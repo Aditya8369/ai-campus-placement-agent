@@ -22,6 +22,7 @@ def build_strict_csp_header(nonce: str) -> str:
         f"default-src 'self'; "
         f"script-src 'self' 'nonce-{nonce}'; "
         f"style-src 'self' 'unsafe-inline'; "
+        f"font-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; "
         f"object-src 'none'; "
         f"base-uri 'self';"
     )

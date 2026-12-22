@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-table-density="{{ table_density|default('comfortable') }}" data-density-student="{{ table_density_student_key|default('guest') }}">
 
 <head>
   <meta charset="UTF-8">
@@ -9,6 +9,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script src="{{ url_for('static', filename='js/table_density.js') }}"></script>
   <style>
     .question-card {
       transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -194,7 +195,8 @@
           for active search & filters
         {% endif %}
       </div>
-      <div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        {% include "_table_density_toggle.html" %}
         {% if current_query %}
           <span class="badge bg-secondary-subtle text-secondary rounded-pill me-1 small">
             Query: "{{ current_query }}"
@@ -235,7 +237,7 @@
     {% endif %}
 
     <!-- Questions Grid -->
-    <div class="row g-4" id="questionsContainer">
+    <div class="row g-4 density-comfortable-cards-view" id="questionsContainer">
       {% for q in questions %}
       <div class="col-12 question-item-col" data-id="{{ q.id }}" data-category="{{ q.category }}" data-difficulty="{{ q.difficulty }}">
         <div class="card question-card shadow-sm p-4 h-100">
@@ -333,6 +335,55 @@
       </div>
       {% endfor %}
     </div>
+
+    {% if questions %}
+    <!-- Compact Table View for Question Bank (#2446) -->
+    <div class="card border-0 bg-white rounded-4 shadow-sm overflow-hidden density-compact-table-view mb-4" id="questionBankTableWrapper">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 table-density-target" id="questionBankTable">
+          <thead class="table-light">
+            <tr>
+              <th>Question &amp; Key Takeaway</th>
+              <th>Category</th>
+              <th>Difficulty</th>
+              <th>Target Roles</th>
+              <th class="text-end">Favorite</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for q in questions %}
+            <tr data-id="{{ q.id }}" data-category="{{ q.category }}" data-difficulty="{{ q.difficulty }}">
+              <td>
+                <div class="fw-semibold text-dark">{{ q.question }}</div>
+                {% if q.key_takeaway %}
+                <div class="small text-muted">{{ q.key_takeaway }}</div>
+                {% endif %}
+              </td>
+              <td class="text-nowrap">
+                <span class="badge bg-secondary-subtle text-dark rounded-pill small">{{ q.category|title }}</span>
+              </td>
+              <td class="text-nowrap">
+                <span class="badge {% if q.difficulty == 'Easy' %}badge-diff-easy{% elif q.difficulty == 'Medium' %}badge-diff-medium{% elif q.difficulty == 'Hard' %}badge-diff-hard{% else %}bg-light text-secondary{% endif %} rounded-pill small">{{ q.difficulty }}</span>
+              </td>
+              <td class="small text-muted">{{ q.roles[:2]|join(', ') }}{% if q.roles|length > 2 %} +{{ q.roles|length - 2 }}{% endif %}</td>
+              <td class="text-end text-nowrap">
+                {% set is_fav = q.id in session_favorites %}
+                <button type="button"
+                  class="btn btn-sm rounded-pill px-3 py-1 btn-toggle-favorite {% if is_fav %}btn-fav-active{% else %}btn-outline-secondary{% endif %}"
+                  data-question-id="{{ q.id }}"
+                  data-is-fav="{{ 'true' if is_fav else 'false' }}"
+                  title="Mark as favorite for this session">
+                  <i class="fa-{% if is_fav %}solid{% else %}regular{% endif %} fa-star me-1 text-warning"></i>
+                  <span class="fav-label">{% if is_fav %}Favorited{% else %}Favorite{% endif %}</span>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
   </main>
 
   <!-- Favorites Modal -->
@@ -393,17 +444,21 @@
         });
         const data = await resp.json();
         if (data.success) {
-          if (data.is_favorite) {
-            favoritesSet.add(questionId);
-            btnEl.classList.add("btn-fav-active");
-            btnEl.classList.remove("btn-outline-secondary");
-            btnEl.innerHTML = '<i class="fa-solid fa-star me-1 text-warning"></i> <span class="fav-label">Favorited</span>';
-          } else {
-            favoritesSet.delete(questionId);
-            btnEl.classList.remove("btn-fav-active");
-            btnEl.classList.add("btn-outline-secondary");
-            btnEl.innerHTML = '<i class="fa-regular fa-star me-1 text-warning"></i> <span class="fav-label">Favorite</span>';
-          }
+          const matchingButtons = document.querySelectorAll(`.btn-toggle-favorite[data-question-id="${questionId}"]`);
+          const targets = matchingButtons.length > 0 ? matchingButtons : [btnEl];
+          targets.forEach(targetBtn => {
+            if (data.is_favorite) {
+              favoritesSet.add(questionId);
+              targetBtn.classList.add("btn-fav-active");
+              targetBtn.classList.remove("btn-outline-secondary");
+              targetBtn.innerHTML = '<i class="fa-solid fa-star me-1 text-warning"></i> <span class="fav-label">Favorited</span>';
+            } else {
+              favoritesSet.delete(questionId);
+              targetBtn.classList.remove("btn-fav-active");
+              targetBtn.classList.add("btn-outline-secondary");
+              targetBtn.innerHTML = '<i class="fa-regular fa-star me-1 text-warning"></i> <span class="fav-label">Favorite</span>';
+            }
+          });
           updateFavBadges();
         }
       } catch (err) {

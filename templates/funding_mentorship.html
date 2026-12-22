@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Scholarships, Fellowships &amp; Mentorship Directory – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<main class="container py-4 py-md-5" id="fundingDirectoryMain" style="max-width: 1120px;">
+  <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+        <i class="fa-solid fa-award me-1" aria-hidden="true"></i> Funding &amp; Mentorship Opportunities
+      </span>
+      <h1 class="h2 fw-bold mb-1">Funding &amp; Mentorship Programmes Directory</h1>
+      <p class="text-secondary mb-0">
+        Curated scholarships, fellowships, grants, and mentorship cohorts with verified deadlines and official links. Expired programmes stay hidden by default.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="badge bg-light text-dark border rounded-pill px-3 py-2" id="dirLastReviewedBadge">
+        Last reviewed: {{ directory.last_reviewed }}
+      </span>
+      <a href="/applications" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-calendar-check me-1" aria-hidden="true"></i> View Tracker
+      </a>
+    </div>
+  </header>
+
+  <!-- Combined Multi-Criteria Filter Bar -->
+  <section class="card border-0 shadow-sm rounded-4 p-4 mb-4" aria-labelledby="dir-filters-heading">
+    <h2 class="visually-hidden" id="dir-filters-heading">Filter Programmes</h2>
+
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md-3">
+        <label for="dirFilterYear" class="form-label small fw-semibold">Academic Year</label>
+        <select id="dirFilterYear" class="form-select form-select-sm">
+          <option value="all" selected>All Years</option>
+          {% for yr in directory.filter_options.years %}
+          <option value="{{ yr }}">{{ yr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label for="dirFilterGender" class="form-label small fw-semibold">Gender Focus</label>
+        <select id="dirFilterGender" class="form-select form-select-sm">
+          {% for opt in directory.filter_options.gender_options %}
+          <option value="{{ opt.key }}">{{ opt.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label for="dirFilterBranch" class="form-label small fw-semibold">Branch / Stream</label>
+        <select id="dirFilterBranch" class="form-select form-select-sm">
+          <option value="all" selected>All Branches</option>
+          {% for br in directory.filter_options.branches %}
+          <option value="{{ br }}">{{ br }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label for="dirFilterDeadline" class="form-label small fw-semibold">Deadline Window</label>
+        <select id="dirFilterDeadline" class="form-select form-select-sm">
+          {% for opt in directory.filter_options.deadline_windows %}
+          <option value="{{ opt.key }}">{{ opt.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="row g-3 align-items-center">
+      <div class="col-md-5">
+        <label for="dirSearchInput" class="visually-hidden">Search programmes</label>
+        <input
+          type="search"
+          id="dirSearchInput"
+          class="form-control form-control-sm"
+          placeholder="Search programme, provider, eligibility, or benefits..."
+        >
+      </div>
+      <div class="col-md-7 d-flex flex-wrap justify-content-md-end align-items-center gap-3">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="dirBookmarkedOnly">
+          <label class="form-check-label small fw-semibold" for="dirBookmarkedOnly">
+            Bookmarked Only (<span id="dirBookmarkedCount">{{ directory.bookmarked_count }}</span>)
+          </label>
+        </div>
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="dirIncludeExpired">
+          <label class="form-check-label small" for="dirIncludeExpired">
+            Show Expired (<span id="dirExpiredCount">{{ directory.expired_hidden_count }}</span>)
+          </label>
+        </div>
+        <span class="small text-secondary">
+          Showing <strong id="dirVisibleCount">{{ directory.visible_count }}</strong> of {{ directory.total_catalog_count }}
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Directory Listing Grid -->
+  <section aria-labelledby="dir-list-heading">
+    <h2 class="visually-hidden" id="dir-list-heading">Available Programmes</h2>
+    <div id="dirProgrammesGrid" class="row g-3"></div>
+  </section>
+
+  <div id="dirLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+</main>
+
+<script id="dirProgrammesDataJson" type="application/json">{{ directory.programmes|tojson }}</script>
+<script src="{{ url_for('static', filename='js/funding_mentorship.js') }}"></script>
+{% endblock %}

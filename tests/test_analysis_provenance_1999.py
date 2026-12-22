@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 import config
+from tests.factories import make_analysis
 from utils.analysis_export_service import (
     build_analysis_export_payload,
     export_analysis_to_json,
@@ -47,14 +48,14 @@ class AnalysisProvenance1999Tests(unittest.TestCase):
         self.assertEqual(result_payload["model_name"], "gemini-2.5-pro-custom")
         self.assertEqual(result_payload["generated_at"], "2026-12-16 09:30:00 UTC")
 
-        stored_record = {
-            "id": "ana-new-001",
-            "company_name": "Acme Corp",
-            "target_role": "Backend Engineer",
-            "resume_filename": "candidate.pdf",
-            "created_at": "2026-12-16 09:30:01",
-            "results": result_payload,
-        }
+        stored_record = make_analysis(
+            analysis_id="ana-new-001",
+            company_name="Acme Corp",
+            target_role="Backend Engineer",
+            resume_filename="candidate.pdf",
+            created_at="2026-12-16 09:30:01",
+            results=result_payload,
+        )
 
         # Mutate active config model after storage; view/export must use the stored model, not config.
         with mock.patch.object(config, "GEMINI_MODEL", "different-future-model-9.0"):
@@ -76,25 +77,24 @@ class AnalysisProvenance1999Tests(unittest.TestCase):
             self.assertEqual(pdf_ready["generated_at"], "2026-12-16 09:30:00 UTC")
 
     def test_legacy_records_show_unknown_instead_of_guessing_current_model_or_time(self):
-        legacy_with_db_timestamp = {
-            "id": "ana-legacy-001",
-            "company_name": "Legacy Corp",
-            "resume_filename": "old_resume.pdf",
-            "created_at": "2025-10-12 14:20:00",
-            "results": {
-                "resume_analysis": {"ats_score": 72, "summary": "Older saved result"},
-                "job_match": {"match_percentage": 68},
-            },
-        }
-        legacy_without_any_provenance = {
-            "id": "ana-legacy-002",
-            "company_name": "Older Corp",
-            "resume_filename": "very_old.pdf",
-            "results": {
-                "resume_analysis": {"ats_score": 65, "summary": "Very old saved result"},
-                "job_match": {"match_percentage": 60},
-            },
-        }
+        legacy_with_db_timestamp = make_analysis(
+            analysis_id="ana-legacy-001",
+            company_name="Legacy Corp",
+            resume_filename="old_resume.pdf",
+            created_at="2025-10-12 14:20:00",
+            ats_score=72,
+            summary="Older saved result",
+            match_percentage=68,
+        )
+        legacy_without_any_provenance = make_analysis(
+            analysis_id="ana-legacy-002",
+            company_name="Older Corp",
+            resume_filename="very_old.pdf",
+            ats_score=65,
+            summary="Very old saved result",
+            match_percentage=60,
+        )
+        legacy_without_any_provenance.pop("created_at", None)
 
         with mock.patch.object(config, "GEMINI_MODEL", "gemini-2.5-flash"):
             prov1 = extract_result_provenance(legacy_with_db_timestamp)

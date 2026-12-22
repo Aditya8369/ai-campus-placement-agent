@@ -123,6 +123,25 @@ def api_extempore_random_topic():
 def api_extempore_evaluate():
     """Evaluates spoken or typed extempore response across structure, filler words, and pace (#2215)."""
     from utils.extempore_practice_service import evaluate_extempore_attempt
+
+    student_id = flask_session.get("user_id") or "default_student"
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    try:
+        result = evaluate_extempore_attempt(
+            student_id=str(student_id),
+            topic_id=str(payload.get("topic_id") or "").strip(),
+            transcript=payload.get("transcript", ""),
+            duration_seconds=payload.get("duration_seconds", 60),
+            input_mode=str(payload.get("input_mode") or "typed"),
+        )
+        return jsonify({"success": True, "attempt": result}), 200
+    except (KeyError, ValueError) as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
 @practice_bp.route("/email-practice", methods=["GET"])
 def email_writing_practice_view():
     """Renders Workplace & Recruiter Email Writing Practice workspace (#2216)."""
@@ -165,19 +184,6 @@ def api_email_practice_evaluate():
         payload = request.form.to_dict() if request.form else {}
 
     try:
-        result = evaluate_case_submission(
-            case_id=str(payload.get("case_id") or "").strip(),
-            clarifying_questions=payload.get("clarifying_questions", ""),
-            framework_structure=payload.get("framework_structure", ""),
-            assumptions_and_math=payload.get("assumptions_and_math", ""),
-        )
-        return jsonify({"success": True, **result}), 200
-        res = evaluate_extempore_attempt(
-            student_id=str(student_id),
-            topic_id=str(payload.get("topic_id") or "").strip(),
-            transcript=payload.get("transcript", ""),
-            duration_seconds=payload.get("duration_seconds", 60),
-            input_mode=str(payload.get("input_mode") or "typed"),
         res = submit_email_practice_attempt(
             student_id=str(student_id),
             scenario_id=str(payload.get("scenario_id") or "").strip(),
