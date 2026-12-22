@@ -1,0 +1,628 @@
+{
+  "schema_version": "1.0",
+  "last_reviewed": "2026-12-20",
+  "programmes": [
+    {
+      "id": "prog-01",
+      "name": "Generation Google Scholarship (APAC)",
+      "provider": "Google",
+      "programme_type": "Scholarship",
+      "eligibility": "Full-time undergraduate students pursuing CS or closely related technical degrees.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Tuition award plus invitation to Google Scholars' Retreat.",
+      "deadline": "2027-03-15",
+      "official_url": "https://buildyourfuture.withgoogle.com/scholarships/generation-google-scholarship-apac",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-02",
+      "name": "Adobe India Women-in-Tech Scholarship",
+      "provider": "Adobe",
+      "programme_type": "Scholarship",
+      "eligibility": "Female students enrolled in B.Tech / M.Tech CS or ECE programmes with strong coding projects.",
+      "eligible_years": [
+        "3rd Year",
+        "4th Year",
+        "Postgrad"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Final-year tuition funding, summer internship opportunity, and Adobe engineer mentorship.",
+      "deadline": "2027-02-28",
+      "official_url": "https://www.adobe.com/in/lead/creativecloud/women-in-technology.html",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-03",
+      "name": "MLH Fellowship",
+      "provider": "Major League Hacking",
+      "programme_type": "Fellowship",
+      "eligibility": "Open to enrolled students and recent grads contributing to production open-source or SWE tracks.",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year",
+        "3rd Year",
+        "4th Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "All Branches"
+      ],
+      "benefits": "Educational stipend, 12-week maintainer mentorship, and portfolio projects.",
+      "deadline": "2027-01-31",
+      "official_url": "https://fellowship.mlh.io/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-04",
+      "name": "Google Summer of Code (GSoC)",
+      "provider": "Google Open Source",
+      "programme_type": "Fellowship",
+      "eligibility": "New open-source contributors aged 18+ enrolled or switching into open-source development.",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year",
+        "3rd Year",
+        "4th Year",
+        "Postgrad"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "All Branches"
+      ],
+      "benefits": "Competitive tiered project stipend and 12-to-22 week open-source organization mentorship.",
+      "deadline": "2027-04-02",
+      "official_url": "https://summerofcode.withgoogle.com/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-05",
+      "name": "Outreachy Internships",
+      "provider": "Software Freedom Conservancy",
+      "programme_type": "Mentorship",
+      "eligibility": "Underrepresented individuals in tech globally looking for paid remote open-source internships.",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year",
+        "3rd Year",
+        "4th Year",
+        "Postgrad"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "All Branches"
+      ],
+      "benefits": "USD 7,000 stipend, 3-month dedicated mentorship, and career coaching.",
+      "deadline": "2027-02-10",
+      "official_url": "https://www.outreachy.org/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-06",
+      "name": "Linux Foundation (LFX) Mentorship",
+      "provider": "The Linux Foundation",
+      "programme_type": "Mentorship",
+      "eligibility": "Students interested in CNCF, Kubernetes, Linux kernel, and cloud-native open source.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year",
+        "4th Year",
+        "Postgrad"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Paid monthly stipend and direct mentoring by CNCF / kernel maintainers.",
+      "deadline": "2027-02-15",
+      "official_url": "https://mentorship.lfx.linuxfoundation.org/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-07",
+      "name": "Microsoft Explore Programme",
+      "provider": "Microsoft",
+      "programme_type": "Mentorship",
+      "eligibility": "Early-year undergraduates interested in SWE and PM rotational mentorship.",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Paid 12-week rotational internship combining SWE, PM skills, and senior buddy pairing.",
+      "deadline": "2027-01-20",
+      "official_url": "https://careers.microsoft.com/v2/global/en/students",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-08",
+      "name": "Amazon Future Engineer Scholarship (India)",
+      "provider": "Amazon",
+      "programme_type": "Scholarship",
+      "eligibility": "First-year engineering undergraduates demonstrating financial need and strong academic merit.",
+      "eligible_years": [
+        "1st Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "INR 50,000/year multi-year scholarship, laptop support, and Amazon mentorship.",
+      "deadline": "2026-12-31",
+      "official_url": "https://www.amazonfutureengineer.in/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-09",
+      "name": "GitHub Campus Experts",
+      "provider": "GitHub Education",
+      "programme_type": "Fellowship",
+      "eligibility": "Student community builders actively running campus developer clubs or hackathons.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "All Branches"
+      ],
+      "benefits": "Training curriculum, event swag/grants, and global student leadership network.",
+      "deadline": "2027-02-20",
+      "official_url": "https://education.github.com/experts",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-10",
+      "name": "Uber She++ Mentorship",
+      "provider": "Uber",
+      "programme_type": "Mentorship",
+      "eligibility": "Second-year female B.Tech students across engineering institutions.",
+      "eligible_years": [
+        "2nd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Leadership workshops, DSA/interview prep mentorship, and early Uber internship track.",
+      "deadline": "2027-01-25",
+      "official_url": "https://www.uber.com/us/en/careers/teams/university/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-11",
+      "name": "Flipkart Girls Wanna Code",
+      "provider": "Flipkart",
+      "programme_type": "Mentorship",
+      "eligibility": "Women engineering students building software development skills across cohorts.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year",
+        "4th Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE",
+        "All Branches"
+      ],
+      "benefits": "Structured DSA/system-design mentorship and direct internship interview opportunities.",
+      "deadline": "2027-01-18",
+      "official_url": "https://www.flipkartcareers.com/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-12",
+      "name": "DESIS Ascend Educare",
+      "provider": "D. E. Shaw India",
+      "programme_type": "Mentorship",
+      "eligibility": "Women undergraduate engineering students entering second or third year.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "INR 50,000 stipend, 6-month CS fundamentals workshops, and D. E. Shaw mentorship.",
+      "deadline": "2027-01-15",
+      "official_url": "https://www.deshawindia.com/careers/desis-ascend-educare",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-13",
+      "name": "Visa Women in Tech Mentorship",
+      "provider": "Visa",
+      "programme_type": "Mentorship",
+      "eligibility": "Women students pursuing STEM bachelor's degrees targeting software and fintech engineering.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "1-on-1 engineering mentoring, fintech architecture talks, and internship consideration.",
+      "deadline": "2027-03-01",
+      "official_url": "https://www.visa.co.in/careers/university-recruiting.html",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-14",
+      "name": "Goldman Sachs Possibilities Summit",
+      "provider": "Goldman Sachs",
+      "programme_type": "Mentorship",
+      "eligibility": "Undergraduate students exploring quantitative, engineering, and analytics divisions.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "ECE/EE",
+        "All Branches"
+      ],
+      "benefits": "Multi-week skills workshops, mentor pairing, and early analyst recruiting access.",
+      "deadline": "2027-01-28",
+      "official_url": "https://www.goldmansachs.com/careers/students/programs-and-internships",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-15",
+      "name": "Reliance Foundation Undergraduate Scholarships",
+      "provider": "Reliance Foundation",
+      "programme_type": "Scholarship",
+      "eligibility": "First-year undergraduate students across all streams in India with household income eligibility.",
+      "eligible_years": [
+        "1st Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "ECE/EE",
+        "Mechanical/Civil",
+        "All Branches"
+      ],
+      "benefits": "Up to INR 2,00,000 award over the degree programme plus alumni network workshops.",
+      "deadline": "2027-01-10",
+      "official_url": "https://www.scholarships.reliancefoundation.org/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-16",
+      "name": "AICTE Pragati Scholarship for Girls",
+      "provider": "AICTE / Government of India",
+      "programme_type": "Scholarship",
+      "eligibility": "First- or second-year female students admitted to AICTE-approved technical diploma/degree courses.",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE",
+        "Mechanical/Civil",
+        "All Branches"
+      ],
+      "benefits": "INR 50,000 per annum tuition and study-material financial assistance.",
+      "deadline": "2026-12-30",
+      "official_url": "https://www.aicte-india.org/schemes/students-development-schemes/Pragati",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-17",
+      "name": "Kotak Kanya Scholarship",
+      "provider": "Kotak Education Foundation",
+      "programme_type": "Scholarship",
+      "eligibility": "Meritorious female Class 12 graduates entering professional STEM/engineering degree programmes.",
+      "eligible_years": [
+        "1st Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE",
+        "Mechanical/Civil",
+        "All Branches"
+      ],
+      "benefits": "Up to INR 1,50,000 per year tuition support and academic readiness mentorship.",
+      "deadline": "2027-01-05",
+      "official_url": "https://kotakeducation.org/kotak-kanya-scholarship/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-18",
+      "name": "DST INSPIRE Fellowship",
+      "provider": "Department of Science & Technology",
+      "programme_type": "Fellowship",
+      "eligibility": "Top-ranked STEM graduates pursuing full-time research or doctoral/postgrad tracks.",
+      "eligible_years": [
+        "4th Year",
+        "Postgrad"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "ECE/EE",
+        "Mechanical/Civil",
+        "All Branches"
+      ],
+      "benefits": "Monthly research fellowship grant plus annual contingency research allowance.",
+      "deadline": "2027-02-05",
+      "official_url": "https://online-inspire.gov.in/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-19",
+      "name": "NVIDIA Graduate Fellowship",
+      "provider": "NVIDIA",
+      "programme_type": "Fellowship",
+      "eligibility": "PhD and senior research students solving GPU, AI systems, architecture, or graphics problems.",
+      "eligible_years": [
+        "Postgrad"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Up to USD 60,000 research funding and summer internship inside NVIDIA Research.",
+      "deadline": "2027-03-20",
+      "official_url": "https://research.nvidia.com/graduate-fellowships",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-20",
+      "name": "Grace Hopper Celebration Student Scholarship",
+      "provider": "AnitaB.org",
+      "programme_type": "Scholarship",
+      "eligibility": "Women and non-binary undergraduates/postgrads pursuing computing or hardware engineering.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year",
+        "4th Year",
+        "Postgrad"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Conference registration grant, career fair access, and global mentoring sessions.",
+      "deadline": "2027-03-10",
+      "official_url": "https://ghc.anitab.org/attend/scholarships/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-21",
+      "name": "Atlassian Women in Tech Campus Connect",
+      "provider": "Atlassian",
+      "programme_type": "Mentorship",
+      "eligibility": "Women engineering students preparing for distributed-systems SWE interviews.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT"
+      ],
+      "benefits": "Live coding/system mentorship, resume clinics, and internship interview prep.",
+      "deadline": "2027-01-22",
+      "official_url": "https://www.atlassian.com/company/careers/students",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-22",
+      "name": "Qualcomm WeTech Global Scholars",
+      "provider": "Qualcomm & IIE",
+      "programme_type": "Scholarship",
+      "eligibility": "Women undergraduate students majoring in engineering and computer science.",
+      "eligible_years": [
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Financial scholarship plus six-month virtual 1-on-1 Qualcomm engineer mentoring.",
+      "deadline": "2027-02-18",
+      "official_url": "https://www.iie.org/programs/wetech/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-23",
+      "name": "Cisco ThingQbator Maker Grant",
+      "provider": "Cisco CSR",
+      "programme_type": "Grant",
+      "eligibility": "Student innovator teams building IoT, embedded, AI, or hardware social-impact prototypes.",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year",
+        "3rd Year",
+        "4th Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "ECE/EE",
+        "Mechanical/Civil",
+        "CS/IT"
+      ],
+      "benefits": "Prototype hardware seed grants, maker lab access, and startup mentorship.",
+      "deadline": "2027-02-25",
+      "official_url": "https://thingqbator.nasscomfoundation.org/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-24",
+      "name": "LinkedIn Wintathon & Campus Mentoring",
+      "provider": "LinkedIn",
+      "programme_type": "Mentorship",
+      "eligibility": "Women undergraduate tech students seeking backend and full-stack career mentorship.",
+      "eligible_years": [
+        "3rd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Hackathon coaching, engineer shadowing, and summer internship conversion track.",
+      "deadline": "2027-01-12",
+      "official_url": "https://careers.linkedin.com/Students",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-25",
+      "name": "Tata Capital Pankh Scholarship",
+      "provider": "Tata Capital",
+      "programme_type": "Scholarship",
+      "eligibility": "Undergraduate general & professional-degree students demonstrating financial need and academic merit.",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "ECE/EE",
+        "Mechanical/Civil",
+        "All Branches"
+      ],
+      "benefits": "Partial tuition reimbursement up to INR 50,000 per academic year.",
+      "deadline": "2027-01-14",
+      "official_url": "https://www.tatacapital.com/about-us/corporate-social-responsibility.html",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-26",
+      "name": "Intuit Augment Mentorship Cohort",
+      "provider": "Intuit",
+      "programme_type": "Mentorship",
+      "eligibility": "Third-year STEM undergraduates building customer-facing financial software skills.",
+      "eligible_years": [
+        "3rd Year"
+      ],
+      "gender_focus": "women_non_binary",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "Product architecture workshops and mock panel feedback from Intuit staff engineers.",
+      "deadline": "2027-02-01",
+      "official_url": "https://www.intuit.com/careers/programs/students/",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-27",
+      "name": "Siemens Scholarship Program",
+      "provider": "Siemens India",
+      "programme_type": "Scholarship",
+      "eligibility": "First-year engineering students from government colleges studying mechanical, electrical, or CS.",
+      "eligible_years": [
+        "1st Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "Mechanical/Civil",
+        "ECE/EE",
+        "CS/IT"
+      ],
+      "benefits": "Full annual tuition reimbursement, book allowance, and Siemens plant internships.",
+      "deadline": "2026-12-28",
+      "official_url": "https://www.siemens.com/in/en/company/sustainability/corporate-citizenship/siemens-scholarship-program.html",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-28",
+      "name": "Google STEP Internship Mentorship Cohort (2026)",
+      "provider": "Google",
+      "programme_type": "Mentorship",
+      "eligibility": "First- and second-year CS undergraduates (closed Autumn 2026 cohort).",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT"
+      ],
+      "benefits": "Paid 10-to-12 week software development training and Google engineer mentorship.",
+      "deadline": "2026-11-15",
+      "official_url": "https://buildyourfuture.withgoogle.com/programs/step",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-29",
+      "name": "JPMorgan Chase Code for Good Fellowship (2026)",
+      "provider": "JPMorgan Chase",
+      "programme_type": "Fellowship",
+      "eligibility": "Pre-final and final-year students partnering on non-profit tech sprints (closed Autumn 2026).",
+      "eligible_years": [
+        "3rd Year",
+        "4th Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "ECE/EE"
+      ],
+      "benefits": "24-hour engineering sprint with mentors and full-time/internship fast-track.",
+      "deadline": "2026-10-20",
+      "official_url": "https://careers.jpmorgan.com/global/en/students/programs/code-for-good",
+      "last_reviewed": "2026-12-20"
+    },
+    {
+      "id": "prog-30",
+      "name": "AWS AI & ML Scholarship Udacity Track (2026)",
+      "provider": "AWS",
+      "programme_type": "Scholarship",
+      "eligibility": "Underserved and underrepresented high school & undergrad students aged 16+ (closed Autumn 2026).",
+      "eligible_years": [
+        "1st Year",
+        "2nd Year",
+        "3rd Year"
+      ],
+      "gender_focus": "all",
+      "branches": [
+        "CS/IT",
+        "All Branches"
+      ],
+      "benefits": "Nanodegree tuition scholarship and weekly Ask-Me-Anything mentoring.",
+      "deadline": "2026-11-01",
+      "official_url": "https://aws.amazon.com/machine-learning/scholarship/",
+      "last_reviewed": "2026-12-20"
+    }
+  ]
+}
