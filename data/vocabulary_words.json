@@ -1,0 +1,1918 @@
+{
+  "schema_version": "1.0",
+  "last_reviewed": "2026-12-20",
+  "categories": [
+    {
+      "key": "business_interview",
+      "title": "Business & Interview Vocabulary",
+      "description": "Precision verbs and adjectives for resumes, behavioral answers, stakeholder updates, and technical trade-offs."
+    },
+    {
+      "key": "commonly_confused",
+      "title": "Commonly Confused Words",
+      "description": "Frequently mixed-up word pairs that often trip up verbal ability tests and written emails."
+    },
+    {
+      "key": "analytical_academic",
+      "title": "Verbal Ability & Analytical Reading",
+      "description": "High-frequency aptitude test vocabulary for reading comprehension, inference, and critical reasoning."
+    },
+    {
+      "key": "professional_communication",
+      "title": "Workplace Clarity & Communication",
+      "description": "Constructive, concise words for writing clear emails, presentations, and team discussions."
+    }
+  ],
+  "words": [
+    {
+      "id": "voc-001",
+      "word": "articulate",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To express ideas clearly and coherently.",
+      "example": "She articulated the API trade-offs calmly during her panel interview.",
+      "common_confusions": "Also used as an adjective meaning fluent and clear; avoid confusing with 'ambiguous'."
+    },
+    {
+      "id": "voc-002",
+      "word": "mitigate",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To make a risk, failure, or impact less severe.",
+      "example": "We added retry queues to mitigate payment gateway timeouts.",
+      "common_confusions": "Do not confuse with 'eliminate'—mitigation reduces severity rather than removing risk entirely."
+    },
+    {
+      "id": "voc-003",
+      "word": "synthesize",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To combine multiple facts or inputs into one coherent conclusion.",
+      "example": "I synthesized feedback from 30 user interviews into three product fixes.",
+      "common_confusions": "Distinct from 'summarize': synthesizing integrates sources rather than listing them one by one."
+    },
+    {
+      "id": "voc-004",
+      "word": "prioritize",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To order tasks or features by urgency and impact.",
+      "example": "We prioritized security patches ahead of cosmetic dashboard tweaks.",
+      "common_confusions": "Avoid saying 'more prioritize'; prioritization already means ranking."
+    },
+    {
+      "id": "voc-005",
+      "word": "bottleneck",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "A single stage or component that limits the throughput of a whole process.",
+      "example": "Database lock contention became the main bottleneck during checkout spikes.",
+      "common_confusions": "Refers to the slowest constraint in flow, not merely a bug."
+    },
+    {
+      "id": "voc-006",
+      "word": "scalability",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "The capability of a system or process to handle growing workload smoothly.",
+      "example": "Stateless worker pods improved horizontal scalability for peak campus drives.",
+      "common_confusions": "Often confused with 'elasticity' (which emphasizes shrinking automatically when demand drops)."
+    },
+    {
+      "id": "voc-007",
+      "word": "pragmatic",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Focused on practical, workable results rather than pure theory.",
+      "example": "Choosing a modular monolith was a pragmatic decision for our four-person team.",
+      "common_confusions": "Often confused with 'dogmatic' (rigidly theoretical—the opposite)."
+    },
+    {
+      "id": "voc-008",
+      "word": "concise",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Communicating complete meaning cleanly in few words.",
+      "example": "Keep STAR story setups concise so most time goes to actions and outcomes.",
+      "common_confusions": "Different from 'curt' or 'vague'—concise writing stays thorough while trimming fluff."
+    },
+    {
+      "id": "voc-009",
+      "word": "align",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To bring teams, goals, or plans into agreement.",
+      "example": "Engineering and product aligned on latency targets before sprint kickoff.",
+      "common_confusions": "Do not overuse without naming the concrete metric or goal agreed upon."
+    },
+    {
+      "id": "voc-010",
+      "word": "leverage",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To use an existing tool, skill, or advantage effectively for greater impact.",
+      "example": "We leveraged browser caching to cut API bandwidth by 40 percent.",
+      "common_confusions": "Prefer concrete verbs ('use', 'apply') if 'leverage' feels repetitive in prose."
+    },
+    {
+      "id": "voc-011",
+      "word": "delegate",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To entrust a specific task or responsibility to another team member.",
+      "example": "I delegated test fixture creation while documenting the schema contract.",
+      "common_confusions": "Different from 'relegate' (demote/assign to a lower status)."
+    },
+    {
+      "id": "voc-012",
+      "word": "proactive",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Acting ahead of anticipated problems rather than reacting afterward.",
+      "example": "Adding automated disk alerts was a proactive step before exams began.",
+      "common_confusions": "Opposite of 'reactive'; pair with an action taken early."
+    },
+    {
+      "id": "voc-013",
+      "word": "resilient",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Able to recover quickly from failures, delays, or disruptions.",
+      "example": "Circuit breakers made the notification service resilient during third-party outages.",
+      "common_confusions": "Different from 'rigid'—resilient systems bend or fall back gracefully."
+    },
+    {
+      "id": "voc-014",
+      "word": "consensus",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "General agreement reached among a group after discussion.",
+      "example": "After benchmarking both options, the team reached consensus on PostgreSQL.",
+      "common_confusions": "Do not spell 'concensus'; distinct from 'census' (population count)."
+    },
+    {
+      "id": "voc-015",
+      "word": "trade-off",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "A balanced compromise where gaining one benefit requires accepting another cost.",
+      "example": "Denormalizing reads speeds dashboards at the trade-off of extra write logic.",
+      "common_confusions": "Distinct from 'drawback'—a trade-off intentionally weighs costs against benefits."
+    },
+    {
+      "id": "voc-016",
+      "word": "ambiguous",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Open to more than one interpretation; unclear.",
+      "example": "The initial ticket was ambiguous, so I confirmed edge cases with QA first.",
+      "common_confusions": "Often confused with 'ambivalent' (having mixed personal feelings)."
+    },
+    {
+      "id": "voc-017",
+      "word": "feasible",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Practically achievable within given time, budget, or constraints.",
+      "example": "Shipping the MVP in two weeks was feasible once we scoped out custom billing.",
+      "common_confusions": "Distinct from 'possible'—feasible stresses realistic practicality."
+    },
+    {
+      "id": "voc-018",
+      "word": "benchmark",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "A standard measurement point used to compare performance or quality.",
+      "example": "We ran load tests against a 200ms p95 latency benchmark.",
+      "common_confusions": "Often confused with 'baseline' (starting state before changes)."
+    },
+    {
+      "id": "voc-019",
+      "word": "streamline",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To simplify a workflow by removing redundant steps.",
+      "example": "Template presets streamlined onboarding for new placement coordinators.",
+      "common_confusions": "Means simplifying structure cleanly, not cutting corners on quality."
+    },
+    {
+      "id": "voc-020",
+      "word": "granular",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Consisting of small, detailed parts rather than high-level totals.",
+      "example": "Role-based audit logs provided granular visibility into admin exports.",
+      "common_confusions": "Opposite of 'coarse' or 'high-level'."
+    },
+    {
+      "id": "voc-021",
+      "word": "holistic",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Considering the entire system and interconnections rather than isolated pieces.",
+      "example": "Profiling network and SQL queries together gave a holistic view of tail latency.",
+      "common_confusions": "Often confused with 'wholly' or restricted to alternative medicine outside tech."
+    },
+    {
+      "id": "voc-022",
+      "word": "robust",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Strong and reliable across unexpected inputs or edge conditions.",
+      "example": "Input validation made the CSV importer robust against malformed rows.",
+      "common_confusions": "Stronger than 'fast'—robust emphasizes handling errors cleanly."
+    },
+    {
+      "id": "voc-023",
+      "word": "viable",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Capable of working successfully in practice.",
+      "example": "SQLite with WAL mode remained viable for single-node campus deployments.",
+      "common_confusions": "Different from 'vital' (essential); viable means workable."
+    },
+    {
+      "id": "voc-024",
+      "word": "diligent",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Showing steady, thorough care and effort in work.",
+      "example": "Diligent regression checks caught an off-by-one bug before release.",
+      "common_confusions": "Distinct from 'vigilant' (alertly watching for danger)."
+    },
+    {
+      "id": "voc-025",
+      "word": "stakeholder",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "Any person or group affected by or invested in a project's outcome.",
+      "example": "Placement officers, recruiters, and students were key stakeholders in our portal redesign.",
+      "common_confusions": "Broader than 'shareholder' (financial stock owner)."
+    },
+    {
+      "id": "voc-026",
+      "word": "deliverable",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "A tangible output or artifact promised at the end of a milestone.",
+      "example": "Our week-one deliverable was the audited API specification.",
+      "common_confusions": "Name concrete outputs rather than vague effort."
+    },
+    {
+      "id": "voc-027",
+      "word": "cadence",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "A regular rhythm or recurring schedule of events.",
+      "example": "Our internship squad ran demos on a biweekly cadence.",
+      "common_confusions": "Means recurring rhythm, not speed alone."
+    },
+    {
+      "id": "voc-028",
+      "word": "retrospective",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "A structured review looking back at what went well and what to improve.",
+      "example": "In the post-hackathon retrospective, we noted missing API mock fixtures.",
+      "common_confusions": "Opposite in direction from 'prospective' (future-looking)."
+    },
+    {
+      "id": "voc-029",
+      "word": "escalate",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To raise a blocking issue or risk to higher authority or urgency.",
+      "example": "When staging certificates failed to renew, I escalated the ticket promptly.",
+      "common_confusions": "Means routing upward when blocked, not picking an argument."
+    },
+    {
+      "id": "voc-030",
+      "word": "reconcile",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To make two conflicting accounts, records, or requirements consistent.",
+      "example": "Nightly jobs reconcile payment webhooks against ledger entries.",
+      "common_confusions": "Different from 'console' (comfort someone)."
+    },
+    {
+      "id": "voc-031",
+      "word": "substantiate",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To support a claim with concrete evidence or metrics.",
+      "example": "Benchmark screenshots substantiated our claim of cutting cold starts in half.",
+      "common_confusions": "Stronger than 'state'; requires verifiable proof."
+    },
+    {
+      "id": "voc-032",
+      "word": "pivot",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To shift strategy meaningfully based on new evidence or constraints.",
+      "example": "After mentor feedback, we pivoted from a mobile app to an accessible web dashboard.",
+      "common_confusions": "Means an informed directional change, not random churn."
+    },
+    {
+      "id": "voc-033",
+      "word": "quantify",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To express an impact or result using numbers.",
+      "example": "Quantifying your resume bullets by response time saved makes achievements concrete.",
+      "common_confusions": "Opposite of keeping achievements purely qualitative."
+    },
+    {
+      "id": "voc-034",
+      "word": "refactor",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To restructure internal code cleanly without changing external behavior.",
+      "example": "We refactored duplicate validation checks into one shared helper.",
+      "common_confusions": "Refactoring should preserve behavior, unlike feature rewrites."
+    },
+    {
+      "id": "voc-035",
+      "word": "deprecate",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To mark an API or feature as outdated ahead of removal.",
+      "example": "Legacy XML endpoints were deprecated for one release cycle before retirement.",
+      "common_confusions": "Often confused with 'depreciate' (lose financial value)."
+    },
+    {
+      "id": "voc-036",
+      "word": "provision",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To allocate and configure compute, storage, or access resources.",
+      "example": "Terraform scripts provision staging containers identically on every branch.",
+      "common_confusions": "Also a noun meaning a clause in a contract or agreement."
+    },
+    {
+      "id": "voc-037",
+      "word": "audit",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "A systematic inspection of logs, code, security, or compliance.",
+      "example": "An access audit confirmed revoked share tokens immediately returned 404.",
+      "common_confusions": "Distinct from 'edit'—an audit inspects and verifies."
+    },
+    {
+      "id": "voc-038",
+      "word": "accountable",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Taking full ownership for outcomes, including mistakes and fixes.",
+      "example": "I remained accountable for post-release hotfixes after owning the parser module.",
+      "common_confusions": "Stronger than simply 'involved'—signals clear ownership."
+    },
+    {
+      "id": "voc-039",
+      "word": "initiative",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "The willingness to spot gaps and act independently.",
+      "example": "She showed initiative by automating test seed creation for new interns.",
+      "common_confusions": "Do not confuse with 'initial' (first)."
+    },
+    {
+      "id": "voc-040",
+      "word": "triage",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To sort incoming issues by severity and urgency so critical ones come first.",
+      "example": "We triaged morning support tickets before assigning sprint work.",
+      "common_confusions": "About prioritization under load, not solving every item immediately."
+    },
+    {
+      "id": "voc-041",
+      "word": "contingency",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "A backup plan prepared for an unexpected failure.",
+      "example": "We kept pre-recorded demo videos as a contingency for unstable Wi-Fi.",
+      "common_confusions": "Not a primary plan; specifically a fallback when conditions fail."
+    },
+    {
+      "id": "voc-042",
+      "word": "latency",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "The elapsed delay between a request and its first response.",
+      "example": "Adding an index reduced search endpoint latency from 420ms to 18ms.",
+      "common_confusions": "Often confused with 'throughput' (volume processed per unit time)."
+    },
+    {
+      "id": "voc-043",
+      "word": "throughput",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "The rate at which a system processes items or requests over time.",
+      "example": "Batch inserts lifted ingestion throughput to 5,000 rows per second.",
+      "common_confusions": "High throughput does not automatically guarantee low per-item latency."
+    },
+    {
+      "id": "voc-044",
+      "word": "idempotent",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Producing the same final state whether applied once or multiple times.",
+      "example": "Making payment retry endpoints idempotent prevents duplicate student charges.",
+      "common_confusions": "Do not confuse with 'stateless'—idempotent ops may update state safely once."
+    },
+    {
+      "id": "voc-045",
+      "word": "redundant",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Duplicated deliberately for failover resilience, or unnecessarily repetitive in writing.",
+      "example": "Redundant power feeds protect the Availability Zone; cut redundant words from emails.",
+      "common_confusions": "Positive in reliability engineering; negative in prose editing."
+    },
+    {
+      "id": "voc-046",
+      "word": "modular",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Built from independent, interchangeable components with clear boundaries.",
+      "example": "Keeping scoring rules modular let us test each rubric cleanly without Flask.",
+      "common_confusions": "Opposite of tightly coupled spaghetti design."
+    },
+    {
+      "id": "voc-047",
+      "word": "coherent",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Logically connected, consistent, and easy to follow.",
+      "example": "Your self-introduction should form a coherent arc from skills to target role.",
+      "common_confusions": "Often confused with 'inherent' (existing as a permanent trait)."
+    },
+    {
+      "id": "voc-048",
+      "word": "persuasive",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Able to convince listeners through clear logic and evidence.",
+      "example": "Her cost-benefit comparison offered a persuasive case for server caching.",
+      "common_confusions": "Different from 'pervasive' (spreading everywhere)."
+    },
+    {
+      "id": "voc-049",
+      "word": "diplomatic",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Handling sensitive disagreements with tact and respect.",
+      "example": "A diplomatic code review critiques logic clearly without attacking the author.",
+      "common_confusions": "Distinct from 'dogmatic' or passive."
+    },
+    {
+      "id": "voc-050",
+      "word": "candid",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Honest, straightforward, and transparent without harshness.",
+      "example": "A candid post-interview note helps identify recurring gaps rapidly.",
+      "common_confusions": "Candid implies constructive honesty, not rudeness."
+    },
+    {
+      "id": "voc-051",
+      "word": "versatile",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Able to adapt effectively across multiple tasks or tools.",
+      "example": "Strong SQL and HTTP debugging make full-stack candidates versatile.",
+      "common_confusions": "Do not confuse with 'volatile' (changing unpredictably)."
+    },
+    {
+      "id": "voc-052",
+      "word": "astute",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Showing sharp judgment and quick practical insight.",
+      "example": "Asking about data volume constraints early showed astute engineering intuition.",
+      "common_confusions": "Distinct from 'obtuse' (slow to understand)."
+    },
+    {
+      "id": "voc-053",
+      "word": "tenacious",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Persistent and determined when solving tough challenges.",
+      "example": "Tenacious debugging uncovered the daylight-saving comparison bug.",
+      "common_confusions": "Positive persistence; unlike 'stubborn', it adapts to clues."
+    },
+    {
+      "id": "voc-054",
+      "word": "exemplify",
+      "category": "business_interview",
+      "part_of_speech": "verb",
+      "meaning": "To serve as a clear real example of a principle.",
+      "example": "Sharing test traces cleanly exemplifies strong engineering ownership.",
+      "common_confusions": "Avoid 'example' as a verb—use 'exemplify' or 'illustrate'."
+    },
+    {
+      "id": "voc-055",
+      "word": "streamlined",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Simplified and organized cleanly for efficiency.",
+      "example": "A streamlined deployment checklist cut release errors to zero.",
+      "common_confusions": "Pairs well with measurable time saved."
+    },
+    {
+      "id": "voc-056",
+      "word": "benchmarking",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "Testing and comparing performance against defined standards.",
+      "example": "Before optimizing imports, run repeatable benchmarking first.",
+      "common_confusions": "Measure before refactoring so improvements stay verified."
+    },
+    {
+      "id": "voc-057",
+      "word": "feasibility",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "The degree to which an idea can realistically be built and operated.",
+      "example": "Our prototype verified technical feasibility within three days.",
+      "common_confusions": "Noun form of 'feasible'; do not spell 'feasability'."
+    },
+    {
+      "id": "voc-058",
+      "word": "interoperable",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Able to exchange and use data reliably across different tools or systems.",
+      "example": "Generating standard CycloneDX SBOMs keeps dependency reports interoperable.",
+      "common_confusions": "Stronger than 'compatible'—emphasizes open standards."
+    },
+    {
+      "id": "voc-059",
+      "word": "reproducible",
+      "category": "business_interview",
+      "part_of_speech": "adjective",
+      "meaning": "Able to yield the same result consistently when repeated.",
+      "example": "Pinned lockfiles keep CI builds reproducible across contributor machines.",
+      "common_confusions": "Critical for bug reports and deterministic test suites."
+    },
+    {
+      "id": "voc-060",
+      "word": "ownership",
+      "category": "business_interview",
+      "part_of_speech": "noun",
+      "meaning": "Taking responsibility end to end for design, quality, and follow-through.",
+      "example": "Managerial rounds focus heavily on ownership beyond assigned tickets.",
+      "common_confusions": "Demonstrate with decisions made when requirements were unclear."
+    },
+    {
+      "id": "voc-061",
+      "word": "affect",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To influence or produce a change in something.",
+      "example": "High latency can severely affect user retention on slow campus Wi-Fi.",
+      "common_confusions": "Usually a verb ('affect latency'); commonly confused with 'effect' (usually a noun meaning result)."
+    },
+    {
+      "id": "voc-062",
+      "word": "effect",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A result, consequence, or outcome of an action.",
+      "example": "The caching header had an immediate positive effect on response time.",
+      "common_confusions": "Commonly confused with 'affect' (verb); note 'effect' as a verb means 'bring about change'."
+    },
+    {
+      "id": "voc-063",
+      "word": "elicit",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To draw out a response, reaction, or information from someone.",
+      "example": "Targeted behavioral questions elicit concrete ownership examples.",
+      "common_confusions": "Frequently confused with 'illicit' (illegal or forbidden)."
+    },
+    {
+      "id": "voc-064",
+      "word": "illicit",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Forbidden by law, rules, or policy.",
+      "example": "Scraping protected credentials is an illicit access violation.",
+      "common_confusions": "Do not mix up with 'elicit' (draw out feedback or answers)."
+    },
+    {
+      "id": "voc-065",
+      "word": "complement",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To complete, enhance, or pair well with something else.",
+      "example": "Automated accessibility checks complement manual keyboard testing.",
+      "common_confusions": "Often confused with 'compliment' (to praise politely)."
+    },
+    {
+      "id": "voc-066",
+      "word": "compliment",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "An expression of praise, respect, or admiration.",
+      "example": "The interviewer paid a compliment on the clarity of the architecture diagram.",
+      "common_confusions": "Remember: 'complement' uses 'e' like 'complete'; 'compliment' uses 'i' like 'admire'."
+    },
+    {
+      "id": "voc-067",
+      "word": "discrete",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Individually separate and distinct.",
+      "example": "Break large PRs into discrete, reviewable commits.",
+      "common_confusions": "Often confused with 'discreet' (careful, tactful, and private)."
+    },
+    {
+      "id": "voc-068",
+      "word": "discreet",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Careful and tactful in speech or conduct to preserve privacy.",
+      "example": "Admin audit tools require discreet handling of student records.",
+      "common_confusions": "Remember 'discrete' separates the 't' with an 'e' (separate parts); 'discreet' keeps two 'e's together quietly."
+    },
+    {
+      "id": "voc-069",
+      "word": "eminent",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Famous, respected, and distinguished within a field.",
+      "example": "An eminent distributed-systems researcher delivered the keynote.",
+      "common_confusions": "Frequently confused with 'imminent' (about to happen soon)."
+    },
+    {
+      "id": "voc-070",
+      "word": "imminent",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "About to happen very soon.",
+      "example": "With the placement drive imminent, verify your document checklist today.",
+      "common_confusions": "Do not confuse with 'eminent' (distinguished) or 'inherent' (built-in)."
+    },
+    {
+      "id": "voc-071",
+      "word": "allude",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To refer indirectly or hint at something without stating it explicitly.",
+      "example": "She alluded to scalability lessons without naming confidential clients.",
+      "common_confusions": "Often confused with 'elude' (to escape or evade notice)."
+    },
+    {
+      "id": "voc-072",
+      "word": "elude",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To evade capture, understanding, or recall.",
+      "example": "The exact edge case continued to elude static tests until production logs appeared.",
+      "common_confusions": "Remember: 'allude' means refer; 'elude' means escape."
+    },
+    {
+      "id": "voc-073",
+      "word": "assure",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To promise confidently to a person in order to remove doubt.",
+      "example": "I assured the hiring team that my exam clash could be rescheduled cleanly.",
+      "common_confusions": "Assure a person; ensure an outcome; insure financial risk."
+    },
+    {
+      "id": "voc-074",
+      "word": "ensure",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To make certain that something happens.",
+      "example": "Setting PRAGMA foreign_keys=ON ensures child rows cannot become orphaned.",
+      "common_confusions": "Do not write 'insure' when you mean 'guarantee' an engineering outcome."
+    },
+    {
+      "id": "voc-075",
+      "word": "insure",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To cover against financial loss through an insurance policy.",
+      "example": "Companies insure critical cloud equipment against catastrophic damage.",
+      "common_confusions": "Distinct from 'ensure' (make sure) and 'assure' (reassure a person)."
+    },
+    {
+      "id": "voc-076",
+      "word": "empathy",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "The ability to understand and share another person's perspective or feelings.",
+      "example": "Accessibility reviews require genuine empathy for keyboard and screen-reader users.",
+      "common_confusions": "Broader than 'sympathy' (feeling pity or sorrow from a distance)."
+    },
+    {
+      "id": "voc-077",
+      "word": "sympathy",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "Feelings of care or sorrow for someone else's misfortune.",
+      "example": "Expressing sympathy politely is appropriate before offering logistical next steps.",
+      "common_confusions": "Different from 'empathy' (stepping into the other person's viewpoint)."
+    },
+    {
+      "id": "voc-078",
+      "word": "infer",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To deduce a conclusion from evidence rather than direct statement.",
+      "example": "From the 304 status header, we inferred the client cache was valid.",
+      "common_confusions": "Listeners/readers 'infer'; speakers/writers 'imply'."
+    },
+    {
+      "id": "voc-079",
+      "word": "imply",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To suggest something indirectly without stating it outright.",
+      "example": "Leaving error handling blank might imply unverified edge cases.",
+      "common_confusions": "Do not confuse 'imply' (hint/send) with 'infer' (deduce/receive)."
+    },
+    {
+      "id": "voc-080",
+      "word": "principle",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A fundamental rule, belief, or architectural guideline.",
+      "example": "Least privilege is a core engineering principle.",
+      "common_confusions": "Often confused with 'principal' (main/head of an institution or loan amount)."
+    },
+    {
+      "id": "voc-081",
+      "word": "principal",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "First in importance or main; as a noun, head of a school or primary investment.",
+      "example": "Timeout retries were the principal cause of duplicate queue tasks.",
+      "common_confusions": "Memory trick: 'principal' ends in '-pal' (a person/main one); 'principle' ends in '-le' like 'rule'."
+    },
+    {
+      "id": "voc-082",
+      "word": "precede",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To come before something in time, order, or sequence.",
+      "example": "Clarifying constraints should always precede writing system-design diagrams.",
+      "common_confusions": "Often confused with 'proceed' (to move forward/continue). Note exact spelling: pre-c-e-d-e."
+    },
+    {
+      "id": "voc-083",
+      "word": "proceed",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To move forward or continue an action.",
+      "example": "Once tests pass, proceed to commit and open the pull request.",
+      "common_confusions": "Notice '-ceed' vs '-cede' in 'precede'."
+    },
+    {
+      "id": "voc-084",
+      "word": "stationary",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Not moving; fixed in place.",
+      "example": "Sticky headers stay visible while surrounding feed cards stay stationary until scrolled.",
+      "common_confusions": "Confused with 'stationery' (paper, envelopes, office supplies — 'e' for envelopes)."
+    },
+    {
+      "id": "voc-085",
+      "word": "stationery",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "Writing paper, envelopes, and office supplies.",
+      "example": "Check whether printed resume stationery is required for the onsite drive.",
+      "common_confusions": "Remember 'e' in stationery matches 'envelope'; 'a' in stationary means 'at rest'."
+    },
+    {
+      "id": "voc-086",
+      "word": "censor",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To suppress or mask sensitive or prohibited content.",
+      "example": "Logging filters must censor API keys, emails, and phone numbers.",
+      "common_confusions": "Often confused with 'censure' (formal sharp criticism/reprimand)."
+    },
+    {
+      "id": "voc-087",
+      "word": "censure",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To express strong formal disapproval of an action.",
+      "example": "The governance committee may censure repeated breach of interview rules.",
+      "common_confusions": "Distinct from 'censor' (redact/block) and 'sensor' (hardware detector)."
+    },
+    {
+      "id": "voc-088",
+      "word": "continual",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Happening repeatedly with short breaks in between.",
+      "example": "Continual CI alerts prompted us to fix the flaky timeout.",
+      "common_confusions": "Contrast with 'continuous' (non-stop without interruption)."
+    },
+    {
+      "id": "voc-089",
+      "word": "continuous",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Continuing smoothly without any breaks or gaps.",
+      "example": "A continuous deployment pipeline ships verified commits steadily.",
+      "common_confusions": "Different from 'continual' (recurring frequently)."
+    },
+    {
+      "id": "voc-090",
+      "word": "disinterested",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Impartial, unbiased, and free from personal gain.",
+      "example": "Peer calibration panels rely on disinterested reviewers.",
+      "common_confusions": "Often misused as 'uninterested' (bored or indifferent)."
+    },
+    {
+      "id": "voc-091",
+      "word": "uninterested",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Lacking curiosity or concern; bored.",
+      "example": "Looking uninterested during a phone screen undermines otherwise strong answers.",
+      "common_confusions": "Distinct from 'disinterested' (objective and unbiased)."
+    },
+    {
+      "id": "voc-092",
+      "word": "altogether",
+      "category": "commonly_confused",
+      "part_of_speech": "adverb",
+      "meaning": "Completely, entirely, or considering everything together.",
+      "example": "Moving heavy imports into functions sped startup altogether.",
+      "common_confusions": "Different from 'all together' (everyone/everything gathered in one group)."
+    },
+    {
+      "id": "voc-093",
+      "word": "cite",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To quote or reference a verified source as evidence.",
+      "example": "Only cite symbol names and test numbers directly observed in output.",
+      "common_confusions": "Confused with 'site' (location/website) and 'sight' (vision)."
+    },
+    {
+      "id": "voc-094",
+      "word": "site",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A physical location or web address.",
+      "example": "Host the public portfolio on a fast, accessible site.",
+      "common_confusions": "Distinct from 'cite' (reference a source)."
+    },
+    {
+      "id": "voc-095",
+      "word": "device",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A piece of hardware or tool designed for a purpose.",
+      "example": "Test responsive layouts across both desktop and mobile devices.",
+      "common_confusions": "Noun ('device') vs verb ('devise' = invent/plan)."
+    },
+    {
+      "id": "voc-096",
+      "word": "devise",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To invent, formulate, or carefully plan a solution.",
+      "example": "We devised a deterministic offline quiz scorer without external APIs.",
+      "common_confusions": "Verb spelled with '-s-' vs noun 'device' with '-c-'."
+    },
+    {
+      "id": "voc-097",
+      "word": "envelop",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To wrap around or surround completely.",
+      "example": "Wrap database handlers in clean error blocks rather than letting panics envelop requests.",
+      "common_confusions": "Missing trailing 'e' vs noun 'envelope' (paper sleeve)."
+    },
+    {
+      "id": "voc-098",
+      "word": "envelope",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A folded paper cover for a letter, or a technical wrapper payload.",
+      "example": "Signed webhook payloads arrive inside a standard JSON envelope.",
+      "common_confusions": "Add trailing 'e' for the noun; omit it for the verb 'envelop'."
+    },
+    {
+      "id": "voc-099",
+      "word": "flaunt",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To show off boastfully.",
+      "example": "Good answers demonstrate skill cleanly rather than flaunting jargon.",
+      "common_confusions": "Frequently confused with 'flout' (to openly defy a rule)."
+    },
+    {
+      "id": "voc-100",
+      "word": "flout",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To openly disregard or break a rule or convention.",
+      "example": "Skipping input sanitization flouts basic security hygiene.",
+      "common_confusions": "Do not say 'flaunt the rules' when you mean 'flout the rules'."
+    },
+    {
+      "id": "voc-101",
+      "word": "hoard",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To accumulate and hide away supplies or data excessively.",
+      "example": "Do not hoard temporary PII logs beyond retention limits.",
+      "common_confusions": "Often confused with 'horde' (a large crowd of people)."
+    },
+    {
+      "id": "voc-102",
+      "word": "horde",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A large crowd or throng.",
+      "example": "Career-fair booths attract a horde of graduating students at noon.",
+      "common_confusions": "Distinct from 'hoard' (amass/store away)."
+    },
+    {
+      "id": "voc-103",
+      "word": "loath",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Reluctant or unwilling to do something.",
+      "example": "Teams are loath to enable unreviewed auto-migrations on production DBs.",
+      "common_confusions": "Adjective 'loath' vs verb 'loathe' (intense dislike)."
+    },
+    {
+      "id": "voc-104",
+      "word": "loathe",
+      "category": "commonly_confused",
+      "part_of_speech": "verb",
+      "meaning": "To feel intense disgust or strong dislike for.",
+      "example": "Recruiters loathe copy-pasted generic emails with wrong company names.",
+      "common_confusions": "Do not omit the final 'e' when using it as a verb."
+    },
+    {
+      "id": "voc-105",
+      "word": "prerequisite",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A prior condition required before proceeding.",
+      "example": "Verifying SQLite integrity is a prerequisite before replacing live backups.",
+      "common_confusions": "Confused with 'perquisite' ('perk' or bonus privilege of a job)."
+    },
+    {
+      "id": "voc-106",
+      "word": "perquisite",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A non-salary privilege or perk attached to a role.",
+      "example": "Remote learning stipends are a valued perquisite in graduate roles.",
+      "common_confusions": "Shortened in casual speech to 'perk'; different from required 'prerequisite'."
+    },
+    {
+      "id": "voc-107",
+      "word": "prospective",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Expected or likely to happen in the future; potential.",
+      "example": "Prepare tailored portfolio links for prospective employers.",
+      "common_confusions": "Confused with 'perspective' (point of view) and 'retrospective' (past review)."
+    },
+    {
+      "id": "voc-108",
+      "word": "perspective",
+      "category": "commonly_confused",
+      "part_of_speech": "noun",
+      "meaning": "A mental viewpoint or way of evaluating a situation.",
+      "example": "Mock interviews with a tough persona teach a calm candidate perspective.",
+      "common_confusions": "Do not write 'prospective' when referring to a point of view."
+    },
+    {
+      "id": "voc-109",
+      "word": "reluctant",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Hesitant or unwilling to take an action.",
+      "example": "Students are often reluctant to ask for exam adjustments without clear examples.",
+      "common_confusions": "Distinct from 'reticent' (quiet/reserved about sharing thoughts)."
+    },
+    {
+      "id": "voc-110",
+      "word": "reticent",
+      "category": "commonly_confused",
+      "part_of_speech": "adjective",
+      "meaning": "Inclined to stay silent or reveal little about personal details.",
+      "example": "Candidates may remain reticent about medical details, and disclosure is optional.",
+      "common_confusions": "Specifically describes staying quiet/reserved, not general reluctance to act."
+    },
+    {
+      "id": "voc-111",
+      "word": "anomaly",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "Something that deviates from the expected rule or normal pattern.",
+      "example": "Telemetry flagged an unusual CPU spike as a deployment anomaly.",
+      "common_confusions": "Always check whether an anomaly is real error or normal seasonal variance."
+    },
+    {
+      "id": "voc-112",
+      "word": "arbitrary",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Based on random choice or personal whim rather than reason.",
+      "example": "Avoid arbitrary magic timeouts without measuring p99 latency.",
+      "common_confusions": "Opposite of systematic or rule-driven."
+    },
+    {
+      "id": "voc-113",
+      "word": "assert",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To state a fact or condition confidently; in testing, verify expected outcomes.",
+      "example": "Integration tests assert that no orphaned child rows remain after deletion.",
+      "common_confusions": "Stronger than 'suggest'; claim must hold true."
+    },
+    {
+      "id": "voc-114",
+      "word": "caveat",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "A warning or limiting condition attached to a statement or plan.",
+      "example": "The 99% score carries the caveat that it ran against mocked fixtures.",
+      "common_confusions": "Always surface caveats honestly instead of overpromising."
+    },
+    {
+      "id": "voc-115",
+      "word": "conjecture",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "An opinion or conclusion formed on incomplete information; guesswork.",
+      "example": "Avoid conjecture in incident postmortems—report only observed metrics.",
+      "common_confusions": "Distinct from 'hypothesis' (testable explanation backed by investigation)."
+    },
+    {
+      "id": "voc-116",
+      "word": "corroborate",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To confirm or give independent support to a claim or finding.",
+      "example": "Query EXPLAIN plans corroborated our suspicion of a missing index.",
+      "common_confusions": "Do not confuse with 'collaborate' (work together)."
+    },
+    {
+      "id": "voc-117",
+      "word": "deduce",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To arrive at a specific conclusion logically from general facts.",
+      "example": "From the stack trace line number, we deduced the import order broke.",
+      "common_confusions": "Often confused with 'induce' (persuade or bring about)."
+    },
+    {
+      "id": "voc-118",
+      "word": "dichotomy",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "A sharp division into two contrasting or opposing categories.",
+      "example": "Move beyond the false dichotomy between speed and accessibility—clean HTML offers both.",
+      "common_confusions": "Refers specifically to a split into two parts."
+    },
+    {
+      "id": "voc-119",
+      "word": "discrepancy",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "An unexpected difference between two figures or accounts that should match.",
+      "example": "There was a timestamp discrepancy across midnight due to naive datetimes.",
+      "common_confusions": "Use when two records conflict; stronger than minor style variation."
+    },
+    {
+      "id": "voc-120",
+      "word": "empirical",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Based on observation, measurement, and experiment rather than pure theory.",
+      "example": "Record empirical before-and-after timings when optimizing startup imports.",
+      "common_confusions": "Opposite of purely theoretical speculation."
+    },
+    {
+      "id": "voc-121",
+      "word": "equitable",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Fair and impartial to all participants.",
+      "example": "Clear rubrics keep technical grading equitable across interviewers.",
+      "common_confusions": "Means fair proportionality, not necessarily identical treatment in every case."
+    },
+    {
+      "id": "voc-122",
+      "word": "erratic",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Irregular, unpredictable, and inconsistent.",
+      "example": "Unsynchronized clocks caused erratic retry backoffs across nodes.",
+      "common_confusions": "Often confused with 'static' or 'erotic'—means unpredictable."
+    },
+    {
+      "id": "voc-123",
+      "word": "exacerbate",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To make an existing problem or negative condition worse.",
+      "example": "Retrying failed webhooks without jitter can exacerbate server overload.",
+      "common_confusions": "Opposite of 'mitigate' or 'alleviate'."
+    },
+    {
+      "id": "voc-124",
+      "word": "explicit",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Stated clearly and directly, leaving no room for guesswork.",
+      "example": "Keep configuration allowlists explicit with written reasons for each entry.",
+      "common_confusions": "Opposite of 'implicit' (implied without stating directly)."
+    },
+    {
+      "id": "voc-125",
+      "word": "extrapolate",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To extend known trends cautiously to estimate unknown future cases.",
+      "example": "Do not extrapolate mock unit timings as full production benchmarks.",
+      "common_confusions": "Extrapolation beyond observed ranges weakens reliability."
+    },
+    {
+      "id": "voc-126",
+      "word": "fallacy",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "A mistaken belief or flawed logical argument.",
+      "example": "Assuming local speed matches campus 3G networks is a common testing fallacy.",
+      "common_confusions": "Do not confuse with 'fantasy'—a fallacy specifically breaks logic."
+    },
+    {
+      "id": "voc-127",
+      "word": "fluctuate",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To rise and fall irregularly over time.",
+      "example": "Campus drive attendance can fluctuate sharply across exam weeks.",
+      "common_confusions": "Means varying up and down, not moving solely in one direction."
+    },
+    {
+      "id": "voc-128",
+      "word": "implicit",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Understood or implied though not stated explicitly.",
+      "example": "Tests exposed an implicit assumption that default timezones were UTC.",
+      "common_confusions": "Opposite of 'explicit'; implicit assumptions often hide bugs."
+    },
+    {
+      "id": "voc-129",
+      "word": "inadvertent",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Done unintentionally or through oversight.",
+      "example": "An inadvertent duplicate CSS rule inflated bundle size.",
+      "common_confusions": "Means accidental, never deliberate."
+    },
+    {
+      "id": "voc-130",
+      "word": "incentive",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "Something that motivates or encourages a specific behavior.",
+      "example": "Good error messages give contributors a clear incentive to run checks locally.",
+      "common_confusions": "Different from 'initiative' (proactive action)."
+    },
+    {
+      "id": "voc-131",
+      "word": "incongruous",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Out of place or inconsistent with the surrounding context.",
+      "example": "Returning HTML error pages from a JSON REST endpoint looks incongruous.",
+      "common_confusions": "Opposite of harmonious or consistent."
+    },
+    {
+      "id": "voc-132",
+      "word": "inevitable",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Certain to happen; unavoidable.",
+      "example": "Network timeouts are inevitable at scale, so graceful degradation matters.",
+      "common_confusions": "Check whether a risk is truly inevitable vs preventable."
+    },
+    {
+      "id": "voc-133",
+      "word": "inherent",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Existing as a natural, permanent part of something.",
+      "example": "Floating-point rounding is inherent to IEEE 754 binary representations.",
+      "common_confusions": "Often confused with 'coherent' (clear and logical)."
+    },
+    {
+      "id": "voc-134",
+      "word": "inhibit",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To hinder, restrain, or slow down a process.",
+      "example": "Heavy synchronous startup imports inhibit fast test feedback.",
+      "common_confusions": "Opposite of 'facilitate' or 'accelerate'."
+    },
+    {
+      "id": "voc-135",
+      "word": "nuance",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "A subtle distinction or shade of meaning.",
+      "example": "Understanding read-committed vs repeatable-read nuance prevents subtle race bugs.",
+      "common_confusions": "Do not omit nuance when comparing architectural options."
+    },
+    {
+      "id": "voc-136",
+      "word": "objective",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Unbiased and grounded in verifiable facts rather than feelings.",
+      "example": "Scoring criteria should rely on objective evidence instead of vague impressions.",
+      "common_confusions": "Opposite of 'subjective'; also a noun meaning goal."
+    },
+    {
+      "id": "voc-137",
+      "word": "obsolete",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Out of date and no longer used or supported.",
+      "example": "Modern Python dates render naive utcnow calls obsolete.",
+      "common_confusions": "Distinct from 'absolute' (complete/unconditional)."
+    },
+    {
+      "id": "voc-138",
+      "word": "paradox",
+      "category": "analytical_academic",
+      "part_of_speech": "noun",
+      "meaning": "A seemingly contradictory statement that reveals an underlying truth.",
+      "example": "Adding more indexes slows writes even while speeding reads—a classic DB paradox.",
+      "common_confusions": "Different from a simple syntax bug; reflects competing forces."
+    },
+    {
+      "id": "voc-139",
+      "word": "plausible",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Seeming reasonable or believable at first glance.",
+      "example": "Never fill unverified test results with merely plausible guesses.",
+      "common_confusions": "Plausible does not equal verified truth."
+    },
+    {
+      "id": "voc-140",
+      "word": "preclude",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To prevent something from happening or make it impossible.",
+      "example": "Strict client-side generation precludes storing links on third-party servers.",
+      "common_confusions": "Stronger than 'discourage'; precluding rules something out entirely."
+    },
+    {
+      "id": "voc-141",
+      "word": "prevalent",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Widespread in a particular area or period.",
+      "example": "Async race conditions are prevalent when rapid searches omit request cancellation.",
+      "common_confusions": "Check spelling: 'pre-v-a-l-e-n-t'."
+    },
+    {
+      "id": "voc-142",
+      "word": "profuse",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Abundant or excessive in amount.",
+      "example": "Profuse debug logs can accidentally expose user inputs unless filtered.",
+      "common_confusions": "Can carry a caution against excessiveness."
+    },
+    {
+      "id": "voc-143",
+      "word": "refute",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To prove a statement or hypothesis false with evidence.",
+      "example": "End-to-end browser tests refuted the claim that passing unit tests guaranteed signup.",
+      "common_confusions": "Stronger than 'deny' or 'reject'—requires disproving with evidence."
+    },
+    {
+      "id": "voc-144",
+      "word": "reiterate",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To repeat a point clearly for emphasis or clarity.",
+      "example": "Reiterate your key ownership takeaway in the closing interview summary.",
+      "common_confusions": "Means repeat meaningfully, not just copy-paste noise."
+    },
+    {
+      "id": "voc-145",
+      "word": "rudimentary",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Involving basic, foundational principles or early incomplete form.",
+      "example": "Even a rudimentary backup test catches broken file permissions early.",
+      "common_confusions": "Can mean foundational or overly basic depending on context."
+    },
+    {
+      "id": "voc-146",
+      "word": "scrutinize",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To examine something closely and critically.",
+      "example": "Always scrutinize third-party webhooks for signature verification.",
+      "common_confusions": "Thorough inspection, stronger than 'skim'."
+    },
+    {
+      "id": "voc-147",
+      "word": "sporadic",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Occurring occasionally and at irregular intervals.",
+      "example": "Sporadic test failures often point to timing sleeps or shared mutable state.",
+      "common_confusions": "Similar to 'intermittent'; opposite of steady/constant."
+    },
+    {
+      "id": "voc-148",
+      "word": "stringent",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Strict, precise, and rigorous.",
+      "example": "Release builds enforce stringent deprecation checks.",
+      "common_confusions": "Applies to standards or rules; opposite of lenient."
+    },
+    {
+      "id": "voc-149",
+      "word": "subjective",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Based on personal opinions, tastes, or perceptions.",
+      "example": "Supplement subjective culture notes with verified public sources.",
+      "common_confusions": "Opposite of 'objective'."
+    },
+    {
+      "id": "voc-150",
+      "word": "succinct",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Brief and clearly expressed without wasted words.",
+      "example": "Deliver a succinct 60-second summary before diving into technical details.",
+      "common_confusions": "Synonym of 'concise'; notice the double 'c' spelling."
+    },
+    {
+      "id": "voc-151",
+      "word": "superficial",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Existing only on the surface; lacking depth.",
+      "example": "Rote memorization produces superficial answers when interviewers ask why.",
+      "common_confusions": "Opposite of 'thorough' or 'in-depth'."
+    },
+    {
+      "id": "voc-152",
+      "word": "surmise",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To suppose something is true without full proof.",
+      "example": "Do not surmise API errors—read the actual HTTP response body.",
+      "common_confusions": "Similar to 'infer' with weaker evidence."
+    },
+    {
+      "id": "voc-153",
+      "word": "tangible",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Clear, real, and concrete enough to see or measure.",
+      "example": "Shipping an accessible live demo provides tangible proof of product engineering.",
+      "common_confusions": "Opposite of 'abstract' or vague."
+    },
+    {
+      "id": "voc-154",
+      "word": "tenable",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Able to be defended logically against criticism.",
+      "example": "Ignoring foreign-key constraints is not a tenable strategy for relational data.",
+      "common_confusions": "Do not confuse with 'vulnerable' or 'tentative'."
+    },
+    {
+      "id": "voc-155",
+      "word": "transient",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Lasting only for a brief time; temporary.",
+      "example": "Exponential backoff helps recover gracefully from transient DNS blips.",
+      "common_confusions": "Opposite of 'persistent' or permanent."
+    },
+    {
+      "id": "voc-156",
+      "word": "ubiquitous",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Present or found everywhere.",
+      "example": "JSON APIs have become ubiquitous across modern web backends.",
+      "common_confusions": "Pronounced 'yoo-BIK-wi-tus'; stronger than 'common'."
+    },
+    {
+      "id": "voc-157",
+      "word": "underscore",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To emphasize the importance of something clearly.",
+      "example": "Recruiter rubrics underscore clarity, brevity, and calm honesty.",
+      "common_confusions": "Same spelling as the '_' character noun."
+    },
+    {
+      "id": "voc-158",
+      "word": "unprecedented",
+      "category": "analytical_academic",
+      "part_of_speech": "adjective",
+      "meaning": "Never done or observed previously.",
+      "example": "Rapid shift to remote screening created unprecedented demand for self-prep tools.",
+      "common_confusions": "Do not misspell or confuse with 'unsubstantiated'."
+    },
+    {
+      "id": "voc-159",
+      "word": "validate",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To check or prove accuracy, compliance, or effectiveness.",
+      "example": "Validate CSV headers and row limits before importing questions.",
+      "common_confusions": "Distinct from 'evaluate' (judge quality/value)."
+    },
+    {
+      "id": "voc-160",
+      "word": "warrant",
+      "category": "analytical_academic",
+      "part_of_speech": "verb",
+      "meaning": "To justify or make a particular response necessary.",
+      "example": "Critical vulnerabilities in base images warrant failing the release workflow.",
+      "common_confusions": "Also a noun meaning justification or legal authorization."
+    },
+    {
+      "id": "voc-161",
+      "word": "abridge",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To shorten a text while retaining its essential meaning.",
+      "example": "Abridge verbose bullet points into one-line impact statements.",
+      "common_confusions": "Does not remove core facts—unlike cutting arbitrarily."
+    },
+    {
+      "id": "voc-162",
+      "word": "accommodate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To provide space, adjustments, or flexibility for someone's needs.",
+      "example": "Hiring teams can accommodate accessible formats cleanly when notified early.",
+      "common_confusions": "Watch double 'c' and double 'm' spelling."
+    },
+    {
+      "id": "voc-163",
+      "word": "accumulate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To gather or build up gradually over time.",
+      "example": "Log mock interview notes after each round so patterns accumulate usefully.",
+      "common_confusions": "Often pairs with technical debt or longitudinal metrics."
+    },
+    {
+      "id": "voc-164",
+      "word": "acknowledge",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To recognize receipt or admit the validity of something.",
+      "example": "Acknowledge reviewer feedback promptly before pushing fixes.",
+      "common_confusions": "Important polite opening in interview scheduling replies."
+    },
+    {
+      "id": "voc-165",
+      "word": "adhere",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To follow or stick closely to rules, guides, or schedules.",
+      "example": "Adhere to style guides so automated format checks pass consistently.",
+      "common_confusions": "Takes 'to': adhere TO standards."
+    },
+    {
+      "id": "voc-166",
+      "word": "advocate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To publicly support or recommend a solution or group.",
+      "example": "Senior engineers advocate for keyboard-accessible UI defaults from day one.",
+      "common_confusions": "Stress pattern shifts between verb ('ad-vo-KAYT') and noun ('ad-vo-kit')."
+    },
+    {
+      "id": "voc-167",
+      "word": "allocate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To distribute time, budget, or resources for a specific purpose.",
+      "example": "Allocate the first five minutes of system design to clarifying scale.",
+      "common_confusions": "Pair with clear targets rather than vague promises."
+    },
+    {
+      "id": "voc-168",
+      "word": "alleviate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To make difficulty, workload, or anxiety less severe.",
+      "example": "Two-minute guided breathing helps alleviate pre-interview nerves.",
+      "common_confusions": "Similar to 'mitigate'; often used for stress or bottlenecks."
+    },
+    {
+      "id": "voc-169",
+      "word": "amalgamate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To combine multiple parts or teams into one unified whole.",
+      "example": "We amalgamated overlapping helper scripts into one shared workflow.",
+      "common_confusions": "More formal than 'merge'."
+    },
+    {
+      "id": "voc-170",
+      "word": "ameliorate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To improve a bad or unsatisfactory situation.",
+      "example": "Better documentation ameliorated recurring onboarding confusion.",
+      "common_confusions": "Never apply to something already great—only to improve problems."
+    },
+    {
+      "id": "voc-171",
+      "word": "anticipate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To expect and prepare ahead for something likely to occur.",
+      "example": "Anticipate one follow-up question when preparing explanations for gap years.",
+      "common_confusions": "Stronger than passive 'expect'—implies readiness."
+    },
+    {
+      "id": "voc-172",
+      "word": "appraise",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To assess the value, quality, or performance of something.",
+      "example": "We appraised three PDF libraries based on startup import cost.",
+      "common_confusions": "Frequently confused with 'apprise' (to inform or notify)."
+    },
+    {
+      "id": "voc-173",
+      "word": "apprise",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To inform or notify someone of a development.",
+      "example": "Keep coordinators apprised if an exam clash requires rescheduling.",
+      "common_confusions": "Do not mix up with 'appraise' (evaluate worth)."
+    },
+    {
+      "id": "voc-174",
+      "word": "augment",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To increase or strengthen something by adding to it.",
+      "example": "Unit tests augment manual exploration during regression checks.",
+      "common_confusions": "Different from 'argument'."
+    },
+    {
+      "id": "voc-175",
+      "word": "bolster",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To reinforce or strengthen an argument, system, or confidence.",
+      "example": "Quantified metrics bolster claims on engineering resumes.",
+      "common_confusions": "Means actively supporting/strengthening."
+    },
+    {
+      "id": "voc-176",
+      "word": "catalyst",
+      "category": "professional_communication",
+      "part_of_speech": "noun",
+      "meaning": "Something that speeds up or triggers significant change.",
+      "example": "A single broken migration became the catalyst for automated SQLite backups.",
+      "common_confusions": "Do not confuse with 'catastrophe' (disaster)."
+    },
+    {
+      "id": "voc-177",
+      "word": "circumvent",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To find a way around an obstacle—or bypass a safeguard.",
+      "example": "Never write code that circumvents permission checks or sandboxes.",
+      "common_confusions": "Neutral for tricky bugs; strictly negative for security bypasses."
+    },
+    {
+      "id": "voc-178",
+      "word": "coalesce",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To merge or come together into one unified whole.",
+      "example": "Edge CDNs coalesce duplicate cache-miss requests heading to origins.",
+      "common_confusions": "Check spelling: c-o-a-l-e-s-c-e."
+    },
+    {
+      "id": "voc-179",
+      "word": "cohesive",
+      "category": "professional_communication",
+      "part_of_speech": "adjective",
+      "meaning": "Forming a well-integrated, united whole.",
+      "example": "Group presentation slides should tell one cohesive story across speakers.",
+      "common_confusions": "Distinct from 'adhesive' (sticky glue)."
+    },
+    {
+      "id": "voc-180",
+      "word": "compelling",
+      "category": "professional_communication",
+      "part_of_speech": "adjective",
+      "meaning": "Convincing and holding strong interest.",
+      "example": "Show a compelling real metric rather than generic adjectives.",
+      "common_confusions": "Avoid using it as empty hype without substance."
+    },
+    {
+      "id": "voc-181",
+      "word": "compile",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To gather items into a collection or translate source code.",
+      "example": "Compile all placement verification records cleanly in one folder.",
+      "common_confusions": "Double meaning in software engineering vs general reports."
+    },
+    {
+      "id": "voc-182",
+      "word": "comprehend",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To understand thoroughly.",
+      "example": "Verify you comprehend the prompt constraints before coding.",
+      "common_confusions": "Deeper understanding than merely 'hear'."
+    },
+    {
+      "id": "voc-183",
+      "word": "concede",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To admit that a point or trade-off raised by someone else is valid.",
+      "example": "It is fine to concede a caching limitation and discuss how you'd monitor it.",
+      "common_confusions": "Signals maturity during design critiques; note '-cede' spelling."
+    },
+    {
+      "id": "voc-184",
+      "word": "concur",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To agree with a decision or judgment.",
+      "example": "Both reviewers concurred on isolating the shared helper.",
+      "common_confusions": "Slightly formal synonym for 'agree'."
+    },
+    {
+      "id": "voc-185",
+      "word": "consolidate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To combine multiple separate items into a single stronger structure.",
+      "example": "We consolidated scattered date formatters into utc_datetime.",
+      "common_confusions": "Improves maintainability and removes duplicate paths."
+    },
+    {
+      "id": "voc-186",
+      "word": "constrain",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To limit within strict boundaries or parameters.",
+      "example": "Always constrain upload file sizes and row counts cleanly.",
+      "common_confusions": "Opposite of leaving inputs unbounded."
+    },
+    {
+      "id": "voc-187",
+      "word": "contend",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To assert a position in discussion, or deal with a difficulty.",
+      "example": "Teams often contend with noisy browser environments on shared Wi-Fi.",
+      "common_confusions": "Takes 'that' for claims, or 'with' for challenges."
+    },
+    {
+      "id": "voc-188",
+      "word": "convey",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To communicate an idea or tone clearly to another person.",
+      "example": "Your subject line should convey context before the email opens.",
+      "common_confusions": "Watch tone as well as literal words conveyed."
+    },
+    {
+      "id": "voc-189",
+      "word": "culminate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To reach the highest or final decisive point.",
+      "example": "Six weeks of mock drills culminated in three final-round offers.",
+      "common_confusions": "Followed by 'in': culminate IN success."
+    },
+    {
+      "id": "voc-190",
+      "word": "curtail",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To reduce or restrict something in extent or quantity.",
+      "example": "Rate limits curtail abusive request floods safely.",
+      "common_confusions": "Means cutting back, not ending completely unless stated."
+    },
+    {
+      "id": "voc-191",
+      "word": "deference",
+      "category": "professional_communication",
+      "part_of_speech": "noun",
+      "meaning": "Respectful consideration shown toward someone's judgment or policy.",
+      "example": "Wait politely in deference to the panelist finishing their prompt.",
+      "common_confusions": "Frequently confused with 'difference'."
+    },
+    {
+      "id": "voc-192",
+      "word": "delineate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To outline or define boundaries and roles clearly.",
+      "example": "System docs should delineate client vs server validation boundaries.",
+      "common_confusions": "Stronger and clearer than 'draw'."
+    },
+    {
+      "id": "voc-193",
+      "word": "derive",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To obtain something logically or structurally from a source.",
+      "example": "We derive CV bullets directly from quantified project achievements.",
+      "common_confusions": "Followed by 'from': derive X FROM Y."
+    },
+    {
+      "id": "voc-194",
+      "word": "deteriorate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To worsen progressively in quality or condition.",
+      "example": "Query performance can deteriorate silently as unindexed tables grow.",
+      "common_confusions": "Opposite of 'improve' or 'ameliorate'."
+    },
+    {
+      "id": "voc-195",
+      "word": "diminish",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To make or become smaller, weaker, or less important.",
+      "example": "Late replies can diminish an otherwise strong interview impression.",
+      "common_confusions": "Often paired with risk, confidence, or impact."
+    },
+    {
+      "id": "voc-196",
+      "word": "disclose",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To make private or new information known.",
+      "example": "Students decide for themselves whether to disclose a health condition.",
+      "common_confusions": "Pair with consent and privacy boundaries."
+    },
+    {
+      "id": "voc-197",
+      "word": "disseminate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To spread information widely to an audience.",
+      "example": "Coordinators disseminate drive schedules through Slack and email.",
+      "common_confusions": "Do not confuse with 'dissimilar'."
+    },
+    {
+      "id": "voc-198",
+      "word": "divulge",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To reveal confidential or sensitive information.",
+      "example": "Error pages must never divulge stack secrets or API keys.",
+      "common_confusions": "Carries stronger privacy/confidentiality weight than 'share'."
+    },
+    {
+      "id": "voc-199",
+      "word": "elaborate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To expand on a brief answer with helpful specifics.",
+      "example": "Be ready to elaborate on your debugging steps if prompted.",
+      "common_confusions": "Pronounced slightly differently as verb vs adjective ('detailed')."
+    },
+    {
+      "id": "voc-200",
+      "word": "eloquent",
+      "category": "professional_communication",
+      "part_of_speech": "adjective",
+      "meaning": "Fluent, vivid, and persuasive in speaking or writing.",
+      "example": "Practice out loud so complex concepts sound natural and eloquent.",
+      "common_confusions": "Not about big rare words—about clear rhythm and precision."
+    },
+    {
+      "id": "voc-201",
+      "word": "endorse",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To express formal approval or backing for a plan.",
+      "example": "Security teams endorse least-privilege defaults across buckets.",
+      "common_confusions": "Stronger than casual liking."
+    },
+    {
+      "id": "voc-202",
+      "word": "enhance",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To improve the quality, clarity, or value of something.",
+      "example": "Short examples greatly enhance static documentation guides.",
+      "common_confusions": "Overused filler in resumes unless paired with what specifically improved."
+    },
+    {
+      "id": "voc-203",
+      "word": "enumerate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To list items or conditions clearly one by one.",
+      "example": "Enumerate all edge cases briefly before jumping into code.",
+      "common_confusions": "Clearer than lumping points into one dense paragraph."
+    },
+    {
+      "id": "voc-204",
+      "word": "equate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To treat two concepts as equivalent.",
+      "example": "Do not equate years of tooling exposure with system-design mastery.",
+      "common_confusions": "Often used in warnings against false equivalence."
+    },
+    {
+      "id": "voc-205",
+      "word": "establish",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To set up on a firm, lasting basis or prove beyond doubt.",
+      "example": "Establish expectations around notice periods politely in writing.",
+      "common_confusions": "More formal than 'set up'."
+    },
+    {
+      "id": "voc-206",
+      "word": "evaluate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To judge the quality, correctness, or impact carefully.",
+      "example": "Evaluate trade-offs across latency, cost, and team maintenance.",
+      "common_confusions": "Do not confuse with 'evacuate' or 'elevate'."
+    },
+    {
+      "id": "voc-207",
+      "word": "evoke",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To bring a clear image, reaction, or memory to mind.",
+      "example": "Concrete examples evoke credibility much faster than buzzwords.",
+      "common_confusions": "Distinct from 'invoke' (call upon/execute a function or authority)."
+    },
+    {
+      "id": "voc-208",
+      "word": "expedite",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To accelerate the completion or progress of a process.",
+      "example": "Complete background documents early to expedite onboarding verification.",
+      "common_confusions": "Never say 'expediate'—the word is 'expedite'."
+    },
+    {
+      "id": "voc-209",
+      "word": "facilitate",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To make a process or collaboration easier and smoother.",
+      "example": "Pre-printed QR cards facilitate instant portfolio sharing at career fairs.",
+      "common_confusions": "Always pair with how friction was reduced."
+    },
+    {
+      "id": "voc-210",
+      "word": "invoke",
+      "category": "professional_communication",
+      "part_of_speech": "verb",
+      "meaning": "To call upon an API, function, rule, or helper in execution.",
+      "example": "Click handlers invoke the client QR generator directly without backend calls.",
+      "common_confusions": "Often confused with 'evoke' (stir an image or reaction)."
+    }
+  ]
+}
