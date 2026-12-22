@@ -1478,6 +1478,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(phone_screening_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.recruiter_skim import recruiter_skim_bp
+    app.register_blueprint(recruiter_skim_bp)
     from blueprints.international_resume import international_resume_bp
     app.register_blueprint(international_resume_bp)
     from blueprints.company_culture_fit import company_culture_fit_bp
