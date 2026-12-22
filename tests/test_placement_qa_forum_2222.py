@@ -38,6 +38,7 @@ _HAS_FLASK = importlib.util.find_spec("flask") is not None and importlib.util.fi
 import config  # noqa: E402
 from db.migrations import run_migrations  # noqa: E402
 from db.users import create_user, delete_user_account_and_personal_data  # noqa: E402
+from tests.factories import create_student  # noqa: E402
 from utils.input_validator import ValidationError  # noqa: E402
 from utils.placement_qa_service import (  # noqa: E402
     MAX_ANSWER_BODY_LEN,
@@ -240,8 +241,8 @@ class TestPlacementQAForumService2222(unittest.TestCase):
             sanitize_qa_text("<script>alert(1)</script>", field_name="title", min_len=5, max_len=160)
 
     def test_report_moderation_workflow_and_account_deletion_purge(self) -> None:
-        create_user("stu_q", "Question User", "q@example.invalid", "hash")
-        create_user("stu_r", "Reporter User", "r@example.invalid", "hash")
+        create_student(id="stu_q", name="Question User", email="q@example.invalid")
+        create_student(id="stu_r", name="Reporter User", email="r@example.invalid")
 
         q = create_question(
             author_user_id="stu_q",

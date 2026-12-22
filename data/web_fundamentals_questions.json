@@ -1,0 +1,868 @@
+{
+  "schema_version": "1.0",
+  "last_reviewed": "2026-12-20",
+  "topics": [
+    {
+      "key": "semantic_html",
+      "title": "Semantic HTML & Accessibility",
+      "description": "Landmarks, native controls, forms, ARIA attributes, document structure, and script loading."
+    },
+    {
+      "key": "css_layout",
+      "title": "CSS Layout, Cascade & Responsive Design",
+      "description": "Flexbox, Grid, box model, specificity, stacking contexts, positioning, and responsive units."
+    },
+    {
+      "key": "js_closures_async",
+      "title": "JavaScript Closures, Scope & Async Execution",
+      "description": "Lexical scope, closures, this binding, event loop, microtasks, Promises, and async/await."
+    },
+    {
+      "key": "dom_rendering",
+      "title": "The DOM & Browser Rendering Pipeline",
+      "description": "Critical rendering path, DOM/CSSOM, reflow vs repaint vs composite, event delegation, and observers."
+    }
+  ],
+  "questions": [
+    {
+      "id": "wf-html-01",
+      "topic": "semantic_html",
+      "difficulty": "easy",
+      "question": "Why should an interactive trigger that performs an in-page action use <button type=\"button\"> instead of a clickable <div>?",
+      "choices": [
+        "Native <button> elements are focusable, announce their role, and respond to Enter and Space keys automatically",
+        "<div> elements cannot receive CSS click cursors in modern browsers",
+        "<button> skips HTML validation even when placed inside a <form>",
+        "Screen readers ignore text inside any <div> regardless of attributes"
+      ],
+      "correct_index": 0,
+      "model_answer": "A native <button> has built-in keyboard focusability, implicit 'button' ARIA role, and Enter/Space activation. Replicating all of that on a <div> requires tabindex, role='button', and custom keydown handlers.",
+      "key_concepts": ["keyboard focusable", "button role", "Enter and Space", "accessibility"]
+    },
+    {
+      "id": "wf-html-02",
+      "topic": "semantic_html",
+      "difficulty": "easy",
+      "question": "Which HTML landmark element should wrap the primary unique content of a document, and how many visible <main> elements should a page contain?",
+      "choices": [
+        "<section>; any number is recommended for the primary body",
+        "<main>; at most one visible <main> landmark per page",
+        "<article>; strictly one per stylesheet",
+        "<header>; two per layout for desktop and mobile"
+      ],
+      "correct_index": 1,
+      "model_answer": "The <main> element identifies the dominant content of the <body> so assistive technologies can jump directly past navigation. A page should have only one visible (non-hidden) <main> landmark.",
+      "key_concepts": ["main landmark", "dominant content", "one visible", "skip navigation"]
+    },
+    {
+      "id": "wf-html-03",
+      "topic": "semantic_html",
+      "difficulty": "easy",
+      "question": "How do you programmatically associate a <label> with an <input> when they are not nested?",
+      "choices": [
+        "Set matching name attributes on both <label> and <input>",
+        "Set the label's for attribute equal to the input's id attribute",
+        "Set the input's placeholder attribute to match the label text",
+        "Wrap both elements inside a <span> with class='form-label'"
+      ],
+      "correct_index": 1,
+      "model_answer": "Matching the <label for='x'> attribute to <input id='x'> links them in the accessibility tree and expands the clickable hit target to the label text. Relying solely on placeholder text fails once the user types.",
+      "key_concepts": ["for attribute", "id attribute", "accessibility tree", "hit target"]
+    },
+    {
+      "id": "wf-html-04",
+      "topic": "semantic_html",
+      "difficulty": "easy",
+      "question": "What happens when a <button> inside a <form> omits the type attribute?",
+      "choices": [
+        "It defaults to type=\"button\" and never submits",
+        "It defaults to type=\"submit\" and submits the form when activated",
+        "The browser ignores clicks until JavaScript attaches an event listener",
+        "It acts as type=\"reset\" and clears sibling inputs"
+      ],
+      "correct_index": 1,
+      "model_answer": "Inside a <form>, a <button> defaults to type='submit'. Always set type='button' explicitly for secondary actions like cancel or modal triggers so pressing Enter or clicking does not unexpectedly submit the form.",
+      "key_concepts": ["defaults to submit", "type button", "form submission", "explicit type"]
+    },
+    {
+      "id": "wf-html-05",
+      "topic": "semantic_html",
+      "difficulty": "easy",
+      "question": "Which attribute value tells screen readers to skip a purely decorative icon font <i> element?",
+      "choices": [
+        "role=\"presentation\" only on inline SVGs, never on <i>",
+        "aria-hidden=\"true\"",
+        "hidden=\"true\"",
+        "tabindex=\"-1\""
+      ],
+      "correct_index": 1,
+      "model_answer": "aria-hidden='true' removes decorative icons from the accessibility tree while leaving them visible on screen. By contrast, HTML hidden hides visually too, and tabindex='-1' only removes keyboard Tab focus.",
+      "key_concepts": ["aria-hidden true", "accessibility tree", "decorative", "visual visibility"]
+    },
+    {
+      "id": "wf-html-06",
+      "topic": "semantic_html",
+      "difficulty": "medium",
+      "question": "When is <a href=\"...\"> the correct semantic element instead of <button>?",
+      "choices": [
+        "When opening an in-page accordion panel",
+        "When navigating to a URL, anchor section, or downloadable resource",
+        "When toggling dark mode state in localStorage",
+        "When styling text to look underlined"
+      ],
+      "correct_index": 1,
+      "model_answer": "Use <a href> for navigation between resources or page anchors—users expect Ctrl/Cmd-click to open in a new tab and URL preview on hover. Use <button> for state changes, submissions, and dialog triggers.",
+      "key_concepts": ["navigation vs action", "href resource", "new tab", "semantics"]
+    },
+    {
+      "id": "wf-html-07",
+      "topic": "semantic_html",
+      "difficulty": "medium",
+      "question": "How do async and defer attributes on external classic <script> tags differ during HTML parsing?",
+      "choices": [
+        "async executes immediately after download pausing parsing; defer preserves script order and runs after HTML parsing before DOMContentLoaded",
+        "defer executes before HTML parsing begins; async runs after window load",
+        "Both block HTML parsing identically while downloading",
+        "async preserves execution order across multiple scripts while defer runs out of order"
+      ],
+      "correct_index": 0,
+      "model_answer": "Both download in parallel with HTML parsing. async executes as soon as the script finishes downloading (out of order, pausing parsing if needed), whereas defer waits until document parsing finishes and runs scripts in source order just before DOMContentLoaded.",
+      "key_concepts": ["parallel download", "defer document order", "DOMContentLoaded", "async pauses parser"]
+    },
+    {
+      "id": "wf-html-08",
+      "topic": "semantic_html",
+      "difficulty": "medium",
+      "question": "Why should heading levels (<h1> through <h6>) reflect document outline hierarchy rather than visual font size?",
+      "choices": [
+        "CSS cannot override the default font size of <h3> tags",
+        "Screen reader users navigate sections by jumping across heading levels without skipping levels",
+        "Browsers refuse to render <h4> unless <h3> has larger font-size CSS",
+        "Search engines index only <h1> and discard text inside <h2>"
+      ],
+      "correct_index": 1,
+      "model_answer": "Assistive technologies build a section outline from heading ranks (h1 -> h2 -> h3). Skipping ranks for visual sizing breaks mental navigation; use utility CSS classes for visual scale instead.",
+      "key_concepts": ["heading hierarchy", "screen reader navigation", "no skipped ranks", "CSS for size"]
+    },
+    {
+      "id": "wf-html-09",
+      "topic": "semantic_html",
+      "difficulty": "medium",
+      "question": "Which HTML pair groups related radio buttons or checkboxes with an accessible group prompt?",
+      "choices": [
+        "<div role=\"group\"> paired with <h3>",
+        "<fieldset> paired with a leading <legend>",
+        "<section> paired with <figcaption>",
+        "<form> paired with <summary>"
+      ],
+      "correct_index": 1,
+      "model_answer": "<fieldset> groups related form controls and its <legend> acts as the accessible group label announced by screen readers when entering the group (essential for radio/checkbox sets).",
+      "key_concepts": ["fieldset", "legend", "grouped controls", "screen reader announcement"]
+    },
+    {
+      "id": "wf-html-10",
+      "topic": "semantic_html",
+      "difficulty": "medium",
+      "question": "How does aria-live=\"polite\" differ from aria-live=\"assertive\" for dynamic status updates?",
+      "choices": [
+        "polite hides updates from Braille displays while assertive speaks them",
+        "polite waits until the user or speech pauses; assertive interrupts current speech immediately",
+        "assertive only triggers on form submission errors",
+        "polite works only on <button> elements"
+      ],
+      "correct_index": 1,
+      "model_answer": "aria-live='polite' queues updates until current screen-reader output finishes (best for search counts, toast saves, and progress updates). Reserve aria-live='assertive' for urgent alerts or critical session errors.",
+      "key_concepts": ["aria-live polite", "waits for pause", "assertive interrupts", "status updates"]
+    },
+    {
+      "id": "wf-html-11",
+      "topic": "semantic_html",
+      "difficulty": "hard",
+      "question": "What is the First Rule of ARIA, and why does aria-label on a non-interactive <div> often fail expectations?",
+      "choices": [
+        "Always add role attributes to every semantic element; <div> ignores aria-label in HTML5",
+        "Prefer native HTML semantics before adding ARIA; a <div> without an explicit role has no interactive role for assistive technology to name cleanly",
+        "ARIA attributes automatically add keyboard listeners in browsers",
+        "aria-labelledby overrides native <button> focus behavior"
+      ],
+      "correct_index": 1,
+      "model_answer": "The First Rule of ARIA states: use a native HTML element with built-in behavior whenever one exists rather than repurposing a generic container with ARIA. Also, aria-label is ignored or poorly exposed on generic role-less elements like bare <div>/<span>.",
+      "key_concepts": ["First Rule of ARIA", "native semantics", "generic container", "named role"]
+    },
+    {
+      "id": "wf-html-12",
+      "topic": "semantic_html",
+      "difficulty": "hard",
+      "question": "When building a modal dialog, why is native <dialog>.showModal() preferred over a custom CSS overlay <div>?",
+      "choices": [
+        "showModal() renders in the top layer, applies ::backdrop, adds inertness to background content, and handles Escape cancellation",
+        "showModal() automatically fetches remote dialog HTML templates",
+        "Custom <div> modals cannot display scrollbars on mobile",
+        "showModal() guarantees form submission over WebSockets"
+      ],
+      "correct_index": 0,
+      "model_answer": "<dialog>.showModal() places the dialog in the browser's top layer (bypassing ancestor z-index/overflow issues), blocks interaction with background content via inertness, exposes dialog semantics, and supports closing via Escape.",
+      "key_concepts": ["top layer", "inert background", "Escape key", "showModal semantics"]
+    },
+    {
+      "id": "wf-html-13",
+      "topic": "semantic_html",
+      "difficulty": "hard",
+      "question": "What is the difference between aria-label, aria-labelledby, and aria-describedby in the Accessibility Name & Description Computation?",
+      "choices": [
+        "aria-labelledby takes precedence for accessible name by referencing DOM IDs, aria-label supplies a string name, and aria-describedby supplies supplementary description text",
+        "aria-describedby sets the accessible name and overrides <label>",
+        "aria-label hides the element visually while aria-describedby shows tooltips",
+        "All three compute identical properties in reverse DOM order"
+      ],
+      "correct_index": 0,
+      "model_answer": "aria-labelledby references visible element IDs and takes highest precedence when computing the accessible name; aria-label passes a literal string name; aria-describedby references supplementary hints/error instructions read after the name and role.",
+      "key_concepts": ["aria-labelledby precedence", "accessible name", "aria-describedby", "supplementary hint"]
+    },
+    {
+      "id": "wf-html-14",
+      "topic": "semantic_html",
+      "difficulty": "hard",
+      "question": "Why should data tables use <th scope=\"col\"> / <th scope=\"row\"> instead of bolded <td> cells?",
+      "choices": [
+        "<th scope> lets screen readers announce the column or row header context as users move across cells",
+        "<td> tags cannot accept border-collapse styling",
+        "Browsers refuse to sort tables without scope attributes",
+        "<th scope> prevents horizontal scrolling inside responsive containers"
+      ],
+      "correct_index": 0,
+      "model_answer": "Semantic header cells with scope='col' or scope='row' explicitly link each <td> data cell to its corresponding column/row headers in assistive technologies, making large tables comprehensible cell by cell.",
+      "key_concepts": ["th scope", "column row association", "table navigation", "assistive technology"]
+    },
+    {
+      "id": "wf-css-01",
+      "topic": "css_layout",
+      "difficulty": "easy",
+      "question": "What changes when you set box-sizing: border-box on an element compared to the default content-box?",
+      "choices": [
+        "Margins are included inside the declared width and height",
+        "Padding and border are included inside the declared width and height instead of adding extra outer size",
+        "The element automatically switches from inline to block",
+        "Percentage widths resolve against the viewport instead of the parent"
+      ],
+      "correct_index": 1,
+      "model_answer": "With content-box, padding and border add onto width/height, frequently causing unexpected overflow. With border-box, width and height encompass content + padding + border, making multi-column sizing predictable.",
+      "key_concepts": ["border-box", "padding and border included", "content-box default", "predictable width"]
+    },
+    {
+      "id": "wf-css-02",
+      "topic": "css_layout",
+      "difficulty": "easy",
+      "question": "Which statement best contrasts CSS Flexbox and CSS Grid?",
+      "choices": [
+        "Flexbox handles one-dimensional distribution along an axis; Grid excels at two-dimensional row-and-column alignment",
+        "Grid works only on <table> markup while Flexbox works on <div>",
+        "Flexbox cannot wrap items onto multiple lines",
+        "Grid items cannot overlap each other"
+      ],
+      "correct_index": 0,
+      "model_answer": "Flexbox is content-driven and optimal for one-dimensional layouts (toolbars, button rows, wrapping pill lists). CSS Grid is layout-driven across two dimensions (rows and columns simultaneously), ideal for page shells and card matrices.",
+      "key_concepts": ["one-dimensional", "two-dimensional", "rows and columns", "content vs layout"]
+    },
+    {
+      "id": "wf-css-03",
+      "topic": "css_layout",
+      "difficulty": "easy",
+      "question": "In CSS specificity calculation, which selector has the highest weight?",
+      "choices": [
+        ".nav .nav-item .nav-link:hover",
+        "#header a",
+        "header nav ul li a",
+        "div[data-active='true'] span"
+      ],
+      "correct_index": 1,
+      "model_answer": "Specificity compares (ID count, Class/Attribute/Pseudo-class count, Type/Pseudo-element count). #header a scores (1,0,1), beating any number of classes (0,4,0) or type selectors (0,0,5).",
+      "key_concepts": ["specificity tuple", "ID beats class", "class beats element", "cascade"]
+    },
+    {
+      "id": "wf-css-04",
+      "topic": "css_layout",
+      "difficulty": "easy",
+      "question": "How does rem differ from em when sizing typography and spacing?",
+      "choices": [
+        "rem scales relative to the parent element while em scales relative to the viewport",
+        "rem resolves relative to the root <html> font-size; em resolves relative to the current element's (or inherited) font-size",
+        "Both always equal 16px regardless of user browser settings",
+        "em works only on margin and padding, never font-size"
+      ],
+      "correct_index": 1,
+      "model_answer": "rem references the root <html> font-size, avoiding compounding multipliers across nested components while still honoring browser user font-size preferences. em depends on local/inherited font-size, useful for component-proportional padding.",
+      "key_concepts": ["root font-size", "em compounds", "accessibility zoom", "proportional"]
+    },
+    {
+      "id": "wf-css-05",
+      "topic": "css_layout",
+      "difficulty": "easy",
+      "question": "Why does display: none behave differently from visibility: hidden?",
+      "choices": [
+        "display: none removes the box from layout flow and accessibility tree; visibility: hidden preserves its layout space while hiding pixels",
+        "visibility: hidden removes layout space while display: none keeps whitespace",
+        "display: none is animatable with CSS transitions while visibility is not",
+        "Both leave child inputs clickable with mouse events"
+      ],
+      "correct_index": 0,
+      "model_answer": "display: none omits the element from layout box generation (zero space taken, unfocusable). visibility: hidden makes the element invisible and non-interactive by default, yet retains its geometry in layout.",
+      "key_concepts": ["layout space", "display none", "visibility hidden", "render tree"]
+    },
+    {
+      "id": "wf-css-06",
+      "topic": "css_layout",
+      "difficulty": "medium",
+      "question": "How does position: sticky work, and what common parent property prevents it from sticking?",
+      "choices": [
+        "Sticky acts like relative until scroll threshold, then fixed inside its scroll ancestor; overflow: hidden on an ancestor blocks sticking",
+        "Sticky positions relative to <body> ignoring ancestors; z-index blocks it",
+        "Sticky is identical to position: fixed except for negative margins",
+        "Sticky works only inside display: flex containers"
+      ],
+      "correct_index": 0,
+      "model_answer": "An element with position: sticky toggles between relative and fixed positioning within its nearest scrolling container once a threshold (e.g., top: 0) is crossed. Ancestor overflow: hidden/auto/scroll traps or disables window-level sticky behavior.",
+      "key_concepts": ["nearest scroll ancestor", "top threshold", "overflow hidden breaks sticky", "relative to fixed"]
+    },
+    {
+      "id": "wf-css-07",
+      "topic": "css_layout",
+      "difficulty": "medium",
+      "question": "What does flex: 1 (shorthand for flex: 1 1 0%) accomplish on Flexbox children compared to flex: auto?",
+      "choices": [
+        "flex: 1 starts flex-basis at 0% so items distribute available space equally regardless of intrinsic content size",
+        "flex: 1 forbids shrinking when container space gets tight",
+        "flex: auto disables flex-grow while flex: 1 disables flex-shrink",
+        "They behave identically on buttons of varying text lengths"
+      ],
+      "correct_index": 0,
+      "model_answer": "flex: 1 sets flex-grow: 1, flex-shrink: 1, flex-basis: 0%, dividing container width evenly across items. flex: auto uses flex-basis: auto, meaning items start from intrinsic content width before splitting remaining free space.",
+      "key_concepts": ["flex-basis 0%", "equal distribution", "intrinsic size", "grow and shrink"]
+    },
+    {
+      "id": "wf-css-08",
+      "topic": "css_layout",
+      "difficulty": "medium",
+      "question": "Why does min-width: 0 often fix overflowing text inside a Flex or Grid column?",
+      "choices": [
+        "Flex/Grid items default to min-width: auto, preventing them from shrinking narrower than long unbreakable content",
+        "min-width: 0 forces word-break: break-all automatically",
+        "CSS Grid treats min-width: 0 as repeat(auto-fit)",
+        "It triggers GPU compositing on scroll containers"
+      ],
+      "correct_index": 0,
+      "model_answer": "By default, Flex and Grid items have an automatic minimum size (min-width: auto / min-height: auto) based on content. Setting min-width: 0 allows the track or flex item to shrink smaller so ellipsis truncation or inner scrollbars can work.",
+      "key_concepts": ["min-width auto", "flex grid shrink", "text-overflow", "min-width 0"]
+    },
+    {
+      "id": "wf-css-09",
+      "topic": "css_layout",
+      "difficulty": "medium",
+      "question": "What is vertical margin collapsing, and when does it NOT occur?",
+      "choices": [
+        "Adjacent top/bottom block margins merge into the larger margin; it does NOT occur inside Flex/Grid containers, new BFCs, or across borders/padding",
+        "Left and right margins always collapse inside inline spans",
+        "Margin collapse affects fixed elements more than flow blocks",
+        "Setting overflow: visible prevents margin collapsing between siblings"
+      ],
+      "correct_index": 0,
+      "model_answer": "In normal block flow, touching vertical margins collapse to max(marginA, marginB) instead of summing. Flex/Grid formatting contexts, borders, padding, or establishing a new Block Formatting Context (e.g., display: flow-root) stop margin collapsing.",
+      "key_concepts": ["block flow", "largest margin wins", "flex grid exempt", "flow-root BFC"]
+    },
+    {
+      "id": "wf-css-10",
+      "topic": "css_layout",
+      "difficulty": "medium",
+      "question": "What does grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) build without media queries?",
+      "choices": [
+        "A responsive multi-column grid that automatically wraps columns as space narrows and expands tracks to fill row width",
+        "A single fixed 240px sidebar next to fluid content",
+        "An infinite horizontal scroll track",
+        "A table requiring JavaScript ResizeObserver"
+      ],
+      "correct_index": 0,
+      "model_answer": "auto-fit fits as many >=240px tracks per row as space permits, collapsing empty tracks so active cards stretch cleanly up to 1fr across available width without writing breakpoint media queries.",
+      "key_concepts": ["auto-fit", "minmax", "intrinsic responsiveness", "fractional unit 1fr"]
+    },
+    {
+      "id": "wf-css-11",
+      "topic": "css_layout",
+      "difficulty": "hard",
+      "question": "Why can setting transform: translateZ(0) or opacity: 0.99 on a parent change how a child's z-index: 9999 stacks?",
+      "choices": [
+        "It creates a new stacking context on the parent, scoping all descendant z-index values inside the parent's layer",
+        "Transforms clamp all child z-index numbers to 1",
+        "opacity triggers display: inline-block recalculation",
+        "Only position: relative can create a stacking context"
+      ],
+      "correct_index": 0,
+      "model_answer": "Properties like opacity < 1, transform !== none, filter !== none, or isolation: isolate establish a new stacking context. Descendants with z-index: 9999 cannot escape above sibling trees whose parent stacking context sits lower.",
+      "key_concepts": ["stacking context", "z-index scoped", "opacity transform", "isolation isolate"]
+    },
+    {
+      "id": "wf-css-12",
+      "topic": "css_layout",
+      "difficulty": "hard",
+      "question": "How does @container query behavior differ from @media queries when building reusable UI components?",
+      "choices": [
+        "@container styles a component based on the size or style of its containment ancestor rather than the whole browser viewport",
+        "@container runs JavaScript callbacks after paint",
+        "@container works only inside <iframe> documents",
+        "@media queries evaluate per grid track instead of viewport"
+      ],
+      "correct_index": 0,
+      "model_answer": "Container queries (container-type: inline-size + @container) adapt a card or widget based on the slot width allocated by its parent container (e.g., narrow sidebar vs wide main feed), making components truly portable.",
+      "key_concepts": ["container-type inline-size", "component-scoped layout", "not viewport", "reusability"]
+    },
+    {
+      "id": "wf-css-13",
+      "topic": "css_layout",
+      "difficulty": "hard",
+      "question": "What does the CSS :where() pseudo-class do to selector specificity compared to :is()?",
+      "choices": [
+        ":where() always contributes 0 specificity while :is() takes the highest specificity of its argument list",
+        "Both always reset specificity to (1,0,0)",
+        ":is() contributes 0 specificity and :where() sums all arguments",
+        ":where() matches only shadow DOM host elements"
+      ],
+      "correct_index": 0,
+      "model_answer": ":where(.a, #b) always has zero specificity, making it ideal for design-system defaults that user classes can override easily. :is(.a, #b) adopts the highest specificity among its arguments (#b here).",
+      "key_concepts": [":where zero specificity", ":is highest argument", "override defaults", "specificity"]
+    },
+    {
+      "id": "wf-css-14",
+      "topic": "css_layout",
+      "difficulty": "hard",
+      "question": "When honoring reduced-motion accessibility, which media query disables non-essential CSS animations?",
+      "choices": [
+        "@media (prefers-reduced-motion: reduce)",
+        "@media (accessibility-mode: minimal)",
+        "@media (pointer: coarse)",
+        "@media (prefers-contrast: low)"
+      ],
+      "correct_index": 0,
+      "model_answer": "@media (prefers-reduced-motion: reduce) lets developers turn off parallax, bounce transitions, and auto-playing animations for users sensitive to motion, reducing vestibular discomfort.",
+      "key_concepts": ["prefers-reduced-motion", "reduce", "vestibular accessibility", "animation toggle"]
+    },
+    {
+      "id": "wf-js-01",
+      "topic": "js_closures_async",
+      "difficulty": "easy",
+      "question": "What is a closure in JavaScript?",
+      "choices": [
+        "A function bundled with a reference to its surrounding lexical environment even after the outer function returns",
+        "A syntax error caused by unclosed curly braces in async functions",
+        "A static copy of global variables frozen at script parse time",
+        "Any callback passed into setTimeout"
+      ],
+      "correct_index": 0,
+      "model_answer": "A closure happens when an inner function retains live references to variables in its enclosing lexical scopes after the outer function finishes executing, enabling private counters, factory functions, and memoization.",
+      "key_concepts": ["lexical environment", "outer scope retained", "inner function", "private state"]
+    },
+    {
+      "id": "wf-js-02",
+      "topic": "js_closures_async",
+      "difficulty": "easy",
+      "question": "Why does 'for (var i = 0; i < 3; i++) setTimeout(() => console.log(i), 0)' print 3, 3, 3, whereas replacing var with let prints 0, 1, 2?",
+      "choices": [
+        "var creates one function-scoped binding shared across iterations; let creates a fresh block-scoped binding per iteration",
+        "let runs setTimeout synchronously while var defers it",
+        "var freezes i at 3 before loop execution starts",
+        "Arrow functions ignore let variables"
+      ],
+      "correct_index": 0,
+      "model_answer": "var is function-scoped, so all three callbacks close over the same i variable after the loop reaches 3. let is block-scoped and creates a distinct binding for each loop iteration.",
+      "key_concepts": ["function vs block scope", "shared binding", "fresh per iteration", "var vs let"]
+    },
+    {
+      "id": "wf-js-03",
+      "topic": "js_closures_async",
+      "difficulty": "easy",
+      "question": "What are the three possible states of a JavaScript Promise?",
+      "choices": [
+        "queued, running, completed",
+        "pending, fulfilled, rejected",
+        "open, loading, closed",
+        "idle, resolved, thrown"
+      ],
+      "correct_index": 1,
+      "model_answer": "A Promise starts in the 'pending' state and transitions once (immutably) to either 'fulfilled' (resolved with a value) or 'rejected' (with a reason). Once settled, its state never changes again.",
+      "key_concepts": ["pending", "fulfilled", "rejected", "settled immutable"]
+    },
+    {
+      "id": "wf-js-04",
+      "topic": "js_closures_async",
+      "difficulty": "easy",
+      "question": "What does an async function always return?",
+      "choices": [
+        "Undefined unless return await is written",
+        "A Promise wrapping the returned value (or rejecting with any thrown error)",
+        "The synchronous primitive directly",
+        "An EventEmitter stream"
+      ],
+      "correct_index": 1,
+      "model_answer": "Every async function returns a Promise. If it returns a non-Promise value, JavaScript wraps it with Promise.resolve(value); if it throws synchronously, the returned Promise rejects with that error.",
+      "key_concepts": ["always returns Promise", "wraps value", "rejected on throw", "async keyword"]
+    },
+    {
+      "id": "wf-js-05",
+      "topic": "js_closures_async",
+      "difficulty": "easy",
+      "question": "What is the Temporal Dead Zone (TDZ) for let and const declarations?",
+      "choices": [
+        "The period after garbage collection clears an object",
+        "The region from the start of a block scope until the let/const declaration is evaluated, where access throws ReferenceError",
+        "A browser throttling timer for background tabs",
+        "Memory held by unresolved fetch() calls"
+      ],
+      "correct_index": 1,
+      "model_answer": "While let and const bindings are hoisted in scope, they stay uninitialized in the Temporal Dead Zone from block entry until their declaration line executes, throwing a ReferenceError instead of returning undefined like var.",
+      "key_concepts": ["block entry to declaration", "ReferenceError", "let and const", "uninitialized"]
+    },
+    {
+      "id": "wf-js-06",
+      "topic": "js_closures_async",
+      "difficulty": "medium",
+      "question": "In what order does the console log when running synchronous code, Promise.resolve().then(...), and setTimeout(..., 0)?",
+      "choices": [
+        "Sync -> setTimeout -> Promise",
+        "Sync -> Promise microtask -> setTimeout macrotask",
+        "Promise -> Sync -> setTimeout",
+        "Browser chooses randomly based on CPU load"
+      ],
+      "correct_index": 1,
+      "model_answer": "After the current synchronous call stack empties, the event loop drains the entire microtask queue (Promise callbacks, queueMicrotask) before pulling the next macrotask/task (setTimeout, UI events).",
+      "key_concepts": ["call stack", "microtask queue drained first", "Promise before setTimeout", "event loop"]
+    },
+    {
+      "id": "wf-js-07",
+      "topic": "js_closures_async",
+      "difficulty": "medium",
+      "question": "How does Promise.all differ from Promise.allSettled when one input Promise rejects?",
+      "choices": [
+        "Promise.all rejects immediately (fail-fast) on the first rejection; Promise.allSettled waits for all Promises and returns status objects for every item",
+        "Promise.allSettled cancels the remaining HTTP requests automatically",
+        "Promise.all retries rejected Promises three times",
+        "Promise.allSettled throws an AggregateError on the first rejection"
+      ],
+      "correct_index": 0,
+      "model_answer": "Promise.all fails fast with the first rejection reason. Promise.allSettled never rejects and resolves once every Promise finishes, yielding {status: 'fulfilled', value} or {status: 'rejected', reason} entries.",
+      "key_concepts": ["fail-fast rejection", "waits for all", "fulfilled or rejected status", "allSettled"]
+    },
+    {
+      "id": "wf-js-08",
+      "topic": "js_closures_async",
+      "difficulty": "medium",
+      "question": "How does an arrow function determine its 'this' binding compared to a regular function?",
+      "choices": [
+        "Arrow functions dynamically bind 'this' to the call-site object",
+        "Arrow functions have no own 'this' and inherit 'this' lexically from the enclosing scope",
+        "Arrow functions always bind 'this' to window even inside strict mode",
+        "You can rebind an arrow function's 'this' using Function.prototype.bind()"
+      ],
+      "correct_index": 1,
+      "model_answer": "Arrow functions capture 'this' lexically from their surrounding definition scope and ignore .call(), .apply(), or .bind() for 'this'. Regular functions determine 'this' from how they are invoked.",
+      "key_concepts": ["lexical this", "no own this", "ignores bind/call", "regular call-site"]
+    },
+    {
+      "id": "wf-js-09",
+      "topic": "js_closures_async",
+      "difficulty": "medium",
+      "question": "Why is awaiting requests sequentially inside a for...of loop slower than Promise.all when calls are independent?",
+      "choices": [
+        "Sequential await pauses each iteration until the previous request resolves; Promise.all launches requests concurrently and sums only the slowest latency",
+        "for...of blocks background HTTP connections in browsers",
+        "Promise.all bypasses CORS preflight headers",
+        "async/await executes callbacks on the macrotask queue twice"
+      ],
+      "correct_index": 0,
+      "model_answer": "Using await inside a loop creates a waterfall (total time = sum of requests). When requests are independent, map them to Promises first and await Promise.all(...) so they run concurrently.",
+      "key_concepts": ["async waterfall", "concurrent execution", "Promise.all", "independent requests"]
+    },
+    {
+      "id": "wf-js-10",
+      "topic": "js_closures_async",
+      "difficulty": "medium",
+      "question": "How do debounce and throttle patterns solve rapid event firing (e.g., search input vs scroll position)?",
+      "choices": [
+        "Debounce delays execution until quiet activity stops (ideal for search-as-you-type); throttle caps execution frequency to at most once per interval (ideal for scroll)",
+        "Throttle waits until scrolling completely stops while debounce fires on every frame",
+        "Both discard arguments via WeakMap garbage collection",
+        "Debounce cancels network requests without timers"
+      ],
+      "correct_index": 0,
+      "model_answer": "Both use closures to retain a timer/timestamp across calls. Debounce resets its timer on every event and fires once after inactivity; throttle allows at most one invocation per N milliseconds.",
+      "key_concepts": ["debounce waits for quiet", "throttle rate limit", "closure timer", "search vs scroll"]
+    },
+    {
+      "id": "wf-js-11",
+      "topic": "js_closures_async",
+      "difficulty": "hard",
+      "question": "Why does calling fetch() inside useEffect or a rapid search handler risk stale responses overwriting newer state, and how does AbortController fix it?",
+      "choices": [
+        "Older slow network responses can resolve after newer ones; AbortController.abort() cancels superseded in-flight fetch calls and rejects with AbortError",
+        "fetch() mutates closures synchronously unless AbortController pauses the event loop",
+        "AbortController forces HTTP/2 server responses to arrive in FIFO order",
+        "AbortController caches identical JSON responses cleanly"
+      ],
+      "correct_index": 0,
+      "model_answer": "Network latency is non-deterministic, creating out-of-order race conditions. Passing a new AbortController().signal into fetch and calling prevController.abort() before starting a new request aborts stale work cleanly.",
+      "key_concepts": ["race condition", "stale response", "AbortController signal", "AbortError"]
+    },
+    {
+      "id": "wf-js-12",
+      "topic": "js_closures_async",
+      "difficulty": "hard",
+      "question": "How can closures cause accidental memory leaks in long-lived single-page web applications?",
+      "choices": [
+        "Retaining an event listener or global interval holding a closure that references detached DOM nodes or huge arrays prevents garbage collection",
+        "V8 never garbage collects local variables inside arrow functions",
+        "Closures allocate variables on the fixed call stack permanently",
+        "Every closure disables WeakSet weak references"
+      ],
+      "correct_index": 0,
+      "model_answer": "Because closures hold shared references to variables captured in their lexical environment, forgotten window listeners, timers, or caches that close over large objects or removed DOM subtrees keep that memory reachable.",
+      "key_concepts": ["retained reference", "detached DOM", "forgotten listeners", "garbage collection"]
+    },
+    {
+      "id": "wf-js-13",
+      "topic": "js_closures_async",
+      "difficulty": "hard",
+      "question": "What subtle difference exists between 'return promiseFn()' and 'return await promiseFn()' inside an async try/catch block?",
+      "choices": [
+        "Without await inside try, a rejection from promiseFn bypasses the local catch block and rejects the outer async function directly",
+        "return await runs twice as fast in all JavaScript engines",
+        "return promiseFn() converts rejections into null inside try",
+        "return await blocks the browser rendering thread"
+      ],
+      "correct_index": 0,
+      "model_answer": "Returning an un-awaited Promise exits the try block immediately, so its local catch will never handle asynchronous rejections. Inside try/catch, write 'return await promiseFn()' so rejections are caught locally.",
+      "key_concepts": ["try/catch missed rejection", "return await", "un-awaited return exits try", "local error handling"]
+    },
+    {
+      "id": "wf-js-14",
+      "topic": "js_closures_async",
+      "difficulty": "hard",
+      "question": "What happens if a recursive microtask loop schedules Promise.resolve().then(loop) continuously without yielding?",
+      "choices": [
+        "It starves both macrotasks (timers/input events) and browser rendering frames because microtasks drain completely before yielding",
+        "The browser limits microtasks to 10 per tick automatically",
+        "setTimeout callbacks still preempt microtasks every 4ms",
+        "CSS animations continue running smoothly unaffected"
+      ],
+      "correct_index": 0,
+      "model_answer": "Unlike nested setTimeout calls, microtasks execute in full until the microtask queue is empty before the event loop advances to rendering or user input tasks—infinite microtask recursion hangs the tab.",
+      "key_concepts": ["microtask starvation", "blocks rendering and timers", "drain completely", "UI freeze"]
+    },
+    {
+      "id": "wf-dom-01",
+      "topic": "dom_rendering",
+      "difficulty": "easy",
+      "question": "What is the correct sequence of major stages in the browser Critical Rendering Path?",
+      "choices": [
+        "Paint -> Layout -> DOM -> Composite",
+        "DOM + CSSOM -> Render Tree -> Layout (Reflow) -> Paint -> Composite",
+        "JS Bundle -> Composite -> CSSOM -> DOM",
+        "Layout -> DOM -> Network Cache -> Rasterize"
+      ],
+      "correct_index": 1,
+      "model_answer": "The browser parses HTML into the DOM and CSS into the CSSOM, combines visible nodes into the Render Tree, computes geometry in Layout (Reflow), fills pixels in Paint, and merges GPU layers in Composite.",
+      "key_concepts": ["DOM and CSSOM", "Render Tree", "Layout", "Paint and Composite"]
+    },
+    {
+      "id": "wf-dom-02",
+      "topic": "dom_rendering",
+      "difficulty": "easy",
+      "question": "Why is element.textContent generally safer than element.innerHTML when displaying user-supplied strings?",
+      "choices": [
+        "textContent escapes HTML markup implicitly by inserting plain text nodes, preventing Cross-Site Scripting (XSS)",
+        "innerHTML cannot display Unicode characters",
+        "textContent automatically sanitizes SQL queries too",
+        "innerHTML triggers a full page navigation"
+      ],
+      "correct_index": 0,
+      "model_answer": "Setting textContent inserts literal character data without invoking the HTML parser, so '<script>' or '<img onerror=...>' renders harmlessly as plain text instead of executing injected markup (XSS).",
+      "key_concepts": ["plain text node", "no HTML parsing", "prevents XSS", "innerHTML parses markup"]
+    },
+    {
+      "id": "wf-dom-03",
+      "topic": "dom_rendering",
+      "difficulty": "easy",
+      "question": "Why do CSS transform and opacity animations run more smoothly than animating width or top?",
+      "choices": [
+        "transform and opacity can be handled directly on the GPU compositor layer without re-running Layout or Paint",
+        "top and width cannot use easing timing functions",
+        "transform bypasses the JavaScript event loop on Node servers",
+        "CSS width runs only at 15fps by specification"
+      ],
+      "correct_index": 0,
+      "model_answer": "Changing geometric properties like width, top, or margin triggers expensive Layout (reflow) and Paint steps across surrounding nodes. Compositor-friendly transform and opacity often update directly on GPU layers.",
+      "key_concepts": ["compositor layer", "avoids layout reflow", "avoids repaint", "GPU transform opacity"]
+    },
+    {
+      "id": "wf-dom-04",
+      "topic": "dom_rendering",
+      "difficulty": "easy",
+      "question": "What does event.stopPropagation() prevent, and how does it differ from event.preventDefault()?",
+      "choices": [
+        "stopPropagation() stops the event bubbling/capturing to other DOM listeners; preventDefault() cancels the browser's built-in default action (like link navigation)",
+        "preventDefault() removes all attached click listeners permanently",
+        "stopPropagation() blocks form validation while allowing ancestors to fire",
+        "They are aliases for the exact same DOM method"
+      ],
+      "correct_index": 0,
+      "model_answer": "preventDefault() stops browser default behavior (e.g., following an <a> link or submitting a form) while the event keeps bubbling. stopPropagation() halts DOM tree propagation without canceling default behavior unless preventDefault() is also called.",
+      "key_concepts": ["DOM propagation", "browser default action", "bubbling", "distinct behaviors"]
+    },
+    {
+      "id": "wf-dom-05",
+      "topic": "dom_rendering",
+      "difficulty": "easy",
+      "question": "Why is a single click listener on a parent <ul> better than attaching 500 listeners to each <li> child?",
+      "choices": [
+        "Event delegation leverages bubbling so one listener uses minimal memory and automatically covers dynamically added <li> items",
+        "Browsers forbid more than 50 click listeners per document",
+        "<li> tags do not fire click events directly",
+        "Parent listeners run on a separate Web Worker thread"
+      ],
+      "correct_index": 0,
+      "model_answer": "Event delegation places one handler on an ancestor and inspects event.target.closest('li'). It reduces memory overhead, speeds setup, and works seamlessly for newly appended rows without rebinding.",
+      "key_concepts": ["event delegation", "bubbling", "closest", "dynamic children"]
+    },
+    {
+      "id": "wf-dom-06",
+      "topic": "dom_rendering",
+      "difficulty": "medium",
+      "question": "What happens during the Capturing phase vs the Bubbling phase of DOM event flow?",
+      "choices": [
+        "Capturing travels top-down from window/document to the target; Bubbling travels bottom-up from the target back toward window",
+        "Bubbling runs before Capturing on touch devices",
+        "Capturing fires only for keyboard events",
+        "Bubbling cannot reach document.body"
+      ],
+      "correct_index": 0,
+      "model_answer": "DOM events traverse three phases: Capture (window down to target parent), Target, and Bubble (target up to window). Listeners attach to Bubble by default unless { capture: true } is passed.",
+      "key_concepts": ["top-down capture", "target phase", "bottom-up bubble", "capture option"]
+    },
+    {
+      "id": "wf-dom-07",
+      "topic": "dom_rendering",
+      "difficulty": "medium",
+      "question": "How does DocumentFragment reduce layout work when inserting 100 list nodes into the live DOM?",
+      "choices": [
+        "Building nodes inside an off-DOM DocumentFragment lets you append the entire batch in a single DOM mutation",
+        "DocumentFragment bypasses CSS styling for child elements permanently",
+        "DocumentFragment runs layout calculations inside WebAssembly",
+        "It prevents garbage collection from pausing script execution"
+      ],
+      "correct_index": 0,
+      "model_answer": "Appending nodes to a lightweight DocumentFragment keeps work detached from the live document tree; appending the fragment transfers all children into the DOM in one pass (fragment itself disappears cleanly).",
+      "key_concepts": ["off-DOM batching", "single insertion", "detached tree", "DocumentFragment"]
+    },
+    {
+      "id": "wf-dom-08",
+      "topic": "dom_rendering",
+      "difficulty": "medium",
+      "question": "Why are CSS <link rel=\"stylesheet\"> tags placed in <head> considered render-blocking, and why does that prevent Flash of Unstyled Content (FOUC)?",
+      "choices": [
+        "The browser delays first Paint until CSSOM is built so layout uses final rules instead of flashing raw unstyled HTML",
+        "Stylesheets block HTML byte downloads on HTTP/1.1 sockets",
+        " Placing CSS in <head> skips DOM construction completely",
+        "Render-blocking means JavaScript never needs to download CSS files"
+      ],
+      "correct_index": 0,
+      "model_answer": "HTML parsing continues, but the browser withholds constructing the Render Tree and painting pixels until render-blocking CSS builds the CSSOM. This avoids painting ugly unstyled layout shifts (FOUC).",
+      "key_concepts": ["render-blocking CSSOM", "avoids FOUC", "Render Tree wait", "paint delay"]
+    },
+    {
+      "id": "wf-dom-09",
+      "topic": "dom_rendering",
+      "difficulty": "medium",
+      "question": "Why does requestAnimationFrame outperform setInterval(..., 16) for smooth visual animations?",
+      "choices": [
+        "requestAnimationFrame synchronizes callbacks right before each display repaint and pauses automatically in background tabs",
+        "setInterval runs on a higher-priority GPU thread",
+        "requestAnimationFrame disables garbage collection during loops",
+        "setInterval guarantees exact 16.6ms zero-jitter timing"
+      ],
+      "correct_index": 0,
+      "model_answer": "requestAnimationFrame (rAF) aligns DOM updates with the monitor's refresh cycle (60Hz/120Hz) just before Layout/Paint, avoiding dropped/double frames and conserving battery by throttling hidden tabs.",
+      "key_concepts": ["synced to refresh rate", "before paint", "pauses background tabs", "no timer drift"]
+    },
+    {
+      "id": "wf-dom-10",
+      "topic": "dom_rendering",
+      "difficulty": "medium",
+      "question": "Why is IntersectionObserver far more efficient than a window scroll listener checking getBoundingClientRect()?",
+      "choices": [
+        "IntersectionObserver notifies asynchronously off the main scroll hot path when visibility thresholds cross without forced layout reads every scroll pixel",
+        "getBoundingClientRect() works only on SVG elements",
+        "Scroll listeners cannot detect vertical viewport edges",
+        "IntersectionObserver prefetches images automatically over DNS"
+      ],
+      "correct_index": 0,
+      "model_answer": "Checking getBoundingClientRect() inside high-frequency scroll handlers triggers repeated synchronous layout calculations on every pixel moved. IntersectionObserver lets the browser engine observe visibility changes asynchronously.",
+      "key_concepts": ["asynchronous callback", "avoids layout thrashing", "visibility threshold", "no hot scroll polling"]
+    },
+    {
+      "id": "wf-dom-11",
+      "topic": "dom_rendering",
+      "difficulty": "hard",
+      "question": "What is 'layout thrashing' (forced synchronous layout), and how do you eliminate it?",
+      "choices": [
+        "Interleaving DOM style writes with layout reads (like offsetHeight) inside a loop forces repeated mid-frame layouts; batch reads first, then batch writes",
+        "Running too many Flexbox children causes GPU VRAM overflow",
+        "Setting overflow: auto doubles DOM node memory",
+        "Using const instead of let inside DOM loops causes layout thrashing"
+      ],
+      "correct_index": 0,
+      "model_answer": "When script invalidates styles (a write) and immediately reads geometry (offsetHeight, getComputedStyle, scrollTop), the browser must synchronously flush Layout right away to give an accurate value. Group all reads first, then perform DOM writes together.",
+      "key_concepts": ["interleaved read/write", "forced synchronous layout", "batch reads then writes", "offsetHeight"]
+    },
+    {
+      "id": "wf-dom-12",
+      "topic": "dom_rendering",
+      "difficulty": "hard",
+      "question": "Why do CSS stylesheets block execution of subsequent synchronous <script> tags even though CSS doesn't block HTML parsing?",
+      "choices": [
+        "Because the script might read computed styles or layout geometry (getComputedStyle, offsetWidth), so the engine waits until CSSOM is ready",
+        "Because CSS parsers reuse the same JavaScript AST stack",
+        "Scripts cannot run until images in CSS backgrounds finish downloading",
+        "HTTP servers prohibit sending JS before CSS finishes"
+      ],
+      "correct_index": 0,
+      "model_answer": "If a script executes before pending stylesheets build the CSSOM, queries like getComputedStyle or geometry checks would return wrong results. Therefore pending render-blocking CSS blocks inline/non-async script execution.",
+      "key_concepts": ["script queries styles", "waits for CSSOM", "getComputedStyle", "CSS blocks script execution"]
+    },
+    {
+      "id": "wf-dom-13",
+      "topic": "dom_rendering",
+      "difficulty": "hard",
+      "question": "Why does event.target differ from event.currentTarget inside a delegated click handler?",
+      "choices": [
+        "event.target is the deepest element actually clicked; event.currentTarget is the element where the listener was attached",
+        "event.currentTarget changes dynamically per child while event.target stays on window",
+        "They differ only during mouseover, never on click",
+        "event.target is null once stopPropagation() is called"
+      ],
+      "correct_index": 0,
+      "model_answer": "When clicking an icon <i> inside a <button> inside a delegated <ul>, event.target is the <i> clicked, whereas event.currentTarget inside the <ul>'s handler is the <ul> itself (use event.target.closest() to match the intended item).",
+      "key_concepts": ["event.target clicked node", "currentTarget listener node", "closest()", "delegation bug"]
+    },
+    {
+      "id": "wf-dom-14",
+      "topic": "dom_rendering",
+      "difficulty": "hard",
+      "question": "How does CSS 'content-visibility: auto' accelerate initial rendering of long pages?",
+      "choices": [
+        "It lets the browser skip layout and paint work for off-screen subtrees until they approach the viewport, paired with contain-intrinsic-size for scrollbar stability",
+        "It deletes off-screen DOM nodes from memory like virtual scrolling",
+        "It caches rendered HTML templates inside IndexedDB automatically",
+        "It disables font loading for headings below the fold"
+      ],
+      "correct_index": 0,
+      "model_answer": "content-visibility: auto applies size/layout/paint containment to off-screen sections so initial page rendering skips formatting far-below-the-fold sections while preserving find-in-page and accessibility when paired with contain-intrinsic-size.",
+      "key_concepts": ["skips off-screen layout/paint", "contain-intrinsic-size", "near viewport", "initial render"]
+    }
+  ]
+}

@@ -4,11 +4,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#1a73e8' }}">
+  <meta name="theme-color" content="{{ branding.primary_color if branding is defined else '#2563eb' }}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="{{ branding.short_name if branding is defined else 'AI Campus' }}">
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/icon.svg') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   {% set seo_path = '/' %}
@@ -16,6 +17,9 @@
   {% set seo_description = 'Upload your resume for AI-powered ATS scoring, job description skill-gap matching, mock interviews, and personalized placement roadmaps.' %}
   {% include "_seo_meta.html" %}
   <title>Virtual Placement Mentor &amp; Resume Analyzer – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
   <!-- FontAwesome Icons -->
@@ -25,6 +29,7 @@
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
   <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
+  {% include "_brand_head.html" %}
 </head>
 
 <body class="home-page">
@@ -34,7 +39,7 @@
   <!-- Navigation -->
 
 <!-- Redesigned Responsive Navigation -->
-<nav class="navbar navbar-expand-xxl app-navbar home-navbar sticky-top"
+<nav class="navbar navbar-expand-xl app-navbar home-navbar sticky-top"
   aria-label="Main navigation">
   <div class="container app-navbar-container">
 
@@ -101,6 +106,9 @@
             {% if feature_flags is not defined or feature_flags.get('aptitude', True) %}
             <li><a class="dropdown-item" href="/aptitude">
               <i class="fa-solid fa-stopwatch me-2 text-primary"></i>Aptitude Practice
+            </a></li>
+            <li><a class="dropdown-item" href="/aptitude/non-verbal">
+              <i class="fa-solid fa-shapes me-2 text-primary"></i>Non-Verbal Reasoning (SVG)
             </a></li>
             {% endif %}
             <li><a class="dropdown-item" href="/interview-puzzles">
@@ -200,6 +208,17 @@
             </a></li>
             <li><a class="dropdown-item" href="/interview/academic-questions">
               <i class="fa-solid fa-graduation-cap me-2 text-info"></i>Backlog / Gap / Score Coach
+            </a></li>
+            <li><a class="dropdown-item" href="/cloud-fundamentals">
+              <i class="fa-solid fa-cloud me-2 text-primary"></i>Cloud Fundamentals Practice
+            <li><a class="dropdown-item" href="/vocabulary">
+              <i class="fa-solid fa-spell-check me-2 text-primary"></i>Vocabulary &amp; Daily Quiz
+            <li><a class="dropdown-item" href="/web-fundamentals">
+              <i class="fa-solid fa-code me-2 text-success"></i>Web Fundamentals Practice
+            <li><a class="dropdown-item" href="/funding-programmes">
+              <i class="fa-solid fa-award me-2 text-warning"></i>Funding &amp; Mentorship Directory
+            <li><a class="dropdown-item" href="/degree-tracks">
+              <i class="fa-solid fa-user-graduate me-2 text-primary"></i>Degree Tracks (BCA / MCA / B.Sc)
             </a></li>
             <li><a class="dropdown-item" href="/saved-job-descriptions">
               <i class="fa-solid fa-bookmark me-2 text-primary"></i>Saved Job Descriptions
@@ -331,10 +350,6 @@
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
-        <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn"
-          type="button" title="Toggle theme" aria-label="Toggle theme mode">
-          <i class="fa-solid fa-desktop"></i>
-        </button>
 
         <button class="btn btn-outline-secondary btn-sm rounded-pill px-2 py-1 rc-open-panel-btn"
           type="button" data-bs-toggle="offcanvas" data-bs-target="#readingComfortPanel"
@@ -478,6 +493,21 @@
       if (extendBtn) extendBtn.addEventListener("click", extendSession);
       clearBtns.forEach(function (b) { if (b) b.addEventListener("click", clearNow); });
 
+      var lastResetAt = 0;
+      function resetOnActivity() {
+        var nowMs = Date.now();
+        if (nowMs - lastResetAt < 1000) return;
+        lastResetAt = nowMs;
+        remaining = timeoutSec;
+        if (banner && !banner.classList.contains("d-none")) {
+          banner.classList.add("d-none");
+          banner.classList.remove("d-flex");
+        }
+      }
+      ["keydown", "pointerdown", "scroll", "mousemove", "touchstart"].forEach(function (evt) {
+        document.addEventListener(evt, resetOnActivity, { passive: true });
+      });
+
       setInterval(function () {
         remaining -= 1;
         if (remaining <= 0) {
@@ -493,6 +523,7 @@
       }, 1000);
     })();
   </script>
+  {% include "_inactivity_banner.html" %}
 
   <!-- Hero Section -->
   <section class="hero-section home-hero">
@@ -654,7 +685,7 @@
         <div class="col-md-6 col-xl-4">
           <article class="home-feature-card">
             <span class="home-feature-icon"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i></span>
-            <h3>{{ _t('feature_resume_title', 'Resume analysis') }}</h3>
+            <h3>{{ _t('feature_resume_title', 'Resume Analysis') }}</h3>
             <p>{{ _t('feature_resume_desc', 'Review resume formatting, projects, experience, ATS compatibility, and targeted improvements.') }}</p>
             <a href="#analysisForm" aria-label="Start resume analysis">Analyze your resume <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           </article>
@@ -662,7 +693,7 @@
         <div class="col-md-6 col-xl-4">
           <article class="home-feature-card">
             <span class="home-feature-icon"><i class="fa-solid fa-code-branch" aria-hidden="true"></i></span>
-            <h3>{{ _t('feature_job_title', 'Job description matching') }}</h3>
+            <h3>{{ _t('feature_job_title', 'Job Description Matching') }}</h3>
             <p>{{ _t('feature_job_desc', 'Compare skills and projects with a target role and understand where your experience aligns.') }}</p>
             <a href="#analysisForm" aria-label="Match your resume to a role">Match your resume <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           </article>
@@ -670,7 +701,7 @@
         <div class="col-md-6 col-xl-4">
           <article class="home-feature-card">
             <span class="home-feature-icon"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></span>
-            <h3>{{ _t('feature_skill_title', 'Skill-gap guidance') }}</h3>
+            <h3>{{ _t('feature_skill_title', 'Skill-Gap Guidance') }}</h3>
             <p>{{ _t('feature_skill_desc', 'Identify missing skills, understand their priority, and explore learning pathways and projects.') }}</p>
             <a href="#analysisForm" aria-label="Find your skill gaps">Find your focus areas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           </article>
@@ -678,7 +709,7 @@
         <div class="col-md-6 col-xl-4">
           <article class="home-feature-card">
             <span class="home-feature-icon"><i class="fa-solid fa-calendar-week" aria-hidden="true"></i></span>
-            <h3>{{ _t('feature_roadmap_title', 'Personalized preparation roadmaps') }}</h3>
+            <h3>{{ _t('feature_roadmap_title', 'Personalized Preparation Roadmaps') }}</h3>
             <p>{{ _t('feature_roadmap_desc', 'Build a six-week preparation curriculum with estimated study time, practice, and checkpoints.') }}</p>
             <a href="/role-preparation">Explore role preparation <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           </article>
@@ -686,7 +717,7 @@
         <div class="col-md-6 col-xl-4">
           <article class="home-feature-card">
             <span class="home-feature-icon"><i class="fa-solid fa-comments" aria-hidden="true"></i></span>
-            <h3>{{ _t('feature_interview_title', 'Mock interview practice') }}</h3>
+            <h3>{{ _t('feature_interview_title', 'Mock Interview Practice') }}</h3>
             <p>{{ _t('feature_interview_desc', 'Practice tailored questions and receive feedback on your answers and communication.') }}</p>
             <a href="/interview/question-bank">Explore interview practice <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           </article>
@@ -694,7 +725,7 @@
         <div class="col-md-6 col-xl-4">
           <article class="home-feature-card">
             <span class="home-feature-icon"><i class="fa-solid fa-briefcase" aria-hidden="true"></i></span>
-            <h3>Application tracking</h3>
+            <h3>{{ _t('feature_tracking_title', 'Application Tracking') }}</h3>
             <p>Organize applications, follow their progress, and keep placement activities together.</p>
             <a href="/applications">Open application tracker <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           </article>
@@ -1437,7 +1468,7 @@
                 <div class="form-check d-flex align-items-start gap-2 mb-2">
                   <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="privacyConsentCheck" name="privacy_consent" value="true" required>
                   <label class="form-check-label small text-secondary" for="privacyConsentCheck">
-                    I consent to having my resume text processed by the Gemini AI service and stored in accordance with the <a href="{{ url_for('privacy_policy') }}" target="_blank" class="text-primary fw-semibold text-decoration-underline">Privacy Notice</a>.
+                    I consent to having my resume text processed by the Gemini AI service and stored in accordance with the <a href="{{ url_for('privacy_policy') }}" target="_blank" rel="noopener noreferrer" class="text-primary fw-semibold text-decoration-underline">Privacy Notice</a>.
                   </label>
                 </div>
                 <div class="form-check d-flex align-items-start gap-2 mb-0 pt-2 border-top">
@@ -1451,11 +1482,14 @@
                 (function () {
                   const toggle = document.getElementById("usageCountersConsentToggle");
                   if (!toggle) return;
-                  fetch("/api/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
+                  {% if session.get('user_id') %}
+                  fetch("/api/usage-consent").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                  fetch("/api/v1/usage-consent").then(function (r) { return r.json(); }).then(function (d) {
                     if (d && d.success) toggle.checked = Boolean(d.consent_granted);
                   }).catch(function () {});
+                  {% endif %}
                   toggle.addEventListener("change", function () {
-                    fetch("/api/usage-consent", {
+                    fetch("/api/v1/usage-consent", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ consent_granted: toggle.checked })
@@ -1845,17 +1879,17 @@
           </div>
         </div>
 
-        <div class="modal-footer border-0 pt-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="modal-footer border-0 pt-0 d-flex justify-content-between align-items-center flex-wrap flex-md-nowrap gap-2">
+          <div class="d-flex flex-wrap flex-md-nowrap align-items-center gap-2 text-nowrap">
             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal" id="btnDismissWalkthroughModal">
-              Skip for now
+              Skip
             </button>
-            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnHideWalkthroughModal">Hide welcome banner</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnHideWalkthroughModal">Hide banner</button>
             <button type="button" class="btn btn-sm btn-link text-muted p-0 text-decoration-none small" id="btnResetWalkthroughState" title="Show the banner on the home page again">
-              <i class="fa-solid fa-rotate-left me-1"></i> Reset Walkthrough
+              <i class="fa-solid fa-rotate-left me-1"></i> Reset
             </button>
           </div>
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex align-items-center gap-2 flex-shrink-0 text-nowrap">
             <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnWalkthroughPrev" disabled>
               <i class="fa-solid fa-arrow-left me-1"></i> Previous
             </button>
@@ -2129,7 +2163,7 @@
               ? document.querySelector('meta[name="csrf-token"]').getAttribute('content')
               : (saveJdForm.querySelector('input[name="csrf_token"]') ? saveJdForm.querySelector('input[name="csrf_token"]').value : '');
 
-            fetch("/api/saved-job-descriptions", {
+            fetch("/api/v1/saved-job-descriptions", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -2202,9 +2236,15 @@
         }
         jdPanel.classList.remove("d-none");
         try {
+          const resp = await fetch("/api/v1/job-description/check-quality", {
+          const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+          const csrfHeaders = { "Content-Type": "application/json" };
+          if (csrfMeta && csrfMeta.content) {
+            csrfHeaders["X-CSRFToken"] = csrfMeta.content;
+          }
           const resp = await fetch("/api/job-description/check-quality", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: csrfHeaders,
             body: JSON.stringify({ job_description: text })
           });
           const data = await resp.json();
@@ -2268,14 +2308,16 @@
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
   <script>
     (function () {
-      fetch("/api/ai-provider")
+      fetch("/api/v1/ai-provider")
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (info) {
           var badge = document.getElementById("activeProviderBadge");
           if (!info || !badge) return;
-          var label = info.is_local
-            ? "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination
-            : "Active AI Provider: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination;
+          var modeLabel = info.is_local ? "Local / On-device" : "Cloud Provider";
+          var label = "Active AI Provider [" + modeLabel + "]: " + info.display_name + " (" + info.model_name + ") — " + info.data_destination;
+          badge.setAttribute("data-provider-mode", info.is_local ? "local" : "cloud");
+          badge.classList.toggle("text-success", Boolean(info.is_local));
+          badge.classList.toggle("text-primary", !info.is_local);
           badge.textContent = label;
           badge.classList.remove("d-none");
         })
@@ -2326,7 +2368,7 @@
         return;
       }
       try {
-        const res = await fetch("/api/resume/personal-details-check", {
+        const res = await fetch("/api/v1/resume/personal-details-check", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
           body: JSON.stringify({ resume_text: text }),
