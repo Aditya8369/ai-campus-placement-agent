@@ -1478,6 +1478,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(phone_screening_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.dashboard_layout import dashboard_layout_bp
+    app.register_blueprint(dashboard_layout_bp)
     from blueprints.admin_support_view import admin_support_view_bp
     app.register_blueprint(admin_support_view_bp)
     from blueprints.tracker_forwarding import tracker_forwarding_bp
