@@ -10,7 +10,7 @@
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script>
     (function () {
-      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      const savedTheme = (sessionStorage.getItem("themePreference") || localStorage.getItem("theme")) || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.setAttribute("data-bs-theme", savedTheme);
     })();
   </script>
@@ -67,7 +67,7 @@
         HTTP 500 &bull; Internal Server Error
       </span>
 
-      <h2 class="fw-bold mb-3">Something Went Wrong</h2>
+      <h1 class="h2 fw-bold mb-3">Something Went Wrong</h1>
 
       <p class="text-secondary fs-6 mb-4">
         Our servers encountered an unexpected issue while processing your request. Don't worry, your personal data and reports are safe.
@@ -125,7 +125,7 @@
 
   <footer class="bg-body border-top py-3 text-center text-muted small">
     <div class="container">
-      {{ branding.footer_text if branding is defined else '&copy; AI Campus Placement Agent &bull; Powered by Gemini AI' }}
+      {{ branding.footer_text if branding is defined else '© AI Campus Placement Agent • Powered by Gemini AI' }}
     </div>
   </footer>
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-table-density="{{ table_density|default('comfortable') }}" data-density-student="{{ table_density_student_key|default('guest') }}">
 
 <head>
   <meta charset="UTF-8">
@@ -14,6 +14,7 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script src="{{ url_for('static', filename='js/table_density.js') }}"></script>
   <style>
     .history-card {
       transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
@@ -87,7 +88,8 @@
           Review saved placement analyses, inspect past ATS scores, and reopen dashboards without new AI calls.
         </p>
       </div>
-      <div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        {% include "_table_density_toggle.html" %}
         <a href="/" class="btn btn-primary rounded-pill px-4 py-2">
           <i class="fa-solid fa-plus me-1"></i> New Analysis
         </a>
@@ -124,7 +126,7 @@
 
       <!-- Analyses Grid (Newest First) -->
       {% set display_analyses = paginated_analyses if paginated_analyses is defined else analyses %}
-      <div class="row g-4" id="historyGrid">
+      <div class="row g-4 density-comfortable-cards-view" id="historyGrid">
         {% for analysis in display_analyses %}
         <div class="col-md-6 col-lg-4 history-item" id="analysis-card-{{ analysis.id }}">
           <div class="card history-card border-0 shadow-sm rounded-4 h-100 p-4 d-flex flex-column justify-content-between bg-white">
@@ -199,6 +201,60 @@
         </div>
         {% endfor %}
       </div>
+
+      <!-- Compact Table View for Analysis History (#2446) -->
+      <div class="card border-0 shadow-sm rounded-4 overflow-hidden density-compact-table-view mb-4" id="historyTableWrapper">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 table-density-target" id="historyTable">
+            <thead class="table-light">
+              <tr>
+                <th>Ver</th>
+                <th>Date</th>
+                <th>Company</th>
+                <th>Target Role</th>
+                <th>Resume</th>
+                <th>ATS Score</th>
+                <th>Job Match</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for analysis in display_analyses %}
+              <tr>
+                <td>
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+                    v{{ analysis.version_number|default(1) }}
+                  </span>
+                </td>
+                <td class="small text-muted text-nowrap">
+                  {{ analysis.created_at | format_date_ist if analysis.created_at else 'Recent' }}
+                </td>
+                <td class="fw-semibold text-dark">{{ analysis.company_name|default('General') }}</td>
+                <td class="small text-secondary">{{ analysis.target_role|default('Software Engineer') }}</td>
+                <td class="small text-muted text-truncate" style="max-width: 180px;" title="{{ analysis.resume_filename }}">
+                  {{ analysis.resume_filename }}
+                </td>
+                <td class="fw-bold {{ 'text-success' if analysis.ats_score >= 75 else ('text-primary' if analysis.ats_score >= 55 else 'text-warning') }}">
+                  {{ analysis.ats_score }}%
+                </td>
+                <td class="fw-semibold text-info">{{ analysis.match_percentage|default(0) }}%</td>
+                <td class="text-end text-nowrap">
+                  <a href="/dashboard/{{ analysis.id }}" class="btn btn-primary btn-sm rounded-pill me-1">
+                    Open
+                  </a>
+                  <form method="POST" action="/history/delete/{{ analysis.id }}" class="d-inline m-0" onsubmit="return confirm('Are you sure you want to permanently delete this analysis and all related interview data?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill" title="Delete Analysis" aria-label="Delete analysis for {{ analysis.company_name|default('General') }}">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
       {% include "pagination.html" %}
 
     {% else %}
@@ -222,7 +278,7 @@
 
   <footer class="bg-white border-top py-3 text-center text-muted small mt-auto">
     <div class="container">
-      <div class="mb-1">{{ branding.footer_text if branding is defined else '&copy; AI Campus Placement Agent &bull; Powered by Gemini AI' }}</div>
+      <div class="mb-1">{{ branding.footer_text if branding is defined else '© AI Campus Placement Agent • Powered by Gemini AI' }}</div>
       <div>
         <a href="{{ url_for('privacy_policy') }}" class="text-secondary text-decoration-underline me-3">Privacy Notice</a>
         <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline me-3">Terms of Service</a>
@@ -240,7 +296,7 @@
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script>
     // Theme toggle initialization
-    const currentTheme = localStorage.getItem("theme") || "light";
+    const currentTheme = (sessionStorage.getItem("themePreference") || localStorage.getItem("theme")) || "light";
     document.documentElement.setAttribute("data-bs-theme", currentTheme);
     document.querySelectorAll(".theme-toggle-btn").forEach(btn => {
       btn.addEventListener("click", () => {

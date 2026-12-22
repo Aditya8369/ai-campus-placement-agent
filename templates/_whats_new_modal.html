@@ -8,6 +8,7 @@
      aria-hidden="true"
      data-mark-seen-url="/api/changelog/seen"
      data-latest-entry-id="{{ whats_new.latest_entry_id if whats_new is defined and whats_new.latest_entry_id else '' }}"
+     data-authenticated="{{ 'true' if session.get('user_id') else 'false' }}"
      data-csrf-token="{{ csrf_token() }}">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
     <div class="modal-content shadow-lg border-0 rounded-4 overflow-hidden">
@@ -90,8 +91,21 @@
       function markChangelogSeen() {
         if (markedSeen) return;
         markedSeen = true;
-        var url = modalEl.getAttribute("data-mark-seen-url") || "/api/changelog/seen";
         var latestId = modalEl.getAttribute("data-latest-entry-id") || "";
+        var isAuthenticated = modalEl.getAttribute("data-authenticated") === "true";
+
+        if (!isAuthenticated) {
+          try {
+            if (window.localStorage) window.localStorage.setItem("whats_new_seen_id", latestId);
+          } catch (e) {}
+          try {
+            if (window.sessionStorage) window.sessionStorage.setItem("whats_new_seen_id", latestId);
+          } catch (e) {}
+          hideUnseenIndicators();
+          return;
+        }
+
+        var url = modalEl.getAttribute("data-mark-seen-url") || "/api/changelog/seen";
         var csrfToken = modalEl.getAttribute("data-csrf-token") || "";
         var headers = { "Content-Type": "application/json" };
         if (csrfToken) headers["X-CSRFToken"] = csrfToken;
