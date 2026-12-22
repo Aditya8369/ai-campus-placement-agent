@@ -160,7 +160,7 @@
             <span class="text-muted small d-block">Candidate Identifier</span>
             <span class="fw-bold text-dark font-monospace">{{ student_id }}</span>
             <div class="mt-2" id="profileHelpedStudentsContainer">
-              <span class="badge bg-success-subtle text-success border border-success-subtle py-1.5 px-3 rounded-pill fw-semibold" title="Total helpful votes received on your shared interview experiences">
+              <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-3 rounded-pill fw-semibold" title="Total helpful votes received on your shared interview experiences">
                 <i class="fa-solid fa-heart text-danger me-1"></i> Helped {{ helped_students_count|default(0) }} students
               </span>
             </div>
@@ -342,7 +342,37 @@
                   <input type="text" id="profileTargetCompany" name="target_company" class="form-control" value="{{ profile.target_company or '' }}" placeholder="Google, Microsoft, Amazon">
                 </div>
                 <div class="col-12 mt-1">
+                  <div class="border rounded-3 p-3 bg-light">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                      <label for="profileDegreeTrack" class="form-label small fw-semibold mb-0">
+                        Degree Track (Default Context for Roadmap &amp; Skill Gap)
+                      </label>
+                      <a href="/degree-tracks" class="small text-decoration-none fw-semibold">
+                        Explore BCA / MCA / B.Sc Guides &rarr;
+                      </a>
+                    </div>
+                    <select id="profileDegreeTrack" name="degree_track" class="form-select form-select-sm mb-2">
+                      <option value="">General / Default Placement Track (Unset)</option>
+                      {% if degree_tracks is defined and degree_tracks %}
+                        {% for tr in degree_tracks %}
+                        <option value="{{ tr.id }}" {% if selected_degree_track and selected_degree_track.id == tr.id %}selected{% endif %}>
+                          {{ tr.name }}
+                        </option>
+                        {% endfor %}
+                      {% endif %}
+                    </select>
+                    {% if selected_degree_track %}
+                    <div class="small text-secondary" id="profileDegreeSummary">
+                      <strong>Common Roles:</strong> {{ selected_degree_track.common_roles[:3]|join(', ') }}
+                      <br>
+                      <strong>Resume Presentation Note:</strong> {{ selected_degree_track.resume_presentation_note }}
+                    </div>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="col-12 mt-1">
                   <div class="alert alert-light border py-1.5 px-3 rounded-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
+                  <div class="alert alert-light border py-1 px-3 rounded-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
                     <span class="text-secondary"><i class="fa-solid fa-compass text-primary me-1"></i> Looking for multi-role preferences or dream company matching?</span>
                     <a href="/career-preferences" class="btn btn-xs btn-primary rounded-pill px-2.5 py-1 text-decoration-none">Manage Career Preferences &amp; Recommendations &rarr;</a>
                   </div>

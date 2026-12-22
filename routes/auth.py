@@ -1104,6 +1104,17 @@ def profile_view():
             grade_scale=grade_scale,
             cgpa_multiplier=cgpa_multiplier,
         )
+        degree_track_choice = request.form.get("degree_track", "__omit__")
+        if degree_track_choice != "__omit__":
+            try:
+                from utils.degree_tracks_service import set_student_degree_track
+                saved_deg = set_student_degree_track(student_id, degree_track_choice)
+                if saved_deg:
+                    flask_session["active_degree_track"] = saved_deg["id"]
+                else:
+                    flask_session.pop("active_degree_track", None)
+            except Exception as deg_err:
+                logger.warning(f"Ignoring invalid degree track selection: {deg_err}")
         flash("Profile information updated successfully!", "success")
         return redirect("/profile")
 
@@ -1212,6 +1223,19 @@ def profile_view():
             "verification_source": "peer_teacher_endorsement",
             "separate_from_quiz": True,
         }
+        from utils.degree_tracks_service import (
+            load_degree_tracks_catalog,
+            resolve_degree_context,
+        )
+        degree_tracks_catalog = load_degree_tracks_catalog()
+        selected_degree_track = resolve_degree_context(
+            student_id,
+            session_store=flask_session,
+        )
+    except Exception as deg_load_err:
+        logger.warning(f"Error loading degree tracks context: {deg_load_err}")
+        degree_tracks_catalog = {"tracks": [], "last_reviewed": ""}
+        selected_degree_track = None
 
     return render_template(
         "profile.html",
@@ -1232,6 +1256,8 @@ def profile_view():
         coding_profile_snapshot=coding_profile_snapshot,
         invite_summary=invite_summary,
         endorsement_dashboard=endorsement_dashboard,
+        degree_tracks=degree_tracks_catalog.get("tracks", []),
+        selected_degree_track=selected_degree_track,
     )
 
 
@@ -2934,6 +2960,73 @@ def api_simple_english_setting():
     return jsonify({
         "success": True,
         "simple_english": saved["simple_english"],
+        "persisted_to_db": saved["persisted_to_db"],
+        "authenticated": bool(session_user_id),
+    }), 200
+
+
+@auth_bp.route("/api/settings/table-density", methods=["GET", "POST", "PUT", "PATCH"])
+@auth_bp.route("/api/preferences/table-density", methods=["GET", "POST", "PUT", "PATCH"])
+def api_table_density_setting():
+    """
+    Get or update the student's table row density preference (#2446).
+    Supports 'comfortable' (default) and 'compact'. Persists to SQLite per
+    student account and syncs with the active Flask session.
+    """
+    from utils.ui_density_service import (
+        VALID_TABLE_DENSITIES,
+        get_table_density_preference,
+        set_table_density_preference,
+    )
+
+    session_user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    db_path = current_app.config.get("DATABASE_PATH")
+
+    if request.method == "GET":
+        target_id = session_user_id or request.args.get("student_id")
+        density = get_table_density_preference(
+            student_id=target_id,
+            session_store=flask_session,
+            db_path=db_path,
+        )
+        return jsonify({
+            "success": True,
+            "table_density": density,
+            "options": list(VALID_TABLE_DENSITIES),
+            "authenticated": bool(session_user_id),
+        }), 200
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    if "table_density" in payload:
+        raw_density = payload.get("table_density")
+    elif "density" in payload:
+        raw_density = payload.get("density")
+    else:
+        return jsonify({
+            "success": False,
+            "error": "Request must include 'table_density' ('comfortable' or 'compact').",
+        }), 400
+
+    target_id = session_user_id or payload.get("student_id")
+    try:
+        saved = set_table_density_preference(
+            raw_density,
+            student_id=target_id,
+            session_store=flask_session,
+            db_path=db_path,
+        )
+    except ValueError as exc:
+        return jsonify({
+            "success": False,
+            "error": str(exc),
+        }), 400
+
+    return jsonify({
+        "success": True,
+        "table_density": saved["table_density"],
         "persisted_to_db": saved["persisted_to_db"],
         "authenticated": bool(session_user_id),
     }), 200
