@@ -1447,6 +1447,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(phone_screening_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.degree_tracks import degree_tracks_bp
+    app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
 
