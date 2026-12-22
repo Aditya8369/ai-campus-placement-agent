@@ -2945,3 +2945,70 @@ def api_simple_english_setting():
         "persisted_to_db": saved["persisted_to_db"],
         "authenticated": bool(session_user_id),
     }), 200
+
+
+@auth_bp.route("/api/settings/table-density", methods=["GET", "POST", "PUT", "PATCH"])
+@auth_bp.route("/api/preferences/table-density", methods=["GET", "POST", "PUT", "PATCH"])
+def api_table_density_setting():
+    """
+    Get or update the student's table row density preference (#2446).
+    Supports 'comfortable' (default) and 'compact'. Persists to SQLite per
+    student account and syncs with the active Flask session.
+    """
+    from utils.ui_density_service import (
+        VALID_TABLE_DENSITIES,
+        get_table_density_preference,
+        set_table_density_preference,
+    )
+
+    session_user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    db_path = current_app.config.get("DATABASE_PATH")
+
+    if request.method == "GET":
+        target_id = session_user_id or request.args.get("student_id")
+        density = get_table_density_preference(
+            student_id=target_id,
+            session_store=flask_session,
+            db_path=db_path,
+        )
+        return jsonify({
+            "success": True,
+            "table_density": density,
+            "options": list(VALID_TABLE_DENSITIES),
+            "authenticated": bool(session_user_id),
+        }), 200
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    if "table_density" in payload:
+        raw_density = payload.get("table_density")
+    elif "density" in payload:
+        raw_density = payload.get("density")
+    else:
+        return jsonify({
+            "success": False,
+            "error": "Request must include 'table_density' ('comfortable' or 'compact').",
+        }), 400
+
+    target_id = session_user_id or payload.get("student_id")
+    try:
+        saved = set_table_density_preference(
+            raw_density,
+            student_id=target_id,
+            session_store=flask_session,
+            db_path=db_path,
+        )
+    except ValueError as exc:
+        return jsonify({
+            "success": False,
+            "error": str(exc),
+        }), 400
+
+    return jsonify({
+        "success": True,
+        "table_density": saved["table_density"],
+        "persisted_to_db": saved["persisted_to_db"],
+        "authenticated": bool(session_user_id),
+    }), 200
