@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Degree Tracks (BCA, MCA, B.Sc, B.Tech) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block content %}
+<main class="container py-4 py-md-5" id="degreeTracksMain" style="max-width: 1080px;">
+  <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold mb-2">
+        <i class="fa-solid fa-graduation-cap me-1" aria-hidden="true"></i> Degree-Tailored Guidance
+      </span>
+      <h1 class="h2 fw-bold mb-1">Degree-Based Career Tracks (BCA, MCA, B.Sc, Engineering)</h1>
+      <p class="text-secondary mb-0">
+        Explore common roles, typical campus/off-campus eligibility notes, priority skills, and resume presentation tips tailored to your degree.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="badge bg-light text-dark border rounded-pill px-3 py-2" id="degreeLastReviewed">
+        Last reviewed: {{ catalog.last_reviewed }}
+      </span>
+      <a href="/profile" class="btn btn-outline-secondary btn-sm rounded-pill px-3">My Profile</a>
+    </div>
+  </header>
+
+  <!-- Active Default Context Selection Banner -->
+  <section class="card border-0 shadow-sm rounded-4 p-4 mb-4" aria-labelledby="degree-default-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h2 class="h5 fw-bold mb-1" id="degree-default-heading">
+          Default Degree Context for Roadmap &amp; Skill Gap
+        </h2>
+        {% if saved_track %}
+        <p class="small text-success mb-0" id="activeDegreeStatusText">
+          <i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i>
+          Active default track: <strong>{{ saved_track.name }}</strong> (used automatically in dashboard skill-gap &amp; roadmap views).
+        </p>
+        {% else %}
+        <p class="small text-secondary mb-0" id="activeDegreeStatusText">
+          No degree track selected &mdash; standard placement guidance runs by default. Pick a degree below to tailor roadmaps and role priorities.
+        </p>
+        {% endif %}
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        {% if preview_track %}
+        <button
+          type="button"
+          class="btn btn-primary btn-sm rounded-pill px-3"
+          id="btnSaveDefaultDegree"
+          data-degree-id="{{ preview_track.id }}"
+        >
+          Use {{ preview_track.short_name }} as My Default
+        </button>
+        {% endif %}
+        {% if saved_track %}
+        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnClearDefaultDegree">
+          Reset Default
+        </button>
+        {% endif %}
+      </div>
+    </div>
+    <div id="degreeSelectFeedback" class="small mt-2"></div>
+  </section>
+
+  <!-- Degree Switcher Tabs -->
+  <div class="d-flex flex-wrap gap-2 mb-4" role="navigation" aria-label="Choose degree track">
+    {% for tr in tracks %}
+    <a
+      href="/degree-tracks?degree={{ tr.id }}"
+      class="btn btn-sm rounded-pill px-3 {% if preview_track and preview_track.id == tr.id %}btn-primary{% else %}btn-outline-primary{% endif %}"
+    >
+      {{ tr.short_name }}
+      {% if saved_track and saved_track.id == tr.id %}
+      <span class="badge bg-white text-primary ms-1">Default</span>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+
+  <!-- Selected / Previewed Degree Details -->
+  {% if preview_track %}
+  <section class="row g-4" aria-labelledby="track-detail-heading">
+    <div class="col-lg-7">
+      <article class="card border-0 shadow-sm rounded-4 p-4 h-100">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h2 class="h4 fw-bold mb-0" id="track-detail-heading">{{ preview_track.name }}</h2>
+          <span class="badge bg-light text-dark border rounded-pill">
+            {{ preview_track.duration_years }}-Year Programme
+          </span>
+        </div>
+        <p class="text-secondary mb-4">{{ preview_track.overview }}</p>
+
+        <h3 class="h6 fw-bold text-dark mb-2">Priority Skills to Focus On</h3>
+        <div class="d-flex flex-column gap-2 mb-4">
+          {% for sk in preview_track.priority_skills %}
+          <div class="p-3 rounded-3 border bg-light">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+              <strong>{{ sk.skill }}</strong>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+                {{ sk.importance }} &bull; {{ sk.difficulty }}
+              </span>
+            </div>
+            <p class="small text-secondary mb-0">{{ sk.reason }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </article>
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-4">
+      <article class="card border-0 shadow-sm rounded-4 p-4">
+        <h3 class="h6 fw-bold text-dark mb-2">Common Roles</h3>
+        <ul class="small text-dark mb-0 ps-3">
+          {% for role in preview_track.common_roles %}
+          <li class="mb-1">{{ role }}</li>
+          {% endfor %}
+        </ul>
+      </article>
+
+      <article class="card border-0 shadow-sm rounded-4 p-4">
+        <h3 class="h6 fw-bold text-dark mb-2">Typical Eligibility Notes</h3>
+        <p class="small text-secondary mb-2">
+          <strong>Campus &amp; Industry Parity:</strong> {{ preview_track.typical_eligibility.campus_parity_note }}
+        </p>
+        <p class="small text-secondary mb-2">
+          <strong>Off-Campus &amp; Higher Study Pathways:</strong> {{ preview_track.typical_eligibility.off_campus_pathways }}
+        </p>
+        <p class="small text-secondary mb-0">
+          <strong>Cutoff Guidance:</strong> {{ preview_track.typical_eligibility.cutoff_guidance }}
+        </p>
+      </article>
+
+      <article class="card border-0 shadow-sm rounded-4 p-4 bg-info-subtle" id="nonEngResumeNoteCard">
+        <h3 class="h6 fw-bold text-dark mb-2">
+          <i class="fa-solid fa-file-lines me-1" aria-hidden="true"></i>
+          {% if preview_track.is_non_engineering %}
+          Presenting a Non-Engineering Degree on Your Resume
+          {% else %}
+          Resume Presentation Note
+          {% endif %}
+        </h3>
+        <p class="small text-dark mb-0">{{ preview_track.resume_presentation_note }}</p>
+      </article>
+    </div>
+  </section>
+  {% endif %}
+</main>
+
+<script>
+  (function () {
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+    const feedbackEl = document.getElementById("degreeSelectFeedback");
+    const btnSave = document.getElementById("btnSaveDefaultDegree");
+    const btnClear = document.getElementById("btnClearDefaultDegree");
+
+    async function postDegree(url, payload) {
+      return fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify(payload || {})
+      });
+    }
+
+    if (btnSave) {
+      btnSave.addEventListener("click", async () => {
+        const degreeId = btnSave.dataset.degreeId;
+        const res = await postDegree("/api/degree-tracks/select", { degree_id: degreeId });
+        if (res.ok) {
+          window.location.reload();
+        } else if (feedbackEl) {
+          feedbackEl.textContent = "Could not save degree preference.";
+        }
+      });
+    }
+
+    if (btnClear) {
+      btnClear.addEventListener("click", async () => {
+        const res = await postDegree("/api/degree-tracks/clear", {});
+        if (res.ok) {
+          window.location.reload();
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

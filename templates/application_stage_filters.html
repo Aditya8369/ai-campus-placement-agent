@@ -68,14 +68,17 @@
 
   <!-- Stage History Feed -->
   <div class="card border-0 shadow-sm rounded-3">
-    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
       <h5 class="mb-0 fw-bold">Stage Transition Events</h5>
-      <span class="badge bg-secondary rounded-pill">{{ result.events|length }} Events Logged</span>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        {% include "_table_density_toggle.html" %}
+        <span class="badge bg-secondary rounded-pill">{{ result.events|length }} Events Logged</span>
+      </div>
     </div>
     <div class="card-body p-0">
       {% if result.events %}
       <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover align-middle mb-0 table-density-target" id="stageHistoryTable">
           <thead class="table-light">
             <tr>
               <th>Company & Role</th>

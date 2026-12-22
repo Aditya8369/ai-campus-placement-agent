@@ -1,0 +1,17 @@
+<div class="d-inline-flex align-items-center gap-2 density-toggle-wrap" role="group" aria-label="Table row density">
+  <span class="small text-muted fw-semibold text-nowrap d-none d-sm-inline">Row Density:</span>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Choose table row density">
+    <button type="button"
+      class="btn {% if (table_density|default('comfortable')) != 'compact' %}btn-primary active{% else %}btn-outline-secondary{% endif %}"
+      data-density-choice="comfortable"
+      aria-pressed="{{ 'true' if (table_density|default('comfortable')) != 'compact' else 'false' }}">
+      <i class="fa-solid fa-bars me-1" aria-hidden="true"></i>Comfortable
+    </button>
+    <button type="button"
+      class="btn {% if (table_density|default('comfortable')) == 'compact' %}btn-primary active{% else %}btn-outline-secondary{% endif %}"
+      data-density-choice="compact"
+      aria-pressed="{{ 'true' if (table_density|default('comfortable')) == 'compact' else 'false' }}">
+      <i class="fa-solid fa-compress me-1" aria-hidden="true"></i>Compact
+    </button>
+  </div>
+</div>

@@ -81,6 +81,11 @@ SUPPORTED_TOPICS = {
         "title": "Java & JVM Architecture",
         "keywords": ["jvm", "garbage collection", "spring boot", "concurrency", "collections", "classloader", "multithreading"],
         "description": "Java virtual machine mechanics, GC tuning, OOP architectural patterns, and enterprise frameworks."
+    },
+    "web_fundamentals": {
+        "title": "Core Web Fundamentals (HTML, CSS, JS, DOM)",
+        "keywords": ["semantic html", "css layout", "flexbox", "grid", "closures", "event loop", "promises", "dom", "browser rendering"],
+        "description": "Frontend & full-stack fundamentals: semantic HTML, CSS layout, JavaScript closures and async execution, DOM events, and browser rendering."
     }
 }
 
@@ -195,6 +200,36 @@ TOPIC_QUESTION_BANK = {
                 "id": "db-x1",
                 "question": "Discuss two-phase commit (2PC) protocol in distributed databases. Under what failure conditions can 2PC block indefinitely?",
                 "expected_points": ["Prepare and Commit phases", "Coordinator failure after prepare causes participant blocking", "Comparison with Paxos/Spanner TrueTime"]
+            }
+        ]
+    },
+    "web_fundamentals": {
+        "easy": [
+            {
+                "id": "wf-topic-e1",
+                "question": "Why should an interactive UI action use a native <button> instead of a clickable <div>, and how do CSS Flexbox and Grid complement each other?",
+                "expected_points": ["Keyboard focusability and Enter/Space semantics", "Implicit button role for screen readers", "Flexbox 1D distribution vs Grid 2D rows and columns"]
+            }
+        ],
+        "medium": [
+            {
+                "id": "wf-topic-m1",
+                "question": "Explain how JavaScript closures work and compare Promise microtasks versus setTimeout macrotasks in the browser event loop.",
+                "expected_points": ["Lexical environment retained across outer return", "Call stack drains before microtask queue", "Microtasks drain completely before next macrotask or paint"]
+            }
+        ],
+        "hard": [
+            {
+                "id": "wf-topic-h1",
+                "question": "Walk through the browser Critical Rendering Path and explain why interleaved layout reads/writes cause layout thrashing.",
+                "expected_points": ["DOM + CSSOM -> Render Tree -> Layout -> Paint -> Composite", "Forced synchronous layout after style invalidation", "Batch reads then writes or prefer compositor transforms/opacity"]
+            }
+        ],
+        "expert": [
+            {
+                "id": "wf-topic-x1",
+                "question": "Compare CSS stacking contexts, DOM event delegation phases, and AbortController patterns for preventing stale async UI state in complex web apps.",
+                "expected_points": ["Stacking contexts created by transform/opacity < 1 scope z-index", "Capture -> Target -> Bubble and event.target vs currentTarget", "Canceling superseded in-flight fetch requests via AbortSignal"]
             }
         ]
     }

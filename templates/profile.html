@@ -160,7 +160,7 @@
             <span class="text-muted small d-block">Candidate Identifier</span>
             <span class="fw-bold text-dark font-monospace">{{ student_id }}</span>
             <div class="mt-2" id="profileHelpedStudentsContainer">
-              <span class="badge bg-success-subtle text-success border border-success-subtle py-1.5 px-3 rounded-pill fw-semibold" title="Total helpful votes received on your shared interview experiences">
+              <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-3 rounded-pill fw-semibold" title="Total helpful votes received on your shared interview experiences">
                 <i class="fa-solid fa-heart text-danger me-1"></i> Helped {{ helped_students_count|default(0) }} students
               </span>
             </div>
@@ -342,7 +342,37 @@
                   <input type="text" id="profileTargetCompany" name="target_company" class="form-control" value="{{ profile.target_company or '' }}" placeholder="Google, Microsoft, Amazon">
                 </div>
                 <div class="col-12 mt-1">
+                  <div class="border rounded-3 p-3 bg-light">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                      <label for="profileDegreeTrack" class="form-label small fw-semibold mb-0">
+                        Degree Track (Default Context for Roadmap &amp; Skill Gap)
+                      </label>
+                      <a href="/degree-tracks" class="small text-decoration-none fw-semibold">
+                        Explore BCA / MCA / B.Sc Guides &rarr;
+                      </a>
+                    </div>
+                    <select id="profileDegreeTrack" name="degree_track" class="form-select form-select-sm mb-2">
+                      <option value="">General / Default Placement Track (Unset)</option>
+                      {% if degree_tracks is defined and degree_tracks %}
+                        {% for tr in degree_tracks %}
+                        <option value="{{ tr.id }}" {% if selected_degree_track and selected_degree_track.id == tr.id %}selected{% endif %}>
+                          {{ tr.name }}
+                        </option>
+                        {% endfor %}
+                      {% endif %}
+                    </select>
+                    {% if selected_degree_track %}
+                    <div class="small text-secondary" id="profileDegreeSummary">
+                      <strong>Common Roles:</strong> {{ selected_degree_track.common_roles[:3]|join(', ') }}
+                      <br>
+                      <strong>Resume Presentation Note:</strong> {{ selected_degree_track.resume_presentation_note }}
+                    </div>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="col-12 mt-1">
                   <div class="alert alert-light border py-1.5 px-3 rounded-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
+                  <div class="alert alert-light border py-1 px-3 rounded-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
                     <span class="text-secondary"><i class="fa-solid fa-compass text-primary me-1"></i> Looking for multi-role preferences or dream company matching?</span>
                     <a href="/career-preferences" class="btn btn-xs btn-primary rounded-pill px-2.5 py-1 text-decoration-none">Manage Career Preferences &amp; Recommendations &rarr;</a>
                   </div>
@@ -388,6 +418,154 @@
                 <i class="fa-solid fa-floppy-disk me-1"></i> Save Profile Details
               </button>
             </form>
+          </div>
+        </div>
+
+        <!-- Peer & Teacher Skill Endorsements Card (#2372) -->
+        {% set ed = endorsement_dashboard if endorsement_dashboard is defined and endorsement_dashboard else none %}
+        <div class="card border-0 shadow-sm mb-4" id="skillEndorsementsSection">
+          <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <h5 class="card-title fw-bold mb-0">
+                <i class="fa-solid fa-user-check text-info me-2"></i>Peer &amp; Teacher Skill Endorsements
+              </h5>
+              <small class="text-muted">Observed project work &mdash; strictly separate from Quiz-Based Verification</small>
+            </div>
+            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1">
+              {{ ed.visible_count if ed else 0 }} Approved
+            </span>
+          </div>
+          <div class="card-body p-4">
+            <div class="alert alert-light border small text-secondary mb-3" role="note">
+              <strong>Separate from Quiz Verification:</strong> Invite a teacher or classmate by link to endorse skills they saw you demonstrate in projects. Endorsements remain hidden until you approve them, and you can hide, remove, or revoke invite links at any time.
+            </div>
+
+            <!-- Invite Link Generator -->
+            <div class="row g-2 align-items-end mb-3">
+              <div class="col-md-6">
+                <label for="endorseTargetSkillsInput" class="form-label small fw-semibold">Skills to Endorse (comma-separated)</label>
+                <input type="text" id="endorseTargetSkillsInput" class="form-control form-control-sm" value="{{ skills_csv }}" placeholder="e.g., Python, PostgreSQL, Teamwork">
+              </div>
+              <div class="col-md-4">
+                <label for="endorseRelationshipHint" class="form-label small fw-semibold">Suggested Relationship</label>
+                <select id="endorseRelationshipHint" class="form-select form-select-sm">
+                  {% if ed and ed.allowed_relationships %}
+                    {% for rel in ed.allowed_relationships %}
+                    <option value="{{ rel }}">{{ rel }}</option>
+                    {% endfor %}
+                  {% else %}
+                    <option value="Teacher / Professor">Teacher / Professor</option>
+                    <option value="Classmate / Peer">Classmate / Peer</option>
+                  {% endif %}
+                </select>
+              </div>
+              <div class="col-md-2">
+                <button type="button" id="btnCreateEndorseLink" class="btn btn-primary btn-sm w-100 rounded-pill">
+                  Invite
+                </button>
+              </div>
+            </div>
+
+            <div id="endorseLinkResultBox" class="d-none input-group input-group-sm mb-2">
+              <input type="text" id="endorseGeneratedUrlInput" class="form-control font-monospace" readonly aria-label="Generated endorsement link">
+              <button type="button" id="btnCopyEndorseUrl" class="btn btn-outline-primary">Copy Link</button>
+            </div>
+            <div id="endorseActionFeedback" class="small"></div>
+
+            <!-- Pending Approvals -->
+            {% if ed and ed.pending %}
+            <div class="mt-3 pt-3 border-top" id="pendingEndorsementsList">
+              <h6 class="small fw-bold text-warning-emphasis text-uppercase mb-2">Pending Your Approval ({{ ed.pending|length }})</h6>
+              <div class="d-flex flex-column gap-2">
+                {% for item in ed.pending %}
+                <div class="p-3 rounded-3 border bg-warning-subtle">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                    <div>
+                      <span class="badge bg-white text-dark border rounded-pill me-1">{{ item.skill_name }}</span>
+                      <strong>{{ item.endorser_name }}</strong>
+                      <span class="small text-secondary">({{ item.relationship }})</span>
+                    </div>
+                    <div class="d-flex gap-1">
+                      <button type="button" class="btn btn-success btn-xs rounded-pill px-2 py-1 btn-endorsement-action" data-endorsement-id="{{ item.id }}" data-action="approve">Approve</button>
+                      <button type="button" class="btn btn-outline-danger btn-xs rounded-pill px-2 py-1 btn-endorsement-action" data-endorsement-id="{{ item.id }}" data-action="remove">Remove</button>
+                    </div>
+                  </div>
+                  <p class="small text-dark mb-0">&ldquo;{{ item.comment }}&rdquo;</p>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            <!-- Approved Endorsements -->
+            <div class="mt-3 pt-3 border-top" id="approvedEndorsementsList">
+              <h6 class="small fw-bold text-dark text-uppercase mb-2">Approved Endorsements Visible on Profile &amp; Analysis</h6>
+              {% if ed and ed.approved %}
+              <div class="d-flex flex-column gap-2">
+                {% for item in ed.approved %}
+                <div class="p-3 rounded-3 border bg-light">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                    <div>
+                      <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill me-1">{{ item.skill_name }} &bull; Endorsed</span>
+                      <strong>{{ item.endorser_name }}</strong>
+                      <span class="small text-muted">&bull; {{ item.relationship }}</span>
+                    </div>
+                    <div class="d-flex gap-1">
+                      <button type="button" class="btn btn-outline-secondary btn-xs rounded-pill px-2 py-1 btn-endorsement-action" data-endorsement-id="{{ item.id }}" data-action="hide">Hide</button>
+                      <button type="button" class="btn btn-outline-danger btn-xs rounded-pill px-2 py-1 btn-endorsement-action" data-endorsement-id="{{ item.id }}" data-action="remove">Remove</button>
+                    </div>
+                  </div>
+                  <p class="small text-secondary mb-0">&ldquo;{{ item.comment }}&rdquo;</p>
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <p class="small text-muted mb-0">No approved endorsements yet. Create an invite link above to collect observations from mentors or teammates.</p>
+              {% endif %}
+            </div>
+
+            <!-- Hidden Endorsements -->
+            {% if ed and ed.hidden %}
+            <div class="mt-3 pt-3 border-top" id="hiddenEndorsementsList">
+              <h6 class="small fw-bold text-muted text-uppercase mb-2">Hidden Endorsements ({{ ed.hidden|length }})</h6>
+              <div class="d-flex flex-column gap-2">
+                {% for item in ed.hidden %}
+                <div class="p-2 px-3 rounded-3 border bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                  <span><strong>{{ item.skill_name }}</strong> by {{ item.endorser_name }} ({{ item.relationship }})</span>
+                  <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-outline-primary btn-xs rounded-pill px-2 py-0 btn-endorsement-action" data-endorsement-id="{{ item.id }}" data-action="approve">Show</button>
+                    <button type="button" class="btn btn-outline-danger btn-xs rounded-pill px-2 py-0 btn-endorsement-action" data-endorsement-id="{{ item.id }}" data-action="remove">Remove</button>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            <!-- Active & Revoked Invite Links -->
+            {% if ed and ed.links %}
+            <div class="mt-3 pt-3 border-top" id="endorsementInviteLinksList">
+              <h6 class="small fw-bold text-muted text-uppercase mb-2">Invite Links</h6>
+              <div class="d-flex flex-column gap-2">
+                {% for lk in ed.links %}
+                <div class="p-2 px-3 rounded-3 border bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                  <div class="text-truncate" style="max-width: 72%;">
+                    <span class="fw-semibold">{{ lk.target_skills|join(', ') }}</span>
+                    <div class="font-monospace text-muted text-truncate">{{ lk.endorse_url }}</div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    {% if lk.status == 'active' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                    <button type="button" class="btn btn-outline-danger btn-xs rounded-pill px-2 py-0 btn-revoke-endorse-link" data-link-id="{{ lk.id }}">Revoke</button>
+                    {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border">Revoked</span>
+                    {% endif %}
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
           </div>
         </div>
       </div>
@@ -1052,6 +1230,7 @@
     })();
   </script>
   <!-- Global Application Scripts (Motion, Accessibility, Theme, Common) -->
+  <script src="{{ url_for('static', filename='js/skill_endorsements.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
 </body>
 </html>
