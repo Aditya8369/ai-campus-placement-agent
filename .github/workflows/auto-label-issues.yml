@@ -44,6 +44,6 @@ jobs:
           LABEL: nsoc26
         run: |
           set -euo pipefail
-          gh api --method POST \
-            "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/labels" \
-            -f "labels[]=${LABEL}"
+          gh issue edit "${ISSUE_NUMBER}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --add-label "${LABEL}"
