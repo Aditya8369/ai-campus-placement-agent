@@ -768,6 +768,32 @@ def create_app(config_override=None) -> Flask:
 
 
     @app.context_processor
+    def inject_table_density_setting():
+        """
+        Injects per-student table density preference ('comfortable' or 'compact') (#2446).
+        """
+        student_id = None
+        try:
+            from utils.ui_density_service import (
+                DEFAULT_TABLE_DENSITY,
+                get_table_density_preference,
+            )
+            student_id = flask_session.get("user_id") or flask_session.get("student_id")
+            density = get_table_density_preference(
+                student_id=student_id,
+                session_store=flask_session,
+                db_path=current_app.config.get("DATABASE_PATH"),
+            )
+        except Exception:
+            density = "comfortable"
+        clean_student = str(student_id or "guest").strip() or "guest"
+        return {
+            "table_density": density,
+            "table_density_student_key": clean_student,
+        }
+
+
+    @app.context_processor
     def inject_captcha_config():
         """
         Injects CAPTCHA configuration flags and evaluation helper into all templates (#653).

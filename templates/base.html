@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-table-density="{{ table_density|default('comfortable') }}" data-density-student="{{ table_density_student_key|default('guest') }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -26,6 +26,7 @@
   <script src="{{ url_for('static', filename='js/theme_session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
   <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/table_density.js') }}"></script>
   {% include "_brand_head.html" %}
 </head>
 <body class="app-body">
