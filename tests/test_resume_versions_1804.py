@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 
+from tests.factories import create_resume, make_resume, make_student
 from utils.resume_diff_engine import (
     ResumeDiffError,
     compare_resume_versions,
@@ -34,20 +35,16 @@ class ResumeVersionsIssue1804Tests(unittest.TestCase):
         return payload
 
     def test_account_version_limit_enforced_and_freed_on_delete(self):
-        alice = "student-alice"
-        bob = "student-bob"
-        base_text = (
-            "Summary\nBackend engineer specializing in APIs.\n"
-            "Skills\nPython, SQL, Docker\n"
-            "Experience\nBuilt scalable REST services handling 5000 requests.\n"
-            "Education\nB.Tech Computer Science, CGPA 8.7\n"
-        )
+        alice = make_student(id="student-alice")["id"]
+        bob = make_student(id="student-bob")["id"]
+        base_text = make_resume(alice)["resume_text"]
 
         saved_ids = []
         for idx in range(1, 4):
-            item = save_resume_version(
+            item = create_resume(
                 alice,
-                self._sample_payload(f"v{idx} - Tailored {idx}", base_text),
+                version_label=f"v{idx} - Tailored {idx}",
+                resume_text=base_text,
                 db_path=self.db_path,
                 max_versions=3,
             )
@@ -67,9 +64,10 @@ class ResumeVersionsIssue1804Tests(unittest.TestCase):
         self.assertIn("limit", ctx.exception.message.lower())
 
         # Independent account still has its own quota
-        bob_item = save_resume_version(
+        bob_item = create_resume(
             bob,
-            self._sample_payload("Bob v1", base_text),
+            version_label="Bob v1",
+            resume_text=base_text,
             db_path=self.db_path,
             max_versions=3,
         )
