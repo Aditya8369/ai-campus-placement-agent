@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}CTC Benchmark Moderation Queue (Admin) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container py-2">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">CTC Benchmark Outlier Moderation</h1>
+      <p class="text-muted small mb-0">
+        Review automatically flagged statistical outliers and remove inaccurate anonymous CTC reports.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/admin/moderation" class="btn btn-outline-secondary btn-sm">Content Moderation Queue</a>
+      <a href="/ctc-benchmarks" class="btn btn-outline-primary btn-sm">Public CTC Benchmarks</a>
+    </div>
+  </div>
+
+  <div id="ctcModAlert" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <section class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="small text-muted">
+        Flagged: <strong>{{ queue.summary.flagged }}</strong> &bull; Approved: <strong>{{ queue.summary.approved }}</strong>
+      </div>
+      <form method="GET" action="/admin/ctc-moderation" class="d-flex gap-2">
+        <select name="status" class="form-select form-select-sm" aria-label="Filter CTC report moderation status">
+          <option value="flagged" {% if queue.status_filter == 'flagged' %}selected{% endif %}>Flagged Outliers</option>
+          <option value="approved" {% if queue.status_filter == 'approved' %}selected{% endif %}>Approved</option>
+          <option value="all" {% if queue.status_filter == 'all' %}selected{% endif %}>All</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+      </form>
+    </div>
+    <div class="card-body p-0">
+      {% if queue["items"] %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Company / Role</th>
+              <th scope="col">Year</th>
+              <th scope="col">Fixed / Variable / Total</th>
+              <th scope="col">Flag Reason</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="text-end">Admin Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in queue["items"] %}
+            <tr data-report-id="{{ item.id }}">
+              <td>
+                <div class="fw-bold">{{ item.company }}</div>
+                <div class="text-muted">{{ item.role }}</div>
+              </td>
+              <td>{{ item.year }}</td>
+              <td class="font-monospace">{{ item.fixed_lpa }} + {{ item.variable_lpa }} = <strong>{{ item.total_ctc_lpa }} LPA</strong></td>
+              <td class="text-danger">{{ item.outlier_reason or 'Normal' }}</td>
+              <td><span class="badge {% if item.moderation_status == 'flagged' %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ item.moderation_status }}</span></td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  {% if item.moderation_status != 'approved' %}
+                  <button type="button" class="btn btn-sm btn-outline-success btn-ctc-mod-action" data-report-id="{{ item.id }}" data-action="approve">Approve</button>
+                  {% endif %}
+                  <button type="button" class="btn btn-sm btn-outline-danger btn-ctc-mod-action" data-report-id="{{ item.id }}" data-action="remove">Remove</button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted small p-4 mb-0">No CTC benchmark reports match this moderation filter.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    const alertEl = document.getElementById("ctcModAlert");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    document.addEventListener("click", async function (evt) {
+      const btn = evt.target.closest(".btn-ctc-mod-action");
+      if (!btn) return;
+      const reportId = btn.getAttribute("data-report-id");
+      const action = btn.getAttribute("data-action");
+      const resp = await fetch("/api/admin/ctc-reports/" + encodeURIComponent(reportId) + "/action", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ action: action }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        if (alertEl) {
+          alertEl.className = "alert alert-danger";
+          alertEl.textContent = data.message || data.error || "Moderation action failed.";
+          alertEl.classList.remove("d-none");
+        }
+        return;
+      }
+      window.location.reload();
+    });
+  })();
+</script>
+{% endblock %}

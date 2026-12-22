@@ -17,6 +17,7 @@
       <div class="d-flex flex-wrap gap-2">
         <a href="/" class="btn btn-outline-secondary btn-sm">Resume Analyzer</a>
         <a href="/city-savings" class="btn btn-outline-primary btn-sm">City Savings Estimator</a>
+        <a href="/ctc-benchmarks" class="btn btn-outline-info btn-sm">CTC Benchmarks</a>
         <a href="/ctc-calculator" class="btn btn-primary btn-sm">CTC In-Hand Calculator</a>
       </div>
     </div>
@@ -226,7 +227,18 @@
           document.getElementById("ctcVarPctInput").value = btn.getAttribute("data-var");
           document.getElementById("ctcJoiningBonusInput").value = btn.getAttribute("data-join");
           document.getElementById("ctcCapPfCheckbox").checked = btn.getAttribute("data-cap") === "true";
-          form.dispatchEvent(new Event("submit"));
+          const urlParams = new URLSearchParams(window.location.search);
+      const qsCtc = parseFloat(urlParams.get("ctc_lpa"));
+      const qsVarPct = parseFloat(urlParams.get("var_pct"));
+      if (!Number.isNaN(qsCtc) && qsCtc >= 1 && qsCtc <= 500) {
+        document.getElementById("ctcLpaInput").value = String(qsCtc);
+      }
+      if (!Number.isNaN(qsVarPct) && qsVarPct >= 0 && qsVarPct <= 50) {
+        const varInput = document.getElementById("ctcVarPctInput");
+        if (varInput) varInput.value = String(qsVarPct);
+      }
+
+      form.dispatchEvent(new Event("submit"));
         });
       });
 
@@ -325,6 +337,17 @@
         a.remove();
         window.URL.revokeObjectURL(url);
       });
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const qsCtc = parseFloat(urlParams.get("ctc_lpa"));
+      const qsVarPct = parseFloat(urlParams.get("var_pct"));
+      if (!Number.isNaN(qsCtc) && qsCtc >= 1 && qsCtc <= 500) {
+        document.getElementById("ctcLpaInput").value = String(qsCtc);
+      }
+      if (!Number.isNaN(qsVarPct) && qsVarPct >= 0 && qsVarPct <= 50) {
+        const varInput = document.getElementById("ctcVarPctInput");
+        if (varInput) varInput.value = String(qsVarPct);
+      }
 
       form.dispatchEvent(new Event("submit"));
     });
