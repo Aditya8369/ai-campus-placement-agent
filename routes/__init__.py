@@ -1480,6 +1480,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(code_review_bp)
     from blueprints.admin_support_view import admin_support_view_bp
     app.register_blueprint(admin_support_view_bp)
+    from blueprints.tracker_forwarding import tracker_forwarding_bp
+    app.register_blueprint(tracker_forwarding_bp)
     from blueprints.reasonable_adjustments import reasonable_adjustments_bp
     app.register_blueprint(reasonable_adjustments_bp)
     from blueprints.cloud_fundamentals import cloud_fundamentals_bp
