@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block title %}SMS Deadline &amp; Interview Reminders – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        {% if state.enabled %}
+        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill" id="smsProviderBadge">
+          <i class="fa-solid fa-comment-sms me-1" aria-hidden="true"></i>SMS Provider Active ({{ state.provider }})
+        </span>
+        {% else %}
+        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill" id="smsProviderBadge">
+          <i class="fa-solid fa-ban me-1" aria-hidden="true"></i>SMS Reminders Disabled (No Provider Configured)
+        </span>
+        {% endif %}
+        <span class="badge bg-light text-secondary border rounded-pill">
+          <i class="fa-solid fa-lock text-success me-1" aria-hidden="true"></i>Encrypted Storage &bull; OTP Verified
+        </span>
+      </div>
+      <h1 class="h2 fw-bold mb-1">Opt-In SMS Deadline &amp; Interview Reminders</h1>
+      <p class="text-muted mb-0">
+        Receive timely SMS alerts ahead of application deadlines and scheduled mock or campus interviews. Your phone number is encrypted at rest, verified with a 6-digit one-time code, and never written to application logs.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/notification-settings" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-envelope me-1" aria-hidden="true"></i>Email Notification Settings
+      </a>
+    </div>
+  </div>
+
+  {% if not state.enabled %}
+  <div class="alert alert-warning rounded-4 border-0 shadow-sm mb-4" id="smsDisabledBanner" role="alert">
+    <strong>SMS Channel Currently Disabled:</strong> {{ state.reason }} Configure <code>SMS_PROVIDER</code> (e.g., <code>twilio</code> or <code>webhook</code>) in your deployment environment to enable verification and delivery.
+  </div>
+  {% endif %}
+
+  <div id="smsAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <div class="row g-4">
+    <!-- Left Column: Enroll & Verify Phone Number -->
+    <div class="col-lg-6">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="smsEnrollHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="smsEnrollHeading">
+            <i class="fa-solid fa-mobile-screen text-primary me-2" aria-hidden="true"></i>1. Verify Phone Number (Opt-In)
+          </h2>
+        </div>
+        <div class="card-body d-flex flex-column gap-4">
+          <form id="smsSendOtpForm" class="d-flex flex-column gap-3">
+            <div>
+              <label for="smsPhoneInput" class="form-label small fw-semibold">Mobile Phone Number (E.164 / 10-digit)</label>
+              <input
+                type="tel"
+                id="smsPhoneInput"
+                name="phone_number"
+                class="form-control form-control-sm font-monospace"
+                placeholder="+919876543210"
+                {% if not state.enabled %}disabled{% endif %}
+                required
+              >
+              <div class="form-text">Stored encrypted at rest. Only the last 4 digits appear in settings.</div>
+            </div>
+
+            <div>
+              <label for="smsLeadHoursInit" class="form-label small fw-semibold">Reminder Lead Time</label>
+              <select id="smsLeadHoursInit" class="form-select form-select-sm" {% if not state.enabled %}disabled{% endif %}>
+                {% for hrs in state.valid_timing_hours %}
+                <option value="{{ hrs }}" {% if state.lead_hours == hrs %}selected{% endif %}>{{ hrs }} hour{{ '' if hrs == 1 else 's' }} before</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="d-flex flex-wrap gap-3">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="smsDeadlineChkInit" {% if state.deadline_reminders %}checked{% endif %} {% if not state.enabled %}disabled{% endif %}>
+                <label class="form-check-label small" for="smsDeadlineChkInit">Deadline reminders</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="smsInterviewChkInit" {% if state.interview_reminders %}checked{% endif %} {% if not state.enabled %}disabled{% endif %}>
+                <label class="form-check-label small" for="smsInterviewChkInit">Interview reminders</label>
+              </div>
+            </div>
+
+            <button type="submit" id="btnSendSmsOtp" class="btn btn-primary rounded-pill" {% if not state.enabled %}disabled{% endif %}>
+              Send 6-Digit Verification Code
+            </button>
+          </form>
+
+          <form id="smsVerifyOtpForm" class="border-top pt-3 d-flex flex-column gap-2">
+            <label for="smsOtpCodeInput" class="form-label small fw-semibold">Enter 6-Digit One-Time Code</label>
+            <div class="d-flex gap-2">
+              <input
+                type="text"
+                id="smsOtpCodeInput"
+                name="code"
+                maxlength="6"
+                inputmode="numeric"
+                class="form-control form-control-sm font-monospace"
+                placeholder="123456"
+                {% if not state.enabled %}disabled{% endif %}
+                required
+              >
+              <button type="submit" id="btnVerifySmsOtp" class="btn btn-success btn-sm rounded-pill px-4 text-nowrap" {% if not state.enabled %}disabled{% endif %}>
+                Verify &amp; Enable
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Active Subscription, Timing & Unsubscribe -->
+    <div class="col-lg-6">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="smsManageHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0" id="smsManageHeading">
+            <i class="fa-solid fa-bell text-success me-2" aria-hidden="true"></i>2. Status, Timing &amp; Unsubscribe
+          </h2>
+          <span class="badge {% if state.opted_in and state.is_verified %}bg-success{% elif state.pending_verification %}bg-warning text-dark{% else %}bg-secondary{% endif %}" id="smsSubscriptionStatusBadge">
+            {% if state.opted_in and state.is_verified %}
+              Verified &amp; Opted In ({{ state.masked_phone }})
+            {% elif state.pending_verification %}
+              Pending OTP Verification ({{ state.masked_phone }})
+            {% elif state.unsubscribed_at %}
+              Unsubscribed
+            {% else %}
+              Not Enrolled
+            {% endif %}
+          </span>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <div class="p-3 rounded-3 bg-light border small" id="smsStatusSummaryCard">
+            <div><strong>Masked Number:</strong> <span id="smsMaskedPhoneVal">{{ state.masked_phone or 'None saved' }}</span></div>
+            <div><strong>Verification Status:</strong> <span id="smsVerifiedVal">{{ 'Verified' if state.is_verified else 'Unverified' }}</span></div>
+            <div><strong>Active Opt-In:</strong> <span id="smsOptedInVal">{{ 'Yes (Receiving reminders)' if state.opted_in else 'No (Stopped)' }}</span></div>
+          </div>
+
+          <form id="smsPreferencesForm" class="d-flex flex-column gap-3">
+            <div>
+              <label for="smsLeadHoursManage" class="form-label small fw-semibold">Update Reminder Timing</label>
+              <select id="smsLeadHoursManage" class="form-select form-select-sm" {% if not state.enabled %}disabled{% endif %}>
+                {% for hrs in state.valid_timing_hours %}
+                <option value="{{ hrs }}" {% if state.lead_hours == hrs %}selected{% endif %}>{{ hrs }} hour{{ '' if hrs == 1 else 's' }} before event</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="d-flex flex-wrap gap-3">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="smsDeadlineChkManage" {% if state.deadline_reminders %}checked{% endif %} {% if not state.enabled %}disabled{% endif %}>
+                <label class="form-check-label small" for="smsDeadlineChkManage">Deadline alerts</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="smsInterviewChkManage" {% if state.interview_reminders %}checked{% endif %} {% if not state.enabled %}disabled{% endif %}>
+                <label class="form-check-label small" for="smsInterviewChkManage">Interview alerts</label>
+              </div>
+            </div>
+            <button type="submit" id="btnSaveSmsTiming" class="btn btn-outline-primary btn-sm rounded-pill align-self-start px-4" {% if not state.enabled %}disabled{% endif %}>
+              Save Timing Preferences
+            </button>
+          </form>
+
+          <div class="border-top pt-3 mt-auto d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small text-muted">Want to stop all SMS reminders immediately? Reply <code>STOP</code> or click:</span>
+            <button type="button" id="btnUnsubscribeSms" class="btn btn-outline-danger btn-sm rounded-pill px-4">
+              <i class="fa-solid fa-bell-slash me-1" aria-hidden="true"></i>Unsubscribe Immediately
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const alertBox = document.getElementById("smsAlertBanner");
+    const sendOtpForm = document.getElementById("smsSendOtpForm");
+    const verifyOtpForm = document.getElementById("smsVerifyOtpForm");
+    const prefsForm = document.getElementById("smsPreferencesForm");
+    const unsubBtn = document.getElementById("btnUnsubscribeSms");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+
+    function showBanner(msg, kind) {
+      if (!alertBox) return;
+      alertBox.className = "alert alert-" + (kind || "info");
+      alertBox.textContent = msg;
+      alertBox.classList.remove("d-none");
+    }
+
+    function applyState(state) {
+      if (!state) return;
+      document.getElementById("smsMaskedPhoneVal").textContent = state.masked_phone || "None saved";
+      document.getElementById("smsVerifiedVal").textContent = state.is_verified ? "Verified" : "Unverified";
+      document.getElementById("smsOptedInVal").textContent = state.opted_in ? "Yes (Receiving reminders)" : "No (Stopped)";
+
+      const badge = document.getElementById("smsSubscriptionStatusBadge");
+      if (state.opted_in && state.is_verified) {
+        badge.className = "badge bg-success";
+        badge.textContent = "Verified & Opted In (" + state.masked_phone + ")";
+      } else if (state.pending_verification) {
+        badge.className = "badge bg-warning text-dark";
+        badge.textContent = "Pending OTP Verification (" + state.masked_phone + ")";
+      } else if (state.unsubscribed_at) {
+        badge.className = "badge bg-secondary";
+        badge.textContent = "Unsubscribed";
+      } else {
+        badge.className = "badge bg-secondary";
+        badge.textContent = "Not Enrolled";
+      }
+    }
+
+    if (sendOtpForm) {
+      sendOtpForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        const resp = await fetch("/api/sms-reminders/send-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({
+            phone_number: document.getElementById("smsPhoneInput").value,
+            lead_hours: Number(document.getElementById("smsLeadHoursInit").value),
+            deadline_reminders: Boolean(document.getElementById("smsDeadlineChkInit").checked),
+            interview_reminders: Boolean(document.getElementById("smsInterviewChkInit").checked),
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showBanner(data.message || "Could not send verification code.", "danger");
+          return;
+        }
+        applyState(data.state);
+        showBanner("6-digit verification code sent. Enter the code below to enable SMS reminders.", "info");
+      });
+    }
+
+    if (verifyOtpForm) {
+      verifyOtpForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        const resp = await fetch("/api/sms-reminders/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({ code: document.getElementById("smsOtpCodeInput").value }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showBanner(data.message || "Verification failed.", "danger");
+          return;
+        }
+        applyState(data.state);
+        showBanner("Phone verified! Opt-in SMS reminders are now active.", "success");
+      });
+    }
+
+    if (prefsForm) {
+      prefsForm.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        const resp = await fetch("/api/sms-reminders/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({
+            lead_hours: Number(document.getElementById("smsLeadHoursManage").value),
+            deadline_reminders: Boolean(document.getElementById("smsDeadlineChkManage").checked),
+            interview_reminders: Boolean(document.getElementById("smsInterviewChkManage").checked),
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) {
+          showBanner(data.message || "Could not update timing.", "danger");
+          return;
+        }
+        applyState(data.state);
+        showBanner("SMS reminder timing preferences updated.", "success");
+      });
+    }
+
+    if (unsubBtn) {
+      unsubBtn.addEventListener("click", async function () {
+        const resp = await fetch("/api/sms-reminders/unsubscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({}),
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          applyState(data.state);
+          showBanner("You have unsubscribed. No further SMS reminders will be sent.", "info");
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

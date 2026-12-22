@@ -45,6 +45,9 @@
         <a href="/admin/season-rollover" class="btn btn-outline-danger btn-sm rounded-pill px-3">
           <i class="fa-solid fa-box-archive me-1"></i> Season Rollover
         </a>
+        <a href="/admin/support-view" class="btn btn-outline-warning btn-sm rounded-pill px-3">
+          <i class="fa-solid fa-eye me-1"></i> Support View
+        </a>
         <a href="/" class="btn btn-outline-secondary btn-sm rounded-pill px-3 text-white">
           <i class="fa-solid fa-house me-1"></i> Home
         </a>
@@ -219,6 +222,12 @@
                               title="View Audit Logs">
                         <i class="fa-solid fa-clock-rotate-left"></i>
                       </button>
+
+                      <!-- Read-Only Support View -->
+                      <a href="/admin/support-view?student_id={{ u.id }}" class="btn btn-outline-info btn-sm"
+                         title="Open Read-Only Support View">
+                        <i class="fa-solid fa-eye"></i>
+                      </a>
                     </div>
                   </td>
                 </tr>

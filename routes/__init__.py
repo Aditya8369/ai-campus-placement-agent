@@ -189,7 +189,14 @@ def create_app(config_override=None) -> Flask:
     app.config["CAPTCHA_REQUIRE_AFTER_FAILURES"] = getattr(config, "CAPTCHA_REQUIRE_AFTER_FAILURES", 0)
     app.config["INACTIVE_ACCOUNT_DAYS"] = getattr(config, "INACTIVE_ACCOUNT_DAYS", 0)
     app.config["BASE_URL"] = getattr(config, "BASE_URL", "http://localhost:5000")
-    app.config["SECURITY_TXT_CONTACT"] = getattr(config, "SECURITY_TXT_CONTACT", "mailto:security@aicampus.edu")
+    default_security_contact = "https://github.com/deepikagandla74/ai-campus-placement-agent/security/advisories/new"
+    security_contact = getattr(config, "SECURITY_TXT_CONTACT", "") or default_security_contact
+    if "security@aicampus.edu" in str(security_contact).lower():
+        app.logger.warning(
+            "Placeholder SECURITY_TXT_CONTACT (%s) is active. Configure a monitored disclosure contact.",
+            security_contact,
+        )
+    app.config["SECURITY_TXT_CONTACT"] = security_contact
     app.config["SECURITY_TXT_EXPIRES"] = getattr(config, "SECURITY_TXT_EXPIRES", "2027-12-31T23:59:59Z")
     app.config["SECURITY_TXT_LANGUAGES"] = getattr(config, "SECURITY_TXT_LANGUAGES", "en")
     app.config["SECURITY_TXT_POLICY_URL"] = getattr(config, "SECURITY_TXT_POLICY_URL", "")
@@ -322,10 +329,34 @@ def create_app(config_override=None) -> Flask:
         return make_response("", 204)
 
     @app.before_request
+    def enforce_admin_support_read_only():
+        """Block all write actions while an admin read-only support view session is active (#2381)."""
+        from utils.admin_support_view_service import is_write_request_blocked
+
+        if is_write_request_blocked(request.method, request.path, flask_session):
+            msg = "Write action blocked: Read-Only Support View mode is active. End the support session before making changes."
+            is_json_request = (
+                request.path.startswith("/api/")
+                or request.is_json
+                or "application/json" in request.headers.get("Accept", "")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            )
+            if is_json_request:
+                return jsonify({
+                    "success": False,
+                    "error": "read_only_support_view",
+                    "message": msg,
+                }), 403
+            return make_response(msg, 403)
+        return None
+
+    @app.before_request
     def require_login():
         endpoint_name = (request.endpoint or "").split(".")[-1]
         # PWA files are public and must never redirect, whatever state the session is in (#931).
         if endpoint_name in PWA_ENDPOINTS:
+            return None
+        if flask_session.get("admin_support_view"):
             return None
         now = time.time()
         timeout_seconds = current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800))
@@ -392,8 +423,10 @@ def create_app(config_override=None) -> Flask:
             "security_policy",
             "accept_updated_terms",
             "contributors_page",
+            "companies_search_view",
             "robots_txt",
             "sitemap_xml",
+            "favicon",
             "healthz",
             "health",
             "api_health",
@@ -401,6 +434,9 @@ def create_app(config_override=None) -> Flask:
             "system_status_page",
             "status",
             "api_system_status",
+            "api_docs_ui",
+            "api_redoc_ui",
+            "api_openapi_spec",
             "gemini_api_usage_dashboard",
             "api_gemini_usage_summary",
             "api_session_status",
@@ -563,9 +599,9 @@ def create_app(config_override=None) -> Flask:
 
                 if request.endpoint not in public_endpoints and endpoint_name not in public_endpoints:
                     flash("Your session has expired due to inactivity. Please log in again.", "warning")
-                    raw_next = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+                    raw_next = (request.full_path.rstrip("?") if request.method == "GET" and not request.path.startswith("/static") else None)
                     next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
-                    login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
+                    login_url = url_for("login", next=next_url) if next_url and next_url not in ("/", "/?") else url_for("login")
                     resp = make_response(redirect(login_url))
                     resp.delete_cookie(current_app.config.get("SESSION_COOKIE_NAME", "session"))
                     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -605,9 +641,9 @@ def create_app(config_override=None) -> Flask:
                 resp.status_code = 401
                 return resp
 
-            raw_next = request.full_path if request.method == "GET" and not request.path.startswith("/static") else None
+            raw_next = (request.full_path.rstrip("?") if request.method == "GET" and not request.path.startswith("/static") else None)
             next_url = get_safe_redirect_target(raw_next, fallback_url="") or None
-            login_url = url_for("login", next=next_url) if next_url and next_url != "/?" else url_for("login")
+            login_url = url_for("login", next=next_url) if next_url and next_url not in ("/", "/?") else url_for("login")
             return redirect(login_url)
 
     @app.before_request
@@ -753,6 +789,32 @@ def create_app(config_override=None) -> Flask:
         except Exception:
             enabled = False
         return {"simple_english_enabled": enabled}
+
+
+    @app.context_processor
+    def inject_table_density_setting():
+        """
+        Injects per-student table density preference ('comfortable' or 'compact') (#2446).
+        """
+        student_id = None
+        try:
+            from utils.ui_density_service import (
+                DEFAULT_TABLE_DENSITY,
+                get_table_density_preference,
+            )
+            student_id = flask_session.get("user_id") or flask_session.get("student_id")
+            density = get_table_density_preference(
+                student_id=student_id,
+                session_store=flask_session,
+                db_path=current_app.config.get("DATABASE_PATH"),
+            )
+        except Exception:
+            density = "comfortable"
+        clean_student = str(student_id or "guest").strip() or "guest"
+        return {
+            "table_density": density,
+            "table_density_student_key": clean_student,
+        }
 
 
     @app.context_processor
@@ -913,6 +975,13 @@ def create_app(config_override=None) -> Flask:
                 "has_unseen": False,
             }
         return {"whats_new": state}
+
+    @app.context_processor
+    def inject_admin_support_view():
+        """Expose active read-only admin support session metadata to all templates (#2381)."""
+        from utils.admin_support_view_service import get_active_support_view
+
+        return {"admin_support_view": get_active_support_view(flask_session)}
 
     @app.url_defaults
     def add_static_version(endpoint, values):
@@ -1411,6 +1480,32 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(code_review_bp)
     from blueprints.bullet_quantifier import bullet_quantifier_bp
     app.register_blueprint(bullet_quantifier_bp)
+    from blueprints.sms_reminders import sms_reminders_bp
+    app.register_blueprint(sms_reminders_bp)
+    from blueprints.dashboard_layout import dashboard_layout_bp
+    app.register_blueprint(dashboard_layout_bp)
+    from blueprints.admin_support_view import admin_support_view_bp
+    app.register_blueprint(admin_support_view_bp)
+    from blueprints.tracker_forwarding import tracker_forwarding_bp
+    app.register_blueprint(tracker_forwarding_bp)
+    from blueprints.reasonable_adjustments import reasonable_adjustments_bp
+    app.register_blueprint(reasonable_adjustments_bp)
+    from blueprints.cloud_fundamentals import cloud_fundamentals_bp
+    app.register_blueprint(cloud_fundamentals_bp)
+    from blueprints.vocabulary_practice import vocabulary_practice_bp
+    app.register_blueprint(vocabulary_practice_bp)
+    from blueprints.offer_safety import offer_safety_bp
+    app.register_blueprint(offer_safety_bp)
+    from blueprints.web_fundamentals import web_fundamentals_bp
+    app.register_blueprint(web_fundamentals_bp)
+    from blueprints.funding_mentorship import funding_mentorship_bp
+    app.register_blueprint(funding_mentorship_bp)
+    from blueprints.skill_endorsements import skill_endorsements_bp
+    app.register_blueprint(skill_endorsements_bp)
+    from blueprints.degree_tracks import degree_tracks_bp
+    app.register_blueprint(degree_tracks_bp)
+    from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
+    app.register_blueprint(non_verbal_aptitude_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
@@ -1459,6 +1554,11 @@ def create_app(config_override=None) -> Flask:
     if "interview.interview_notes_view" in app.view_functions:
         app.view_functions["preparation_notes_view"] = app.view_functions["interview.interview_notes_view"]
         app.view_functions["interview_notes_view"] = app.view_functions["interview.interview_notes_view"]
+
+    @app.route("/favicon.ico")
+    def favicon():
+        """Serve the app SVG icon at /favicon.ico with the proper image MIME type (#2238)."""
+        return app.send_static_file("icons/icon.svg"), 200, {"Content-Type": "image/svg+xml"}
 
     # Initialize API versioning (/api/v1/...) with legacy alias support & RFC 8594 headers (#445)
     register_api_versioning(app)

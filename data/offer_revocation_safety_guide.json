@@ -1,0 +1,150 @@
+{
+  "title": "Post-Offer Safety, Etiquette & Background Verification Guide",
+  "last_reviewed": "2026-12-20",
+  "company_variation_disclaimer": "Important: Rules, grace periods, dual-offer policies, and background verification (BGV) requirements differ by company and campus placement cell. Always read your official offer letter and confirm deadlines directly with HR.",
+  "categories": [
+    {
+      "id": "documents",
+      "title": "Documents & Academic Records",
+      "do_list": [
+        "Keep crisp PDFs of all semester marksheets, provisional degree certificate, PAN, Aadhaar/National ID, and passport ready well ahead of onboarding.",
+        "Ensure your exact legal name, date of birth, and CGPA match across your resume, BGV form, and official college transcripts.",
+        "Inform HR immediately in writing if a final-semester transcript or university bonafide certificate will be delayed."
+      ],
+      "dont_list": [
+        "Do not round up CGPA or report projected backlog clearances as completed without official university proof.",
+        "Do not upload blurry, cropped, or password-locked PDFs to pre-boarding vendor portals.",
+        "Do not wait until the last week before joining to request provisional certificates or attested copies from your registrar."
+      ]
+    },
+    {
+      "id": "communication",
+      "title": "HR & Onboarding Communication",
+      "do_list": [
+        "Acknowledge offer emails, BGV vendor links (e.g., HireRight, AuthBridge, First Advantage), and onboarding surveys within 24-48 hours.",
+        "Check spam/junk folders daily during the 45 days before joining so automated BGV discrepancy alerts are never missed.",
+        "Keep all joining-date, relocation, and medical/document clarifications concise and polite on official email threads."
+      ],
+      "dont_list": [
+        "Do not ignore follow-up reminders from third-party BGV vendors — unanswered checks often freeze onboarding automatically.",
+        "Do not assume your college placement cell forwarded your updated phone number or email; verify directly on the portal.",
+        "Do not send last-minute unapproved requests to defer your joining date without explaining documented academic exams or emergencies."
+      ]
+    },
+    {
+      "id": "social_media",
+      "title": "Social Media & Confidentiality",
+      "do_list": [
+        "Redact compensation numbers, bonus schedules, internal portal URLs, and recruiter emails if sharing placement milestones publicly.",
+        "Review your LinkedIn work dates and titles so they accurately reflect internships rather than full-time titles before start dates.",
+        "Respect NDA and pre-onboarding confidentiality clauses enclosed in your offer packet."
+      ],
+      "dont_list": [
+        "Do not post screenshots of confidential offer letters, signing bonuses, or onboarding welcome kits containing internal codes.",
+        "Do not share negative remarks about recruiters, competing companies, or campus drives on LinkedIn/X/Reddit while under BGV.",
+        "Do not upload proprietary welcome-kit training slides or pre-joining assignments to public GitHub repositories."
+      ]
+    },
+    {
+      "id": "other_offers",
+      "title": "Competing Offers & Campus Policies",
+      "do_list": [
+        "Check whether your campus placement policy permits off-campus or dream-tier upgrades after accepting an initial offer.",
+        "Decline surplus offers politely and as early as possible once you finalize your decision so waitlisted classmates have a fair chance.",
+        "Ensure you never hold conflicting active joining confirmations for the exact same start date."
+      ],
+      "dont_list": [
+        "Do not simply stop replying to an employer after signing another offer (ghosting can trigger campus debarment and blacklist notes).",
+        "Do not submit BGV documents simultaneously to two employers for overlapping joining dates.",
+        "Do not breach signed internship-to-full-time conversion policies without checking notice or stipend clawback clauses."
+      ]
+    },
+    {
+      "id": "notice_periods",
+      "title": "Notice Periods & Prior Internships",
+      "do_list": [
+        "Resign formally from any active internship or part-time role in time to complete your agreed notice period before your joining date.",
+        "Collect signed internship completion/experience letters, relieving emails, and payslips (if applicable) for BGV.",
+        "Verify with any current employer that PF/UAN or payroll exit dates will close cleanly prior to your new start date."
+      ],
+      "dont_list": [
+        "Do not schedule overlapping active payroll or internship end dates past your full-time joining date ('moonlighting' flags in UAN/BGV checks).",
+        "Do not omit a short paid internship from the BGV employment history form if payroll/EPF records exist for it.",
+        "Do not leave a prior role without returning company laptops, badges, or NDA clearance."
+      ]
+    }
+  ],
+  "bgv_reminders": [
+    {
+      "id": "bgv_identity",
+      "step": "Identity & Address Check",
+      "detail": "Vendors verify PAN, Aadhaar/Passport spelling and permanent/current residential addresses with dates over the past 5-7 years."
+    },
+    {
+      "id": "bgv_education",
+      "step": "University Registrar Verification",
+      "detail": "Your degree, enrollment number, CGPA, and backlog clearance are checked directly against university records or provisional certificates."
+    },
+    {
+      "id": "bgv_employment",
+      "step": "Internship & UAN History Audit",
+      "detail": "Ensure every formal internship/job with payslips or EPF/UAN entries has accurate start/end dates and a supervisor/HR reference email."
+    },
+    {
+      "id": "bgv_discrepancy",
+      "step": "Fast Response to Insufficiency Flags",
+      "detail": "Most BGV delays happen over missing address proofs or registrar holidays — reply within 48 hours if a vendor marks 'Insufficiency'."
+    }
+  ],
+  "checklist": [
+    {
+      "id": "chk_read_offer_clauses",
+      "category": "Communication",
+      "days_before_joining": 45,
+      "title": "Verify joining conditions, BGV clauses, and campus upgrade rules",
+      "description": "Note any CGPA cutoffs, medical checkups, or NDA terms — remembering rules vary by company."
+    },
+    {
+      "id": "chk_gather_transcripts",
+      "category": "Documents",
+      "days_before_joining": 30,
+      "title": "Collect semester marksheets, provisional degree, and government IDs",
+      "description": "Confirm consistent spelling across PAN, Passport/Aadhaar, and college transcripts."
+    },
+    {
+      "id": "chk_internship_relieving",
+      "category": "Notice Periods",
+      "days_before_joining": 21,
+      "title": "Serve internship/job notice & confirm clean relieving/UAN exit date",
+      "description": "Ensure prior internship end dates do not overlap your full-time start date."
+    },
+    {
+      "id": "chk_submit_bgv_portal",
+      "category": "Communication",
+      "days_before_joining": 14,
+      "title": "Complete BGV vendor portal upload & confirm supervisor reference emails",
+      "description": "Double-check spam folders for vendor insufficiency follow-ups."
+    },
+    {
+      "id": "chk_audit_social_profiles",
+      "category": "Social Media",
+      "days_before_joining": 7,
+      "title": "Audit public LinkedIn/GitHub posts for confidential offer/NDA details",
+      "description": "Ensure no offer-letter screenshots or internal portal links remain public."
+    },
+    {
+      "id": "chk_close_other_offers",
+      "category": "Other Offers",
+      "days_before_joining": 5,
+      "title": "Confirm only one active joining commitment & notify campus cell",
+      "description": "Politely withdraw any competing applications well ahead of onboarding."
+    },
+    {
+      "id": "chk_day_one_logistics",
+      "category": "Communication",
+      "days_before_joining": 1,
+      "title": "Verify Day-1 reporting time, IT setup link, and emergency HR contact",
+      "description": "Keep hardcopies of ID proof, photographs, and bank/tax details packed."
+    }
+  ]
+}
