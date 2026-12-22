@@ -1,0 +1,1223 @@
+{
+  "schema_version": "1.0",
+  "last_reviewed": "2026-12-20",
+  "subtypes": [
+    {
+      "key": "figure_series",
+      "title": "Figure Series",
+      "description": "Predict the 5th SVG diagram by tracking rotations, side counts, shading, or orbits."
+    },
+    {
+      "key": "odd_one_out",
+      "title": "Odd-One-Out",
+      "description": "Spot which figure breaks polygon, symmetry, chirality, or parity rules."
+    },
+    {
+      "key": "mirror_image",
+      "title": "Mirror & Water Images",
+      "description": "Identify exact vertical mirror and horizontal water reflections cleanly."
+    }
+  ],
+  "questions": [
+    {
+      "id": "nv-ser-01",
+      "subtype": "figure_series",
+      "difficulty": "easy",
+      "prompt": "Identify the missing 5th figure in the rotating arrow series.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North (0 degrees)\"><title>Arrow pointing North (0 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(0 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing North (0 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North-East (45 degrees)\"><title>Arrow pointing North-East (45 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(45 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing North-East (45 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing East (90 degrees)\"><title>Arrow pointing East (90 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(90 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing East (90 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South-East (135 degrees)\"><title>Arrow pointing South-East (135 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(135 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing South-East (135 degrees)"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Solid blue arrow pointing South (180 degrees)\"><title>Solid blue arrow pointing South (180 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Solid blue arrow pointing South (180 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Solid blue arrow pointing South-West (225 degrees)\"><title>Solid blue arrow pointing South-West (225 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(225 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Solid blue arrow pointing South-West (225 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Solid blue arrow pointing East (90 degrees)\"><title>Solid blue arrow pointing East (90 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(90 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Solid blue arrow pointing East (90 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Solid blue arrow pointing West (270 degrees)\"><title>Solid blue arrow pointing West (270 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(270 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Solid blue arrow pointing West (270 degrees)"
+        }
+      ],
+      "correct_index": 0,
+      "explanation": "Each step rotates the arrow 45 degrees clockwise: 0° -> 45° -> 90° -> 135° -> 180° (pointing South)."
+    },
+    {
+      "id": "nv-ser-02",
+      "subtype": "figure_series",
+      "difficulty": "easy",
+      "prompt": "Which polygon continues the sequence of increasing sides?",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"3-sided triangle\"><title>3-sided triangle</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,22.0 74.2,64.0 25.8,64.0\" fill=\"#dbeafe\" stroke=\"#1d4ed8\" stroke-width=\"3\"/></svg>",
+          "alt": "3-sided triangle"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"4-sided square\"><title>4-sided square</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"69.8,30.2 69.8,69.8 30.2,69.8 30.2,30.2\" fill=\"#dbeafe\" stroke=\"#1d4ed8\" stroke-width=\"3\"/></svg>",
+          "alt": "4-sided square"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"5-sided pentagon\"><title>5-sided pentagon</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,22.0 76.6,41.3 66.5,72.7 33.5,72.7 23.4,41.3\" fill=\"#dbeafe\" stroke=\"#1d4ed8\" stroke-width=\"3\"/></svg>",
+          "alt": "5-sided pentagon"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"6-sided hexagon\"><title>6-sided hexagon</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,22.0 74.2,36.0 74.2,64.0 50.0,78.0 25.8,64.0 25.8,36.0\" fill=\"#dbeafe\" stroke=\"#1d4ed8\" stroke-width=\"3\"/></svg>",
+          "alt": "6-sided hexagon"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"8-sided octagon\"><title>8-sided octagon</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,22.0 69.8,30.2 78.0,50.0 69.8,69.8 50.0,78.0 30.2,69.8 22.0,50.0 30.2,30.2\" fill=\"#dbeafe\" stroke=\"#1d4ed8\" stroke-width=\"3\"/></svg>",
+          "alt": "8-sided octagon"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"7-sided heptagon\"><title>7-sided heptagon</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,22.0 71.9,32.5 77.3,56.2 62.1,75.2 37.9,75.2 22.7,56.2 28.1,32.5\" fill=\"#dbeafe\" stroke=\"#1d4ed8\" stroke-width=\"3\"/></svg>",
+          "alt": "7-sided heptagon"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"5-sided pentagon\"><title>5-sided pentagon</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,22.0 76.6,41.3 66.5,72.7 33.5,72.7 23.4,41.3\" fill=\"#dbeafe\" stroke=\"#1d4ed8\" stroke-width=\"3\"/></svg>",
+          "alt": "5-sided pentagon"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with zero corners\"><title>Circle with zero corners</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"28\" fill=\"#dbeafe\" stroke=\"#1d4ed8\" stroke-width=\"3\"/></svg>",
+          "alt": "Circle with zero corners"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "The number of polygon sides increases by 1 in every frame: 3 (triangle) -> 4 (square) -> 5 (pentagon) -> 6 (hexagon) -> 7 (heptagon)."
+    },
+    {
+      "id": "nv-ser-03",
+      "subtype": "figure_series",
+      "difficulty": "easy",
+      "prompt": "Find the next position of the dot moving along the square corners.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with dot at top-left corner\"><title>Square with dot at top-left corner</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"26\" y=\"26\" width=\"48\" height=\"48\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"26\" cy=\"26\" r=\"8\" fill=\"#2563eb\"/></svg>",
+          "alt": "Square with dot at top-left corner"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with dot at top-right corner\"><title>Square with dot at top-right corner</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"26\" y=\"26\" width=\"48\" height=\"48\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"74\" cy=\"26\" r=\"8\" fill=\"#2563eb\"/></svg>",
+          "alt": "Square with dot at top-right corner"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with dot at bottom-right corner\"><title>Square with dot at bottom-right corner</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"26\" y=\"26\" width=\"48\" height=\"48\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"74\" cy=\"74\" r=\"8\" fill=\"#2563eb\"/></svg>",
+          "alt": "Square with dot at bottom-right corner"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with dot at bottom-left corner\"><title>Square with dot at bottom-left corner</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"26\" y=\"26\" width=\"48\" height=\"48\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"26\" cy=\"74\" r=\"8\" fill=\"#2563eb\"/></svg>",
+          "alt": "Square with dot at bottom-left corner"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with dot at top-right corner\"><title>Square with dot at top-right corner</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"26\" y=\"26\" width=\"48\" height=\"48\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"74\" cy=\"26\" r=\"8\" fill=\"#2563eb\"/></svg>",
+          "alt": "Square with dot at top-right corner"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with dot at top-left corner\"><title>Square with dot at top-left corner</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"26\" y=\"26\" width=\"48\" height=\"48\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"26\" cy=\"26\" r=\"8\" fill=\"#2563eb\"/></svg>",
+          "alt": "Square with dot at top-left corner"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with dot in center\"><title>Square with dot in center</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"26\" y=\"26\" width=\"48\" height=\"48\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"#2563eb\"/></svg>",
+          "alt": "Square with dot in center"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with dot at bottom-right corner\"><title>Square with dot at bottom-right corner</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"26\" y=\"26\" width=\"48\" height=\"48\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"74\" cy=\"74\" r=\"8\" fill=\"#2563eb\"/></svg>",
+          "alt": "Square with dot at bottom-right corner"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "The dot steps one corner clockwise per frame: top-left -> top-right -> bottom-right -> bottom-left -> back to top-left."
+    },
+    {
+      "id": "nv-ser-04",
+      "subtype": "figure_series",
+      "difficulty": "easy",
+      "prompt": "Select the 5th concentric ring pattern in the series.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"1 concentric circle\"><title>1 concentric circle</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/></svg>",
+          "alt": "1 concentric circle"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2 concentric circles\"><title>2 concentric circles</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"15\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2 concentric circles"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"3 concentric circles\"><title>3 concentric circles</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"15\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"22\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/></svg>",
+          "alt": "3 concentric circles"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"4 concentric circles\"><title>4 concentric circles</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"15\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"22\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"29\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/></svg>",
+          "alt": "4 concentric circles"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"3 concentric circles\"><title>3 concentric circles</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"15\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"22\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/></svg>",
+          "alt": "3 concentric circles"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"6 concentric circles\"><title>6 concentric circles</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"15\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"22\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"29\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"36\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"43\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/></svg>",
+          "alt": "6 concentric circles"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"5 concentric circles\"><title>5 concentric circles</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"15\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"22\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"29\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"36\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/></svg>",
+          "alt": "5 concentric circles"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2 concentric circles\"><title>2 concentric circles</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/><circle cx=\"50\" cy=\"50\" r=\"15\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2 concentric circles"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "One outer concentric ring is added per frame (1, 2, 3, 4), so the 5th figure contains 5 concentric circles."
+    },
+    {
+      "id": "nv-ser-05",
+      "subtype": "figure_series",
+      "difficulty": "medium",
+      "prompt": "Determine the next figure following both the rotation and fill pattern.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Filled arrow pointing North\"><title>Filled arrow pointing North</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(0 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Filled arrow pointing North"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hollow arrow pointing East\"><title>Hollow arrow pointing East</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(90 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Hollow arrow pointing East"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Filled arrow pointing South\"><title>Filled arrow pointing South</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Filled arrow pointing South"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hollow arrow pointing West\"><title>Hollow arrow pointing West</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(270 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Hollow arrow pointing West"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hollow arrow pointing North\"><title>Hollow arrow pointing North</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(0 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Hollow arrow pointing North"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Filled arrow pointing North\"><title>Filled arrow pointing North</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(0 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Filled arrow pointing North"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Filled arrow pointing South\"><title>Filled arrow pointing South</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Filled arrow pointing South"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Filled arrow pointing East\"><title>Filled arrow pointing East</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(90 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Filled arrow pointing East"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "Two rules combine: 90° clockwise rotation per frame (N -> E -> S -> W -> N) and alternating Filled/Hollow shading (Filled, Hollow, Filled, Hollow -> Filled)."
+    },
+    {
+      "id": "nv-ser-06",
+      "subtype": "figure_series",
+      "difficulty": "medium",
+      "prompt": "Track the accelerating rotation angle to pick the 5th figure.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow at 0 degrees (North)\"><title>Arrow at 0 degrees (North)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(0 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow at 0 degrees (North)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow rotated +45 to 45 degrees (NE)\"><title>Arrow rotated +45 to 45 degrees (NE)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(45 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow rotated +45 to 45 degrees (NE)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow rotated +90 to 135 degrees (SE)\"><title>Arrow rotated +90 to 135 degrees (SE)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(135 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow rotated +90 to 135 degrees (SE)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow rotated +135 to 270 degrees (West)\"><title>Arrow rotated +135 to 270 degrees (West)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(270 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow rotated +135 to 270 degrees (West)"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North (0 degrees)\"><title>Arrow pointing North (0 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(0 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing North (0 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North-East (45 degrees)\"><title>Arrow pointing North-East (45 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(45 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing North-East (45 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing East (90 degrees)\"><title>Arrow pointing East (90 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(90 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing East (90 degrees)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South (180 degrees)\"><title>Arrow pointing South (180 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing South (180 degrees)"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "Clockwise rotation increases by 45° each step: +45° (0->45), +90° (45->135), +135° (135->270), so next is +180° (270+180 = 450 = 90° East)."
+    },
+    {
+      "id": "nv-ser-07",
+      "subtype": "figure_series",
+      "difficulty": "medium",
+      "prompt": "Identify the bar chart step that completes the visual sequence.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"1 vertical bar of height 16\"><title>1 vertical bar of height 16</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"66\" width=\"10\" height=\"16\" rx=\"2\" fill=\"#2563eb\"/></svg>",
+          "alt": "1 vertical bar of height 16"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2 vertical bars stepping up: 16, 28\"><title>2 vertical bars stepping up: 16, 28</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"66\" width=\"10\" height=\"16\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"36\" y=\"54\" width=\"10\" height=\"28\" rx=\"2\" fill=\"#2563eb\"/></svg>",
+          "alt": "2 vertical bars stepping up: 16, 28"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"3 vertical bars stepping up: 16, 28, 40\"><title>3 vertical bars stepping up: 16, 28, 40</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"66\" width=\"10\" height=\"16\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"36\" y=\"54\" width=\"10\" height=\"28\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"52\" y=\"42\" width=\"10\" height=\"40\" rx=\"2\" fill=\"#2563eb\"/></svg>",
+          "alt": "3 vertical bars stepping up: 16, 28, 40"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"4 vertical bars stepping up: 16, 28, 40, 52\"><title>4 vertical bars stepping up: 16, 28, 40, 52</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"66\" width=\"10\" height=\"16\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"36\" y=\"54\" width=\"10\" height=\"28\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"52\" y=\"42\" width=\"10\" height=\"40\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"68\" y=\"30\" width=\"10\" height=\"52\" rx=\"2\" fill=\"#2563eb\"/></svg>",
+          "alt": "4 vertical bars stepping up: 16, 28, 40, 52"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"5 bars ascending up to 64\"><title>5 bars ascending up to 64</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"66\" width=\"10\" height=\"16\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"36\" y=\"54\" width=\"10\" height=\"28\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"52\" y=\"42\" width=\"10\" height=\"40\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"68\" y=\"30\" width=\"10\" height=\"52\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"84\" y=\"18\" width=\"10\" height=\"64\" rx=\"2\" fill=\"#2563eb\"/></svg>",
+          "alt": "5 bars ascending up to 64"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"5 bars descending from 64\"><title>5 bars descending from 64</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"18\" width=\"10\" height=\"64\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"36\" y=\"30\" width=\"10\" height=\"52\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"52\" y=\"42\" width=\"10\" height=\"40\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"68\" y=\"54\" width=\"10\" height=\"28\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"84\" y=\"66\" width=\"10\" height=\"16\" rx=\"2\" fill=\"#2563eb\"/></svg>",
+          "alt": "5 bars descending from 64"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"5 bars with equal last two\"><title>5 bars with equal last two</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"66\" width=\"10\" height=\"16\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"36\" y=\"54\" width=\"10\" height=\"28\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"52\" y=\"42\" width=\"10\" height=\"40\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"68\" y=\"30\" width=\"10\" height=\"52\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"84\" y=\"30\" width=\"10\" height=\"52\" rx=\"2\" fill=\"#2563eb\"/></svg>",
+          "alt": "5 bars with equal last two"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"5 bars dropping at the end\"><title>5 bars dropping at the end</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"66\" width=\"10\" height=\"16\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"36\" y=\"54\" width=\"10\" height=\"28\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"52\" y=\"42\" width=\"10\" height=\"40\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"68\" y=\"30\" width=\"10\" height=\"52\" rx=\"2\" fill=\"#2563eb\"/><rect x=\"84\" y=\"58\" width=\"10\" height=\"24\" rx=\"2\" fill=\"#2563eb\"/></svg>",
+          "alt": "5 bars dropping at the end"
+        }
+      ],
+      "correct_index": 0,
+      "explanation": "Each frame appends one bar on the right that is taller by a constant step (+12 units): 16, 28, 40, 52 -> 64."
+    },
+    {
+      "id": "nv-ser-08",
+      "subtype": "figure_series",
+      "difficulty": "medium",
+      "prompt": "Follow the shaded quadrant rotation inside the 2x2 grid.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 grid with top-left shaded\"><title>2x2 grid with top-left shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2x2 grid with top-left shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 grid with top-right shaded\"><title>2x2 grid with top-right shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2x2 grid with top-right shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 grid with top-left and bottom-right shaded\"><title>2x2 grid with top-left and bottom-right shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2x2 grid with top-left and bottom-right shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 grid with top-right and bottom-left shaded\"><title>2x2 grid with top-right and bottom-left shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2x2 grid with top-right and bottom-left shaded"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 grid with top row shaded\"><title>2x2 grid with top row shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2x2 grid with top row shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 grid with top-left and bottom-right diagonal shaded\"><title>2x2 grid with top-left and bottom-right diagonal shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2x2 grid with top-left and bottom-right diagonal shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 grid with bottom row shaded\"><title>2x2 grid with bottom row shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2x2 grid with bottom row shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 grid completely shaded\"><title>2x2 grid completely shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "2x2 grid completely shaded"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "Odd steps advance the main diagonal (top-left, then top-left + bottom-right) while even steps alternate to the anti-diagonal (top-right, then top-right + bottom-left); rotating the two-diagonal pair 90 degrees clockwise returns to top-left + bottom-right on step 5."
+    },
+    {
+      "id": "nv-ser-09",
+      "subtype": "figure_series",
+      "difficulty": "hard",
+      "prompt": "Determine the next figure combining polygon sides and inner red dots.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Triangle with 1 red dot\"><title>Triangle with 1 red dot</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 79.4,67.0 20.6,67.0\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"50.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Triangle with 1 red dot"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with 2 red dots\"><title>Square with 2 red dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"74.0,26.0 74.0,74.0 26.0,74.0 26.0,26.0\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"44.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"56.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Square with 2 red dots"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Pentagon with 1 red dot\"><title>Pentagon with 1 red dot</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 82.3,39.5 70.0,77.5 30.0,77.5 17.7,39.5\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"50.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Pentagon with 1 red dot"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hexagon with 2 red dots\"><title>Hexagon with 2 red dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 79.4,33.0 79.4,67.0 50.0,84.0 20.6,67.0 20.6,33.0\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"44.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"56.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Hexagon with 2 red dots"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Heptagon (7 sides) with 2 red dots\"><title>Heptagon (7 sides) with 2 red dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 76.6,28.8 83.1,57.6 64.8,80.6 35.2,80.6 16.9,57.6 23.4,28.8\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"44.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"56.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Heptagon (7 sides) with 2 red dots"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Octagon (8 sides) with 1 red dot\"><title>Octagon (8 sides) with 1 red dot</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 74.0,26.0 84.0,50.0 74.0,74.0 50.0,84.0 26.0,74.0 16.0,50.0 26.0,26.0\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"50.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Octagon (8 sides) with 1 red dot"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Heptagon (7 sides) with 1 red dot\"><title>Heptagon (7 sides) with 1 red dot</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 76.6,28.8 83.1,57.6 64.8,80.6 35.2,80.6 16.9,57.6 23.4,28.8\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"50.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Heptagon (7 sides) with 1 red dot"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hexagon (6 sides) with 3 red dots\"><title>Hexagon (6 sides) with 3 red dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 79.4,33.0 79.4,67.0 50.0,84.0 20.6,67.0 20.6,33.0\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"38.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"50.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"62.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Hexagon (6 sides) with 3 red dots"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "Two independent patterns: outer polygon sides increase by 1 (3 -> 4 -> 5 -> 6 -> 7), while inner dots alternate 1, 2, 1, 2 -> 1."
+    },
+    {
+      "id": "nv-ser-10",
+      "subtype": "figure_series",
+      "difficulty": "hard",
+      "prompt": "Track both the central arrow and the red orbital dot to find step 5.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North, dot on East side\"><title>Arrow pointing North, dot on East side</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(0 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing North, dot on East side"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North-East, dot at North\"><title>Arrow pointing North-East, dot at North</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(45 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"50.0\" cy=\"20.0\" r=\"5\" fill=\"#dc2626\"/></svg>",
+          "alt": "Arrow pointing North-East, dot at North"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing East, dot at West\"><title>Arrow pointing East, dot at West</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(90 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"20.0\" cy=\"50.0\" r=\"5\" fill=\"#dc2626\"/></svg>",
+          "alt": "Arrow pointing East, dot at West"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South-East, dot at South\"><title>Arrow pointing South-East, dot at South</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(135 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"50.0\" cy=\"80.0\" r=\"5\" fill=\"#dc2626\"/></svg>",
+          "alt": "Arrow pointing South-East, dot at South"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South, dot at West\"><title>Arrow pointing South, dot at West</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"20.0\" cy=\"50.0\" r=\"5\" fill=\"#dc2626\"/></svg>",
+          "alt": "Arrow pointing South, dot at West"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South, dot on East side\"><title>Arrow pointing South, dot on East side</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing South, dot on East side"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South-West, dot on East side\"><title>Arrow pointing South-West, dot on East side</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(225 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing South-West, dot on East side"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hollow arrow pointing South, dot on East side\"><title>Hollow arrow pointing South, dot on East side</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Hollow arrow pointing South, dot on East side"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "The solid blue arrow rotates 45° clockwise per step (N -> NE -> E -> SE -> South), while the red dot orbits 90° counter-clockwise (East -> North -> West -> South -> back to East)."
+    },
+    {
+      "id": "nv-ser-11",
+      "subtype": "figure_series",
+      "difficulty": "hard",
+      "prompt": "Following the progressive line additions, select the 5th diagram.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"1 vertical left line\"><title>1 vertical left line</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"75\" x2=\"25\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "1 vertical left line"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Left and top edge forming an inverted L\"><title>Left and top edge forming an inverted L</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"75\" x2=\"25\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Left and top edge forming an inverted L"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Left, top, and right edges forming an open arch\"><title>Left, top, and right edges forming an open arch</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"75\" x2=\"25\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"25\" x2=\"75\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Left, top, and right edges forming an open arch"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Closed square outline of 4 edges\"><title>Closed square outline of 4 edges</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"75\" x2=\"25\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"25\" x2=\"75\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"75\" x2=\"25\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Closed square outline of 4 edges"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Closed square plus main diagonal from top-left to bottom-right\"><title>Closed square plus main diagonal from top-left to bottom-right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"75\" x2=\"25\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"25\" x2=\"75\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"75\" x2=\"25\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"75\" stroke=\"#2563eb\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Closed square plus main diagonal from top-left to bottom-right"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Closed square with full X cross of both diagonals\"><title>Closed square with full X cross of both diagonals</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"75\" x2=\"25\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"25\" x2=\"75\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"75\" x2=\"25\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"75\" stroke=\"#2563eb\" stroke-width=\"4\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"25\" x2=\"25\" y2=\"75\" stroke=\"#dc2626\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Closed square with full X cross of both diagonals"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Open 3-edge arch\"><title>Open 3-edge arch</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"75\" x2=\"25\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"25\" x2=\"75\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Open 3-edge arch"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Closed square with center dot\"><title>Closed square with center dot</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"75\" x2=\"25\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"25\" x2=\"75\" y2=\"25\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"25\" x2=\"75\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"75\" y1=\"75\" x2=\"25\" y2=\"75\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Closed square with center dot"
+        }
+      ],
+      "correct_index": 0,
+      "explanation": "One straight segment is added sequentially per step: Left -> Top -> Right -> Bottom (square completed) -> top-left to bottom-right diagonal."
+    },
+    {
+      "id": "nv-ser-12",
+      "subtype": "figure_series",
+      "difficulty": "hard",
+      "prompt": "Identify the 5th circle pattern tracking both stripe count and tilt direction.",
+      "series_frames": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with 1 forward slash blue stripe\"><title>Circle with 1 forward slash blue stripe</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"32.0\" y1=\"68\" x2=\"68.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Circle with 1 forward slash blue stripe"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with 2 backslash red stripes\"><title>Circle with 2 backslash red stripes</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"27.0\" y1=\"32\" x2=\"63.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"37.0\" y1=\"32\" x2=\"73.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Circle with 2 backslash red stripes"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with 3 forward slash blue stripes\"><title>Circle with 3 forward slash blue stripes</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"22.0\" y1=\"68\" x2=\"58.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"32.0\" y1=\"68\" x2=\"68.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"42.0\" y1=\"68\" x2=\"78.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Circle with 3 forward slash blue stripes"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with 4 backslash red stripes\"><title>Circle with 4 backslash red stripes</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"17.0\" y1=\"32\" x2=\"53.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"27.0\" y1=\"32\" x2=\"63.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"37.0\" y1=\"32\" x2=\"73.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"47.0\" y1=\"32\" x2=\"83.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Circle with 4 backslash red stripes"
+        }
+      ],
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with 5 backslash red stripes\"><title>Circle with 5 backslash red stripes</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"12.0\" y1=\"32\" x2=\"48.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"22.0\" y1=\"32\" x2=\"58.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"32.0\" y1=\"32\" x2=\"68.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"42.0\" y1=\"32\" x2=\"78.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"52.0\" y1=\"32\" x2=\"88.0\" y2=\"68\" stroke=\"#dc2626\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Circle with 5 backslash red stripes"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with 5 forward slash blue stripes\"><title>Circle with 5 forward slash blue stripes</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"12.0\" y1=\"68\" x2=\"48.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"22.0\" y1=\"68\" x2=\"58.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"32.0\" y1=\"68\" x2=\"68.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"42.0\" y1=\"68\" x2=\"78.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"52.0\" y1=\"68\" x2=\"88.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Circle with 5 forward slash blue stripes"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with 4 forward slash blue stripes\"><title>Circle with 4 forward slash blue stripes</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"17.0\" y1=\"68\" x2=\"53.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"27.0\" y1=\"68\" x2=\"63.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"37.0\" y1=\"68\" x2=\"73.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"47.0\" y1=\"68\" x2=\"83.0\" y2=\"32\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Circle with 4 forward slash blue stripes"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with 5 backslash blue stripes\"><title>Circle with 5 backslash blue stripes</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"12.0\" y1=\"32\" x2=\"48.0\" y2=\"68\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"22.0\" y1=\"32\" x2=\"58.0\" y2=\"68\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"32.0\" y1=\"32\" x2=\"68.0\" y2=\"68\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"42.0\" y1=\"32\" x2=\"78.0\" y2=\"68\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><line x1=\"52.0\" y1=\"32\" x2=\"88.0\" y2=\"68\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Circle with 5 backslash blue stripes"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "Stripe count increases by 1 each step (1, 2, 3, 4 -> 5), while orientation and color alternate together (blue forward-slash vs red backslash). Odd frame 5 must have 5 blue forward-slash stripes."
+    },
+    {
+      "id": "nv-odd-01",
+      "subtype": "odd_one_out",
+      "difficulty": "easy",
+      "prompt": "Find the odd shape out based on polygon side count.",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Pentagon (5 sides) rotated 0 degrees\"><title>Pentagon (5 sides) rotated 0 degrees</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"80.0,50.0 59.3,78.5 25.7,67.6 25.7,32.4 59.3,21.5\" fill=\"#e0e7ff\" stroke=\"#1e293b\" stroke-width=\"3\"/></svg>",
+          "alt": "Pentagon (5 sides)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Pentagon (5 sides) rotated 36 degrees\"><title>Pentagon (5 sides) rotated 36 degrees</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"74.3,67.6 40.7,78.5 20.0,50.0 40.7,21.5 74.3,32.4\" fill=\"#e0e7ff\" stroke=\"#1e293b\" stroke-width=\"3\"/></svg>",
+          "alt": "Pentagon (5 sides) rotated"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hexagon (6 sides)\"><title>Hexagon (6 sides)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"80.0,50.0 65.0,76.0 35.0,76.0 20.0,50.0 35.0,24.0 65.0,24.0\" fill=\"#e0e7ff\" stroke=\"#1e293b\" stroke-width=\"3\"/></svg>",
+          "alt": "Hexagon (6 sides)"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Pentagon (5 sides) rotated 72 degrees\"><title>Pentagon (5 sides) rotated 72 degrees</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"59.3,78.5 25.7,67.6 25.7,32.4 59.3,21.5 80.0,50.0\" fill=\"#e0e7ff\" stroke=\"#1e293b\" stroke-width=\"3\"/></svg>",
+          "alt": "Pentagon (5 sides) tilted"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "Options A, B, and D are all 5-sided pentagons shown at different rotations, whereas C is a 6-sided hexagon."
+    },
+    {
+      "id": "nv-odd-02",
+      "subtype": "odd_one_out",
+      "difficulty": "easy",
+      "prompt": "Which nested figure does NOT follow the same shape-pairing rule?",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Small square inside a large square\"><title>Small square inside a large square</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><rect x=\"35\" y=\"35\" width=\"30\" height=\"30\" fill=\"#93c5fd\" stroke=\"#1e293b\" stroke-width=\"2\"/></svg>",
+          "alt": "Square inside a square"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Small circle inside a large circle\"><title>Small circle inside a large circle</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"30\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"50\" cy=\"50\" r=\"15\" fill=\"#93c5fd\" stroke=\"#1e293b\" stroke-width=\"2\"/></svg>",
+          "alt": "Circle inside a circle"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square inside a large triangle\"><title>Square inside a large triangle</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,18.0 77.7,66.0 22.3,66.0\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><rect x=\"40\" y=\"42\" width=\"20\" height=\"20\" fill=\"#93c5fd\" stroke=\"#1e293b\" stroke-width=\"2\"/></svg>",
+          "alt": "Square inside a triangle"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Small pentagon inside a large pentagon\"><title>Small pentagon inside a large pentagon</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,18.0 80.4,40.1 68.8,75.9 31.2,75.9 19.6,40.1\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"50.0,34.0 65.2,45.1 59.4,62.9 40.6,62.9 34.8,45.1\" fill=\"#93c5fd\" stroke=\"#1e293b\" stroke-width=\"2\"/></svg>",
+          "alt": "Pentagon inside a pentagon"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "In A, B, and D the inner shape matches the outer container shape (square/square, circle/circle, pentagon/pentagon). Option C places a square inside a triangle."
+    },
+    {
+      "id": "nv-odd-03",
+      "subtype": "odd_one_out",
+      "difficulty": "easy",
+      "prompt": "Identify the odd figure out among these geometric forms.",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Closed square\"><title>Closed square</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4\"/></svg>",
+          "alt": "Closed square"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Open C-shaped three-sided bracket with left gap\"><title>Open C-shaped three-sided bracket with left gap</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polyline points=\"26,26 74,26 74,74 26,74\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Open three-sided figure"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Closed circle\"><title>Closed circle</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"26\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4\"/></svg>",
+          "alt": "Closed circle"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Closed triangle\"><title>Closed triangle</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,22.0 74.2,64.0 25.8,64.0\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4\"/></svg>",
+          "alt": "Closed triangle"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "Options A, C, and D are completely closed boundaries, whereas B is an open three-sided path leaving one side open."
+    },
+    {
+      "id": "nv-odd-04",
+      "subtype": "odd_one_out",
+      "difficulty": "easy",
+      "prompt": "Which figure differs in the shaded proportion?",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with left 1/2 shaded\"><title>Square with left 1/2 shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"60\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"60\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2\"/></svg>",
+          "alt": "Square 1/2 shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with right 1/2 shaded\"><title>Circle with right 1/2 shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><path d=\"M50,20 A30,30 0 0,1 50,80 Z\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2\"/></svg>",
+          "alt": "Circle 1/2 shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"2x2 square with only 1 quarter (1/4) shaded\"><title>2x2 square with only 1 quarter (1/4) shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"30\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"20\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"50\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"20\" y=\"50\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2.5\"/></svg>",
+          "alt": "Square 1/4 shaded"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with top 1/2 shaded\"><title>Square with top 1/2 shaded</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"20\" y=\"20\" width=\"60\" height=\"30\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2\"/><rect x=\"20\" y=\"50\" width=\"60\" height=\"30\" fill=\"#ffffff\" stroke=\"#1e293b\" stroke-width=\"2\"/></svg>",
+          "alt": "Square top 1/2 shaded"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "Options A, B, and D each shade exactly one-half (50%) of the shape, whereas C shades only one-quarter (25%)."
+    },
+    {
+      "id": "nv-odd-05",
+      "subtype": "odd_one_out",
+      "difficulty": "medium",
+      "prompt": "Three of these shapes are pure rotations of one another. Which one is flipped (mirror-reversed)?",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"L-hook at 0 deg with square on right\"><title>L-hook at 0 deg with square on right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) rotate(0) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Unflipped L-hook at 0 deg"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"L-hook rotated 90 deg clockwise\"><title>L-hook rotated 90 deg clockwise</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) rotate(90) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Unflipped L-hook rotated 90 deg CW"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Mirror-flipped L-hook facing left\"><title>Mirror-flipped L-hook facing left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) rotate(0) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Mirror-flipped L-hook facing left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"L-hook rotated 180 degrees\"><title>L-hook rotated 180 degrees</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) rotate(180) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Unflipped L-hook rotated 180 deg"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "A, B, and D are identical L-hooks rotated by 0°, 90°, and 180°. Option C has been horizontally reflected (chirality reversed), so no 2D rotation can align it with the others."
+    },
+    {
+      "id": "nv-odd-06",
+      "subtype": "odd_one_out",
+      "difficulty": "medium",
+      "prompt": "Pick the figure that violates the relationship between outer polygon sides and inner dots.",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Triangle (3 sides) containing 3 dots\"><title>Triangle (3 sides) containing 3 dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 79.4,67.0 20.6,67.0\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"38.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"50.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"62.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Triangle with 3 dots"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square (4 sides) containing 4 dots\"><title>Square (4 sides) containing 4 dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"74.0,26.0 74.0,74.0 26.0,74.0 26.0,26.0\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"32.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"44.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"56.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"68.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Square with 4 dots"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Pentagon (5 sides) containing only 3 dots\"><title>Pentagon (5 sides) containing only 3 dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 82.3,39.5 70.0,77.5 30.0,77.5 17.7,39.5\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"38.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"50.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"62.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Pentagon with 3 dots"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hexagon (6 sides) containing 6 dots\"><title>Hexagon (6 sides) containing 6 dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,16.0 79.4,33.0 79.4,67.0 50.0,84.0 20.6,67.0 20.6,33.0\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><circle cx=\"20.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"32.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"44.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"56.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"68.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/><circle cx=\"80.0\" cy=\"50\" r=\"3.8\" fill=\"#dc2626\"/></svg>",
+          "alt": "Hexagon with 6 dots"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "In A (3 sides, 3 dots), B (4 sides, 4 dots), and D (6 sides, 6 dots), the dot count equals the polygon side count. Option C has 5 sides but only 3 dots."
+    },
+    {
+      "id": "nv-odd-07",
+      "subtype": "odd_one_out",
+      "difficulty": "medium",
+      "prompt": "Three icons share the same line-intersection geometry. Find the odd one out.",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Perpendicular vertical and horizontal cross lines\"><title>Perpendicular vertical and horizontal cross lines</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"50\" x2=\"75\" y2=\"50\" stroke=\"#1e293b\" stroke-width=\"5\"/><line x1=\"50\" y1=\"25\" x2=\"50\" y2=\"75\" stroke=\"#2563eb\" stroke-width=\"5\"/></svg>",
+          "alt": "Perpendicular horizontal and vertical lines"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Perpendicular 45-degree diagonal X lines\"><title>Perpendicular 45-degree diagonal X lines</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"28\" y1=\"28\" x2=\"72\" y2=\"72\" stroke=\"#1e293b\" stroke-width=\"5\"/><line x1=\"72\" y1=\"28\" x2=\"28\" y2=\"72\" stroke=\"#2563eb\" stroke-width=\"5\"/></svg>",
+          "alt": "Perpendicular diagonal X lines"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Two non-intersecting parallel horizontal lines\"><title>Two non-intersecting parallel horizontal lines</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"25\" y1=\"36\" x2=\"75\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"5\"/><line x1=\"25\" y1=\"64\" x2=\"75\" y2=\"64\" stroke=\"#2563eb\" stroke-width=\"5\"/></svg>",
+          "alt": "Parallel horizontal lines"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Perpendicular lines forming a right-angle L corner\"><title>Perpendicular lines forming a right-angle L corner</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"26\" y1=\"70\" x2=\"70\" y2=\"70\" stroke=\"#1e293b\" stroke-width=\"5\"/><line x1=\"26\" y1=\"70\" x2=\"26\" y2=\"26\" stroke=\"#2563eb\" stroke-width=\"5\"/></svg>",
+          "alt": "Perpendicular right-angle corner lines"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "Options A, B, and D each show two lines meeting at a 90° right angle (perpendicular). Option C shows parallel lines that never intersect."
+    },
+    {
+      "id": "nv-odd-08",
+      "subtype": "odd_one_out",
+      "difficulty": "medium",
+      "prompt": "Find the diagram whose two colored dots lie on the SAME side of the diagonal.",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Forward diagonal separating blue dot top-left and red dot bottom-right\"><title>Forward diagonal separating blue dot top-left and red dot bottom-right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"22\" y1=\"78\" x2=\"78\" y2=\"22\" stroke=\"#1e293b\" stroke-width=\"4\"/><circle cx=\"34\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"66\" r=\"6\" fill=\"#dc2626\"/></svg>",
+          "alt": "Forward diagonal with dots on opposite sides"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Backslash diagonal separating blue dot top-right and red dot bottom-left\"><title>Backslash diagonal separating blue dot top-right and red dot bottom-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"22\" y1=\"22\" x2=\"78\" y2=\"78\" stroke=\"#1e293b\" stroke-width=\"4\"/><circle cx=\"66\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><circle cx=\"34\" cy=\"66\" r=\"6\" fill=\"#dc2626\"/></svg>",
+          "alt": "Backslash diagonal with dots on opposite sides"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Forward diagonal with both blue and red dots on the top-left side\"><title>Forward diagonal with both blue and red dots on the top-left side</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"22\" y1=\"78\" x2=\"78\" y2=\"22\" stroke=\"#1e293b\" stroke-width=\"4\"/><circle cx=\"34\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><circle cx=\"50\" cy=\"26\" r=\"6\" fill=\"#dc2626\"/></svg>",
+          "alt": "Forward diagonal with both dots on same side"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertical divider separating blue dot left and red dot right\"><title>Vertical divider separating blue dot left and red dot right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><line x1=\"50\" y1=\"18\" x2=\"50\" y2=\"82\" stroke=\"#1e293b\" stroke-width=\"4\"/><circle cx=\"30\" cy=\"40\" r=\"6\" fill=\"#2563eb\"/><circle cx=\"70\" cy=\"60\" r=\"6\" fill=\"#dc2626\"/></svg>",
+          "alt": "Vertical divider with dots on opposite sides"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "In A, B, and D the straight dividing line separates the blue and red dots onto opposite sides. In C, both dots sit on the same side of the line."
+    },
+    {
+      "id": "nv-odd-09",
+      "subtype": "odd_one_out",
+      "difficulty": "hard",
+      "prompt": "Three of these figures possess reflection symmetry; identify the asymmetric odd one out.",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Symmetric diamond bisected vertically\"><title>Symmetric diamond bisected vertically</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50,20 76,50 50,80 24,50\" fill=\"#dbeafe\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"20\" x2=\"50\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"2\"/></svg>",
+          "alt": "Symmetric diamond"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Asymmetric staircase with blue dot and red corner triangle\"><title>Asymmetric staircase with blue dot and red corner triangle</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) rotate(0) translate(-50 -50)\"><path d=\"M24 74 H44 V54 H62 V34 H78\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><polygon points=\"68,66 78,76 62,76\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Asymmetric staircase with blue circle and red triangle"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Symmetric inverted U arch with centered blue dot\"><title>Symmetric inverted U arch with centered blue dot</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><path d=\"M26 70 V30 H74 V70\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"5\"/><circle cx=\"50\" cy=\"50\" r=\"7\" fill=\"#2563eb\"/></svg>",
+          "alt": "Symmetric arch with centered dot"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Circle with two horizontally symmetric blue dots\"><title>Circle with two horizontally symmetric blue dots</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"28\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4\"/><circle cx=\"38\" cy=\"50\" r=\"6\" fill=\"#2563eb\"/><circle cx=\"62\" cy=\"50\" r=\"6\" fill=\"#2563eb\"/></svg>",
+          "alt": "Circle with symmetric twin blue dots"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "Options A, C, and D each have vertical reflection symmetry across the center axis, whereas B's stepped line and unmatched dot/triangle markers lack any axis of reflection symmetry."
+    },
+    {
+      "id": "nv-odd-10",
+      "subtype": "odd_one_out",
+      "difficulty": "hard",
+      "prompt": "Which flag glyph cannot be formed by rotating the first flag?",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Upright blue pennant pointing right with orange square on right\"><title>Upright blue pennant pointing right with orange square on right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Upright pennant facing right"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Pennant rotated 90 degrees clockwise\"><title>Pennant rotated 90 degrees clockwise</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(90 50 50)\"><g transform=\"translate(50 50) scale(1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></g></svg>",
+          "alt": "Pennant rotated 90 deg CW"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Pennant rotated 180 degrees\"><title>Pennant rotated 180 degrees</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><g transform=\"translate(50 50) scale(1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></g></svg>",
+          "alt": "Pennant rotated 180 deg"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Mirror-flipped pennant pointing left with mirrored base square\"><title>Mirror-flipped pennant pointing left with mirrored base square</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Mirror-flipped pennant pointing left"
+        }
+      ],
+      "correct_index": 3,
+      "explanation": "Options A, B, and C maintain the exact same handedness (0°, 90°, and 180° clockwise rotations). Option D is reflected across the vertical axis, reversing its orientation."
+    },
+    {
+      "id": "nv-odd-11",
+      "subtype": "odd_one_out",
+      "difficulty": "hard",
+      "prompt": "Find the shape where the number of outer red ticks does NOT match its corners.",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Triangle (3 corners) with 3 outer red ticks\"><title>Triangle (3 corners) with 3 outer red ticks</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,24.0 72.5,63.0 27.5,63.0\" fill=\"#f1f5f9\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50.0\" y1=\"20.0\" x2=\"50.0\" y2=\"12.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"76.0\" y1=\"65.0\" x2=\"82.9\" y2=\"69.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"24.0\" y1=\"65.0\" x2=\"17.1\" y2=\"69.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Triangle with 3 ticks"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square (4 corners) with 4 outer red ticks\"><title>Square (4 corners) with 4 outer red ticks</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"68.4,31.6 68.4,68.4 31.6,68.4 31.6,31.6\" fill=\"#f1f5f9\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50.0\" y1=\"20.0\" x2=\"50.0\" y2=\"12.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"80.0\" y1=\"50.0\" x2=\"88.0\" y2=\"50.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"50.0\" y1=\"80.0\" x2=\"50.0\" y2=\"88.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"20.0\" y1=\"50.0\" x2=\"12.0\" y2=\"50.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Square with 4 ticks"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Pentagon (5 corners) with only 4 outer red ticks\"><title>Pentagon (5 corners) with only 4 outer red ticks</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,24.0 74.7,42.0 65.3,71.0 34.7,71.0 25.3,42.0\" fill=\"#f1f5f9\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50.0\" y1=\"20.0\" x2=\"50.0\" y2=\"12.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"80.0\" y1=\"50.0\" x2=\"88.0\" y2=\"50.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"50.0\" y1=\"80.0\" x2=\"50.0\" y2=\"88.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"20.0\" y1=\"50.0\" x2=\"12.0\" y2=\"50.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Pentagon with 4 ticks"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Hexagon (6 corners) with 6 outer red ticks\"><title>Hexagon (6 corners) with 6 outer red ticks</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><polygon points=\"50.0,24.0 72.5,37.0 72.5,63.0 50.0,76.0 27.5,63.0 27.5,37.0\" fill=\"#f1f5f9\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50.0\" y1=\"20.0\" x2=\"50.0\" y2=\"12.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"76.0\" y1=\"35.0\" x2=\"82.9\" y2=\"31.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"76.0\" y1=\"65.0\" x2=\"82.9\" y2=\"69.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"50.0\" y1=\"80.0\" x2=\"50.0\" y2=\"88.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"24.0\" y1=\"65.0\" x2=\"17.1\" y2=\"69.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/><line x1=\"24.0\" y1=\"35.0\" x2=\"17.1\" y2=\"31.0\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Hexagon with 6 ticks"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "A, B, and D each draw as many exterior red ticks as the polygon has vertices (3=3, 4=4, 6=6). Option C is a 5-sided pentagon with only 4 ticks."
+    },
+    {
+      "id": "nv-odd-12",
+      "subtype": "odd_one_out",
+      "difficulty": "hard",
+      "prompt": "Looking along each arrow from tail to tip, find the icon with the red dot on the OPPOSITE side.",
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North with dot on its left (West)\"><title>Arrow pointing North with dot on its left (West)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(0 50 50)\"><line x1=\"50\" y1=\"78\" x2=\"50\" y2=\"24\" stroke=\"#1e293b\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><polyline points=\"38,36 50,22 62,36\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"32\" cy=\"52\" r=\"6\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Arrow North with dot on left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing East with dot on its left (North)\"><title>Arrow pointing East with dot on its left (North)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(90 50 50)\"><line x1=\"50\" y1=\"78\" x2=\"50\" y2=\"24\" stroke=\"#1e293b\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><polyline points=\"38,36 50,22 62,36\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"32\" cy=\"52\" r=\"6\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Arrow East with dot on left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South with dot on its left (East)\"><title>Arrow pointing South with dot on its left (East)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(180 50 50)\"><line x1=\"50\" y1=\"78\" x2=\"50\" y2=\"24\" stroke=\"#1e293b\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><polyline points=\"38,36 50,22 62,36\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"32\" cy=\"52\" r=\"6\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Arrow South with dot on left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing West with dot on its right (North) instead of left\"><title>Arrow pointing West with dot on its right (North) instead of left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(270 50 50)\"><line x1=\"50\" y1=\"78\" x2=\"50\" y2=\"24\" stroke=\"#1e293b\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><polyline points=\"38,36 50,22 62,36\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"68\" cy=\"52\" r=\"6\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Arrow West with dot on right"
+        }
+      ],
+      "correct_index": 3,
+      "explanation": "If you walk from tail to tip in A, B, and C, the red dot stays strictly on your LEFT hand side. In D (pointing West), the red dot switches to the RIGHT hand side (North)."
+    },
+    {
+      "id": "nv-mir-01",
+      "subtype": "mirror_image",
+      "difficulty": "easy",
+      "prompt": "Choose the true VERTICAL mirror image (reflection across the vertical dashed line on the right).",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Original L-shape facing right with blue base square and red top dot next to a right-side vertical mirror\"><title>Original L-shape facing right with blue base square and red top dot next to a right-side vertical mirror</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(-8 0)\"><g transform=\"translate(50 50) scale(1 1) rotate(0) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></g><line x1=\"88\" y1=\"10\" x2=\"88\" y2=\"90\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Original L-shape facing right with blue base square and red top dot next to a right-side vertical mirror"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Unchanged original L-shape facing right\"><title>Unchanged original L-shape facing right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) rotate(0) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Unchanged original L-shape facing right"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Horizontally mirrored L-shape facing left with blue base square on left and red top dot on left\"><title>Horizontally mirrored L-shape facing left with blue base square on left and red top dot on left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) rotate(0) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Horizontally mirrored L-shape facing left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180-degree rotated L-shape pointing down-left\"><title>180-degree rotated L-shape pointing down-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) rotate(180) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "180-degree rotated L-shape"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertically upside-down L-shape\"><title>Vertically upside-down L-shape</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 -1) rotate(0) translate(-50 -50)\"><path d=\"M32 22 V74 H72\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"58\" y=\"60\" width=\"14\" height=\"14\" fill=\"#2563eb\"/><circle cx=\"66\" cy=\"30\" r=\"5.5\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Vertically upside-down L-shape"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "A vertical mirror swaps left and right while preserving top and bottom: the bottom foot, blue square, and red dot flip from right to left at the exact same heights."
+    },
+    {
+      "id": "nv-mir-02",
+      "subtype": "mirror_image",
+      "difficulty": "easy",
+      "prompt": "Select the vertical mirror reflection of this flag glyph.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertical pole with top blue pennant pointing right and orange bottom square on right, next to right-side vertical mirror\"><title>Vertical pole with top blue pennant pointing right and orange bottom square on right, next to right-side vertical mirror</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(-8 0)\"><g transform=\"translate(50 50) scale(1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></g><line x1=\"88\" y1=\"10\" x2=\"88\" y2=\"90\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Vertical pole with top blue pennant pointing right and orange bottom square on right, next to right-side vertical mirror"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertical mirror image: top blue pennant pointing left with orange bottom square on left\"><title>Vertical mirror image: top blue pennant pointing left with orange bottom square on left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Top blue pennant pointing left with bottom orange square on left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Upside-down reflection with pennant at bottom pointing right\"><title>Upside-down reflection with pennant at bottom pointing right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 -1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Bottom pennant pointing right"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Unflipped original pennant pointing right\"><title>Unflipped original pennant pointing right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Unflipped original pennant pointing right"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180-degree rotated pennant at bottom pointing left\"><title>180-degree rotated pennant at bottom pointing left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 -1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Bottom pennant pointing left"
+        }
+      ],
+      "correct_index": 0,
+      "explanation": "Vertical reflection keeps the pennant at the TOP and the orange square at the BOTTOM, while flipping their horizontal direction from right to left."
+    },
+    {
+      "id": "nv-mir-03",
+      "subtype": "mirror_image",
+      "difficulty": "easy",
+      "prompt": "Which arrow shows the vertical mirror reflection (across a vertical mirror)?",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Solid arrow pointing North-East (45 degrees) with vertical mirror on right\"><title>Solid arrow pointing North-East (45 degrees) with vertical mirror on right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(-8 0)\"><g transform=\"rotate(45 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></g><line x1=\"88\" y1=\"10\" x2=\"88\" y2=\"90\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Solid arrow pointing North-East (45 degrees) with vertical mirror on right"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South-East (135 degrees)\"><title>Arrow pointing South-East (135 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(135 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing South-East"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South-West (225 degrees)\"><title>Arrow pointing South-West (225 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(225 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing South-West"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North-West (315 degrees)\"><title>Arrow pointing North-West (315 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(315 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing North-West"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North-East (45 degrees)\"><title>Arrow pointing North-East (45 degrees)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(45 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g></svg>",
+          "alt": "Arrow pointing North-East"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "Across a vertical mirror, North stays North while East flips to West—so a North-East (45°) arrow reflects into North-West (315°)."
+    },
+    {
+      "id": "nv-mir-04",
+      "subtype": "mirror_image",
+      "difficulty": "easy",
+      "prompt": "Select the true vertical mirror image of the letter F with the bottom-right blue dot.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Upright F opening right with blue dot at bottom-right, vertical mirror on right\"><title>Upright F opening right with blue dot at bottom-right, vertical mirror on right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(-8 0)\"><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></g><line x1=\"88\" y1=\"10\" x2=\"88\" y2=\"90\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Upright F opening right with blue dot at bottom-right, vertical mirror on right"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertically mirrored F opening left with blue dot at bottom-left\"><title>Vertically mirrored F opening left with blue dot at bottom-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) rotate(0) translate(-50 -50)\"><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></g></svg>",
+          "alt": "Mirrored F opening left with dot at bottom-left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Upside-down F opening right with blue dot at top-right\"><title>Upside-down F opening right with blue dot at top-right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 -1) rotate(0) translate(-50 -50)\"><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></g></svg>",
+          "alt": "Upside-down F with dot top-right"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180-degree rotated F opening left with blue dot at top-left\"><title>180-degree rotated F opening left with blue dot at top-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 -1) rotate(0) translate(-50 -50)\"><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></g></svg>",
+          "alt": "180-degree rotated F opening left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Unchanged upright F opening right\"><title>Unchanged upright F opening right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></svg>",
+          "alt": "Unchanged F opening right"
+        }
+      ],
+      "correct_index": 0,
+      "explanation": "Horizontal reflection reverses the F bars to point LEFT while keeping the longer top bar at top and moving the bottom blue dot from bottom-right to bottom-left."
+    },
+    {
+      "id": "nv-mir-05",
+      "subtype": "mirror_image",
+      "difficulty": "medium",
+      "prompt": "Choose the HORIZONTAL (water) mirror image reflected across the dashed line BELOW the figure.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Top blue pennant pointing right with bottom orange square, reflected across a horizontal mirror at bottom\"><title>Top blue pennant pointing right with bottom orange square, reflected across a horizontal mirror at bottom</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(0 -8)\"><g transform=\"translate(50 50) scale(1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></g><line x1=\"10\" y1=\"88\" x2=\"90\" y2=\"88\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Top blue pennant pointing right with bottom orange square, reflected across a horizontal mirror at bottom"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Top blue pennant pointing left (vertical reflection trap)\"><title>Top blue pennant pointing left (vertical reflection trap)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Top pennant pointing left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Bottom blue pennant pointing right with top orange square\"><title>Bottom blue pennant pointing right with top orange square</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 -1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Horizontal reflection: bottom pennant pointing right with top orange square"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Bottom blue pennant pointing left (180 rotation trap)\"><title>Bottom blue pennant pointing left (180 rotation trap)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 -1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Bottom pennant pointing left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Unchanged upright pennant pointing right\"><title>Unchanged upright pennant pointing right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) translate(-50 -50)\"><line x1=\"44\" y1=\"20\" x2=\"44\" y2=\"80\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\"/><polygon points=\"44,24 76,34 44,46\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"2.5\"/><rect x=\"48\" y=\"60\" width=\"14\" height=\"14\" fill=\"#f59e0b\" stroke=\"#1e293b\" stroke-width=\"2\"/></g></svg>",
+          "alt": "Unchanged upright pennant"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "Across a HORIZONTAL mirror line (like a water reflection), top and bottom swap while left and right stay the same—so the pennant moves to the bottom still pointing RIGHT, and the square moves to the top."
+    },
+    {
+      "id": "nv-mir-06",
+      "subtype": "mirror_image",
+      "difficulty": "medium",
+      "prompt": "Find the VERTICAL mirror image of the ascending staircase, blue dot, and red triangle.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Ascending left-to-right staircase with blue dot top-left and red triangle bottom-right, vertical mirror on right\"><title>Ascending left-to-right staircase with blue dot top-left and red triangle bottom-right, vertical mirror on right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(-8 0)\"><g transform=\"translate(50 50) scale(1 1) rotate(0) translate(-50 -50)\"><path d=\"M24 74 H44 V54 H62 V34 H78\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><polygon points=\"68,66 78,76 62,76\" fill=\"#dc2626\"/></g></g><line x1=\"88\" y1=\"10\" x2=\"88\" y2=\"90\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Ascending left-to-right staircase with blue dot top-left and red triangle bottom-right, vertical mirror on right"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Ascending right-to-left mirrored staircase with blue dot top-right and red triangle bottom-left\"><title>Ascending right-to-left mirrored staircase with blue dot top-right and red triangle bottom-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) rotate(0) translate(-50 -50)\"><path d=\"M24 74 H44 V54 H62 V34 H78\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><polygon points=\"68,66 78,76 62,76\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Mirrored staircase with blue dot top-right and red triangle bottom-left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertically inverted staircase with blue dot bottom-left\"><title>Vertically inverted staircase with blue dot bottom-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 -1) rotate(0) translate(-50 -50)\"><path d=\"M24 74 H44 V54 H62 V34 H78\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><polygon points=\"68,66 78,76 62,76\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Inverted staircase with blue dot bottom-left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180-degree rotated staircase with red triangle top-left\"><title>180-degree rotated staircase with red triangle top-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 -1) rotate(0) translate(-50 -50)\"><path d=\"M24 74 H44 V54 H62 V34 H78\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><polygon points=\"68,66 78,76 62,76\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "180-degree rotated staircase"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Original unflipped ascending left-to-right staircase\"><title>Original unflipped ascending left-to-right staircase</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 1) rotate(0) translate(-50 -50)\"><path d=\"M24 74 H44 V54 H62 V34 H78\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"34\" r=\"6\" fill=\"#2563eb\"/><polygon points=\"68,66 78,76 62,76\" fill=\"#dc2626\"/></g></svg>",
+          "alt": "Original staircase"
+        }
+      ],
+      "correct_index": 0,
+      "explanation": "A vertical mirror swaps left/right coordinates: the blue dot flips from top-left to top-right, the red triangle flips from bottom-right to bottom-left, and steps rise leftward."
+    },
+    {
+      "id": "nv-mir-07",
+      "subtype": "mirror_image",
+      "difficulty": "medium",
+      "prompt": "Find the vertical mirror reflection of both the blue arrow and the red orbital dot.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South-East (135 deg) with red dot at North-West (225 deg), vertical mirror on right\"><title>Arrow pointing South-East (135 deg) with red dot at North-West (225 deg), vertical mirror on right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(-8 0)\"><g transform=\"rotate(135 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"28.8\" cy=\"28.8\" r=\"5\" fill=\"#dc2626\"/></g><line x1=\"88\" y1=\"10\" x2=\"88\" y2=\"90\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Arrow pointing South-East (135 deg) with red dot at North-West (225 deg), vertical mirror on right"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South-West with red dot at North-East\"><title>Arrow pointing South-West with red dot at North-East</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(225 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"71.2\" cy=\"28.8\" r=\"5\" fill=\"#dc2626\"/></svg>",
+          "alt": "Arrow pointing South-West with red dot at North-East"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North-East with red dot at South-West (water flip trap)\"><title>Arrow pointing North-East with red dot at South-West (water flip trap)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(45 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"28.8\" cy=\"71.2\" r=\"5\" fill=\"#dc2626\"/></svg>",
+          "alt": "Arrow pointing North-East with dot South-West"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing North-West with red dot at South-East\"><title>Arrow pointing North-West with red dot at South-East</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(315 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"71.2\" cy=\"71.2\" r=\"5\" fill=\"#dc2626\"/></svg>",
+          "alt": "Arrow pointing North-West with dot South-East"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Arrow pointing South-West with red dot unmoved at North-West\"><title>Arrow pointing South-West with red dot unmoved at North-West</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"rotate(225 50 50)\"><polygon points=\"50,18 66,42 56,42 56,78 44,78 44,42 34,42\" fill=\"#2563eb\" stroke=\"#1e293b\" stroke-width=\"3\" stroke-linejoin=\"round\"/></g><circle cx=\"28.8\" cy=\"28.8\" r=\"5\" fill=\"#dc2626\"/></svg>",
+          "alt": "Arrow South-West with dot North-West"
+        }
+      ],
+      "correct_index": 0,
+      "explanation": "Horizontal mirror reflection swaps East and West while keeping North and South unchanged: South-East arrow becomes South-West, and North-West red dot moves to North-East."
+    },
+    {
+      "id": "nv-mir-08",
+      "subtype": "mirror_image",
+      "difficulty": "medium",
+      "prompt": "Choose the HORIZONTAL (water) mirror image reflected across the bottom dashed line.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Upright F opening right with blue dot at bottom-right, horizontal mirror at bottom\"><title>Upright F opening right with blue dot at bottom-right, horizontal mirror at bottom</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(0 -8)\"><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></g><line x1=\"10\" y1=\"88\" x2=\"90\" y2=\"88\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Upright F opening right with blue dot at bottom-right, horizontal mirror at bottom"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertically mirrored F opening left with dot at bottom-left\"><title>Vertically mirrored F opening left with dot at bottom-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) rotate(0) translate(-50 -50)\"><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></g></svg>",
+          "alt": "Backwards F opening left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Horizontally mirrored upside-down F still opening right with blue dot at top-right\"><title>Horizontally mirrored upside-down F still opening right with blue dot at top-right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 -1) rotate(0) translate(-50 -50)\"><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></g></svg>",
+          "alt": "Upside-down F opening right with dot top-right"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180-degree rotated F opening left with dot at top-left\"><title>180-degree rotated F opening left with dot at top-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 -1) rotate(0) translate(-50 -50)\"><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></g></svg>",
+          "alt": "180-degree rotated F opening left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Upright F unchanged\"><title>Upright F unchanged</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><path d=\"M36 22 V78 M36 22 H68 M36 48 H58\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"66\" cy=\"68\" r=\"6\" fill=\"#2563eb\"/></svg>",
+          "alt": "Upright F unchanged"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "In a horizontal (bottom) mirror, the arms still point RIGHT, while top and bottom invert: the longest horizontal bar moves to the bottom and the blue dot reflects up to top-right."
+    },
+    {
+      "id": "nv-mir-09",
+      "subtype": "mirror_image",
+      "difficulty": "hard",
+      "prompt": "Find the VERTICAL mirror image of this dial with short red and long blue hands.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Clock dial with short red hand at 2 o'clock (upper-right) and long blue hand at 7 o'clock (lower-left), vertical mirror on right\"><title>Clock dial with short red hand at 2 o'clock (upper-right) and long blue hand at 7 o'clock (lower-left), vertical mirror on right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(-8 0)\"><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"65.6\" y2=\"41.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"36.5\" y2=\"73.4\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></g><line x1=\"88\" y1=\"10\" x2=\"88\" y2=\"90\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Clock dial with short red hand at 2 o'clock (upper-right) and long blue hand at 7 o'clock (lower-left), vertical mirror on right"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Short red hand reflected to 10 o'clock (upper-left) and long blue hand to 5 o'clock (lower-right)\"><title>Short red hand reflected to 10 o'clock (upper-left) and long blue hand to 5 o'clock (lower-right)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"34.4\" y2=\"41.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"63.5\" y2=\"73.4\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></svg>",
+          "alt": "Short red at 10 o'clock, long blue at 5 o'clock"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Short red hand flipped down to 4 o'clock and long blue up to 11 o'clock\"><title>Short red hand flipped down to 4 o'clock and long blue up to 11 o'clock</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"65.6\" y2=\"59.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"36.5\" y2=\"26.6\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></svg>",
+          "alt": "Short red at 4 o'clock, long blue at 11 o'clock"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180-degree rotated hands (8 o'clock red, 1 o'clock blue)\"><title>180-degree rotated hands (8 o'clock red, 1 o'clock blue)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"34.4\" y2=\"59.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"63.5\" y2=\"26.6\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></svg>",
+          "alt": "Short red at 8 o'clock, long blue at 1 o'clock"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Swapped lengths/colors at 5 and 10 o'clock\"><title>Swapped lengths/colors at 5 and 10 o'clock</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"59.0\" y2=\"65.6\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"26.6\" y2=\"36.5\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></svg>",
+          "alt": "Short red at 5 o'clock, long blue at 10 o'clock"
+        }
+      ],
+      "correct_index": 0,
+      "explanation": "A vertical mirror reflects angles across the 12-6 vertical axis: upper-right (2 o'clock) reflects horizontally to upper-left (10 o'clock), and lower-left (7 o'clock) reflects to lower-right (5 o'clock)."
+    },
+    {
+      "id": "nv-mir-10",
+      "subtype": "mirror_image",
+      "difficulty": "hard",
+      "prompt": "Find the VERTICAL mirror image preserving every corner shape and marker.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with blue triangle in top-left corner, horizontal bar top-right, red circle bottom-right; vertical mirror on right\"><title>Square with blue triangle in top-left corner, horizontal bar top-right, red circle bottom-right; vertical mirror on right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(-8 0)\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></g><line x1=\"88\" y1=\"10\" x2=\"88\" y2=\"90\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Square with blue triangle in top-left corner, horizontal bar top-right, red circle bottom-right; vertical mirror on right"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Water flip: blue triangle at bottom-left, bar bottom-right, red dot top-right\"><title>Water flip: blue triangle at bottom-left, bar bottom-right, red dot top-right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 -1) rotate(0) translate(-50 -50)\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></g></svg>",
+          "alt": "Flipped top-to-bottom trap"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertical mirror: blue triangle at top-right, bar top-left, red circle bottom-left\"><title>Vertical mirror: blue triangle at top-right, bar top-left, red circle bottom-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) rotate(0) translate(-50 -50)\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></g></svg>",
+          "alt": "True vertical mirror: blue triangle top-right, bar top-left, red circle bottom-left"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180-degree rotation: blue triangle bottom-right, red circle top-left\"><title>180-degree rotation: blue triangle bottom-right, red circle top-left</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 -1) rotate(0) translate(-50 -50)\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></g></svg>",
+          "alt": "180-degree rotation"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Correct positions but triangle and circle colors swapped\"><title>Correct positions but triangle and circle colors swapped</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"76,24 50,24 76,50\" fill=\"#dc2626\"/><circle cx=\"36\" cy=\"64\" r=\"7\" fill=\"#2563eb\"/><line x1=\"30\" y1=\"36\" x2=\"44\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\"/></svg>",
+          "alt": "Incorrectly swapped colors"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "Reflecting across a vertical line keeps top/bottom invariant and flips left/right: top-left blue triangle -> top-right; top-right bar -> top-left; bottom-right red dot -> bottom-left."
+    },
+    {
+      "id": "nv-mir-11",
+      "subtype": "mirror_image",
+      "difficulty": "hard",
+      "prompt": "Choose the HORIZONTAL (water) reflection of this square pattern across the bottom dashed line.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Square with blue triangle top-left, horizontal bar top-right, red circle bottom-right; horizontal mirror at bottom\"><title>Square with blue triangle top-left, horizontal bar top-right, red circle bottom-right; horizontal mirror at bottom</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(0 -8)\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></g><line x1=\"10\" y1=\"88\" x2=\"90\" y2=\"88\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Square with blue triangle top-left, horizontal bar top-right, red circle bottom-right; horizontal mirror at bottom"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertical mirror trap: blue triangle top-right\"><title>Vertical mirror trap: blue triangle top-right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 1) rotate(0) translate(-50 -50)\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></g></svg>",
+          "alt": "Vertical mirror trap"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180-degree rotation trap: blue triangle bottom-right\"><title>180-degree rotation trap: blue triangle bottom-right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(-1 -1) rotate(0) translate(-50 -50)\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></g></svg>",
+          "alt": "180-degree rotation trap"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Horizontal mirror: blue triangle bottom-left, bar bottom-right, red circle top-right\"><title>Horizontal mirror: blue triangle bottom-left, bar bottom-right, red circle top-right</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(50 50) scale(1 -1) rotate(0) translate(-50 -50)\"><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></g></svg>",
+          "alt": "True horizontal mirror: blue triangle bottom-left, bar bottom-right, red circle top-right"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Unchanged original square\"><title>Unchanged original square</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><rect x=\"24\" y=\"24\" width=\"52\" height=\"52\" fill=\"none\" stroke=\"#1e293b\" stroke-width=\"3\"/><polygon points=\"24,24 50,24 24,50\" fill=\"#2563eb\"/><circle cx=\"64\" cy=\"64\" r=\"7\" fill=\"#dc2626\"/><line x1=\"56\" y1=\"36\" x2=\"70\" y2=\"36\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg>",
+          "alt": "Unchanged original square"
+        }
+      ],
+      "correct_index": 2,
+      "explanation": "Horizontal mirror flips top and bottom while keeping left/right intact: top-left blue triangle flips to bottom-left, top-right bar moves to bottom-right, and bottom-right red dot moves to top-right."
+    },
+    {
+      "id": "nv-mir-12",
+      "subtype": "mirror_image",
+      "difficulty": "hard",
+      "prompt": "Choose the HORIZONTAL (water) mirror image of the clock hands across the bottom mirror.",
+      "prompt_figure": {
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Clock dial with short red hand at 2 o'clock and long blue hand at 7 o'clock, horizontal mirror below\"><title>Clock dial with short red hand at 2 o'clock and long blue hand at 7 o'clock, horizontal mirror below</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><g transform=\"translate(0 -8)\"><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"65.6\" y2=\"41.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"36.5\" y2=\"73.4\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></g><line x1=\"10\" y1=\"88\" x2=\"90\" y2=\"88\" stroke=\"#dc2626\" stroke-width=\"3\" stroke-dasharray=\"6,4\"/></svg>",
+        "alt": "Clock dial with short red hand at 2 o'clock and long blue hand at 7 o'clock, horizontal mirror below"
+      },
+      "choices": [
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Vertical mirror trap: 10 o'clock red, 5 o'clock blue\"><title>Vertical mirror trap: 10 o'clock red, 5 o'clock blue</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"34.4\" y2=\"41.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"63.5\" y2=\"73.4\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></svg>",
+          "alt": "10 o'clock red and 5 o'clock blue"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Horizontal mirror: short red at 4 o'clock (lower-right) and long blue at 11 o'clock (upper-left)\"><title>Horizontal mirror: short red at 4 o'clock (lower-right) and long blue at 11 o'clock (upper-left)</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"65.6\" y2=\"59.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"36.5\" y2=\"26.6\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></svg>",
+          "alt": "Short red at 4 o'clock, long blue at 11 o'clock"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"180 rotation trap: 8 o'clock red, 1 o'clock blue\"><title>180 rotation trap: 8 o'clock red, 1 o'clock blue</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"34.4\" y2=\"59.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"63.5\" y2=\"26.6\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></svg>",
+          "alt": "8 o'clock red and 1 o'clock blue"
+        },
+        {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" width=\"100\" height=\"100\" role=\"img\" aria-label=\"Only red hand flipped while blue hand stayed at 7 o'clock\"><title>Only red hand flipped while blue hand stayed at 7 o'clock</title><rect x=\"2\" y=\"2\" width=\"96\" height=\"96\" rx=\"10\" fill=\"#ffffff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/><circle cx=\"50\" cy=\"50\" r=\"32\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"3\"/><line x1=\"50\" y1=\"50\" x2=\"65.6\" y2=\"59.0\" stroke=\"#dc2626\" stroke-width=\"5\" stroke-linecap=\"round\"/><line x1=\"50\" y1=\"50\" x2=\"36.5\" y2=\"73.4\" stroke=\"#2563eb\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"50\" r=\"4\" fill=\"#1e293b\"/></svg>",
+          "alt": "Short red at 4 o'clock, blue unflipped at 7 o'clock"
+        }
+      ],
+      "correct_index": 1,
+      "explanation": "Reflecting across a horizontal axis keeps left vs right sides intact while swapping up and down: upper-right (2 o'clock) reflects down to lower-right (4 o'clock), and lower-left (7 o'clock) reflects up to upper-left (11 o'clock)."
+    }
+  ]
+}

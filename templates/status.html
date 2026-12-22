@@ -13,7 +13,7 @@
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <script>
     (function () {
-      const savedTheme = localStorage.getItem("theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      const savedTheme = (sessionStorage.getItem("themePreference") || localStorage.getItem("theme")) || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.setAttribute("data-bs-theme", savedTheme);
     })();
   </script>
@@ -126,7 +126,7 @@
             <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnRefreshStatus" title="Check live service health">
               <i class="fa-solid fa-rotate me-1" id="refreshIcon"></i> Refresh Status
             </button>
-            <a href="{{ url_for('api_system_status') }}" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="View JSON status payload">
+            <a href="{{ url_for('api_system_status') }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="View JSON status payload">
               <i class="fa-solid fa-code me-1"></i> JSON API
             </a>
           </div>
@@ -194,7 +194,7 @@
                     <p class="text-secondary small mb-1">{{ app_svc.description }}</p>
                     <div class="text-secondary small d-flex flex-wrap gap-3">
                       <span><i class="fa-regular fa-folder-open me-1"></i> Storage: <strong id="appStorageState" class="{% if app_svc.details.storage_status == 'operational' %}text-success{% else %}text-warning{% endif %}">{{ app_svc.details.storage_status|capitalize }}</strong></span>
-                      <span><i class="fa-regular fa-clock me-1"></i> Uptime: <strong id="appUptime">{{ app_svc.details.uptime_seconds }}s</strong></span>
+                      <span><i class="fa-regular fa-clock me-1"></i> Uptime: <strong id="appUptime">{% if app_svc.details.uptime_seconds and app_svc.details.uptime_seconds > 0 %}{{ app_svc.details.uptime_seconds }}s{% else %}Serverless (cold start){% endif %}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -433,7 +433,9 @@
           }
           const uptimeElem = document.getElementById("appUptime");
           if (uptimeElem && app.details && app.details.uptime_seconds !== undefined) {
-            uptimeElem.textContent = app.details.uptime_seconds + "s";
+            uptimeElem.textContent = app.details.uptime_seconds > 0
+              ? app.details.uptime_seconds + "s"
+              : "Serverless (cold start)";
           }
         }
 

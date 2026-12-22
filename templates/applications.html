@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-table-density="{{ table_density|default('comfortable') }}" data-density-student="{{ table_density_student_key|default('guest') }}">
 
 <head>
   <meta charset="UTF-8">
@@ -14,6 +14,7 @@
     integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <script src="{{ url_for('static', filename='js/table_density.js') }}"></script>
   {% include "_brand_head.html" %}
 </head>
 
@@ -37,6 +38,9 @@
       </a>
       <a href="/reflections" class="btn btn-outline-warning btn-sm rounded-pill px-3">
         <i class="fa-solid fa-lightbulb me-1"></i> Reflections
+      </a>
+      <a href="/tracker/forwarding" class="btn btn-outline-info btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-envelope-circle-check me-1"></i> Email Drafts
       </a>
       <div class="dropdown">
         <button class="btn btn-outline-success btn-sm rounded-pill px-3 shadow-sm dropdown-toggle" type="button"
@@ -171,11 +175,12 @@
           <option value="{{ key }}">{{ label }}</option>
           {% endfor %}
         </select>
+        {% include "_table_density_toggle.html" %}
       </div>
     </div>
 
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0 table-mobile-cards" id="applicationsTable">
+      <table class="table table-hover align-middle mb-0 table-mobile-cards table-density-target" id="applicationsTable">
         <thead>
           <tr>
             <th>
@@ -405,7 +410,7 @@
       </div>
 
       <div class="table-responsive">
-        <table class="table table-sm table-hover align-middle mb-0" id="referralContactsTable">
+        <table class="table table-sm table-hover align-middle mb-0 table-density-target" id="referralContactsTable">
           <thead>
             <tr>
               <th>Contact</th>
