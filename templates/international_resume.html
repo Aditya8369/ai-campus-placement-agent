@@ -1,0 +1,430 @@
+{% extends "base.html" %}
+{% block title %}International Resume Format Guide (US, UK, Europass) – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}{% endblock %}
+
+{% block meta %}
+  {% include "_seo_meta.html" %}
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+          <i class="fa-solid fa-globe me-1" aria-hidden="true"></i>Abroad Applications Guide
+        </span>
+        <span class="badge bg-light text-secondary border rounded-pill" id="guideLastReviewedBadge">
+          Last reviewed: {{ dataset.last_reviewed }}
+        </span>
+      </div>
+      <h1 class="h2 fw-bold mb-1">International Resume &amp; CV Format Guide</h1>
+      <p class="text-muted mb-0">
+        Compare <strong>US Resume</strong>, <strong>UK CV</strong>, and <strong>EU Europass</strong> standards against Indian campus resumes, catch items to remove (photos, DOB, personal biodata), and track conversion progress.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/resume-builder" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-file-lines me-1" aria-hidden="true"></i>ATS Resume Builder
+      </a>
+      <a href="/higher-studies" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+        <i class="fa-solid fa-graduation-cap me-1" aria-hidden="true"></i>MS / MBA / GATE
+      </a>
+    </div>
+  </div>
+
+  <div id="intlAlertBanner" class="alert d-none" role="status" aria-live="polite"></div>
+
+  <!-- Target Region Selector & 3-Region Cards -->
+  <section class="mb-4" aria-labelledby="regionCardsHeading">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h2 class="h5 fw-bold mb-0" id="regionCardsHeading">1. Regional Format Comparison ({{ dataset.regions|length }} Regions)</h2>
+      <div class="d-flex align-items-center gap-2">
+        <label for="intlTargetRegionSelect" class="form-label small fw-semibold mb-0">Target Region:</label>
+        <select id="intlTargetRegionSelect" class="form-select form-select-sm" style="width: auto;">
+          {% for region in dataset.regions %}
+          <option value="{{ region.id }}" {% if active_region == region.id %}selected{% endif %}>
+            {{ region.name }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+      {% for region in dataset.regions %}
+      <div class="col-lg-4">
+        <div class="card h-100 shadow-sm rounded-4 {% if active_region == region.id %}border-primary border-2{% else %}border-0{% endif %}" data-region-card="{{ region.id }}">
+          <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+            <h3 class="h6 fw-bold mb-0">{{ region.short_name }}</h3>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ region.badge }}</span>
+          </div>
+          <div class="card-body small d-flex flex-column gap-2">
+            <div><strong>Length:</strong> {{ region.page_length }}</div>
+            <div><strong>Photo Policy:</strong> {{ region.photo_policy }}</div>
+            <div><strong>Personal Details:</strong> {{ region.personal_details_policy }}</div>
+            <div><strong>Grading:</strong> {{ region.grading_note }}</div>
+            <div>
+              <strong>Recommended Section Order:</strong>
+              <ol class="ps-3 mb-0 mt-1 text-muted">
+                {% for sec in region.section_order %}
+                <li>{{ sec }}</li>
+                {% endfor %}
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Side-by-Side Comparison Matrix -->
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-header bg-white border-bottom py-3">
+        <h3 class="h6 fw-bold mb-0">Side-by-Side Comparison: US vs. UK vs. Europass</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+          <caption class="visually-hidden">Comparison of US Resume, UK CV, and Europass CV across length, photo, personal details, section order, and declarations</caption>
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Criteria</th>
+              {% for region in dataset.regions %}
+              <th scope="col">{{ region.short_name }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for dim in dataset.comparison_dimensions %}
+            <tr>
+              <th scope="row" class="fw-semibold">{{ dim.label }}</th>
+              {% for region in dataset.regions %}
+              <td>{{ region[dim.key] }}</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Current Resume Mistake Scanner + Conversion Tips -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <section class="card border-0 shadow-sm rounded-4 h-100" aria-labelledby="resumeScannerHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 class="h5 fw-bold mb-0" id="resumeScannerHeading">2. Check Your Current Resume</h2>
+          <div class="d-flex gap-2">
+            {% if recent_analyses %}
+            <label for="intlAnalysisSelect" class="visually-hidden">Load saved resume analysis</label>
+            <select id="intlAnalysisSelect" class="form-select form-select-sm" style="max-width: 210px;">
+              <option value="">Load analysis...</option>
+              {% for item in recent_analyses %}
+              <option value="{{ item.id }}" {% if selected_analysis_id == item.id %}selected{% endif %}>
+                {{ item.company_name or 'Resume' }} — {{ item.resume_filename or item.id[:8] }}
+              </option>
+              {% endfor %}
+            </select>
+            {% endif %}
+            <button type="button" id="btnLoadSampleIndianResume" class="btn btn-sm btn-outline-secondary rounded-pill">
+              Load Indian-Format Sample
+            </button>
+          </div>
+        </div>
+        <div class="card-body d-flex flex-column gap-3">
+          <form id="intlScanForm">
+            <label for="intlResumeText" class="form-label small fw-semibold">Current Resume Text (Optional — auto-prefilled when an analysis exists)</label>
+            <textarea
+              id="intlResumeText"
+              name="resume_text"
+              class="form-control font-monospace small mb-3"
+              rows="11"
+              placeholder="Paste your resume text here to check for photos, DOB, personal biodata, declarations, and section order..."
+            >{{ resume_text }}</textarea>
+            <button type="submit" id="btnScanInternationalWarnings" class="btn btn-primary rounded-pill px-4">
+              <i class="fa-solid fa-magnifying-glass me-1" aria-hidden="true"></i>Scan Resume &amp; Update Conversion Tips
+            </button>
+          </form>
+
+          <!-- Warnings List -->
+          <div id="intlWarningsSection">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h3 class="h6 fw-bold mb-0">
+                <i class="fa-solid fa-triangle-exclamation text-danger me-1" aria-hidden="true"></i>Items to Remove / Fix
+              </h3>
+              <span class="badge {% if warnings %}bg-danger{% else %}bg-secondary{% endif %}" id="intlWarningsCountBadge">
+                {{ warnings|length }} warning{{ '' if warnings|length == 1 else 's' }}
+              </span>
+            </div>
+            <div id="intlWarningsContainer">
+              {% if not has_resume_text %}
+              <p class="small text-muted mb-0">
+                Paste your current resume above (or load an existing analysis) to scan automatically for photos, Date of Birth, marital status, parents' names, and Indian-format declarations.
+              </p>
+              {% elif warnings %}
+              <div class="d-flex flex-column gap-2">
+                {% for w in warnings %}
+                <div class="alert {% if w.severity == 'high' %}alert-danger{% elif w.severity == 'medium' %}alert-warning{% else %}alert-info{% endif %} mb-0 py-2 px-3 small">
+                  <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                    <strong>{{ w.title }}</strong>
+                    <span class="badge bg-dark-subtle text-dark text-uppercase">{{ w.severity }}</span>
+                  </div>
+                  <div class="mb-1"><strong>Action:</strong> {{ w.action }}</div>
+                  <div class="text-muted">{{ w.explanation }}{% if w.snippet %} (Found: <code>{{ w.snippet }}</code>){% endif %}</div>
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="alert alert-success mb-0 py-2 px-3 small">
+                <i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i>No common photo, DOB, family biodata, or declaration issues detected in the provided text.
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Conversion Tips & Persistent Checklist -->
+    <div class="col-lg-6 d-flex flex-column gap-4">
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="conversionTipsHeading">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0" id="conversionTipsHeading">
+            <i class="fa-solid fa-wand-magic-sparkles text-primary me-2" aria-hidden="true"></i>3. Conversion Tip List (<span id="tipsRegionLabel">{{ active_region|upper }}</span>)
+          </h2>
+        </div>
+        <div class="card-body">
+          <ol class="list-group list-group-numbered list-group-flush small" id="intlConversionTipsList">
+            {% for tip in conversion_tips %}
+            <li class="list-group-item px-0">
+              <div class="d-inline-block">
+                <span class="badge bg-light text-secondary border me-1">{{ tip.category }}</span>
+                <strong class="text-dark">{{ tip.title }}</strong>
+                <div class="text-muted mt-1">{{ tip.detail }}</div>
+              </div>
+            </li>
+            {% endfor %}
+          </ol>
+        </div>
+      </section>
+
+      <section class="card border-0 shadow-sm rounded-4" aria-labelledby="conversionChecklistHeading">
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 class="h5 fw-bold mb-0" id="conversionChecklistHeading">
+            <i class="fa-solid fa-list-check text-success me-2" aria-hidden="true"></i>4. Conversion Readiness Checklist
+          </h2>
+          <span class="badge bg-success-subtle text-success border border-success-subtle" id="intlChecklistBadge">
+            {{ checklist_state.checked_count }} / {{ checklist_state.total_count }} completed ({{ checklist_state.completion_pct }}%)
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="progress mb-3" style="height: 8px;" role="progressbar" aria-label="International resume checklist completion" aria-valuenow="{{ checklist_state.completion_pct }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-success" id="intlChecklistProgressBar" style="width: {{ checklist_state.completion_pct }}%;"></div>
+          </div>
+          <div class="d-flex flex-column gap-2 mb-3" id="intlChecklistItems">
+            {% for item in checklist_state.checklist %}
+            <div class="form-check border rounded-3 p-2 ps-5 bg-light">
+              <input
+                class="form-check-input intl-checklist-checkbox"
+                type="checkbox"
+                value="{{ item.id }}"
+                id="chk_{{ item.id }}"
+                {% if item.checked %}checked{% endif %}
+              >
+              <label class="form-check-label d-block" for="chk_{{ item.id }}">
+                <span class="badge bg-white text-secondary border me-1">{{ item.category }}</span>
+                <strong class="small text-dark">{{ item.title }}</strong>
+                <span class="d-block small text-muted">{{ item.description }}</span>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+          <button type="button" id="btnSaveIntlChecklist" class="btn btn-success btn-sm rounded-pill px-4">
+            <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save Checklist Progress
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const regionSelect = document.getElementById("intlTargetRegionSelect");
+    const analysisSelect = document.getElementById("intlAnalysisSelect");
+    const sampleBtn = document.getElementById("btnLoadSampleIndianResume");
+    const resumeTextarea = document.getElementById("intlResumeText");
+    const scanForm = document.getElementById("intlScanForm");
+    const saveChecklistBtn = document.getElementById("btnSaveIntlChecklist");
+    const alertBanner = document.getElementById("intlAlertBanner");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
+    const sampleResume = {{ sample_indian_resume|tojson }};
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showBanner(msg, kind) {
+      if (!alertBanner) return;
+      alertBanner.className = "alert alert-" + (kind || "info");
+      alertBanner.textContent = msg;
+      alertBanner.classList.remove("d-none");
+    }
+
+    function updateRegionCardHighlight(regionId) {
+      document.querySelectorAll("[data-region-card]").forEach((card) => {
+        const isMatch = card.getAttribute("data-region-card") === regionId;
+        card.classList.toggle("border-primary", isMatch);
+        card.classList.toggle("border-2", isMatch);
+        card.classList.toggle("border-0", !isMatch);
+      });
+      const lbl = document.getElementById("tipsRegionLabel");
+      if (lbl) lbl.textContent = String(regionId || "us").toUpperCase();
+    }
+
+    async function runResumeScan() {
+      const targetRegion = regionSelect ? regionSelect.value : "us";
+      updateRegionCardHighlight(targetRegion);
+      const resp = await fetch("/api/international-resume/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({
+          resume_text: resumeTextarea ? resumeTextarea.value : "",
+          target_region: targetRegion,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        showBanner(data.message || "Failed to scan resume.", "danger");
+        return;
+      }
+
+      const badge = document.getElementById("intlWarningsCountBadge");
+      if (badge) {
+        const cnt = data.warnings_count || 0;
+        badge.className = "badge " + (cnt ? "bg-danger" : "bg-secondary");
+        badge.textContent = cnt + " warning" + (cnt === 1 ? "" : "s");
+      }
+
+      const container = document.getElementById("intlWarningsContainer");
+      if (container) {
+        if (!data.has_resume_text) {
+          container.innerHTML = '<p class="small text-muted mb-0">Paste your current resume above (or load an existing analysis) to scan automatically for photos, Date of Birth, marital status, parents\' names, and Indian-format declarations.</p>';
+        } else if (!data.warnings.length) {
+          container.innerHTML = '<div class="alert alert-success mb-0 py-2 px-3 small"><i class="fa-solid fa-circle-check me-1" aria-hidden="true"></i>No common photo, DOB, family biodata, or declaration issues detected in the provided text.</div>';
+        } else {
+          container.innerHTML = '<div class="d-flex flex-column gap-2">' + data.warnings.map((w) => {
+            const cls = w.severity === "high" ? "alert-danger" : (w.severity === "medium" ? "alert-warning" : "alert-info");
+            const snip = w.snippet ? " (Found: <code>" + escapeHtml(w.snippet) + "</code>)" : "";
+            return (
+              '<div class="alert ' + cls + ' mb-0 py-2 px-3 small">' +
+              '  <div class="d-flex justify-content-between align-items-center gap-2 mb-1">' +
+              "    <strong>" + escapeHtml(w.title) + "</strong>" +
+              '    <span class="badge bg-dark-subtle text-dark text-uppercase">' + escapeHtml(w.severity) + "</span>" +
+              "  </div>" +
+              '  <div class="mb-1"><strong>Action:</strong> ' + escapeHtml(w.action) + "</div>" +
+              '  <div class="text-muted">' + escapeHtml(w.explanation) + snip + "</div>" +
+              "</div>"
+            );
+          }).join("") + "</div>";
+        }
+      }
+
+      const tipsEl = document.getElementById("intlConversionTipsList");
+      if (tipsEl) {
+        tipsEl.innerHTML = (data.conversion_tips || []).map((t) =>
+          '<li class="list-group-item px-0"><div class="d-inline-block">' +
+          '<span class="badge bg-light text-secondary border me-1">' + escapeHtml(t.category) + "</span>" +
+          '<strong class="text-dark">' + escapeHtml(t.title) + "</strong>" +
+          '<div class="text-muted mt-1">' + escapeHtml(t.detail) + "</div>" +
+          "</div></li>"
+        ).join("");
+      }
+    }
+
+    async function saveChecklist(showToast) {
+      const checkedIds = Array.from(document.querySelectorAll(".intl-checklist-checkbox:checked")).map((el) => el.value);
+      const targetRegion = regionSelect ? regionSelect.value : "us";
+      const resp = await fetch("/api/international-resume/checklist", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({
+          checked_ids: checkedIds,
+          target_region: targetRegion,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        if (showToast) showBanner(data.message || "Could not save checklist progress.", "danger");
+        return;
+      }
+      const badge = document.getElementById("intlChecklistBadge");
+      if (badge) {
+        badge.textContent = data.checked_count + " / " + data.total_count + " completed (" + data.completion_pct + "%)";
+      }
+      const bar = document.getElementById("intlChecklistProgressBar");
+      if (bar) {
+        bar.style.width = data.completion_pct + "%";
+        bar.parentElement.setAttribute("aria-valuenow", String(data.completion_pct));
+      }
+      if (showToast) {
+        showBanner("Conversion checklist progress saved.", "success");
+      }
+    }
+
+    if (regionSelect) {
+      regionSelect.addEventListener("change", function () {
+        runResumeScan();
+        saveChecklist(false);
+      });
+    }
+
+    if (analysisSelect) {
+      analysisSelect.addEventListener("change", function () {
+        if (analysisSelect.value) {
+          window.location.href = "/international-resume?analysis_id=" + encodeURIComponent(analysisSelect.value) + "&region=" + encodeURIComponent(regionSelect.value);
+        }
+      });
+    }
+
+    if (sampleBtn && resumeTextarea) {
+      sampleBtn.addEventListener("click", function () {
+        resumeTextarea.value = sampleResume;
+        runResumeScan();
+      });
+    }
+
+    if (scanForm) {
+      scanForm.addEventListener("submit", function (evt) {
+        evt.preventDefault();
+        runResumeScan();
+      });
+    }
+
+    document.querySelectorAll(".intl-checklist-checkbox").forEach((chk) => {
+      chk.addEventListener("change", function () {
+        saveChecklist(false);
+      });
+    });
+
+    if (saveChecklistBtn) {
+      saveChecklistBtn.addEventListener("click", function () {
+        saveChecklist(true);
+      });
+    }
+  })();
+</script>
+{% endblock %}
