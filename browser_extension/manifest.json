@@ -11,5 +11,11 @@
   "action": {
     "default_popup": "popup.html",
     "default_title": "Send Job Description to AI Campus Placement"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "jd-clipper@ai-campus-placement-agent.local",
+      "strict_min_version": "109.0"
+    }
   }
 }
