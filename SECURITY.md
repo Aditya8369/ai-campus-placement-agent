@@ -53,7 +53,7 @@ When using this application:
 
 - **API Key Management**: Users must provide their own Gemini API key via environment variables
 - **File Uploads**: PDF uploads are validated and restricted to `.pdf` extensions
-- **Database**: SQLite is used for development. For production, consider PostgreSQL or MySQL with proper authentication
+- **Database**: SQLite is used by default for local development (`data/campus_agent.db`), and PostgreSQL is supported out of the box for production via the `DATABASE_URL` environment variable with proper authentication and TLS.
 - **Session Management**: Flask secret keys should be set to strong, random values in production
 
 ### Dependency Management & Automated Vulnerability Scanning
