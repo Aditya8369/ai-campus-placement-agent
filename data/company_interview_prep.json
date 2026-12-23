@@ -300,5 +300,31 @@
     "last_updated": "2026-10-25",
     "source": "Meta Official Careers & Campus Interview Reports",
     "community_contributed": true
+  },
+  "Flipkart": {
+    "company_name": "Flipkart",
+    "typical_rounds": [
+      "Round 1: Online Coding Assessment (3 Medium-to-Hard DSA Problems)",
+      "Round 2: Machine Coding Round (Extensible Low-Level Design in 90 Minutes)",
+      "Round 3: Problem Solving & Data Structures (PS/DS) Interview",
+      "Round 4: Hiring Manager / System Design & Culture Fit Round"
+    ],
+    "commonly_tested_topics": [
+      "Trees, Graphs, Heaps, Greedy & Dynamic Programming",
+      "Machine Coding & SOLID Design Patterns (LLD)",
+      "Concurrency, Thread Safety & Clean In-Memory Data Models",
+      "Distributed Systems & E-Commerce Scalability Basics",
+      "Time/Space Complexity Optimization",
+      "Ownership, Bias for Action & Customer Obsession"
+    ],
+    "preparation_tips": [
+      "Practice building runnable, modular LLD apps (e.g., Splitwise, Parking Lot, Rate Limiter) within 90 minutes.",
+      "Prioritize working, clean, extensible code over over-engineered abstractions in machine coding.",
+      "Discuss trade-offs explicitly in PS/DS and HM rounds.",
+      "Be prepared to justify every architectural decision in your resume projects."
+    ],
+    "last_updated": "2026-12-24",
+    "source": "Campus Placement Archives & Verified Interview Experiences",
+    "community_contributed": true
   }
 }
