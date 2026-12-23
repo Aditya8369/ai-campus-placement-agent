@@ -1146,3 +1146,16 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ### If you find this repo helpful, please consider giving it a ⭐ star on GitHub!
 
 </div>
+
+---
+
+## Troubleshooting
+
+| Issue / Error | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| `ModuleNotFoundError` when running `app.py` | Virtual environment not activated or deps not installed | Activate `.venv` and run `pip install -r requirements.txt`. |
+| `Weak or default FLASK_SECRET_KEY` warning | Missing `SECRET_KEY` / `FLASK_SECRET_KEY` in `.env` | Copy `.env.example` to `.env` and set a strong random key (32+ bytes). |
+| Port `5000` already in use | Another process is bound to port `5000` | Stop the existing process or run with `PORT=5001`. |
+| AI features disabled / skipped | No `GEMINI_API_KEY` configured | Set `GEMINI_API_KEY` in `.env` (or use **Demo Mode** at `/demo`). |
+| `sqlite3.OperationalError: database is locked` | Stale SQLite lock/sidecar files | Stop extra server instances and run `python scripts/clean_local_artifacts.py --apply`. |
+| `make` not recognized on Windows | GNU Make not installed | Run the Python/npm commands directly (see `CONTRIBUTING.md`). |
