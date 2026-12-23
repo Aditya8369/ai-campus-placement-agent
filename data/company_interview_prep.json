@@ -300,5 +300,31 @@
     "last_updated": "2026-10-25",
     "source": "Meta Official Careers & Campus Interview Reports",
     "community_contributed": true
+  },
+  "Deloitte": {
+    "company_name": "Deloitte",
+    "typical_rounds": [
+      "Round 1: Online Assessment (Aptitude, Language Skills & Technical MCQs)",
+      "Round 2: Group Discussion / Just-A-Minute (JAM) or Case Exercise",
+      "Round 3: Technical + Case Interview (Consulting Mindset, SQL, Cloud/Data & Projects)",
+      "Round 4: HR / Partner Round (Values, Client Focus & Career Alignment)"
+    ],
+    "commonly_tested_topics": [
+      "Business & Technology Case Reasoning",
+      "SQL Queries, Data Modeling & Analytics Basics",
+      "Cloud Computing & Modern Web Fundamentals",
+      "Communication, Structured Storytelling & JAM",
+      "Resume Deep-Dive & Measurable Project Impact",
+      "Deloitte Core Values & Consulting Fit"
+    ],
+    "preparation_tips": [
+      "Structure case and project answers clearly: Problem -> Approach -> Solution -> Impact.",
+      "Brush up on SQL aggregations, window functions, and basic data analysis.",
+      "Practice speaking concisely and collaboratively in group discussions.",
+      "Highlight adaptability, stakeholder empathy, and ownership in behavioral rounds."
+    ],
+    "last_updated": "2026-12-24",
+    "source": "Campus Placement Archives & Verified Interview Experiences",
+    "community_contributed": true
   }
 }
