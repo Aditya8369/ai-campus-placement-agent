@@ -73,8 +73,8 @@ For a detailed architectural breakdown including sequence diagrams of resume ana
 graph TD
     User([Student User]) -->|Uploads PDF Resume / Pastes Job Desc / Selects Company| FlaskApp[Flask Web Server]
     FlaskApp -->|Launches Analysis| Coord[CoordinatorAgent]
-    Coord -->|Infects static profiles| StaticData[(data/companies.json)]
-    Coord -->|Single Structured JSON Request| GeminiAPI[Gemini 3.5 / 2.5 API]
+    Coord -->|Injects static profiles| StaticData[(data/companies.json)]
+    Coord -->|Single Structured JSON Request| GeminiAPI[Configured AI Provider / Gemini API]
     GeminiAPI -->|Structured JSON Response| Coord
 
     %% Coordinator delegation
