@@ -10,7 +10,15 @@
       "min_degree_pct": 60.0,
       "max_active_backlogs": 0,
       "backlog_policy": "No active backlogs allowed at the time of appearing",
-      "allowed_branches": ["CSE", "IT", "ECE", "EEE", "MECH", "CIVIL", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "MECH",
+        "CIVIL",
+        "AI_DS"
+      ],
       "last_updated": "2026-08-15"
     },
     {
@@ -21,7 +29,14 @@
       "min_degree_pct": 60.0,
       "max_active_backlogs": 0,
       "backlog_policy": "Zero active backlogs required",
-      "allowed_branches": ["CSE", "IT", "ECE", "EEE", "MECH", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "MECH",
+        "AI_DS"
+      ],
       "last_updated": "2026-08-15"
     },
     {
@@ -32,7 +47,15 @@
       "min_degree_pct": 60.0,
       "max_active_backlogs": 1,
       "backlog_policy": "Up to 1 active backlog allowed (must clear before joining)",
-      "allowed_branches": ["CSE", "IT", "ECE", "EEE", "MECH", "CIVIL", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "MECH",
+        "CIVIL",
+        "AI_DS"
+      ],
       "last_updated": "2026-08-10"
     },
     {
@@ -43,7 +66,13 @@
       "min_degree_pct": 65.0,
       "max_active_backlogs": 0,
       "backlog_policy": "No active backlogs allowed",
-      "allowed_branches": ["CSE", "IT", "ECE", "EEE", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "AI_DS"
+      ],
       "last_updated": "2026-08-20"
     },
     {
@@ -54,7 +83,14 @@
       "min_degree_pct": 60.0,
       "max_active_backlogs": 0,
       "backlog_policy": "No active backlogs at interview time",
-      "allowed_branches": ["CSE", "IT", "ECE", "EEE", "MECH", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "MECH",
+        "AI_DS"
+      ],
       "last_updated": "2026-08-12"
     },
     {
@@ -65,7 +101,13 @@
       "min_degree_pct": 70.0,
       "max_active_backlogs": 0,
       "backlog_policy": "Zero active backlogs required",
-      "allowed_branches": ["CSE", "IT", "ECE", "EEE", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "AI_DS"
+      ],
       "last_updated": "2026-09-01"
     },
     {
@@ -76,7 +118,12 @@
       "min_degree_pct": 75.0,
       "max_active_backlogs": 0,
       "backlog_policy": "Zero active backlogs required",
-      "allowed_branches": ["CSE", "IT", "ECE", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "AI_DS"
+      ],
       "last_updated": "2026-09-01"
     },
     {
@@ -87,7 +134,12 @@
       "min_degree_pct": 80.0,
       "max_active_backlogs": 0,
       "backlog_policy": "Zero active backlogs required",
-      "allowed_branches": ["CSE", "IT", "ECE", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "AI_DS"
+      ],
       "last_updated": "2026-09-01"
     },
     {
@@ -98,7 +150,14 @@
       "min_degree_pct": 60.0,
       "max_active_backlogs": 2,
       "backlog_policy": "Up to 2 active backlogs permitted for initial screening",
-      "allowed_branches": ["CSE", "IT", "ECE", "EEE", "MECH", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "MECH",
+        "AI_DS"
+      ],
       "last_updated": "2026-08-18"
     },
     {
@@ -109,8 +168,33 @@
       "min_degree_pct": 65.0,
       "max_active_backlogs": 0,
       "backlog_policy": "No active backlogs allowed",
-      "allowed_branches": ["CSE", "IT", "ECE", "EEE", "AI_DS"],
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "AI_DS"
+      ],
       "last_updated": "2026-08-25"
+    },
+    {
+      "name": "Capgemini",
+      "role": "Software Analyst / Senior Analyst",
+      "min_tenth_pct": 60,
+      "min_twelfth_pct": 60,
+      "min_degree_pct": 60,
+      "max_active_backlogs": 0,
+      "backlog_policy": "No active backlogs allowed at the time of drive",
+      "allowed_branches": [
+        "CSE",
+        "IT",
+        "ECE",
+        "EEE",
+        "MECH",
+        "CIVIL",
+        "AI_DS"
+      ],
+      "last_updated": "2026-12-24"
     }
   ]
 }
