@@ -124,3 +124,12 @@ If push protection blocks a commit locally, remove the secret from the staged/co
 - [Python Security Documentation](https://docs.python.org/3/library/security_warnings.html)
 
 Thank you for helping keep the AI Campus Placement Agent and its users safe!
+
+---
+
+### Scanner Exemption Policy (`.trivyignore.yaml` & `.pip-audit-ignore.yml`)
+
+Temporary vulnerability scanner exemptions may only be added to `.trivyignore.yaml` (container/filesystem Trivy scans) or `.pip-audit-ignore.yml` (Python dependency audits) when:
+- No patched upstream release is currently available or the vulnerable code path is unreachable in this application.
+- The entry includes a clear justification comment, a reference link/CVE ID, and an explicit review or expiry date.
+- Expired exemptions are removed promptly once upstream fixes are published.
