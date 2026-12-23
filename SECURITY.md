@@ -124,3 +124,9 @@ If push protection blocks a commit locally, remove the secret from the staged/co
 - [Python Security Documentation](https://docs.python.org/3/library/security_warnings.html)
 
 Thank you for helping keep the AI Campus Placement Agent and its users safe!
+
+---
+
+### Supported Versions Policy
+
+The active release version is defined dynamically in `utils/version.py`. Security fixes are applied to the latest released version on `main`. Older snapshots and forks should upgrade to the current version reported by `utils/version.py` (also displayed in the app footer badge).
