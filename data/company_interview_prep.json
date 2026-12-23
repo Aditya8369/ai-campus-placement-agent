@@ -300,5 +300,30 @@
     "last_updated": "2026-10-25",
     "source": "Meta Official Careers & Campus Interview Reports",
     "community_contributed": true
+  },
+  "HCLTech": {
+    "company_name": "HCLTech",
+    "typical_rounds": [
+      "Round 1: Online Assessment (Aptitude, Logical Reasoning, English & Basic Coding)",
+      "Round 2: Technical Interview (Programming, DBMS, OS & Networking)",
+      "Round 3: HR & Managerial Interview (Culture Fit, Strengths & Career Goals)"
+    ],
+    "commonly_tested_topics": [
+      "Arrays, Strings & Basic Problem Solving",
+      "Object-Oriented Programming Concepts",
+      "DBMS, SQL Queries & Indexing Basics",
+      "Operating Systems & Computer Networks Fundamentals",
+      "Cloud / SDLC Awareness",
+      "Academic Projects & Teamwork Examples"
+    ],
+    "preparation_tips": [
+      "Focus on strong fundamentals in one programming language rather than shallow knowledge of many.",
+      "Prepare clear STAR examples for teamwork and deadline challenges.",
+      "Review SDLC phases, Git basics, and debugging workflows.",
+      "Answer HR questions honestly with enthusiasm to learn on the job."
+    ],
+    "last_updated": "2026-12-24",
+    "source": "Campus Placement Archives & Verified Interview Experiences",
+    "community_contributed": true
   }
 }
