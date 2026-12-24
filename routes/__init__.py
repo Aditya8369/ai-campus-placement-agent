@@ -1554,8 +1554,6 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(answer_blocks_bp)
     from blueprints.post_drive_feedback import post_drive_feedback_bp
     app.register_blueprint(post_drive_feedback_bp)
-    from blueprints.post_drive_feedback import post_drive_feedback_bp
-    app.register_blueprint(post_drive_feedback_bp)
     from blueprints.drive_student_export import drive_student_export_bp
     app.register_blueprint(drive_student_export_bp)
     from blueprints.drive_registration import drive_registration_bp

@@ -583,6 +583,7 @@ def interview(analysis_id: str) -> str:
             isinstance(q, dict) and (q.get("jd_mode") or q.get("target_requirement"))
             for q in (interview_session.get("questions") or [])
         )
+    )
     from utils.interview_confidence_timeline import build_confidence_clarity_timeline
     confidence_timeline = build_confidence_clarity_timeline(
         (interview_session or {}).get("answers") or []
