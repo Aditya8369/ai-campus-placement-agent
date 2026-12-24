@@ -5803,3 +5803,29 @@ html.table-density-compact .table-density-target .btn-sm {
   color: #0f172a;
   outline-color: #fde047;
 }
+
+/* Timed Typing Test Passage States (#2715) */
+.typing-passage-box {
+  font-size: 1rem;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
+}
+
+.typing-char-correct {
+  color: #15803d;
+}
+
+.typing-char-incorrect {
+  color: #b91c1c;
+  background-color: #fee2e2;
+  text-decoration: underline;
+}
+
+.typing-char-current {
+  background-color: #dbeafe;
+  border-bottom: 2px solid #2563eb;
+}
+
+.typing-char-pending {
+  color: #475569;
+}
