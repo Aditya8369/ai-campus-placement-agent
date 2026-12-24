@@ -178,6 +178,8 @@
       "last_updated": "2026-08-25"
     },
     {
+      "name": "HCLTech",
+      "role": "Graduate Engineer Trainee",
       "name": "Flipkart",
       "role": "Software Development Engineer (SDE)",
       "name": "Capgemini",
@@ -186,6 +188,7 @@
       "min_twelfth_pct": 60,
       "min_degree_pct": 60,
       "max_active_backlogs": 0,
+      "backlog_policy": "No active backlogs allowed at the time of appearing",
       "backlog_policy": "No active backlogs allowed at the time of drive",
       "name": "Adobe",
       "role": "Member of Technical Staff",
