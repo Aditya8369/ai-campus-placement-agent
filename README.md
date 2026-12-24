@@ -1147,6 +1147,16 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
+## Student Quick-Start Guide (No Coding Required)
+
+Preparing for campus placements and just want to use the app? Follow these steps:
+
+1. **Try Demo Mode first:** Visit `/demo` from the homepage (or the login screen) to explore a full sample placement report without signing up.
+2. **Upload your resume:** Go to the home page, upload a `.pdf` or `.docx` resume (or paste your resume text), and optionally paste a target job description.
+3. **Review your analysis:** Check your ATS compatibility score, matched vs. missing skills, and project suggestions to close skill gaps.
+4. **Follow your 6-week roadmap:** Use the personalized weekly plan to track study hours and checkpoints.
+5. **Practice mock interviews:** Open the Interview Practice section to rehearse role-specific technical and HR questions with instant feedback.
+6. **Track applications:** Log drives, deadlines, and interview rounds in the Application Tracker so nothing slips through the cracks.
 ## Documentation Link & Asset Checks
 
 When updating `README.md` or docs, verify that:
