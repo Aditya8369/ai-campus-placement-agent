@@ -1144,3 +1144,12 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ### If you find this repo helpful, please consider giving it a ⭐ star on GitHub!
 
 </div>
+
+---
+
+## Documentation Link & Asset Checks
+
+When updating `README.md` or docs, verify that:
+- Internal section anchor links (e.g., `#quick-start`) match the exact lowercased, hyphenated heading slugs.
+- Relative paths to screenshots and SVG assets (such as `docs/screenshots/*.svg`) resolve to existing files in the repository with matching filename casing (important on Linux CI runners).
+- External links use HTTPS where available and remain reachable.
