@@ -495,6 +495,8 @@ def create_app(config_override=None) -> Flask:
             "api_add_custom_pronunciation_term",
             "api_delete_custom_pronunciation_term",
             "calm_reset_view",
+            "answer_shortener_page",
+            "api_shorten_portal_answer",
         }
 
         user_id = flask_session.get("user_id")
@@ -1520,6 +1522,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.answer_shortener import answer_shortener_bp
+    app.register_blueprint(answer_shortener_bp)
     from blueprints.adaptive_aptitude import adaptive_aptitude_bp
     app.register_blueprint(adaptive_aptitude_bp)
     from blueprints.answer_blocks import answer_blocks_bp
