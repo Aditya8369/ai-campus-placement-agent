@@ -2743,6 +2743,24 @@ def dashboard(analysis_id: str) -> str:
         skill_refresh_summary=skill_refresh_summary,
         selected_degree_track=selected_degree_track,
         degree_skill_gap=degree_skill_gap,
+        draft_source_payload={
+            "analysis_id": analysis_id,
+            "original_text": (
+                (keyword_highlighter or {}).get("raw_resume_text")
+                or (analysis_record.get("results") or {}).get("extracted_resume_text")
+                or analysis_record.get("resume_text")
+                or ""
+            ),
+            "suggestions": [
+                {
+                    "id": f"sug-{idx}",
+                    "section": b.get("section", "experience"),
+                    "original_bullet": b.get("original_bullet", ""),
+                    "suggested_rewrite": b.get("suggested_rewrite", ""),
+                }
+                for idx, b in enumerate((bullet_rewrites or {}).get("bullets") or [])
+            ],
+        },
         ats_peer_percentile=ats_peer_percentile,
     )
 
@@ -4212,6 +4230,87 @@ def get_bullet_rewrites_api(analysis_id: str):
     except Exception as e:
         logger.error(f"Error in bullet-rewrites API: {e}")
         return jsonify({"error": str(e), "has_bullets": False, "bullets": []}), 500
+
+
+@analysis_bp.route("/api/resume/draft/<analysis_id>", methods=["POST"])
+def api_generate_revised_resume_draft(analysis_id: str):
+    """
+    Generates a non-destructive revised plain-text resume draft applying ONLY
+    accepted rewrite suggestions (#2720). Never overwrites the original resume.
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found"}), 404
+
+    payload = request.get_json(silent=True) or {}
+    from utils.bullet_rewriter import get_bullet_rewrites_for_analysis
+    from utils.resume_keyword_highlighter import get_analysis_resume_text
+    from utils.resume_suggestion_draft import build_revised_resume_draft
+
+    original_text = payload.get("original_text")
+    if original_text is None:
+        original_text = get_analysis_resume_text(analysis_record) or analysis_record.get("resume_text") or ""
+
+    suggestions = payload.get("suggestions")
+    if not isinstance(suggestions, list):
+        br = get_bullet_rewrites_for_analysis(analysis_record)
+        suggestions = [
+            {
+                "id": f"sug-{idx}",
+                "original_bullet": b.get("original_bullet", ""),
+                "suggested_rewrite": b.get("suggested_rewrite", ""),
+            }
+            for idx, b in enumerate(br.get("bullets") or [])
+        ]
+
+    decisions = payload.get("decisions") or {}
+    result = build_revised_resume_draft(
+        original_text=str(original_text),
+        suggestions=suggestions,
+        decisions=decisions,
+    )
+    return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/api/resume/draft/<analysis_id>/download", methods=["POST"])
+def api_download_revised_resume_draft(analysis_id: str):
+    """Downloads the revised resume draft as plain text without modifying original data (#2720)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found"}), 404
+
+    payload = request.get_json(silent=True) or {}
+    from utils.bullet_rewriter import get_bullet_rewrites_for_analysis
+    from utils.resume_keyword_highlighter import get_analysis_resume_text
+    from utils.resume_suggestion_draft import build_revised_resume_draft
+
+    original_text = payload.get("original_text")
+    if original_text is None:
+        original_text = get_analysis_resume_text(analysis_record) or analysis_record.get("resume_text") or ""
+
+    suggestions = payload.get("suggestions")
+    if not isinstance(suggestions, list):
+        br = get_bullet_rewrites_for_analysis(analysis_record)
+        suggestions = [
+            {
+                "id": f"sug-{idx}",
+                "original_bullet": b.get("original_bullet", ""),
+                "suggested_rewrite": b.get("suggested_rewrite", ""),
+            }
+            for idx, b in enumerate(br.get("bullets") or [])
+        ]
+
+    decisions = payload.get("decisions") or {}
+    result = build_revised_resume_draft(
+        original_text=str(original_text),
+        suggestions=suggestions,
+        decisions=decisions,
+    )
+    return Response(
+        result["revised_text"],
+        mimetype="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=revised_resume_draft_{analysis_id}.txt"},
+    )
 
 
 @analysis_bp.route("/resume/phrasing-linter", methods=["GET"])
