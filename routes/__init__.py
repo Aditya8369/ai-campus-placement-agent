@@ -1522,6 +1522,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.rejection_feedback import rejection_feedback_bp
+    app.register_blueprint(rejection_feedback_bp)
     from blueprints.reference_check import reference_check_bp
     app.register_blueprint(reference_check_bp)
     from blueprints.roadmap_checkpoints import roadmap_checkpoints_bp
