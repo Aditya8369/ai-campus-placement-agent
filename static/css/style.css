@@ -5781,18 +5781,25 @@ html.table-density-compact .table-density-target .btn-sm {
   }
 }
 
-/* Visible focus-ring styling for custom Bootstrap cards and accordion headers (#2549) */
-.card:focus-visible,
-.card[tabindex]:focus-visible,
-.accordion-button:focus-visible {
-  outline: 3px solid #2563eb;
+/* High-contrast :focus-visible indicator for .skip-link across light and dark modes (#2550) */
+.skip-link:focus-visible {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 2000;
+  padding: 0.5rem 1rem;
+  background-color: #1d4ed8;
+  color: #ffffff;
+  border-radius: 0.5rem;
+  outline: 3px solid #facc15;
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25);
+  text-decoration: none;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 
-[data-bs-theme="dark"] .card:focus-visible,
-[data-bs-theme="dark"] .card[tabindex]:focus-visible,
-[data-bs-theme="dark"] .accordion-button:focus-visible {
-  outline-color: #60a5fa;
-  box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.35);
+[data-bs-theme="dark"] .skip-link:focus-visible {
+  background-color: #60a5fa;
+  color: #0f172a;
+  outline-color: #fde047;
 }
