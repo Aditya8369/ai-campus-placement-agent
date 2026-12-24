@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **JSON Export Versioning (`#2006`)**: Added explicit top-level `schema_version` fields across exported JSON formats (Placement Readiness Reports `"1.0"`, Personal Student Data Export `"1.0.0"`, Mock Interview Transcripts `"1.0"`, Coding Practice Solutions `"1.0"`, Question Journal `"1.0"`, and Offer Clause Checklist `"1.0"`), added JSON Schema Draft-07 validation specs under `data/schemas/`, and documented the breaking-change version-bump + changelog policy in `docs/JSON_REPORT_EXPORT_SCHEMA.md`.
 
+## [1.0.0] - 2026-12-24
+
 ### Added
 - Initial open source project structure
 - Multi-agent architecture with Coordinator, Resume, JobMatch, SkillGap, Roadmap, and Interview agents

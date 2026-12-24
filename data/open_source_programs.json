@@ -133,6 +133,22 @@
       "cycle": "Year-round",
       "focus": "Finding active beginner issues",
       "url": "https://goodfirstissues.com/"
+    },
+    {
+      "id": "gssoc",
+      "name": "GirlScript Summer of Code (GSSoC)",
+      "tagline": "Beginner-friendly 3-month open-source program focused on guiding students through real-world PRs.",
+      "cycle": "Annual (Summer & Extended editions)",
+      "focus": "Web, ML, docs, and beginner-friendly OSS repositories",
+      "url": "https://gssoc.girlscript.tech/"
+    },
+    {
+      "id": "season-of-docs",
+      "name": "Google Season of Docs (GSoD)",
+      "tagline": "Pairs technical writers and students with open-source organizations to improve documentation.",
+      "cycle": "Annual (Applications typically Mar–Apr)",
+      "focus": "Developer docs, tutorials, and API guides",
+      "url": "https://developers.google.com/season-of-docs"
     }
   ]
 }

@@ -37,5 +37,22 @@
   "rate_limit_analyses_left": "{count} análisis restantes esta hora",
   "rate_limit_evaluations_left": "{count} evaluaciones restantes esta hora",
   "rate_limit_try_again": "Puedes volver a intentarlo en {time}",
-  "rate_limit_exceeded_title": "Límite de tasa alcanzado"
+  "rate_limit_exceeded_title": "Límite de tasa alcanzado",
+  "hero_title": "Prepárate con inteligencia. Consigue empleo más rápido.",
+  "hero_subtitle": "Un mentor multiagente inteligente que analiza tu currículum, compara ofertas de trabajo, sugiere proyectos para cerrar brechas de habilidades, genera planes de estudio y realiza entrevistas simuladas interactivas.",
+  "hero_badge_ats": "Análisis de puntuación ATS",
+  "hero_badge_projects": "Proyectos para brechas de habilidades",
+  "hero_badge_interview": "Entrevistas simuladas con IA en vivo",
+  "workspace_title": "Espacio de análisis de colocación",
+  "features_heading": "Impulsado por agentes de IA especializados",
+  "feature_resume_title": "Agente de análisis de currículum",
+  "feature_resume_desc": "Analiza el formato, proyectos y experiencia de tu currículum y calcula una puntuación de compatibilidad ATS con mejoras concretas.",
+  "feature_job_title": "Agente de coincidencia de empleo",
+  "feature_job_desc": "Compara tus habilidades y proyectos con las descripciones de puestos objetivo, generando porcentajes exactos de coincidencia y ajustes prioritarios.",
+  "feature_skill_title": "Agente de brechas de habilidades",
+  "feature_skill_desc": "Identifica habilidades faltantes, evalúa su importancia y complejidad, y recomienda rutas de aprendizaje y microproyectos personalizados.",
+  "feature_roadmap_title": "Agente de ruta de aprendizaje",
+  "feature_roadmap_desc": "Elabora un plan de preparación personalizado de 6 semanas con tiempos estimados, retos de programación e hitos semanales.",
+  "feature_interview_title": "Agente de entrevistas simuladas",
+  "feature_interview_desc": "Genera preguntas de entrevista personalizadas y evalúa tus respuestas en tiempo real con puntuación."
 }

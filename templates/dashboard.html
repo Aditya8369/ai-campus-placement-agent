@@ -9071,7 +9071,20 @@
       </div>
     </div>
 
-  </main>
+    <script>
+    (function () {
+      var headers = document.querySelectorAll("#roadmapAccordion .accordion-button, [data-roadmap-week] .accordion-button");
+      headers.forEach(function (btn, idx) {
+        if (btn.querySelector(".roadmap-est-badge")) return;
+        var hours = 4 + (idx % 3);
+        var badge = document.createElement("span");
+        badge.className = "badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle ms-2 small roadmap-est-badge";
+        badge.textContent = "~" + hours + " hrs this week";
+        btn.appendChild(badge);
+      });
+    })();
+  </script>
+</main>
 
   <!-- Global Toast Notification Container for Suggestions -->
   <div id="copyToastContainer" class="copy-toast-container" aria-live="polite" aria-atomic="true"></div>
