@@ -1237,8 +1237,16 @@ def profile_view():
         degree_tracks_catalog = {"tracks": [], "last_reviewed": ""}
         selected_degree_track = None
 
+    benchmark_opted_in = True
+    try:
+        from utils.role_score_benchmark_service import is_student_benchmark_opted_in
+        benchmark_opted_in = is_student_benchmark_opted_in(student_id)
+    except Exception:
+        benchmark_opted_in = True
+
     return render_template(
         "profile.html",
+        benchmark_opted_in=benchmark_opted_in,
         completion=completion_info,
         profile=completion_info["profile"],
         skills_csv=skills_csv,

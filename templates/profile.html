@@ -731,6 +731,50 @@
           </div>
         </div>
 
+        <!-- Anonymized Score Benchmark Opt-Out Card (#2719) -->
+        <div class="card border-0 shadow-sm mb-4" id="profileBenchmarkPrivacyCard">
+          <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <h5 class="card-title fw-bold mb-0">
+              <i class="fa-solid fa-chart-area text-primary me-2"></i>Role Score Benchmarks
+            </h5>
+            <span class="badge bg-info-subtle text-info border border-info-subtle small">Anonymized</span>
+          </div>
+          <div class="card-body">
+            <p class="text-secondary small mb-3">
+              Contribute only your anonymized numeric score, target role, and graduation year (zero resume text or identifiers) so classmates see role percentiles once 20+ scores exist.
+            </p>
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" role="switch" id="toggleProfileBenchmarkOptIn" {% if benchmark_opted_in is not defined or benchmark_opted_in %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="toggleProfileBenchmarkOptIn">
+                Contribute anonymized scores to role &amp; year benchmarks
+              </label>
+            </div>
+            <small class="text-muted d-block" id="profileBenchmarkStatusText">
+              Opting out removes your prior score contributions immediately. <a href="/privacy#role-score-benchmark" class="text-decoration-underline">Privacy Notice</a>
+            </small>
+          </div>
+        </div>
+        <script>
+          (function () {
+            const toggle = document.getElementById("toggleProfileBenchmarkOptIn");
+            const statusText = document.getElementById("profileBenchmarkStatusText");
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+            if (!toggle) return;
+            toggle.addEventListener("change", async () => {
+              const res = await fetch("/api/settings/benchmark-opt-in", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+                body: JSON.stringify({ opted_in: toggle.checked }),
+              });
+              if (res.ok && statusText) {
+                statusText.textContent = toggle.checked
+                  ? "Enabled: only aggregate scores (zero resume text) are contributed."
+                  : "Opted out: your previous benchmark score contributions have been removed.";
+              }
+            });
+          })();
+        </script>
+
         <!-- Personal Classmate Invite Link Card (#2223) -->
         <div class="card border-0 shadow-sm mb-4" id="studentInviteCard">
           <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">

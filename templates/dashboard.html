@@ -1364,6 +1364,65 @@
         </div>
       </div>
       {% endif %}
+
+      {% if role_benchmark %}
+      <div class="border-top pt-3 mt-3" id="roleScoreBenchmarkSection">
+        <div class="row align-items-center g-3">
+          <div class="col-md-8">
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+              <span class="small fw-bold text-dark">
+                <i class="fa-solid fa-chart-area text-primary me-1" aria-hidden="true"></i> Anonymized Role Benchmark ({{ role_benchmark.role }} &bull; {{ role_benchmark.grad_year }}):
+              </span>
+              {% if role_benchmark.has_sufficient_data %}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill fw-bold small" id="roleBenchmarkPercentileBadge">
+                  {{ role_benchmark.top_percent_label }}
+                </span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-dark border rounded-pill small" id="roleBenchmarkThresholdBadge">
+                  Minimum {{ role_benchmark.min_sample_size }} Needed
+                </span>
+              {% endif %}
+            </div>
+            {% if role_benchmark.has_sufficient_data %}
+              <p class="small text-secondary mb-0" id="roleBenchmarkStatsText">
+                {{ role_benchmark.message }}
+                Median: <strong>{{ role_benchmark.median_score }}</strong> &bull;
+                Avg: <strong>{{ role_benchmark.avg_score }}</strong> &bull;
+                IQR: <strong>{{ role_benchmark.p25_score }}&ndash;{{ role_benchmark.p75_score }}</strong>
+                (from {{ role_benchmark.sample_size }} aggregate scores; no resume content stored).
+              </p>
+            {% else %}
+              <p class="small text-muted mb-0" id="roleBenchmarkThresholdNotice">
+                {{ role_benchmark.message }}
+              </p>
+            {% endif %}
+          </div>
+          <div class="col-md-4 text-md-end">
+            <div class="form-check form-switch d-inline-flex align-items-center gap-2 mb-1">
+              <input class="form-check-input ms-0" type="checkbox" role="switch" id="toggleDashboardBenchmarkOptIn" {% if benchmark_opted_in %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold" for="toggleDashboardBenchmarkOptIn">Include my anonymized score</label>
+            </div>
+            <div class="small">
+              <a href="/privacy#role-score-benchmark" class="text-secondary text-decoration-underline">Privacy details</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <script>
+        (function () {
+          const sw = document.getElementById("toggleDashboardBenchmarkOptIn");
+          if (!sw) return;
+          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+          sw.addEventListener("change", async () => {
+            await fetch("/api/settings/benchmark-opt-in", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+              body: JSON.stringify({ opted_in: sw.checked }),
+            });
+          });
+        })();
+      </script>
+      {% endif %}
     </div>
     {% endif %}
     {% endfor %}
