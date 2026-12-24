@@ -8,6 +8,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 
 - [Code of Conduct](#code-of-conduct)
 - [System Architecture](#system-architecture)
+- [Architecture Decision Records (ADRs)](#architecture-decision-records-adrs)
 - [Getting Started](#getting-started)
 - [Development Setup](#development-setup)
 - [Contributing Guidelines](#contributing-guidelines)
@@ -30,6 +31,26 @@ Before submitting code changes or exploring new features, contributors are stron
 - **Agent Pipeline**: Specialization of `CoordinatorAgent`, `ResumeAgent`, `RolePrepAgent`, `RoadmapAgent`, and `InterviewAgent`.
 - **Interview Lifecycle**: State machine diagram covering session checkpoints, STAR grading, pausing, and transcripts.
 - **Relational Schema**: Entity-Relationship (ER) diagram of core database tables (`users`, `analyses`, `interviews`, `job_applications`, `student_profiles`, etc.).
+
+## Architecture Decision Records (ADRs)
+
+Key long-lived architectural choices across storage, AI providers, deterministic evaluation, security, and Flask module boundaries live in the [`docs/adr/`](docs/adr/README.md) directory (indexed in [`docs/adr/README.md`](docs/adr/README.md)).
+
+### When to Add a New ADR
+
+Create a new ADR before or alongside your Pull Request whenever a change alters project-wide structure or cross-cutting guarantees:
+- **Storage & Migrations**: Introducing a new database engine, changing session/backup strategies, or modifying tenant-isolation conventions.
+- **AI Providers & Orchestration**: Adding new model providers, changing `CoordinatorAgent` / `utils/llm/` contracts, or modifying fallback/determinism policies.
+- **Security & Privacy Boundaries**: Changing authentication, CSRF/session cookie rules, PII redaction, encryption, URL validation, or sandbox constraints.
+- **Cross-Cutting Application Patterns**: Splitting major subsystems, changing API versioning policies, or adopting new build/runtime dependencies.
+
+*You do **not** need an ADR* for routine bug fixes, single-page UI improvements, unit test additions, documentation typos, or new JSON entries in `data/`.
+
+### How to Write an ADR
+
+1. Copy [`docs/adr/template.md`](docs/adr/template.md) to `docs/adr/NNNN-short-kebab-title.md` using the next sequential number (`0006`, `0007`, etc.).
+2. Record the **Context**, **Decision**, **Alternatives Considered**, and **Consequences** (both positive trade-offs and operational caveats).
+3. Add a row to the index table in [`docs/adr/README.md`](docs/adr/README.md); if replacing an earlier decision, mark the older ADR `Superseded by [ADR-NNNN](...)`.
 
 ## Prompt Engineering & Versioning
 

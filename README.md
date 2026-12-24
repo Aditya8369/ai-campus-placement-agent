@@ -65,7 +65,7 @@ In contrast, the **AI Campus Placement Agent** implements a **Coordinated Multi-
 
 ## System Architecture & Workflow
 
-For a detailed architectural breakdown including sequence diagrams of resume analysis, the multi-agent execution pipeline, interview state machines, and relational database schemas, refer to the [System Architecture Guide](docs/architecture.md). For details on secret detection and static AST vulnerability scans in CI, see the [Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md), and for reverse-proxy and `Host` validation settings, see the [Reverse Proxy & Host Security Guide](docs/REVERSE_PROXY_AND_HOST_SECURITY.md).
+For a detailed architectural breakdown including sequence diagrams of resume analysis, the multi-agent execution pipeline, interview state machines, and relational database schemas, refer to the [System Architecture Guide](docs/architecture.md). Key storage, AI provider, and security choices are recorded in our [Architecture Decision Records (ADRs)](docs/adr/README.md). For details on secret detection and static AST vulnerability scans in CI, see the [Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md), and for reverse-proxy and `Host` validation settings, see the [Reverse Proxy & Host Security Guide](docs/REVERSE_PROXY_AND_HOST_SECURITY.md).
 
 ```mermaid
 graph TD
@@ -1087,6 +1087,7 @@ We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) (or the
 When editing [README.md](README.md) or [CONTRIBUTING.md](CONTRIBUTING.md), update the corresponding Hindi translation ([README.hi.md](README.hi.md) or [CONTRIBUTING.hi.md](CONTRIBUTING.hi.md)) in the same PR or a small follow-up `docs:` PR. Keep all CLI commands, code blocks, file paths, environment variables, and URLs in English and unchanged, and have Hindi changes reviewed by a Hindi speaker before merging.
 
 ### Templates & Guides
+- **Architecture Decision Records:** [docs/adr/README.md](docs/adr/README.md) ([Template](docs/adr/template.md))
 - **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 - **Bug Report Template:** [.github/ISSUE_TEMPLATE/bug_report.md](.github/ISSUE_TEMPLATE/bug_report.md)
 - **Feature Request Template:** [.github/ISSUE_TEMPLATE/feature_request.md](.github/ISSUE_TEMPLATE/feature_request.md)
