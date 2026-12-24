@@ -321,6 +321,28 @@
       "Prepare clear STAR examples for teamwork and deadline challenges.",
       "Review SDLC phases, Git basics, and debugging workflows.",
       "Answer HR questions honestly with enthusiasm to learn on the job."
+  "Zoho": {
+    "company_name": "Zoho",
+    "typical_rounds": [
+      "Round 1: Aptitude & C/Java Output Prediction Screening",
+      "Round 2: Basic Programming Round (5-6 Hands-On Logic & String/Array Problems)",
+      "Round 3: Advanced Programming Round (Console-Based Mini Application / LLD)",
+      "Round 4: Technical Interview (DSA, Memory/Pointers, System Design & Projects)",
+      "Round 5: HR Round (Long-Term Vision, Ownership & Culture Fit)"
+    ],
+    "commonly_tested_topics": [
+      "Output Tracing (Pointers, Recursion, Loops, Scope)",
+      "Arrays, Strings, Matrices & Pattern Printing",
+      "Low-Level Design (Mini Apps like Taxi Booking / Railway Reservation / Snake)",
+      "HashMaps, Trees, Greedy & Dynamic Programming",
+      "Clean Modular Code Without Heavy Library Shortcuts",
+      "Product Engineering & Debugging Mindset"
+    ],
+    "preparation_tips": [
+      "Practice writing clean, bug-free console applications using pure core language constructs.",
+      "Focus heavily on edge cases, input validation, and modular OOP design in Round 3.",
+      "Master pointer/recursion output prediction for Round 1 screening.",
+      "Avoid relying blindly on built-in shortcuts — be ready to implement logic from scratch."
     ],
     "last_updated": "2026-12-24",
     "source": "Campus Placement Archives & Verified Interview Experiences",
