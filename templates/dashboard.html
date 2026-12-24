@@ -9071,7 +9071,36 @@
       </div>
     </div>
 
-  </main>
+    <section class="container my-3 d-print-none">
+    <div class="d-flex justify-content-end align-items-center gap-2">
+      <button type="button" id="btnCopyLinkedInAbout" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+        <i class="fa-brands fa-linkedin me-1" aria-hidden="true"></i>Copy as LinkedIn About
+      </button>
+      <span id="copyLinkedInStatus" class="small text-body-secondary" aria-live="polite"></span>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var btn = document.getElementById("btnCopyLinkedInAbout");
+      var status = document.getElementById("copyLinkedInStatus");
+      if (!btn || !status) return;
+      btn.addEventListener("click", function () {
+        var el = document.querySelector("[data-resume-summary], .resume-summary, #resumeSummaryText");
+        var raw = el ? String(el.textContent || "").trim().replace(/\s+/g, " ") : "Aspiring software engineer passionate about building reliable, user-focused products.";
+        var about = raw + "\n\nOpen to campus placement and internship opportunities. Let's connect!";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(about).then(function () {
+            status.textContent = "Copied LinkedIn About snippet!";
+          }).catch(function () {
+            status.textContent = "Copy blocked by browser.";
+          });
+        } else {
+          status.textContent = "Clipboard API unavailable.";
+        }
+      });
+    })();
+  </script>
+</main>
 
   <!-- Global Toast Notification Container for Suggestions -->
   <div id="copyToastContainer" class="copy-toast-container" aria-live="polite" aria-atomic="true"></div>
