@@ -1518,6 +1518,30 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(non_verbal_aptitude_bp)
     from blueprints.answer_blocks import answer_blocks_bp
     app.register_blueprint(answer_blocks_bp)
+    from blueprints.post_drive_feedback import post_drive_feedback_bp
+    app.register_blueprint(post_drive_feedback_bp)
+    from blueprints.post_drive_feedback import post_drive_feedback_bp
+    app.register_blueprint(post_drive_feedback_bp)
+    from blueprints.drive_student_export import drive_student_export_bp
+    app.register_blueprint(drive_student_export_bp)
+    from blueprints.drive_registration import drive_registration_bp
+    app.register_blueprint(drive_registration_bp)
+    from blueprints.weekly_digest import weekly_digest_bp
+    app.register_blueprint(weekly_digest_bp)
+    from blueprints.startup_hiring import startup_hiring_bp
+    app.register_blueprint(startup_hiring_bp)
+    from blueprints.offer_announcement import offer_announcement_bp
+    app.register_blueprint(offer_announcement_bp)
+    from blueprints.role_explainers import role_explainers_bp
+    app.register_blueprint(role_explainers_bp)
+    from blueprints.senior_stories import senior_stories_bp
+    app.register_blueprint(senior_stories_bp)
+    from blueprints.language_checker import language_checker_bp
+    app.register_blueprint(language_checker_bp)
+    from blueprints.intro_video import intro_video_bp
+    app.register_blueprint(intro_video_bp)
+    from blueprints.ats_percentile import ats_percentile_bp
+    app.register_blueprint(ats_percentile_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
