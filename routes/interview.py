@@ -561,6 +561,14 @@ def interview(analysis_id: str) -> str:
     if interview_session and interview_session.get("completed") and interview_session.get("answers"):
         session_summary = live_interview_agent.calculate_session_summary(interview_session["answers"])
 
+    from utils.voice_preferences_service import get_voice_preferences
+    voice_student_id = str(
+        flask_session.get("user_id")
+        or (flask_session.get("user") or {}).get("id")
+        or analysis_record.get("student_id")
+        or "default_student"
+    ).strip()
+    voice_prefs = get_voice_preferences(voice_student_id)
     from utils.jd_mock_interview_service import MAX_JD_LENGTH
     from utils.database import get_saved_job_descriptions
 
@@ -584,6 +592,8 @@ def interview(analysis_id: str) -> str:
         "interview.html",
         interview=interview_session,
         session_summary=session_summary,
+        voice_prefs=voice_prefs,
+        voice_student_id=voice_student_id,
         confidence_timeline=confidence_timeline,
         analysis_id=analysis_id,
         session_id=session_id,
@@ -1835,15 +1845,64 @@ def interview_history_view():
     score progression trends, and directional interview readiness trend predictions.
     """
     from utils.interview_readiness_trend_service import predict_interview_readiness_trend
+    from utils.voice_preferences_service import get_voice_preferences
     student_id = (request.args.get("student_id") or flask_session.get("user_id") or "default_student").strip()
     analytics = get_student_interview_performance_analytics(student_id=student_id)
     readiness_trend = predict_interview_readiness_trend(student_id=student_id)
+    voice_prefs = get_voice_preferences(student_id)
     return render_template(
         "interview_history.html",
         analytics=analytics,
         student_id=student_id,
         readiness_trend=readiness_trend,
+        voice_prefs=voice_prefs,
     )
+
+
+@interview_bp.route("/api/interview/voice-preferences", methods=["GET", "POST", "DELETE"])
+def api_interview_voice_preferences():
+    """
+    Gets, saves, or resets per-student custom filler words and target speaking pace (#2717).
+    Only stores settings; audio and transcripts stay strictly local in the browser.
+    """
+    student_id = (
+        request.args.get("student_id")
+        or flask_session.get("user_id")
+        or (flask_session.get("user") or {}).get("id")
+        or flask_session.get("student_id")
+        or "default_student"
+    )
+    student_id = str(student_id).strip() or "default_student"
+
+    from utils.voice_preferences_service import (
+        get_voice_preferences,
+        reset_voice_preferences,
+        save_voice_preferences,
+    )
+
+    if request.method == "GET":
+        return jsonify({"success": True, "preferences": get_voice_preferences(student_id)}), 200
+
+    if request.method == "DELETE":
+        return jsonify({"success": True, "reset": True, "preferences": reset_voice_preferences(student_id)}), 200
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    if any(k in payload for k in ("audio", "audio_blob", "audio_data", "transcript")):
+        return jsonify({
+            "success": False,
+            "error": "Audio and transcripts must stay local to the browser and are never accepted by preferences API.",
+        }), 400
+
+    if payload.get("reset") is True or str(payload.get("action") or "").lower() == "reset":
+        return jsonify({"success": True, "reset": True, "preferences": reset_voice_preferences(student_id)}), 200
+
+    saved = save_voice_preferences(
+        student_id=student_id,
+        custom_fillers=payload.get("custom_fillers") or payload.get("customFillers") or [],
+        pace_min_wpm=payload.get("pace_min_wpm") or payload.get("paceMinWpm"),
+        pace_max_wpm=payload.get("pace_max_wpm") or payload.get("paceMaxWpm"),
+    )
+    return jsonify({"success": True, "preferences": saved}), 200
 
 
 @interview_bp.route("/api/interview-history")
