@@ -2660,6 +2660,35 @@
           </div>
         </div>
 
+        {% if ats_peer_percentile is defined and ats_peer_percentile %}
+        <div class="card border-0 mb-4 rounded-4 shadow-sm bg-light" id="atsPeerPercentileCard">
+          <div class="card-body p-3 small">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+              <div class="fw-bold text-dark">
+                <i class="fa-solid fa-chart-simple text-primary me-1" aria-hidden="true"></i>
+                College &amp; Branch ATS Peer Context ({{ ats_peer_percentile.bucket_label }})
+              </div>
+              <a href="/notification-settings#atsPercentileOptInSection" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">
+                {{ 'Manage Opt-In' if ats_peer_percentile.opted_in else 'Opt In in Settings' }}
+              </a>
+            </div>
+            {% if ats_peer_percentile.eligible_to_display %}
+              <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+                <span class="badge bg-primary text-white rounded-pill px-3 py-1">
+                  {{ ats_peer_percentile.percentile }}th Percentile
+                </span>
+                <span><strong>Median:</strong> {{ ats_peer_percentile.median_score }}/100</span>
+                <span><strong>Typical Range (IQR):</strong> {{ ats_peer_percentile.typical_range }}/100</span>
+                <span><strong>Cohort Size:</strong> {{ ats_peer_percentile.group_size }} opted-in peers</span>
+              </div>
+              <p class="text-muted mb-0 mt-1">{{ ats_peer_percentile.message }} ({{ ats_peer_percentile.interpretation }}).</p>
+            {% else %}
+              <p class="text-muted mb-0">{{ ats_peer_percentile.message }}</p>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+
 
 
         <!-- ATS Confidence Explanation & Callout Banner (#598) -->
