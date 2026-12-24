@@ -2199,6 +2199,14 @@ def notification_settings_view():
                 session_store=flask_session,
             )
 
+        if "ats_percentile_opt_in" in request.form or "ats_percentile_field_present" in request.form:
+            from utils.ats_percentile_service import set_student_ats_percentile_opt_in
+            ats_opt_in_flag = request.form.get("ats_percentile_opt_in") in ("on", "true", "1", "yes")
+            set_student_ats_percentile_opt_in(
+                student_id=student_id,
+                opted_in=ats_opt_in_flag,
+            )
+
         if output_language_fallback:
             flash(
                 "The selected output language is not supported. Generated reports and summaries will use English.",
@@ -2209,15 +2217,24 @@ def notification_settings_view():
         return redirect(url_for("notification_settings_view", student_id=student_id))
 
     from utils.simple_english_settings import get_simple_english_preference
+    from utils.ats_percentile_service import (
+        WHAT_IS_SHARED_EXPLANATION,
+        get_student_ats_percentile_opt_in,
+    )
     prefs = get_email_notification_preferences(student_id)
     simple_english_enabled = get_simple_english_preference(
         student_id=student_id,
         session_store=flask_session,
     )
+    ats_percentile_opted_in = get_student_ats_percentile_opt_in(student_id)
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
-            "preferences": {**prefs, "simple_english": simple_english_enabled},
+            "preferences": {
+                **prefs,
+                "simple_english": simple_english_enabled,
+                "ats_percentile_opted_in": ats_percentile_opted_in,
+            },
         }), 200
 
     return render_template(
@@ -2227,6 +2244,8 @@ def notification_settings_view():
         output_locale_names=OUTPUT_LOCALE_NAMES,
         supported_output_locales=SUPPORTED_OUTPUT_LOCALES,
         simple_english_enabled=simple_english_enabled,
+        ats_percentile_opted_in=ats_percentile_opted_in,
+        ats_percentile_explanation=WHAT_IS_SHARED_EXPLANATION,
     )
 
 
