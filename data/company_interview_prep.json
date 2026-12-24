@@ -301,6 +301,27 @@
     "source": "Meta Official Careers & Campus Interview Reports",
     "community_contributed": true
   },
+  "Tech Mahindra": {
+    "company_name": "Tech Mahindra",
+    "typical_rounds": [
+      "Round 1: Online Aptitude, Verbal & Essay Writing Test",
+      "Round 2: Technical & Psychometric Assessment (CS Fundamentals & Coding)",
+      "Round 3: Technical Interview (Core Subjects, OOP, SQL & Projects)",
+      "Round 4: HR Interview (Communication, Relocation & Flexibility)"
+    ],
+    "commonly_tested_topics": [
+      "Quantitative Aptitude & Logical Reasoning",
+      "Verbal Ability & Written Essay Clarity",
+      "Core Java / Python / C++ Fundamentals",
+      "OOP Principles & DBMS / SQL Queries",
+      "Basic Data Structures (Arrays, Strings, Linked Lists)",
+      "Resume Projects & Internship Experience"
+    ],
+    "preparation_tips": [
+      "Practice timed aptitude and short essay writing with clear grammar and structure.",
+      "Be confident explaining your final-year project and your exact contribution.",
+      "Revise SQL joins, normalization, and basic OOP concepts thoroughly.",
+      "Show flexibility regarding work locations, shifts, and learning new technologies."
   "HCLTech": {
     "company_name": "HCLTech",
     "typical_rounds": [
