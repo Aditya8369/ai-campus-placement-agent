@@ -45,3 +45,23 @@ displayed on the website.
 
 - Google AI team for the Gemini API
 - All users who provide feedback and report issues
+
+---
+
+## Contributor Recognition Tiers
+
+We celebrate every kind of contribution — code, tests, documentation, accessibility, translations, and bug reports:
+
+| Tier | Milestone |
+| :--- | :--- |
+| **First-Time Contributor** | 1 merged PR |
+| **Active Contributor** | 5+ merged PRs |
+| **Core Contributor** | 15+ merged PRs across multiple areas |
+| **Maintainer** | Ongoing triage, code review, and release stewardship |
+
+## First-Time Contributor Quick Guide
+
+1. Pick an unassigned issue (look for `good first issue` or `nsoc26`) and comment to ask for assignment.
+2. Create a fresh branch from `main` and keep changes focused on that single issue.
+3. Run the relevant checks/tests (see `docs/FIRST_TIME_CONTRIBUTOR_CHECKLIST.md`).
+4. Open a PR with `Closes #<issue-number>` in the description.

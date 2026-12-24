@@ -227,6 +227,55 @@
           "url": "https://opportunities.rbi.org.in/"
         }
       ]
+    },
+    {
+      "id": "nic-scientist",
+      "name": "NIC / NIELIT Scientist & Technical Assistant",
+      "short_label": "NIC Scientist",
+      "conducting_bodies": [
+        "National Informatics Centre (NIC)",
+        "NIELIT"
+      ],
+      "overview": "Recruits CS/IT/ECE graduates for Scientist-B and Scientific/Technical Assistant roles powering national digital governance platforms.",
+      "stages": [
+        {
+          "stage": "Stage 1: Written Computer-Based Test",
+          "details": "Objective test covering core CS subjects and generic aptitude."
+        },
+        {
+          "stage": "Stage 2: Technical Interview",
+          "details": "Interview for Scientist-B posts evaluating fundamentals, systems, and projects."
+        }
+      ],
+      "eligibility": {
+        "degree": "B.E. / B.Tech. in CS, IT, ECE, or M.Sc. / MCA as notified.",
+        "minimum_marks": "60% aggregate (varies by notification and category).",
+        "age_limit": "Typically 30 years upper age limit for General category.",
+        "notification_note": "Refer to the official NIELIT recruitment notification for exact branch codes."
+      },
+      "subjects": [
+        "Data Structures & Algorithms",
+        "DBMS & SQL",
+        "Computer Networks & Security",
+        "Operating Systems",
+        "Software Engineering"
+      ],
+      "checklist": [
+        {
+          "id": "nic-1",
+          "label": "Track official NIELIT recruitment notifications for Scientist-B / STA drives"
+        },
+        {
+          "id": "nic-2",
+          "label": "Revise core CS GATE-level MCQs across OS, DBMS, CN, and DSA"
+        }
+      ],
+      "official_sources": [
+        {
+          "title": "NIELIT Official Portal",
+          "url": "https://www.nielit.gov.in/"
+        }
+      ]
     }
   ]
 }

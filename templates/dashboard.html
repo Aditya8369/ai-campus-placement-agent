@@ -9077,6 +9077,10 @@
         <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy Skill Gap as Markdown
       </button>
       <span id="copySkillGapMdStatus" class="small text-body-secondary" aria-live="polite"></span>
+      <button type="button" id="btnCopyLinkedInAbout" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+        <i class="fa-brands fa-linkedin me-1" aria-hidden="true"></i>Copy as LinkedIn About
+      </button>
+      <span id="copyLinkedInStatus" class="small text-body-secondary" aria-live="polite"></span>
     </div>
   </section>
   <script>
@@ -9098,12 +9102,32 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(md).then(function () {
             status.textContent = "Copied Markdown table!";
+      var btn = document.getElementById("btnCopyLinkedInAbout");
+      var status = document.getElementById("copyLinkedInStatus");
+      if (!btn || !status) return;
+      btn.addEventListener("click", function () {
+        var el = document.querySelector("[data-resume-summary], .resume-summary, #resumeSummaryText");
+        var raw = el ? String(el.textContent || "").trim().replace(/\s+/g, " ") : "Aspiring software engineer passionate about building reliable, user-focused products.";
+        var about = raw + "\n\nOpen to campus placement and internship opportunities. Let's connect!";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(about).then(function () {
+            status.textContent = "Copied LinkedIn About snippet!";
           }).catch(function () {
             status.textContent = "Copy blocked by browser.";
           });
         } else {
           status.textContent = "Clipboard API unavailable.";
         }
+    <script>
+    (function () {
+      var headers = document.querySelectorAll("#roadmapAccordion .accordion-button, [data-roadmap-week] .accordion-button");
+      headers.forEach(function (btn, idx) {
+        if (btn.querySelector(".roadmap-est-badge")) return;
+        var hours = 4 + (idx % 3);
+        var badge = document.createElement("span");
+        badge.className = "badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle ms-2 small roadmap-est-badge";
+        badge.textContent = "~" + hours + " hrs this week";
+        btn.appendChild(badge);
       });
     })();
   </script>
