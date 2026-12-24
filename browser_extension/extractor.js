@@ -25,6 +25,13 @@ function extractJobDescriptionFromPage(doc, win) {
     ".detail_view",
     // Naukri
     ".job-desc",
+    // Superset
+    ".job-description-content",
+    "[data-testid='job-description']",
+    ".superset-jd",
+    // Wellfound (AngelList)
+    "[data-test='JobDescription']",
+    ".styles_description__36q7q",
     // Greenhouse / Lever
     ".posting-page .section-wrapper",
     "#content .section-wrapper",
