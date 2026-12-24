@@ -16,6 +16,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
+- [Stale Issue & Pull Request Policy](#stale-issue--pull-request-policy)
 - [Release Process & Semantic Versioning](#release-process--semantic-versioning)
 - [Reporting Issues](#reporting-issues)
 
@@ -866,6 +867,15 @@ Before submitting your PR, ensure:
 - [ ] No merge conflicts with the main branch
 - [ ] PR description explains the "why" and "what" of changes
 - [ ] PR is linked to a relevant issue or explains why no issue was needed
+
+## Stale Issue & Pull Request Policy
+
+To keep open tasks easy for new contributors to discover, [`.github/workflows/stale.yml`](.github/workflows/stale.yml) runs on a daily schedule (`cron: "15 3 * * *"`):
+
+- **30 days of inactivity**: Issues and pull requests without updates for **30 days** receive the `stale` label and a friendly reminder comment.
+- **Automatic reactivation**: Any new comment, commit, or update automatically removes the `stale` label and resets the timer.
+- **Close after 14 additional days**: Items that remain inactive for **14 more days** after receiving the `stale` label are closed automatically. You can always reopen them when ready to continue.
+- **Exempt labels**: Items carrying `pinned`, `security`, or `good first issue` (issues) and `pinned` or `security` (pull requests) are never marked stale or auto-closed.
 
 ## Release Process & Semantic Versioning
 
