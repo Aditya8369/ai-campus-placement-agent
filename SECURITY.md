@@ -127,9 +127,6 @@ Thank you for helping keep the AI Campus Placement Agent and its users safe!
 
 ---
 
-### Scanner Exemption Policy (`.trivyignore.yaml` & `.pip-audit-ignore.yml`)
+### Supported Versions Policy
 
-Temporary vulnerability scanner exemptions may only be added to `.trivyignore.yaml` (container/filesystem Trivy scans) or `.pip-audit-ignore.yml` (Python dependency audits) when:
-- No patched upstream release is currently available or the vulnerable code path is unreachable in this application.
-- The entry includes a clear justification comment, a reference link/CVE ID, and an explicit review or expiry date.
-- Expired exemptions are removed promptly once upstream fixes are published.
+The active release version is defined dynamically in `utils/version.py`. Security fixes are applied to the latest released version on `main`. Older snapshots and forks should upgrade to the current version reported by `utils/version.py` (also displayed in the app footer badge).
