@@ -924,3 +924,18 @@ If you have questions about contributing:
 Contributors will be recognized in the project's CONTRIBUTORS file.
 
 Thank you for contributing to AI Campus Placement Agent! 🚀
+
+---
+
+## `make` Targets & Windows PowerShell Equivalents
+
+If you are on Windows without `make` installed, run the equivalent PowerShell commands directly:
+
+| `make` Target | Windows PowerShell Equivalent |
+| :--- | :--- |
+| `make setup` | `python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt; Copy-Item .env.example .env` |
+| `make run` | `python app.py` |
+| `make test` | `$env:RATE_LIMIT_ENABLED="false"; python -m pytest -v` |
+| `make test-js` | `npm test` |
+| `make lint` | `flake8 . ; black --check .` |
+| `make clean` | `python scripts/clean_local_artifacts.py --apply` |
