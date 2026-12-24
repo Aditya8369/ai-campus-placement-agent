@@ -2564,6 +2564,25 @@ def dashboard(analysis_id: str) -> str:
         due_contact_followups = []
 
     # Prepare ATS Score Confidence Indicator (#598)
+    ats_peer_percentile = None
+    try:
+        from utils.ats_percentile_service import (
+            get_anonymized_bucket_percentile,
+            sync_latest_ats_contribution_if_opted_in,
+        )
+        ra_score = (results.get("resume_analysis") or {}).get("ats_score")
+        bd_score = (results.get("ats_breakdown") or {}).get("total_score")
+        eff_ats = bd_score if bd_score is not None else ra_score
+        if current_uid and eff_ats is not None:
+            sync_latest_ats_contribution_if_opted_in(student_id=str(current_uid), ats_score=eff_ats)
+        if eff_ats is not None:
+            ats_peer_percentile = get_anonymized_bucket_percentile(
+                ats_score=eff_ats,
+                student_id=str(current_uid) if current_uid else None,
+            )
+    except Exception as pct_err:
+        logger.warning(f"Error computing anonymized ATS peer percentile: {pct_err}")
+
     try:
         from utils.ats_confidence_service import calculate_ats_score_confidence
         ats_confidence = calculate_ats_score_confidence(
@@ -2774,6 +2793,25 @@ def dashboard(analysis_id: str) -> str:
         skill_refresh_summary=skill_refresh_summary,
         selected_degree_track=selected_degree_track,
         degree_skill_gap=degree_skill_gap,
+        draft_source_payload={
+            "analysis_id": analysis_id,
+            "original_text": (
+                (keyword_highlighter or {}).get("raw_resume_text")
+                or (analysis_record.get("results") or {}).get("extracted_resume_text")
+                or analysis_record.get("resume_text")
+                or ""
+            ),
+            "suggestions": [
+                {
+                    "id": f"sug-{idx}",
+                    "section": b.get("section", "experience"),
+                    "original_bullet": b.get("original_bullet", ""),
+                    "suggested_rewrite": b.get("suggested_rewrite", ""),
+                }
+                for idx, b in enumerate((bullet_rewrites or {}).get("bullets") or [])
+            ],
+        },
+        ats_peer_percentile=ats_peer_percentile,
     )
 
     return jsonify({
@@ -4334,6 +4372,85 @@ def api_benchmark_opt_in_setting():
     )
     result = set_student_benchmark_opt_in(str(uid), opted_in)
     return jsonify({"success": True, **result}), 200
+@analysis_bp.route("/api/resume/draft/<analysis_id>", methods=["POST"])
+def api_generate_revised_resume_draft(analysis_id: str):
+    """
+    Generates a non-destructive revised plain-text resume draft applying ONLY
+    accepted rewrite suggestions (#2720). Never overwrites the original resume.
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found"}), 404
+
+    payload = request.get_json(silent=True) or {}
+    from utils.bullet_rewriter import get_bullet_rewrites_for_analysis
+    from utils.resume_keyword_highlighter import get_analysis_resume_text
+    from utils.resume_suggestion_draft import build_revised_resume_draft
+
+    original_text = payload.get("original_text")
+    if original_text is None:
+        original_text = get_analysis_resume_text(analysis_record) or analysis_record.get("resume_text") or ""
+
+    suggestions = payload.get("suggestions")
+    if not isinstance(suggestions, list):
+        br = get_bullet_rewrites_for_analysis(analysis_record)
+        suggestions = [
+            {
+                "id": f"sug-{idx}",
+                "original_bullet": b.get("original_bullet", ""),
+                "suggested_rewrite": b.get("suggested_rewrite", ""),
+            }
+            for idx, b in enumerate(br.get("bullets") or [])
+        ]
+
+    decisions = payload.get("decisions") or {}
+    result = build_revised_resume_draft(
+        original_text=str(original_text),
+        suggestions=suggestions,
+        decisions=decisions,
+    )
+    return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/api/resume/draft/<analysis_id>/download", methods=["POST"])
+def api_download_revised_resume_draft(analysis_id: str):
+    """Downloads the revised resume draft as plain text without modifying original data (#2720)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found"}), 404
+
+    payload = request.get_json(silent=True) or {}
+    from utils.bullet_rewriter import get_bullet_rewrites_for_analysis
+    from utils.resume_keyword_highlighter import get_analysis_resume_text
+    from utils.resume_suggestion_draft import build_revised_resume_draft
+
+    original_text = payload.get("original_text")
+    if original_text is None:
+        original_text = get_analysis_resume_text(analysis_record) or analysis_record.get("resume_text") or ""
+
+    suggestions = payload.get("suggestions")
+    if not isinstance(suggestions, list):
+        br = get_bullet_rewrites_for_analysis(analysis_record)
+        suggestions = [
+            {
+                "id": f"sug-{idx}",
+                "original_bullet": b.get("original_bullet", ""),
+                "suggested_rewrite": b.get("suggested_rewrite", ""),
+            }
+            for idx, b in enumerate(br.get("bullets") or [])
+        ]
+
+    decisions = payload.get("decisions") or {}
+    result = build_revised_resume_draft(
+        original_text=str(original_text),
+        suggestions=suggestions,
+        decisions=decisions,
+    )
+    return Response(
+        result["revised_text"],
+        mimetype="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=revised_resume_draft_{analysis_id}.txt"},
+    )
 
 
 @analysis_bp.route("/resume/phrasing-linter", methods=["GET"])
