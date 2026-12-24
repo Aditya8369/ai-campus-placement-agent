@@ -403,6 +403,7 @@
               <th>Date</th>
               <th>Progress</th>
               <th>Avg Score</th>
+              <th>Pace Target</th>
               <th>Technical</th>
               <th>HR</th>
               <th>Behavioral</th>
@@ -428,6 +429,11 @@
               <td>
                 <span class="badge {{ 'bg-success' if s.average_score >= 75 else ('bg-warning text-dark' if s.average_score >= 50 else 'bg-secondary') }} rounded-pill">
                   {{ s.average_score }}/100
+                </span>
+              </td>
+              <td class="small text-muted" data-pace-target-cell>
+                <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill">
+                  Target: {{ voice_prefs.pace_min_wpm if voice_prefs is defined else 110 }}-{{ voice_prefs.pace_max_wpm if voice_prefs is defined else 165 }} WPM
                 </span>
               </td>
               <td class="small">{{ s.technical_score or '-' }}</td>
