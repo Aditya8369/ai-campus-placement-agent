@@ -275,5 +275,62 @@
       "CloudWatch",
       "Linux"
     ]
+  },
+  {
+    "id": "ai-ml-engineer",
+    "name": "AI/ML Engineer",
+    "description": "Designs, trains, evaluates, and deploys machine learning and generative AI models in production.",
+    "core_skills": [
+      "Python",
+      "Machine Learning",
+      "Deep Learning",
+      "Statistics & Probability",
+      "Data Preprocessing",
+      "SQL"
+    ],
+    "good_to_have_skills": [
+      "LLMs & RAG",
+      "MLOps",
+      "Model Optimization",
+      "Docker",
+      "Kubernetes",
+      "Cloud AI Services"
+    ],
+    "typical_tools": [
+      "PyTorch",
+      "scikit-learn",
+      "TensorFlow",
+      "Hugging Face",
+      "MLflow",
+      "FastAPI"
+    ]
+  },
+  {
+    "id": "cybersecurity-analyst",
+    "name": "Cybersecurity Analyst",
+    "description": "Monitors, detects, investigates, and remediates security threats across networks, cloud, and applications.",
+    "core_skills": [
+      "Network Security",
+      "Linux Fundamentals",
+      "SIEM & Log Analysis",
+      "Vulnerability Assessment",
+      "OWASP Top 10",
+      "Incident Response"
+    ],
+    "good_to_have_skills": [
+      "Cloud Security",
+      "Threat Modeling",
+      "Penetration Testing",
+      "Python Scripting",
+      "IAM"
+    ],
+    "typical_tools": [
+      "Wireshark",
+      "Nmap",
+      "Burp Suite",
+      "Splunk",
+      "OWASP ZAP",
+      "Metasploit"
+    ]
   }
 ]
