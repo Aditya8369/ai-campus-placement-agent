@@ -18,10 +18,13 @@
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
     <nav class="navbar bg-white border-bottom py-3">
-        <div class="container">
+        <div class="container d-flex justify-content-between align-items-center">
             <a class="navbar-brand fw-bold" href="/">
                 {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
             </a>
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn" title="Toggle theme" aria-label="Toggle theme">
+                <i class="fa-solid fa-desktop" aria-hidden="true"></i>
+            </button>
         </div>
     </nav>
 
@@ -33,7 +36,7 @@
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     {% for category, message in messages %}
-                        <div class="alert alert-{{ 'danger' if category == 'error' else ('warning' if category == 'warning' else ('info' if category == 'info' else 'success')) }}">
+                        <div class="alert alert-{{ 'danger' if category == 'error' else ('warning' if category == 'warning' else ('info' if category == 'info' else 'success')) }}" role="alert">
                             {{ message }}
                         </div>
                     {% endfor %}
@@ -69,7 +72,7 @@
                     <div class="input-group">
                         <input type="password" id="loginPassword" name="password" class="form-control"
                                placeholder="Enter your password" required autocomplete="current-password">
-                        <button class="btn btn-outline-secondary toggle-password-visibility" type="button" data-target="#loginPassword" aria-label="Show password" title="Show password">
+                        <button class="btn btn-outline-secondary toggle-password-visibility" type="button" data-target="#loginPassword" aria-label="Show password" aria-pressed="false" title="Show password">
                             <i class="fa-regular fa-eye"></i>
                         </button>
                     </div>
@@ -90,6 +93,10 @@
             <p class="text-center mb-0 small text-muted">
                 Need email verification?
                 <a href="{{ url_for('resend_verification') }}" class="text-decoration-none">Resend link</a>
+            </p>
+            <p class="text-center mt-2 mb-0 small text-muted">
+                Just exploring?
+                <a href="/demo" class="text-decoration-none">Try Demo Mode</a>
             </p>
             <nav aria-label="Legal" class="d-flex flex-wrap justify-content-center align-items-center gap-2 column-gap-3 mt-3 mb-0 small text-muted">
                 <a href="{{ url_for('terms_of_service') }}" class="text-secondary text-decoration-underline">Terms of Service</a>
