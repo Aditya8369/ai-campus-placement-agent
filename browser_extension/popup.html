@@ -16,7 +16,8 @@
   <label for="appUrlInput">Your App Instance URL</label>
   <input type="url" id="appUrlInput" value="http://127.0.0.1:5000" placeholder="http://127.0.0.1:5000">
   <button type="button" id="btnClipAndSend">Clip &amp; Send to App</button>
-  <div id="statusMsg"></div>
+  <div id="charCountPreview" aria-live="polite" style="font-size:11px;margin-top:6px;color:#334155;"></div>
+  <div id="statusMsg" role="alert"></div>
   <p>Reads only the current page on click. Never collects browsing history.</p>
   <script src="extractor.js"></script>
   <script src="popup.js"></script>
