@@ -9073,6 +9073,10 @@
 
     <section class="container my-3 d-print-none">
     <div class="d-flex justify-content-end align-items-center gap-2">
+      <button type="button" id="btnCopySkillGapMd" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+        <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>Copy Skill Gap as Markdown
+      </button>
+      <span id="copySkillGapMdStatus" class="small text-body-secondary" aria-live="polite"></span>
       <button type="button" id="btnCopyLinkedInAbout" class="btn btn-sm btn-outline-primary rounded-pill px-3">
         <i class="fa-brands fa-linkedin me-1" aria-hidden="true"></i>Copy as LinkedIn About
       </button>
@@ -9081,6 +9085,23 @@
   </section>
   <script>
     (function () {
+      var btn = document.getElementById("btnCopySkillGapMd");
+      var status = document.getElementById("copySkillGapMdStatus");
+      if (!btn || !status) return;
+      btn.addEventListener("click", function () {
+        var table = document.querySelector("#skill-gap table, table");
+        if (!table) { status.textContent = "No table found."; return; }
+        var rows = Array.prototype.slice.call(table.querySelectorAll("tr")).map(function (tr) {
+          return Array.prototype.slice.call(tr.querySelectorAll("th, td")).map(function (cell) {
+            return String(cell.textContent || "").trim().replace(/\s+/g, " ").replace(/\|/g, "\\|");
+          });
+        }).filter(function (r) { return r.length > 0; });
+        if (!rows.length) { status.textContent = "No rows to copy."; return; }
+        var md = ["| " + rows[0].join(" | ") + " |", "| " + rows[0].map(function () { return "---"; }).join(" | ") + " |"]
+          .concat(rows.slice(1).map(function (r) { return "| " + r.join(" | ") + " |"; })).join("\n");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(md).then(function () {
+            status.textContent = "Copied Markdown table!";
       var btn = document.getElementById("btnCopyLinkedInAbout");
       var status = document.getElementById("copyLinkedInStatus");
       if (!btn || !status) return;
