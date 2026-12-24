@@ -102,12 +102,12 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
    ```
    CI will fail automatically if any requirement in `requirements.txt` is missing from `requirements-lock.txt`, unpinned, or missing `--hash=sha256:...` digests.
 
-2. Set up pre-commit hooks:
+3. Set up pre-commit hooks:
    ```bash
    pre-commit install
    ```
 
-3. Set up environment variables:
+4. Set up environment variables:
    - Copy `.env.example` to `.env`:
      ```bash
      cp .env.example .env
@@ -118,7 +118,7 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
      GEMINI_API_KEY=your_gemini_api_key_here
      ```
 
-3. Populate Synthetic Local Development Data (Optional but Recommended):
+5. Populate Synthetic Local Development Data (Optional but Recommended):
    Contributors can populate safe synthetic data to test dashboards, job applications, mock interviews, and reports without creating data manually or needing API keys:
    ```bash
    # Seed an isolated local development database
@@ -131,7 +131,7 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
    # Admin:   admin.demo@seed.local / AdminPassword123!
    ```
 
-4. Run the application:
+6. Run the application:
    ```bash
    # Standard development startup (safe default, debug mode disabled):
    python app.py
@@ -152,9 +152,9 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
    ```
    *Note: In development, activating debug mode automatically restricts server host binding to `127.0.0.1` to prevent network exposure. In production environments (`APP_ENV=production`), debug mode is strictly fail-closed (`DEBUG=False`).*
 
-5. Visit `http://127.0.0.1:5000/` in your browser
+7. Visit `http://127.0.0.1:5000/` in your browser
 
-6. Verify local tests, security scans, and lint checks (matching CI workflow):
+8. Verify local tests, security scans, and lint checks (matching CI workflow):
    ```bash
    # Run flake8 critical syntax and undefined name checks
    flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
