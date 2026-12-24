@@ -506,6 +506,22 @@ def test_prop_sanitize_filename_invariants(raw_name: str | None, max_length: int
     assert sanitize_filename(clean, max_length=max_length) == clean
 ```
 
+### Mutation Testing for Scoring & Parsing (#2440)
+
+Line coverage shows executed lines, not whether assertions actually catch bugs in scoring and parsing logic. To run our bounded AST mutation suite locally (uses only Python stdlib, matching the informational `mutation-testing` CI job):
+
+```bash
+python scripts/run_mutation_testing.py
+# Or write JSON and Markdown reports listing surviving mutants by file and line:
+python scripts/run_mutation_testing.py --report mutation-report.json --markdown mutation-report.md
+```
+
+- **Targets & CI Budget**: Configured in `[tool.mutation]` inside `pyproject.toml` (`max_total_seconds = 120.0`, CI `timeout-minutes: 5`, recorded baseline `31.9%`).
+- **How to Treat Surviving Mutants**:
+  - **Missing assertion / boundary gap**: Write a targeted unit test checking the exact boundary or return value so future regressions fail.
+  - **Equivalent mutant** (same observable behavior across all valid inputs): Leave production code clean rather than adding contorted workarounds.
+  - See [docs/MUTATION_TESTING.md](docs/MUTATION_TESTING.md) for operator details and baseline updates.
+
 ### Reusable Test Data Factories
 
 To keep unit and integration tests concise and consistent without hand-building SQL rows or large JSON dicts, use the factory helpers in [`tests/factories.py`](tests/factories.py) for **students**, **resumes**, **analyses**, and **applications**:
