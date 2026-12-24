@@ -8150,6 +8150,103 @@
               </p>
             </div>
             {% endif %}
+
+            {% if w.checkpoint_quiz %}
+            {% set cp_quiz = w.checkpoint_quiz %}
+            {% set cp_res = w.checkpoint_result %}
+            <div class="border-top mt-3 pt-3 roadmap-checkpoint-panel"
+              data-analysis-id="{{ analysis_id }}"
+              data-week-id="{{ cp_quiz.week_id }}"
+              data-week-label="{{ cp_quiz.week_label }}"
+              data-skills='{{ (w.skills|default([]))|tojson }}'
+              data-question-ids='{{ (cp_quiz.questions|map(attribute="id")|list)|tojson }}'>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <h6 class="fw-semibold text-dark mb-0">
+                    <i class="fa-solid fa-clipboard-check text-primary me-1" aria-hidden="true"></i>
+                    Week Checkpoint Quiz ({{ cp_quiz.total_questions }} Questions)
+                  </h6>
+                  <span class="badge bg-light text-secondary border">Question Bank · No AI</span>
+                  {% if cp_res %}
+                  <span class="badge checkpoint-status-badge {% if cp_res.passed %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                    {% if cp_res.passed %}Passed {{ cp_res.score }}/{{ cp_res.total_questions }} — Ready to move on{% else %}Scored {{ cp_res.score }}/{{ cp_res.total_questions }} — Repeat week recommended{% endif %}
+                  </span>
+                  {% else %}
+                  <span class="badge checkpoint-status-badge bg-secondary">Not attempted yet</span>
+                  {% endif %}
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill btn-toggle-week-checkpoint"
+                  aria-expanded="false">
+                  {% if cp_res %}Retake Checkpoint{% else %}Take 5-Question Checkpoint{% endif %}
+                </button>
+              </div>
+
+              <div class="checkpoint-result-box {% if not cp_res %}d-none{% endif %}">
+                {% if cp_res %}
+                <div class="alert {% if cp_res.passed %}alert-success{% else %}alert-warning{% endif %} py-2 px-3 small mb-2">
+                  {{ cp_res.recommendation_message }}
+                </div>
+                {% if cp_res.missed_questions %}
+                <div class="small fw-semibold text-dark mb-2">
+                  Review Missed Questions &amp; Linked Resources ({{ cp_res.missed_questions|length }}):
+                </div>
+                <div class="vstack gap-2">
+                  {% for mq in cp_res.missed_questions %}
+                  <div class="border rounded p-2 bg-white small">
+                    <div class="fw-semibold text-dark mb-1">{{ mq.question }}</div>
+                    {% if mq.correct_answer %}
+                    <div class="text-success mb-1">Correct answer: {{ mq.correct_answer }}</div>
+                    {% endif %}
+                    {% if mq.explanation %}
+                    <div class="text-muted mb-1">{{ mq.explanation }}</div>
+                    {% endif %}
+                    {% if mq.resources %}
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                      <span class="fw-semibold text-secondary">Resources:</span>
+                      {% for res in mq.resources %}
+                      <a href="{{ res.url }}" class="badge bg-primary-subtle text-primary border text-decoration-none"
+                        {% if res.url.startswith('http') %}target="_blank" rel="noopener noreferrer"{% endif %}>
+                        {{ res.title }}
+                      </a>
+                      {% endfor %}
+                    </div>
+                    {% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% endif %}
+              </div>
+
+              <form class="checkpoint-quiz-form d-none mt-2 p-3 bg-white rounded border vstack gap-3">
+                <div class="alert d-none checkpoint-form-alert" role="alert"></div>
+                {% for q in cp_quiz.questions %}
+                <fieldset class="border-bottom pb-2">
+                  <legend class="small fw-semibold text-dark mb-2">
+                    {{ loop.index }}. {{ q.question }}
+                    <span class="badge bg-light text-secondary border ms-1">{{ q.topic_label }}</span>
+                  </legend>
+                  <div class="vstack gap-1">
+                    {% for opt in q.options %}
+                    <label class="form-check-label small d-flex align-items-start gap-2">
+                      <input type="radio" class="form-check-input mt-1"
+                        name="cp_{{ cp_quiz.week_id }}_{{ q.id }}"
+                        data-question-id="{{ q.id }}"
+                        value="{{ loop.index0 }}">
+                      <span>{{ opt }}</span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                </fieldset>
+                {% endfor %}
+                <div class="d-flex justify-content-end">
+                  <button type="submit" class="btn btn-primary btn-sm btn-submit-week-checkpoint">
+                    Submit Checkpoint Answers
+                  </button>
+                </div>
+              </form>
+            </div>
+            {% endif %}
           </div>
         </div>
         {% endfor %}
@@ -10399,6 +10496,7 @@
 </script>
 <script src="{{ url_for('static', filename='js/course_tracker.js') }}"></script>
 <script src="{{ url_for('static', filename='js/roadmap_skill_refresh.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/modules/roadmap_checkpoints_ui.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analysis_section_nav.js') }}"></script>
 </body>
 

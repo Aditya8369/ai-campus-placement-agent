@@ -1524,6 +1524,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(non_verbal_aptitude_bp)
     from blueprints.reference_check import reference_check_bp
     app.register_blueprint(reference_check_bp)
+    from blueprints.roadmap_checkpoints import roadmap_checkpoints_bp
+    app.register_blueprint(roadmap_checkpoints_bp)
     from blueprints.weekly_targets import weekly_targets_bp
     app.register_blueprint(weekly_targets_bp)
     from blueprints.boolean_search import boolean_search_bp

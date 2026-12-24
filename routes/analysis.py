@@ -2662,6 +2662,35 @@ def dashboard(analysis_id: str) -> str:
             except Exception as srf_rm_err:
                 logger.warning(f"Error enriching roadmap_reschedule with skill refresh: {srf_rm_err}")
 
+    try:
+        from utils.roadmap_checkpoint_service import attach_checkpoints_to_roadmap
+        _cp_owner = str(current_uid or "").strip() or None
+        if isinstance(initial_timeline_roadmap, dict) and initial_timeline_roadmap.get("plan"):
+            attach_checkpoints_to_roadmap(
+                initial_timeline_roadmap["plan"],
+                analysis_id=str(analysis_id),
+                student_id=_cp_owner,
+                session_store=flask_session,
+            )
+        if isinstance(roadmap_reschedule, dict) and roadmap_reschedule.get("plan"):
+            attach_checkpoints_to_roadmap(
+                roadmap_reschedule["plan"],
+                analysis_id=str(analysis_id),
+                student_id=_cp_owner,
+                session_store=flask_session,
+            )
+        if isinstance(analysis_record.get("results"), dict) and isinstance(
+            analysis_record["results"].get("learning_roadmap"), list
+        ):
+            attach_checkpoints_to_roadmap(
+                analysis_record["results"]["learning_roadmap"],
+                analysis_id=str(analysis_id),
+                student_id=_cp_owner,
+                session_store=flask_session,
+            )
+    except Exception as cp_err:
+        logger.warning(f"Error attaching roadmap week checkpoints: {cp_err}")
+
     from utils.comparison_state_helper import classify_comparison_state
     _jm = (analysis_record.get("results") or {}).get("job_match") or {}
     _matched_skills = _jm.get("matching_skills") or _jm.get("matched_skills") or []
