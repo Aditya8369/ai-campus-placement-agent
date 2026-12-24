@@ -1516,6 +1516,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.answer_blocks import answer_blocks_bp
+    app.register_blueprint(answer_blocks_bp)
     from blueprints.post_drive_feedback import post_drive_feedback_bp
     app.register_blueprint(post_drive_feedback_bp)
     from blueprints.post_drive_feedback import post_drive_feedback_bp
