@@ -593,6 +593,7 @@ def get_user_data_export_manifest(student_id: str) -> Dict[str, Any]:
             ("interview_preparation_notes", "SELECT COUNT(*) FROM interview_preparation_notes WHERE student_id = ?"),
             ("analysis_annotations", "SELECT COUNT(*) FROM analysis_annotations WHERE student_id = ?"),
             ("saved_job_descriptions", "SELECT COUNT(*) FROM saved_job_descriptions WHERE student_id = ?"),
+            ("student_answer_blocks", "SELECT COUNT(*) FROM student_answer_blocks WHERE student_id = ?"),
             ("users", "SELECT COUNT(*) FROM users WHERE id = ?"),
         ]
 
@@ -635,8 +636,7 @@ def delete_user_account_and_personal_data(student_id: str) -> Dict[str, Any]:
             "phone_screening_progress", "student_referral_codes",
             "hackathon_achievements", "extempore_attempts",
             "email_writing_attempts", "roadmap_skill_practice",
-            "email_writing_attempts", "post_interview_journal_entries",
-            "email_writing_attempts",
+            "post_interview_journal_entries", "student_answer_blocks",
         )
 
         for table in cascade_tables:
