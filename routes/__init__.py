@@ -460,6 +460,10 @@ def create_app(config_override=None) -> Flask:
             "api_aptitude_submit",
             "api_aptitude_history",
             "api_aptitude_weak_topics",
+            "adaptive_aptitude_page",
+            "api_start_adaptive_aptitude",
+            "api_submit_adaptive_answer",
+            "api_get_adaptive_session",
             "verify_two_factor",
             "view_shared_report",
             "view_public_portfolio",
@@ -1516,6 +1520,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.adaptive_aptitude import adaptive_aptitude_bp
+    app.register_blueprint(adaptive_aptitude_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
