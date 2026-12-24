@@ -1532,6 +1532,7 @@
       </div>
     </div>
 
+    {% include "_analysis_section_nav.html" %}
     {% if 'readiness_summary' in _visible_card_ids %}
     <div class="card glass-card p-4 mb-4 border-0 shadow-sm" id="placementReadinessSummaryCard">
       <!-- Executive Header -->
@@ -10143,6 +10144,7 @@
 </script>
 <script src="{{ url_for('static', filename='js/course_tracker.js') }}"></script>
 <script src="{{ url_for('static', filename='js/roadmap_skill_refresh.js') }}"></script>
+<script src="{{ url_for('static', filename='js/analysis_section_nav.js') }}"></script>
 </body>
 
 </html>
