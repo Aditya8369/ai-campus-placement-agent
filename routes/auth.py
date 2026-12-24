@@ -2305,25 +2305,7 @@ def notification_preferences_view():
         flash("Please log in to manage your notification preferences.", "warning")
         return redirect(url_for("login"))
 
-    from utils.notification_preferences_manager import get_student_preferences
-    from utils.web_push_service import (
-        get_push_preferences,
-        get_vapid_config,
-        list_user_push_subscriptions,
-    )
-
-    prefs = get_student_preferences(user_id)
-    push_prefs = get_push_preferences(str(user_id))
-    vapid = get_vapid_config()
-    subs = list_user_push_subscriptions(str(user_id))
-    return render_template(
-        "notification_preferences.html",
-        preferences_data=prefs,
-        push_prefs=push_prefs,
-        vapid_public_key=vapid["public_key"],
-        vapid_configured=vapid["configured"],
-        push_device_count=len(subs),
-    )
+    return redirect(url_for("notification_settings_view"))
 
 
 @auth_bp.route("/api/push/vapid-public-key", methods=["GET"])
