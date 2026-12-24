@@ -1516,6 +1516,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.role_explainers import role_explainers_bp
+    app.register_blueprint(role_explainers_bp)
     from blueprints.senior_stories import senior_stories_bp
     app.register_blueprint(senior_stories_bp)
     from blueprints.language_checker import language_checker_bp
