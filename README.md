@@ -251,10 +251,16 @@ AI-Campus-Placement-Agent/
 │       roadmap_agent.py
 │       interview_agent.py
 │
-├───data/                   # Pre-cached static profile files
-│       companies.json
+├───blueprints/             # Feature Flask blueprints
+├───routes/                 # Core application & REST API (/api/v1/) routes
+├───browser_extension/      # MV3 JD Clipper browser extension
+├───data/                   # Static JSON datasets & schemas
+├───docs/                   # Architecture, style, translation & deployment guides
+├───locales/                # i18n JSON translation catalogs (en, hi, es, Indic)
+├───scripts/                # Maintenance, lint, and asset build scripts
+├───tests/                  # pytest (Python) & Vitest/node:test (JS) suites
 │
-├───static/                 # Styles and JS scripts
+├───static/                 # Styles, JS modules, icons, and PWA service worker
 │   ├───css/
 │   │       style.css
 │   └───js/
