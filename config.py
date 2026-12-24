@@ -49,12 +49,6 @@ class Config:
     # Environment & Demo Isolation Controls (fail-closed outside development/test)
     APP_ENV = os.getenv("APP_ENV", os.getenv("FLASK_ENV", "production")).lower()
     ALLOW_DEMO_RESET = os.getenv("ALLOW_DEMO_RESET", "true").lower() == "true"
-
-    # Performance Monitoring Configuration
-    PERF_MONITORING_ENABLED = os.getenv("PERF_MONITORING_ENABLED", "true").lower() == "true"
-    SLOW_REQUEST_THRESHOLD_MS = float(os.getenv("SLOW_REQUEST_THRESHOLD_MS", "1500.0"))
-    SLOW_DB_THRESHOLD_MS = float(os.getenv("SLOW_DB_THRESHOLD_MS", "100.0"))
-    PERF_WINDOW_SIZE = int(os.getenv("PERF_WINDOW_SIZE", "250"))
     # Flask Debug Configuration (fail-closed in production)
     _raw_debug = os.getenv("FLASK_DEBUG", "").strip().lower()
     _is_prod = (
