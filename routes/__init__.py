@@ -1522,6 +1522,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.founder_path import founder_path_bp
+    app.register_blueprint(founder_path_bp)
     from blueprints.internship_stipend import internship_stipend_bp
     app.register_blueprint(internship_stipend_bp)
     from blueprints.offer_extension import offer_extension_bp
