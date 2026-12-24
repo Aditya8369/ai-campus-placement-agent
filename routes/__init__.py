@@ -1516,6 +1516,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.language_checker import language_checker_bp
+    app.register_blueprint(language_checker_bp)
     from blueprints.intro_video import intro_video_bp
     app.register_blueprint(intro_video_bp)
     from blueprints.ats_percentile import ats_percentile_bp
