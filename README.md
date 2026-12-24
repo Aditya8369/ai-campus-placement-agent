@@ -227,10 +227,10 @@ Clean, single-column resume builder generating compliant DOCX and PDF files fill
 
 ## Tech Stack
 
-* **Frontend**: HTML5, CSS3, JavaScript, Bootstrap 5 (Material/Glassmorphism theme)
-* **Backend**: Python, Flask, SQLite (for persistence of analyses & interview sessions)
-* **AI Core**: Google Gen AI Python SDK (`google-genai`), Gemini API (Central model selection: `gemini-2.5-flash`)
-* **Utilities**: PyPDF2 (PDF parsing), ReportLab (PDF compiling), python-dotenv (environment variables)
+* **Frontend**: HTML5, CSS3, JavaScript (ES Modules), Bootstrap 5.3 (light/dark theme), Font Awesome 6
+* **Backend**: Python 3.11+, Flask (blueprints & REST API `/api/v1/`), SQLite (default local) & PostgreSQL (`DATABASE_URL` production)
+* **AI Core**: Google Gen AI Python SDK (`google-genai`), Gemini API (default `gemini-2.5-flash`) with pluggable/local provider support
+* **Documents & Utilities**: PyPDF2 / `python-docx` (resume parsing), ReportLab (PDF report generation), `python-dotenv` (env config), `pytest`, `vitest`, `eslint`, `stylelint`, `flake8`, `black`
 
 ---
 
