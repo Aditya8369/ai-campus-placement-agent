@@ -1522,6 +1522,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.weekly_targets import weekly_targets_bp
+    app.register_blueprint(weekly_targets_bp)
     from blueprints.boolean_search import boolean_search_bp
     app.register_blueprint(boolean_search_bp)
     from blueprints.careers_watcher import careers_watcher_bp
