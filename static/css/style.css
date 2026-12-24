@@ -5803,3 +5803,24 @@ html.table-density-compact .table-density-target .btn-sm {
   color: #0f172a;
   outline-color: #fde047;
 }
+
+/* Revised Resume Draft Preview Highlights (#2720) */
+.revised-draft-line {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.revised-draft-highlight {
+  background-color: #fef3c7;
+  color: #0f172a;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.25rem;
+  border: 1px solid #f59e0b;
+}
+
+.revised-draft-removed {
+  color: #b91c1c;
+  opacity: 0.8;
+}

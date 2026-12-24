@@ -5466,7 +5466,7 @@
       {% if br and br.has_bullets %}
       <div class="row g-4" id="bulletRewritesList">
         {% for b in br.bullets %}
-        <div class="col-12 bullet-rewrite-card-wrapper">
+        <div class="col-12 bullet-rewrite-card-wrapper" data-suggestion-id="sug-{{ loop.index0 }}">
           <div class="card border rounded-4 shadow-xs overflow-hidden">
             <div
               class="card-header bg-light py-2 px-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -5561,7 +5561,27 @@
                       </div>
                     </div>
                     <div
-                      class="d-flex justify-content-end align-items-center mt-2 pt-2 border-top border-success border-opacity-10">
+                      class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top border-success border-opacity-10">
+                      <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge bg-secondary-subtle text-dark border rounded-pill px-2 py-1 small suggestion-decision-badge">
+                          Pending Review
+                        </span>
+                        <button type="button"
+                          class="btn btn-sm btn-success rounded-pill px-3 py-1 btn-accept-rewrite"
+                          data-suggestion-id="sug-{{ loop.index0 }}">
+                          <i class="fa-solid fa-check me-1" aria-hidden="true"></i> Accept
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 btn-reject-rewrite"
+                          data-suggestion-id="sug-{{ loop.index0 }}">
+                          <i class="fa-solid fa-xmark me-1" aria-hidden="true"></i> Reject
+                        </button>
+                        <button type="button"
+                          class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 btn-revert-rewrite d-none"
+                          data-suggestion-id="sug-{{ loop.index0 }}">
+                          <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Revert
+                        </button>
+                      </div>
                       <button type="button"
                         class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 btn-copy-bullet-rewrite"
                         data-copy-text="{{ b.suggested_rewrite|e }}" title="Copy suggested bullet to clipboard"
@@ -5577,6 +5597,41 @@
         </div>
         {% endfor %}
       </div>
+
+      <!-- Revised Resume Draft Card (#2720) -->
+      <section class="card border rounded-4 p-4 mt-4 bg-light" id="revisedResumeDraftCard" aria-labelledby="revisedDraftHeading">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-1" id="revisedDraftHeading">
+              <i class="fa-solid fa-file-lines text-primary me-2" aria-hidden="true"></i>Revised Plain-Text Resume Draft
+            </h5>
+            <p class="small text-muted mb-0">
+              Applies only accepted rewrites with every change highlighted. Your original resume is preserved and never overwritten.
+            </p>
+          </div>
+          <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-2 small" id="revisedDraftAppliedBadge">
+            0 of {{ br.bullets|length }} Suggestions Applied
+          </span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" id="btnAcceptAllRewrites">
+            <i class="fa-solid fa-check-double me-1" aria-hidden="true"></i> Accept All
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnRevertAllRewrites">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Revert All
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnCopyRevisedDraft">
+            <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Plain Text Draft
+          </button>
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="btnDownloadRevisedDraftTxt">
+            <i class="fa-solid fa-file-arrow-down me-1" aria-hidden="true"></i> Download Draft (.txt)
+          </button>
+        </div>
+
+        <div id="revisedResumeDraftPreview" class="p-3 bg-white border rounded-3" role="region" aria-label="Highlighted revised resume draft preview" aria-live="polite"></div>
+        <script id="originalResumeDraftSource" type="application/json">{{ (draft_source_payload if draft_source_payload is defined else {'analysis_id': analysis_id, 'original_text': '', 'suggestions': []})|tojson }}</script>
+      </section>
       {% else %}
       <!-- Helpful Empty State when no bullets found in experience or projects -->
       <div class="p-4 bg-light rounded-4 text-center" id="emptyBulletRewritesNotice">
@@ -6051,6 +6106,41 @@
         </div>
         {% endfor %}
       </div>
+
+      <!-- Revised Resume Draft Card (#2720) -->
+      <section class="card border rounded-4 p-4 mt-4 bg-light" id="revisedResumeDraftCard" aria-labelledby="revisedDraftHeading">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-1" id="revisedDraftHeading">
+              <i class="fa-solid fa-file-lines text-primary me-2" aria-hidden="true"></i>Revised Plain-Text Resume Draft
+            </h5>
+            <p class="small text-muted mb-0">
+              Applies only accepted rewrites with every change highlighted. Your original resume is preserved and never overwritten.
+            </p>
+          </div>
+          <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-2 small" id="revisedDraftAppliedBadge">
+            0 of {{ br.bullets|length }} Suggestions Applied
+          </span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3" id="btnAcceptAllRewrites">
+            <i class="fa-solid fa-check-double me-1" aria-hidden="true"></i> Accept All
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnRevertAllRewrites">
+            <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Revert All
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" id="btnCopyRevisedDraft">
+            <i class="fa-regular fa-copy me-1" aria-hidden="true"></i> Copy Plain Text Draft
+          </button>
+          <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="btnDownloadRevisedDraftTxt">
+            <i class="fa-solid fa-file-arrow-down me-1" aria-hidden="true"></i> Download Draft (.txt)
+          </button>
+        </div>
+
+        <div id="revisedResumeDraftPreview" class="p-3 bg-white border rounded-3" role="region" aria-label="Highlighted revised resume draft preview" aria-live="polite"></div>
+        <script id="originalResumeDraftSource" type="application/json">{{ (draft_source_payload if draft_source_payload is defined else {'analysis_id': analysis_id, 'original_text': '', 'suggestions': []})|tojson }}</script>
+      </section>
       {% else %}
       <div class="p-4 bg-light rounded-4 text-center text-muted">
         <i class="fa-solid fa-magnifying-glass mb-2 fa-2x text-secondary opacity-50"></i>
