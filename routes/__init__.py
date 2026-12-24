@@ -1522,6 +1522,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.freelance_guide import freelance_guide_bp
+    app.register_blueprint(freelance_guide_bp)
     from blueprints.answer_shortener import answer_shortener_bp
     app.register_blueprint(answer_shortener_bp)
     from blueprints.adaptive_aptitude import adaptive_aptitude_bp

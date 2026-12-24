@@ -2596,11 +2596,18 @@
             <h5 class="fw-bold mb-1">Building a Strong Resume Without Formal Work Experience</h5>
             <p class="text-secondary small mb-0" id="noExpBannerMessage">{{ neg.banner_message }}</p>
           </div>
-          <button type="button" id="btnToggleNoExpMode"
-            class="btn btn-sm btn-outline-secondary rounded-pill px-3"
-            data-active="{{ 'true' if neg.active else 'false' }}">
-            {{ 'Switch Off Guidance Mode' if neg.active else 'Enable Guidance Mode' }}
-          </button>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ neg.freelance_guide_url|default('/freelance-guide') }}"
+              class="btn btn-sm btn-outline-primary rounded-pill px-3"
+              id="btnNoExpFreelanceGuideLink">
+              <i class="fa-solid fa-laptop-code me-1"></i>{{ neg.freelance_guide_label|default('Freelance & Side-Project Guide') }}
+            </a>
+            <button type="button" id="btnToggleNoExpMode"
+              class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+              data-active="{{ 'true' if neg.active else 'false' }}">
+              {{ 'Switch Off Guidance Mode' if neg.active else 'Enable Guidance Mode' }}
+            </button>
+          </div>
         </div>
         {% if neg.active and neg.categories %}
         <div class="row g-3" id="noExpGuidanceCategories">
@@ -2776,6 +2783,13 @@
               <p class="mb-0 small text-dark">
                 <strong>Recommended Fix:</strong> {{ breakdown.hurts_most.suggestion }}
               </p>
+              {% if breakdown.hurts_most.guide_url %}
+              <div class="mt-2">
+                <a href="{{ breakdown.hurts_most.guide_url }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                  <i class="fa-solid fa-laptop-code me-1"></i>{{ breakdown.hurts_most.guide_label|default('Open Freelance & Side-Project Guide') }}
+                </a>
+              </div>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -5270,6 +5284,9 @@
                       </button>
                     </div>
                     <p class="mb-0 small text-dark">{{ analysis.results.resume_analysis.experience_feedback }}</p>
+                    <a href="/freelance-guide" class="small text-decoration-none d-inline-block mt-1">
+                      <i class="fa-solid fa-laptop-code me-1"></i>No internships yet? Turn freelance &amp; side projects into resume experience &rarr;
+                    </a>
                   </div>
 
                   <!-- Per-Project Rubric Breakdown -->
