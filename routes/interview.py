@@ -575,12 +575,16 @@ def interview(analysis_id: str) -> str:
             isinstance(q, dict) and (q.get("jd_mode") or q.get("target_requirement"))
             for q in (interview_session.get("questions") or [])
         )
+    from utils.interview_confidence_timeline import build_confidence_clarity_timeline
+    confidence_timeline = build_confidence_clarity_timeline(
+        (interview_session or {}).get("answers") or []
     )
 
     return render_template(
         "interview.html",
         interview=interview_session,
         session_summary=session_summary,
+        confidence_timeline=confidence_timeline,
         analysis_id=analysis_id,
         session_id=session_id,
         active_round=active_round,
@@ -1092,6 +1096,8 @@ def submit_interview_answer(analysis_id: str):
         except Exception as e_fc:
             logger.warning(f"Could not record interview flashcard for low score: {e_fc}")
 
+        from utils.interview_confidence_timeline import build_confidence_clarity_timeline
+
         result_payload = {
             "evaluation": evaluation_results,
             "bookmark_mastery": bookmark_mastery,
@@ -1110,6 +1116,7 @@ def submit_interview_answer(analysis_id: str):
             "time_display": time_display,
             "elapsed_seconds": elapsed_seconds,
             "word_count": word_count,
+            "confidence_timeline": build_confidence_clarity_timeline(answers_list),
         }
 
         if is_completed:
@@ -1308,6 +1315,36 @@ def api_get_interview_breakdown(session_id: str):
     except Exception as e:
         logger.error(f"Error computing performance breakdown for {session_id}: {e}")
         return jsonify({"status": "error", "message": "Failed to compute performance breakdown."}), 500
+
+
+@interview_bp.route("/api/interview/<session_id>/confidence-timeline", methods=["GET"])
+def api_get_interview_confidence_timeline(session_id: str):
+    """
+    Returns per-answer tone, confidence, clarity, and delivery-energy timeline
+    data for an interview session (#2725).
+    Enforces a minimum of 3 answers before returning timeline chart points.
+    """
+    try:
+        session = get_interview_session(session_id)
+        if not session:
+            return jsonify({"status": "error", "message": "Interview session not found."}), 404
+
+        analysis_id = session.get("analysis_id")
+        if analysis_id:
+            analysis_record = get_analysis(analysis_id)
+            if analysis_record and not _is_student_authorized(analysis_record):
+                return jsonify({"status": "error", "message": "Interview session not found."}), 404
+
+        from utils.interview_confidence_timeline import build_confidence_clarity_timeline
+        timeline = build_confidence_clarity_timeline(session.get("answers", []))
+        return jsonify({
+            "status": "success",
+            "session_id": session_id,
+            **timeline,
+        }), 200
+    except Exception as e:
+        logger.error(f"Error computing confidence timeline for {session_id}: {e}")
+        return jsonify({"status": "error", "message": "Failed to compute confidence timeline."}), 500
 
 
 @interview_bp.route("/api/interview/<session_id>/pause", methods=["POST"])

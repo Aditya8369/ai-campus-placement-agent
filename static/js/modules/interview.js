@@ -15,6 +15,7 @@ import { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup } from "./comm
 import { handleRateLimitResponse, syncRateLimitFromHeaders, formatCountdown } from "./rate_limit.js";
 import { isReducedMotion } from "./motion.js";
 import { analyzeTranscriptDelivery } from "./speech_metrics.js";
+import { initConfidenceTimelineFromDom, renderConfidenceTimeline } from "./confidence_timeline.js";
 
 export { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup };
 
@@ -30,6 +31,7 @@ export { clearAllInterviewDrafts, initInterviewDraftLogoutCleanup };
  * - Dynamic verbal indicators evaluation (Verbal clarity, filler words, STAR method)
  */
 export function initMockInterview() {
+  initConfidenceTimelineFromDom();
   const chatForm = document.getElementById("chatForm");
   if (!chatForm) {
     if (document.getElementById("btnResetSession") || document.getElementById("inlineStrengthsWeaknessesCard")) {
@@ -1897,6 +1899,13 @@ export function initMockInterview() {
         ${retryBarHtml}
       `;
       appendChatBubble(feedbackText, "evaluation");
+
+      if (result.confidence_timeline) {
+        const timelineContainer = document.getElementById("confidenceTimelineContainer");
+        if (timelineContainer) {
+          renderConfidenceTimeline(timelineContainer, result.confidence_timeline);
+        }
+      }
 
       if (result.is_retry) {
         // Update all retry buttons and action bars for this question in the DOM
