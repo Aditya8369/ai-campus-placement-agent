@@ -561,6 +561,22 @@ def interview(analysis_id: str) -> str:
     if interview_session and interview_session.get("completed") and interview_session.get("answers"):
         session_summary = live_interview_agent.calculate_session_summary(interview_session["answers"])
 
+    from utils.jd_mock_interview_service import MAX_JD_LENGTH
+    from utils.database import get_saved_job_descriptions
+
+    current_sid = _get_current_student_id()
+    try:
+        saved_jds = get_saved_job_descriptions(current_sid) if current_sid else []
+    except Exception:
+        saved_jds = []
+    is_jd_mode = bool(
+        interview_session
+        and any(
+            isinstance(q, dict) and (q.get("jd_mode") or q.get("target_requirement"))
+            for q in (interview_session.get("questions") or [])
+        )
+    )
+
     return render_template(
         "interview.html",
         interview=interview_session,
@@ -581,7 +597,81 @@ def interview(analysis_id: str) -> str:
         data_ml_summary=data_ml_summary,
         selected_managerial_theme=selected_managerial_theme,
         managerial_summary=managerial_summary,
+        saved_job_descriptions=saved_jds,
+        jd_max_length=MAX_JD_LENGTH,
+        is_jd_mode=is_jd_mode,
     )
+
+
+@interview_bp.route("/interview/<analysis_id>/jd-mode", methods=["POST"])
+@interview_bp.route("/api/interview/<analysis_id>/jd-mode", methods=["POST"])
+def api_start_jd_mock_interview(analysis_id: str):
+    """
+    Creates a Job-Description-targeted mock interview session (8-10 mixed Technical
+    and Behavioral questions referencing JD requirements) after validating length
+    limits and stripping personal contact details before the AI call (#987).
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Parent analysis not found."}), 404
+
+    payload = request.get_json(silent=True) if request.is_json else request.form.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+
+    from utils.database import get_saved_job_description_by_id
+    from utils.interview_difficulty_service import normalize_difficulty
+    from utils.interviewer_style_service import apply_interviewer_style_to_questions, normalize_style_id
+    from utils.jd_mock_interview_service import JDInterviewError, generate_jd_interview_questions
+
+    student_id = _get_current_student_id() or analysis_record.get("student_id") or ""
+    saved_jd_id = str(payload.get("saved_jd_id") or "").strip()
+    raw_jd = str(payload.get("job_description") or "")
+    role_title = str(payload.get("role_title") or analysis_record.get("target_role") or "Target Role")
+    company_name = str(payload.get("company_name") or analysis_record.get("company_name") or "Target Company")
+
+    if saved_jd_id:
+        saved = get_saved_job_description_by_id(saved_jd_id, student_id)
+        if not saved:
+            return jsonify({"success": False, "error": "Saved job description not found."}), 404
+        raw_jd = str(saved.get("description") or "")
+        role_title = str(saved.get("role_title") or role_title)
+        company_name = str(saved.get("company_name") or company_name)
+
+    difficulty = normalize_difficulty(payload.get("difficulty"))
+    style = normalize_style_id(payload.get("interviewer_style") or flask_session.get("interviewer_style") or "friendly")
+
+    try:
+        generated = generate_jd_interview_questions(
+            job_description=raw_jd,
+            role_title=role_title,
+            company_name=company_name,
+            question_count=payload.get("question_count", 8),
+            difficulty=difficulty,
+        )
+    except JDInterviewError as exc:
+        return jsonify({"success": False, "error": exc.message}), exc.status_code
+
+    styled_questions = apply_interviewer_style_to_questions(generated["questions"], style)
+    jd_session_id = f"{analysis_id}_jd_{uuid.uuid4().hex[:8]}"
+    create_interview_session(
+        interview_id=jd_session_id,
+        analysis_id=analysis_id,
+        questions_list=styled_questions,
+        interviewer_style=style,
+    )
+    redirect_url = f"/interview/{analysis_id}?session_id={jd_session_id}"
+    return jsonify(
+        {
+            "success": True,
+            "session_id": jd_session_id,
+            "redirect_url": redirect_url,
+            "questions": styled_questions,
+            "question_count": len(styled_questions),
+            "redaction_summary": generated["redaction_summary"],
+            "extracted_requirements": generated["extracted_requirements"],
+        }
+    ), 200
 
 
 @interview_bp.route("/api/interview/managerial-questions", methods=["GET"])

@@ -2008,6 +2008,7 @@ export function initMockInterview() {
               </div>
             </div>
             <div class="fw-semibold text-dark fs-6 lh-base">${escapeHtml(nextQ.question)}</div>
+            ${nextQ.target_requirement ? `<div class="mt-2 pt-2 border-top small text-secondary jd-target-requirement-badge"><span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">${escapeHtml(nextQ.requirement_category || "JD Requirement")}</span><strong>Targets JD Requirement:</strong> ${escapeHtml(nextQ.target_requirement)}</div>` : ""}
             ${nextGuidanceHtml}
           `;
           const newBubble = appendChatBubble(nextBubbleHtml, "question");

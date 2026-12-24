@@ -297,7 +297,52 @@
               <a href="/interview/{{ analysis_id }}?round=Managerial{% if selected_difficulty and selected_difficulty != 'Intermediate' %}&difficulty={{ selected_difficulty }}{% endif %}" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if (active_round is defined and active_round == 'Managerial') else 'btn-outline-secondary border-0' }}" id="btnSelectManagerialRound">
                 <i class="fa-solid fa-user-check me-1"></i> Managerial Round (5 Qs)
               </a>
+              <button type="button" class="btn btn-sm rounded-pill px-3 py-1 fw-semibold {{ 'btn-primary' if is_jd_mode else 'btn-outline-primary border-0' }}" id="btnToggleJdMode" data-bs-toggle="collapse" data-bs-target="#jdModeStartCard" aria-expanded="{{ 'true' if is_jd_mode else 'false' }}" aria-controls="jdModeStartCard">
+                <i class="fa-solid fa-file-lines me-1"></i> From Job Description (8-10 Qs)
+              </button>
             </nav>
+
+            <!-- Job-Description-Targeted Mock Interview Start Panel (#987) -->
+            <div class="collapse mt-2" id="jdModeStartCard">
+              <div class="card border-primary-subtle bg-light p-3 rounded-4 small">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-bold text-primary"><i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i> Target Role Mock Interview from Job Description</span>
+                  <span class="badge bg-success-subtle text-success border border-success-subtle">Personal contact details stripped before AI call</span>
+                </div>
+                <div id="jdModeErrorAlert" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+                <div class="row g-2 mb-2">
+                  <div class="col-md-8">
+                    <label for="jdSavedSelect" class="form-label small fw-semibold mb-1">Choose Saved Job Description (Optional)</label>
+                    <select id="jdSavedSelect" class="form-select form-select-sm">
+                      <option value="">-- Paste a new job description below --</option>
+                      {% for sjd in saved_job_descriptions|default([]) %}
+                      <option value="{{ sjd.id }}">{{ sjd.company_name }} — {{ sjd.role_title }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label for="jdQuestionCountSelect" class="form-label small fw-semibold mb-1">Questions (8-10)</label>
+                    <select id="jdQuestionCountSelect" class="form-select form-select-sm">
+                      <option value="8" selected>8 Questions (Tech + Behavioral)</option>
+                      <option value="9">9 Questions (Tech + Behavioral)</option>
+                      <option value="10">10 Questions (Tech + Behavioral)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="mb-2">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label for="jdPasteInput" class="form-label small fw-semibold mb-0">Job Description Text</label>
+                    <span class="text-muted" id="jdCharCounter">0 / {{ jd_max_length|default(6000) }} chars</span>
+                  </div>
+                  <textarea id="jdPasteInput" class="form-control form-control-sm" rows="4" maxlength="{{ jd_max_length|default(6000) }}" placeholder="Paste the target role responsibilities and required skills here..."></textarea>
+                </div>
+                <div class="d-flex justify-content-end">
+                  <button type="button" id="btnStartJdInterview" class="btn btn-primary btn-sm rounded-pill px-3">
+                    <i class="fa-solid fa-play me-1" aria-hidden="true"></i> Generate JD Mock Interview
+                  </button>
+                </div>
+              </div>
+            </div>
             {% if active_round is defined and active_round == 'Managerial' and managerial_summary is defined and managerial_summary %}
             <nav aria-label="Managerial round theme filter" class="d-flex flex-wrap gap-2 p-2 bg-light rounded-pill border mt-2" id="managerialThemeFilter">
               <span class="small fw-bold text-muted align-self-center ps-2 me-1">Focus Area:</span>
@@ -410,6 +455,12 @@
                   </div>
                 </div>
                 <div class="fw-medium text-dark lh-base fs-6">{{ ans.question }}</div>
+                {% if ans.target_requirement %}
+                <div class="mt-2 pt-1 border-top small text-muted jd-target-requirement-badge">
+                  <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">{{ ans.requirement_category|default('JD Requirement') }}</span>
+                  Targets: {{ ans.target_requirement }}
+                </div>
+                {% endif %}
               </div>
               <div class="chat-bubble chat-bubble-user">
                 <div class="small text-white-50 mb-1 fw-semibold"><i class="fa-solid fa-user me-1"></i> Your Response:</div>
@@ -756,6 +807,12 @@
                   </div>
                 </div>
                 <div id="currentQuestionText" class="fw-semibold text-dark fs-6 lh-base">{{ current_q.question }}</div>
+                {% if current_q.target_requirement %}
+                <div class="mt-2 pt-2 border-top small text-secondary jd-target-requirement-badge" id="currentQuestionJdTarget">
+                  <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">{{ current_q.requirement_category|default('JD Requirement') }}</span>
+                  <strong>Targets JD Requirement:</strong> {{ current_q.target_requirement }}
+                </div>
+                {% endif %}
                 {% if current_q.what_managers_look_for or current_q.answer_outline %}
                 <div class="mt-2 pt-2 border-top" id="managerialGuidanceWrap">
                   <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#managerialGuidanceCard" aria-expanded="false" aria-controls="managerialGuidanceCard" id="btnToggleManagerialGuidance">
@@ -2230,6 +2287,58 @@
           }
         } finally {
           submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      const pasteEl = document.getElementById("jdPasteInput");
+      const savedSel = document.getElementById("jdSavedSelect");
+      const countSel = document.getElementById("jdQuestionCountSelect");
+      const charCounter = document.getElementById("jdCharCounter");
+      const startBtn = document.getElementById("btnStartJdInterview");
+      const errBox = document.getElementById("jdModeErrorAlert");
+      const maxLen = {{ jd_max_length|default(6000) }};
+      const csrfToken = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+      if (!startBtn) return;
+
+      function syncCount() {
+        if (pasteEl && charCounter) {
+          charCounter.textContent = pasteEl.value.length + " / " + maxLen + " chars";
+        }
+      }
+      if (pasteEl) pasteEl.addEventListener("input", syncCount);
+
+      startBtn.addEventListener("click", async function () {
+        if (errBox) {
+          errBox.classList.add("d-none");
+          errBox.textContent = "";
+        }
+        startBtn.disabled = true;
+        try {
+          const resp = await fetch("/api/interview/{{ analysis_id }}/jd-mode", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({
+              saved_jd_id: savedSel ? savedSel.value : "",
+              job_description: pasteEl ? pasteEl.value : "",
+              question_count: countSel ? Number(countSel.value || 8) : 8,
+              difficulty: "{{ selected_difficulty|default('Intermediate') }}",
+              interviewer_style: "{{ current_style|default('friendly') }}"
+            })
+          });
+          const data = await resp.json().catch(function () { return {}; });
+          if (!resp.ok || !data.redirect_url) {
+            if (errBox) {
+              errBox.textContent = data.error || "Unable to start JD-targeted interview.";
+              errBox.classList.remove("d-none");
+            }
+            return;
+          }
+          window.location.href = data.redirect_url;
+        } finally {
+          startBtn.disabled = false;
         }
       });
     })();
