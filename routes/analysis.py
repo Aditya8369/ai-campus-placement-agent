@@ -2546,6 +2546,25 @@ def dashboard(analysis_id: str) -> str:
         due_contact_followups = []
 
     # Prepare ATS Score Confidence Indicator (#598)
+    ats_peer_percentile = None
+    try:
+        from utils.ats_percentile_service import (
+            get_anonymized_bucket_percentile,
+            sync_latest_ats_contribution_if_opted_in,
+        )
+        ra_score = (results.get("resume_analysis") or {}).get("ats_score")
+        bd_score = (results.get("ats_breakdown") or {}).get("total_score")
+        eff_ats = bd_score if bd_score is not None else ra_score
+        if current_uid and eff_ats is not None:
+            sync_latest_ats_contribution_if_opted_in(student_id=str(current_uid), ats_score=eff_ats)
+        if eff_ats is not None:
+            ats_peer_percentile = get_anonymized_bucket_percentile(
+                ats_score=eff_ats,
+                student_id=str(current_uid) if current_uid else None,
+            )
+    except Exception as pct_err:
+        logger.warning(f"Error computing anonymized ATS peer percentile: {pct_err}")
+
     try:
         from utils.ats_confidence_service import calculate_ats_score_confidence
         ats_confidence = calculate_ats_score_confidence(
@@ -2724,6 +2743,7 @@ def dashboard(analysis_id: str) -> str:
         skill_refresh_summary=skill_refresh_summary,
         selected_degree_track=selected_degree_track,
         degree_skill_gap=degree_skill_gap,
+        ats_peer_percentile=ats_peer_percentile,
     )
 
     return jsonify({
