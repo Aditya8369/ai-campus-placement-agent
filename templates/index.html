@@ -110,6 +110,9 @@
             <li><a class="dropdown-item" href="/aptitude/non-verbal">
               <i class="fa-solid fa-shapes me-2 text-primary"></i>Non-Verbal Reasoning (SVG)
             </a></li>
+            <li><a class="dropdown-item" href="/typing-test">
+              <i class="fa-solid fa-keyboard me-2 text-primary"></i>Timed Typing Test Practice
+            </a></li>
             {% endif %}
             <li><a class="dropdown-item" href="/interview-puzzles">
               <i class="fa-solid fa-puzzle-piece me-2 text-primary"></i>Interview Logical Puzzles
@@ -1631,7 +1634,30 @@
     </div>
   </section>
 
-  </main>
+    <script>
+    (function () {
+      var fileInput = document.querySelector('input[type="file"]');
+      if (!fileInput) return;
+      var warn = document.createElement("div");
+      warn.id = "resumeFilenameWarning";
+      warn.className = "alert alert-warning py-2 px-3 small mt-2 d-none";
+      warn.setAttribute("role", "status");
+      warn.setAttribute("aria-live", "polite");
+      fileInput.insertAdjacentElement("afterend", warn);
+      fileInput.addEventListener("change", function () {
+        var f = fileInput.files && fileInput.files[0];
+        if (!f) { warn.classList.add("d-none"); return; }
+        var name = String(f.name || "");
+        if (/(final|copy|draft|new|v\d+|\(\d+\))/i.test(name)) {
+          warn.textContent = "Filename tip: '" + name + "' looks like a draft. Consider renaming to FirstName_LastName_Resume.pdf before applying.";
+          warn.classList.remove("d-none");
+        } else {
+          warn.classList.add("d-none");
+        }
+      });
+    })();
+  </script>
+</main>
 
   <dialog id="analysisReviewDialog" class="rounded-4 border shadow p-0" aria-labelledby="analysisReviewTitle" aria-describedby="analysisReviewPrivacy" style="position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: 0; overflow: auto;">
     <div class="p-4">
