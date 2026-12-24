@@ -52,7 +52,7 @@ When using this application:
 ### Known Security Considerations
 
 - **API Key Management**: Users must provide their own Gemini API key via environment variables
-- **File Uploads**: PDF uploads are validated and restricted to `.pdf` extensions
+- **File Uploads**: Resume uploads are restricted to `.pdf` and `.docx` files and validated using both extension checks and magic-byte content inspection (`%PDF-` / ZIP/OOXML signature checks).
 - **Database**: SQLite is used for development. For production, consider PostgreSQL or MySQL with proper authentication
 - **Session Management**: Flask secret keys should be set to strong, random values in production
 
@@ -124,3 +124,9 @@ If push protection blocks a commit locally, remove the secret from the staged/co
 - [Python Security Documentation](https://docs.python.org/3/library/security_warnings.html)
 
 Thank you for helping keep the AI Campus Placement Agent and its users safe!
+
+---
+
+### Supported Versions Policy
+
+The active release version is defined dynamically in `utils/version.py`. Security fixes are applied to the latest released version on `main`. Older snapshots and forks should upgrade to the current version reported by `utils/version.py` (also displayed in the app footer badge).
