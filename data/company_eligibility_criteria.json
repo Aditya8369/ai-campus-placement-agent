@@ -180,6 +180,13 @@
     {
       "name": "Flipkart",
       "role": "Software Development Engineer (SDE)",
+      "name": "Capgemini",
+      "role": "Software Analyst / Senior Analyst",
+      "min_tenth_pct": 60,
+      "min_twelfth_pct": 60,
+      "min_degree_pct": 60,
+      "max_active_backlogs": 0,
+      "backlog_policy": "No active backlogs allowed at the time of drive",
       "name": "Adobe",
       "role": "Member of Technical Staff",
       "min_tenth_pct": 60,
@@ -192,6 +199,8 @@
         "IT",
         "ECE",
         "EEE",
+        "MECH",
+        "CIVIL",
         "AI_DS"
       ],
       "last_updated": "2026-12-24"
