@@ -322,6 +322,49 @@
       "Be confident explaining your final-year project and your exact contribution.",
       "Revise SQL joins, normalization, and basic OOP concepts thoroughly.",
       "Show flexibility regarding work locations, shifts, and learning new technologies."
+  "Deloitte": {
+    "company_name": "Deloitte",
+    "typical_rounds": [
+      "Round 1: Online Assessment (Aptitude, Language Skills & Technical MCQs)",
+      "Round 2: Group Discussion / Just-A-Minute (JAM) or Case Exercise",
+      "Round 3: Technical + Case Interview (Consulting Mindset, SQL, Cloud/Data & Projects)",
+      "Round 4: HR / Partner Round (Values, Client Focus & Career Alignment)"
+    ],
+    "commonly_tested_topics": [
+      "Business & Technology Case Reasoning",
+      "SQL Queries, Data Modeling & Analytics Basics",
+      "Cloud Computing & Modern Web Fundamentals",
+      "Communication, Structured Storytelling & JAM",
+      "Resume Deep-Dive & Measurable Project Impact",
+      "Deloitte Core Values & Consulting Fit"
+    ],
+    "preparation_tips": [
+      "Structure case and project answers clearly: Problem -> Approach -> Solution -> Impact.",
+      "Brush up on SQL aggregations, window functions, and basic data analysis.",
+      "Practice speaking concisely and collaboratively in group discussions.",
+      "Highlight adaptability, stakeholder empathy, and ownership in behavioral rounds."
+  "Zoho": {
+    "company_name": "Zoho",
+    "typical_rounds": [
+      "Round 1: Aptitude & C/Java Output Prediction Screening",
+      "Round 2: Basic Programming Round (5-6 Hands-On Logic & String/Array Problems)",
+      "Round 3: Advanced Programming Round (Console-Based Mini Application / LLD)",
+      "Round 4: Technical Interview (DSA, Memory/Pointers, System Design & Projects)",
+      "Round 5: HR Round (Long-Term Vision, Ownership & Culture Fit)"
+    ],
+    "commonly_tested_topics": [
+      "Output Tracing (Pointers, Recursion, Loops, Scope)",
+      "Arrays, Strings, Matrices & Pattern Printing",
+      "Low-Level Design (Mini Apps like Taxi Booking / Railway Reservation / Snake)",
+      "HashMaps, Trees, Greedy & Dynamic Programming",
+      "Clean Modular Code Without Heavy Library Shortcuts",
+      "Product Engineering & Debugging Mindset"
+    ],
+    "preparation_tips": [
+      "Practice writing clean, bug-free console applications using pure core language constructs.",
+      "Focus heavily on edge cases, input validation, and modular OOP design in Round 3.",
+      "Master pointer/recursion output prediction for Round 1 screening.",
+      "Avoid relying blindly on built-in shortcuts — be ready to implement logic from scratch."
     ],
     "last_updated": "2026-12-24",
     "source": "Campus Placement Archives & Verified Interview Experiences",
