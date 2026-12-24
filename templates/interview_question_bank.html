@@ -106,7 +106,12 @@
         </p>
       </div>
       <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
-        <div class="d-inline-flex gap-2">
+        <div class="d-inline-flex flex-wrap gap-2 justify-content-lg-end">
+          {% if is_admin %}
+            <a href="/interview/question-bank?include_disabled={{ 'false' if include_disabled else 'true' }}" class="btn btn-outline-secondary rounded-pill px-3 py-2 btn-sm fw-semibold shadow-sm" id="btnToggleDisabledQuestions">
+              <i class="fa-solid fa-eye{{ '-slash' if include_disabled else '' }} me-1"></i> {{ 'Hide Disabled' if include_disabled else 'Show Disabled (Admin)' }}
+            </a>
+          {% endif %}
           <button type="button" class="btn btn-outline-warning rounded-pill px-3 py-2 btn-sm fw-semibold shadow-sm" id="btnOpenFavoritesModal" data-bs-toggle="modal" data-bs-target="#favoritesModal">
             <i class="fa-solid fa-star text-warning me-1"></i> Favorites (<span id="favCountBadge">{{ session_favorites|length }}</span>)
           </button>
@@ -281,8 +286,12 @@
               {% endif %}
             </div>
 
-            <!-- Favorite Toggle Button -->
-            <div>
+            <!-- Favorite & History Actions (#2722) -->
+            <div class="d-flex align-items-center gap-2">
+              <a href="/interview/question-bank/{{ q.id }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1" title="View edit history and details">
+                <i class="fa-solid fa-clock-rotate-left me-1"></i>
+                History{% if history_counts is defined and history_counts.get(q.id) %} ({{ history_counts.get(q.id) }}){% endif %}
+              </a>
               {% set is_fav = q.id in session_favorites %}
               <button type="button" class="btn btn-sm rounded-pill px-3 py-1 btn-toggle-favorite {% if is_fav %}btn-fav-active{% else %}btn-outline-secondary{% endif %}"
                 data-question-id="{{ q.id }}"

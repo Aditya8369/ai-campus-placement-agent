@@ -4493,3 +4493,361 @@ def api_placement_qa_report_post(target_type: str, target_id: str):
         return jsonify(ve.to_dict()), 400
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
+
+
+# ---------------------------------------------------------------------------
+# Searchable Interview Question Bank, Edit History & Admin Versioning (#759, #2722)
+# ---------------------------------------------------------------------------
+
+def _is_question_bank_admin() -> bool:
+    """Strict admin check for question editing, disabling, and restoration (#2722)."""
+    admin_key = request.headers.get("X-Admin-Key") or request.args.get("admin_key")
+    if admin_key and admin_key == config.ADMIN_SECRET_KEY:
+        return True
+    user_role = flask_session.get("role") or flask_session.get("user", {}).get("role")
+    return bool(user_role == "admin" or flask_session.get("is_admin"))
+
+
+def _resolve_question_bank_admin_actor(payload: Optional[Dict[str, Any]] = None) -> str:
+    data = payload if isinstance(payload, dict) else {}
+    return str(
+        request.headers.get("X-Admin-Actor")
+        or data.get("admin_id")
+        or flask_session.get("user_id")
+        or flask_session.get("username")
+        or flask_session.get("user", {}).get("email")
+        or "admin"
+    ).strip()
+
+
+@interview_bp.route("/interview/question-bank", methods=["GET"])
+@interview_bp.route("/question-bank", methods=["GET"])
+def view_question_bank():
+    """
+    Renders the searchable interview question bank with tag filters,
+    short answer outlines, session favorites, and admin edit/history links (#759, #2722).
+    Disabled questions are omitted from student practice unless an admin passes include_disabled=true.
+    """
+    from utils.question_bank_service import question_bank_service
+    from utils.question_edit_history_service import get_question_history_counts
+
+    is_admin = _is_question_bank_admin()
+    include_disabled = is_admin and request.args.get("include_disabled", "").lower() in ("true", "1", "yes")
+
+    query = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip() or None
+    difficulty = request.args.get("difficulty", "").strip() or None
+    role = request.args.get("role", "").strip() or None
+    tag = request.args.get("tag", "").strip() or None
+
+    filtered_questions = question_bank_service.search_and_filter(
+        query=query,
+        category=category,
+        difficulty=difficulty,
+        role=role,
+        tag=tag,
+        include_disabled=include_disabled,
+    )
+
+    filter_options = question_bank_service.get_filter_options()
+    session_favorites = flask_session.get("interview_question_favorites", [])
+    history_counts = get_question_history_counts()
+
+    return render_template(
+        "interview_question_bank.html",
+        questions=filtered_questions,
+        filter_options=filter_options,
+        current_query=query,
+        current_category=category or "all",
+        current_difficulty=difficulty or "all",
+        current_role=role or "all",
+        current_tag=tag or "all",
+        session_favorites=session_favorites,
+        session_favorites_json=json.dumps(session_favorites),
+        total_matching=len(filtered_questions),
+        is_admin=is_admin,
+        include_disabled=include_disabled,
+        history_counts=history_counts,
+    )
+
+
+@interview_bp.route("/interview/question-bank/<question_id>", methods=["GET"])
+def view_question_bank_detail(question_id: str):
+    """
+    Dedicated Question Detail & Edit History page (#2722).
+    Shows the latest question state and full edit/disable/restore history
+    (remaining accessible even when the question is disabled from practice).
+    Admin-only controls are shown only to verified admins.
+    """
+    from utils.question_bank_service import question_bank_service
+    from utils.question_edit_history_service import get_question_history
+
+    question = question_bank_service.get_question_by_id(question_id, include_disabled=True)
+    history = get_question_history(question_id)
+    if not question and not history:
+        return jsonify({"success": False, "error": "Question not found"}), 404
+
+    if not question and history:
+        question = history[0].get("after") or history[0].get("before") or {"id": question_id}
+
+    return render_template(
+        "question_detail.html",
+        question=question,
+        history=history,
+        is_admin=_is_question_bank_admin(),
+    )
+
+
+@interview_bp.route("/api/interview/question-bank", methods=["GET"])
+def api_get_question_bank():
+    """Returns filtered active questions (disabled questions excluded from practice)."""
+    from utils.question_bank_service import question_bank_service
+
+    is_admin = _is_question_bank_admin()
+    include_disabled = is_admin and request.args.get("include_disabled", "").lower() in ("true", "1", "yes")
+
+    query = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip() or None
+    difficulty = request.args.get("difficulty", "").strip() or None
+    role = request.args.get("role", "").strip() or None
+    tag = request.args.get("tag", "").strip() or None
+
+    filtered_questions = question_bank_service.search_and_filter(
+        query=query,
+        category=category,
+        difficulty=difficulty,
+        role=role,
+        tag=tag,
+        include_disabled=include_disabled,
+    )
+
+    favorites = flask_session.get("interview_question_favorites", [])
+    return jsonify({
+        "success": True,
+        "total": len(filtered_questions),
+        "questions": filtered_questions,
+        "favorites": favorites,
+        "active_filters": {
+            "query": query,
+            "category": category or "all",
+            "difficulty": difficulty or "all",
+            "role": role or "all",
+            "tag": tag or "all",
+        },
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/filters", methods=["GET"])
+def api_get_question_bank_filters():
+    """Returns dynamic filter options for active questions (#759)."""
+    from utils.question_bank_service import question_bank_service
+
+    return jsonify({
+        "success": True,
+        "filter_options": question_bank_service.get_filter_options(),
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/<question_id>", methods=["GET"])
+def api_get_question_bank_item(question_id: str):
+    """Retrieves an active practice question by ID (excludes disabled unless admin passes include_disabled=true)."""
+    from utils.question_bank_service import question_bank_service
+
+    include_disabled = (
+        _is_question_bank_admin()
+        and request.args.get("include_disabled", "").lower() in ("true", "1", "yes")
+    )
+    q = question_bank_service.get_question_by_id(question_id, include_disabled=include_disabled)
+    if not q:
+        return jsonify({"success": False, "error": "Question not found"}), 404
+    favorites = flask_session.get("interview_question_favorites", [])
+    return jsonify({
+        "success": True,
+        "question": q,
+        "is_favorite": q.get("id") in favorites,
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/<question_id>/history", methods=["GET"])
+def api_get_question_bank_history(question_id: str):
+    """Returns full edit/disable/restore history for a question, including disabled ones (#2722)."""
+    from utils.question_bank_service import question_bank_service
+    from utils.question_edit_history_service import get_question_history
+
+    question = question_bank_service.get_question_by_id(question_id, include_disabled=True)
+    history = get_question_history(question_id)
+    if not question and not history:
+        return jsonify({"success": False, "error": "Question not found"}), 404
+
+    return jsonify({
+        "success": True,
+        "question_id": question_id,
+        "is_enabled": bool(question.get("is_enabled", True)) if question else False,
+        "question": question,
+        "history": history,
+    }), 200
+
+
+@interview_bp.route("/api/admin/questions/<question_id>/edit", methods=["POST"])
+@interview_bp.route("/api/interview/question-bank/<question_id>/edit", methods=["POST"])
+def api_admin_edit_question(question_id: str):
+    """Admin-only endpoint to edit a question and record before/after history (#2722)."""
+    if not _is_question_bank_admin():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    admin_id = _resolve_question_bank_admin_actor(payload)
+    reason = str(payload.get("reason") or "").strip()
+
+    from utils.question_edit_history_service import edit_question
+
+    try:
+        result = edit_question(
+            question_id=question_id,
+            updates=payload,
+            admin_id=admin_id,
+            reason=reason,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as ve:
+        msg = str(ve)
+        status_code = 404 if "not found" in msg.lower() else 400
+        return jsonify({"success": False, "error": msg}), status_code
+
+
+@interview_bp.route("/api/admin/questions/<question_id>/disable", methods=["POST"])
+@interview_bp.route("/api/interview/question-bank/<question_id>/disable", methods=["POST"])
+def api_admin_disable_question(question_id: str):
+    """Admin-only endpoint to disable a question without deleting it or its history (#2722)."""
+    if not _is_question_bank_admin():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    admin_id = _resolve_question_bank_admin_actor(payload)
+    reason = str(payload.get("reason") or "").strip()
+
+    from utils.question_edit_history_service import disable_question
+
+    try:
+        result = disable_question(
+            question_id=question_id,
+            admin_id=admin_id,
+            reason=reason,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 404
+
+
+@interview_bp.route("/api/admin/questions/<question_id>/restore", methods=["POST"])
+@interview_bp.route("/api/interview/question-bank/<question_id>/restore", methods=["POST"])
+def api_admin_restore_question(question_id: str):
+    """Admin-only endpoint to restore a disabled question or revert to a previous version (#2722)."""
+    if not _is_question_bank_admin():
+        return jsonify({"success": False, "error": "Unauthorized: Administrator access required."}), 403
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    admin_id = _resolve_question_bank_admin_actor(payload)
+    reason = str(payload.get("reason") or "").strip()
+    raw_ver = payload.get("target_version")
+    target_version = int(raw_ver) if raw_ver is not None and str(raw_ver).strip() != "" else None
+
+    from utils.question_edit_history_service import restore_question
+
+    try:
+        result = restore_question(
+            question_id=question_id,
+            target_version=target_version,
+            admin_id=admin_id,
+            reason=reason,
+        )
+        return jsonify({"success": True, **result}), 200
+    except ValueError as ve:
+        msg = str(ve)
+        status_code = 404 if "not found" in msg.lower() else 400
+        return jsonify({"success": False, "error": msg}), status_code
+
+
+@interview_bp.route("/api/interview/question-bank/favorites/toggle", methods=["POST"])
+def api_toggle_question_bank_favorite():
+    """Toggles a question as a session favorite (#759)."""
+    from utils.question_bank_service import question_bank_service
+
+    payload = request.get_json(silent=True) or request.form or {}
+    question_id = payload.get("question_id")
+    if not question_id:
+        return jsonify({"success": False, "error": "question_id is required"}), 400
+
+    q = question_bank_service.get_question_by_id(question_id)
+    if not q:
+        return jsonify({"success": False, "error": "Question not found"}), 404
+
+    target_fav = payload.get("favorite")
+    favorites = set(flask_session.get("interview_question_favorites", []))
+
+    if target_fav is None:
+        if question_id in favorites:
+            favorites.remove(question_id)
+            is_fav = False
+        else:
+            favorites.add(question_id)
+            is_fav = True
+    elif bool(target_fav):
+        favorites.add(question_id)
+        is_fav = True
+    else:
+        favorites.discard(question_id)
+        is_fav = False
+
+    flask_session["interview_question_favorites"] = list(favorites)
+    flask_session.modified = True
+
+    return jsonify({
+        "success": True,
+        "question_id": question_id,
+        "is_favorite": is_fav,
+        "total_favorites": len(favorites),
+        "favorites": list(favorites),
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/favorites", methods=["GET"])
+def api_get_question_bank_favorites():
+    """Retrieves active session favorite questions (#759)."""
+    from utils.question_bank_service import question_bank_service
+
+    fav_ids = flask_session.get("interview_question_favorites", [])
+    questions = question_bank_service.load_questions()
+    q_map = {q.get("id"): q for q in questions if q.get("id")}
+    fav_questions = [q_map[fid] for fid in fav_ids if fid in q_map]
+
+    return jsonify({
+        "success": True,
+        "count": len(fav_questions),
+        "favorite_ids": fav_ids,
+        "questions": fav_questions,
+    }), 200
+
+
+@interview_bp.route("/api/interview/question-bank/favorites/export", methods=["POST", "GET"])
+def api_export_question_bank_favorites():
+    """Formats favorite questions into Markdown/text for copying (#759)."""
+    from utils.question_bank_service import question_bank_service
+
+    payload = request.get_json(silent=True) or request.form or {}
+    custom_ids = payload.get("favorite_ids")
+    fav_ids = custom_ids if isinstance(custom_ids, list) else flask_session.get("interview_question_favorites", [])
+    include_outlines = payload.get("include_outlines", True)
+    if isinstance(include_outlines, str):
+        include_outlines = include_outlines.lower() not in ("false", "0", "no")
+
+    formatted_text = question_bank_service.format_favorites_as_text(
+        favorite_ids=fav_ids,
+        include_outlines=include_outlines,
+    )
+
+    return jsonify({
+        "success": True,
+        "count": len(fav_ids),
+        "formatted_text": formatted_text,
+    }), 200
