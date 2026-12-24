@@ -65,7 +65,7 @@ In contrast, the **AI Campus Placement Agent** implements a **Coordinated Multi-
 
 ## System Architecture & Workflow
 
-For a detailed architectural breakdown including sequence diagrams of resume analysis, the multi-agent execution pipeline, interview state machines, and relational database schemas, refer to the [System Architecture Guide](docs/architecture.md). For details on secret detection and static AST vulnerability scans in CI, see the [Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md), and for reverse-proxy and `Host` validation settings, see the [Reverse Proxy & Host Security Guide](docs/REVERSE_PROXY_AND_HOST_SECURITY.md).
+For a detailed architectural breakdown including sequence diagrams of resume analysis, the multi-agent execution pipeline, interview state machines, and relational database schemas, refer to the [System Architecture Guide](docs/architecture.md). Key storage, AI provider, and security choices are recorded in our [Architecture Decision Records (ADRs)](docs/adr/README.md). For details on secret detection and static AST vulnerability scans in CI, see the [Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md), and for reverse-proxy and `Host` validation settings, see the [Reverse Proxy & Host Security Guide](docs/REVERSE_PROXY_AND_HOST_SECURITY.md).
 
 ```mermaid
 graph TD
@@ -225,10 +225,10 @@ Clean, single-column resume builder generating compliant DOCX and PDF files fill
 
 ## Tech Stack
 
-* **Frontend**: HTML5, CSS3, JavaScript, Bootstrap 5 (Material/Glassmorphism theme)
-* **Backend**: Python, Flask, SQLite (for persistence of analyses & interview sessions)
-* **AI Core**: Google Gen AI Python SDK (`google-genai`), Gemini API (Central model selection: `gemini-2.5-flash`)
-* **Utilities**: PyPDF2 (PDF parsing), ReportLab (PDF compiling), python-dotenv (environment variables)
+* **Frontend**: HTML5, CSS3, JavaScript (ES Modules), Bootstrap 5.3 (light/dark theme), Font Awesome 6
+* **Backend**: Python 3.11+, Flask (blueprints & REST API `/api/v1/`), SQLite (default local) & PostgreSQL (`DATABASE_URL` production)
+* **AI Core**: Google Gen AI Python SDK (`google-genai`), Gemini API (default `gemini-2.5-flash`) with pluggable/local provider support
+* **Documents & Utilities**: PyPDF2 / `python-docx` (resume parsing), ReportLab (PDF report generation), `python-dotenv` (env config), `pytest`, `vitest`, `eslint`, `stylelint`, `flake8`, `black`
 
 ---
 
@@ -251,10 +251,16 @@ AI-Campus-Placement-Agent/
 │       roadmap_agent.py
 │       interview_agent.py
 │
-├───data/                   # Pre-cached static profile files
-│       companies.json
+├───blueprints/             # Feature Flask blueprints
+├───routes/                 # Core application & REST API (/api/v1/) routes
+├───browser_extension/      # MV3 JD Clipper browser extension
+├───data/                   # Static JSON datasets & schemas
+├───docs/                   # Architecture, style, translation & deployment guides
+├───locales/                # i18n JSON translation catalogs (en, hi, es, Indic)
+├───scripts/                # Maintenance, lint, and asset build scripts
+├───tests/                  # pytest (Python) & Vitest/node:test (JS) suites
 │
-├───static/                 # Styles and JS scripts
+├───static/                 # Styles, JS modules, icons, and PWA service worker
 │   ├───css/
 │   │       style.css
 │   └───js/
@@ -533,6 +539,7 @@ CAPTCHA_REQUIRE_AFTER_FAILURES=0
 The project is configured for deployment on Vercel using Python Serverless Functions (`api/index.py` and `vercel.json`):
 - **Serverless Compatibility & Production Recommendations**: Refer to [docs/SERVERLESS.md](docs/SERVERLESS.md) for what works vs. what is ephemeral on serverless previews, configurable temporary writable paths (`UPLOAD_FOLDER`, `DATABASE_PATH`), the automatic Ephemeral Preview Storage banner, and recommended production hosting (managed PostgreSQL or persistent Docker/Gunicorn host).
 - **Deployment Guide & Required Settings**: Refer to [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for environment variables, architectural notes, and step-by-step instructions.
+- **Email Deliverability Guide (Self-Hosted SMTP)**: Refer to [docs/EMAIL_DELIVERABILITY.md](docs/EMAIL_DELIVERABILITY.md) to configure **SPF**, **DKIM**, and **DMARC** records so notification and reminder emails do not land in spam.
 - **Incident Runbook**: Refer to [docs/RUNBOOK.md](docs/RUNBOOK.md) for on-call troubleshooting procedures (AI outages, database locks, email failures, account compromise, and release rollbacks).
 - **Pre-Flight Smoke Check**: Run `python utils/deployment_check.py` to verify deployment integrity, configuration files, and critical public routes before releasing.
 
@@ -1087,6 +1094,7 @@ We welcome contributions! Please read [CONTRIBUTING.md](CONTRIBUTING.md) (or the
 When editing [README.md](README.md) or [CONTRIBUTING.md](CONTRIBUTING.md), update the corresponding Hindi translation ([README.hi.md](README.hi.md) or [CONTRIBUTING.hi.md](CONTRIBUTING.hi.md)) in the same PR or a small follow-up `docs:` PR. Keep all CLI commands, code blocks, file paths, environment variables, and URLs in English and unchanged, and have Hindi changes reviewed by a Hindi speaker before merging.
 
 ### Templates & Guides
+- **Architecture Decision Records:** [docs/adr/README.md](docs/adr/README.md) ([Template](docs/adr/template.md))
 - **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 - **Bug Report Template:** [.github/ISSUE_TEMPLATE/bug_report.md](.github/ISSUE_TEMPLATE/bug_report.md)
 - **Feature Request Template:** [.github/ISSUE_TEMPLATE/feature_request.md](.github/ISSUE_TEMPLATE/feature_request.md)
@@ -1122,6 +1130,7 @@ Test coverage is measured in CI (`.github/workflows/ci.yml`) using `.coveragerc`
 - 🆘 [Support Guide](SUPPORT.md) - Get help and common solutions
 - 📊 [Anonymous Usage Counters](docs/ANONYMOUS_USAGE_COUNTERS.md) - Opt-in aggregate-only feature usage counts (`python scripts/view_usage_counters.py`)
 - 📘 [Production Incident Runbook](docs/RUNBOOK.md) - On-call diagnostics, user communication, and recovery procedures
+- ✉️ [Email Deliverability Guide (SPF, DKIM & DMARC)](docs/EMAIL_DELIVERABILITY.md) - DNS authentication setup, free verification checklist, and spam troubleshooting
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
 ---
