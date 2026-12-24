@@ -3,6 +3,7 @@
   const urlInput = document.getElementById("appUrlInput");
   const sendBtn = document.getElementById("btnClipAndSend");
   const statusEl = document.getElementById("statusMsg");
+  const charCountEl = document.getElementById("charCountPreview");
 
   chrome.storage.local.get(["appUrl"], function (items) {
     if (items && items.appUrl) {
@@ -50,6 +51,9 @@
               if (!text) {
                 statusEl.textContent = "Could not find job description text on this page. Try selecting the text first.";
                 return;
+              }
+              if (charCountEl) {
+                charCountEl.textContent = "Ready to send " + text.length + " character" + (text.length === 1 ? "" : "s") + ".";
               }
               const targetUrl = parsed.origin + "/?job_description=" + encodeURIComponent(text);
               chrome.tabs.create({ url: targetUrl });
