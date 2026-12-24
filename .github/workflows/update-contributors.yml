@@ -1,0 +1,27 @@
+name: Update Contributors Summary
+
+on:
+  schedule:
+    # Runs every Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  report-contributor-prs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Summarize merged PR counts per contributor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "## Weekly Merged PR Counts" >> "$GITHUB_STEP_SUMMARY"
+          gh pr list --repo "${{ github.repository }}" --state merged --limit 200 --json author \
+            --jq 'group_by(.author.login) | map({user: .[0].author.login, count: length}) | sort_by(-.count)[] | "- @\(.user): \(.count) merged PRs"' \
+            >> "$GITHUB_STEP_SUMMARY"
