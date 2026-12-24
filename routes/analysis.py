@@ -848,6 +848,12 @@ def analyze():
             stored_resume_id=stored_resume_id,
             stored_resume_label=stored_resume_label
         )
+        _maybe_record_role_benchmark_score(
+            analysis_id=file_uuid,
+            student_id=student_id,
+            results_dict=analysis_payload,
+            is_basic=is_basic_analysis,
+        )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
 
@@ -1414,6 +1420,12 @@ def rerun_analysis(analysis_id: str):
             results_dict=analysis_payload,
             student_id=student_id
         )
+        _maybe_record_role_benchmark_score(
+            analysis_id=new_analysis_id,
+            student_id=student_id,
+            results_dict=analysis_payload,
+            is_basic=is_basic,
+        )
 
         # Do not cache basic fallback analyses (#849)
         if not is_basic:
@@ -1754,6 +1766,12 @@ def api_confirm_resume_analysis():
             job_description=job_description,
             results_dict=analysis_payload,
             student_id=student_id
+        )
+        _maybe_record_role_benchmark_score(
+            analysis_id=file_uuid,
+            student_id=student_id,
+            results_dict=analysis_payload,
+            is_basic=False,
         )
 
         # Update cache to indicate review completed
@@ -2546,6 +2564,25 @@ def dashboard(analysis_id: str) -> str:
         due_contact_followups = []
 
     # Prepare ATS Score Confidence Indicator (#598)
+    ats_peer_percentile = None
+    try:
+        from utils.ats_percentile_service import (
+            get_anonymized_bucket_percentile,
+            sync_latest_ats_contribution_if_opted_in,
+        )
+        ra_score = (results.get("resume_analysis") or {}).get("ats_score")
+        bd_score = (results.get("ats_breakdown") or {}).get("total_score")
+        eff_ats = bd_score if bd_score is not None else ra_score
+        if current_uid and eff_ats is not None:
+            sync_latest_ats_contribution_if_opted_in(student_id=str(current_uid), ats_score=eff_ats)
+        if eff_ats is not None:
+            ats_peer_percentile = get_anonymized_bucket_percentile(
+                ats_score=eff_ats,
+                student_id=str(current_uid) if current_uid else None,
+            )
+    except Exception as pct_err:
+        logger.warning(f"Error computing anonymized ATS peer percentile: {pct_err}")
+
     try:
         from utils.ats_confidence_service import calculate_ats_score_confidence
         ats_confidence = calculate_ats_score_confidence(
@@ -2681,8 +2718,40 @@ def dashboard(analysis_id: str) -> str:
         except Exception as end_err:
             logger.warning(f"Error loading approved endorsements for dashboard: {end_err}")
 
+    role_benchmark = None
+    benchmark_opted_in = True
+    try:
+        from db.coding_practice import get_student_profile
+        from utils.role_score_benchmark_service import (
+            extract_score_from_analysis,
+            get_role_benchmark_percentile,
+            is_student_benchmark_opted_in,
+        )
+
+        bench_owner = str(current_uid or analysis_record.get("student_id") or student_id or "default_student").strip()
+        prof = get_student_profile(bench_owner) or {}
+        role_pref = (analysis_record.get("results") or {}).get("role_preparation") or (analysis_record.get("results") or {}).get("role_prep") or {}
+        bench_role = (
+            (role_pref.get("role_title") if isinstance(role_pref, dict) else None)
+            or prof.get("target_role")
+            or "Software Engineer"
+        )
+        bench_year = prof.get("grad_year")
+        bench_score = extract_score_from_analysis(analysis_record.get("results"))
+        if bench_score is not None:
+            role_benchmark = get_role_benchmark_percentile(
+                target_role=bench_role,
+                candidate_score=bench_score,
+                grad_year=bench_year,
+            )
+        benchmark_opted_in = is_student_benchmark_opted_in(bench_owner)
+    except Exception as bench_err:
+        logger.warning(f"Error computing role score benchmark for dashboard: {bench_err}")
+
     return render_template(
         "dashboard.html",
+        role_benchmark=role_benchmark,
+        benchmark_opted_in=benchmark_opted_in,
         dashboard_layout=dashboard_layout,
         result_provenance=result_provenance,
         comparison_state=comparison_state,
@@ -2753,6 +2822,25 @@ def dashboard(analysis_id: str) -> str:
         skill_refresh_summary=skill_refresh_summary,
         selected_degree_track=selected_degree_track,
         degree_skill_gap=degree_skill_gap,
+        draft_source_payload={
+            "analysis_id": analysis_id,
+            "original_text": (
+                (keyword_highlighter or {}).get("raw_resume_text")
+                or (analysis_record.get("results") or {}).get("extracted_resume_text")
+                or analysis_record.get("resume_text")
+                or ""
+            ),
+            "suggestions": [
+                {
+                    "id": f"sug-{idx}",
+                    "section": b.get("section", "experience"),
+                    "original_bullet": b.get("original_bullet", ""),
+                    "suggested_rewrite": b.get("suggested_rewrite", ""),
+                }
+                for idx, b in enumerate((bullet_rewrites or {}).get("bullets") or [])
+            ],
+        },
+        ats_peer_percentile=ats_peer_percentile,
     )
 
     return jsonify({
@@ -4221,6 +4309,177 @@ def get_bullet_rewrites_api(analysis_id: str):
     except Exception as e:
         logger.error(f"Error in bullet-rewrites API: {e}")
         return jsonify({"error": str(e), "has_bullets": False, "bullets": []}), 500
+
+
+def _maybe_record_role_benchmark_score(
+    analysis_id: str,
+    student_id: Optional[str],
+    results_dict: Dict[str, Any],
+    is_basic: bool = False,
+) -> None:
+    """Safely records an anonymized `(role, year, score)` benchmark entry if opted in (#2719)."""
+    if is_basic or not isinstance(results_dict, dict):
+        return
+    try:
+        from db.coding_practice import get_student_profile
+        from utils.role_score_benchmark_service import (
+            extract_score_from_analysis,
+            record_anonymized_score_contribution,
+        )
+
+        score_val = extract_score_from_analysis(results_dict)
+        if score_val is None:
+            return
+        prof = get_student_profile(student_id or "default_student") or {}
+        role_pref = results_dict.get("role_preparation") or results_dict.get("role_prep") or {}
+        target_role = (
+            (role_pref.get("role_title") if isinstance(role_pref, dict) else None)
+            or prof.get("target_role")
+            or "Software Engineer"
+        )
+        record_anonymized_score_contribution(
+            analysis_id=analysis_id,
+            student_id=student_id,
+            target_role=target_role,
+            score=score_val,
+            grad_year=prof.get("grad_year"),
+        )
+    except Exception as exc:
+        logger.debug(f"Non-blocking role benchmark contribution skipped: {exc}")
+
+
+@analysis_bp.route("/api/benchmark/role-percentile", methods=["GET"])
+def api_get_role_benchmark_percentile():
+    """Returns anonymized aggregate distribution and percentile by role & year (#2719)."""
+    from utils.role_score_benchmark_service import get_role_benchmark_percentile
+
+    target_role = request.args.get("role", "Software Engineer")
+    grad_year = request.args.get("year")
+    raw_score = request.args.get("score")
+    if raw_score is None:
+        return jsonify({"success": False, "error": "score query parameter is required."}), 400
+    try:
+        score_val = float(raw_score)
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "score must be numeric."}), 400
+
+    res = get_role_benchmark_percentile(
+        target_role=target_role,
+        candidate_score=score_val,
+        grad_year=grad_year,
+    )
+    return jsonify({"success": True, **res}), 200
+
+
+@analysis_bp.route("/api/settings/benchmark-opt-in", methods=["GET", "POST"])
+def api_benchmark_opt_in_setting():
+    """Gets or updates the signed-in student's anonymized score benchmark opt-in/out preference (#2719)."""
+    uid = (
+        flask_session.get("user_id")
+        or (flask_session.get("user") or {}).get("id")
+        or flask_session.get("student_id")
+    )
+    if not uid and current_app.config.get("TESTING") and not current_app.config.get("ENFORCE_LOGIN_IN_TESTS"):
+        uid = "default_student"
+    if not uid:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    from utils.role_score_benchmark_service import (
+        is_student_benchmark_opted_in,
+        set_student_benchmark_opt_in,
+    )
+
+    if request.method == "GET":
+        return jsonify({"success": True, "opted_in": is_student_benchmark_opted_in(str(uid))}), 200
+
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    raw_opt = payload.get("opted_in")
+    opted_in = (
+        raw_opt.strip().lower() in ("1", "true", "yes", "on")
+        if isinstance(raw_opt, str)
+        else bool(raw_opt)
+    )
+    result = set_student_benchmark_opt_in(str(uid), opted_in)
+    return jsonify({"success": True, **result}), 200
+@analysis_bp.route("/api/resume/draft/<analysis_id>", methods=["POST"])
+def api_generate_revised_resume_draft(analysis_id: str):
+    """
+    Generates a non-destructive revised plain-text resume draft applying ONLY
+    accepted rewrite suggestions (#2720). Never overwrites the original resume.
+    """
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found"}), 404
+
+    payload = request.get_json(silent=True) or {}
+    from utils.bullet_rewriter import get_bullet_rewrites_for_analysis
+    from utils.resume_keyword_highlighter import get_analysis_resume_text
+    from utils.resume_suggestion_draft import build_revised_resume_draft
+
+    original_text = payload.get("original_text")
+    if original_text is None:
+        original_text = get_analysis_resume_text(analysis_record) or analysis_record.get("resume_text") or ""
+
+    suggestions = payload.get("suggestions")
+    if not isinstance(suggestions, list):
+        br = get_bullet_rewrites_for_analysis(analysis_record)
+        suggestions = [
+            {
+                "id": f"sug-{idx}",
+                "original_bullet": b.get("original_bullet", ""),
+                "suggested_rewrite": b.get("suggested_rewrite", ""),
+            }
+            for idx, b in enumerate(br.get("bullets") or [])
+        ]
+
+    decisions = payload.get("decisions") or {}
+    result = build_revised_resume_draft(
+        original_text=str(original_text),
+        suggestions=suggestions,
+        decisions=decisions,
+    )
+    return jsonify({"success": True, **result}), 200
+
+
+@analysis_bp.route("/api/resume/draft/<analysis_id>/download", methods=["POST"])
+def api_download_revised_resume_draft(analysis_id: str):
+    """Downloads the revised resume draft as plain text without modifying original data (#2720)."""
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Analysis not found"}), 404
+
+    payload = request.get_json(silent=True) or {}
+    from utils.bullet_rewriter import get_bullet_rewrites_for_analysis
+    from utils.resume_keyword_highlighter import get_analysis_resume_text
+    from utils.resume_suggestion_draft import build_revised_resume_draft
+
+    original_text = payload.get("original_text")
+    if original_text is None:
+        original_text = get_analysis_resume_text(analysis_record) or analysis_record.get("resume_text") or ""
+
+    suggestions = payload.get("suggestions")
+    if not isinstance(suggestions, list):
+        br = get_bullet_rewrites_for_analysis(analysis_record)
+        suggestions = [
+            {
+                "id": f"sug-{idx}",
+                "original_bullet": b.get("original_bullet", ""),
+                "suggested_rewrite": b.get("suggested_rewrite", ""),
+            }
+            for idx, b in enumerate(br.get("bullets") or [])
+        ]
+
+    decisions = payload.get("decisions") or {}
+    result = build_revised_resume_draft(
+        original_text=str(original_text),
+        suggestions=suggestions,
+        decisions=decisions,
+    )
+    return Response(
+        result["revised_text"],
+        mimetype="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=revised_resume_draft_{analysis_id}.txt"},
+    )
 
 
 @analysis_bp.route("/resume/phrasing-linter", methods=["GET"])
