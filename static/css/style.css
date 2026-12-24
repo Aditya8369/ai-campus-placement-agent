@@ -5714,6 +5714,106 @@ html.lite-mode .pulse-warning {
 }
 
 /* ============================================================================
+   Sticky Analysis Section Navigation (#2439)
+   ============================================================================ */
+.analysis-section-nav {
+  position: sticky;
+  top: 4.5rem;
+  z-index: 1015;
+  padding: 0.6rem 0.9rem;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  scroll-margin-top: 4.5rem;
+}
+
+.analysis-section-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.38rem 0.78rem;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.analysis-section-link:hover,
+.analysis-section-link:focus-visible {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.analysis-section-link.is-active {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+.analysis-section-dropdown-btn {
+  min-height: 44px;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+}
+
+.analysis-section-dropdown-menu .analysis-section-link {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+}
+
+[data-bs-theme="dark"] .analysis-section-nav {
+  background: rgba(15, 23, 42, 0.95);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+[data-bs-theme="dark"] .analysis-section-link {
+  color: #cbd5e1;
+}
+
+[data-bs-theme="dark"] .analysis-section-link:hover,
+[data-bs-theme="dark"] .analysis-section-link:focus-visible {
+  background-color: rgba(37, 99, 235, 0.2);
+  color: #93c5fd;
+}
+
+[data-bs-theme="dark"] .analysis-section-link.is-active {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+@media (max-width: 767.98px) {
+  .analysis-section-nav {
+    top: 3.75rem;
+    padding: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-section-link {
+    transition: none;
+  }
+}
+
+:root[data-reduced-motion="true"] .analysis-section-link,
+html.reduced-motion .analysis-section-link {
+  transition: none;
+}
+
+#placementReadinessSummaryCard,
+#atsScoreBreakdownSection,
+#resumeFeedbackSection,
+#bulletPointRewriterSection,
+#resumeKeywordHighlightSection,
+#skillGapSection,
+#roadmapSection,
+#roleBasedPrepSection {
+  scroll-margin-top: 8.5rem;
+}
+
+/* ============================================================================
    Table Row Density Setting (#2446): Comfortable (default) vs Compact
    ============================================================================ */
 .density-compact-table-view {
