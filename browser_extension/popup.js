@@ -3,6 +3,7 @@
   const urlInput = document.getElementById("appUrlInput");
   const sendBtn = document.getElementById("btnClipAndSend");
   const statusEl = document.getElementById("statusMsg");
+  const charCountEl = document.getElementById("charCountPreview");
 
   chrome.storage.local.get(["appUrl"], function (items) {
     if (items && items.appUrl) {
@@ -10,19 +11,41 @@
     }
   });
 
+  function validateAppUrl(raw) {
+    const trimmed = String(raw || DEFAULT_APP_URL).trim().replace(/\/+$/, "");
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return { ok: false, message: "Only http:// and https:// URLs are supported." };
+      }
+      return { ok: true, parsed };
+    } catch (err) {
+      return { ok: false, message: "Please enter a valid URL starting with http:// or https://." };
+    }
+  }
+
+  urlInput.addEventListener("input", function () {
+    const res = validateAppUrl(urlInput.value);
+    if (!res.ok) {
+      statusEl.textContent = res.message;
+      urlInput.setAttribute("aria-invalid", "true");
+    } else {
+      statusEl.textContent = "";
+      urlInput.removeAttribute("aria-invalid");
+    }
+  });
+
   sendBtn.addEventListener("click", function () {
     statusEl.textContent = "";
-    const rawUrl = (urlInput.value || DEFAULT_APP_URL).trim().replace(/\/+$/, "");
-    let parsed;
-    try {
-      parsed = new URL(rawUrl);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        throw new Error("Invalid protocol");
-      }
-    } catch (err) {
-      statusEl.textContent = "Please enter a valid http(s) app URL.";
+    const check = validateAppUrl(urlInput.value);
+    if (!check.ok) {
+      statusEl.textContent = check.message;
+      urlInput.setAttribute("aria-invalid", "true");
+      urlInput.focus();
       return;
     }
+    urlInput.removeAttribute("aria-invalid");
+    const parsed = check.parsed;
 
     chrome.storage.local.set({ appUrl: parsed.origin });
 
@@ -50,6 +73,9 @@
               if (!text) {
                 statusEl.textContent = "Could not find job description text on this page. Try selecting the text first.";
                 return;
+              }
+              if (charCountEl) {
+                charCountEl.textContent = "Ready to send " + text.length + " character" + (text.length === 1 ? "" : "s") + ".";
               }
               const targetUrl = parsed.origin + "/?job_description=" + encodeURIComponent(text);
               chrome.tabs.create({ url: targetUrl });
