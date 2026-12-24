@@ -5,10 +5,8 @@
 # This project is a part of Nexus Spring of Code (NSoC) 2026 - Winter Edition
 >
 [![CI](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-60%25%2B%20enforced-brightgreen.svg)](#test-coverage--ci-threshold)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](pyproject.toml)
-[![CI Workflow](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent/actions/workflows/ci.yml)
 [![Open Source](https://img.shields.io/badge/Open%20Source-Yes-success.svg)](https://github.com/deepikagandla74/ai-campus-placement-agent)
 [![Contributors](https://img.shields.io/badge/contributors-welcome-orange.svg)](CONTRIBUTING.md)
 [![Coverage Threshold](https://img.shields.io/badge/coverage-65%25%2B-brightgreen.svg)](docs/COVERAGE_GUIDE.md)
@@ -73,8 +71,8 @@ For a detailed architectural breakdown including sequence diagrams of resume ana
 graph TD
     User([Student User]) -->|Uploads PDF Resume / Pastes Job Desc / Selects Company| FlaskApp[Flask Web Server]
     FlaskApp -->|Launches Analysis| Coord[CoordinatorAgent]
-    Coord -->|Infects static profiles| StaticData[(data/companies.json)]
-    Coord -->|Single Structured JSON Request| GeminiAPI[Gemini 3.5 / 2.5 API]
+    Coord -->|Injects static profiles| StaticData[(data/companies.json)]
+    Coord -->|Single Structured JSON Request| GeminiAPI[Configured AI Provider / Gemini API]
     GeminiAPI -->|Structured JSON Response| Coord
 
     %% Coordinator delegation
@@ -535,6 +533,7 @@ CAPTCHA_REQUIRE_AFTER_FAILURES=0
 The project is configured for deployment on Vercel using Python Serverless Functions (`api/index.py` and `vercel.json`):
 - **Serverless Compatibility & Production Recommendations**: Refer to [docs/SERVERLESS.md](docs/SERVERLESS.md) for what works vs. what is ephemeral on serverless previews, configurable temporary writable paths (`UPLOAD_FOLDER`, `DATABASE_PATH`), the automatic Ephemeral Preview Storage banner, and recommended production hosting (managed PostgreSQL or persistent Docker/Gunicorn host).
 - **Deployment Guide & Required Settings**: Refer to [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for environment variables, architectural notes, and step-by-step instructions.
+- **Email Deliverability Guide (Self-Hosted SMTP)**: Refer to [docs/EMAIL_DELIVERABILITY.md](docs/EMAIL_DELIVERABILITY.md) to configure **SPF**, **DKIM**, and **DMARC** records so notification and reminder emails do not land in spam.
 - **Incident Runbook**: Refer to [docs/RUNBOOK.md](docs/RUNBOOK.md) for on-call troubleshooting procedures (AI outages, database locks, email failures, account compromise, and release rollbacks).
 - **Pre-Flight Smoke Check**: Run `python utils/deployment_check.py` to verify deployment integrity, configuration files, and critical public routes before releasing.
 
@@ -1124,6 +1123,7 @@ Test coverage is measured in CI (`.github/workflows/ci.yml`) using `.coveragerc`
 - 🆘 [Support Guide](SUPPORT.md) - Get help and common solutions
 - 📊 [Anonymous Usage Counters](docs/ANONYMOUS_USAGE_COUNTERS.md) - Opt-in aggregate-only feature usage counts (`python scripts/view_usage_counters.py`)
 - 📘 [Production Incident Runbook](docs/RUNBOOK.md) - On-call diagnostics, user communication, and recovery procedures
+- ✉️ [Email Deliverability Guide (SPF, DKIM & DMARC)](docs/EMAIL_DELIVERABILITY.md) - DNS authentication setup, free verification checklist, and spam troubleshooting
 - 🐛 [Issue Tracker](https://github.com/deepikagandla74/ai-campus-placement-agent/issues)
 
 ---
@@ -1146,3 +1146,32 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ### If you find this repo helpful, please consider giving it a ⭐ star on GitHub!
 
 </div>
+
+---
+
+## Troubleshooting
+
+| Issue / Error | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| `ModuleNotFoundError` when running `app.py` | Virtual environment not activated or deps not installed | Activate `.venv` and run `pip install -r requirements.txt`. |
+| `Weak or default FLASK_SECRET_KEY` warning | Missing `SECRET_KEY` / `FLASK_SECRET_KEY` in `.env` | Copy `.env.example` to `.env` and set a strong random key (32+ bytes). |
+| Port `5000` already in use | Another process is bound to port `5000` | Stop the existing process or run with `PORT=5001`. |
+| AI features disabled / skipped | No `GEMINI_API_KEY` configured | Set `GEMINI_API_KEY` in `.env` (or use **Demo Mode** at `/demo`). |
+| `sqlite3.OperationalError: database is locked` | Stale SQLite lock/sidecar files | Stop extra server instances and run `python scripts/clean_local_artifacts.py --apply`. |
+| `make` not recognized on Windows | GNU Make not installed | Run the Python/npm commands directly (see `CONTRIBUTING.md`). |
+## Student Quick-Start Guide (No Coding Required)
+
+Preparing for campus placements and just want to use the app? Follow these steps:
+
+1. **Try Demo Mode first:** Visit `/demo` from the homepage (or the login screen) to explore a full sample placement report without signing up.
+2. **Upload your resume:** Go to the home page, upload a `.pdf` or `.docx` resume (or paste your resume text), and optionally paste a target job description.
+3. **Review your analysis:** Check your ATS compatibility score, matched vs. missing skills, and project suggestions to close skill gaps.
+4. **Follow your 6-week roadmap:** Use the personalized weekly plan to track study hours and checkpoints.
+5. **Practice mock interviews:** Open the Interview Practice section to rehearse role-specific technical and HR questions with instant feedback.
+6. **Track applications:** Log drives, deadlines, and interview rounds in the Application Tracker so nothing slips through the cracks.
+## Documentation Link & Asset Checks
+
+When updating `README.md` or docs, verify that:
+- Internal section anchor links (e.g., `#quick-start`) match the exact lowercased, hyphenated heading slugs.
+- Relative paths to screenshots and SVG assets (such as `docs/screenshots/*.svg`) resolve to existing files in the repository with matching filename casing (important on Linux CI runners).
+- External links use HTTPS where available and remain reachable.
