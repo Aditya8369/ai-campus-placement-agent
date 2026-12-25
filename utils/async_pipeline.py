@@ -645,6 +645,12 @@ def _run_analysis_pipeline(
                     analysis_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text)
                 except Exception as tpl_phrase_err:
                     logger.warning(f"Non-blocking template phrase check error: {tpl_phrase_err}")
+            if "unassigned_blocks" not in analysis_payload:
+                try:
+                    from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+                    analysis_payload["unassigned_blocks"] = extract_unassigned_resume_blocks(resume_text)
+                except Exception as unassigned_err:
+                    logger.warning(f"Non-blocking unassigned blocks detection error: {unassigned_err}")
 
         # Persist completed analysis to SQLite database
         try:
@@ -780,6 +786,11 @@ def _run_analysis_pipeline(
                     basic_payload["template_phrase_audit"] = detect_overused_template_bullets(resume_text)
                 except Exception as tpl_phrase_err:
                     logger.warning(f"Non-blocking template phrase fallback error: {tpl_phrase_err}")
+                try:
+                    from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+                    basic_payload["unassigned_blocks"] = extract_unassigned_resume_blocks(resume_text)
+                except Exception as unassigned_err:
+                    logger.warning(f"Non-blocking unassigned blocks fallback error: {unassigned_err}")
                 save_analysis_func(
                     analysis_id=analysis_id,
                     resume_filename=resume_filename,

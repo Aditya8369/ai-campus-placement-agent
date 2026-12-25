@@ -414,8 +414,19 @@
           <tbody>
             {% for s in display_sessions %}
             <tr>
-              <td class="fw-semibold text-truncate" style="max-width: 150px;">
-                <i class="fa-solid fa-building text-secondary me-1"></i> {{ s.company_name }}
+              <td class="fw-semibold" style="max-width: 220px;">
+                <div class="text-truncate">
+                  <i class="fa-solid fa-building text-secondary me-1"></i> {{ s.company_name }}
+                </div>
+                <div class="small fw-normal text-muted text-truncate">
+                  <i class="fa-solid fa-briefcase me-1" aria-hidden="true"></i>{{ s.target_role or s.job_title or s.role or 'General Role' }}
+                  {% if s.difficulty or s.round_type %}
+                    &bull; {{ s.difficulty or s.round_type }}
+                  {% endif %}
+                  {% if s.session_id or s.id %}
+                    &bull; <span class="font-monospace">#{{ (s.session_id or s.id)|string|truncate(8, true, '') }}</span>
+                  {% endif %}
+                </div>
               </td>
               <td>
                 <span class="badge {{ s.interviewer_style_badge or 'bg-success-subtle text-success border border-success-subtle' }} rounded-pill small">

@@ -2436,6 +2436,19 @@
           window.__interviewTimerPausedByVisibility = false;
           notice.textContent = `Timer resumed (paused for ${pausedSec}s while tab was hidden; no answers were auto-submitted).`;
         }
+      const answerInput = document.getElementById("answerInput");
+      const chatForm = document.getElementById("chatForm");
+      if (!answerInput || !chatForm) return;
+      answerInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          if (typeof chatForm.requestSubmit === "function") {
+            chatForm.requestSubmit();
+          } else {
+            chatForm.submit();
+          }
+        }
+        // Plain Enter inserts a newline naturally without submitting
       });
     })();
   </script>
