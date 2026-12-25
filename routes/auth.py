@@ -2108,15 +2108,18 @@ def register():
 
         verification_email_dispatched = False
         if verification_token:
+            verification_sent = False
             try:
-                email_service.send_verification_email(
+                smtp_configured = getattr(email_service, "smtp_server", "localhost") not in ("localhost", "127.0.0.1", "")
+                verification_sent = smtp_configured and bool(email_service.send_verification_email(
                     recipient_email=email,
                     student_name=name,
                     verification_token=verification_token,
                     base_url=get_configured_base_url(),
-                )
-                email_service.send_welcome_email(recipient_email=email, student_name=name)
-                verification_email_dispatched = True
+                ))
+                if verification_sent:
+                    email_service.send_welcome_email(recipient_email=email, student_name=name)
+                    verification_email_dispatched = True
             except Exception as mail_err:
                 logger.warning(f"Failed to dispatch verification/welcome email: {mail_err}")
 
@@ -2194,17 +2197,22 @@ def resend_verification():
             return redirect(url_for("login"))
 
         token = generate_email_verification_token(user["id"])
+        verification_sent = False
         try:
-            email_service.send_verification_email(
+            smtp_configured = getattr(email_service, "smtp_server", "localhost") not in ("localhost", "127.0.0.1", "")
+            verification_sent = smtp_configured and bool(email_service.send_verification_email(
                 recipient_email=email,
                 student_name=user.get("name", "Student"),
                 verification_token=token,
                 base_url=get_configured_base_url(),
-            )
+            ))
         except Exception as err:
             logger.error(f"Error resending verification email to {email}: {err}")
 
-        flash("If an unverified account exists for this email, a new verification link has been sent.", "info")
+        if verification_sent:
+            flash("If an unverified account exists for this email, a new verification link has been sent.", "info")
+        else:
+            flash("We could not send a verification email right now. Please check email configuration or try again later.", "warning")
         return redirect(url_for("login"))
 
     initial_email = request.args.get("email", "").strip().lower()
