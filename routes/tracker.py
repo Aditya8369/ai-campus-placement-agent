@@ -105,6 +105,7 @@ from .common import (
     _find_application_import_duplicate,
     _application_import_student_id,
     _build_application_import_preview,
+    _summarize_application_import_preview,
     _ics_escape,
     _ics_fold_line,
     _read_application_import_csv,
@@ -114,6 +115,7 @@ from .common import (
     get_available_companies,
     get_db_connection,
 )
+from utils.application_csv_import_service import parse_csv_content as _parse_application_csv_content
 from utils.password_security import evaluate_password_strength
 from utils.pagination import Pagination
 from utils.cohort_analytics import CohortAnalyticsService
@@ -2114,20 +2116,39 @@ def api_reset_document_checklist():
 def preview_application_import():
     student_id = _application_import_student_id()
     try:
-        headers, rows = _read_application_import_csv(request.files.get("csv_file"))
-        mapping = _suggest_application_import_mapping(headers)
+        repreview_token = request.form.get("token", "").strip()
+        existing_preview = _APPLICATION_IMPORT_PREVIEWS.get(repreview_token) if repreview_token else None
+        if (
+            not request.files.get("csv_file")
+            and existing_preview
+            and existing_preview.get("student_id") == student_id
+            and time.time() - existing_preview.get("created_at", 0) <= 1800
+        ):
+            headers = existing_preview["headers"]
+            rows = existing_preview["rows"]
+            mapping = {
+                field: request.form.get(f"mapping_{field}", "").strip()
+                for field in APPLICATION_IMPORT_FIELDS
+            }
+            token = repreview_token
+            existing_preview["created_at"] = time.time()
+        else:
+            headers, rows = _read_application_import_csv(request.files.get("csv_file"))
+            mapping = _suggest_application_import_mapping(headers)
+            now = time.time()
+            for stale_token, stale_preview in list(_APPLICATION_IMPORT_PREVIEWS.items()):
+                if now - stale_preview.get("created_at", now) > 1800:
+                    _APPLICATION_IMPORT_PREVIEWS.pop(stale_token, None)
+            token = uuid.uuid4().hex
+            _APPLICATION_IMPORT_PREVIEWS[token] = {
+                "student_id": student_id,
+                "headers": headers,
+                "rows": rows,
+                "created_at": now,
+            }
+
         preview_rows = _build_application_import_preview(student_id, headers, rows, mapping)
-        now = time.time()
-        for stale_token, stale_preview in list(_APPLICATION_IMPORT_PREVIEWS.items()):
-            if now - stale_preview.get("created_at", now) > 1800:
-                _APPLICATION_IMPORT_PREVIEWS.pop(stale_token, None)
-        token = uuid.uuid4().hex
-        _APPLICATION_IMPORT_PREVIEWS[token] = {
-            "student_id": student_id,
-            "headers": headers,
-            "rows": rows,
-            "created_at": now,
-        }
+        summary = _summarize_application_import_preview(preview_rows)
         return render_template(
             "application_import.html",
             token=token,
@@ -2136,12 +2157,157 @@ def preview_application_import():
             mapping=mapping,
             preview_rows=preview_rows,
             import_fields=APPLICATION_IMPORT_FIELDS,
-            valid_rows=sum(1 for row in preview_rows if not row["errors"]),
-            invalid_rows=sum(1 for row in preview_rows if row["errors"]),
+            valid_rows=summary["valid_rows"],
+            invalid_rows=summary["invalid_rows"],
+            duplicate_rows=summary["duplicate_rows"],
+            ready_to_import_rows=summary["ready_to_import_rows"],
+            summary=summary,
         )
     except ValueError as exc:
         flash(str(exc), "danger")
         return redirect(url_for("job_applications_tracker", student_id=student_id))
+
+
+@tracker_bp.route("/api/applications/import/preview", methods=["POST"])
+def api_preview_application_import():
+    """JSON preview endpoint supporting multipart CSV upload or raw CSV string."""
+    student_id = _application_import_student_id()
+    try:
+        if request.files.get("csv_file"):
+            headers, rows = _read_application_import_csv(request.files.get("csv_file"))
+            mapping = _suggest_application_import_mapping(headers)
+        else:
+            payload = request.get_json(silent=True) or {}
+            token_in = (payload.get("token") or "").strip()
+            if token_in and token_in in _APPLICATION_IMPORT_PREVIEWS and not payload.get("csv_content"):
+                cached = _APPLICATION_IMPORT_PREVIEWS[token_in]
+                if cached.get("student_id") != student_id or time.time() - cached.get("created_at", 0) > 1800:
+                    return jsonify({"success": False, "error": "Import preview token expired."}), 400
+                headers = cached["headers"]
+                rows = cached["rows"]
+                mapping = payload.get("mapping") or _suggest_application_import_mapping(headers)
+            else:
+                headers, rows = _parse_application_csv_content(payload.get("csv_content", ""))
+                mapping = payload.get("mapping") or _suggest_application_import_mapping(headers)
+
+        now = time.time()
+        for stale_token, stale_preview in list(_APPLICATION_IMPORT_PREVIEWS.items()):
+            if now - stale_preview.get("created_at", now) > 1800:
+                _APPLICATION_IMPORT_PREVIEWS.pop(stale_token, None)
+
+        token = uuid.uuid4().hex
+        _APPLICATION_IMPORT_PREVIEWS[token] = {
+            "student_id": student_id,
+            "headers": headers,
+            "rows": rows,
+            "created_at": now,
+        }
+        preview_rows = _build_application_import_preview(student_id, headers, rows, mapping)
+        summary = _summarize_application_import_preview(preview_rows)
+        return jsonify({
+            "success": True,
+            "token": token,
+            "headers": headers,
+            "mapping": mapping,
+            "preview_rows": preview_rows,
+            "summary": summary,
+        }), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+
+@tracker_bp.route("/api/applications/import/confirm", methods=["POST"])
+def api_confirm_application_import():
+    """Confirm CSV import from JSON payload, skipping duplicates by default."""
+    student_id = _application_import_student_id()
+    payload = request.get_json(silent=True) or {}
+    token = (payload.get("token") or "").strip()
+    preview = _APPLICATION_IMPORT_PREVIEWS.pop(token, None)
+    if (
+        not preview
+        or preview.get("student_id") != student_id
+        or time.time() - preview.get("created_at", 0) > 1800
+    ):
+        return jsonify({"success": False, "error": "Import preview expired. Upload CSV again."}), 400
+
+    mapping = payload.get("mapping") or _suggest_application_import_mapping(preview["headers"])
+    duplicate_actions = payload.get("duplicate_actions") or {}
+    preview_rows = _build_application_import_preview(
+        student_id,
+        preview["headers"],
+        preview["rows"],
+        mapping,
+    )
+
+    imported = 0
+    updated = 0
+    merged = 0
+    skipped = []
+    skipped_duplicates = 0
+    skipped_invalid = 0
+
+    for row in preview_rows:
+        row_number = row["row_number"]
+        values = row["values"]
+        if row["errors"]:
+            skipped_invalid += 1
+            skipped.append({"row_number": row_number, "errors": row["errors"]})
+            continue
+        if row["duplicate"]:
+            action = str(duplicate_actions.get(str(row_number)) or duplicate_actions.get(row_number) or "skip")
+            if row["duplicate_source"] == "csv":
+                if action != "keep_both":
+                    skipped_duplicates += 1
+                    skipped.append({"row_number": row_number, "errors": ["Skipped duplicate CSV row."]})
+                    continue
+            elif row["duplicate_source"] == "existing":
+                target_id = str(row["duplicate"].get("application_id") or "")
+                try:
+                    if action == "skip":
+                        skipped_duplicates += 1
+                        skipped.append({"row_number": row_number, "errors": ["Skipped duplicate existing application."]})
+                        continue
+                    if action == "update":
+                        update_imported_application(target_id, student_id, values)
+                        updated += 1
+                        continue
+                    if action == "merge":
+                        merge_imported_application_into_existing(target_id, student_id, values)
+                        merged += 1
+                        continue
+                    if action != "keep_both":
+                        skipped_duplicates += 1
+                        skipped.append({"row_number": row_number, "errors": ["Invalid duplicate action."]})
+                        continue
+                except (ValueError, RuntimeError) as exc:
+                    skipped.append({"row_number": row_number, "errors": [str(exc)]})
+                    continue
+
+        save_job_application(
+            app_id=f"app-{uuid.uuid4().hex[:12]}",
+            student_id=student_id,
+            company_name=values["company_name"],
+            role_title=values["role_title"],
+            status=values["status"] or "Applied",
+            application_date=values["application_date"] or None,
+            job_url=values["job_url"],
+            job_description=values["job_description"],
+            notes=values["notes"],
+            location=values["location"] or "Remote",
+            job_type=values["job_type"] or "Full-Time",
+            experience_level=values["experience_level"] or "Entry-Level",
+        )
+        imported += 1
+
+    return jsonify({
+        "success": True,
+        "imported": imported,
+        "updated": updated,
+        "merged": merged,
+        "skipped_duplicates": skipped_duplicates,
+        "skipped_invalid": skipped_invalid,
+        "skipped": skipped,
+    }), 200
 
 
 @tracker_bp.route("/applications/import/confirm", methods=["POST"])
