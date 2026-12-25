@@ -2170,6 +2170,16 @@ def notification_settings_view():
         requested_output_language = request.form.get("output_language", DEFAULT_OUTPUT_LOCALE)
         output_language, output_language_fallback = resolve_output_locale(requested_output_language)
 
+        submitted_tz = (request.form.get("timezone_id") or "").strip()
+        if submitted_tz:
+            from utils.user_timezone_service import is_valid_timezone_name, set_user_timezone
+
+            if not is_valid_timezone_name(submitted_tz):
+                flash(f"Invalid timezone '{submitted_tz}'.", "error")
+                return redirect(url_for("notification_settings_view", student_id=student_id))
+            tz_meta = set_user_timezone(student_id, submitted_tz, auto_detect=False, source="manual")
+            flask_session["user_timezone"] = tz_meta["timezone_id"]
+
         update_email_notification_preferences(
             student_id=student_id,
             email=email or None,
@@ -2209,15 +2219,22 @@ def notification_settings_view():
         return redirect(url_for("notification_settings_view", student_id=student_id))
 
     from utils.simple_english_settings import get_simple_english_preference
+    from utils.user_timezone_service import get_user_timezone_metadata
+
     prefs = get_email_notification_preferences(student_id)
     simple_english_enabled = get_simple_english_preference(
         student_id=student_id,
         session_store=flask_session,
     )
+    timezone_info = get_user_timezone_metadata(
+        student_id,
+        browser_timezone=flask_session.get("user_timezone"),
+    )
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
             "success": True,
             "preferences": {**prefs, "simple_english": simple_english_enabled},
+            "timezone": timezone_info,
         }), 200
 
     return render_template(
@@ -2227,7 +2244,55 @@ def notification_settings_view():
         output_locale_names=OUTPUT_LOCALE_NAMES,
         supported_output_locales=SUPPORTED_OUTPUT_LOCALES,
         simple_english_enabled=simple_english_enabled,
+        timezone_info=timezone_info,
     )
+
+
+@auth_bp.route("/api/user/timezone", methods=["GET", "POST", "PUT"])
+def api_user_timezone():
+    """Retrieve, auto-sync from browser, or manually update per-user timezone (#2949)."""
+    from utils.user_timezone_service import (
+        get_user_timezone_metadata,
+        is_valid_timezone_name,
+        set_user_timezone,
+        sync_browser_timezone,
+    )
+
+    user_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or ""
+    ).strip()
+    if request.method == "GET":
+        browser_tz = (
+            request.args.get("browser_timezone")
+            or request.headers.get("X-Browser-Timezone")
+            or flask_session.get("user_timezone")
+            or ""
+        ).strip() or None
+        info = get_user_timezone_metadata(user_id, browser_timezone=browser_tz)
+        flask_session["user_timezone"] = info["timezone_id"]
+        return jsonify({"success": True, "timezone": info}), 200
+
+    payload = request.get_json(silent=True) or {}
+    tz_id = str(payload.get("timezone_id") or "").strip()
+    if not tz_id or not is_valid_timezone_name(tz_id):
+        return jsonify({
+            "success": False,
+            "error": f"Invalid IANA timezone identifier: {tz_id}",
+        }), 400
+
+    auto_detect = bool(payload.get("auto_detect", False))
+    try:
+        target_uid = user_id or "default_student"
+        if auto_detect:
+            updated = sync_browser_timezone(target_uid, tz_id)
+        else:
+            updated = set_user_timezone(target_uid, tz_id, auto_detect=False, source="manual")
+        flask_session["user_timezone"] = updated["timezone_id"]
+        return jsonify({"success": True, "timezone": updated}), 200
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
 
 
 @auth_bp.route("/api/notifications/preferences", methods=["GET"])

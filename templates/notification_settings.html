@@ -90,6 +90,29 @@
               </div>
             </div>
 
+            {% if timezone_info is defined %}
+            <div class="mb-4" id="userTimezoneSettingGroup">
+              <label for="timezone_id" class="form-label fw-semibold">
+                <i class="fa-regular fa-clock text-primary me-1"></i>Timezone for Streaks &amp; Reminders
+              </label>
+              <select class="form-select" id="timezone_id" name="timezone_id">
+                {% set current_tz = timezone_info.timezone_id %}
+                {% set seen_tz = [] %}
+                {% for tz in timezone_info.available_timezones %}
+                  {% if tz.tz_id == current_tz %}{% set _ = seen_tz.append(tz.tz_id) %}{% endif %}
+                  <option value="{{ tz.tz_id }}" {% if tz.tz_id == current_tz %}selected{% endif %}>{{ tz.label }}</option>
+                {% endfor %}
+                {% if current_tz not in seen_tz %}
+                  <option value="{{ current_tz }}" selected>{{ current_tz }} (Detected)</option>
+                {% endif %}
+              </select>
+              <div class="form-text">
+                Active timezone: <strong>{{ current_tz }}</strong> ({{ timezone_info.offset }}){% if timezone_info.auto_detect %} &bull; Auto-detected from browser{% endif %}.
+                Day boundaries for streaks and deadline reminders roll over at midnight in this timezone.
+              </div>
+            </div>
+            {% endif %}
+
             <div class="form-check form-switch mb-4 p-3 bg-light rounded-3 border" id="simpleEnglishNotificationSetting">
               <input type="hidden" name="simple_english_field_present" value="1">
               <input class="form-check-input ms-0 me-3 simple-english-toggle" type="checkbox" role="switch"

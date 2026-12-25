@@ -51,9 +51,20 @@
         <p class="text-muted mb-1">
           Build consistency in your placement journey. Every day you practice DSA, analyze resumes, complete mock interviews, or prepare notes keeps your streak alive.
         </p>
-        <div class="small text-secondary" id="streakTimezoneBasis">
-          <i class="fa-regular fa-clock me-1"></i>
-          Streak days are calculated by calendar day in <strong>{{ streak.timezone|default('Asia/Kolkata') }}</strong> (DST-safe, one credit per activity per day).
+        <div class="d-flex flex-wrap align-items-center gap-2 small text-secondary" id="streakTimezoneBasis">
+          <span>
+            <i class="fa-regular fa-clock me-1"></i>
+            Streak days are calculated by calendar day in <strong id="streakActiveTimezoneLabel">{{ streak.timezone|default('Asia/Kolkata') }}</strong> (DST-safe, one credit per activity per day).
+          </span>
+          {% if available_timezones is defined %}
+          <label for="streakTimezoneSelect" class="visually-hidden">Change streak timezone</label>
+          <select id="streakTimezoneSelect" class="form-select form-select-sm d-inline-block w-auto" aria-label="Change streak timezone">
+            {% set current_tz = streak.timezone|default('Asia/Kolkata') %}
+            {% for tz in available_timezones %}
+            <option value="{{ tz.tz_id }}" {% if tz.tz_id == current_tz %}selected{% endif %}>{{ tz.label }}</option>
+            {% endfor %}
+          </select>
+          {% endif %}
         </div>
       </div>
       <div class="col-md-4 text-md-end">

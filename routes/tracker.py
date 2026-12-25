@@ -185,11 +185,15 @@ def _current_streak_student_id():
 
 @tracker_bp.route("/streak", methods=["GET"])
 def streak_tracker_view():
+    from utils.user_timezone_service import COMMON_TIMEZONES, get_user_timezone_metadata
+
     student_id = _current_streak_student_id()
+    browser_tz = (flask_session.get("user_timezone") or "").strip() or None
+    tz_info = get_user_timezone_metadata(student_id, browser_timezone=browser_tz)
     year = request.args.get("year", type=int)
     month = request.args.get("month", type=int)
-    streak = get_student_streak(student_id)
-    calendar = get_streak_calendar(student_id, year=year, month=month)
+    streak = get_student_streak(student_id, timezone_name=tz_info["timezone_id"])
+    calendar = get_streak_calendar(student_id, year=year, month=month, timezone_name=tz_info["timezone_id"])
     recent_activities = get_recent_preparation_activities(student_id, limit=15)
     milestones = [
         {"days": 3, "name": "3-Day Spark", "icon": "fa-bolt", "unlocked": streak["longest_streak"] >= 3},
@@ -211,12 +215,16 @@ def streak_tracker_view():
         student_id=student_id,
         informative_message=informative_message,
         milestones=milestones,
+        timezone_info=tz_info,
+        available_timezones=COMMON_TIMEZONES,
     )
 
 
 @tracker_bp.route("/api/streak", methods=["GET"])
 def api_get_student_streak():
-    streak = get_student_streak(_current_streak_student_id())
+    student_id = _current_streak_student_id()
+    browser_tz = (flask_session.get("user_timezone") or "").strip() or None
+    streak = get_student_streak(student_id, browser_timezone=browser_tz)
     return jsonify({
         "success": True,
         "streak": streak,
@@ -226,10 +234,13 @@ def api_get_student_streak():
 
 @tracker_bp.route("/api/streak/calendar", methods=["GET"])
 def api_get_streak_calendar():
+    student_id = _current_streak_student_id()
+    browser_tz = (flask_session.get("user_timezone") or "").strip() or None
     calendar = get_streak_calendar(
-        _current_streak_student_id(),
+        student_id,
         year=request.args.get("year", type=int),
         month=request.args.get("month", type=int),
+        browser_timezone=browser_tz,
     )
     return jsonify({"success": True, "calendar": calendar}), 200
 
@@ -238,12 +249,19 @@ def api_get_streak_calendar():
 def api_calculate_preparation_streak():
     """Calculates a preparation streak with the configured grace period."""
     from utils.streak_grace_service import calculate_streak_with_grace
+    from utils.user_timezone_service import get_user_timezone
 
     data = request.get_json(silent=True) or {}
+    student_id = _current_streak_student_id()
+    tz_name = (
+        data.get("timezone_name")
+        or get_user_timezone(student_id, browser_timezone=flask_session.get("user_timezone"))
+    )
     streak = calculate_streak_with_grace(
         data.get("activity_dates", []),
         data.get("current_date"),
         grace_days_allowed=int(data.get("grace_days", 1)),
+        timezone_name=tz_name,
     )
     return jsonify({"status": "success", "streak": streak}), 200
 

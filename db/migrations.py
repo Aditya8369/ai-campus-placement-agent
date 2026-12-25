@@ -1416,6 +1416,13 @@ def _migration_024_interviewer_style_column(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_025_user_timezone_and_streak_migration(cursor: sqlite3.Cursor) -> None:
+    """Ensure per-user timezone settings and migrate existing streak days cleanly (#2949)."""
+    from utils.user_timezone_service import migrate_existing_streak_data
+
+    migrate_existing_streak_data(cursor)
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1450,6 +1457,7 @@ MIGRATIONS: List[Migration] = [
     Migration("024_roadmap_skill_refresh", "Create roadmap_skill_practice table and notify_skill_refresh opt-in column", _migration_024_roadmap_skill_refresh),
     Migration("024_post_interview_journal", "Create post_interview_journal_entries table for private retrospective entries", _migration_024_post_interview_journal),
     Migration("024_interviewer_style_column", "Add interviewer_style column and index on interviews table (#2324)", _migration_024_interviewer_style_column),
+    Migration("025_user_timezone_and_streak_migration", "Store per-user timezone preference and migrate existing streak days without loss (#2949)", _migration_025_user_timezone_and_streak_migration),
 ]
 
 
