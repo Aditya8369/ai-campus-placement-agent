@@ -276,9 +276,19 @@
                 <div>CGPA ≥ ${r.min_cgpa} | 10th/12th ≥ ${r.min_tenth_pct}/${r.min_twelfth_pct}% | BL ≤ ${r.max_active_backlogs}</div>
               </td>
               <td>
-                <span class="badge ${r.eligible ? "bg-success" : "bg-danger"}">
-                  ${r.eligible ? "ELIGIBLE" : "BLOCKED"}
-                </span>
+                ${(() => {
+                  const st = String(r.overall_status || (r.eligible ? "eligible" : "unknown")).toLowerCase();
+                  if (st === "eligible") {
+                    return `<span class="badge bg-success">ELIGIBLE</span>`;
+                  }
+                  if (st === "not eligible" || st === "not_eligible") {
+                    return `<span class="badge bg-danger">NOT ELIGIBLE</span>`;
+                  }
+                  if (st === "not applicable" || st === "not_applicable") {
+                    return `<span class="badge bg-secondary">NOT APPLICABLE</span>`;
+                  }
+                  return `<span class="badge bg-warning text-dark">ELIGIBILITY UNKNOWN</span>`;
+                })()}
               </td>
               <td class="text-muted">${escapeHtml((r.reasons || []).join(" "))}</td>
               <td class="text-center">
