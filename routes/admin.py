@@ -571,6 +571,19 @@ def admin_moderate_experience_action_endpoint(exp_id: str):
             moderator_id=str(moderator_id),
             reason=reason
         )
+        try:
+            from utils.admin_audit_log_service import record_admin_audit_event
+
+            record_admin_audit_event(
+                actor_id=str(moderator_id),
+                action=f"EXPERIENCE_{str(action).strip().upper()}",
+                record_type="interview_experience",
+                record_id=str(exp_id),
+                summary=f"Moderated experience {exp_id}: {action}",
+                metadata={"action": action, "reason": reason},
+            )
+        except Exception:
+            pass
         return jsonify({
             "status": "success",
             "message": f"Successfully executed '{action}' on experience '{exp_id}'.",
@@ -667,6 +680,19 @@ def api_admin_qa_moderation_action(target_type: str, target_id: str):
             moderator_id=str(moderator_id),
             reason=reason,
         )
+        try:
+            from utils.admin_audit_log_service import record_admin_audit_event
+
+            record_admin_audit_event(
+                actor_id=str(moderator_id),
+                action=f"QA_{action.upper()}",
+                record_type=f"qa_{target_type}",
+                record_id=str(target_id),
+                summary=f"Moderated Q&A {target_type} {target_id}: {action}",
+                metadata={"action": action, "reason": reason, "status": result.get("moderation_status")},
+            )
+        except Exception:
+            pass
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
     except ValueError as ve:
@@ -1244,6 +1270,19 @@ def api_admin_require_2fa_setting():
 
     admin_id = flask_session.get("user_id") or flask_session.get("user_name") or "admin"
     saved_val = set_admin_2fa_required(new_val, updated_by=str(admin_id))
+    try:
+        from utils.admin_audit_log_service import record_admin_audit_event
+
+        record_admin_audit_event(
+            actor_id=str(admin_id),
+            action="SECURITY_2FA_POLICY_UPDATED",
+            record_type="security_setting",
+            record_id="require_admin_2fa",
+            summary=f"Set require_admin_2fa to {saved_val}",
+            metadata={"require_admin_2fa": saved_val},
+        )
+    except Exception:
+        pass
 
     if request.is_json or request.path.startswith("/api/"):
         return jsonify({"success": True, "require_admin_2fa": saved_val}), 200
@@ -2012,6 +2051,19 @@ def api_admin_moderate_vocabulary_submission(submission_id: str):
             mapped_canonical=mapped_canonical,
             reviewed_by=str(admin_id),
         )
+        try:
+            from utils.admin_audit_log_service import record_admin_audit_event
+
+            record_admin_audit_event(
+                actor_id=str(admin_id),
+                action=f"VOCABULARY_{action.upper()}",
+                record_type="vocabulary_submission",
+                record_id=str(submission_id),
+                summary=f"Moderated vocabulary submission {submission_id}: {action}",
+                metadata={"status": result.get("status"), "mapped_canonical": result.get("mapped_canonical")},
+            )
+        except Exception:
+            pass
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
     except KeyError as ke:
@@ -2347,6 +2399,21 @@ def api_admin_confirm_question_csv_import():
         }), 400
 
     result = apply_question_csv_import(csv_data)
+    if result.get("success"):
+        try:
+            from utils.admin_audit_log_service import record_admin_audit_event
+
+            admin_id = flask_session.get("user_id") or "admin"
+            record_admin_audit_event(
+                actor_id=str(admin_id),
+                action="QUESTION_BANK_IMPORTED",
+                record_type="question_bank",
+                record_id="interview_questions.json",
+                summary=f"Imported {result.get('imported_count', 0)} question(s) via CSV",
+                metadata={"imported_count": result.get("imported_count", 0)},
+            )
+        except Exception:
+            pass
     return jsonify(result), (200 if result.get("success") else 400)
 
 

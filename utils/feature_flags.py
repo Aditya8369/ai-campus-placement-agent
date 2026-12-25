@@ -423,6 +423,21 @@ class FeatureFlagService:
             )
             conn.commit()
 
+            try:
+                from utils.admin_audit_log_service import record_admin_audit_event
+
+                record_admin_audit_event(
+                    actor_id=admin_id or "admin",
+                    action=action,
+                    record_type="feature_flag",
+                    record_id=clean_key,
+                    summary=f"Flag '{clean_key}' {action.lower()} (rollout {rollout_pct}%)",
+                    metadata={"previous_state": prev_state, "new_state": new_state},
+                    ip_address=ip_address or "",
+                )
+            except Exception:
+                pass
+
             status_text = "enabled" if is_enabled else "disabled"
             return True, f"Flag '{clean_key}' {status_text} with {rollout_pct}% rollout."
         except Exception as exc:
