@@ -240,6 +240,12 @@ from utils.pdf_metadata_service import (
 )
 
 from utils.simple_english_settings import resolve_request_simple_english
+from utils.output_language_settings import (
+    get_preferred_output_language,
+    get_supported_output_languages,
+    resolve_request_output_language,
+    set_preferred_output_language,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -362,6 +368,11 @@ def index() -> str:
         except Exception as e:
             logger.warning(f"Could not load stored resumes for index view: {e}")
 
+    preferred_output_language = get_preferred_output_language(
+        student_id=student_id, session_store=flask_session
+    )
+    supported_output_languages = get_supported_output_languages()
+
     return render_template(
         "index.html",
         companies=companies_list,
@@ -372,8 +383,39 @@ def index() -> str:
         jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
         prefill_job_description=(request.args.get("job_description") or "")[:JOB_DESCRIPTION_MAX_CHARS],
         walkthrough_steps=WALKTHROUGH_STEPS_CATALOG,
-        walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False))
+        walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False)),
+        preferred_output_language=preferred_output_language,
+        supported_output_languages=supported_output_languages,
     )
+
+
+@analysis_bp.route("/api/preferences/output-language", methods=["GET", "POST"])
+def api_output_language_preference():
+    """Get or update the remembered output language for explanations (#2953)."""
+    student_id = flask_session.get("user_id")
+    if request.method == "GET":
+        lang = get_preferred_output_language(student_id=student_id, session_store=flask_session)
+        return jsonify(
+            {
+                "success": True,
+                "output_language": lang,
+                "supported_languages": get_supported_output_languages(),
+            }
+        ), 200
+
+    payload = request.get_json(silent=True) or {}
+    requested = (
+        payload.get("output_language")
+        or payload.get("language")
+        or request.form.get("output_language")
+        or "en"
+    )
+    saved = set_preferred_output_language(
+        requested,
+        student_id=student_id,
+        session_store=flask_session,
+    )
+    return jsonify({"success": True, "output_language": saved}), 200
 
 
 @analysis_bp.route("/privacy", methods=["GET"])
@@ -678,11 +720,25 @@ def analyze():
                 batch_companies = [c.strip() for c in raw_comp.split(",") if c.strip()]
 
         simple_english = resolve_request_simple_english(student_id)
+        explicit_output_lang = (
+            request.form.get("output_language")
+            or request.form.get("response_language")
+            or request.args.get("output_language")
+        )
+        output_language = resolve_request_output_language(
+            student_id=student_id,
+            session_store=flask_session,
+            explicit_value=explicit_output_lang,
+        )
 
         if request.form.get("batch_mode") == "true" or (batch_companies and len(batch_companies) > 1):
             if not batch_companies:
                 batch_companies = [selected_company] if selected_company != "General" else ["Google", "Microsoft", "Amazon", "TCS"]
-            batch_kwargs = {"simple_english": True} if simple_english else {}
+            batch_kwargs = {}
+            if simple_english:
+                batch_kwargs["simple_english"] = True
+            if output_language and output_language != "en":
+                batch_kwargs["response_language"] = output_language
             batch_payload = run_batch_company_comparison(
                 resume_text=extracted_resume_text,
                 companies=batch_companies,
@@ -714,15 +770,12 @@ def analyze():
             request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
-        input_hash = (
-            compute_analysis_hash(
-                extracted_resume_text,
-                job_description,
-                selected_company,
-                simple_english=True,
-            )
-            if simple_english
-            else compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        input_hash = compute_analysis_hash(
+            extracted_resume_text,
+            job_description,
+            selected_company,
+            simple_english=bool(simple_english),
+            response_language=output_language,
         )
 
         if not force_rerun:
@@ -755,7 +808,11 @@ def analyze():
             )
             stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
             stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
-            async_kwargs = {"simple_english": True} if simple_english else {}
+            async_kwargs = {}
+            if simple_english:
+                async_kwargs["simple_english"] = True
+            if output_language and output_language != "en":
+                async_kwargs["response_language"] = output_language
             start_async_analysis(
                 task=task,
                 coordinator_agent=coordinator_agent,
@@ -771,6 +828,7 @@ def analyze():
                 stored_resume_id=stored_resume_id,
                 stored_resume_label=stored_resume_label,
                 pdf_link_audit=pdf_link_audit,
+                **async_kwargs,
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
@@ -792,7 +850,11 @@ def analyze():
         is_basic_analysis = False
         fallback_notice = None
         try:
-            analyze_kwargs = {"simple_english": True} if simple_english else {}
+            analyze_kwargs = {}
+            if simple_english:
+                analyze_kwargs["simple_english"] = True
+            if output_language and output_language != "en":
+                analyze_kwargs["response_language"] = output_language
             analysis_payload = coordinator_agent.analyze(
                 resume_text=extracted_resume_text,
                 job_description=job_description,
@@ -1120,15 +1182,22 @@ def start_analysis_async():
             request.args.get("force") in ("true", "1", "yes", "on")
         )
         simple_english = resolve_request_simple_english(student_id)
-        input_hash = (
-            compute_analysis_hash(
-                extracted_resume_text,
-                job_description,
-                selected_company,
-                simple_english=True,
-            )
-            if simple_english
-            else compute_analysis_hash(extracted_resume_text, job_description, selected_company)
+        explicit_output_lang = (
+            request.form.get("output_language")
+            or request.form.get("response_language")
+            or request.args.get("output_language")
+        )
+        output_language = resolve_request_output_language(
+            student_id=student_id,
+            session_store=flask_session,
+            explicit_value=explicit_output_lang,
+        )
+        input_hash = compute_analysis_hash(
+            extracted_resume_text,
+            job_description,
+            selected_company,
+            simple_english=bool(simple_english),
+            response_language=output_language,
         )
 
         if not force_rerun:
@@ -1153,7 +1222,11 @@ def start_analysis_async():
         stored_resume_id = flask_session.pop("active_stored_resume_id", None) or request.form.get("stored_resume_id")
         stored_resume_label = flask_session.pop("active_stored_resume_label", None) or request.form.get("stored_resume_label")
 
-        async_kwargs = {"simple_english": True} if simple_english else {}
+        async_kwargs = {}
+        if simple_english:
+            async_kwargs["simple_english"] = True
+        if output_language and output_language != "en":
+            async_kwargs["response_language"] = output_language
         start_async_analysis(
             task=task,
             coordinator_agent=coordinator_agent,
@@ -1168,7 +1241,8 @@ def start_analysis_async():
             pdf_metadata_hygiene=pdf_metadata_hygiene,
             stored_resume_id=stored_resume_id,
             stored_resume_label=stored_resume_label,
-            pdf_link_audit=pdf_link_audit
+            pdf_link_audit=pdf_link_audit,
+            **async_kwargs,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
@@ -1396,7 +1470,16 @@ def rerun_analysis(analysis_id: str):
         is_basic = False
         fallback_notice = None
         try:
-            analyze_kwargs = {"simple_english": True} if simple_english else {}
+            output_language = resolve_request_output_language(
+                student_id=student_id,
+                session_store=flask_session,
+                explicit_value=request.form.get("output_language") or request.args.get("output_language"),
+            )
+            analyze_kwargs = {}
+            if simple_english:
+                analyze_kwargs["simple_english"] = True
+            if output_language and output_language != "en":
+                analyze_kwargs["response_language"] = output_language
             analysis_payload = coordinator_agent.analyze(
                 resume_text=resume_text,
                 job_description=job_description,
@@ -1756,7 +1839,16 @@ def api_confirm_resume_analysis():
     # Trigger multi-agent placement analysis using the reviewed information
     try:
         simple_english = resolve_request_simple_english(student_id)
-        analyze_kwargs = {"simple_english": True} if simple_english else {}
+        output_language = resolve_request_output_language(
+            student_id=student_id,
+            session_store=flask_session,
+            explicit_value=payload.get("output_language") or payload.get("response_language"),
+        )
+        analyze_kwargs = {}
+        if simple_english:
+            analyze_kwargs["simple_english"] = True
+        if output_language and output_language != "en":
+            analyze_kwargs["response_language"] = output_language
         analysis_payload = coordinator_agent.analyze(
             resume_text=reconstructed_resume_text,
             job_description=job_description,
