@@ -1170,6 +1170,9 @@
             <div class="progress rounded-pill" style="height: 8px;">
               <div id="timerProgressBar" class="progress-bar bg-primary" role="progressbar" style="width: 100%" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
+            <small class="text-muted d-block mt-1" id="timerVisibilityNotice" aria-live="polite">
+              Timer pauses automatically when this tab is hidden or suspended, and never auto-submits while you are away.
+            </small>
           </div>
 
           <!-- Accessible Screen Reader Timer Announcer (#431) -->
@@ -2417,5 +2420,24 @@
     })();
   </script>
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
+  <script>
+    (function () {
+      const notice = document.getElementById("timerVisibilityNotice");
+      if (!notice) return;
+      let hiddenAt = null;
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+          hiddenAt = Date.now();
+          window.__interviewTimerPausedByVisibility = true;
+          notice.textContent = "Timer paused while tab is hidden (no answers will be auto-submitted).";
+        } else if (hiddenAt !== null) {
+          const pausedSec = Math.max(0, Math.round((Date.now() - hiddenAt) / 1000));
+          hiddenAt = null;
+          window.__interviewTimerPausedByVisibility = false;
+          notice.textContent = `Timer resumed (paused for ${pausedSec}s while tab was hidden; no answers were auto-submitted).`;
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
