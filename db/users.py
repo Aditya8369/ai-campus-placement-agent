@@ -25,18 +25,36 @@ def create_user(
     user_id: str,
     name: str,
     email: str,
-    password_hash: str
+    password_hash: str,
+    terms_version_accepted: str | None = None,
+    terms_accepted_at: str | None = None,
 ) -> bool:
     """Create a new user account."""
     try:
         with transaction() as cursor:
-            cursor.execute(
-                """
-                INSERT INTO users (id, name, email, password_hash)
-                VALUES (?, ?, ?, ?)
-                """,
-                (user_id, name.strip(), email.strip().lower(), password_hash)
-            )
+            if terms_version_accepted is not None:
+                cursor.execute(
+                    """
+                    INSERT INTO users (id, name, email, password_hash, terms_version_accepted, terms_accepted_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        user_id,
+                        name.strip(),
+                        email.strip().lower(),
+                        password_hash,
+                        terms_version_accepted,
+                        terms_accepted_at,
+                    ),
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO users (id, name, email, password_hash)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (user_id, name.strip(), email.strip().lower(), password_hash),
+                )
         return True
     except Exception as exc:
         if is_integrity_error(exc):
