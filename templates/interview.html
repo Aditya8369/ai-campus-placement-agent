@@ -1406,11 +1406,15 @@
           </div>
 
           {% set total_q = interview.questions|length %}
-          {% set ans_len = interview.answers|length %}
+          {% set skipped_items = interview.answers | selectattr('skipped', 'equalto', true) | list if interview.answers else [] %}
+          {% set skipped_len = skipped_items|length %}
+          {% set ans_len = (interview.answers|length) - skipped_len %}
           {% set progress_percentage = ((ans_len / total_q) * 100)|round|int if total_q > 0 else 0 %}
 
           <div class="mb-2 d-flex justify-content-between small">
-            <span id="interviewProgressText">{{ ans_len }}/{{ total_q }} Questions Answered ({{ progress_percentage }}%)</span>
+            <span id="interviewProgressText">
+              {{ ans_len }}/{{ total_q }} Questions Answered ({{ progress_percentage }}%){% if skipped_len > 0 %} &bull; <span class="text-muted">{{ skipped_len }} Skipped</span>{% endif %}
+            </span>
           </div>
           <div class="progress rounded-pill mb-3" style="height: 12px;">
             <div id="interviewProgressBar" class="progress-bar bg-success progress-bar-striped progress-bar-animated" role="progressbar" style="width: {{ progress_percentage }}%"></div>
