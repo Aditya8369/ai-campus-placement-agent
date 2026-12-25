@@ -204,6 +204,17 @@ function initApplicationsTracker() {
         const data = await resp.json();
         if (resp.ok && data.success) {
             renderRows(data.applications);
+            const counts = data.stage_counts || {};
+            const setStat = (id, val) => {
+                const el = document.getElementById(id);
+                if (el && val !== undefined && val !== null) el.textContent = String(val);
+            };
+            setStat("stat-total", data.total ?? counts.Total ?? data.applications.length);
+            setStat("stat-applied", counts.Applied ?? 0);
+            setStat("stat-assessment", counts.Assessment ?? 0);
+            setStat("stat-interview", counts.Interview ?? 0);
+            setStat("stat-selected", counts.Selected ?? 0);
+            setStat("stat-rejected", counts.Rejected ?? 0);
         }
     }
 
