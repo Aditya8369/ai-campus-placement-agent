@@ -833,6 +833,11 @@ def analyze():
                 analysis_payload["template_phrase_audit"] = detect_overused_template_bullets(extracted_resume_text)
             except Exception as tpl_phrase_err:
                 logger.warning(f"Non-blocking template phrase check error: {tpl_phrase_err}")
+            try:
+                from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+                analysis_payload["unassigned_blocks"] = extract_unassigned_resume_blocks(extracted_resume_text)
+            except Exception as unassigned_err:
+                logger.warning(f"Non-blocking unassigned blocks detection error: {unassigned_err}")
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -2345,6 +2350,28 @@ def dashboard(analysis_id: str) -> str:
                 "advisory_only": True,
             }
 
+    # Collect unassigned / unrecognised resume text blocks (#2951) deterministically
+    unassigned_blocks = None
+    if isinstance(analysis_record.get("results"), dict):
+        unassigned_blocks = analysis_record["results"].get("unassigned_blocks")
+    if not isinstance(unassigned_blocks, dict):
+        try:
+            from utils.unassigned_blocks_service import extract_unassigned_resume_blocks
+            unassigned_blocks = extract_unassigned_resume_blocks(
+                (keyword_highlighter or {}).get("raw_resume_text", "") or raw_resume or ""
+            )
+        except Exception as unassigned_err:
+            logger.warning(f"Error collecting unassigned resume blocks: {unassigned_err}")
+            unassigned_blocks = {
+                "has_unassigned": False,
+                "count": 0,
+                "blocks": [],
+                "explanation": "",
+                "summary_message": "",
+                "ai_reused": False,
+                "deterministic_only": True,
+            }
+
     # Resolve optional degree-track default context (#2371; None when unset)
     selected_degree_track = None
     degree_skill_gap = None
@@ -2720,6 +2747,7 @@ def dashboard(analysis_id: str) -> str:
         project_rubric_report=project_rubric_report,
         personal_details_advice=personal_details_advice,
         template_phrase_audit=template_phrase_audit,
+        unassigned_blocks=unassigned_blocks,
         course_tracker_summary=course_tracker_summary,
         skill_refresh_summary=skill_refresh_summary,
         selected_degree_track=selected_degree_track,
