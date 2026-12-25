@@ -11,7 +11,7 @@
 
 **AI Campus Placement Agent** is an open-source Flask application that helps students prepare for campus recruitment. It combines resume analysis, job-description matching, skill-gap insights, personalized study planning, interview practice, application tracking, and placement-report exports.
 
-The project is independently developed and is part of **Nexus Spring of Code (NSoC) 2026 - Winter Edition**.
+The project is independently developed and is part of ***Nexus Spring of Code (NSoC) 2026 - Winter Edition***.
 
 Our goal is to provide a practical, transparent preparation workspace for students while keeping advanced setup and deployment information accessible for maintainers and contributors.
 
