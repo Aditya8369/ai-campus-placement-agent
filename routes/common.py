@@ -564,6 +564,16 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
                     io.BytesIO(raw_bytes),
                     filename=resume_filename,
                 )
+                try:
+                    from utils.format_checker import (
+                        cache_upload_format_compatibility,
+                        check_resume_format_compatibility,
+                    )
+
+                    fc_report = check_resume_format_compatibility(io.BytesIO(raw_bytes), extracted_resume_text)
+                    cache_upload_format_compatibility(file_uuid, fc_report)
+                except Exception as fc_cache_err:
+                    logger.debug(f"Could not precompute PDF format report: {fc_cache_err}")
                 if upload_folder is None:
                     register_sensitive_text(extracted_resume_text)
                 if keep_files or upload_folder is not None:
