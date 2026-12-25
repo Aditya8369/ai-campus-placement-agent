@@ -1973,14 +1973,27 @@ def register():
         terms_version = get_current_terms_version()
         accepted_ts = datetime.now(timezone.utc).isoformat()
 
-        created = create_user(
-            user_id,
-            name,
-            email,
-            password_hash,
-            terms_version_accepted=terms_version,
-            terms_accepted_at=accepted_ts,
-        )
+        try:
+            created = create_user(
+                user_id,
+                name,
+                email,
+                password_hash,
+                terms_version_accepted=terms_version,
+                terms_accepted_at=accepted_ts,
+            )
+        except Exception as create_err:
+            logger.error("Account creation failed for %s: %s", email, create_err)
+            flash("We could not create your account because the database is temporarily unavailable. Please try again shortly.", "error")
+            return render_template(
+                "register.html",
+                name=name,
+                email=email,
+                college=college,
+                invite_token=invite_token,
+                invited_info=invited_info,
+                ref_code=ref_code,
+            ), 503
 
         if not created:
             flash("An account with this email already exists.", "error")
@@ -1994,11 +2007,20 @@ def register():
                 ref_code=ref_code,
             )
 
-        record_terms_acceptance(
-            user_id=user_id,
-            terms_version=terms_version,
-            source="registration",
-        )
+        try:
+            record_terms_acceptance(
+                user_id=user_id,
+                terms_version=terms_version,
+                source="registration",
+            )
+        except Exception as terms_err:
+            # create_user already stores the accepted terms; the audit record is
+            # supplemental and must not turn a successful account creation into 500.
+            logger.warning(
+                "Could not record terms acceptance audit for user %s: %s",
+                user_id,
+                terms_err,
+            )
 
         # Record privacy-safe classmate invite signup count once per new account (#2223)
         if ref_code:
@@ -2015,29 +2037,50 @@ def register():
 
         # Consume single-use invitation token (#690)
         if invite_token and invited_info:
-            from utils.student_invitation_service import accept_invitation_token
-            accept_invitation_token(
-                invite_token,
-                registered_user_id=user_id,
-                ip_address=request.remote_addr,
-            )
+            try:
+                from utils.student_invitation_service import accept_invitation_token
+                accept_invitation_token(
+                    invite_token,
+                    registered_user_id=user_id,
+                    ip_address=request.remote_addr,
+                )
+            except Exception as invite_err:
+                logger.warning(
+                    "Could not consume invitation token for user %s: %s",
+                    user_id,
+                    invite_err,
+                )
 
         # Initialize student profile with optional college (#654, #1149)
         if college:
-            from utils.vocabulary_service import normalize_college, submit_vocabulary_moderation
+            try:
+                from utils.vocabulary_service import normalize_college, submit_vocabulary_moderation
 
-            reg_col_norm = normalize_college(college)
-            if reg_col_norm["matched"]:
-                college = reg_col_norm["canonical"]
-            else:
-                submit_vocabulary_moderation("college", college, submitted_by=user_id)
+                reg_col_norm = normalize_college(college)
+                if reg_col_norm["matched"]:
+                    college = reg_col_norm["canonical"]
+                else:
+                    submit_vocabulary_moderation("college", college, submitted_by=user_id)
+            except Exception as college_err:
+                logger.warning(
+                    "Could not normalize or moderate college for user %s: %s",
+                    user_id,
+                    college_err,
+                )
 
-        save_student_profile(
-            student_id=user_id,
-            full_name=name,
-            email=email,
-            college=college if college else None,
-        )
+        try:
+            save_student_profile(
+                student_id=user_id,
+                full_name=name,
+                email=email,
+                college=college if college else None,
+            )
+        except Exception as profile_err:
+            logger.warning(
+                "Could not initialize student profile for user %s: %s",
+                user_id,
+                profile_err,
+            )
 
         # Enroll batch profile if specified on invitation (#690, #514)
         if invited_info and (invited_info.get("branch") or invited_info.get("graduation_year")):
@@ -2052,21 +2095,43 @@ def register():
                 logger.warning(f"Could not enroll batch profile from invitation: {batch_err}")
 
         # Initialize email preferences and verification token (#186, #206)
-        update_email_notification_preferences(student_id=user_id, email=email, email_enabled=True)
-        verification_token = generate_email_verification_token(user_id)
-
         try:
-            email_service.send_verification_email(
-                recipient_email=email,
-                student_name=name,
-                verification_token=verification_token,
-                base_url=get_configured_base_url(),
+            update_email_notification_preferences(student_id=user_id, email=email, email_enabled=True)
+        except Exception as preferences_err:
+            logger.warning(
+                "Could not initialize email preferences for user %s: %s",
+                user_id,
+                preferences_err,
             )
-            email_service.send_welcome_email(recipient_email=email, student_name=name)
-        except Exception as mail_err:
-            logger.warning(f"Failed to dispatch verification/welcome email: {mail_err}")
 
-        flash("Registration successful! A verification link has been sent to your email. Please verify your account before logging in.", "success")
+        verification_token = None
+        try:
+            verification_token = generate_email_verification_token(user_id)
+        except Exception as token_err:
+            logger.warning(
+                "Could not generate email verification token for user %s: %s",
+                user_id,
+                token_err,
+            )
+
+        verification_email_dispatched = False
+        if verification_token:
+            try:
+                email_service.send_verification_email(
+                    recipient_email=email,
+                    student_name=name,
+                    verification_token=verification_token,
+                    base_url=get_configured_base_url(),
+                )
+                email_service.send_welcome_email(recipient_email=email, student_name=name)
+                verification_email_dispatched = True
+            except Exception as mail_err:
+                logger.warning(f"Failed to dispatch verification/welcome email: {mail_err}")
+
+        if verification_email_dispatched:
+            flash("Registration successful! A verification link has been sent to your email. Please verify your account before logging in.", "success")
+        else:
+            flash("Registration successful, but the verification email could not be sent. Please contact support or try the verification email option later.", "warning")
         return redirect(url_for("login"))
 
     initial_name = invited_info.get("name") if invited_info else ""
