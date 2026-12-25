@@ -443,6 +443,7 @@ def start_async_analysis(
     stored_resume_label: Optional[str] = None,
     pdf_link_audit: Optional[Dict[str, Any]] = None,
     simple_english: bool = False,
+    response_language: str = "en",
 ) -> None:
     """
     Dispatches the multi-agent analysis to the background ThreadPoolExecutor.
@@ -469,6 +470,7 @@ def start_async_analysis(
         stored_resume_label,
         pdf_link_audit,
         simple_english,
+        response_language,
     )
 
 
@@ -488,6 +490,7 @@ def _run_analysis_pipeline(
     stored_resume_label: Optional[str] = None,
     pdf_link_audit: Optional[Dict[str, Any]] = None,
     simple_english: bool = False,
+    response_language: str = "en",
 ) -> None:
     """
     Worker thread routine running the sequential multi-agent analysis pipeline.
@@ -555,6 +558,8 @@ def _run_analysis_pipeline(
                 }
                 if simple_english:
                     stream_kwargs["simple_english"] = True
+                if response_language and response_language != "en":
+                    stream_kwargs["response_language"] = response_language
                 analysis_payload = coordinator_agent.analyze_stream(**stream_kwargs)
             else:
                 analyze_kwargs = {
@@ -565,6 +570,8 @@ def _run_analysis_pipeline(
                 }
                 if simple_english:
                     analyze_kwargs["simple_english"] = True
+                if response_language and response_language != "en":
+                    analyze_kwargs["response_language"] = response_language
                 analysis_payload = coordinator_agent.analyze(**analyze_kwargs)
         except TypeError:
             if task.is_cancelled:

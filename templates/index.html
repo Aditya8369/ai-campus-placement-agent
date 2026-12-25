@@ -1543,6 +1543,22 @@
                 </button>
               </div>
 
+              <!-- Output Language Selector (#2953) -->
+              <div class="mb-3 px-1">
+                <label for="outputLanguageSelect" class="form-label small fw-semibold text-secondary mb-1">
+                  <i class="fa-solid fa-language me-1 text-primary" aria-hidden="true"></i>Explanation Output Language
+                </label>
+                <select id="outputLanguageSelect" name="output_language" class="form-select form-select-sm">
+                  {% set selected_lang = preferred_output_language|default('en') %}
+                  {% for code, label in (supported_output_languages or {'en': 'English', 'hi': 'हिन्दी (Hindi)'}).items() %}
+                  <option value="{{ code }}" {% if selected_lang == code %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <div class="form-text">
+                  Choose the language for explanations and coaching advice. Numeric scores and technical terms stay stable in English.
+                </div>
+              </div>
+
               <!-- Force Fresh Analysis Option (#1500) -->
               <div class="mb-3 px-1">
                 <div class="form-check">
@@ -2413,6 +2429,37 @@
     textarea.addEventListener("input", () => {
       clearTimeout(timer);
       timer = setTimeout(runCheck, 400);
+    });
+  })();
+</script>
+<script>
+  (function () {
+    const langSelect = document.getElementById("outputLanguageSelect");
+    if (!langSelect) return;
+    const STORAGE_KEY = "preferred_output_language";
+    try {
+      const savedLocal = localStorage.getItem(STORAGE_KEY);
+      if (savedLocal && !langSelect.dataset.serverPinned) {
+        const match = Array.from(langSelect.options).some((opt) => opt.value === savedLocal);
+        if (match && langSelect.value === "en" && savedLocal !== "en") {
+          langSelect.value = savedLocal;
+        }
+      }
+    } catch {}
+
+    langSelect.addEventListener("change", () => {
+      const chosen = langSelect.value || "en";
+      try { localStorage.setItem(STORAGE_KEY, chosen); } catch {}
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      const csrf = csrfMeta ? csrfMeta.getAttribute("content") || "" : "";
+      fetch("/api/preferences/output-language", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf ? { "X-CSRFToken": csrf } : {}),
+        },
+        body: JSON.stringify({ output_language: chosen }),
+      }).catch(() => {});
     });
   })();
 </script>
