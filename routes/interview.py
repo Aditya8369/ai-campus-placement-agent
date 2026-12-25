@@ -490,6 +490,18 @@ def interview(analysis_id: str) -> str:
                 min_count=5
             )
 
+        # Deduplicate questions by normalized text so no question repeats within one session
+        seen_q_texts = set()
+        deduped_questions = []
+        for q in flat_questions_list:
+            norm_q = re.sub(r"\s+", " ", str(q.get("question", "")).strip().lower())
+            if norm_q and norm_q not in seen_q_texts:
+                seen_q_texts.add(norm_q)
+                q_copy = dict(q)
+                q_copy["index"] = len(deduped_questions)
+                deduped_questions.append(q_copy)
+        flat_questions_list = deduped_questions
+
         # Apply interviewer style formatting & metadata (#686)
         flat_questions_list = apply_interviewer_style_to_questions(flat_questions_list, selected_style)
 
