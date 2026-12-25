@@ -1985,15 +1985,7 @@ def register():
         except Exception as create_err:
             logger.error("Account creation failed for %s: %s", email, create_err)
             flash("We could not create your account because the database is temporarily unavailable. Please try again shortly.", "error")
-            return render_template(
-                "register.html",
-                name=name,
-                email=email,
-                college=college,
-                invite_token=invite_token,
-                invited_info=invited_info,
-                ref_code=ref_code,
-            ), 503
+            return redirect(url_for("register"))
 
         if not created:
             flash("An account with this email already exists.", "error")
