@@ -39,6 +39,9 @@
         {% include "_brand_logo.html" %}{{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}
       </a>
       <div class="d-flex align-items-center flex-wrap gap-2 ms-auto ms-lg-0">
+        <button type="button" id="btnEndInterviewReview" class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3" data-bs-toggle="modal" data-bs-target="#endInterviewReviewModal" title="Review progress and end mock interview">
+          <i class="fa-solid fa-flag-checkered me-1"></i> <span class="d-none d-sm-inline">End</span> Interview
+        </button>
         <button type="button" id="btnResetSession" class="btn btn-outline-danger btn-sm rounded-pill px-2 px-sm-3" title="Reset this round and restart from Question 1" aria-label="Reset this round and restart from Question 1">
           <i class="fa-solid fa-rotate-left me-1"></i> <span class="d-none d-sm-inline">Restart</span> Round
         </button>
@@ -2346,6 +2349,35 @@
       }
     })();
   </script>
+  <!-- End Interview Review & Confirmation Modal -->
+  <div class="modal fade" id="endInterviewReviewModal" tabindex="-1" aria-labelledby="endInterviewReviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5 fw-bold" id="endInterviewReviewModalLabel">
+            <i class="fa-solid fa-clipboard-check text-primary me-2" aria-hidden="true"></i>Review Before Ending Interview
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">
+            You have answered <strong>{{ interview.answers|length if interview.answers else 0 }}</strong> of <strong>{{ interview.questions|length if interview.questions else 0 }}</strong> questions in this session.
+          </p>
+          <p class="text-muted mb-0">
+            Your submitted answers and feedback remain saved in <strong>Interview History</strong> according to the platform's data retention policy. Canceling returns you directly to your active session.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">
+            Return to Active Session
+          </button>
+          <a href="/interview-history" class="btn btn-primary rounded-pill px-3" id="btnConfirmEndInterview">
+            End &amp; View Interview History
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- Vercel Web Analytics -->
   <script>
     (function () {
