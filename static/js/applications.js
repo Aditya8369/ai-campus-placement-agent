@@ -89,6 +89,18 @@ function initApplicationsTracker() {
         return meta ? meta.getAttribute("content") : "";
     }
 
+    function formatUnambiguousDate(dateStr) {
+        if (!dateStr) return "";
+        const match = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!match) return String(dateStr);
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const year = match[1];
+        const monthIdx = parseInt(match[2], 10) - 1;
+        const day = parseInt(match[3], 10);
+        if (monthIdx < 0 || monthIdx > 11 || isNaN(day)) return String(dateStr);
+        return `${String(day).padStart(2, "0")} ${months[monthIdx]} ${year}`;
+    }
+
     function showAlert(type, message) {
         if (!alertBanner) return;
         alertBanner.className = `alert alert-${type}`;
@@ -152,7 +164,7 @@ function initApplicationsTracker() {
                     } else if (item.is_overdue) {
                         badge = `<span class="badge bg-danger ms-1">${escapeHtml(item.urgency_label)}</span>`;
                     }
-                    deadlineHtml = `<span>${escapeHtml(item.deadline)}</span>${badge}`;
+                    deadlineHtml = `<span title="${escapeHtml(item.deadline)}">${escapeHtml(formatUnambiguousDate(item.deadline))}</span>${badge}`;
                 }
 
                 const linkHtml = item.link
