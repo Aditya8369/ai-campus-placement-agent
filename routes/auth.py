@@ -369,14 +369,6 @@ def login():
             flash("Your account has been deactivated. Please contact an administrator for assistance.", "error")
             return render_template("login.html")
 
-        # Email verification enforcement (#206)
-        # Note: If email verification is enabled, users must verify before full session login,
-        # unless running with legacy or test bypass when unverified accounts are flagged.
-        is_verified = bool(user.get("is_verified", 0))
-        if not is_verified and not current_app.config.get("TESTING_BYPASS_VERIFICATION", False):
-            flash("Please verify your email address before logging in. Check your inbox for the verification link or request a new one below.", "warning")
-            return render_template("login.html", unverified_email=email)
-
         # Two-Factor Authentication Second Step (#380)
         if bool(user.get("two_factor_enabled", 0)):
             flask_session.clear()
@@ -2086,7 +2078,8 @@ def register():
             except Exception as batch_err:
                 logger.warning(f"Could not enroll batch profile from invitation: {batch_err}")
 
-        # Initialize email preferences and verification token (#186, #206)
+        # Initialize email preferences. Account email verification is intentionally
+        # disabled; email delivery is reserved for password recovery.
         try:
             update_email_notification_preferences(student_id=user_id, email=email, email_enabled=True)
         except Exception as preferences_err:
@@ -2096,37 +2089,7 @@ def register():
                 preferences_err,
             )
 
-        verification_token = None
-        try:
-            verification_token = generate_email_verification_token(user_id)
-        except Exception as token_err:
-            logger.warning(
-                "Could not generate email verification token for user %s: %s",
-                user_id,
-                token_err,
-            )
-
-        verification_email_dispatched = False
-        if verification_token:
-            verification_sent = False
-            try:
-                smtp_configured = getattr(email_service, "smtp_server", "localhost") not in ("localhost", "127.0.0.1", "")
-                verification_sent = smtp_configured and bool(email_service.send_verification_email(
-                    recipient_email=email,
-                    student_name=name,
-                    verification_token=verification_token,
-                    base_url=get_configured_base_url(),
-                ))
-                if verification_sent:
-                    email_service.send_welcome_email(recipient_email=email, student_name=name)
-                    verification_email_dispatched = True
-            except Exception as mail_err:
-                logger.warning(f"Failed to dispatch verification/welcome email: {mail_err}")
-
-        if verification_email_dispatched:
-            flash("Registration successful! A verification link has been sent to your email. Please verify your account before logging in.", "success")
-        else:
-            flash("Registration successful, but the verification email could not be sent. Please contact support or try the verification email option later.", "warning")
+        flash("Registration successful! You can now log in.", "success")
         return redirect(url_for("login"))
 
     initial_name = invited_info.get("name") if invited_info else ""
@@ -2164,8 +2127,8 @@ def verify_email(token: str):
     """
     user = verify_user_email_token(token)
     if not user:
-        flash("Invalid or expired verification link. Please request a new verification link below.", "error")
-        return redirect(url_for("resend_verification"))
+        flash("This verification link is invalid or expired. Account email verification is disabled.", "error")
+        return redirect(url_for("login"))
 
     flash(f"Congratulations {user.get('name', '')}! Your email has been verified. You can now log in.", "success")
     return redirect(url_for("login"))
@@ -2174,49 +2137,11 @@ def verify_email(token: str):
 @auth_bp.route("/resend-verification", methods=["GET", "POST"])
 def resend_verification():
     """
-    Resends account verification email if user hasn't verified their account yet (#206).
+    Account verification is disabled. Keep a compatibility endpoint that redirects
+    users to login instead of exposing a resend-verification flow.
     """
-    if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        if not email:
-            flash("Please enter your registered email address.", "error")
-            return render_template("resend_verification.html")
-
-        if not is_email_domain_allowed(email):
-            flash(get_email_domain_error_message(), "error")
-            return render_template("resend_verification.html")
-
-        user = get_user_by_email(email)
-        if not user:
-            # For security, avoid leaking whether the email exists
-            flash("If an unverified account exists for this email, a new verification link has been sent.", "info")
-            return redirect(url_for("login"))
-
-        if bool(user.get("is_verified", 0)):
-            flash("Your email is already verified! You can proceed to log in directly.", "info")
-            return redirect(url_for("login"))
-
-        token = generate_email_verification_token(user["id"])
-        verification_sent = False
-        try:
-            smtp_configured = getattr(email_service, "smtp_server", "localhost") not in ("localhost", "127.0.0.1", "")
-            verification_sent = smtp_configured and bool(email_service.send_verification_email(
-                recipient_email=email,
-                student_name=user.get("name", "Student"),
-                verification_token=token,
-                base_url=get_configured_base_url(),
-            ))
-        except Exception as err:
-            logger.error(f"Error resending verification email to {email}: {err}")
-
-        if verification_sent:
-            flash("If an unverified account exists for this email, a new verification link has been sent.", "info")
-        else:
-            flash("We could not send a verification email right now. Please check email configuration or try again later.", "warning")
-        return redirect(url_for("login"))
-
-    initial_email = request.args.get("email", "").strip().lower()
-    return render_template("resend_verification.html", initial_email=initial_email)
+    flash("Account email verification is disabled.", "info")
+    return redirect(url_for("login"))
 
 
 @auth_bp.route("/notification-settings", methods=["GET", "POST"])
