@@ -1563,36 +1563,50 @@
           </div>
 
           <!-- Accuracy Gauge -->
-          <div class="mb-4">
+          {% set tech_val = last_eval.technical_accuracy if (last_eval and last_eval.technical_accuracy is not none) else none %}
+          <div class="mb-3">
             <div class="d-flex justify-content-between mb-1 small">
-              <span class="fw-semibold">Technical Accuracy:</span>
-              <span class="fw-bold text-primary" id="techScore">{{ last_eval.technical_accuracy if last_eval else 0 }}%</span>
+              <span class="fw-semibold">Technical Accuracy <span class="text-muted fw-normal">(0–100%)</span>:</span>
+              <span class="fw-bold text-primary" id="techScore">{{ (tech_val|string + '%') if tech_val is not none else 'N/A (Not yet evaluated)' }}</span>
             </div>
             <div class="progress rounded-pill" style="height: 8px;">
-              <div id="techBar" class="progress-bar bg-primary" role="progressbar" style="width: {{ last_eval.technical_accuracy if last_eval else 0 }}%"></div>
+              <div id="techBar" class="progress-bar bg-primary" role="progressbar" style="width: {{ tech_val if tech_val is not none else 0 }}%"></div>
             </div>
+            <small class="text-muted d-block mt-1">Correctness, depth, complexity, and edge-case handling.</small>
           </div>
 
           <!-- Communication Gauge -->
-          <div class="mb-4">
+          {% set comm_val = last_eval.communication_score if (last_eval and last_eval.communication_score is not none) else none %}
+          <div class="mb-3">
             <div class="d-flex justify-content-between mb-1 small">
-              <span class="fw-semibold">Communication Clarity:</span>
-              <span class="fw-bold text-success" id="commScore">{{ last_eval.communication_score if last_eval else 0 }}%</span>
+              <span class="fw-semibold">Communication Clarity <span class="text-muted fw-normal">(0–100%)</span>:</span>
+              <span class="fw-bold text-success" id="commScore">{{ (comm_val|string + '%') if comm_val is not none else 'N/A (Not yet evaluated)' }}</span>
             </div>
             <div class="progress rounded-pill" style="height: 8px;">
-              <div id="commBar" class="progress-bar bg-success" role="progressbar" style="width: {{ last_eval.communication_score if last_eval else 0 }}%"></div>
+              <div id="commBar" class="progress-bar bg-success" role="progressbar" style="width: {{ comm_val if comm_val is not none else 0 }}%"></div>
             </div>
+            <small class="text-muted d-block mt-1">Logical structure, concise phrasing, and clear signposting.</small>
           </div>
 
           <!-- Verbal Clarity Gauge -->
-          <div class="mb-4">
+          {% set verbal_val = last_eval.verbal_clarity_score if (last_eval and last_eval.verbal_clarity_score is defined and last_eval.verbal_clarity_score is not none) else comm_val %}
+          <div class="mb-3">
             <div class="d-flex justify-content-between mb-1 small">
-              <span class="fw-semibold">Verbal Articulation:</span>
-              <span class="fw-bold text-info" id="verbalScore">{{ last_eval.verbal_clarity_score if (last_eval and last_eval.verbal_clarity_score is defined) else (last_eval.communication_score if last_eval else 0) }}%</span>
+              <span class="fw-semibold">Verbal Articulation <span class="text-muted fw-normal">(0–100%)</span>:</span>
+              <span class="fw-bold text-info" id="verbalScore">{{ (verbal_val|string + '%') if verbal_val is not none else 'N/A (Not yet evaluated)' }}</span>
             </div>
             <div class="progress rounded-pill" style="height: 8px;">
-              <div id="verbalBar" class="progress-bar bg-info" role="progressbar" style="width: {{ last_eval.verbal_clarity_score if (last_eval and last_eval.verbal_clarity_score is defined) else (last_eval.communication_score if last_eval else 0) }}%"></div>
+              <div id="verbalBar" class="progress-bar bg-info" role="progressbar" style="width: {{ verbal_val if verbal_val is not none else 0 }}%"></div>
             </div>
+            <small class="text-muted d-block mt-1">Fluency, pacing, and minimal filler words.</small>
+          </div>
+
+          <div class="p-2 rounded bg-light border small text-muted mb-3" id="interviewScoreScaleLegend">
+            <strong>Scale (0–100%):</strong>
+            <span class="text-success fw-semibold">80–100% Strong</span> &bull;
+            <span class="text-primary fw-semibold">60–79% Solid</span> &bull;
+            <span class="text-warning fw-semibold">0–59% Needs Improvement</span> &bull;
+            <span>N/A Not yet evaluated</span>
           </div>
 
           <!-- Confidence Gauge -->
