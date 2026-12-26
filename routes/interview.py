@@ -2823,7 +2823,12 @@ def api_generate_practice_question():
         return jsonify({"status": "error", "message": "Field 'topic' is required."}), 400
 
     try:
-        question_data = generate_topic_interview_question(topic=topic, difficulty=difficulty)
+        student_id = flask_session.get("user_id") or flask_session.get("student_id") or payload.get("student_id")
+        question_data = generate_topic_interview_question(
+            topic=topic,
+            difficulty=difficulty,
+            student_id=student_id,
+        )
         return jsonify({
             "status": "success",
             "data": question_data
@@ -3681,12 +3686,14 @@ def api_aptitude_start():
     time_limit_seconds = int(time_limit) if time_limit is not None else None
 
     try:
+        student_id = flask_session.get("user_id") or flask_session.get("student_id")
         test_data = generate_aptitude_test_set(
             category=category,
             num_questions=max(1, min(30, num_questions)),
             time_limit_seconds=time_limit_seconds,
             difficulty=difficulty,
-            topic=topic
+            topic=topic,
+            student_id=student_id,
         )
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("aptitude_started")

@@ -1037,6 +1037,80 @@
       </script>
     </div>
 
+    <!-- Practice Question Repetition History Section (#2943) -->
+    <div class="card border-0 shadow-sm mb-4 bg-white" id="practiceHistorySettingsSection">
+      <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h5 class="card-title fw-bold text-dark mb-0">
+            <i class="fa-solid fa-shuffle text-primary me-2" aria-hidden="true"></i>Practice Question Repetition &amp; History
+          </h5>
+          <p class="text-muted small mb-0">
+            Recent practice questions are excluded across consecutive sessions so you see fresh prompts first.
+          </p>
+        </div>
+        <span id="practiceHistoryCountBadge" class="badge bg-secondary-subtle text-secondary border px-3 py-1 rounded-pill fw-semibold">
+          {{ (practice_history_summary.total_exposures if practice_history_summary is defined else 0) }} tracked question(s)
+        </span>
+      </div>
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 rounded-3 border bg-light">
+          <div>
+            <div class="fw-semibold text-dark">Reset Question History</div>
+            <div class="text-muted small">
+              Clear your previously asked practice questions (currently excluding last
+              <strong>{{ (practice_history_summary.exclude_recent_sessions if practice_history_summary is defined else 3) }}</strong> sessions)
+              so the full bank is treated as unseen again.
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <form method="post" action="/settings/practice-history/reset" class="m-0" id="practiceHistoryResetForm">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="/profile">
+              <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3" id="btnResetPracticeHistory">
+                <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Reset Practice History
+              </button>
+            </form>
+          </div>
+        </div>
+        <small id="practiceHistoryResetStatus" class="text-muted d-block mt-2" role="status" aria-live="polite"></small>
+      </div>
+      <script>
+        (function () {
+          var form = document.getElementById("practiceHistoryResetForm");
+          var btn = document.getElementById("btnResetPracticeHistory");
+          var statusEl = document.getElementById("practiceHistoryResetStatus");
+          var badgeEl = document.getElementById("practiceHistoryCountBadge");
+          if (!form || !btn) return;
+          form.addEventListener("submit", async function (e) {
+            if (!window.fetch) return;
+            e.preventDefault();
+            var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            var headers = { "Content-Type": "application/json" };
+            if (csrfMeta) headers["X-CSRFToken"] = csrfMeta.getAttribute("content") || "";
+            btn.disabled = true;
+            try {
+              var res = await fetch("/api/settings/practice-history/reset", {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify({})
+              });
+              var data = await res.json();
+              if (res.ok && data && data.success) {
+                if (badgeEl) badgeEl.textContent = "0 tracked question(s)";
+                if (statusEl) statusEl.textContent = "Practice question history reset (" + (data.cleared_count || 0) + " cleared).";
+              } else {
+                if (statusEl) statusEl.textContent = (data && data.error) || "Could not reset practice history.";
+              }
+            } catch (err) {
+              if (statusEl) statusEl.textContent = "Network error while resetting practice history.";
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        })();
+      </script>
+    </div>
+
     <!-- Active Sessions Section (#473) -->
     <div class="card border-0 shadow-sm mb-4 bg-white" id="activeSessionsSection">
       <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">

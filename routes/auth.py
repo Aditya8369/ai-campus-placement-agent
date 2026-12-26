@@ -1229,6 +1229,21 @@ def profile_view():
         degree_tracks_catalog = {"tracks": [], "last_reviewed": ""}
         selected_degree_track = None
 
+    try:
+        from utils.practice_question_history_service import (
+            get_student_practice_question_history_summary,
+        )
+        practice_history_summary = get_student_practice_question_history_summary(student_id)
+    except Exception as pq_err:
+        logger.warning(f"Error loading practice question history summary: {pq_err}")
+        practice_history_summary = {
+            "student_id": student_id,
+            "exclude_recent_sessions": 3,
+            "total_exposures": 0,
+            "unique_questions": 0,
+            "total_sessions": 0,
+            "scopes": [],
+        }
     benchmark_opted_in = True
     try:
         from utils.role_score_benchmark_service import is_student_benchmark_opted_in
@@ -1258,6 +1273,7 @@ def profile_view():
         endorsement_dashboard=endorsement_dashboard,
         degree_tracks=degree_tracks_catalog.get("tracks", []),
         selected_degree_track=selected_degree_track,
+        practice_history_summary=practice_history_summary,
     )
 
 
@@ -2236,6 +2252,20 @@ def notification_settings_view():
         student_id=student_id,
         session_store=flask_session,
     )
+    try:
+        from utils.practice_question_history_service import (
+            get_student_practice_question_history_summary,
+        )
+        practice_history_summary = get_student_practice_question_history_summary(student_id)
+    except Exception:
+        practice_history_summary = {
+            "student_id": student_id,
+            "exclude_recent_sessions": 3,
+            "total_exposures": 0,
+            "unique_questions": 0,
+            "total_sessions": 0,
+            "scopes": [],
+        }
     timezone_info = get_user_timezone_metadata(
         student_id,
         browser_timezone=flask_session.get("user_timezone"),
@@ -2244,6 +2274,7 @@ def notification_settings_view():
         return jsonify({
             "success": True,
             "preferences": {**prefs, "simple_english": simple_english_enabled},
+            "practice_history": practice_history_summary,
             "timezone": timezone_info,
     ats_percentile_opted_in = get_student_ats_percentile_opt_in(student_id)
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -2263,6 +2294,7 @@ def notification_settings_view():
         output_locale_names=OUTPUT_LOCALE_NAMES,
         supported_output_locales=SUPPORTED_OUTPUT_LOCALES,
         simple_english_enabled=simple_english_enabled,
+        practice_history_summary=practice_history_summary,
         timezone_info=timezone_info,
         ats_percentile_opted_in=ats_percentile_opted_in,
         ats_percentile_explanation=WHAT_IS_SHARED_EXPLANATION,
@@ -3098,3 +3130,107 @@ def api_table_density_setting():
         "persisted_to_db": saved["persisted_to_db"],
         "authenticated": bool(session_user_id),
     }), 200
+
+
+@auth_bp.route("/api/settings/practice-history", methods=["GET", "POST", "PUT", "PATCH"])
+@auth_bp.route("/api/preferences/practice-history", methods=["GET", "POST", "PUT", "PATCH"])
+def api_practice_question_history_settings():
+    """
+    Get or update the student's non-repeating practice question exclusion window (N sessions)
+    and return exposure history counts (#2943).
+    """
+    from utils.practice_question_history_service import (
+        get_student_practice_question_history_summary,
+        set_student_practice_exclude_window,
+    )
+
+    session_user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not session_user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    db_path = current_app.config.get("DATABASE_PATH")
+    sid = str(session_user_id)
+
+    if request.method == "GET":
+        summary = get_student_practice_question_history_summary(sid, db_path=db_path)
+        return jsonify({"success": True, **summary}), 200
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    if "exclude_recent_sessions" not in payload:
+        return jsonify({
+            "success": False,
+            "error": "Field 'exclude_recent_sessions' is required.",
+        }), 400
+
+    try:
+        updated_n = set_student_practice_exclude_window(
+            sid,
+            payload.get("exclude_recent_sessions"),
+            db_path=db_path,
+        )
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 400
+
+    summary = get_student_practice_question_history_summary(sid, db_path=db_path)
+    return jsonify({
+        "success": True,
+        "exclude_recent_sessions": updated_n,
+        "summary": summary,
+    }), 200
+
+
+@auth_bp.route("/api/settings/practice-history/reset", methods=["POST", "DELETE"])
+@auth_bp.route("/api/preferences/practice-history/reset", methods=["POST", "DELETE"])
+def api_reset_practice_question_history():
+    """Clears the signed-in student's stored practice question exposure history (#2943)."""
+    from utils.practice_question_history_service import (
+        reset_student_practice_question_history,
+    )
+
+    session_user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not session_user_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+    scope = (payload.get("scope") or request.args.get("scope") or "").strip() or None
+    db_path = current_app.config.get("DATABASE_PATH")
+
+    result = reset_student_practice_question_history(
+        student_id=str(session_user_id),
+        practice_scope=scope,
+        db_path=db_path,
+    )
+    return jsonify(result), 200
+
+
+@auth_bp.route("/settings/practice-history/reset", methods=["POST"])
+def settings_reset_practice_question_history_form():
+    """Form-based settings reset handler (works with or without JS) (#2943)."""
+    from utils.practice_question_history_service import (
+        reset_student_practice_question_history,
+    )
+
+    session_user_id = flask_session.get("user_id") or flask_session.get("student_id")
+    next_url = (request.form.get("next") or "").strip()
+    if next_url not in ("/profile", "/notification-settings"):
+        next_url = "/profile"
+
+    if not session_user_id:
+        flash("Please sign in to reset your practice history.", "warning")
+        return redirect(next_url)
+
+    db_path = current_app.config.get("DATABASE_PATH")
+    result = reset_student_practice_question_history(
+        student_id=str(session_user_id),
+        db_path=db_path,
+    )
+    flash(
+        f"Practice question history reset ({result['cleared_count']} entries cleared).",
+        "success",
+    )
+    return redirect(next_url)

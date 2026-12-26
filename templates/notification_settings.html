@@ -260,11 +260,20 @@
 
       {% if session.get('user_id') %}
       <div class="col-lg-8">
-        <section class="card border-0 shadow-sm rounded-4 p-4" aria-labelledby="walkthroughSettingsTitle">
+        <section class="card border-0 shadow-sm rounded-4 p-4 mb-3" aria-labelledby="walkthroughSettingsTitle">
           <h2 class="h5 fw-bold" id="walkthroughSettingsTitle">Welcome walkthrough</h2>
           <p class="text-muted small">Show the welcome banner again. The next tour starts at Step 1.</p>
           <div><button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="btnResetWalkthroughSettings" data-walkthrough-account="{{ session.get('user_id') }}">Reset walkthrough</button></div>
           <p class="small mb-0 mt-2" id="walkthroughSettingsStatus" role="status"></p>
+        </section>
+        <section class="card border-0 shadow-sm rounded-4 p-4" id="practiceHistorySettingsCard" aria-labelledby="practiceHistorySettingsTitle">
+          <h2 class="h5 fw-bold" id="practiceHistorySettingsTitle">Practice question history</h2>
+          <p class="text-muted small">Questions from your last {{ (practice_history_summary.exclude_recent_sessions if practice_history_summary is defined else 3) }} practice sessions are excluded automatically. Reset your history to revisit all questions fresh.</p>
+          <form method="post" action="/settings/practice-history/reset" class="d-inline m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="/notification-settings">
+            <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill" id="btnResetPracticeHistorySettings">Reset practice history</button>
+          </form>
         </section>
       </div>
       {% endif %}
