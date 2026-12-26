@@ -7494,6 +7494,7 @@ from db.tracker import (
     bulk_add_application_tag,
     bulk_delete_applications,
     bulk_export_applications_csv,
+    cancel_calendar_event,
     clear_recently_viewed_jobs,
     create_saved_job_description,
     delete_calendar_event,

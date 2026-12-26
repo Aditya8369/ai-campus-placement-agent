@@ -52,6 +52,7 @@ from utils.database import (
     bulk_delete_applications,
     bulk_export_applications_csv,
     bulk_update_application_status,
+    cancel_calendar_event,
     delete_calendar_event,
     delete_job_application,
     delete_skill_self_assessment,
@@ -1429,14 +1430,14 @@ def api_acknowledge_schedule_conflict():
 
 @tracker_bp.route("/calendar/export.ics", methods=["GET"])
 def export_calendar_ics():
-    """Exports selected or all owned preparation events as floating local-time ICS."""
+    """Exports selected or all owned preparation events as floating local-time ICS (#2945)."""
     student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
     requested_ids = {
         event_id.strip()
         for event_id in request.args.get("event_ids", "").split(",")
         if event_id.strip()
     }
-    all_events = get_calendar_events(student_id=student_id)
+    all_events = get_calendar_events(student_id=student_id, include_cancelled=True)
     if requested_ids:
         events = [event for event in all_events if event.get("id") in requested_ids]
     elif request.args.get("all") == "1":
@@ -1451,53 +1452,18 @@ def export_calendar_ics():
             mimetype="text/plain"
         )
 
+    from utils.calendar_feed_service import build_preparation_events_ics
+    from utils.database import get_db_connection
     from utils.utc_datetime import utc_now
 
-    now_utc = utc_now().strftime("%Y%m%dT%H%M%SZ")
-    now_utc = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    lines = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//AI Campus Placement Agent//Preparation Calendar//EN",
-        "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH",
-        "X-WR-CALNAME:Placement Preparation",
-        "X-WR-CALDESC:Times are floating local times as stored; no timezone conversion is applied.",
-    ]
-    for event in events:
-        event_date = (event.get("event_date") or "").replace("-", "")
-        event_time = (event.get("event_time") or "").replace(":", "")
-        if len(event_date) != 8:
-            continue
-        description_parts = []
-        if event.get("description"):
-            description_parts.append(event["description"])
-        if event.get("company_name"):
-            description_parts.append(f"Company: {event['company_name']}")
-        if event.get("priority"):
-            description_parts.append(f"Priority: {event['priority']}")
-        description_parts.append("Timezone: floating local time as stored; no timezone conversion.")
-        lines.extend([
-            "BEGIN:VEVENT",
-            f"UID:{_ics_escape(event.get('id'))}@ai-campus-placement-agent",
-            f"DTSTAMP:{now_utc}",
-            f"SUMMARY:{_ics_escape(event.get('title'))}",
-            f"DESCRIPTION:{_ics_escape(' '.join(description_parts))}",
-        ])
-        if event_time:
-            lines.append(f"DTSTART:{event_date}T{event_time}00")
-        else:
-            lines.append(f"DTSTART;VALUE=DATE:{event_date}")
-        lines.extend([
-            f"CATEGORIES:{_ics_escape(event.get('event_type', 'preparation'))}",
-            "END:VEVENT",
-        ])
-    lines.append("END:VCALENDAR")
-    ics_content = "\r\n".join(
-        folded_line
-        for line in lines
-        for folded_line in _ics_fold_line(line)
-    ) + "\r\n"
+    now_utc_dt = utc_now()
+    with get_db_connection() as conn:
+        ics_content = build_preparation_events_ics(
+            events=events,
+            student_id=str(student_id),
+            now_dt=now_utc_dt,
+            conn=conn,
+        )
     response = Response(ics_content, mimetype="text/calendar; charset=utf-8")
     response.headers["Content-Disposition"] = "attachment; filename=preparation_calendar.ics"
     return response
@@ -1624,6 +1590,14 @@ def api_enable_calendar_feed():
     return jsonify(_format_feed_settings_response(status)), 200
 
 
+@tracker_bp.route("/api/calendar/<event_id>/cancel", methods=["POST"])
+def api_cancel_calendar_event(event_id: str):
+    """Marks a preparation calendar event as cancelled so ICS exports emit STATUS:CANCELLED (#2945)."""
+    student_id = request.args.get("student_id") or flask_session.get("user_id") or "default_student"
+    cancelled = cancel_calendar_event(event_id=event_id, student_id=student_id)
+    return jsonify({"success": cancelled, "status": "cancelled" if cancelled else None}), (200 if cancelled else 404)
+
+
 @tracker_bp.route("/api/calendar/<event_id>", methods=["PUT", "POST", "DELETE"])
 def api_manage_calendar_event(event_id: str):
     """
@@ -1632,6 +1606,9 @@ def api_manage_calendar_event(event_id: str):
     student_id = request.args.get("student_id") or flask_session.get("user_id") or "default_student"
 
     if request.method == "DELETE":
+        if request.args.get("mode", "").strip().lower() == "cancel":
+            cancelled = cancel_calendar_event(event_id=event_id, student_id=student_id)
+            return jsonify({"success": cancelled, "status": "cancelled" if cancelled else None}), (200 if cancelled else 404)
         deleted = delete_calendar_event(event_id=event_id, student_id=student_id)
         return jsonify({"success": deleted}), (200 if deleted else 404)
 
@@ -1644,6 +1621,8 @@ def api_manage_calendar_event(event_id: str):
     description = payload.get("description") or request.form.get("description", "")
     priority = payload.get("priority") or request.form.get("priority", "Medium")
     completed = bool(payload.get("completed", False))
+    status = payload.get("status") or request.form.get("status")
+    is_cancelled = payload.get("is_cancelled") if "is_cancelled" in payload else None
 
     if not title or not event_date:
         return jsonify({"success": False, "error": "Title and date are required."}), 400
@@ -1658,7 +1637,9 @@ def api_manage_calendar_event(event_id: str):
         company_name=company_name or None,
         description=description or None,
         priority=priority,
-        completed=completed
+        completed=completed,
+        status=status,
+        is_cancelled=is_cancelled,
     )
     return jsonify({"success": updated}), (200 if updated else 404)
 
