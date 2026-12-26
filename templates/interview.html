@@ -1143,6 +1143,7 @@
 
             <form id="chatForm" data-question-index="{{ interview.current_question_index }}" data-analysis-id="{{ analysis_id }}" data-session-id="{{ session_id or analysis_id }}" data-total-questions="{{ interview.questions|length }}" data-question-type="{{ active_q_type }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <input type="hidden" name="submission_token" id="interviewSubmissionToken" value="{{ submission_token() }}"/>
               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2" id="voiceRecognitionLangBar">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                   <label for="voiceRecognitionLangSelect" class="small fw-semibold text-secondary mb-0">

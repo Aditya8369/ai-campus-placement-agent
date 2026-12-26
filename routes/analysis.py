@@ -40,6 +40,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.gemini import format_ai_error_for_user
 from utils.rate_limiter import rate_limit
+from utils.submission_guard import extract_submission_token, submission_guard
 from utils.feature_flags import require_feature_flag
 from utils.proxy_security import get_configured_base_url
 from utils.migrations import run_database_migrations, get_migration_status
@@ -452,6 +453,40 @@ def _check_resume_language_gate(req, resume_text: str) -> Optional[Dict[str, Any
     }
 
 
+def _duplicate_analysis_response(claim, *, prefer_json: bool):
+    """Return the cached/single response when a duplicate analysis submission arrives (#2938)."""
+    if claim.status == "completed":
+        if prefer_json and claim.result_payload is not None:
+            payload = dict(claim.result_payload)
+            payload["duplicate_ignored"] = True
+            return jsonify(payload), claim.status_code
+        if prefer_json:
+            target_url = claim.redirect_url or (
+                url_for("dashboard", analysis_id=claim.analysis_id) if claim.analysis_id else url_for("index")
+            )
+            return jsonify({
+                "success": True,
+                "analysis_id": claim.analysis_id,
+                "redirect_url": target_url,
+                "duplicate_ignored": True,
+            }), claim.status_code
+        if claim.redirect_url:
+            return redirect(claim.redirect_url)
+        if claim.analysis_id:
+            return redirect(url_for("dashboard", analysis_id=claim.analysis_id))
+        return redirect(url_for("index"))
+
+    if prefer_json:
+        return jsonify({
+            "success": True,
+            "status": "in_progress",
+            "duplicate_ignored": True,
+            "message": "Your analysis request is already being processed.",
+        }), 202
+    flash("Your analysis request is already being processed.", "info")
+    return redirect(url_for("index"))
+
+
 @analysis_bp.route("/analyze", methods=["POST"])
 @rate_limit(scope="analyze_submission", is_api=False)
 def analyze():
@@ -461,6 +496,24 @@ def analyze():
     Supports optional ?async=true query parameter or AJAX calls for background execution.
     """
     file_uuid = None
+    json_body = request.get_json(silent=True) if request.is_json else None
+    sub_token = extract_submission_token(request, json_body=json_body)
+    token_owner = str(flask_session.get("user_id") or "")
+    prefer_json = bool(
+        request.args.get("async") == "true"
+        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or request.is_json
+        or "application/json" in (request.headers.get("Accept") or "")
+    )
+    claim = (
+        submission_guard.claim(sub_token, scope="analyze", owner_id=token_owner)
+        if sub_token
+        else None
+    )
+    if claim is not None and claim.is_duplicate:
+        return _duplicate_analysis_response(claim, prefer_json=prefer_json)
+    claimed_here = bool(sub_token and claim is not None and claim.acquired)
+    token_completed = False
     try:
         # Validate privacy & third-party AI processing consent (#304)
         if not _has_privacy_consent(request):
@@ -729,15 +782,28 @@ def analyze():
             cached_record = get_cached_analysis(input_hash, student_id=student_id)
             if cached_record:
                 logger.info(f"Analysis cache hit for hash {input_hash[:12]}... (analysis_id={cached_record['id']})")
+                redirect_target = url_for("dashboard", analysis_id=cached_record["id"], from_cache="1")
+                cached_payload = {
+                    "success": True,
+                    "cached": True,
+                    "status": "cached",
+                    "analysis_id": cached_record["id"],
+                    "redirect_url": redirect_target,
+                }
+                if claimed_here:
+                    submission_guard.complete(
+                        sub_token,
+                        scope="analyze",
+                        owner_id=token_owner,
+                        result_payload=cached_payload,
+                        status_code=200,
+                        redirect_url=redirect_target,
+                        analysis_id=cached_record["id"],
+                    )
+                    token_completed = True
                 if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return jsonify({
-                        "success": True,
-                        "cached": True,
-                        "status": "cached",
-                        "analysis_id": cached_record["id"],
-                        "redirect_url": url_for("dashboard", analysis_id=cached_record["id"], from_cache="1")
-                    }), 200
-                return redirect(url_for("dashboard", analysis_id=cached_record["id"], from_cache="1"))
+                    return jsonify(cached_payload), 200
+                return redirect(redirect_target)
 
         # Check for asynchronous execution request (#2080)
         wants_async_job = (
@@ -774,7 +840,7 @@ def analyze():
             )
             from utils.feature_usage_service import record_feature_usage
             record_feature_usage("analysis_run")
-            return jsonify({
+            async_payload = {
                 "success": True,
                 "status": "started",
                 "stage": task.stage,
@@ -786,7 +852,19 @@ def analyze():
                 "status_url": f"/api/analysis/status/{task.task_id}",
                 "cancel_url": f"/api/analysis/cancel/{task.task_id}",
                 "jd_truncation": jd_truncation_meta
-            }), 202
+            }
+            if claimed_here:
+                submission_guard.complete(
+                    sub_token,
+                    scope="analyze",
+                    owner_id=token_owner,
+                    result_payload=async_payload,
+                    status_code=202,
+                    redirect_url=url_for("dashboard", analysis_id=file_uuid),
+                    analysis_id=file_uuid,
+                )
+                token_completed = True
+            return jsonify(async_payload), 202
 
         # Synchronous execution fallback (preserves 100% test compatibility)
         is_basic_analysis = False
@@ -869,16 +947,30 @@ def analyze():
         if isinstance(analysis_payload, dict) and analysis_payload.get("security_warning"):
             flash(analysis_payload["security_warning"], "warning")
 
-        if request.is_json:
-            return jsonify({
-                "success": True,
-                "is_basic_analysis": is_basic_analysis,
-                "analysis_id": file_uuid,
-                "analysis_label": analysis_payload.get("analysis_label", "basic analysis (AI unavailable)") if is_basic_analysis else "full",
-                "redirect_url": url_for("dashboard", analysis_id=file_uuid)
-            }), 200
+        redirect_target = url_for("dashboard", analysis_id=file_uuid)
+        sync_payload = {
+            "success": True,
+            "is_basic_analysis": is_basic_analysis,
+            "analysis_id": file_uuid,
+            "analysis_label": analysis_payload.get("analysis_label", "basic analysis (AI unavailable)") if is_basic_analysis else "full",
+            "redirect_url": redirect_target,
+        }
+        if claimed_here:
+            submission_guard.complete(
+                sub_token,
+                scope="analyze",
+                owner_id=token_owner,
+                result_payload=sync_payload,
+                status_code=200,
+                redirect_url=redirect_target,
+                analysis_id=file_uuid,
+            )
+            token_completed = True
 
-        return redirect(url_for("dashboard", analysis_id=file_uuid))
+        if request.is_json:
+            return jsonify(sync_payload), 200
+
+        return redirect(redirect_target)
 
     except (RequestEntityTooLarge, ValueError) as ve:
         if isinstance(ve, RequestEntityTooLarge):
@@ -922,6 +1014,8 @@ def analyze():
         flash(friendly_message, "error")
         return redirect(url_for("index"))
     finally:
+        if claimed_here and not token_completed:
+            submission_guard.release(sub_token, scope="analyze", owner_id=token_owner)
         # Delete temporary uploaded files after analysis finishes or fails (#500)
         if file_uuid:
             try:
@@ -939,6 +1033,18 @@ def start_analysis_async():
     Validates resume text/file and schedules multi-agent processing in ThreadPoolExecutor.
     Returns task_id, stream_url (SSE), and status_url.
     """
+    json_body = request.get_json(silent=True) if request.is_json else None
+    sub_token = extract_submission_token(request, json_body=json_body)
+    token_owner = str(flask_session.get("user_id") or "")
+    claim = (
+        submission_guard.claim(sub_token, scope="analyze_api_start", owner_id=token_owner)
+        if sub_token
+        else None
+    )
+    if claim is not None and claim.is_duplicate:
+        return _duplicate_analysis_response(claim, prefer_json=True)
+    claimed_here = bool(sub_token and claim is not None and claim.acquired)
+    token_completed = False
     try:
         # Validate privacy & third-party AI processing consent (#304)
         if not _has_privacy_consent(request):
@@ -1124,14 +1230,27 @@ def start_analysis_async():
             cached_record = get_cached_analysis(input_hash, student_id=student_id)
             if cached_record:
                 logger.info(f"API start cache hit for hash {input_hash[:12]}... (analysis_id={cached_record['id']})")
-                return jsonify({
+                redirect_target = url_for("dashboard", analysis_id=cached_record["id"], from_cache="1")
+                cached_payload = {
                     "success": True,
                     "cached": True,
                     "status": "cached",
                     "task_id": None,
                     "analysis_id": cached_record["id"],
-                    "redirect_url": url_for("dashboard", analysis_id=cached_record["id"], from_cache="1")
-                }), 200
+                    "redirect_url": redirect_target,
+                }
+                if claimed_here:
+                    submission_guard.complete(
+                        sub_token,
+                        scope="analyze_api_start",
+                        owner_id=token_owner,
+                        result_payload=cached_payload,
+                        status_code=200,
+                        redirect_url=redirect_target,
+                        analysis_id=cached_record["id"],
+                    )
+                    token_completed = True
+                return jsonify(cached_payload), 200
 
         task = create_analysis_task(
             company_name=selected_company,
@@ -1162,7 +1281,7 @@ def start_analysis_async():
         from utils.feature_usage_service import record_feature_usage
         record_feature_usage("analysis_run")
 
-        return jsonify({
+        start_payload = {
             "success": True,
             "status": "started",
             "stage": task.stage,
@@ -1175,7 +1294,19 @@ def start_analysis_async():
             "cancel_url": f"/api/analysis/cancel/{task.task_id}",
             "format_compatibility": format_compatibility,
             "pdf_link_audit": pdf_link_audit
-        }), 202
+        }
+        if claimed_here:
+            submission_guard.complete(
+                sub_token,
+                scope="analyze_api_start",
+                owner_id=token_owner,
+                result_payload=start_payload,
+                status_code=202,
+                redirect_url=url_for("dashboard", analysis_id=file_uuid),
+                analysis_id=file_uuid,
+            )
+            token_completed = True
+        return jsonify(start_payload), 202
 
     except (RequestEntityTooLarge, ValueError) as ve:
         if isinstance(ve, RequestEntityTooLarge):
@@ -1193,6 +1324,9 @@ def start_analysis_async():
         logger.error(f"Failed to start async analysis: {str(e)}")
         friendly_message = format_ai_error_for_user(e)
         return jsonify({"success": False, "error": friendly_message}), 500
+    finally:
+        if claimed_here and not token_completed:
+            submission_guard.release(sub_token, scope="analyze_api_start", owner_id=token_owner)
 
 
 @analysis_bp.route("/api/analysis/stream/<task_id>")

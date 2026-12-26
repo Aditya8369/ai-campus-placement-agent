@@ -903,6 +903,7 @@
             <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data" data-lock-scope="{{ session.get('user_id') or 'guest' }}">
               <input type="hidden" name="is_ocr_based" id="isOcrBasedInput" value="0">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <input type="hidden" name="submission_token" id="analysisSubmissionToken" value="{{ submission_token() }}"/>
 
               <!-- Resume Input Selector (Tabs) -->
               <div class="mb-4">

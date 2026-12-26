@@ -38,6 +38,11 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.exceptions import RequestEntityTooLarge, HTTPException
 from utils.rate_limiter import rate_limit
+from utils.submission_guard import (
+    extract_submission_token,
+    generate_submission_token,
+    submission_guard,
+)
 from utils.feature_flags import require_feature_flag
 from utils.migrations import run_database_migrations, get_migration_status
 import config
@@ -634,8 +639,29 @@ def submit_interview_answer(analysis_id: str):
     Supports 'Improve this answer' retry loops (up to 2 retries per question) with side-by-side
     score comparisons and addressed feedback tracking (#467).
     """
+    post_data = request.get_json(silent=True) or {}
+    sub_token = extract_submission_token(request, json_body=post_data)
+    token_scope = f"interview_submit:{analysis_id}"
+    token_owner = str(flask_session.get("user_id") or "")
+    claim = (
+        submission_guard.claim(sub_token, scope=token_scope, owner_id=token_owner)
+        if sub_token
+        else None
+    )
+    if claim is not None and claim.is_duplicate:
+        if claim.status == "completed" and claim.result_payload is not None:
+            dup_payload = dict(claim.result_payload)
+            dup_payload["duplicate_ignored"] = True
+            return jsonify(dup_payload), claim.status_code
+        return jsonify({
+            "success": True,
+            "status": "in_progress",
+            "duplicate_ignored": True,
+            "message": "Your answer evaluation is already in progress.",
+        }), 202
+    claimed_here = bool(sub_token and claim is not None and claim.acquired)
+    token_completed = False
     try:
-        post_data = request.get_json() or {}
         session_id = (
             post_data.get("session_id")
             or request.args.get("session_id")
@@ -1039,11 +1065,26 @@ def submit_interview_answer(analysis_id: str):
         else:
             result_payload["next_question"] = questions_list[next_question_index]
 
+        result_payload["next_submission_token"] = generate_submission_token()
+        if claimed_here:
+            submission_guard.complete(
+                sub_token,
+                scope=token_scope,
+                owner_id=token_owner,
+                result_payload=result_payload,
+                status_code=200,
+                analysis_id=analysis_id,
+            )
+            token_completed = True
+
         return jsonify(result_payload)
 
     except Exception as e:
         logger.error(f"Failed to process answer submission: {str(e)}")
         return jsonify({"error": f"Internal process error evaluating response: {str(e)}"}), 500
+    finally:
+        if claimed_here and not token_completed:
+            submission_guard.release(sub_token, scope=token_scope, owner_id=token_owner)
 
 
 @interview_bp.route("/api/interview/difficulty/options", methods=["GET"])
