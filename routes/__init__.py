@@ -1540,6 +1540,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(degree_tracks_bp)
     from blueprints.non_verbal_aptitude import non_verbal_aptitude_bp
     app.register_blueprint(non_verbal_aptitude_bp)
+    from blueprints.question_difficulty import question_difficulty_bp
+    app.register_blueprint(question_difficulty_bp)
     from blueprints.admin_audit_log import admin_audit_log_bp
     app.register_blueprint(admin_audit_log_bp)
     from blueprints.founder_path import founder_path_bp
