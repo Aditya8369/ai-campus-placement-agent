@@ -1306,6 +1306,13 @@ def create_app(config_override=None) -> Flask:
         ), 500
 
 
+    @app.teardown_appcontext
+    def _cleanup_request_db_connections(exception=None):
+        """Roll back and close any per-request DB connections on request teardown or error (#2939)."""
+        from db.connection import close_request_connections
+
+        close_request_connections(exception=exception)
+
     @app.after_request
     def set_security_headers(response):
         """
