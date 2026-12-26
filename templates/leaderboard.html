@@ -188,7 +188,7 @@
       <div class="col-md-3 col-6">
         <div class="card glass-card p-3 border-0 text-center h-100">
           <div class="text-primary mb-1"><i class="fa-solid fa-users fa-2x"></i></div>
-          <h3 class="fw-bold mb-0 text-dark">{{ stats.total_students }}</h3>
+          <h3 class="fw-bold mb-0 text-dark">{{ stats.total_students_display|default(stats.total_students) }}</h3>
           <small class="text-secondary fw-semibold">Ranked Students</small>
         </div>
       </div>
@@ -209,7 +209,7 @@
       <div class="col-md-3 col-6">
         <div class="card glass-card p-3 border-0 text-center h-100">
           <div class="text-warning mb-1"><i class="fa-solid fa-crown fa-2x"></i></div>
-          <h3 class="fw-bold mb-0 text-warning">{{ stats.platinum_count }}</h3>
+          <h3 class="fw-bold mb-0 text-warning">{{ stats.platinum_count_display|default(stats.platinum_count) }}</h3>
           <small class="text-secondary fw-semibold">Platinum Achievers</small>
         </div>
       </div>
