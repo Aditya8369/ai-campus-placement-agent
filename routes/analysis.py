@@ -373,8 +373,17 @@ def index() -> str:
     )
     supported_output_languages = get_supported_output_languages()
 
+    daily_mission = None
+    if student_id:
+        try:
+            from utils.daily_mission_service import build_daily_mission
+            daily_mission = build_daily_mission(student_id)
+        except Exception as dm_err:
+            logger.warning(f"Could not build daily mission for dashboard: {dm_err}")
+
     return render_template(
         "index.html",
+        daily_mission=daily_mission,
         companies=companies_list,
         role_templates=role_templates,
         core_branch_tracks=core_branch_tracks,
