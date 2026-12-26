@@ -1416,6 +1416,40 @@ def _migration_024_interviewer_style_column(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_025_practice_question_history(cursor: sqlite3.Cursor) -> None:
+    """Create per-student practice question exposure history & preferences tables (#2943)."""
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS practice_question_exposure_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id TEXT NOT NULL,
+            practice_scope TEXT NOT NULL,
+            session_seq INTEGER NOT NULL,
+            session_id TEXT NOT NULL DEFAULT '',
+            question_id TEXT NOT NULL,
+            asked_at TEXT NOT NULL
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_pqh_student_scope_seq "
+        "ON practice_question_exposure_history(student_id, practice_scope, session_seq DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_pqh_student_scope_q "
+        "ON practice_question_exposure_history(student_id, practice_scope, question_id, session_seq DESC)"
+    )
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS student_practice_preferences (
+            student_id TEXT PRIMARY KEY,
+            exclude_recent_sessions INTEGER NOT NULL DEFAULT 3,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1450,6 +1484,7 @@ MIGRATIONS: List[Migration] = [
     Migration("024_roadmap_skill_refresh", "Create roadmap_skill_practice table and notify_skill_refresh opt-in column", _migration_024_roadmap_skill_refresh),
     Migration("024_post_interview_journal", "Create post_interview_journal_entries table for private retrospective entries", _migration_024_post_interview_journal),
     Migration("024_interviewer_style_column", "Add interviewer_style column and index on interviews table (#2324)", _migration_024_interviewer_style_column),
+    Migration("025_practice_question_history", "Create per-student practice question exposure history & preferences tables (#2943)", _migration_025_practice_question_history),
 ]
 
 
