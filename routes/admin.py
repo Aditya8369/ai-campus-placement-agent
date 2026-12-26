@@ -798,18 +798,22 @@ def api_admin_backup_retention():
 
 @admin_bp.route("/admin/batch-analytics", methods=["GET"])
 def batch_analytics_view():
-    """Renders the placement coordinator batch analytics view (#514)."""
-    # Authorization guard: only allow admin or placement coordinator
-    if flask_session.get("user_role") not in ["admin", "coordinator"] and flask_session.get("is_admin") is not True:
-        # Check if in demo or default mode
-        if flask_session.get("user_id") != "admin_user":
-            pass
+    """Renders the placement coordinator batch analytics view (#514, #2942)."""
+    is_admin = bool(
+        _is_admin_request_authorized()
+        or flask_session.get("user_role") in ["admin", "coordinator"]
+        or flask_session.get("user_id") == "admin_user"
+    )
 
     from utils.batch_analytics_service import BatchAnalyticsService
     year = request.args.get("graduation_year", type=int)
     department = request.args.get("department")
 
-    metrics = BatchAnalyticsService.get_batch_metrics(graduation_year=year, department=department)
+    metrics = BatchAnalyticsService.get_batch_metrics(
+        graduation_year=year,
+        department=department,
+        is_admin=is_admin,
+    )
     batches = BatchAnalyticsService.list_batches()
 
     return render_template(
@@ -821,13 +825,23 @@ def batch_analytics_view():
 
 @admin_bp.route("/api/admin/batch-analytics", methods=["GET"])
 def api_get_batch_analytics():
-    """Returns aggregated cohort metrics in JSON format (#514)."""
+    """Returns aggregated cohort metrics in JSON format (#514, #2942). Raw counts require admin."""
+    is_admin = bool(
+        _is_admin_request_authorized()
+        or flask_session.get("user_role") in ["admin", "coordinator"]
+        or flask_session.get("user_id") == "admin_user"
+    )
+
     from utils.batch_analytics_service import BatchAnalyticsService
     year = request.args.get("graduation_year", type=int)
     department = request.args.get("department")
 
-    metrics = BatchAnalyticsService.get_batch_metrics(graduation_year=year, department=department)
-    return jsonify({"status": "success", "metrics": metrics}), 200
+    metrics = BatchAnalyticsService.get_batch_metrics(
+        graduation_year=year,
+        department=department,
+        is_admin=is_admin,
+    )
+    return jsonify({"status": "success", "is_admin": is_admin, "metrics": metrics}), 200
 
 
 @admin_bp.route("/api/admin/batch-analytics/enroll", methods=["POST"])

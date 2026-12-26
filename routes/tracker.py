@@ -282,12 +282,18 @@ def leaderboard():
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", 10, type=int)
 
+    is_admin = bool(
+        flask_session.get("is_admin")
+        or (flask_session.get("user", {}) or {}).get("role") == "admin"
+        or flask_session.get("user_role") == "admin"
+    )
     cohort_service = CohortAnalyticsService()
     view_data = cohort_service.get_leaderboard_view(
         department=branch if branch != "all" else None,
         grad_year=int(year) if year.isdigit() else None,
         search=search,
-        current_analysis_id=current_analysis_id
+        current_analysis_id=current_analysis_id,
+        is_admin=is_admin,
     )
 
     all_leaderboard_rows = view_data.get("leaderboard", [])
@@ -394,12 +400,18 @@ def api_leaderboard():
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", 10, type=int)
 
+    is_admin = bool(
+        flask_session.get("is_admin")
+        or (flask_session.get("user", {}) or {}).get("role") == "admin"
+        or flask_session.get("user_role") == "admin"
+    )
     cohort_service = CohortAnalyticsService()
     view_data = cohort_service.get_leaderboard_view(
         department=branch if branch != "all" else None,
         grad_year=int(year) if year.isdigit() else None,
         search=search,
-        current_analysis_id=current_analysis_id
+        current_analysis_id=current_analysis_id,
+        is_admin=is_admin,
     )
 
     all_leaderboard_rows = view_data.get("leaderboard", [])
