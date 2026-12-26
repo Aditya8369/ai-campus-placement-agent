@@ -277,7 +277,51 @@ def calculate_single_offer(
             "annual_in_hand": format_inr_currency(annual_in_hand),
             "taxable_income": format_inr_currency(taxable_income),
             "total_tax_annual": format_inr_currency(total_tax_annual),
-        }
+        },
+        "assumptions_breakdown": [
+            {
+                "name": "Fixed Pay",
+                "type": "configurable",
+                "value": format_inr_currency(fixed_pay),
+                "description": "User-provided annual fixed salary component.",
+            },
+            {
+                "name": "Variable Pay",
+                "type": "configurable",
+                "value": format_inr_currency(variable_pay),
+                "description": "User-provided annual performance/variable bonus.",
+            },
+            {
+                "name": "Joining Bonus",
+                "type": "configurable",
+                "value": format_inr_currency(joining_bonus),
+                "description": "User-provided one-time joining bonus.",
+            },
+            {
+                "name": "Employer PF",
+                "type": "configurable",
+                "value": format_inr_currency(employer_pf),
+                "description": "User-provided employer provident fund contribution.",
+            },
+            {
+                "name": "Standard Deduction",
+                "type": "fixed",
+                "value": format_inr_currency(std_deduction),
+                "description": "Fixed statutory New Tax Regime standard deduction.",
+            },
+            {
+                "name": "Professional Tax",
+                "type": "fixed",
+                "value": format_inr_currency(prof_tax_annual),
+                "description": "Fixed annual state professional tax assumption.",
+            },
+            {
+                "name": "Health & Education Cess",
+                "type": "fixed",
+                "value": format_inr_currency(cess),
+                "description": "Fixed 4% statutory cess on income tax.",
+            },
+        ],
     }
 
 
