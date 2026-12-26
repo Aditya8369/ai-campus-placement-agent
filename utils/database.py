@@ -13,6 +13,7 @@ from db.connection import (
     get_connection,
     is_postgres_connection,
     transaction,
+    open_sqlite_connection,
 )
 import config
 from config import Config
@@ -1870,19 +1871,21 @@ def create_database_backup(backup_destination_path: str) -> str:
         The backup_destination_path string on success.
     """
     src_conn = get_db_connection()
+    dest_conn = None
     try:
         logger.info(f"Initiating online database backup to: {backup_destination_path}")
-        dest_conn = sqlite3.connect(backup_destination_path)
+        dest_conn = open_sqlite_connection(backup_destination_path)
         dest_conn.execute("PRAGMA foreign_keys = ON")
         with dest_conn:
             src_conn.backup(dest_conn, pages=20, sleep=0.01)
-        dest_conn.close()
         logger.info("Online database backup completed successfully.")
         return backup_destination_path
     except Exception as exc:
         logger.error(f"Failed to create database backup: {exc}")
         raise RuntimeError(f"Database backup failed: {exc}") from exc
     finally:
+        if dest_conn is not None:
+            dest_conn.close()
         src_conn.close()
 
 
