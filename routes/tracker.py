@@ -4474,6 +4474,41 @@ def api_xp_progression():
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
 
 
+@tracker_bp.route("/api/tracker/outreach/generate", methods=["POST"])
+def api_generate_lifecycle_outreach():
+    """Generates a cover letter or thank-you note prefilled with application context."""
+    from utils.lifecycle_outreach_service import generate_lifecycle_outreach
+
+    payload = request.get_json(silent=True) or {}
+    draft = generate_lifecycle_outreach(
+        company_name=payload.get("company_name") or "",
+        role_title=payload.get("role_title") or "",
+        doc_type=payload.get("doc_type") or "cover_letter",
+        tone=payload.get("tone") or "professional",
+        job_description=payload.get("job_description") or "",
+    )
+    return jsonify({"success": True, **draft}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/mark-sent", methods=["POST"])
+def api_mark_lifecycle_outreach_sent():
+    """Records follow-up send-tracking for a cover letter or thank-you note."""
+    from utils.lifecycle_outreach_service import mark_outreach_sent
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    payload = request.get_json(silent=True) or {}
+    app_id = (payload.get("app_id") or "").strip()
+    if not app_id:
+        return jsonify({"success": False, "error": "app_id is required."}), 400
+    rec = mark_outreach_sent(
+        student_id=str(student_id),
+        app_id=app_id,
+        doc_type=payload.get("doc_type") or "thank_you",
+        tone=payload.get("tone") or "professional",
+    )
+    return jsonify({"success": True, **rec}), 200
+
+
 @tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
 def api_hackathon_item(entry_id: str):
     """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
@@ -4624,6 +4659,41 @@ def api_xp_progression():
         return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
 
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/generate", methods=["POST"])
+def api_generate_lifecycle_outreach():
+    """Generates a cover letter or thank-you note prefilled with application context."""
+    from utils.lifecycle_outreach_service import generate_lifecycle_outreach
+
+    payload = request.get_json(silent=True) or {}
+    draft = generate_lifecycle_outreach(
+        company_name=payload.get("company_name") or "",
+        role_title=payload.get("role_title") or "",
+        doc_type=payload.get("doc_type") or "cover_letter",
+        tone=payload.get("tone") or "professional",
+        job_description=payload.get("job_description") or "",
+    )
+    return jsonify({"success": True, **draft}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/mark-sent", methods=["POST"])
+def api_mark_lifecycle_outreach_sent():
+    """Records follow-up send-tracking for a cover letter or thank-you note."""
+    from utils.lifecycle_outreach_service import mark_outreach_sent
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    payload = request.get_json(silent=True) or {}
+    app_id = (payload.get("app_id") or "").strip()
+    if not app_id:
+        return jsonify({"success": False, "error": "app_id is required."}), 400
+    rec = mark_outreach_sent(
+        student_id=str(student_id),
+        app_id=app_id,
+        doc_type=payload.get("doc_type") or "thank_you",
+        tone=payload.get("tone") or "professional",
+    )
+    return jsonify({"success": True, **rec}), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
 
@@ -4732,6 +4802,41 @@ def api_xp_progression():
         return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
 
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/generate", methods=["POST"])
+def api_generate_lifecycle_outreach():
+    """Generates a cover letter or thank-you note prefilled with application context."""
+    from utils.lifecycle_outreach_service import generate_lifecycle_outreach
+
+    payload = request.get_json(silent=True) or {}
+    draft = generate_lifecycle_outreach(
+        company_name=payload.get("company_name") or "",
+        role_title=payload.get("role_title") or "",
+        doc_type=payload.get("doc_type") or "cover_letter",
+        tone=payload.get("tone") or "professional",
+        job_description=payload.get("job_description") or "",
+    )
+    return jsonify({"success": True, **draft}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/mark-sent", methods=["POST"])
+def api_mark_lifecycle_outreach_sent():
+    """Records follow-up send-tracking for a cover letter or thank-you note."""
+    from utils.lifecycle_outreach_service import mark_outreach_sent
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    payload = request.get_json(silent=True) or {}
+    app_id = (payload.get("app_id") or "").strip()
+    if not app_id:
+        return jsonify({"success": False, "error": "app_id is required."}), 400
+    rec = mark_outreach_sent(
+        student_id=str(student_id),
+        app_id=app_id,
+        doc_type=payload.get("doc_type") or "thank_you",
+        tone=payload.get("tone") or "professional",
+    )
+    return jsonify({"success": True, **rec}), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
     student_id = (
@@ -4845,3 +4950,38 @@ def api_xp_progression():
         return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
 
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/generate", methods=["POST"])
+def api_generate_lifecycle_outreach():
+    """Generates a cover letter or thank-you note prefilled with application context."""
+    from utils.lifecycle_outreach_service import generate_lifecycle_outreach
+
+    payload = request.get_json(silent=True) or {}
+    draft = generate_lifecycle_outreach(
+        company_name=payload.get("company_name") or "",
+        role_title=payload.get("role_title") or "",
+        doc_type=payload.get("doc_type") or "cover_letter",
+        tone=payload.get("tone") or "professional",
+        job_description=payload.get("job_description") or "",
+    )
+    return jsonify({"success": True, **draft}), 200
+
+
+@tracker_bp.route("/api/tracker/outreach/mark-sent", methods=["POST"])
+def api_mark_lifecycle_outreach_sent():
+    """Records follow-up send-tracking for a cover letter or thank-you note."""
+    from utils.lifecycle_outreach_service import mark_outreach_sent
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    payload = request.get_json(silent=True) or {}
+    app_id = (payload.get("app_id") or "").strip()
+    if not app_id:
+        return jsonify({"success": False, "error": "app_id is required."}), 400
+    rec = mark_outreach_sent(
+        student_id=str(student_id),
+        app_id=app_id,
+        doc_type=payload.get("doc_type") or "thank_you",
+        tone=payload.get("tone") or "professional",
+    )
+    return jsonify({"success": True, **rec}), 200
