@@ -21,14 +21,13 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          python3 - <<'PYEOF'
+          cat > /tmp/sync_pr.py << 'EOF'
           import json, os, re, subprocess, sys
 
           repo = os.environ["REPO"]
           pr_number = os.environ["PR_NUMBER"]
           body = os.environ.get("PR_BODY") or ""
 
-          # Match closing keywords (close/fix/resolve/implements/issue) followed by #N
           pattern = re.compile(
               r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|implements?|issues?)"
               r"[^\d#]{0,20}#(\d+)",
@@ -55,7 +54,6 @@ jobs:
                   return None
               return json.loads(result.stdout) if result.stdout.strip() else {}
 
-          # Existing repo labels, so we only apply labels that exist
           result = subprocess.run(
               ["gh", "api", f"repos/{repo}/labels", "--paginate", "--jq", ".[].name"],
               capture_output=True, text=True,
@@ -104,4 +102,5 @@ jobs:
               print(f"Added assignees to PR #{pr_number}: {sorted(assignees_to_add)}")
           else:
               print("No assignees to add.")
-          PYEOF
+          EOF
+          python3 /tmp/sync_pr.py
