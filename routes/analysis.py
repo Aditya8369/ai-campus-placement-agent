@@ -7624,5 +7624,27 @@ def api_check_header_contacts():
     return jsonify({"success": True, **result}), 200
 
 
+@analysis_bp.route("/insights/skills", methods=["GET"])
+def competency_heatmap_view():
+    """Renders the /insights/skills competency heatmap across all skill domains."""
+    from utils.competency_heatmap_service import build_competency_heatmap
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    target_role = (request.args.get("target_role") or "Software Engineer").strip()
+    heatmap = build_competency_heatmap(student_id=student_id, target_role=target_role)
+    return render_template("competency_heatmap.html", heatmap=heatmap)
+
+
+@analysis_bp.route("/api/insights/skills", methods=["GET"])
+def api_competency_heatmap():
+    """JSON API for /insights/skills competency heatmap."""
+    from utils.competency_heatmap_service import build_competency_heatmap
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    target_role = (request.args.get("target_role") or "Software Engineer").strip()
+    heatmap = build_competency_heatmap(student_id=student_id, target_role=target_role)
+    return jsonify({"success": True, **heatmap}), 200
+
+
 
 
