@@ -684,6 +684,21 @@ def job_applications_tracker():
     exp_filter = request.args.get("experience_level", "All").strip()
     sort_by = (request.args.get("sort_by") or request.args.get("sort") or "recent").strip()
     sort_dir = (request.args.get("sort_dir") or "asc").strip().lower()
+    start_date = (request.args.get("start_date") or "").strip()
+    end_date = (request.args.get("end_date") or "").strip()
+
+    if start_date:
+        try:
+            datetime.strptime(start_date, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"success": False, "error": "Invalid start_date format. Use YYYY-MM-DD."}), 400
+    if end_date:
+        try:
+            datetime.strptime(end_date, "%Y-%m-%d")
+        except ValueError:
+            return jsonify({"success": False, "error": "Invalid end_date format. Use YYYY-MM-DD."}), 400
+    if start_date and end_date and start_date > end_date:
+        return jsonify({"success": False, "error": "Start date must be on or before end date."}), 400
 
     is_api_request = (
         request.path == "/api/applications"
@@ -838,7 +853,9 @@ def job_applications_tracker():
         job_type_filter=job_type_filter,
         experience_level_filter=exp_filter,
         sort_by=sort_by,
-        sort_dir=sort_dir
+        sort_dir=sort_dir,
+        start_date=start_date or None,
+        end_date=end_date or None,
     )
 
     all_user_apps = get_job_applications(student_id=student_id)

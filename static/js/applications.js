@@ -200,12 +200,27 @@ function initApplicationsTracker() {
             .join("");
     }
 
+    const filterStartDate = document.getElementById("filterStartDate");
+    const filterEndDate = document.getElementById("filterEndDate");
+    const btnResetDateRange = document.getElementById("btnResetDateRange");
+
     async function refreshApplications() {
+        const startVal = filterStartDate ? filterStartDate.value.trim() : "";
+        const endVal = filterEndDate ? filterEndDate.value.trim() : "";
+        if (btnResetDateRange) {
+            btnResetDateRange.classList.toggle("d-none", !startVal && !endVal);
+        }
+        if (startVal && endVal && startVal > endVal) {
+            showAlert("danger", "Filter error: Start date must be on or before end date.");
+            return;
+        }
         const params = new URLSearchParams({
             status: currentStatusFilter,
             sort_by: currentSortBy,
             sort_dir: currentSortDir,
         });
+        if (startVal) params.set("start_date", startVal);
+        if (endVal) params.set("end_date", endVal);
         if (currentSearchQuery) {
             params.set("search", currentSearchQuery);
         }
@@ -214,8 +229,11 @@ function initApplicationsTracker() {
         }
         const resp = await fetch(`/api/applications?${params.toString()}`);
         const data = await resp.json();
-        if (resp.ok && data.success) {
-            renderRows(data.applications);
+        if (!resp.ok || !data.success) {
+            showAlert("danger", data.error || "Invalid filter parameters.");
+            return;
+        }
+        renderRows(data.applications);
             const counts = data.stage_counts || {};
             const setStat = (id, val) => {
                 const el = document.getElementById(id);
@@ -298,6 +316,21 @@ function initApplicationsTracker() {
     if (filterSelect) {
         filterSelect.addEventListener("change", async () => {
             currentStatusFilter = filterSelect.value;
+            await refreshApplications();
+        });
+    }
+
+    if (filterStartDate) {
+        filterStartDate.addEventListener("change", refreshApplications);
+    }
+    if (filterEndDate) {
+        filterEndDate.addEventListener("change", refreshApplications);
+    }
+    if (btnResetDateRange) {
+        btnResetDateRange.addEventListener("click", async () => {
+            if (filterStartDate) filterStartDate.value = "";
+            if (filterEndDate) filterEndDate.value = "";
+            btnResetDateRange.classList.add("d-none");
             await refreshApplications();
         });
     }
