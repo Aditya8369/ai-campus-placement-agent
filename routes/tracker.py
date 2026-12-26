@@ -4449,6 +4449,38 @@ def guardian_progress_view(token: str):
     return render_template("guardian_progress.html", progress=progress), 200
 
 
+@tracker_bp.route("/progress", methods=["GET"])
+def xp_progress_view():
+    """Renders the unified /progress XP, level, and badge progression page."""
+    from utils.xp_progression_service import get_student_progression
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    progression = get_student_progression(str(student_id))
+    return render_template("progress_xp.html", progression=progression)
+
+
+@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
+def api_xp_progression():
+    """GET derived XP/level progression or POST an append-only XP event."""
+    from utils.xp_progression_service import get_student_progression, record_xp_event
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
 @tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
 def api_hackathon_item(entry_id: str):
     """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
@@ -4567,6 +4599,38 @@ def guardian_progress_view(token: str):
     if not progress:
         return render_template("guardian_progress.html", progress=None), 404
     return render_template("guardian_progress.html", progress=progress), 200
+
+
+@tracker_bp.route("/progress", methods=["GET"])
+def xp_progress_view():
+    """Renders the unified /progress XP, level, and badge progression page."""
+    from utils.xp_progression_service import get_student_progression
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    progression = get_student_progression(str(student_id))
+    return render_template("progress_xp.html", progression=progression)
+
+
+@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
+def api_xp_progression():
+    """GET derived XP/level progression or POST an append-only XP event."""
+    from utils.xp_progression_service import get_student_progression, record_xp_event
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
 
@@ -4643,6 +4707,38 @@ def guardian_progress_view(token: str):
     if not progress:
         return render_template("guardian_progress.html", progress=None), 404
     return render_template("guardian_progress.html", progress=progress), 200
+
+
+@tracker_bp.route("/progress", methods=["GET"])
+def xp_progress_view():
+    """Renders the unified /progress XP, level, and badge progression page."""
+    from utils.xp_progression_service import get_student_progression
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    progression = get_student_progression(str(student_id))
+    return render_template("progress_xp.html", progression=progression)
+
+
+@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
+def api_xp_progression():
+    """GET derived XP/level progression or POST an append-only XP event."""
+    from utils.xp_progression_service import get_student_progression, record_xp_event
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
     student_id = (
@@ -4724,3 +4820,35 @@ def guardian_progress_view(token: str):
     if not progress:
         return render_template("guardian_progress.html", progress=None), 404
     return render_template("guardian_progress.html", progress=progress), 200
+
+
+@tracker_bp.route("/progress", methods=["GET"])
+def xp_progress_view():
+    """Renders the unified /progress XP, level, and badge progression page."""
+    from utils.xp_progression_service import get_student_progression
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    progression = get_student_progression(str(student_id))
+    return render_template("progress_xp.html", progression=progression)
+
+
+@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
+def api_xp_progression():
+    """GET derived XP/level progression or POST an append-only XP event."""
+    from utils.xp_progression_service import get_student_progression, record_xp_event
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
