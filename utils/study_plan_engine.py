@@ -427,6 +427,8 @@ def export_weekly_study_timetable(
                     f"DTEND:{dtend}",
                     f"SUMMARY:{summary}",
                     f"DESCRIPTION:{description}",
+                    f"STATUS:{'CANCELLED' if b.get('is_cancelled') else 'CONFIRMED'}",
+                    f"SEQUENCE:{max(0, int(b.get('sequence') or 0))}",
                     "RRULE:FREQ=WEEKLY;COUNT=4",
                     "END:VEVENT",
                 ]

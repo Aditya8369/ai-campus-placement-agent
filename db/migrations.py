@@ -1416,6 +1416,57 @@ def _migration_024_interviewer_style_column(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_025_calendar_ics_sequence_and_status(cursor: sqlite3.Cursor) -> None:
+    """Add ICS revision sequence, cancellation status, and revision tracking (#2945)."""
+    from utils.sql_safety import build_alter_add_column_sql
+
+    cal_cols = set(get_table_columns(cursor, "preparation_calendar_events"))
+    if cal_cols:
+        for col_name, col_def in (
+            ("sequence", "INTEGER NOT NULL DEFAULT 0"),
+            ("status", "TEXT NOT NULL DEFAULT 'confirmed'"),
+            ("is_cancelled", "INTEGER NOT NULL DEFAULT 0"),
+            ("updated_at", "TIMESTAMP"),
+        ):
+            if col_name not in cal_cols:
+                cursor.execute(
+                    build_alter_add_column_sql("preparation_calendar_events", col_name, col_def)
+                )
+
+    app_cols = set(get_table_columns(cursor, "job_applications"))
+    if app_cols:
+        for col_name, col_def in (
+            ("sequence", "INTEGER NOT NULL DEFAULT 0"),
+            ("is_cancelled", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if col_name not in app_cols:
+                cursor.execute(
+                    build_alter_add_column_sql("job_applications", col_name, col_def)
+                )
+
+    cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='company_profiles'"
+    )
+    if cursor.fetchone() is not None:
+        comp_cols = set(get_table_columns(cursor, "company_profiles"))
+        for col_name, col_def in (
+            ("drive_status", "TEXT NOT NULL DEFAULT 'confirmed'"),
+            ("sequence", "INTEGER NOT NULL DEFAULT 0"),
+            ("is_cancelled", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if col_name not in comp_cols:
+                cursor.execute(
+                    build_alter_add_column_sql("company_profiles", col_name, col_def)
+                )
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS calendar_event_revisions (
+            uid TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL DEFAULT '',
+            content_hash TEXT NOT NULL,
+            sequence INTEGER NOT NULL DEFAULT 0,
+            last_status TEXT NOT NULL DEFAULT 'CONFIRMED',
 def _migration_025_practice_question_history(cursor: sqlite3.Cursor) -> None:
     """Create per-student practice question exposure history & preferences tables (#2943)."""
     cursor.execute(
@@ -1447,6 +1498,9 @@ def _migration_025_practice_question_history(cursor: sqlite3.Cursor) -> None:
             updated_at TEXT NOT NULL
         )
         """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cal_rev_student ON calendar_event_revisions(student_id)"
     )
 def _migration_025_user_timezone_and_streak_migration(cursor: sqlite3.Cursor) -> None:
     """Ensure per-user timezone settings and migrate existing streak days cleanly (#2949)."""
@@ -1497,6 +1551,7 @@ MIGRATIONS: List[Migration] = [
     Migration("024_roadmap_skill_refresh", "Create roadmap_skill_practice table and notify_skill_refresh opt-in column", _migration_024_roadmap_skill_refresh),
     Migration("024_post_interview_journal", "Create post_interview_journal_entries table for private retrospective entries", _migration_024_post_interview_journal),
     Migration("024_interviewer_style_column", "Add interviewer_style column and index on interviews table (#2324)", _migration_024_interviewer_style_column),
+    Migration("025_calendar_ics_sequence_and_status", "Add ICS sequence, cancellation status, and revision tracking (#2945)", _migration_025_calendar_ics_sequence_and_status),
     Migration("025_practice_question_history", "Create per-student practice question exposure history & preferences tables (#2943)", _migration_025_practice_question_history),
     Migration("025_user_timezone_and_streak_migration", "Store per-user timezone preference and migrate existing streak days without loss (#2949)", _migration_025_user_timezone_and_streak_migration),
     Migration("025_fts5_notes_questions", "Create FTS5 index and sync triggers for application notes and saved questions (#2954)", _migration_025_fts5_notes_questions),
