@@ -1565,6 +1565,23 @@
                   <i class="fa-solid fa-rotate-left me-2"></i> <span>Clear All</span>
                 </button>
               </div>
+              <noscript>
+                <div class="alert alert-info border-info-subtle rounded-3 mt-3 text-start" role="status" aria-live="polite" id="analysisNoJsNote">
+                  <p class="fw-semibold mb-1">
+                    <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+                    Placement analysis typically takes 10 to 30 seconds
+                  </p>
+                  <p class="small mb-2">
+                    JavaScript is turned off, so live step progress cannot be updated while your request runs. After you submit, please wait once for your report page to load rather than clicking again.
+                  </p>
+                  <ol class="small mb-0 ps-3">
+                    <li>Reading file</li>
+                    <li>Checking structure</li>
+                    <li>Analysing with AI</li>
+                    <li>Building report</li>
+                  </ol>
+                </div>
+              </noscript>
 
               <!-- Rate Limit Remaining Indicator & Live Countdown Notice (#652, #923) -->
               {% set analyze_quota = rate_limit_status('analyze') %}
@@ -1677,7 +1694,7 @@
         <i id="progressErrorIcon" class="fa-solid fa-circle-exclamation text-danger fa-3x d-none" aria-hidden="true"></i>
       </div>
       <h3 class="fw-bold text-dark fs-4 fs-sm-3" id="progressTitle">Coordinating AI Agents</h3>
-      <p class="text-secondary small mb-3" id="progressSubtitle">Orchestrating multi-agent analysis in progress...</p>
+      <p class="text-secondary small mb-3" id="progressSubtitle" role="status" aria-live="polite" aria-atomic="true">Orchestrating multi-agent analysis in progress...</p>
 
       <!-- Live Progress Bar -->
       <div class="progress mb-4" style="height: 10px; border-radius: 6px;">
@@ -1715,14 +1732,42 @@
         </div>
       </div>
 
-      <!-- High-Level Async Job Stage Summary (#2080) -->
-      <div class="d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap" id="analysisStagesBar" aria-label="Analysis stages">
-        <span class="badge rounded-pill bg-primary text-white px-3 py-1" data-stage-pill="extracting">Extracting</span>
-        <i class="fa-solid fa-chevron-right text-muted small" aria-hidden="true"></i>
-        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1" data-stage-pill="analysing">Analysing</span>
-        <i class="fa-solid fa-chevron-right text-muted small" aria-hidden="true"></i>
-        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1" data-stage-pill="building report">Building report</span>
-      </div>
+      <!-- Ordered Staged Progress Summary (#2080, #2944) -->
+      <ol class="staged-progress-bar list-unstyled d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap ps-0" id="analysisStagesBar" aria-label="Analysis stages">
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-primary text-white px-3 py-1 staged-pill"
+                data-ordered-stage="reading_file"
+                data-stage-pill="extracting"
+                data-stage-state="active"
+                aria-current="step">Reading file</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="checking_structure"
+                data-stage-state="pending">Checking structure</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="analysing_ai"
+                data-stage-pill="analysing"
+                data-stage-state="pending">Analysing with AI</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="building_report"
+                data-stage-pill="building report"
+                data-stage-state="pending">Building report</span>
+        </li>
+      </ol>
 
       <ul class="progress-steps-list text-start" id="progressStepsList">
         <li class="progress-step text-muted" id="step1">
@@ -2300,6 +2345,7 @@
   {% include "_whats_new_modal.html" %}
 
   <!-- Custom JS -->
+  <script src="{{ url_for('static', filename='js/staged_progress.js') }}"></script>
   <script src="{{ url_for('static', filename='js/report_problem.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
