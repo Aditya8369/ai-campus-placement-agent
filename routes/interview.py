@@ -5012,3 +5012,25 @@ def api_export_interview_intelligence():
     resp.headers["Content-Type"] = "application/json"
     resp.headers["Content-Disposition"] = "attachment; filename=interview_intelligence_report.json"
     return resp
+
+
+@interview_bp.route("/mock-drive-day", methods=["GET"])
+def mock_drive_day_view():
+    """Renders the /mock-drive-day full-event placement simulator."""
+    return render_template("mock_drive_day.html")
+
+
+@interview_bp.route("/api/mock-drive-day/evaluate", methods=["POST"])
+def api_evaluate_mock_drive_day():
+    """Evaluates a Mock Drive Day simulation and issues a completion certificate."""
+    from utils.mock_drive_day_service import evaluate_mock_drive_day
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    payload = request.get_json(silent=True) or {}
+    result = evaluate_mock_drive_day(
+        student_id=str(student_id),
+        section_scores=payload.get("section_scores") or {},
+        company_name=payload.get("company_name") or "Target Campus Recruiter",
+        fatigue_enabled=bool(payload.get("fatigue_enabled", False)),
+    )
+    return jsonify({"success": True, **result}), 200
