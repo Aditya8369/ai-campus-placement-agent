@@ -1616,6 +1616,32 @@
                 </div>
               </div>
 
+              <!-- Resume Parser Preview Pane (shows extracted fields, confidence, editable corrections & warnings) -->
+              <input type="hidden" name="corrected_resume_fields_json" id="correctedResumeFieldsJson" value="">
+              <div class="card border-info-subtle bg-light p-3 mt-3 d-none" id="resumeParserPreviewPane" aria-live="polite">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="small fw-bold text-primary">
+                    <i class="fa-solid fa-microscope me-1" aria-hidden="true"></i>Resume Parser Preview (ATS Extraction)
+                  </span>
+                  <span class="badge bg-info-subtle text-info-emphasis small" id="parserConfidenceBadge">Confidence: --</span>
+                </div>
+                <div id="parserUnassignedWarnings" class="alert alert-warning py-1 px-2 small d-none mb-2" role="alert"></div>
+                <div class="row g-2 small">
+                  <div class="col-md-6">
+                    <label for="parsedFieldName" class="form-label mb-0 fw-semibold">Detected Name</label>
+                    <input type="text" id="parsedFieldName" class="form-control form-control-sm parsed-correction-input" placeholder="Not detected">
+                  </div>
+                  <div class="col-md-6">
+                    <label for="parsedFieldEmail" class="form-label mb-0 fw-semibold">Detected Email</label>
+                    <input type="text" id="parsedFieldEmail" class="form-control form-control-sm parsed-correction-input" placeholder="Not detected">
+                  </div>
+                  <div class="col-12">
+                    <label for="parsedFieldSkills" class="form-label mb-0 fw-semibold">Detected Skills</label>
+                    <input type="text" id="parsedFieldSkills" class="form-control form-control-sm parsed-correction-input" placeholder="Comma-separated skills">
+                  </div>
+                </div>
+              </div>
+
               <!-- Active Resume Version Indicator before JD Comparison -->
               <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 mt-3 mb-2 small" id="selectedResumeSummaryBanner" role="status">
                 <div>
@@ -2676,6 +2702,59 @@
       } else if (e.key === "Escape") {
         closeListbox();
       }
+    });
+  })();
+</script>
+<script>
+  (function () {
+    const fileInput = document.getElementById("resumeFileInput") || document.querySelector('#analysisForm input[type="file"]');
+    const pane = document.getElementById("resumeParserPreviewPane");
+    const badge = document.getElementById("parserConfidenceBadge");
+    const warnBox = document.getElementById("parserUnassignedWarnings");
+    const nameEl = document.getElementById("parsedFieldName");
+    const emailEl = document.getElementById("parsedFieldEmail");
+    const skillsEl = document.getElementById("parsedFieldSkills");
+    const hiddenJson = document.getElementById("correctedResumeFieldsJson");
+    if (!pane || !fileInput) return;
+
+    function syncCorrections() {
+      if (!hiddenJson) return;
+      hiddenJson.value = JSON.stringify({
+        name: nameEl ? nameEl.value.trim() : "",
+        email: emailEl ? emailEl.value.trim() : "",
+        skills: skillsEl ? skillsEl.value.split(",").map((s) => s.trim()).filter(Boolean) : [],
+      });
+    }
+
+    document.querySelectorAll(".parsed-correction-input").forEach((el) => {
+      el.addEventListener("input", syncCorrections);
+    });
+
+    fileInput.addEventListener("change", async () => {
+      if (!fileInput.files || !fileInput.files.length) return;
+      const fd = new FormData();
+      fd.append("resume", fileInput.files[0]);
+      try {
+        const resp = await fetch("/api/resume/parse-preview", { method: "POST", body: fd });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) return;
+        pane.classList.remove("d-none");
+        const parsed = data.parsed || data.extracted || data;
+        if (nameEl) nameEl.value = parsed.name || parsed.full_name || "";
+        if (emailEl) emailEl.value = parsed.email || "";
+        if (skillsEl) skillsEl.value = Array.isArray(parsed.skills) ? parsed.skills.join(", ") : (parsed.skills || "");
+        if (badge) badge.textContent = `Confidence: ${parsed.confidence || "High"}`;
+        const unassigned = data.unassigned_lines || parsed.unassigned_lines || [];
+        if (warnBox) {
+          if (unassigned.length) {
+            warnBox.classList.remove("d-none");
+            warnBox.textContent = `Warning: ${unassigned.length} unassigned/unparseable line(s) detected.`;
+          } else {
+            warnBox.classList.add("d-none");
+          }
+        }
+        syncCorrections();
+      } catch (e) {}
     });
   })();
 </script>
