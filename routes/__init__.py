@@ -281,6 +281,24 @@ def create_app(config_override=None) -> Flask:
     # Initialize CSRF protection extension (#300)
     csrf.init_app(app)
 
+    @app.teardown_appcontext
+    def release_request_db_connections(exception=None):
+        """Reliably closes any request-scoped DB connection without masking original errors."""
+        from flask import g
+        for attr in ("db_conn", "db", "_db_conn"):
+            conn = g.pop(attr, None)
+            if conn is not None:
+                try:
+                    if exception is not None and hasattr(conn, "rollback"):
+                        conn.rollback()
+                except Exception as rb_err:
+                    logger.warning(f"Error rolling back g.{attr} on teardown: {rb_err}")
+                try:
+                    if hasattr(conn, "close"):
+                        conn.close()
+                except Exception as close_err:
+                    logger.warning(f"Error closing g.{attr} on teardown: {close_err}")
+
     # Attach app-level hooks and error handlers
     @app.before_request
     def validate_host_header():
