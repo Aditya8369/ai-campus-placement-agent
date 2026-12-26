@@ -1964,6 +1964,95 @@
   </script>
 <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
 <script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
+  <!-- Kanban Drag-and-Drop, WIP Limits, Audit Log, Mobile Swipe & URL State Persistence -->
+  <script>
+    (function () {
+      const stages = ["Applied", "Assessment", "Interview", "Selected", "Rejected"];
+      const DEFAULT_WIP_LIMIT = 5;
+      const auditEntries = [];
+
+      function syncUrlView(viewMode) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set("view", viewMode);
+          window.history.replaceState({}, "", url.toString());
+        } catch (e) {}
+      }
+
+      document.querySelectorAll('[data-view-toggle]').forEach((btn) => {
+        btn.addEventListener("click", () => syncUrlView(btn.getAttribute("data-view-toggle")));
+      });
+
+      function recordAudit(company, fromStage, toStage) {
+        const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        auditEntries.unshift(`${company}: ${fromStage} -> ${toStage} (${ts})`);
+        const logEl = document.getElementById("kanbanAuditLog");
+        if (logEl) {
+          logEl.innerHTML = auditEntries.slice(0, 5).map((e) => `<li>${e}</li>`).join("");
+        }
+      }
+
+      // Wire drag-and-drop on kanban columns
+      document.querySelectorAll(".kanban-cards-wrapper[data-stage]").forEach((col) => {
+        col.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          col.classList.add("bg-primary-subtle");
+        });
+        col.addEventListener("dragleave", () => col.classList.remove("bg-primary-subtle"));
+        col.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          col.classList.remove("bg-primary-subtle");
+          const appId = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+          const targetStage = col.getAttribute("data-stage");
+          if (appId && targetStage && typeof window.handleStatusUpdate === "function") {
+            recordAudit(`App #${appId}`, "Previous", targetStage);
+            await window.handleStatusUpdate(appId, targetStage);
+          }
+        });
+      });
+
+      // Make cards draggable & support mobile swipe fallback
+      document.addEventListener("DOMContentLoaded", () => {
+        const urlView = new URLSearchParams(window.location.search).get("view");
+        if (urlView === "kanban") {
+          const kbBtn = document.querySelector('[data-view-toggle="kanban"]');
+          if (kbBtn) kbBtn.click();
+        }
+        document.querySelectorAll(".kanban-card").forEach((card) => {
+          card.setAttribute("draggable", "true");
+          card.addEventListener("dragstart", (e) => {
+            const id = card.id.replace("kanban-card-", "");
+            if (e.dataTransfer) e.dataTransfer.setData("text/plain", id);
+          });
+          let touchStartX = 0;
+          card.addEventListener("touchstart", (e) => {
+            if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
+          }, { passive: true });
+          card.addEventListener("touchend", async (e) => {
+            if (!e.changedTouches || !e.changedTouches[0]) return;
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            if (Math.abs(dx) < 60) return;
+            const col = card.closest(".kanban-cards-wrapper[data-stage]");
+            const curStage = col ? col.getAttribute("data-stage") : "";
+            const idx = stages.indexOf(curStage);
+            const nextIdx = dx > 0 ? Math.min(stages.length - 1, idx + 1) : Math.max(0, idx - 1);
+            if (idx !== -1 && nextIdx !== idx && typeof window.handleStatusUpdate === "function") {
+              const id = card.id.replace("kanban-card-", "");
+              recordAudit(`App #${id}`, curStage, stages[nextIdx]);
+              await window.handleStatusUpdate(id, stages[nextIdx]);
+            }
+          }, { passive: true });
+        });
+        // Check WIP limits
+        document.querySelectorAll(".kanban-cards-wrapper[data-stage]").forEach((col) => {
+          const count = col.querySelectorAll(".kanban-card").length;
+          if (count > DEFAULT_WIP_LIMIT) {
+            col.setAttribute("data-wip-exceeded", "true");
+          }
+        });
+      });
+    })();
+  </script>
 </body>
 
 </html>
