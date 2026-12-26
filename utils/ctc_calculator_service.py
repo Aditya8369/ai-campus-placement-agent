@@ -89,6 +89,16 @@ def format_inr_currency(amount: Union[int, float]) -> str:
     return format_inr(val, symbol=True, decimals=0, default="₹0")
 
 
+MIN_SALARY_COMPONENT = 0.0
+MAX_SALARY_COMPONENT = 1_000_000_000.0  # ₹100 Crore
+
+SUPPORTED_SALARY_RANGES: Dict[str, Any] = {
+    "min": MIN_SALARY_COMPONENT,
+    "max": MAX_SALARY_COMPONENT,
+    "description": "Each salary component must be between ₹0 and ₹100 Crore (1,000,000,000).",
+}
+
+
 def parse_and_validate_component(
     val: Any,
     field_name: str,
@@ -97,7 +107,8 @@ def parse_and_validate_component(
 ) -> float:
     """
     Parses and strictly validates a salary component.
-    Rejects negative numbers, non-numeric values, or values exceeding limits.
+    Supported range: 0 <= amount <= 1,000,000,000 (₹100 Crore).
+    Rejects negative numbers, NaN/Inf, non-numeric values, or values exceeding limits.
     """
     if val is None or val == "":
         if required:
