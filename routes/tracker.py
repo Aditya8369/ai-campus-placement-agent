@@ -4364,6 +4364,56 @@ def api_hackathons_collection():
         return jsonify(ve.to_dict()), 400
 
 
+@tracker_bp.route("/api/guardian-share", methods=["POST"])
+def api_create_guardian_share():
+    """Creates a tokenized, revocable parent/guardian progress share link."""
+    from utils.guardian_progress_service import create_guardian_share_link
+
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or (request.get_json(silent=True) or {}).get("student_id")
+    )
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    link = create_guardian_share_link(
+        student_id=str(student_id),
+        guardian_label=payload.get("guardian_label", "Family"),
+        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    )
+    return jsonify({
+        "success": True,
+        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
+        **link,
+    }), 201
+
+
+@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
+def api_revoke_guardian_share(token: str):
+    """Revokes an active parent/guardian share link."""
+    from utils.guardian_progress_service import revoke_guardian_share_link
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
+    return jsonify({"success": revoked}), (200 if revoked else 404)
+
+
+@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
+def guardian_progress_view(token: str):
+    """Read-only, whitelisted parent/guardian progress view."""
+    from utils.guardian_progress_service import get_guardian_progress_by_token
+
+    progress = get_guardian_progress_by_token(token)
+    if not progress:
+        return render_template("guardian_progress.html", progress=None), 404
+    return render_template("guardian_progress.html", progress=progress), 200
+
+
 @tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
 def api_hackathon_item(entry_id: str):
     """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
@@ -4432,6 +4482,56 @@ def api_generate_interview_reply():
         return jsonify({"success": True, "entry": entry}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
+
+
+@tracker_bp.route("/api/guardian-share", methods=["POST"])
+def api_create_guardian_share():
+    """Creates a tokenized, revocable parent/guardian progress share link."""
+    from utils.guardian_progress_service import create_guardian_share_link
+
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or (request.get_json(silent=True) or {}).get("student_id")
+    )
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    link = create_guardian_share_link(
+        student_id=str(student_id),
+        guardian_label=payload.get("guardian_label", "Family"),
+        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    )
+    return jsonify({
+        "success": True,
+        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
+        **link,
+    }), 201
+
+
+@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
+def api_revoke_guardian_share(token: str):
+    """Revokes an active parent/guardian share link."""
+    from utils.guardian_progress_service import revoke_guardian_share_link
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
+    return jsonify({"success": revoked}), (200 if revoked else 404)
+
+
+@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
+def guardian_progress_view(token: str):
+    """Read-only, whitelisted parent/guardian progress view."""
+    from utils.guardian_progress_service import get_guardian_progress_by_token
+
+    progress = get_guardian_progress_by_token(token)
+    if not progress:
+        return render_template("guardian_progress.html", progress=None), 404
+    return render_template("guardian_progress.html", progress=progress), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
 
@@ -4458,6 +4558,56 @@ def api_hackathon_toggle_resume(entry_id: str):
         return jsonify({"success": True, "entry": entry}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
+
+
+@tracker_bp.route("/api/guardian-share", methods=["POST"])
+def api_create_guardian_share():
+    """Creates a tokenized, revocable parent/guardian progress share link."""
+    from utils.guardian_progress_service import create_guardian_share_link
+
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or (request.get_json(silent=True) or {}).get("student_id")
+    )
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    link = create_guardian_share_link(
+        student_id=str(student_id),
+        guardian_label=payload.get("guardian_label", "Family"),
+        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    )
+    return jsonify({
+        "success": True,
+        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
+        **link,
+    }), 201
+
+
+@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
+def api_revoke_guardian_share(token: str):
+    """Revokes an active parent/guardian share link."""
+    from utils.guardian_progress_service import revoke_guardian_share_link
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
+    return jsonify({"success": revoked}), (200 if revoked else 404)
+
+
+@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
+def guardian_progress_view(token: str):
+    """Read-only, whitelisted parent/guardian progress view."""
+    from utils.guardian_progress_service import get_guardian_progress_by_token
+
+    progress = get_guardian_progress_by_token(token)
+    if not progress:
+        return render_template("guardian_progress.html", progress=None), 404
+    return render_template("guardian_progress.html", progress=progress), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
     student_id = (
@@ -4489,3 +4639,53 @@ def api_hackathon_toggle_resume(entry_id: str):
         return jsonify({"success": True, **draft}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
+
+
+@tracker_bp.route("/api/guardian-share", methods=["POST"])
+def api_create_guardian_share():
+    """Creates a tokenized, revocable parent/guardian progress share link."""
+    from utils.guardian_progress_service import create_guardian_share_link
+
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or (request.get_json(silent=True) or {}).get("student_id")
+    )
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    link = create_guardian_share_link(
+        student_id=str(student_id),
+        guardian_label=payload.get("guardian_label", "Family"),
+        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    )
+    return jsonify({
+        "success": True,
+        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
+        **link,
+    }), 201
+
+
+@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
+def api_revoke_guardian_share(token: str):
+    """Revokes an active parent/guardian share link."""
+    from utils.guardian_progress_service import revoke_guardian_share_link
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
+    return jsonify({"success": revoked}), (200 if revoked else 404)
+
+
+@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
+def guardian_progress_view(token: str):
+    """Read-only, whitelisted parent/guardian progress view."""
+    from utils.guardian_progress_service import get_guardian_progress_by_token
+
+    progress = get_guardian_progress_by_token(token)
+    if not progress:
+        return render_template("guardian_progress.html", progress=None), 404
+    return render_template("guardian_progress.html", progress=progress), 200

@@ -1280,14 +1280,45 @@
               </div>
               <!-- Voice Transcript Review Panel (edit or discard before sending) -->
               <div class="card border-primary-subtle bg-light p-3 mt-2 d-none" id="voiceTranscriptReviewPanel" aria-live="polite">
-                <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                   <span class="small fw-semibold text-primary">
                     <i class="fa-solid fa-microphone-lines me-1" aria-hidden="true"></i>
                     Review Spoken Answer (Edit or Discard Before Sending)
                   </span>
-                  <span class="badge bg-primary-subtle text-primary-emphasis small" id="voiceRecordingStatus">Ready</span>
+                  <div class="d-flex align-items-center gap-2">
+                    <select id="voiceLanguageSelect" class="form-select form-select-sm" style="width: auto;" aria-label="Spoken language">
+                      <option value="en-US">English (US)</option>
+                      <option value="en-IN">English (India)</option>
+                      <option value="hi-IN" selected>Hindi / Hinglish</option>
+                      <option value="ta-IN">Tamil / Tanglish</option>
+                      <option value="te-IN">Telugu</option>
+                      <option value="bn-IN">Bengali</option>
+                      <option value="mr-IN">Marathi</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-2" id="btnTranslateTranscript">
+                      <i class="fa-solid fa-language me-1"></i>Translate &amp; Check Clarity
+                    </button>
+                    <span class="badge bg-primary-subtle text-primary-emphasis small" id="voiceRecordingStatus">Ready</span>
+                  </div>
                 </div>
                 <textarea id="voiceTranscriptPreview" class="form-control form-control-sm mb-2" rows="2" placeholder="Recognized speech will appear here for review..." aria-label="Review recognized spoken answer"></textarea>
+                <div id="voiceTranslationComparison" class="row g-2 mb-2 d-none small">
+                  <div class="col-md-6">
+                    <div class="p-2 bg-white border rounded h-100">
+                      <div class="fw-semibold text-muted mb-1">What You Said (Original / Code-Mixed)</div>
+                      <div id="voiceSaidText" class="text-dark"></div>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="p-2 bg-white border rounded h-100">
+                      <div class="fw-semibold text-primary mb-1">What Was Meant (English)</div>
+                      <div id="voiceMeantText" class="text-dark"></div>
+                    </div>
+                  </div>
+                  <div class="col-12">
+                    <div class="alert alert-info py-1 px-2 mb-0 small" id="voiceClarityLossFeedback"></div>
+                  </div>
+                </div>
                 <div class="d-flex justify-content-end gap-2">
                   <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" id="btnDiscardVoiceTranscript">
                     <i class="fa-solid fa-trash-can me-1"></i>Discard
@@ -2499,6 +2530,45 @@
           }
         }
         // Plain Enter inserts a newline naturally without submitting
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      const translateBtn = document.getElementById("btnTranslateTranscript");
+      const langSelect = document.getElementById("voiceLanguageSelect");
+      const preview = document.getElementById("voiceTranscriptPreview");
+      const compBox = document.getElementById("voiceTranslationComparison");
+      const saidEl = document.getElementById("voiceSaidText");
+      const meantEl = document.getElementById("voiceMeantText");
+      const clarityEl = document.getElementById("voiceClarityLossFeedback");
+      if (!translateBtn || !preview || !compBox) return;
+
+      translateBtn.addEventListener("click", async () => {
+        const text = preview.value.trim();
+        if (!text) return;
+        translateBtn.disabled = true;
+        try {
+          const resp = await fetch("/api/interview/translate-transcript", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              transcript: text,
+              source_language: langSelect ? langSelect.value : "hi-IN",
+            }),
+          });
+          const data = await resp.json();
+          if (resp.ok && data.success) {
+            compBox.classList.remove("d-none");
+            if (saidEl) saidEl.textContent = data.original_text || text;
+            if (meantEl) meantEl.textContent = data.translated_text || text;
+            if (clarityEl) clarityEl.textContent = data.clarity_feedback || "";
+          }
+        } catch (err) {
+          // Ignore transient network errors
+        } finally {
+          translateBtn.disabled = false;
+        }
       });
     })();
   </script>
