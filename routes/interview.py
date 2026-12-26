@@ -4941,3 +4941,26 @@ def api_export_question_bank_favorites():
         "count": len(fav_ids),
         "formatted_text": formatted_text,
     }), 200
+
+
+@interview_bp.route("/insights/interviews", methods=["GET"])
+def interview_intelligence_view():
+    """Renders the /insights/interviews cross-session Interview Intelligence report."""
+    from utils.interview_intelligence_service import build_interview_intelligence_report
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    report = build_interview_intelligence_report(str(student_id))
+    return render_template("interview_intelligence.html", report=report)
+
+
+@interview_bp.route("/api/insights/interviews/export", methods=["GET"])
+def api_export_interview_intelligence():
+    """Exports the Interview Intelligence report as downloadable JSON for mentors."""
+    from utils.interview_intelligence_service import build_interview_intelligence_report
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    report = build_interview_intelligence_report(str(student_id))
+    resp = make_response(json.dumps(report, indent=2))
+    resp.headers["Content-Type"] = "application/json"
+    resp.headers["Content-Disposition"] = "attachment; filename=interview_intelligence_report.json"
+    return resp
