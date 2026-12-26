@@ -1735,3 +1735,23 @@ def api_job_scam_analyze():
         result["record_id"] = rec_id
 
     return jsonify({"success": True, **result}), 200
+
+
+@jobs_bp.route("/career-tools", methods=["GET"])
+def career_tools_hub_view():
+    """Renders the Career Tools Hub organized by placement lifecycle stage."""
+    from utils.career_tools_hub_service import build_career_tools_hub
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    stages = build_career_tools_hub(student_id=student_id)
+    return render_template("career_tools_hub.html", stages=stages)
+
+
+@jobs_bp.route("/api/career-tools", methods=["GET"])
+def api_career_tools_hub():
+    """JSON API for Career Tools Hub."""
+    from utils.career_tools_hub_service import build_career_tools_hub
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    stages = build_career_tools_hub(student_id=student_id)
+    return jsonify({"success": True, "stages": stages}), 200
