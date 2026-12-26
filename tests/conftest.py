@@ -5,6 +5,7 @@ Shared pytest fixtures and Gemini API client mocking utilities for agent test su
 import atexit
 import json
 import os
+import tempfile
 from pathlib import Path
 import shutil
 import sys
@@ -33,6 +34,15 @@ os.environ.setdefault("GEMINI_API_KEY", "")
 os.environ.setdefault("GEMINI_RETRY_INITIAL_DELAY", "0.001")
 os.environ.setdefault("GEMINI_RETRY_MAX_DELAY", "10.0")
 
+# Isolate SQLite default DB path per pytest-xdist worker so parallel tests do not contend (#2941).
+_XDIST_WORKER = (os.environ.get("PYTEST_XDIST_WORKER") or "").strip()
+_DB_URL = (os.environ.get("DATABASE_URL") or "").strip().lower()
+if _XDIST_WORKER and not _DB_URL.startswith(("postgresql://", "postgres://")):
+    _worker_dir = os.path.join(tempfile.gettempdir(), f"aicpa_{_XDIST_WORKER}_{os.getpid()}")
+    os.makedirs(_worker_dir, exist_ok=True)
+    os.environ.setdefault("DATABASE_PATH", os.path.join(_worker_dir, "placement_agent.db"))
+
+import json
 import pytest
 from google.genai.errors import APIError
 
