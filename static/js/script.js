@@ -587,6 +587,17 @@ function initInterviewDraftLogoutCleanup() {
  * defaulting to the system preference (prefers-color-scheme) (#158).
  */
 function getPreferredTheme() {
+  try {
+    const sessPref = sessionStorage.getItem("themePreference");
+    if (sessPref === "dark" || sessPref === "light") {
+      return sessPref;
+    }
+    if (sessPref === "system") {
+      return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    }
+  } catch (e) {
+    // Ignore storage errors
+  }
   const storedTheme = localStorage.getItem("theme");
   if (storedTheme === "dark" || storedTheme === "light") {
     return storedTheme;
@@ -599,6 +610,7 @@ function getPreferredTheme() {
 
 function setTheme(theme) {
   document.documentElement.setAttribute("data-bs-theme", theme);
+  document.documentElement.style.colorScheme = theme;
   const toggleBtns = document.querySelectorAll(".theme-toggle-btn");
   toggleBtns.forEach((btn) => updateThemeIcon(btn, theme));
 }
@@ -614,6 +626,7 @@ function initThemeToggle() {
       const activeTheme = document.documentElement.getAttribute("data-bs-theme") || "light";
       const newTheme = activeTheme === "dark" ? "light" : "dark";
       localStorage.setItem("theme", newTheme);
+      try { sessionStorage.setItem("themePreference", newTheme); } catch (err) {}
       setTheme(newTheme);
     });
   });
@@ -4173,6 +4186,9 @@ function initMockInterview() {
   // -------------------------------------------------------------
   chatForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (submitBtn && submitBtn.disabled) {
+      return;
+    }
 
     const answer = answerInput.value ? answerInput.value.trim() : "";
     if (!answer) {
@@ -4223,10 +4239,13 @@ function initMockInterview() {
     // Reset session timer counters for next answer
     answerTypingStartTime = null;
 
-    // Disable inputs during evaluation
+    // Disable inputs during evaluation with visible busy state (#2938)
     answerInput.disabled = true;
     submitBtn.disabled = true;
-    submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status"></span>`;
+    submitBtn.classList.add("disabled");
+    submitBtn.setAttribute("aria-disabled", "true");
+    submitBtn.setAttribute("aria-busy", "true");
+    submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Evaluating...`;
 
     // Append user answer bubble
     appendChatBubble(answer || "<i>(No answer provided)</i>", "user");
@@ -4239,17 +4258,21 @@ function initMockInterview() {
     try {
       const isRetrySubmission = chatForm.getAttribute("data-is-retry") === "true";
       const sessionId = chatForm.getAttribute("data-session-id") || analysisId;
+      const subTokenEl = document.getElementById("interviewSubmissionToken");
+      const subToken = subTokenEl ? subTokenEl.value : "";
       const response = await fetch(`/interview/${analysisId}/submit`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-Requested-With": "XMLHttpRequest",
+          ...(subToken ? { "X-Submission-Token": subToken } : {}),
         },
         body: JSON.stringify({
           session_id: sessionId,
           answer: answer,
           question_index: questionIndex,
           is_retry: isRetrySubmission,
+          submission_token: subToken,
           speech_metrics: finalSpeechMetrics,
           is_timed: isAnswerTimed,
           time_taken_seconds: timeTakenSeconds,
@@ -4262,9 +4285,18 @@ function initMockInterview() {
       const result = await response.json();
       loaderBubble.remove();
 
+      if (subTokenEl) {
+        subTokenEl.value = (result && result.next_submission_token)
+          ? result.next_submission_token
+          : `iv_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+      }
+
       // Clean up retry banner and form state after submission
       document.getElementById("retryAlertBanner")?.remove();
       chatForm.removeAttribute("data-is-retry");
+      submitBtn.classList.remove("disabled");
+      submitBtn.removeAttribute("aria-disabled");
+      submitBtn.removeAttribute("aria-busy");
       submitBtn.innerHTML = "Submit Answer";
 
       if (result.error) {
@@ -4628,6 +4660,7 @@ function initMockInterview() {
               </div>
             </div>
             <div class="fw-semibold text-dark fs-6 lh-base">${nextQ.question}</div>
+            ${nextQ.target_requirement ? `<div class="mt-2 pt-2 border-top small text-secondary jd-target-requirement-badge"><span class="badge bg-info-subtle text-info-emphasis border border-info-subtle me-1">${nextQ.requirement_category || "JD Requirement"}</span><strong>Targets JD Requirement:</strong> ${nextQ.target_requirement}</div>` : ""}
           `;
           const newBubble = appendChatBubble(nextBubbleHtml, "question");
           chatForm.setAttribute("data-question-index", nextQ.index);

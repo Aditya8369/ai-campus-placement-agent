@@ -556,6 +556,16 @@ export function initFormUpload() {
     });
   }
 
+  function rotateAnalysisSubmissionToken() {
+    const tokenEl = document.getElementById("analysisSubmissionToken");
+    if (!tokenEl) return;
+    const nextToken =
+      window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID()
+        : `sub_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    tokenEl.value = nextToken;
+  }
+
   function enableSubmitButton() {
     activeRun?.finish();
     stopAnalysisWatching();
@@ -565,6 +575,7 @@ export function initFormUpload() {
       btnSubmitAnalysis.disabled = false;
       btnSubmitAnalysis.classList.remove("disabled");
       btnSubmitAnalysis.removeAttribute("aria-disabled");
+      btnSubmitAnalysis.removeAttribute("aria-busy");
     }
     if (btnCancelAnalysis) {
       btnCancelAnalysis.disabled = true;
@@ -572,6 +583,7 @@ export function initFormUpload() {
     }
     if (submitBtnSpan) submitBtnSpan.textContent = "Analyze Readiness";
     if (submitBtnIcon) submitBtnIcon.className = "fa-solid fa-wand-magic-sparkles me-2";
+    rotateAnalysisSubmissionToken();
   }
 
   function disableSubmitButton() {
@@ -581,6 +593,7 @@ export function initFormUpload() {
       btnSubmitAnalysis.disabled = true;
       btnSubmitAnalysis.classList.add("disabled");
       btnSubmitAnalysis.setAttribute("aria-disabled", "true");
+      btnSubmitAnalysis.setAttribute("aria-busy", "true");
     }
     if (submitBtnSpan) submitBtnSpan.textContent = "Analyzing...";
     if (submitBtnIcon) submitBtnIcon.className = "spinner-border spinner-border-sm me-2";
@@ -1315,6 +1328,7 @@ export function initFormUpload() {
       }
 
       clearFormDraft();
+      rotateAnalysisSubmissionToken();
     });
   }
 
@@ -1492,8 +1506,13 @@ export function initFormUpload() {
   });
 
   reviewConfirm.addEventListener("click", () => {
-    if (!reviewDialog.open || reviewConfirm.disabled || isSubmitting) return;
+    if (!reviewDialog.open || reviewConfirm.disabled || isSubmitting || isAnalysisRunning) return;
+    reviewConfirm.disabled = true;
+    reviewConfirm.setAttribute("aria-busy", "true");
+    reviewConfirm.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Starting...';
     reviewDialog.close();
+    reviewConfirm.innerHTML = "Confirm and continue";
+    reviewConfirm.removeAttribute("aria-busy");
     if (uploadForm.reportValidity()) startConfirmedAnalysis();
   });
 
