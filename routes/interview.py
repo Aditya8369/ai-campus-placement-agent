@@ -1512,6 +1512,24 @@ def api_evaluate_subject_interview_answer():
     }), 200
 
 
+@interview_bp.route("/api/interview/translate-transcript", methods=["POST"])
+def api_translate_interview_transcript():
+    """
+    Translates/normalizes a multi-language or code-mixed (e.g. Hinglish) interview
+    transcript and returns side-by-side 'said vs. meant' comparison with clarity-loss feedback.
+    """
+    from utils.multilingual_transcription_service import analyze_and_translate_transcript
+
+    payload = request.get_json(silent=True) or {}
+    transcript = (payload.get("transcript") or "").strip()
+    source_language = (payload.get("source_language") or "hi-IN").strip()
+    result = analyze_and_translate_transcript(
+        transcript=transcript,
+        source_language=source_language,
+    )
+    return jsonify({"success": True, **result}), 200
+
+
 @interview_bp.route("/api/interview/question/flag", methods=["POST"])
 def api_interview_question_flag():
     """
