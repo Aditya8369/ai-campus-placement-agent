@@ -1421,6 +1421,14 @@ def _migration_025_user_timezone_and_streak_migration(cursor: sqlite3.Cursor) ->
     from utils.user_timezone_service import migrate_existing_streak_data
 
     migrate_existing_streak_data(cursor)
+def _migration_025_fts5_notes_questions(cursor: sqlite3.Cursor) -> None:
+    """Create SQLite FTS5 virtual table and sync triggers for application notes and saved questions (#2954)."""
+    conn = cursor.connection
+    if is_postgres_connection(conn):
+        return
+    from utils.fts_search_service import ensure_fts5_search_index
+
+    ensure_fts5_search_index(conn)
 
 
 MIGRATIONS: List[Migration] = [
@@ -1458,6 +1466,7 @@ MIGRATIONS: List[Migration] = [
     Migration("024_post_interview_journal", "Create post_interview_journal_entries table for private retrospective entries", _migration_024_post_interview_journal),
     Migration("024_interviewer_style_column", "Add interviewer_style column and index on interviews table (#2324)", _migration_024_interviewer_style_column),
     Migration("025_user_timezone_and_streak_migration", "Store per-user timezone preference and migrate existing streak days without loss (#2949)", _migration_025_user_timezone_and_streak_migration),
+    Migration("025_fts5_notes_questions", "Create FTS5 index and sync triggers for application notes and saved questions (#2954)", _migration_025_fts5_notes_questions),
 ]
 
 
