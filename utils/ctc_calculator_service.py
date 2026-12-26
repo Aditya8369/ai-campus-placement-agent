@@ -250,6 +250,9 @@ def calculate_single_offer(
         "total_monthly_deductions": total_monthly_deductions,
         "monthly_in_hand": monthly_in_hand,
         "annual_in_hand": annual_in_hand,
+        "recurring_annual_ctc": round(fixed_pay + variable_pay + employer_pf, 2),
+        "one_time_bonus": joining_bonus,
+        "year_1_total_ctc_note": "Year-1 Total CTC includes one-time joining bonus; recurring annual CTC excludes it.",
         # Annual breakdown
         "basic_pay_annual": basic_pay_annual,
         "employee_pf_annual": employee_pf_annual,
@@ -267,6 +270,8 @@ def calculate_single_offer(
             "joining_bonus": format_inr_currency(joining_bonus),
             "employer_pf": format_inr_currency(employer_pf),
             "total_ctc": format_inr_currency(total_ctc),
+            "recurring_annual_ctc": format_inr_currency(fixed_pay + variable_pay + employer_pf),
+            "one_time_bonus": format_inr_currency(joining_bonus),
             "monthly_fixed_gross": format_inr_currency(monthly_fixed_gross),
             "basic_pay_monthly": format_inr_currency(basic_pay_monthly),
             "employee_pf_monthly": format_inr_currency(employee_pf_monthly),
