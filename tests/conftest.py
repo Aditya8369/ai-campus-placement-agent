@@ -17,9 +17,12 @@ from google.genai.errors import APIError
 def reset_rate_limiter_fixture():
     """Reset rate limiter state before each test to prevent 429 rate limit leakage across tests."""
     from utils.rate_limiter import limiter
+    from utils.submission_guard import clear_submission_tokens
     limiter.reset()
+    clear_submission_tokens()
     yield
     limiter.reset()
+    clear_submission_tokens()
 
 
 @pytest.fixture(autouse=True)

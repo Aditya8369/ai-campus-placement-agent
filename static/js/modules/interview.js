@@ -229,6 +229,7 @@ export function initMockInterview() {
   const interviewTimerAnnouncer = document.getElementById("interviewTimerAnnouncer");
 
   let isTimedMode = false;
+  let isSubmittingAnswer = false;
   let timerInterval = null;
   let allocatedSeconds = 120;
   let remainingSeconds = 120;
@@ -1542,8 +1543,24 @@ export function initMockInterview() {
   // -------------------------------------------------------------
   // 4. Form Submission & Agent Evaluation Pipeline
   // -------------------------------------------------------------
+  function setInterviewSubmissionToken(nextToken) {
+    const tokenInput = document.getElementById("interviewSubmissionToken");
+    if (!tokenInput) return;
+    if (typeof nextToken === "string" && nextToken.trim()) {
+      tokenInput.value = nextToken.trim();
+      return;
+    }
+    tokenInput.value =
+      window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID()
+        : `iv_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  }
+
   chatForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (isSubmittingAnswer || (submitBtn && submitBtn.disabled)) {
+      return;
+    }
 
     const answer = answerInput.value ? answerInput.value.trim() : "";
     if (!answer) {
@@ -1605,10 +1622,16 @@ export function initMockInterview() {
     // Reset session timer counters for next answer
     answerTypingStartTime = null;
 
-    // Disable inputs during evaluation
+    // Disable inputs during evaluation with visible busy state (#2938)
+    isSubmittingAnswer = true;
     answerInput.disabled = true;
-    submitBtn.disabled = true;
-    submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status"></span>`;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.classList.add("disabled");
+      submitBtn.setAttribute("aria-disabled", "true");
+      submitBtn.setAttribute("aria-busy", "true");
+      submitBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Evaluating...`;
+    }
 
     // Append user answer bubble
     appendChatBubble(answer || "<i>(No answer provided)</i>", "user");
@@ -1621,17 +1644,20 @@ export function initMockInterview() {
     try {
       const isRetrySubmission = chatForm.getAttribute("data-is-retry") === "true";
       const sessionId = chatForm.getAttribute("data-session-id") || analysisId;
+      const submissionToken = document.getElementById("interviewSubmissionToken")?.value || "";
       const response = await fetch(`/interview/${analysisId}/submit`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-Requested-With": "XMLHttpRequest",
+          ...(submissionToken ? { "X-Submission-Token": submissionToken } : {}),
         },
         body: JSON.stringify({
           session_id: sessionId,
           answer: answer,
           question_index: questionIndex,
           is_retry: isRetrySubmission,
+          submission_token: submissionToken,
           speech_metrics: finalSpeechMetrics,
           is_timed: isAnswerTimed,
           time_taken_seconds: timeTakenSeconds,
@@ -1644,10 +1670,20 @@ export function initMockInterview() {
       const result = await response.json();
       loaderBubble.remove();
 
+      // Rotate one-time token for subsequent questions/retries after server responds
+      if (result && result.next_submission_token) {
+        setInterviewSubmissionToken(result.next_submission_token);
+      } else if (response.ok) {
+        setInterviewSubmissionToken();
+      }
+
       // Clean up retry banner and form state after submission
       document.getElementById("retryAlertBanner")?.remove();
       chatForm.removeAttribute("data-is-retry");
-      submitBtn.innerHTML = "Submit Answer";
+      if (submitBtn) {
+        submitBtn.innerHTML = "Submit Answer";
+        submitBtn.removeAttribute("aria-busy");
+      }
 
       syncRateLimitFromHeaders(response, "interview_eval");
 
@@ -2190,9 +2226,19 @@ export function initMockInterview() {
   }
 
   function resetInputs(disableAll = false) {
+    isSubmittingAnswer = false;
     answerInput.disabled = disableAll;
-    submitBtn.disabled = disableAll;
-    submitBtn.innerHTML = "Submit Answer";
+    if (submitBtn) {
+      submitBtn.disabled = disableAll;
+      submitBtn.classList.toggle("disabled", Boolean(disableAll));
+      if (disableAll) {
+        submitBtn.setAttribute("aria-disabled", "true");
+      } else {
+        submitBtn.removeAttribute("aria-disabled");
+      }
+      submitBtn.removeAttribute("aria-busy");
+      submitBtn.innerHTML = "Submit Answer";
+    }
     if (!disableAll) {
       try {
         answerInput.focus({ preventScroll: true });
