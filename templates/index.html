@@ -1403,6 +1403,26 @@
 
                 <!-- Single Company Dropdown (Default Mode) -->
                 <div id="singleCompanyContainer">
+                  <div class="position-relative mb-2" id="companySearchComboboxWrapper">
+                    <input
+                      type="text"
+                      id="companySearchInput"
+                      class="form-control form-control-sm rounded-3"
+                      placeholder="Type to search companies..."
+                      role="combobox"
+                      aria-label="Search target company"
+                      aria-autocomplete="list"
+                      aria-expanded="false"
+                      aria-controls="companySearchListbox"
+                      aria-activedescendant="">
+                    <ul
+                      id="companySearchListbox"
+                      role="listbox"
+                      aria-label="Matching companies"
+                      class="list-group position-absolute w-100 shadow-sm d-none"
+                      style="z-index: 1050; max-height: 200px; overflow-y: auto;"></ul>
+                    <div id="companySearchStatus" class="visually-hidden" role="status" aria-live="polite"></div>
+                  </div>
                   <select name="company" id="companySelect" class="form-select rounded-3">
                     <option value="General">General Placement Preparation</option>
                     {% for c in companies %}
@@ -2509,6 +2529,114 @@
         },
         body: JSON.stringify({ output_language: chosen }),
       }).catch(() => {});
+    });
+  })();
+</script>
+<script>
+  (function () {
+    const searchInput = document.getElementById("companySearchInput");
+    const listbox = document.getElementById("companySearchListbox");
+    const statusEl = document.getElementById("companySearchStatus");
+    const selectEl = document.getElementById("companySelect");
+    if (!searchInput || !listbox || !selectEl) return;
+
+    let activeIndex = -1;
+    let currentMatches = [];
+
+    function getOptions() {
+      return Array.from(selectEl.options).map((opt) => ({
+        value: opt.value,
+        label: opt.textContent.trim(),
+      }));
+    }
+
+    function closeListbox() {
+      listbox.classList.add("d-none");
+      searchInput.setAttribute("aria-expanded", "false");
+      searchInput.setAttribute("aria-activedescendant", "");
+      activeIndex = -1;
+    }
+
+    function selectItem(item) {
+      selectEl.value = item.value;
+      searchInput.value = item.label;
+      selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+      if (statusEl) statusEl.textContent = `Selected ${item.label}`;
+      closeListbox();
+    }
+
+    function renderMatches(query) {
+      const q = (query || "").trim().toLowerCase();
+      currentMatches = getOptions().filter((o) => !q || o.label.toLowerCase().includes(q));
+      listbox.innerHTML = "";
+      activeIndex = -1;
+
+      if (!currentMatches.length) {
+        const emptyLi = document.createElement("li");
+        emptyLi.className = "list-group-item text-muted small";
+        emptyLi.setAttribute("role", "option");
+        emptyLi.setAttribute("aria-disabled", "true");
+        emptyLi.textContent = "No matching companies found";
+        listbox.appendChild(emptyLi);
+        if (statusEl) statusEl.textContent = "No matching companies found";
+      } else {
+        currentMatches.forEach((item, idx) => {
+          const li = document.createElement("li");
+          li.id = `company-opt-${idx}`;
+          li.className = "list-group-item list-group-item-action py-1 px-2 small";
+          li.setAttribute("role", "option");
+          li.setAttribute("aria-selected", selectEl.value === item.value ? "true" : "false");
+          li.textContent = item.label;
+          li.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            selectItem(item);
+          });
+          listbox.appendChild(li);
+        });
+        if (statusEl) statusEl.textContent = `${currentMatches.length} companies available`;
+      }
+
+      listbox.classList.remove("d-none");
+      searchInput.setAttribute("aria-expanded", "true");
+    }
+
+    function updateActiveHighlight() {
+      const items = listbox.querySelectorAll('li[role="option"]:not([aria-disabled="true"])');
+      items.forEach((el, idx) => {
+        const isActive = idx === activeIndex;
+        el.classList.toggle("active", isActive);
+        el.setAttribute("aria-selected", isActive ? "true" : "false");
+        if (isActive) {
+          searchInput.setAttribute("aria-activedescendant", el.id);
+          el.scrollIntoView({ block: "nearest" });
+        }
+      });
+    }
+
+    searchInput.addEventListener("input", () => renderMatches(searchInput.value));
+    searchInput.addEventListener("focus", () => renderMatches(searchInput.value));
+    searchInput.addEventListener("blur", () => setTimeout(closeListbox, 150));
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (listbox.classList.contains("d-none")) renderMatches(searchInput.value);
+        if (currentMatches.length) {
+          activeIndex = (activeIndex + 1) % currentMatches.length;
+          updateActiveHighlight();
+        }
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (currentMatches.length) {
+          activeIndex = (activeIndex - 1 + currentMatches.length) % currentMatches.length;
+          updateActiveHighlight();
+        }
+      } else if (e.key === "Enter" && activeIndex >= 0 && currentMatches[activeIndex]) {
+        e.preventDefault();
+        selectItem(currentMatches[activeIndex]);
+      } else if (e.key === "Escape") {
+        closeListbox();
+      }
     });
   })();
 </script>
