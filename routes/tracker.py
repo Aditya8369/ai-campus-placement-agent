@@ -4474,6 +4474,22 @@ def api_xp_progression():
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
 
 
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
+
+
 @tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
 def api_hackathon_item(entry_id: str):
     """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
@@ -4624,6 +4640,22 @@ def api_xp_progression():
         return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
 
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
 
@@ -4732,6 +4764,22 @@ def api_xp_progression():
         return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
 
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
     student_id = (
@@ -4845,3 +4893,19 @@ def api_xp_progression():
         return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
 
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
