@@ -249,6 +249,16 @@ def create_app(config_override=None) -> Flask:
         logger.critical(startup_err)
         raise RuntimeError(startup_err) from exc
 
+    # Optional startup SQLite schema drift check (#3412)
+    if app.config.get("ENABLE_SCHEMA_DRIFT_CHECK", getattr(config, "ENABLE_SCHEMA_DRIFT_CHECK", False)):
+        from utils.schema_drift import run_startup_schema_drift_check
+
+        app.config["SCHEMA_DRIFT_STARTUP_CHECK"] = run_startup_schema_drift_check(
+            db_target,
+            migrations_dir=migrations_dir,
+            target_logger=app.logger,
+        )
+
     # Log effective feature flag states at startup (#1808)
     try:
         from utils.feature_flags import log_feature_flags_startup_status

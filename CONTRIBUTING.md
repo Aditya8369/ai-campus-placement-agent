@@ -16,6 +16,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Test Storage Isolation & Data Folder Guard](#test-storage-isolation--data-folder-guard)
+- [Automated Cross-User IDOR Route Harness](#automated-cross-user-idor-route-harness)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Stale Issue & Pull Request Policy](#stale-issue--pull-request-policy)
@@ -602,6 +603,14 @@ def test_upload_cleanup(isolated_storage_paths):
     sample_upload = isolated_storage_paths.upload_dir / "sample.pdf"
     sample_upload.write_bytes(b"%PDF-1.4 ...")
 ```
+
+### Automated Cross-User IDOR Route Harness (#3411)
+
+Every parameterized Flask route (any URL rule containing `<..._id>`, `<token>`, etc.) is automatically discovered and verified for cross-user authorization by [`utils/idor_route_harness.py`](utils/idor_route_harness.py) and [`tests/test_idor_route_harness_3411.py`](tests/test_idor_route_harness_3411.py).
+
+- **Automatic Coverage for New Blueprints**: `discover_parameterized_routes(app)` inspects `app.url_map.iter_rules()` dynamically, so any new blueprint registered with the app that defines parameterized routes is covered automatically without editing the test list.
+- **How Enforcement Works**: The harness creates two isolated student accounts (`owner` and `other`), seeds records owned by `owner`, authenticates as `other`, and invokes every non-allowlisted parameterized route across its registered HTTP methods. Any response status other than HTTP `403` or `404` fails the test and names the route rule, method, and endpoint.
+- **Explicit Public Allowlist**: Parameterized routes that are intentionally public, catalog-backed, or bearer-token based must be added to `PUBLIC_PARAMETERIZED_ROUTES` in [`utils/idor_route_harness.py`](utils/idor_route_harness.py) alongside a non-empty security justification. Empty reasons or stale rules fail allowlist validation automatically.
 
 ### Testing forced colors
 
