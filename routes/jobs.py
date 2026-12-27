@@ -286,6 +286,35 @@ def api_salary_decoder_compare():
     offers = payload.get("offers") or []
     comparison = compare_salary_offers(offers)
     return jsonify({"success": True, "comparison": comparison}), 200
+@jobs_bp.route("/first-90-days", methods=["GET"])
+def first_90_days_page():
+    """Render the First 90 Days new-joiner planner."""
+    from utils.first_90_days_service import get_first_90_days_data
+
+    student_id = str(flask_session.get("user_id") or flask_session.get("student_id") or "default_student")
+    return render_template("first_90_days.html", data=get_first_90_days_data(student_id))
+
+
+@jobs_bp.route("/api/first-90-days/journal", methods=["GET", "POST"])
+def api_first_90_days_journal():
+    """GET or POST weekly reflection entries for the First 90 Days journal."""
+    from utils.first_90_days_service import list_reflection_entries, save_reflection_entry
+
+    student_id = str(flask_session.get("user_id") or flask_session.get("student_id") or "default_student")
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        reflection = (payload.get("reflection") or "").strip()
+        if not reflection:
+            return jsonify({"success": False, "message": "Reflection text is required."}), 400
+        save_reflection_entry(
+            student_id=student_id,
+            week_number=int(payload.get("week_number") or 1),
+            prompt=payload.get("prompt") or "Weekly reflection",
+            reflection=reflection,
+        )
+        return jsonify({"success": True, "journal": list_reflection_entries(student_id)}), 201
+
+    return jsonify({"success": True, "journal": list_reflection_entries(student_id)}), 200
 
 
 @jobs_bp.route("/api/company/<company_name>/process-timeline", methods=["GET"])
