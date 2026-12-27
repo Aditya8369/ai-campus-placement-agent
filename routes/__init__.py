@@ -1508,6 +1508,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
     app.register_blueprint(portfolio_bp)
+    from blueprints.elevator_pitch import elevator_pitch_bp
+    app.register_blueprint(elevator_pitch_bp)
     app.register_blueprint(contributors_bp)
     app.register_blueprint(pwa_bp)
     app.register_blueprint(situational_judgement_bp)
