@@ -91,6 +91,7 @@ REGISTERED_FLAGS: Dict[str, Dict[str, Any]] = {
         "default_rollout_percentage": 100,
     },
     "interview_experiences": {
+        "env_var": "FEATURE_INTERVIEW_EXPERIENCES",
         "env_var": "FEATURE_INTERNSHIP_EXPERIENCES",
         "description": "Company-wise student interview experiences browser and submissions.",
         "default_enabled": True,
@@ -197,16 +198,35 @@ class FeatureFlagService:
     ) -> bool:
         """
         Determines if a feature flag is enabled for the specified user context.
+
+        Hierarchy:
+        1. Explicit DB record (if present)
+           - If `is_enabled == 0`: False
+           - If `is_enabled == 1`:
+             - If `rollout_percentage >= 100`: True
+             - If `rollout_percentage <= 0`: False
+             - Otherwise, hashes user identifier to test bucket < rollout_percentage
+        2. Environment variable default (`FEATURE_<FLAG>=true|false`)
+        3. Registered flag default
+        4. Explicit default argument (or False)
         """
         clean_key = _normalize_flag_key(flag_key)
         if not clean_key:
             return False
 
+        # Extract user identifier (ID or email or string)
         user_identifier: Optional[str] = None
         if isinstance(user, dict):
             user_identifier = str(user.get("id") or user.get("user_id") or user.get("email") or "")
         elif user is not None:
             user_identifier = str(user).strip()
+
+        # 1. Query database record
+        close_after = False
+        if conn is None:
+            conn = get_db_connection()
+            close_after = True
+
 
         close_after = False
         if conn is None:
@@ -227,10 +247,16 @@ class FeatureFlagService:
 
                 if not flag_is_active:
                     return False
+
+                # Flag is marked enabled; evaluate percentage rollout
                 if rollout_pct >= 100:
                     return True
                 if rollout_pct <= 0:
                     return False
+
+                if not user_identifier:
+                    # Anonymous or unassigned user with percentage rollout
+                    # Default to False unless user is explicitly identified
                 if not user_identifier:
                     return False
 
@@ -242,10 +268,12 @@ class FeatureFlagService:
             if close_after:
                 conn.close()
 
+        # 2. Check environment variable
         env_val = _get_env_flag_default(clean_key)
         if env_val is not None:
             return env_val
 
+        # 3. Check registered flag default
         if clean_key in REGISTERED_FLAGS:
             reg_info = REGISTERED_FLAGS[clean_key]
             reg_enabled = reg_info.get("default_enabled", False)
@@ -261,6 +289,13 @@ class FeatureFlagService:
                 return False
             return calculate_rollout_bucket(clean_key, user_identifier) < reg_pct
 
+        # 4. Fallback to passed default or False
+        return default if default is not None else False
+
+    def list_flags(self, conn: Optional[sqlite3.Connection] = None) -> List[Dict[str, Any]]:
+        """
+        Retrieves all feature flags merged with registered definitions.
+        """
         return default if default is not None else False
 
     def list_flags(self, conn: Optional[sqlite3.Connection] = None) -> List[Dict[str, Any]]:

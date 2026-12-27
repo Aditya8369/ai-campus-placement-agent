@@ -859,7 +859,8 @@ def job_applications_tracker():
                     company_name=company,
                     role_title=role,
                     applied_date=app_date or "Today",
-                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE)
+                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE),
+                    user_id=student_id,
                 )
         except Exception as mail_err:
             logger.warning(f"Error sending application creation email: {mail_err}")
@@ -984,7 +985,8 @@ def api_update_application_status(app_id: str):
                     previous_status=previous_status or "Previous Stage",
                     new_status=new_status,
                     notes=payload.get("notes") or request.form.get("notes"),
-                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE)
+                    locale=prefs.get("output_language", DEFAULT_OUTPUT_LOCALE),
+                    user_id=student_id,
                 )
         except Exception as mail_err:
             logger.warning(f"Failed to dispatch application status change email: {mail_err}")
@@ -4686,6 +4688,20 @@ def api_mark_lifecycle_outreach_sent():
     from utils.lifecycle_outreach_service import mark_outreach_sent
 
     student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
     payload = request.get_json(silent=True) or {}
     app_id = (payload.get("app_id") or "").strip()
     if not app_id:
