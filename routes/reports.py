@@ -114,9 +114,12 @@ def certificate(analysis_id: str):
     Renders printable placement readiness completion certificate.
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
-            flash("The requested placement analysis report could not be found.", "error")
-            return redirect(url_for("index"))
+    if not analysis_record:
+        flash("The requested placement analysis report could not be found.", "error")
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement certificate.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access."}), 403
 
     return render_template(
         "certificate.html",
@@ -132,9 +135,12 @@ def download_certificate_pdf(analysis_id: str):
     """
     try:
         analysis_record = get_analysis(analysis_id)
-        if not analysis_record or not _is_student_authorized(analysis_record):
+        if not analysis_record:
             flash("Cannot generate certificate. Placement record not found.", "error")
-            return redirect(url_for("index"))
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            flash("Unauthorized access to placement certificate.", "error")
+            return jsonify({"success": False, "error": "Unauthorized access."}), 403
 
         cert_filename = f"Placement_Certificate_{analysis_id}.pdf"
         cert_path = os.path.join(config.REPORT_FOLDER, cert_filename)
@@ -220,9 +226,12 @@ def download_pdf_report(analysis_id: str):
             return download_json_report(analysis_id)
 
         analysis_record = get_analysis(analysis_id)
-        if not analysis_record or not _is_student_authorized(analysis_record):
+        if not analysis_record:
             flash("Cannot generate PDF. Placement record not found.", "error")
-            return redirect(url_for("index"))
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            flash("Unauthorized access to placement report.", "error")
+            return jsonify({"success": False, "error": "Unauthorized access."}), 403
 
         customization = _get_request_customization(analysis_id)
 
@@ -282,9 +291,12 @@ def download_markdown_report(analysis_id: str):
     """
     try:
         analysis_record = get_analysis(analysis_id)
-        if not analysis_record or not _is_student_authorized(analysis_record):
+        if not analysis_record:
             flash("Cannot generate Markdown report. Placement record not found.", "error")
-            return redirect(url_for("index"))
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            flash("Unauthorized access to placement report.", "error")
+            return jsonify({"success": False, "error": "Unauthorized access."}), 403
 
         customization = _get_request_customization(analysis_id)
         markdown_content = export_analysis_to_markdown(analysis_record, customization=customization)
@@ -314,9 +326,12 @@ def download_json_report(analysis_id: str):
     """
     try:
         analysis_record = get_analysis(analysis_id)
-        if not analysis_record or not _is_student_authorized(analysis_record):
+        if not analysis_record:
             flash("Cannot generate JSON report. Placement record not found.", "error")
-            return redirect(url_for("index"))
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            flash("Unauthorized access to placement report.", "error")
+            return jsonify({"success": False, "error": "Unauthorized access."}), 403
 
         customization = _get_request_customization(analysis_id)
         json_content = export_analysis_to_json(analysis_record, customization=customization)
@@ -408,9 +423,12 @@ def download_skills_gap_report(analysis_id: str):
     """
     try:
         analysis_record = get_analysis(analysis_id)
-        if not analysis_record or not _is_student_authorized(analysis_record):
+        if not analysis_record:
             flash("Cannot generate Skills Gap report. Placement record not found.", "error")
-            return redirect(url_for("index"))
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            flash("Unauthorized access to skills gap report.", "error")
+            return jsonify({"success": False, "error": "Unauthorized access."}), 403
 
         output_language, used_language_fallback = resolve_output_locale(
             get_email_notification_preferences(
@@ -588,9 +606,12 @@ def api_download_outreach(analysis_id: str = None):
 def view_html_report(analysis_id: str):
     """Renders an accessible, responsive HTML version of the placement report with custom sections (#761)."""
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access."}), 403
 
     customization = _get_request_customization(analysis_id)
 
@@ -614,7 +635,7 @@ def download_student_preparation_summary_pdf(student_id: str = None):
     elif session_user_id and session_user_id != "default_student" and student_id != session_user_id:
         # Enforce student isolation
         flash("Unauthorized access to student preparation summary.", "danger")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Unauthorized access to student preparation summary."}), 403
 
     summary_data = get_student_preparation_summary_data(student_id)
     output_language, used_language_fallback = resolve_output_locale(

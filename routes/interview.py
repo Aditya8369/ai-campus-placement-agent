@@ -301,9 +301,12 @@ def interview(analysis_id: str) -> str:
             "job_title": "Saved Practice",
             "results": {"interview_questions": {}}
         }
-    elif not analysis_record or not _is_student_authorized(analysis_record):
+    elif not analysis_record:
         flash("Cannot initialize mock interview. Parent analysis not found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    elif not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to mock interview.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     saved_filters_map = flask_session.get("interview_filters") or {}
     saved_filters = saved_filters_map.get(analysis_id, {}) if isinstance(saved_filters_map, dict) else {}
@@ -1675,9 +1678,12 @@ def project_deep_dive_view(analysis_id: str):
     Lists detected projects for selection, or displays an empty state if none are found.
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("Cannot initialize Project Deep-Dive. Analysis record not found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to Project Deep-Dive.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     projects = project_deep_dive_agent.extract_projects(analysis_record)
     company_name = analysis_record.get("company_name", "Placement")
@@ -1791,12 +1797,14 @@ def export_interview_json(analysis_id: str):
 
     analysis_record = get_analysis(analysis_id)
 
-    if not analysis_record or analysis_record.get("student_id") != flask_session["user_id"]:
+    if not analysis_record:
         return jsonify({"error": "Interview session not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        return jsonify({"error": "Unauthorized access to interview session."}), 403
 
     if not session:
         flash("Interview session not found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"error": "Interview session not found."}), 404
 
     company_name = analysis_record.get("company_name", "General") if analysis_record else "General"
     answers_recorded = session.get("answers", [])
@@ -1832,6 +1840,12 @@ def download_interview_transcript(analysis_id: str):
     Works after at least one question has been answered.
     """
     try:
+        analysis_record = get_analysis(analysis_id)
+        if not analysis_record:
+            return jsonify({"error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            return jsonify({"error": "Unauthorized access to interview transcript."}), 403
+
         session_id = (
             request.args.get("session_id")
             or (f"{analysis_id}_{request.args.get('round', '').lower()}" if request.args.get('round') else None)
@@ -1844,7 +1858,7 @@ def download_interview_transcript(analysis_id: str):
 
         if not session:
             flash("Interview session not found.", "error")
-            return redirect(url_for("interview", analysis_id=analysis_id))
+            return jsonify({"error": "Interview session not found."}), 404
 
         answers_recorded = session.get("answers", [])
         if not answers_recorded:
@@ -1853,7 +1867,6 @@ def download_interview_transcript(analysis_id: str):
             flash("No interview answers recorded yet. Please submit at least one answer before downloading the transcript.", "warning")
             return redirect(url_for("interview", analysis_id=analysis_id))
 
-        analysis_record = get_analysis(analysis_id)
         company_name = analysis_record.get("company_name", "General") if analysis_record else "General"
         session_summary = live_interview_agent.calculate_session_summary(answers_recorded)
 
@@ -2797,9 +2810,9 @@ def api_delete_preparation_note_form(note_id: str):
     deleted = delete_preparation_note(note_id, student_id)
     if deleted:
         flash("Note deleted successfully.", "success")
-    else:
-        flash("Note could not be deleted or access was denied.", "danger")
-    return redirect(url_for("preparation_notes_view"))
+        return redirect(url_for("preparation_notes_view"))
+    flash("Note could not be deleted or access was denied.", "danger")
+    return jsonify({"success": False, "error": "Note not found or access denied."}), 404
 
 
 @interview_bp.route("/api/interview/practice/topics", methods=["GET"])
