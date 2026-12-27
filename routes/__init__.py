@@ -1504,6 +1504,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(tracker_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
+    from blueprints.tpo_analytics import tpo_analytics_bp
+    app.register_blueprint(tpo_analytics_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(email_preview_bp)
