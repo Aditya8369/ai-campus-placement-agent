@@ -241,6 +241,51 @@ def api_eligibility_checker_evaluate():
     return jsonify({"success": True, "evaluation": evaluation}), 200
 
 
+@jobs_bp.route("/offer-decoder", methods=["GET"])
+def offer_decoder_page():
+    """Render the offer-letter authenticity checker and clause decoder."""
+    return render_template("offer_decoder.html")
+
+
+@jobs_bp.route("/api/offer-decoder/analyze", methods=["POST"])
+def api_offer_decoder_analyze():
+    """Analyze offer letter text for clauses, risks, and scam indicators."""
+    from utils.offer_letter_decoder import analyze_offer_letter
+
+    payload = request.get_json(silent=True) or {}
+    analysis = analyze_offer_letter(
+        offer_text=payload.get("offer_text", ""),
+        sender_email=payload.get("sender_email", ""),
+        company_domain=payload.get("company_domain", ""),
+    )
+    return jsonify({"success": True, "analysis": analysis}), 200
+
+
+@jobs_bp.route("/salary-decoder", methods=["GET"])
+def salary_decoder_page():
+    """Render the India-specific salary breakup decoder and offer comparison tool."""
+    return render_template("salary_decoder.html")
+
+
+@jobs_bp.route("/api/salary-decoder/decode", methods=["POST"])
+def api_salary_decoder_decode():
+    """Decode a single CTC offer into component-by-component breakdown and HR questions."""
+    from utils.salary_breakup_decoder import decode_salary_breakup
+
+    payload = request.get_json(silent=True) or {}
+    decoded = decode_salary_breakup(payload)
+    return jsonify({"success": True, "decoded": decoded}), 200
+
+
+@jobs_bp.route("/api/salary-decoder/compare", methods=["POST"])
+def api_salary_decoder_compare():
+    """Compare multiple CTC offers side by side."""
+    from utils.salary_breakup_decoder import compare_salary_offers
+
+    payload = request.get_json(silent=True) or {}
+    offers = payload.get("offers") or []
+    comparison = compare_salary_offers(offers)
+    return jsonify({"success": True, "comparison": comparison}), 200
 @jobs_bp.route("/first-90-days", methods=["GET"])
 def first_90_days_page():
     """Render the First 90 Days new-joiner planner."""
