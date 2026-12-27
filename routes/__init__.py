@@ -1500,6 +1500,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(analysis_bp)
     app.register_blueprint(interview_bp)
     app.register_blueprint(practice_bp)
+    from blueprints.oa_test_series import oa_test_series_bp
+    app.register_blueprint(oa_test_series_bp)
     app.register_blueprint(coding_practice_bp)
     app.register_blueprint(tracker_bp)
     app.register_blueprint(jobs_bp)
