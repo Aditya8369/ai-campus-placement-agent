@@ -942,14 +942,18 @@ def api_update_application_status(app_id: str):
     payload = request.get_json(silent=True) or {}
     raw_status = payload.get("status") or request.form.get("status", "")
     new_status = "Selected" if raw_status == "Offered" else raw_status.strip()
+    session_uid = flask_session.get("user_id") or flask_session.get("student_id")
     student_id = (
-        request.args.get("student_id")
+        session_uid
+        or request.args.get("student_id")
         or payload.get("student_id")
         or request.form.get("student_id")
-        or flask_session.get("user_id")
-        or flask_session.get("student_id")
         or "default_student"
     ).strip()
+
+    existing_app = get_job_application_by_id(app_id=app_id, student_id=student_id)
+    if not existing_app:
+        return jsonify({"success": False, "error": "Application not found."}), 404
 
     if not new_status:
         return jsonify({"success": False, "error": "New status is required."}), 400
@@ -960,8 +964,7 @@ def api_update_application_status(app_id: str):
             "error": f"Invalid stage '{new_status}'. Allowed stages: {', '.join(APPLICATION_STAGES)}."
         }), 400
 
-    existing_app = get_job_application_by_id(app_id=app_id, student_id=student_id)
-    previous_status = existing_app.get("status") if existing_app else None
+    previous_status = existing_app.get("status")
 
     updated = update_job_application_status(app_id=app_id, student_id=student_id, new_status=new_status)
 
@@ -1013,14 +1016,17 @@ def api_undo_application_status(app_id: str):
     """
     payload = request.get_json(silent=True) or {}
     undo_token = (payload.get("undo_token") or request.form.get("undo_token") or "").strip()
+    session_uid = flask_session.get("user_id") or flask_session.get("student_id")
     student_id = (
-        request.args.get("student_id")
+        session_uid
+        or request.args.get("student_id")
         or payload.get("student_id")
         or request.form.get("student_id")
-        or flask_session.get("user_id")
-        or flask_session.get("student_id")
         or "default_student"
     ).strip()
+
+    if not get_job_application_by_id(app_id=app_id, student_id=student_id):
+        return jsonify({"success": False, "error": "Application not found."}), 404
 
     entry, err = consume_stage_undo_token(
         undo_token=undo_token,
@@ -3184,10 +3190,10 @@ def peer_groups_view(group_id=None):
         get_group_details,
     )
 
+    session_uid = flask_session.get("user_id") or flask_session.get("student_id")
     student_id = (
-        request.args.get("student_id")
-        or flask_session.get("user_id")
-        or flask_session.get("student_id")
+        session_uid
+        or request.args.get("student_id")
         or "default_student"
     ).strip()
 
@@ -3201,9 +3207,9 @@ def peer_groups_view(group_id=None):
         try:
             active_group_data = get_group_details(target_group_id, current_student_id=student_id)
         except PermissionError as pe:
-            group_error = str(pe)
+            return jsonify({"success": False, "error": str(pe)}), 403
         except KeyError:
-            group_error = "Accountability group not found."
+            return jsonify({"success": False, "error": "Accountability group not found."}), 404
         except Exception as e:
             group_error = f"Error loading group: {e}"
     elif groups:
@@ -3362,15 +3368,22 @@ def api_create_peer_group_goal(group_id):
     """
     Creates a new shared goal/milestone in the peer accountability group.
     """
-    from utils.peer_accountability_service import create_group_goal
+    from utils.peer_accountability_service import create_group_goal, get_group_details
 
     payload = request.get_json(silent=True) or request.form or {}
+    session_uid = flask_session.get("user_id") or flask_session.get("student_id")
     student_id = (
-        payload.get("student_id")
-        or flask_session.get("user_id")
-        or flask_session.get("student_id")
+        session_uid
+        or payload.get("student_id")
         or "default_student"
     ).strip()
+
+    try:
+        get_group_details(group_id, current_student_id=student_id)
+    except PermissionError as pe:
+        return jsonify({"status": "error", "message": str(pe)}), 403
+    except KeyError:
+        return jsonify({"status": "error", "message": "Accountability group not found."}), 404
 
     title = (payload.get("title") or "").strip()
     if not title:
@@ -4392,88 +4405,6 @@ def api_hackathons_collection():
         return jsonify(ve.to_dict()), 400
 
 
-@tracker_bp.route("/api/guardian-share", methods=["POST"])
-def api_create_guardian_share():
-    """Creates a tokenized, revocable parent/guardian progress share link."""
-    from utils.guardian_progress_service import create_guardian_share_link
-
-    student_id = (
-        flask_session.get("user_id")
-        or flask_session.get("student_id")
-        or (request.get_json(silent=True) or {}).get("student_id")
-    )
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required."}), 401
-
-    payload = request.get_json(silent=True) or {}
-    link = create_guardian_share_link(
-        student_id=str(student_id),
-        guardian_label=payload.get("guardian_label", "Family"),
-        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
-    )
-    return jsonify({
-        "success": True,
-        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
-        **link,
-    }), 201
-
-
-@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
-def api_revoke_guardian_share(token: str):
-    """Revokes an active parent/guardian share link."""
-    from utils.guardian_progress_service import revoke_guardian_share_link
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id")
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required."}), 401
-
-    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
-    return jsonify({"success": revoked}), (200 if revoked else 404)
-
-
-@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
-def guardian_progress_view(token: str):
-    """Read-only, whitelisted parent/guardian progress view."""
-    from utils.guardian_progress_service import get_guardian_progress_by_token
-
-    progress = get_guardian_progress_by_token(token)
-    if not progress:
-        return render_template("guardian_progress.html", progress=None), 404
-    return render_template("guardian_progress.html", progress=progress), 200
-
-
-@tracker_bp.route("/progress", methods=["GET"])
-def xp_progress_view():
-    """Renders the unified /progress XP, level, and badge progression page."""
-    from utils.xp_progression_service import get_student_progression
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
-    progression = get_student_progression(str(student_id))
-    return render_template("progress_xp.html", progression=progression)
-
-
-@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
-def api_xp_progression():
-    """GET derived XP/level progression or POST an append-only XP event."""
-    from utils.xp_progression_service import get_student_progression, record_xp_event
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
-    if request.method == "POST":
-        payload = request.get_json(silent=True) or {}
-        domain = (payload.get("domain") or "DSA & Coding").strip()
-        event_type = (payload.get("event_type") or "drill_completed").strip()
-        xp_amount = int(payload.get("xp_amount") or 10)
-        event = record_xp_event(
-            student_id=str(student_id),
-            domain=domain,
-            event_type=event_type,
-            xp_amount=xp_amount,
-        )
-        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
-
-    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
-
-
 @tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
 def api_hackathon_item(entry_id: str):
     """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
@@ -4489,6 +4420,21 @@ def api_hackathon_item(entry_id: str):
         if not deleted:
             return jsonify({"success": False, "error": "Hackathon entry not found."}), 404
         return jsonify({"success": True, "deleted_id": entry_id}), 200
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = request.form.to_dict() if request.form else {}
+
+    try:
+        entry = update_hackathon_entry(student_id=owner_id, entry_id=entry_id, payload=payload)
+        return jsonify({"success": True, "entry": entry}), 200
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
+
+
+# ==============================================================================
 # INTERVIEW INVITATION REPLY GENERATOR (#2217)
 # ==============================================================================
 
@@ -4537,203 +4483,6 @@ def api_generate_interview_reply():
     if not isinstance(payload, dict):
         payload = request.form.to_dict() if request.form else {}
 
-    try:
-        entry = update_hackathon_entry(student_id=owner_id, entry_id=entry_id, payload=payload)
-        return jsonify({"success": True, "entry": entry}), 200
-    except ValidationError as ve:
-        return jsonify(ve.to_dict()), 400
-
-
-@tracker_bp.route("/api/guardian-share", methods=["POST"])
-def api_create_guardian_share():
-    """Creates a tokenized, revocable parent/guardian progress share link."""
-    from utils.guardian_progress_service import create_guardian_share_link
-
-    student_id = (
-        flask_session.get("user_id")
-        or flask_session.get("student_id")
-        or (request.get_json(silent=True) or {}).get("student_id")
-    )
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required."}), 401
-
-    payload = request.get_json(silent=True) or {}
-    link = create_guardian_share_link(
-        student_id=str(student_id),
-        guardian_label=payload.get("guardian_label", "Family"),
-        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
-    )
-    return jsonify({
-        "success": True,
-        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
-        **link,
-    }), 201
-
-
-@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
-def api_revoke_guardian_share(token: str):
-    """Revokes an active parent/guardian share link."""
-    from utils.guardian_progress_service import revoke_guardian_share_link
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id")
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required."}), 401
-
-    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
-    return jsonify({"success": revoked}), (200 if revoked else 404)
-
-
-@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
-def guardian_progress_view(token: str):
-    """Read-only, whitelisted parent/guardian progress view."""
-    from utils.guardian_progress_service import get_guardian_progress_by_token
-
-    progress = get_guardian_progress_by_token(token)
-    if not progress:
-        return render_template("guardian_progress.html", progress=None), 404
-    return render_template("guardian_progress.html", progress=progress), 200
-
-
-@tracker_bp.route("/progress", methods=["GET"])
-def xp_progress_view():
-    """Renders the unified /progress XP, level, and badge progression page."""
-    from utils.xp_progression_service import get_student_progression
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
-    progression = get_student_progression(str(student_id))
-    return render_template("progress_xp.html", progression=progression)
-
-
-@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
-def api_xp_progression():
-    """GET derived XP/level progression or POST an append-only XP event."""
-    from utils.xp_progression_service import get_student_progression, record_xp_event
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
-    if request.method == "POST":
-        payload = request.get_json(silent=True) or {}
-        domain = (payload.get("domain") or "DSA & Coding").strip()
-        event_type = (payload.get("event_type") or "drill_completed").strip()
-        xp_amount = int(payload.get("xp_amount") or 10)
-        event = record_xp_event(
-            student_id=str(student_id),
-            domain=domain,
-            event_type=event_type,
-            xp_amount=xp_amount,
-        )
-        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
-
-    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
-    except KeyError as ke:
-        return jsonify({"success": False, "error": str(ke)}), 404
-
-
-@tracker_bp.route("/api/hackathons/<entry_id>/toggle-resume", methods=["POST"])
-def api_hackathon_toggle_resume(entry_id: str):
-    """Marks or toggles whether a hackathon entry has been added to the resume (#2220)."""
-    owner_id, err_resp = _resolve_hackathon_owner()
-    if err_resp is not None:
-        return err_resp
-
-    from utils.hackathon_tracker_service import toggle_hackathon_resume_status
-    from utils.input_validator import ValidationError
-
-    payload = request.get_json(silent=True) or {}
-    added_val = payload.get("added_to_resume") if isinstance(payload, dict) and "added_to_resume" in payload else None
-
-    try:
-        entry = toggle_hackathon_resume_status(
-            student_id=owner_id,
-            entry_id=entry_id,
-            added_to_resume=bool(added_val) if added_val is not None else None,
-        )
-        return jsonify({"success": True, "entry": entry}), 200
-    except ValidationError as ve:
-        return jsonify(ve.to_dict()), 400
-
-
-@tracker_bp.route("/api/guardian-share", methods=["POST"])
-def api_create_guardian_share():
-    """Creates a tokenized, revocable parent/guardian progress share link."""
-    from utils.guardian_progress_service import create_guardian_share_link
-
-    student_id = (
-        flask_session.get("user_id")
-        or flask_session.get("student_id")
-        or (request.get_json(silent=True) or {}).get("student_id")
-    )
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required."}), 401
-
-    payload = request.get_json(silent=True) or {}
-    link = create_guardian_share_link(
-        student_id=str(student_id),
-        guardian_label=payload.get("guardian_label", "Family"),
-        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
-    )
-    return jsonify({
-        "success": True,
-        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
-        **link,
-    }), 201
-
-
-@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
-def api_revoke_guardian_share(token: str):
-    """Revokes an active parent/guardian share link."""
-    from utils.guardian_progress_service import revoke_guardian_share_link
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id")
-    if not student_id:
-        return jsonify({"success": False, "error": "Authentication required."}), 401
-
-    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
-    return jsonify({"success": revoked}), (200 if revoked else 404)
-
-
-@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
-def guardian_progress_view(token: str):
-    """Read-only, whitelisted parent/guardian progress view."""
-    from utils.guardian_progress_service import get_guardian_progress_by_token
-
-    progress = get_guardian_progress_by_token(token)
-    if not progress:
-        return render_template("guardian_progress.html", progress=None), 404
-    return render_template("guardian_progress.html", progress=progress), 200
-
-
-@tracker_bp.route("/progress", methods=["GET"])
-def xp_progress_view():
-    """Renders the unified /progress XP, level, and badge progression page."""
-    from utils.xp_progression_service import get_student_progression
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
-    progression = get_student_progression(str(student_id))
-    return render_template("progress_xp.html", progression=progression)
-
-
-@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
-def api_xp_progression():
-    """GET derived XP/level progression or POST an append-only XP event."""
-    from utils.xp_progression_service import get_student_progression, record_xp_event
-
-    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
-    if request.method == "POST":
-        payload = request.get_json(silent=True) or {}
-        domain = (payload.get("domain") or "DSA & Coding").strip()
-        event_type = (payload.get("event_type") or "drill_completed").strip()
-        xp_amount = int(payload.get("xp_amount") or 10)
-        event = record_xp_event(
-            student_id=str(student_id),
-            domain=domain,
-            event_type=event_type,
-            xp_amount=xp_amount,
-        )
-        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
-
-    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
-    except KeyError as ke:
-        return jsonify({"success": False, "error": str(ke)}), 404
     student_id = (
         flask_session.get("user", {}).get("id")
         or flask_session.get("user_id")
@@ -4763,6 +4512,32 @@ def api_xp_progression():
         return jsonify({"success": True, **draft}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
+
+
+@tracker_bp.route("/api/hackathons/<entry_id>/toggle-resume", methods=["POST"])
+def api_hackathon_toggle_resume(entry_id: str):
+    """Marks or toggles whether a hackathon entry has been added to the resume (#2220)."""
+    owner_id, err_resp = _resolve_hackathon_owner()
+    if err_resp is not None:
+        return err_resp
+
+    from utils.hackathon_tracker_service import toggle_hackathon_resume_status
+    from utils.input_validator import ValidationError
+
+    payload = request.get_json(silent=True) or {}
+    added_val = payload.get("added_to_resume") if isinstance(payload, dict) and "added_to_resume" in payload else None
+
+    try:
+        entry = toggle_hackathon_resume_status(
+            student_id=owner_id,
+            entry_id=entry_id,
+            added_to_resume=bool(added_val) if added_val is not None else None,
+        )
+        return jsonify({"success": True, "entry": entry}), 200
+    except ValidationError as ve:
+        return jsonify(ve.to_dict()), 400
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
 
 
 @tracker_bp.route("/api/guardian-share", methods=["POST"])

@@ -1521,9 +1521,12 @@ def rerun_analysis(analysis_id: str):
     and redirects to the new dashboard without the cached notice banner.
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement analysis report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     # Ensure required nested dictionary structure in results
     results_raw = analysis_record.get("results")
@@ -1795,9 +1798,12 @@ def view_batch_compare(batch_id: str):
     Radar charts and hiring probability rankings.
     """
     record = get_batch_comparison(batch_id)
-    if not record or not _is_student_authorized(record):
+    if not record:
         flash("Batch comparison record not found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Batch comparison record not found."}), 404
+    if not _is_student_authorized(record):
+        flash("Unauthorized access to batch comparison record.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to batch comparison."}), 403
 
     batch_payload = record.get("results", {})
     return render_template(
@@ -2057,9 +2063,12 @@ def dashboard(analysis_id: str) -> str:
     progress trends and multi-version delta analysis.
     """
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement analysis report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     # Ensure required nested dictionary structure in results
     results_raw = analysis_record.get("results")
@@ -3379,16 +3388,19 @@ def cover_letter_view(analysis_id: str = None):
 
     if analysis_id:
         analysis_record = get_analysis(analysis_id)
-        if analysis_record and _is_student_authorized(analysis_record):
-            results = analysis_record.get("results") or {}
-            resume_text = (
-                analysis_record.get("resume_text")
-                or results.get("extracted_resume_text")
-                or results.get("resume_text")
-                or ""
-            )
-            company_name = analysis_record.get("company_name", "") or ""
-            target_role = analysis_record.get("target_role", "Software Engineer") or "Software Engineer"
+        if not analysis_record:
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
+        results = analysis_record.get("results") or {}
+        resume_text = (
+            analysis_record.get("resume_text")
+            or results.get("extracted_resume_text")
+            or results.get("resume_text")
+            or ""
+        )
+        company_name = analysis_record.get("company_name", "") or ""
+        target_role = analysis_record.get("target_role", "Software Engineer") or "Software Engineer"
 
     return render_template(
         "cover_letter.html",
@@ -4909,9 +4921,12 @@ def api_delete_snapshot(snapshot_id: str):
 def save_analysis_annotation_view(analysis_id: str):
     """Create or edit a private annotation attached to an owned analysis."""
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement analysis report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     # Ensure required nested dictionary structure in results
     results_raw = analysis_record.get("results")
@@ -4968,9 +4983,12 @@ def save_analysis_annotation_view(analysis_id: str):
 def delete_analysis_annotation_view(analysis_id: str, annotation_id: str):
     """Delete an owned private annotation without exposing another user's data."""
     analysis_record = get_analysis(analysis_id)
-    if not analysis_record or not _is_student_authorized(analysis_record):
+    if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        flash("Unauthorized access to placement analysis report.", "error")
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     # Ensure required nested dictionary structure in results
     results_raw = analysis_record.get("results")
@@ -5233,13 +5251,11 @@ def compare_with_previous_analysis_view(analysis_id: str):
     analysis_record = get_analysis(analysis_id)
     if not analysis_record:
         flash("The requested placement analysis report could not be found.", "error")
-        return redirect(url_for("index"))
+        return jsonify({"status": "error", "message": "Analysis not found."}), 404
 
     if not _is_student_authorized(analysis_record):
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.accept_mimetypes.best == "application/json":
-            return jsonify({"status": "error", "message": "Unauthorized access to analysis."}), 403
         flash("You are not authorized to view this analysis comparison.", "danger")
-        return redirect(url_for("index"))
+        return jsonify({"status": "error", "message": "Unauthorized access to analysis."}), 403
 
     student_id = analysis_record.get("student_id") or "default_student"
     current_version = analysis_record.get("version_number", 1)
@@ -5571,6 +5587,12 @@ def api_analysis_section_feedback(aid: str):
     if not user_id:
         user_id = f"guest_{request.remote_addr or 'anon'}"
         flask_session["user_id"] = user_id
+
+    analysis_record = get_analysis(aid)
+    if not analysis_record:
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    if not _is_student_authorized(analysis_record):
+        return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
 
     if request.method == "GET":
         section = request.args.get("section")
@@ -6369,12 +6391,18 @@ def delete_analysis_action(analysis_id: str):
     Supports standard form submission redirects and JSON API responses.
     """
     try:
+        analysis_record = get_analysis(analysis_id)
+        if not analysis_record:
+            return jsonify({"success": False, "error": f"Analysis '{analysis_id}' not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
+
         deleted = delete_analysis(analysis_id)
         if not deleted:
             if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({"success": False, "error": f"Analysis '{analysis_id}' not found."}), 404
             flash(f"Analysis with ID '{analysis_id}' was not found.", "error")
-            return redirect(url_for("history_view"))
+            return jsonify({"success": False, "error": f"Analysis '{analysis_id}' not found."}), 404
 
         if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
             return jsonify({"success": True, "message": "Analysis deleted successfully."}), 200
@@ -7191,6 +7219,12 @@ def edit_saved_job_description_view(saved_id):
         return auth_response
     saved = get_saved_job_description(saved_id, student_id)
     if not saved:
+        if (
+            request.is_json
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        ):
+            return jsonify({"success": False, "error": "Saved job description not found or access denied."}), 404
         flash("Saved job description not found or access denied.", "danger")
         return redirect(url_for("saved_job_descriptions_view"))
 
@@ -7221,6 +7255,12 @@ def delete_saved_job_description_view(saved_id):
     if delete_existing_saved_job_description(saved_id, student_id):
         flash("Saved job description deleted.", "success")
     else:
+        if (
+            request.is_json
+            or "application/json" in request.headers.get("Accept", "")
+            or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        ):
+            return jsonify({"success": False, "error": "Saved job description not found or access denied."}), 404
         flash("Saved job description not found or access denied.", "danger")
     return redirect(url_for("saved_job_descriptions_view"))
 
@@ -7594,6 +7634,12 @@ def api_get_analysis_feedback(analysis_id: str):
         return jsonify({"success": False, "error": "Authentication required"}), 401
 
     try:
+        analysis_record = get_analysis(analysis_id)
+        if not analysis_record:
+            return jsonify({"success": False, "error": "Analysis not found."}), 404
+        if not _is_student_authorized(analysis_record):
+            return jsonify({"success": False, "error": "Unauthorized access to analysis."}), 403
+
         from utils.analysis_feedback_service import get_analysis_feedback_reports
         reports = get_analysis_feedback_reports(analysis_id, student_id=str(user_id))
         return jsonify({
