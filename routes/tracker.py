@@ -4405,6 +4405,104 @@ def api_hackathons_collection():
         return jsonify(ve.to_dict()), 400
 
 
+@tracker_bp.route("/api/guardian-share", methods=["POST"])
+def api_create_guardian_share():
+    """Creates a tokenized, revocable parent/guardian progress share link."""
+    from utils.guardian_progress_service import create_guardian_share_link
+
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or (request.get_json(silent=True) or {}).get("student_id")
+    )
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    link = create_guardian_share_link(
+        student_id=str(student_id),
+        guardian_label=payload.get("guardian_label", "Family"),
+        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    )
+    return jsonify({
+        "success": True,
+        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
+        **link,
+    }), 201
+
+
+@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
+def api_revoke_guardian_share(token: str):
+    """Revokes an active parent/guardian share link."""
+    from utils.guardian_progress_service import revoke_guardian_share_link
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
+    return jsonify({"success": revoked}), (200 if revoked else 404)
+
+
+@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
+def guardian_progress_view(token: str):
+    """Read-only, whitelisted parent/guardian progress view."""
+    from utils.guardian_progress_service import get_guardian_progress_by_token
+
+    progress = get_guardian_progress_by_token(token)
+    if not progress:
+        return render_template("guardian_progress.html", progress=None), 404
+    return render_template("guardian_progress.html", progress=progress), 200
+
+
+@tracker_bp.route("/progress", methods=["GET"])
+def xp_progress_view():
+    """Renders the unified /progress XP, level, and badge progression page."""
+    from utils.xp_progression_service import get_student_progression
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    progression = get_student_progression(str(student_id))
+    return render_template("progress_xp.html", progression=progression)
+
+
+@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
+def api_xp_progression():
+    """GET derived XP/level progression or POST an append-only XP event."""
+    from utils.xp_progression_service import get_student_progression, record_xp_event
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
+
+
 @tracker_bp.route("/api/hackathons/<entry_id>", methods=["PUT", "PATCH", "DELETE"])
 def api_hackathon_item(entry_id: str):
     """Updates (PUT/PATCH) or deletes (DELETE) an owner-scoped hackathon entry (#2220)."""
@@ -4512,6 +4610,27 @@ def api_generate_interview_reply():
         return jsonify({"success": True, **draft}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
+    except KeyError as ke:
+        return jsonify({"success": False, "error": str(ke)}), 404
 
 
 @tracker_bp.route("/api/hackathons/<entry_id>/toggle-resume", methods=["POST"])
@@ -4536,6 +4655,104 @@ def api_hackathon_toggle_resume(entry_id: str):
         return jsonify({"success": True, "entry": entry}), 200
     except ValidationError as ve:
         return jsonify(ve.to_dict()), 400
+
+
+@tracker_bp.route("/api/guardian-share", methods=["POST"])
+def api_create_guardian_share():
+    """Creates a tokenized, revocable parent/guardian progress share link."""
+    from utils.guardian_progress_service import create_guardian_share_link
+
+    student_id = (
+        flask_session.get("user_id")
+        or flask_session.get("student_id")
+        or (request.get_json(silent=True) or {}).get("student_id")
+    )
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    link = create_guardian_share_link(
+        student_id=str(student_id),
+        guardian_label=payload.get("guardian_label", "Family"),
+        weekly_summary_enabled=bool(payload.get("weekly_summary_enabled", False)),
+    )
+    return jsonify({
+        "success": True,
+        "share_url": url_for("tracker.guardian_progress_view", token=link["token"], _external=True),
+        **link,
+    }), 201
+
+
+@tracker_bp.route("/api/guardian-share/<token>/revoke", methods=["POST"])
+def api_revoke_guardian_share(token: str):
+    """Revokes an active parent/guardian share link."""
+    from utils.guardian_progress_service import revoke_guardian_share_link
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required."}), 401
+
+    revoked = revoke_guardian_share_link(token=token, student_id=str(student_id))
+    return jsonify({"success": revoked}), (200 if revoked else 404)
+
+
+@tracker_bp.route("/guardian-progress/<token>", methods=["GET"])
+def guardian_progress_view(token: str):
+    """Read-only, whitelisted parent/guardian progress view."""
+    from utils.guardian_progress_service import get_guardian_progress_by_token
+
+    progress = get_guardian_progress_by_token(token)
+    if not progress:
+        return render_template("guardian_progress.html", progress=None), 404
+    return render_template("guardian_progress.html", progress=progress), 200
+
+
+@tracker_bp.route("/progress", methods=["GET"])
+def xp_progress_view():
+    """Renders the unified /progress XP, level, and badge progression page."""
+    from utils.xp_progression_service import get_student_progression
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    progression = get_student_progression(str(student_id))
+    return render_template("progress_xp.html", progression=progression)
+
+
+@tracker_bp.route("/api/progress/xp", methods=["GET", "POST"])
+def api_xp_progression():
+    """GET derived XP/level progression or POST an append-only XP event."""
+    from utils.xp_progression_service import get_student_progression, record_xp_event
+
+    student_id = flask_session.get("user_id") or flask_session.get("student_id") or "default_student"
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        domain = (payload.get("domain") or "DSA & Coding").strip()
+        event_type = (payload.get("event_type") or "drill_completed").strip()
+        xp_amount = int(payload.get("xp_amount") or 10)
+        event = record_xp_event(
+            student_id=str(student_id),
+            domain=domain,
+            event_type=event_type,
+            xp_amount=xp_amount,
+        )
+        return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
+
+    return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
     except KeyError as ke:
         return jsonify({"success": False, "error": str(ke)}), 404
 
@@ -4620,3 +4837,19 @@ def api_xp_progression():
         return jsonify({"success": True, "event": event, "progression": get_student_progression(str(student_id))}), 201
 
     return jsonify({"success": True, **get_student_progression(str(student_id))}), 200
+
+
+@tracker_bp.route("/bgv-readiness", methods=["GET"])
+def bgv_readiness_page():
+    """Render the Background-Verification (BGV) readiness pack page."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return render_template("bgv_readiness.html", pack=get_bgv_readiness_pack())
+
+
+@tracker_bp.route("/api/bgv/readiness-pack", methods=["GET"])
+def api_bgv_readiness_pack():
+    """Return the BGV checklist, gap templates, tier timelines, and reminder schedule."""
+    from utils.bgv_readiness_service import get_bgv_readiness_pack
+
+    return jsonify({"success": True, "pack": get_bgv_readiness_pack()}), 200
