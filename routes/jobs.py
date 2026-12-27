@@ -241,6 +241,33 @@ def api_eligibility_checker_evaluate():
     return jsonify({"success": True, "evaluation": evaluation}), 200
 
 
+@jobs_bp.route("/salary-decoder", methods=["GET"])
+def salary_decoder_page():
+    """Render the India-specific salary breakup decoder and offer comparison tool."""
+    return render_template("salary_decoder.html")
+
+
+@jobs_bp.route("/api/salary-decoder/decode", methods=["POST"])
+def api_salary_decoder_decode():
+    """Decode a single CTC offer into component-by-component breakdown and HR questions."""
+    from utils.salary_breakup_decoder import decode_salary_breakup
+
+    payload = request.get_json(silent=True) or {}
+    decoded = decode_salary_breakup(payload)
+    return jsonify({"success": True, "decoded": decoded}), 200
+
+
+@jobs_bp.route("/api/salary-decoder/compare", methods=["POST"])
+def api_salary_decoder_compare():
+    """Compare multiple CTC offers side by side."""
+    from utils.salary_breakup_decoder import compare_salary_offers
+
+    payload = request.get_json(silent=True) or {}
+    offers = payload.get("offers") or []
+    comparison = compare_salary_offers(offers)
+    return jsonify({"success": True, "comparison": comparison}), 200
+
+
 @jobs_bp.route("/api/company/<company_name>/process-timeline", methods=["GET"])
 def api_get_company_process_timeline(company_name: str):
     """Returns typical stages, average durations, and official/community split (#624)."""
