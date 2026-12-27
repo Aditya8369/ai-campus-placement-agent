@@ -15,6 +15,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Docstring Style & API Documentation](#docstring-style--api-documentation)
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Reusable Test Data Factories](#reusable-test-data-factories)
+- [Test Storage Isolation & Data Folder Guard](#test-storage-isolation--data-folder-guard)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Stale Issue & Pull Request Policy](#stale-issue--pull-request-policy)
@@ -577,6 +578,29 @@ create_student(conn=in_memory_conn, id="stu-alice")
 create_resume(student["id"], db_path=str(tmp_db), version_label="v2 - Tailored")
 create_analysis(student["id"], db_path=str(tmp_db), ats_score=90)
 create_application(student["id"], db_path=str(tmp_db), status="Applied")
+```
+
+### Test Storage Isolation & Data Folder Guard (#2940)
+
+To prevent tests from overwriting local files or leaking state between runs in `data/`, `uploads/`, `reports/`, or `backups/`, [`tests/conftest.py`](tests/conftest.py) enables two automatic safeguards powered by [`utils/test_storage_guard.py`](utils/test_storage_guard.py):
+
+1. **Per-test path isolation (`isolated_storage_paths`, `autouse=True`)**: Before every test function executes, all configurable storage paths (`config.STORAGE_DIR`, `config.UPLOAD_FOLDER`, `config.REPORT_FOLDER`, `config.BACKUP_DIR`, `config.DATABASE_PATH`, `config.DEV_DATABASE_PATH`, `Config.*`, active `app.config` entries, and corresponding environment variables) are redirected to a clean `tmp_path` directory and restored on teardown. Session-level temp defaults are also seeded before importing `app` or `config`.
+2. **Project folder write guard (`guard_project_data_folders`, `scope="session"`, `autouse=True`)**: Captures a snapshot of `data/`, `uploads/`, `reports/`, and `backups/` when the pytest session starts and fails the test session if any test adds or modifies a file inside those project folders.
+
+Tests needing explicit access to the temporary database or folder paths should request `isolated_storage_paths` directly instead of manually patching `config` attributes:
+
+```python
+@pytest.fixture
+def client(isolated_storage_paths):
+    init_db()
+    app.config["TESTING"] = True
+    with app.test_client() as test_client:
+        yield test_client
+
+
+def test_upload_cleanup(isolated_storage_paths):
+    sample_upload = isolated_storage_paths.upload_dir / "sample.pdf"
+    sample_upload.write_bytes(b"%PDF-1.4 ...")
 ```
 
 ### Testing forced colors

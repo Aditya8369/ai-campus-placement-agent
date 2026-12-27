@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 from config import Config
+from db.connection import open_sqlite_connection
 
 
 def _normalize_text(text: str) -> str:
@@ -86,7 +87,7 @@ def build_analysis_cache_key(
 def _get_cache_conn(db_path: Optional[str] = None) -> sqlite3.Connection:
     target_db = str(db_path or Config.DATABASE_PATH)
     os.makedirs(os.path.dirname(target_db) or ".", exist_ok=True)
-    conn = sqlite3.connect(target_db)
+    conn = open_sqlite_connection(target_db)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     conn.execute(

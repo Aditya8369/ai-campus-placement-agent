@@ -19,6 +19,7 @@
   <title>Virtual Placement Mentor &amp; Resume Analyzer – {{ branding.product_name if branding is defined else 'AI Campus Placement Agent' }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  {% include "_theme_head.html" %}
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <!-- Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
@@ -968,6 +969,7 @@
             <form id="analysisForm" action="/analyze" method="POST" enctype="multipart/form-data" data-lock-scope="{{ session.get('user_id') or 'guest' }}">
               <input type="hidden" name="is_ocr_based" id="isOcrBasedInput" value="0">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+              <input type="hidden" name="submission_token" id="analysisSubmissionToken" value="{{ submission_token() }}"/>
 
               <!-- Resume Input Selector (Tabs) -->
               <div class="mb-4">
@@ -1616,6 +1618,32 @@
                 </div>
               </div>
 
+              <!-- Resume Parser Preview Pane (shows extracted fields, confidence, editable corrections & warnings) -->
+              <input type="hidden" name="corrected_resume_fields_json" id="correctedResumeFieldsJson" value="">
+              <div class="card border-info-subtle bg-light p-3 mt-3 d-none" id="resumeParserPreviewPane" aria-live="polite">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="small fw-bold text-primary">
+                    <i class="fa-solid fa-microscope me-1" aria-hidden="true"></i>Resume Parser Preview (ATS Extraction)
+                  </span>
+                  <span class="badge bg-info-subtle text-info-emphasis small" id="parserConfidenceBadge">Confidence: --</span>
+                </div>
+                <div id="parserUnassignedWarnings" class="alert alert-warning py-1 px-2 small d-none mb-2" role="alert"></div>
+                <div class="row g-2 small">
+                  <div class="col-md-6">
+                    <label for="parsedFieldName" class="form-label mb-0 fw-semibold">Detected Name</label>
+                    <input type="text" id="parsedFieldName" class="form-control form-control-sm parsed-correction-input" placeholder="Not detected">
+                  </div>
+                  <div class="col-md-6">
+                    <label for="parsedFieldEmail" class="form-label mb-0 fw-semibold">Detected Email</label>
+                    <input type="text" id="parsedFieldEmail" class="form-control form-control-sm parsed-correction-input" placeholder="Not detected">
+                  </div>
+                  <div class="col-12">
+                    <label for="parsedFieldSkills" class="form-label mb-0 fw-semibold">Detected Skills</label>
+                    <input type="text" id="parsedFieldSkills" class="form-control form-control-sm parsed-correction-input" placeholder="Comma-separated skills">
+                  </div>
+                </div>
+              </div>
+
               <!-- Active Resume Version Indicator before JD Comparison -->
               <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 mt-3 mb-2 small" id="selectedResumeSummaryBanner" role="status">
                 <div>
@@ -1666,6 +1694,23 @@
                   <i class="fa-solid fa-rotate-left me-2"></i> <span>Clear All</span>
                 </button>
               </div>
+              <noscript>
+                <div class="alert alert-info border-info-subtle rounded-3 mt-3 text-start" role="status" aria-live="polite" id="analysisNoJsNote">
+                  <p class="fw-semibold mb-1">
+                    <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+                    Placement analysis typically takes 10 to 30 seconds
+                  </p>
+                  <p class="small mb-2">
+                    JavaScript is turned off, so live step progress cannot be updated while your request runs. After you submit, please wait once for your report page to load rather than clicking again.
+                  </p>
+                  <ol class="small mb-0 ps-3">
+                    <li>Reading file</li>
+                    <li>Checking structure</li>
+                    <li>Analysing with AI</li>
+                    <li>Building report</li>
+                  </ol>
+                </div>
+              </noscript>
 
               <!-- Rate Limit Remaining Indicator & Live Countdown Notice (#652, #923) -->
               {% set analyze_quota = rate_limit_status('analyze') %}
@@ -1801,7 +1846,7 @@
         <i id="progressErrorIcon" class="fa-solid fa-circle-exclamation text-danger fa-3x d-none" aria-hidden="true"></i>
       </div>
       <h3 class="fw-bold text-dark fs-4 fs-sm-3" id="progressTitle">Coordinating AI Agents</h3>
-      <p class="text-secondary small mb-3" id="progressSubtitle">Orchestrating multi-agent analysis in progress...</p>
+      <p class="text-secondary small mb-3" id="progressSubtitle" role="status" aria-live="polite" aria-atomic="true">Orchestrating multi-agent analysis in progress...</p>
 
       <!-- Live Progress Bar -->
       <div class="progress mb-4" style="height: 10px; border-radius: 6px;">
@@ -1839,14 +1884,42 @@
         </div>
       </div>
 
-      <!-- High-Level Async Job Stage Summary (#2080) -->
-      <div class="d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap" id="analysisStagesBar" aria-label="Analysis stages">
-        <span class="badge rounded-pill bg-primary text-white px-3 py-1" data-stage-pill="extracting">Extracting</span>
-        <i class="fa-solid fa-chevron-right text-muted small" aria-hidden="true"></i>
-        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1" data-stage-pill="analysing">Analysing</span>
-        <i class="fa-solid fa-chevron-right text-muted small" aria-hidden="true"></i>
-        <span class="badge rounded-pill bg-light text-secondary border px-3 py-1" data-stage-pill="building report">Building report</span>
-      </div>
+      <!-- Ordered Staged Progress Summary (#2080, #2944) -->
+      <ol class="staged-progress-bar list-unstyled d-flex justify-content-center align-items-center gap-2 mb-3 flex-wrap ps-0" id="analysisStagesBar" aria-label="Analysis stages">
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-primary text-white px-3 py-1 staged-pill"
+                data-ordered-stage="reading_file"
+                data-stage-pill="extracting"
+                data-stage-state="active"
+                aria-current="step">Reading file</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="checking_structure"
+                data-stage-state="pending">Checking structure</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="analysing_ai"
+                data-stage-pill="analysing"
+                data-stage-state="pending">Analysing with AI</span>
+        </li>
+        <li class="text-muted small" aria-hidden="true">
+          <i class="fa-solid fa-chevron-right"></i>
+        </li>
+        <li class="d-inline-flex align-items-center">
+          <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 staged-pill"
+                data-ordered-stage="building_report"
+                data-stage-pill="building report"
+                data-stage-state="pending">Building report</span>
+        </li>
+      </ol>
 
       <ul class="progress-steps-list text-start" id="progressStepsList">
         <li class="progress-step text-muted" id="step1">
@@ -2424,6 +2497,7 @@
   {% include "_whats_new_modal.html" %}
 
   <!-- Custom JS -->
+  <script src="{{ url_for('static', filename='js/staged_progress.js') }}"></script>
   <script src="{{ url_for('static', filename='js/report_problem.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/rate_limit.js') }}"></script>
@@ -2676,6 +2750,59 @@
       } else if (e.key === "Escape") {
         closeListbox();
       }
+    });
+  })();
+</script>
+<script>
+  (function () {
+    const fileInput = document.getElementById("resumeFileInput") || document.querySelector('#analysisForm input[type="file"]');
+    const pane = document.getElementById("resumeParserPreviewPane");
+    const badge = document.getElementById("parserConfidenceBadge");
+    const warnBox = document.getElementById("parserUnassignedWarnings");
+    const nameEl = document.getElementById("parsedFieldName");
+    const emailEl = document.getElementById("parsedFieldEmail");
+    const skillsEl = document.getElementById("parsedFieldSkills");
+    const hiddenJson = document.getElementById("correctedResumeFieldsJson");
+    if (!pane || !fileInput) return;
+
+    function syncCorrections() {
+      if (!hiddenJson) return;
+      hiddenJson.value = JSON.stringify({
+        name: nameEl ? nameEl.value.trim() : "",
+        email: emailEl ? emailEl.value.trim() : "",
+        skills: skillsEl ? skillsEl.value.split(",").map((s) => s.trim()).filter(Boolean) : [],
+      });
+    }
+
+    document.querySelectorAll(".parsed-correction-input").forEach((el) => {
+      el.addEventListener("input", syncCorrections);
+    });
+
+    fileInput.addEventListener("change", async () => {
+      if (!fileInput.files || !fileInput.files.length) return;
+      const fd = new FormData();
+      fd.append("resume", fileInput.files[0]);
+      try {
+        const resp = await fetch("/api/resume/parse-preview", { method: "POST", body: fd });
+        const data = await resp.json();
+        if (!resp.ok || !data.success) return;
+        pane.classList.remove("d-none");
+        const parsed = data.parsed || data.extracted || data;
+        if (nameEl) nameEl.value = parsed.name || parsed.full_name || "";
+        if (emailEl) emailEl.value = parsed.email || "";
+        if (skillsEl) skillsEl.value = Array.isArray(parsed.skills) ? parsed.skills.join(", ") : (parsed.skills || "");
+        if (badge) badge.textContent = `Confidence: ${parsed.confidence || "High"}`;
+        const unassigned = data.unassigned_lines || parsed.unassigned_lines || [];
+        if (warnBox) {
+          if (unassigned.length) {
+            warnBox.classList.remove("d-none");
+            warnBox.textContent = `Warning: ${unassigned.length} unassigned/unparseable line(s) detected.`;
+          } else {
+            warnBox.classList.add("d-none");
+          }
+        }
+        syncCorrections();
+      } catch (e) {}
     });
   })();
 </script>
