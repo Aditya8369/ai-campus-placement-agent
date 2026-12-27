@@ -241,6 +241,26 @@ def api_eligibility_checker_evaluate():
     return jsonify({"success": True, "evaluation": evaluation}), 200
 
 
+@jobs_bp.route("/offer-decoder", methods=["GET"])
+def offer_decoder_page():
+    """Render the offer-letter authenticity checker and clause decoder."""
+    return render_template("offer_decoder.html")
+
+
+@jobs_bp.route("/api/offer-decoder/analyze", methods=["POST"])
+def api_offer_decoder_analyze():
+    """Analyze offer letter text for clauses, risks, and scam indicators."""
+    from utils.offer_letter_decoder import analyze_offer_letter
+
+    payload = request.get_json(silent=True) or {}
+    analysis = analyze_offer_letter(
+        offer_text=payload.get("offer_text", ""),
+        sender_email=payload.get("sender_email", ""),
+        company_domain=payload.get("company_domain", ""),
+    )
+    return jsonify({"success": True, "analysis": analysis}), 200
+
+
 @jobs_bp.route("/salary-decoder", methods=["GET"])
 def salary_decoder_page():
     """Render the India-specific salary breakup decoder and offer comparison tool."""
