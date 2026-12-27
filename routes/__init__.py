@@ -173,6 +173,9 @@ def create_app(config_override=None) -> Flask:
     app.jinja_env.filters["is_safe_url"] = is_safe_url
     app.jinja_env.filters["safe_redirect_target"] = get_safe_redirect_target
     app.jinja_env.filters["safe_break"] = break_long_words
+
+    from utils.submission_guard import generate_submission_token
+    app.jinja_env.globals["submission_token"] = generate_submission_token
     app.jinja_env.globals["responsive_image_info"] = get_responsive_image_info
 
     app.config["ALLOWED_EMAIL_DOMAINS"] = getattr(config, "ALLOWED_EMAIL_DOMAINS", "")
@@ -1302,6 +1305,13 @@ def create_app(config_override=None) -> Flask:
             path=request.path,
         ), 500
 
+
+    @app.teardown_appcontext
+    def _cleanup_request_db_connections(exception=None):
+        """Roll back and close any per-request DB connections on request teardown or error (#2939)."""
+        from db.connection import close_request_connections
+
+        close_request_connections(exception=exception)
 
     @app.after_request
     def set_security_headers(response):
