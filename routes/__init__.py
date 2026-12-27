@@ -1506,6 +1506,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(reports_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
+    from blueprints.distraction_analyzer import distraction_analyzer_bp
+    app.register_blueprint(distraction_analyzer_bp)
     app.register_blueprint(email_preview_bp)
     app.register_blueprint(portfolio_bp)
     app.register_blueprint(contributors_bp)
