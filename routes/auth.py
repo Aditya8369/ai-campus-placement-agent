@@ -2270,12 +2270,6 @@ def notification_settings_view():
         student_id,
         browser_timezone=flask_session.get("user_timezone"),
     )
-    if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return jsonify({
-            "success": True,
-            "preferences": {**prefs, "simple_english": simple_english_enabled},
-            "practice_history": practice_history_summary,
-            "timezone": timezone_info,
     ats_percentile_opted_in = get_student_ats_percentile_opt_in(student_id)
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return jsonify({
@@ -2285,6 +2279,8 @@ def notification_settings_view():
                 "simple_english": simple_english_enabled,
                 "ats_percentile_opted_in": ats_percentile_opted_in,
             },
+            "practice_history": practice_history_summary,
+            "timezone": timezone_info,
         }), 200
 
     return render_template(
