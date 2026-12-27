@@ -389,6 +389,34 @@ def api_first_90_days_journal():
     return jsonify({"success": True, "journal": list_reflection_entries(student_id)}), 200
 
 
+@jobs_bp.route("/exit-tracker", methods=["GET"])
+def exit_tracker_page():
+    """Render the notice-period and relieving-letter tracker."""
+    from utils.exit_relieving_tracker import get_exit_tracker_data
+
+    company_type = request.args.get("company_type", "MNC / Enterprise IT")
+    last_working_day = request.args.get("last_working_day", "")
+    return render_template(
+        "exit_tracker.html",
+        data=get_exit_tracker_data(company_type=company_type, last_working_day=last_working_day),
+    )
+
+
+@jobs_bp.route("/api/exit-tracker", methods=["GET"])
+def api_exit_tracker():
+    """Return exit-document checklist, reminders, carryover docs, and letter templates."""
+    from utils.exit_relieving_tracker import get_exit_tracker_data
+
+    company_type = request.args.get("company_type", "MNC / Enterprise IT")
+    last_working_day = request.args.get("last_working_day", "")
+    return jsonify(
+        {
+            "success": True,
+            "data": get_exit_tracker_data(company_type=company_type, last_working_day=last_working_day),
+        }
+    ), 200
+
+
 @jobs_bp.route("/api/company/<company_name>/process-timeline", methods=["GET"])
 def api_get_company_process_timeline(company_name: str):
     """Returns typical stages, average durations, and official/community split (#624)."""
