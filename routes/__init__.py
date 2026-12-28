@@ -1499,6 +1499,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(resume_bp)
     app.register_blueprint(analysis_bp)
     app.register_blueprint(interview_bp)
+    from blueprints.system_design_whiteboard import system_design_bp
+    app.register_blueprint(system_design_bp)
     app.register_blueprint(practice_bp)
     app.register_blueprint(coding_practice_bp)
     app.register_blueprint(tracker_bp)
