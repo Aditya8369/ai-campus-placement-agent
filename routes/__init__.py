@@ -1504,6 +1504,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(tracker_bp)
     from blueprints.habit_stacking import habit_stacking_bp
     app.register_blueprint(habit_stacking_bp)
+    from blueprints.study_ritual import study_ritual_bp
+    app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
     app.register_blueprint(admin_bp)
