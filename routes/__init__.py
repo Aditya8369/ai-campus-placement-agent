@@ -1503,6 +1503,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(system_design_bp)
     app.register_blueprint(practice_bp)
     app.register_blueprint(coding_practice_bp)
+    from blueprints.dsa_pattern_mastery import dsa_pattern_mastery_bp
+    app.register_blueprint(dsa_pattern_mastery_bp)
     app.register_blueprint(tracker_bp)
     from blueprints.habit_stacking import habit_stacking_bp
     app.register_blueprint(habit_stacking_bp)
