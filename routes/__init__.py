@@ -1544,6 +1544,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(digital_footprint_bp)
     from blueprints.course_tracker import course_tracker_bp
     app.register_blueprint(course_tracker_bp)
+    from blueprints.branding_consistency import branding_consistency_bp
+    app.register_blueprint(branding_consistency_bp)
     from blueprints.phone_screening import phone_screening_bp
     app.register_blueprint(phone_screening_bp)
     from blueprints.interview_optimizer import interview_optimizer_bp
