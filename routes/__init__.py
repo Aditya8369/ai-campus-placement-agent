@@ -1538,6 +1538,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(resume_diff_bp)
     from blueprints.higher_studies import higher_studies_bp
     app.register_blueprint(higher_studies_bp)
+    from blueprints.group_study import group_study_bp
+    app.register_blueprint(group_study_bp)
     from blueprints.course_tracker import course_tracker_bp
     app.register_blueprint(course_tracker_bp)
     from blueprints.phone_screening import phone_screening_bp
