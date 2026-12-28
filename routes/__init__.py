@@ -1520,6 +1520,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(pwa_bp)
     app.register_blueprint(situational_judgement_bp)
     app.register_blueprint(skill_confidence_bp)
+    from blueprints.vark_quiz import vark_quiz_bp
+    app.register_blueprint(vark_quiz_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
     from blueprints.higher_studies import higher_studies_bp
