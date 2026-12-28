@@ -1499,21 +1499,39 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(resume_bp)
     app.register_blueprint(analysis_bp)
     app.register_blueprint(interview_bp)
+    from blueprints.system_design_whiteboard import system_design_bp
+    app.register_blueprint(system_design_bp)
     app.register_blueprint(practice_bp)
+    from blueprints.oa_test_series import oa_test_series_bp
+    app.register_blueprint(oa_test_series_bp)
     app.register_blueprint(coding_practice_bp)
+    from blueprints.dsa_pattern_mastery import dsa_pattern_mastery_bp
+    app.register_blueprint(dsa_pattern_mastery_bp)
     app.register_blueprint(tracker_bp)
+    from blueprints.habit_stacking import habit_stacking_bp
+    app.register_blueprint(habit_stacking_bp)
+    from blueprints.study_ritual import study_ritual_bp
+    app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
     from blueprints.tpo_analytics import tpo_analytics_bp
     app.register_blueprint(tpo_analytics_bp)
+    from blueprints.weekly_review import weekly_review_bp
+    app.register_blueprint(weekly_review_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
+    from blueprints.distraction_analyzer import distraction_analyzer_bp
+    app.register_blueprint(distraction_analyzer_bp)
     app.register_blueprint(email_preview_bp)
     app.register_blueprint(portfolio_bp)
+    from blueprints.elevator_pitch import elevator_pitch_bp
+    app.register_blueprint(elevator_pitch_bp)
     app.register_blueprint(contributors_bp)
     app.register_blueprint(pwa_bp)
     app.register_blueprint(situational_judgement_bp)
     app.register_blueprint(skill_confidence_bp)
+    from blueprints.vark_quiz import vark_quiz_bp
+    app.register_blueprint(vark_quiz_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
     from blueprints.higher_studies import higher_studies_bp
