@@ -554,7 +554,7 @@
         </table>
       </div>
     </div>
-    <script>
+    <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
       (function () {
         const form = document.getElementById("referralContactForm");
         if (!form) return;
@@ -1130,7 +1130,7 @@
 <script type="module" src="{{ url_for('static', filename='js/modules/tracker_offline.js') }}"></script>
 
 <!-- Job Application Tracker Client Logic -->
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const studentId = "{{ student_id }}";
     const selectedAppIds = new Set();
@@ -1962,10 +1962,10 @@
       attachEventHandlers();
     })();
   </script>
-<script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
 <script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
   <!-- Kanban Drag-and-Drop, WIP Limits, Audit Log, Mobile Swipe & URL State Persistence -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const stages = ["Applied", "Assessment", "Interview", "Selected", "Rejected"];
       const DEFAULT_WIP_LIMIT = 5;

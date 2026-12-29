@@ -28,6 +28,7 @@
   <script src="{{ url_for('static', filename='js/reading_comfort.js') }}"></script>
   <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <script src="{{ url_for('static', filename='js/table_density.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
   {% include "_brand_head.html" %}
 </head>
 <body class="app-body">
@@ -196,7 +197,7 @@
   <script src="{{ url_for('static', filename='js/report_problem.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='js/modules/common.js') }}"></script>
   <!-- PWA Service Worker Registration -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
         navigator.serviceWorker.register('/sw.js', { scope: '/' })
@@ -206,8 +207,8 @@
       });
     }
   </script>
-  <script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     if (!window.__LITE_MODE__) {
       [
         "{{ url_for('static', filename='js/sw_update.js') }}",
@@ -237,7 +238,7 @@
       </div>
     </div>
   </div>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       const RECENT_KEY = "cmd_palette_recent_v1";
       const modalEl = document.getElementById("globalCommandPaletteModal");

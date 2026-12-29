@@ -210,7 +210,7 @@
     </div>
   </main>
 
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.addEventListener("DOMContentLoaded", () => {
       const profileForm = document.getElementById("studentProfileForm");
       const ruleForm = document.getElementById("addCompanyRuleForm");

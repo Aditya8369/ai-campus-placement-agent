@@ -32,7 +32,7 @@
   <script src="{{ url_for('static', filename='js/lite_mode.js') }}"></script>
   <link href="{{ url_for('static', filename='css/print.css') }}" rel="stylesheet" media="print">
   <!-- Early Reduced Motion & Theme Resolution (Prevents FOUM / FOUC) -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       try {
         var pref = localStorage.getItem("placement_motion_pref") || "system";
@@ -99,7 +99,7 @@
         </a>
         <button type="button"
           class="btn btn-outline-secondary btn-sm rounded-pill px-2 px-sm-3 btn-print-report btn-print-page"
-          id="btnPrintThisPage" onclick="window.print()" title="Print this page" aria-label="Print this page">
+          id="btnPrintThisPage" data-csp-action="print" title="Print this page" aria-label="Print this page">
           <i class="fa-solid fa-print me-1"></i> <span class="d-none d-sm-inline">Print this page</span><span
             class="d-sm-none">Print</span>
         </button>
@@ -1409,7 +1409,7 @@
           </div>
         </div>
       </div>
-      <script>
+      <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         (function () {
           const sw = document.getElementById("toggleDashboardBenchmarkOptIn");
           if (!sw) return;
@@ -1464,7 +1464,7 @@
         </div>
       </div>
     </div>
-    <script>
+    <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
       (function () {
         const list = document.getElementById("dashPanelLayoutList");
         const live = document.getElementById("dashPanelLiveRegion");
@@ -3517,7 +3517,7 @@
               <i class="fa-solid fa-sliders me-2"></i> Customize Report
             </button>
             <button type="button" class="btn btn-outline-secondary py-2 px-3 rounded-pill btn-print-page"
-              id="btnPrintThisPageCard" onclick="window.print()" title="Print this page" aria-label="Print this page">
+              id="btnPrintThisPageCard" data-csp-action="print" title="Print this page" aria-label="Print this page">
               <i class="fa-solid fa-print me-2"></i> Print this page
             </button>
           </div>
@@ -5050,7 +5050,7 @@
               </div>
             </div>
           </div>
-          <script>
+          <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
             document.addEventListener("DOMContentLoaded", function () {
               document.querySelectorAll(".btn-dismiss-timeline-flag").forEach(function (btn) {
                 btn.addEventListener("click", function () {
@@ -6558,7 +6558,7 @@
         </div>
       </div>
 
-      <script>
+      <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
         (function () {
           const card = document.getElementById("tailoringChecklistCard");
           if (!card) return;
@@ -7312,7 +7312,7 @@
                   <p class="text-secondary small mb-3">No identified missing skills matched your current keyword search
                     or priority filter.</p>
                   <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
-                    onclick="document.getElementById('skillSearchInput').value=''; document.getElementById('skillPriorityFilter').value='ALL'; document.getElementById('skillSearchInput').dispatchEvent(new Event('input'));">
+                    data-csp-action="reset-skill-filter">
                     <i class="fa-solid fa-rotate-left me-1"></i> Clear Filters
                   </button>
                 </div>
@@ -9417,7 +9417,7 @@
       <span id="copyLinkedInStatus" class="small text-body-secondary" aria-live="polite"></span>
     </div>
   </section>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       var btn = document.getElementById("btnCopySkillGapMd");
       var status = document.getElementById("copySkillGapMdStatus");
@@ -9717,7 +9717,7 @@
   <!-- Vercel Web Analytics -->
   <script src="{{ url_for('static', filename='js/analytics-init.js') }}"></script>
   <script src="{{ url_for('static', filename='js/qr_share_card.js') }}"></script>
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     document.addEventListener("DOMContentLoaded", function () {
       // Skill Evidence Mapping Filter
       const semFilterBtns = document.querySelectorAll(".sem-filter-btn");
@@ -10403,7 +10403,7 @@
     });
   </script>
   <!-- Print Lifecycle Handler: Expand Details & Force Light Theme Before Print (#1498) -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     (function () {
       var prevThemeAttr = null;
       var openedDetails = [];
@@ -10459,7 +10459,7 @@
     })();
   </script>
   <!-- PWA Service Worker Registration -->
-  <script>
+  <script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('/sw.js', { scope: '/' })
@@ -10470,8 +10470,8 @@
     }
   </script>
   {% include "_reading_comfort_panel.html" %}
-<script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   if (!window.__LITE_MODE__) {
     [
       "{{ url_for('static', filename='js/sw_update.js') }}",
@@ -10483,7 +10483,7 @@
     });
   }
 </script>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const card = document.getElementById("personalDetailsAdviceCard");
     if (!card) return;
@@ -10521,7 +10521,7 @@
     });
   })();
 </script>
-<script>
+<script nonce="{{ csp_nonce() if csp_nonce is defined else '' }}">
   (function () {
     const styleSelect = document.getElementById("dashboardInterviewerStyleSelect");
     const startBtn = document.getElementById("btnDashboardStartMockInterview");
@@ -10539,6 +10539,7 @@
 <script src="{{ url_for('static', filename='js/roadmap_skill_refresh.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/modules/roadmap_checkpoints_ui.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analysis_section_nav.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/csp_event_handlers.js') }}" defer></script>
 </body>
 
 </html>
