@@ -678,6 +678,15 @@ docker run --rm -v $(pwd):/zap/wrk/:rw -t ghcr.io/zaproxy/zaproxy:stable zap-bas
 
 For complete details on configuring `.zap/rules.tsv`, reviewing rules, and required written reasons for ignored rules, refer to [docs/ZAP_SECURITY_SCAN.md](docs/ZAP_SECURITY_SCAN.md).
 
+### Strict Content Security Policy (CSP) & Script Nonces (#3409)
+
+Responses enforce a strict `Content-Security-Policy` without `'unsafe-inline'` or `'unsafe-eval'` in `script-src`:
+
+- **Staged Rollout (`CSP_ENFORCEMENT_STAGE`)**: Configured in `config.py` (`"report_only"` emits `Content-Security-Policy-Report-Only` and collects violations at `/api/csp-report`; `"enforce"`, the default, enforces the nonce-based `Content-Security-Policy` header). Top reported violations can be inspected with `utils/csp_report_service.py:get_top_csp_violations()`.
+- **No Inline `on*` Attributes or `javascript:` URIs**: Bind DOM listeners with `addEventListener(...)` or reuse declarative `data-csp-*` hooks provided by `static/js/csp_event_handlers.js`.
+- **Per-Request Nonce on Inline `<script>` Tags**: Prefer external files under `static/js/`. Any remaining executable inline `<script>` block must include `nonce="{{ csp_nonce() if csp_nonce is defined else '' }}"`.
+- **CI Verification**: Run `pytest tests/test_strict_csp_3409.py -v` (or `python3 -m unittest tests.test_strict_csp_3409 -v`) before opening a PR.
+
 ### Route Organization & Where to Add New Routes (#553, #2081)
 
 The application uses an **application factory** (`create_app(config_override=None)` in [`routes/__init__.py`](routes/__init__.py)) and groups endpoints into modular Flask Blueprints under `routes/`. **`app.py` is a thin entry point** exporting `create_app` and `app = create_app()` — never add `@app.route(...)` or `@app.cli.command(...)` definitions directly to `app.py`.
