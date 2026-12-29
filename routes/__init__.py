@@ -1504,6 +1504,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(practice_bp)
     from blueprints.rest_api_trainer import rest_api_trainer_bp
     app.register_blueprint(rest_api_trainer_bp)
+    from blueprints.oop_drills import oop_drills_bp
+    app.register_blueprint(oop_drills_bp)
     from blueprints.oa_test_series import oa_test_series_bp
     app.register_blueprint(oa_test_series_bp)
     app.register_blueprint(coding_practice_bp)
