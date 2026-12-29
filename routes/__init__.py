@@ -528,6 +528,8 @@ def create_app(config_override=None) -> Flask:
             "calm_reset_view",
             "answer_shortener_page",
             "api_shorten_portal_answer",
+            "tools_directory_page",
+            "api_tools_directory",
         }
 
         user_id = flask_session.get("user_id")
@@ -1654,6 +1656,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(intro_video_bp)
     from blueprints.ats_percentile import ats_percentile_bp
     app.register_blueprint(ats_percentile_bp)
+    from blueprints.tools_directory import tools_directory_bp
+    app.register_blueprint(tools_directory_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
