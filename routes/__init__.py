@@ -1564,8 +1564,14 @@ def create_app(config_override=None) -> Flask:
     from blueprints.system_design_whiteboard import system_design_bp
     app.register_blueprint(system_design_bp)
     app.register_blueprint(practice_bp)
-    from blueprints.os_trainer import os_trainer_bp
-    app.register_blueprint(os_trainer_bp)
+    from blueprints.regex_trainer import regex_trainer_bp
+    app.register_blueprint(regex_trainer_bp)
+    from blueprints.devtools_lab import devtools_lab_bp
+    app.register_blueprint(devtools_lab_bp)
+    from blueprints.rest_api_trainer import rest_api_trainer_bp
+    app.register_blueprint(rest_api_trainer_bp)
+    from blueprints.oop_drills import oop_drills_bp
+    app.register_blueprint(oop_drills_bp)
     from blueprints.oa_test_series import oa_test_series_bp
     app.register_blueprint(oa_test_series_bp)
     app.register_blueprint(coding_practice_bp)
