@@ -1502,6 +1502,8 @@ def create_app(config_override=None) -> Flask:
     from blueprints.system_design_whiteboard import system_design_bp
     app.register_blueprint(system_design_bp)
     app.register_blueprint(practice_bp)
+    from blueprints.networking_flashcards import networking_flashcards_bp
+    app.register_blueprint(networking_flashcards_bp)
     from blueprints.oa_test_series import oa_test_series_bp
     app.register_blueprint(oa_test_series_bp)
     app.register_blueprint(coding_practice_bp)
