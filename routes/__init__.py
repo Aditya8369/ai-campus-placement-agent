@@ -1509,6 +1509,8 @@ def create_app(config_override=None) -> Flask:
     from blueprints.oa_test_series import oa_test_series_bp
     app.register_blueprint(oa_test_series_bp)
     app.register_blueprint(coding_practice_bp)
+    from blueprints.clean_code import clean_code_bp
+    app.register_blueprint(clean_code_bp)
     from blueprints.dsa_pattern_mastery import dsa_pattern_mastery_bp
     app.register_blueprint(dsa_pattern_mastery_bp)
     app.register_blueprint(tracker_bp)
