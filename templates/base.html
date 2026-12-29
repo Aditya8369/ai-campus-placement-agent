@@ -52,6 +52,7 @@
       <div class="collapse navbar-collapse" id="baseNavbarContent">
       <div class="ms-auto d-flex flex-wrap align-items-center gap-2 pt-2 pt-lg-0">
         <a href="/" class="btn btn-sm btn-outline-secondary">Home</a>
+        <a href="/tools" class="btn btn-sm btn-primary"><i class="fa-solid fa-grip me-1" aria-hidden="true"></i>All Tools</a>
         {% if feature_flags is not defined or feature_flags.get('aptitude', True) %}
         <a href="/aptitude" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-stopwatch me-1"></i>Aptitude</a>
         {% endif %}
@@ -222,6 +223,7 @@
       if (!modalEl || !inputEl || !resultsEl) return;
 
       const COMMANDS = [
+        { id: "tool_directory", section: "Tools", label: "All Tools Directory", url: "/tools" },
         { id: "tool_practice", section: "Tools", label: "Practice Hub", url: "/practice" },
         { id: "tool_apps", section: "Tools", label: "Applications Hub", url: "/applications" },
         { id: "tool_career", section: "Tools", label: "Career Tools Hub", url: "/career-tools" },
