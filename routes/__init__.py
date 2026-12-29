@@ -249,6 +249,16 @@ def create_app(config_override=None) -> Flask:
         logger.critical(startup_err)
         raise RuntimeError(startup_err) from exc
 
+    # Optional startup SQLite schema drift check (#3412)
+    if app.config.get("ENABLE_SCHEMA_DRIFT_CHECK", getattr(config, "ENABLE_SCHEMA_DRIFT_CHECK", False)):
+        from utils.schema_drift import run_startup_schema_drift_check
+
+        app.config["SCHEMA_DRIFT_STARTUP_CHECK"] = run_startup_schema_drift_check(
+            db_target,
+            migrations_dir=migrations_dir,
+            target_logger=app.logger,
+        )
+
     # Log effective feature flag states at startup (#1808)
     try:
         from utils.feature_flags import log_feature_flags_startup_status
@@ -1489,29 +1499,61 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(resume_bp)
     app.register_blueprint(analysis_bp)
     app.register_blueprint(interview_bp)
+    from blueprints.system_design_whiteboard import system_design_bp
+    app.register_blueprint(system_design_bp)
     app.register_blueprint(practice_bp)
+    from blueprints.oa_test_series import oa_test_series_bp
+    app.register_blueprint(oa_test_series_bp)
     app.register_blueprint(coding_practice_bp)
+    from blueprints.dsa_pattern_mastery import dsa_pattern_mastery_bp
+    app.register_blueprint(dsa_pattern_mastery_bp)
     app.register_blueprint(tracker_bp)
+    from blueprints.habit_stacking import habit_stacking_bp
+    app.register_blueprint(habit_stacking_bp)
+    from blueprints.study_ritual import study_ritual_bp
+    app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
+    from blueprints.tpo_analytics import tpo_analytics_bp
+    app.register_blueprint(tpo_analytics_bp)
+    from blueprints.weekly_review import weekly_review_bp
+    app.register_blueprint(weekly_review_bp)
     app.register_blueprint(admin_bp)
+    from blueprints.placement_broadcast import placement_broadcast_bp
+    app.register_blueprint(placement_broadcast_bp)
     app.register_blueprint(api_bp)
+    from blueprints.distraction_analyzer import distraction_analyzer_bp
+    app.register_blueprint(distraction_analyzer_bp)
     app.register_blueprint(email_preview_bp)
     app.register_blueprint(portfolio_bp)
+    from blueprints.elevator_pitch import elevator_pitch_bp
+    app.register_blueprint(elevator_pitch_bp)
     app.register_blueprint(contributors_bp)
     app.register_blueprint(pwa_bp)
     app.register_blueprint(situational_judgement_bp)
     app.register_blueprint(skill_confidence_bp)
+    from blueprints.vark_quiz import vark_quiz_bp
+    app.register_blueprint(vark_quiz_bp)
     from blueprints.resume_diff import resume_diff_bp
     app.register_blueprint(resume_diff_bp)
     from blueprints.higher_studies import higher_studies_bp
     app.register_blueprint(higher_studies_bp)
+    from blueprints.group_study import group_study_bp
+    app.register_blueprint(group_study_bp)
+    from blueprints.digital_footprint import digital_footprint_bp
+    app.register_blueprint(digital_footprint_bp)
     from blueprints.course_tracker import course_tracker_bp
     app.register_blueprint(course_tracker_bp)
+    from blueprints.branding_consistency import branding_consistency_bp
+    app.register_blueprint(branding_consistency_bp)
     from blueprints.phone_screening import phone_screening_bp
     app.register_blueprint(phone_screening_bp)
+    from blueprints.interview_optimizer import interview_optimizer_bp
+    app.register_blueprint(interview_optimizer_bp)
     from blueprints.code_review_practice import code_review_bp
     app.register_blueprint(code_review_bp)
+    from blueprints.exam_hall_logistics import exam_hall_bp
+    app.register_blueprint(exam_hall_bp)
     from blueprints.ctc_benchmarks import ctc_benchmarks_bp
     app.register_blueprint(ctc_benchmarks_bp)
     from blueprints.recruiter_skim import recruiter_skim_bp
