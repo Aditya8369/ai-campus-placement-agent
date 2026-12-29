@@ -16,6 +16,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Test Storage Isolation & Data Folder Guard](#test-storage-isolation--data-folder-guard)
+- [Base Template Inheritance & Allowlist Guard](#base-template-inheritance--allowlist-guard)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Stale Issue & Pull Request Policy](#stale-issue--pull-request-policy)
@@ -602,6 +603,13 @@ def test_upload_cleanup(isolated_storage_paths):
     sample_upload = isolated_storage_paths.upload_dir / "sample.pdf"
     sample_upload.write_bytes(b"%PDF-1.4 ...")
 ```
+
+### Base Template Inheritance & Allowlist Guard (#3410)
+
+All new page templates must start with `{% extends "base.html" %}` and place page markup inside `{% block content %}` (with page scripts inside `{% block scripts %}`) so every route automatically receives `_theme_head.html` theme initialization, the `csrf-token` meta tag, `.skip-link`, consistent navbar/mobile nav, and footer links.
+
+- **Tracked Exceptions**: Non-extending templates (partials/components, transactional emails, error/offline pages, standalone print/embed shells, and tracked legacy standalone pages) are recorded with a category and reason in [`data/base_template_allowlist.json`](data/base_template_allowlist.json).
+- **Automated Enforcement**: [`tests/test_base_template_inheritance_3410.py`](tests/test_base_template_inheritance_3410.py) calls `audit_base_template_inheritance()` from [`utils/base_template_audit.py`](utils/base_template_audit.py) and fails CI if a new template omits `{% extends "base.html" %}` without a documented allowlist entry or if stale entries remain after migration.
 
 ### Testing forced colors
 

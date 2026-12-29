@@ -599,6 +599,11 @@ BACKUP_RETENTION_DAYS = max(0, int(os.getenv("BACKUP_RETENTION_DAYS", "7")))
 BACKUP_MIN_PRESERVED = max(0, int(os.getenv("BACKUP_MIN_PRESERVED", "3")))
 BACKUP_MAX_BACKUPS = max(0, int(os.getenv("BACKUP_MAX_BACKUPS", "0")))
 
+# Optional startup SQLite schema drift check (#3412)
+ENABLE_SCHEMA_DRIFT_CHECK = (
+    os.getenv("ENABLE_SCHEMA_DRIFT_CHECK", "false").strip().lower() in ("1", "true", "yes", "on")
+)
+
 
 # Compatibility alias for modules or tests importing `Config` class / namespace
 class Config:
@@ -666,3 +671,4 @@ class Config:
     MAX_DOCX_ENTRIES = MAX_DOCX_ENTRIES
     MAX_DOCX_UNCOMPRESSED_BYTES = MAX_DOCX_UNCOMPRESSED_BYTES
     MAX_DOCX_COMPRESSION_RATIO = MAX_DOCX_COMPRESSION_RATIO
+    ENABLE_SCHEMA_DRIFT_CHECK = ENABLE_SCHEMA_DRIFT_CHECK

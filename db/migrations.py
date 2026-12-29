@@ -1467,6 +1467,15 @@ def _migration_025_calendar_ics_sequence_and_status(cursor: sqlite3.Cursor) -> N
             content_hash TEXT NOT NULL,
             sequence INTEGER NOT NULL DEFAULT 0,
             last_status TEXT NOT NULL DEFAULT 'CONFIRMED',
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cal_rev_student ON calendar_event_revisions(student_id)"
+    )
+
+
 def _migration_025_practice_question_history(cursor: sqlite3.Cursor) -> None:
     """Create per-student practice question exposure history & preferences tables (#2943)."""
     cursor.execute(
@@ -1499,9 +1508,7 @@ def _migration_025_practice_question_history(cursor: sqlite3.Cursor) -> None:
         )
         """
     )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_cal_rev_student ON calendar_event_revisions(student_id)"
-    )
+
 def _migration_025_user_timezone_and_streak_migration(cursor: sqlite3.Cursor) -> None:
     """Ensure per-user timezone settings and migrate existing streak days cleanly (#2949)."""
     from utils.user_timezone_service import migrate_existing_streak_data

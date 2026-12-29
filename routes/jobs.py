@@ -241,6 +241,182 @@ def api_eligibility_checker_evaluate():
     return jsonify({"success": True, "evaluation": evaluation}), 200
 
 
+@jobs_bp.route("/api/eligibility/what-if/simulate", methods=["POST"])
+def api_eligibility_whatif_simulate():
+    """Simulate CGPA/backlog/branch changes against saved company eligibility rules."""
+    from utils.eligibility_rules_store import EligibilityRuleError, resolve_guest_user_id
+    from utils.whatif_eligibility_service import simulate_whatif_eligibility
+
+    payload = request.get_json(silent=True) or {}
+    baseline = payload.get("baseline") or {}
+    whatif = payload.get("whatif") or {}
+    user_id = flask_session.get("user_id") or resolve_guest_user_id(flask_session)
+
+    try:
+        simulation = simulate_whatif_eligibility(
+            user_id=user_id,
+            baseline_profile=baseline,
+            whatif_profile=whatif,
+        )
+        return jsonify({"success": True, "simulation": simulation}), 200
+    except EligibilityRuleError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@jobs_bp.route("/api/eligibility/what-if/scenarios", methods=["GET", "POST"])
+def api_eligibility_whatif_scenarios():
+    """List or save what-if eligibility scenarios for the current user."""
+    from utils.eligibility_rules_store import EligibilityRuleError, resolve_guest_user_id
+    from utils.whatif_eligibility_service import (
+        list_whatif_scenarios,
+        save_whatif_scenario,
+        simulate_whatif_eligibility,
+    )
+
+    user_id = flask_session.get("user_id") or resolve_guest_user_id(flask_session)
+
+    if request.method == "GET":
+        scenarios = list_whatif_scenarios(user_id=user_id)
+        return jsonify({"success": True, "scenarios": scenarios}), 200
+
+    payload = request.get_json(silent=True) or {}
+    baseline = payload.get("baseline") or {}
+    whatif = payload.get("whatif") or {}
+    name = payload.get("name", "")
+    try:
+        sim = simulate_whatif_eligibility(
+            user_id=user_id,
+            baseline_profile=baseline,
+            whatif_profile=whatif,
+        )
+        scenario = save_whatif_scenario(
+            user_id=user_id,
+            name=name,
+            baseline_profile=baseline,
+            whatif_profile=whatif,
+            headline=sim["delta"]["headline"],
+            unlocked_count=sim["delta"]["unlocked_count"],
+        )
+        return jsonify({"success": True, "scenario": scenario}), 201
+    except EligibilityRuleError as exc:
+        return jsonify({"success": False, "message": exc.message}), exc.status_code
+
+
+@jobs_bp.route("/api/eligibility/what-if/scenarios/<int:scenario_id>", methods=["DELETE"])
+def api_eligibility_whatif_scenario_delete(scenario_id: int):
+    """Delete a saved what-if eligibility scenario."""
+    from utils.eligibility_rules_store import resolve_guest_user_id
+    from utils.whatif_eligibility_service import delete_whatif_scenario
+
+    user_id = flask_session.get("user_id") or resolve_guest_user_id(flask_session)
+    deleted = delete_whatif_scenario(user_id=user_id, scenario_id=scenario_id)
+    if not deleted:
+        return jsonify({"success": False, "message": "Scenario not found."}), 404
+    return jsonify({"success": True}), 200
+@jobs_bp.route("/offer-decoder", methods=["GET"])
+def offer_decoder_page():
+    """Render the offer-letter authenticity checker and clause decoder."""
+    return render_template("offer_decoder.html")
+
+
+@jobs_bp.route("/api/offer-decoder/analyze", methods=["POST"])
+def api_offer_decoder_analyze():
+    """Analyze offer letter text for clauses, risks, and scam indicators."""
+    from utils.offer_letter_decoder import analyze_offer_letter
+
+    payload = request.get_json(silent=True) or {}
+    analysis = analyze_offer_letter(
+        offer_text=payload.get("offer_text", ""),
+        sender_email=payload.get("sender_email", ""),
+        company_domain=payload.get("company_domain", ""),
+    )
+    return jsonify({"success": True, "analysis": analysis}), 200
+
+
+@jobs_bp.route("/salary-decoder", methods=["GET"])
+def salary_decoder_page():
+    """Render the India-specific salary breakup decoder and offer comparison tool."""
+    return render_template("salary_decoder.html")
+
+
+@jobs_bp.route("/api/salary-decoder/decode", methods=["POST"])
+def api_salary_decoder_decode():
+    """Decode a single CTC offer into component-by-component breakdown and HR questions."""
+    from utils.salary_breakup_decoder import decode_salary_breakup
+
+    payload = request.get_json(silent=True) or {}
+    decoded = decode_salary_breakup(payload)
+    return jsonify({"success": True, "decoded": decoded}), 200
+
+
+@jobs_bp.route("/api/salary-decoder/compare", methods=["POST"])
+def api_salary_decoder_compare():
+    """Compare multiple CTC offers side by side."""
+    from utils.salary_breakup_decoder import compare_salary_offers
+
+    payload = request.get_json(silent=True) or {}
+    offers = payload.get("offers") or []
+    comparison = compare_salary_offers(offers)
+    return jsonify({"success": True, "comparison": comparison}), 200
+@jobs_bp.route("/first-90-days", methods=["GET"])
+def first_90_days_page():
+    """Render the First 90 Days new-joiner planner."""
+    from utils.first_90_days_service import get_first_90_days_data
+
+    student_id = str(flask_session.get("user_id") or flask_session.get("student_id") or "default_student")
+    return render_template("first_90_days.html", data=get_first_90_days_data(student_id))
+
+
+@jobs_bp.route("/api/first-90-days/journal", methods=["GET", "POST"])
+def api_first_90_days_journal():
+    """GET or POST weekly reflection entries for the First 90 Days journal."""
+    from utils.first_90_days_service import list_reflection_entries, save_reflection_entry
+
+    student_id = str(flask_session.get("user_id") or flask_session.get("student_id") or "default_student")
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        reflection = (payload.get("reflection") or "").strip()
+        if not reflection:
+            return jsonify({"success": False, "message": "Reflection text is required."}), 400
+        save_reflection_entry(
+            student_id=student_id,
+            week_number=int(payload.get("week_number") or 1),
+            prompt=payload.get("prompt") or "Weekly reflection",
+            reflection=reflection,
+        )
+        return jsonify({"success": True, "journal": list_reflection_entries(student_id)}), 201
+
+    return jsonify({"success": True, "journal": list_reflection_entries(student_id)}), 200
+
+
+@jobs_bp.route("/exit-tracker", methods=["GET"])
+def exit_tracker_page():
+    """Render the notice-period and relieving-letter tracker."""
+    from utils.exit_relieving_tracker import get_exit_tracker_data
+
+    company_type = request.args.get("company_type", "MNC / Enterprise IT")
+    last_working_day = request.args.get("last_working_day", "")
+    return render_template(
+        "exit_tracker.html",
+        data=get_exit_tracker_data(company_type=company_type, last_working_day=last_working_day),
+    )
+
+
+@jobs_bp.route("/api/exit-tracker", methods=["GET"])
+def api_exit_tracker():
+    """Return exit-document checklist, reminders, carryover docs, and letter templates."""
+    from utils.exit_relieving_tracker import get_exit_tracker_data
+
+    company_type = request.args.get("company_type", "MNC / Enterprise IT")
+    last_working_day = request.args.get("last_working_day", "")
+    return jsonify(
+        {
+            "success": True,
+            "data": get_exit_tracker_data(company_type=company_type, last_working_day=last_working_day),
+        }
+    ), 200
+
+
 @jobs_bp.route("/api/company/<company_name>/process-timeline", methods=["GET"])
 def api_get_company_process_timeline(company_name: str):
     """Returns typical stages, average durations, and official/community split (#624)."""
