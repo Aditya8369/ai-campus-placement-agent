@@ -16,7 +16,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Test Storage Isolation & Data Folder Guard](#test-storage-isolation--data-folder-guard)
-- [Automated Cross-User IDOR Route Harness](#automated-cross-user-idor-route-harness)
+- [Base Template Inheritance & Allowlist Guard](#base-template-inheritance--allowlist-guard)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Stale Issue & Pull Request Policy](#stale-issue--pull-request-policy)
@@ -604,13 +604,12 @@ def test_upload_cleanup(isolated_storage_paths):
     sample_upload.write_bytes(b"%PDF-1.4 ...")
 ```
 
-### Automated Cross-User IDOR Route Harness (#3411)
+### Base Template Inheritance & Allowlist Guard (#3410)
 
-Every parameterized Flask route (any URL rule containing `<..._id>`, `<token>`, etc.) is automatically discovered and verified for cross-user authorization by [`utils/idor_route_harness.py`](utils/idor_route_harness.py) and [`tests/test_idor_route_harness_3411.py`](tests/test_idor_route_harness_3411.py).
+All new page templates must start with `{% extends "base.html" %}` and place page markup inside `{% block content %}` (with page scripts inside `{% block scripts %}`) so every route automatically receives `_theme_head.html` theme initialization, the `csrf-token` meta tag, `.skip-link`, consistent navbar/mobile nav, and footer links.
 
-- **Automatic Coverage for New Blueprints**: `discover_parameterized_routes(app)` inspects `app.url_map.iter_rules()` dynamically, so any new blueprint registered with the app that defines parameterized routes is covered automatically without editing the test list.
-- **How Enforcement Works**: The harness creates two isolated student accounts (`owner` and `other`), seeds records owned by `owner`, authenticates as `other`, and invokes every non-allowlisted parameterized route across its registered HTTP methods. Any response status other than HTTP `403` or `404` fails the test and names the route rule, method, and endpoint.
-- **Explicit Public Allowlist**: Parameterized routes that are intentionally public, catalog-backed, or bearer-token based must be added to `PUBLIC_PARAMETERIZED_ROUTES` in [`utils/idor_route_harness.py`](utils/idor_route_harness.py) alongside a non-empty security justification. Empty reasons or stale rules fail allowlist validation automatically.
+- **Tracked Exceptions**: Non-extending templates (partials/components, transactional emails, error/offline pages, standalone print/embed shells, and tracked legacy standalone pages) are recorded with a category and reason in [`data/base_template_allowlist.json`](data/base_template_allowlist.json).
+- **Automated Enforcement**: [`tests/test_base_template_inheritance_3410.py`](tests/test_base_template_inheritance_3410.py) calls `audit_base_template_inheritance()` from [`utils/base_template_audit.py`](utils/base_template_audit.py) and fails CI if a new template omits `{% extends "base.html" %}` without a documented allowlist entry or if stale entries remain after migration.
 
 ### Testing forced colors
 
