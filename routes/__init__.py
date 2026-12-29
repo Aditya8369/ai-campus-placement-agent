@@ -59,7 +59,6 @@ from utils.i18n import (
     DEFAULT_LOCALE,
     LOCALE_NAMES,
 )
-from utils.api_versioning import register_api_versioning
 from utils.response_optimizer import (
     apply_cache_headers,
     compress_response,
@@ -1777,8 +1776,5 @@ def create_app(config_override=None) -> Flask:
     def favicon():
         """Serve the app SVG icon at /favicon.ico with the proper image MIME type (#2238)."""
         return app.send_static_file("icons/icon.svg"), 200, {"Content-Type": "image/svg+xml"}
-
-    # Initialize API versioning (/api/v1/...) with legacy alias support & RFC 8594 headers (#445)
-    register_api_versioning(app)
 
     return app
