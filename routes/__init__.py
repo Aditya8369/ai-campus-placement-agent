@@ -1034,9 +1034,10 @@ def create_app(config_override=None) -> Flask:
 
     @app.before_request
     def assign_request_id():
-        """Assign or extract an X-Request-ID for distributed tracing and structured correlation (#301, #1501)."""
+        """Assign X-Request-ID and per-request CSP nonce for tracing and script policy (#301, #1501, #3409)."""
         import re
         from flask import g
+        from utils.csp_nonce import generate_csp_nonce
         from utils.logger import bind_log_context
 
         raw_req_id = request.headers.get("X-Request-ID") or ""
@@ -1044,9 +1045,17 @@ def create_app(config_override=None) -> Flask:
         if not req_id:
             req_id = str(uuid.uuid4())
         g.request_id = req_id
+        g.csp_nonce = generate_csp_nonce()
         set_current_request_id(req_id)
         sess_id = flask_session.get("user_id") or flask_session.get("_id") or "-"
         bind_log_context(request_id=req_id, session_id=str(sess_id))
+
+    @app.context_processor
+    def inject_csp_nonce():
+        """Expose per-request CSP nonce helper to all Jinja templates (#3409)."""
+        from utils.csp_nonce import get_csp_nonce
+
+        return {"csp_nonce": get_csp_nonce}
 
 
     @app.before_request
@@ -1364,20 +1373,25 @@ def create_app(config_override=None) -> Flask:
     @app.after_request
     def set_security_headers(response):
         """
-        Applies standard defense-in-depth security headers to every HTTP response (#1502):
-        - Content-Security-Policy (CSP) permitting local scripts and Bootstrap/CDN assets
-        - X-Content-Type-Options: nosniff
-        - X-Frame-Options: SAMEORIGIN
-        - Referrer-Policy: strict-origin-when-cross-origin
-        - Permissions-Policy: camera=(self), microphone=(self), geolocation=()
+        Applies standard defense-in-depth security headers to every HTTP response (#1502, #3409).
         """
+        from utils.csp_nonce import get_csp_nonce
         from utils.security_headers import apply_security_headers
 
         report_only_enabled = current_app.config.get(
             "CSP_REPORT_ONLY_ENABLED",
             getattr(config, "CSP_REPORT_ONLY_ENABLED", True),
         )
-        apply_security_headers(response, report_only_enabled=report_only_enabled)
+        enforcement_stage = current_app.config.get(
+            "CSP_ENFORCEMENT_STAGE",
+            getattr(config, "CSP_ENFORCEMENT_STAGE", "enforce"),
+        )
+        apply_security_headers(
+            response,
+            report_only_enabled=report_only_enabled,
+            nonce=get_csp_nonce(),
+            enforcement_stage=enforcement_stage,
+        )
 
         from flask import g
 
