@@ -1504,6 +1504,8 @@ def create_app(config_override=None) -> Flask:
     from blueprints.system_design_whiteboard import system_design_bp
     app.register_blueprint(system_design_bp)
     app.register_blueprint(practice_bp)
+    from blueprints.parsing_drills import parsing_drills_bp
+    app.register_blueprint(parsing_drills_bp)
     from blueprints.devtools_lab import devtools_lab_bp
     app.register_blueprint(devtools_lab_bp)
     from blueprints.rest_api_trainer import rest_api_trainer_bp
