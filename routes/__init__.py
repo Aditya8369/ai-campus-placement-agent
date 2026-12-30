@@ -1587,8 +1587,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
-    from blueprints.pre_study_ritual import pre_study_ritual_bp
-    app.register_blueprint(pre_study_ritual_bp)
+    from blueprints.post_study_reflection import post_study_reflection_bp
+    app.register_blueprint(post_study_reflection_bp)
     from blueprints.mastery_velocity import mastery_velocity_bp
     app.register_blueprint(mastery_velocity_bp)
     from blueprints.burnout_risk import burnout_risk_bp
