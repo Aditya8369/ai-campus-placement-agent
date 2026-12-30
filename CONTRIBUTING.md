@@ -1027,3 +1027,27 @@ If you are on Windows without `make` installed, run the equivalent PowerShell co
 | `make test-js` | `npm test` |
 | `make lint` | `flake8 . ; black --check .` |
 | `make clean` | `python scripts/clean_local_artifacts.py --apply` |
+
+
+---
+
+## Working with AI Prompts
+
+When adding or modifying AI prompts, follow the project's prompt documentation standards.
+
+Before submitting a prompt-related pull request:
+
+1. Read the [Prompt Architecture and Maintenance Guide](docs/prompts.md).
+2. Review the [AI Prompt Catalog](docs/PROMPT_CATALOG.md).
+3. Document the prompt's purpose, required inputs, output schema, version, and known failure modes.
+4. Update the catalog whenever a prompt's behavior or interface changes.
+5. Add or update regression tests for prompt changes.
+6. Verify that documented placeholders and versions match the actual prompt implementation.
+
+Run the prompt documentation consistency test:
+
+```bash
+python -m unittest tests.test_prompt_catalog_docs -v
+```
+
+Do not submit undocumented prompt templates or change a prompt's output contract without reviewing its downstream consumers.
