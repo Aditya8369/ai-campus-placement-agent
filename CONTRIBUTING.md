@@ -16,6 +16,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Test Storage Isolation & Data Folder Guard](#test-storage-isolation--data-folder-guard)
+- [ResourceWarning Enforcement & Handle Cleanup](#resourcewarning-enforcement--handle-cleanup-3394)
 - [Base Template Inheritance & Allowlist Guard](#base-template-inheritance--allowlist-guard)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
@@ -603,6 +604,21 @@ def test_upload_cleanup(isolated_storage_paths):
     sample_upload = isolated_storage_paths.upload_dir / "sample.pdf"
     sample_upload.write_bytes(b"%PDF-1.4 ...")
 ```
+
+### ResourceWarning Enforcement & Handle Cleanup (#3394)
+
+`pyproject.toml` promotes `ResourceWarning` to a hard test error for all project modules, and CI runs the full diagnostics test suite in Python development mode (`PYTHONDEVMODE=1` / `python -X dev`). Reproduce locally with:
+
+```bash
+python -X dev -m pytest -v -W error::ResourceWarning tests/<your_test>.py
+```
+
+Common `ResourceWarning` fixes:
+
+- **Files (`unclosed file`)**: Always use `with open(...) as fh:` (or `Path(...).read_text()`), never bare `open(...).read()`.
+- **SQLite connections (`unclosed database`)**: Obtain connections via `db.connection` context managers/request teardown rather than bare `sqlite3.connect(...)`, and call `conn.close()` in `try/finally` if instantiating directly in a test.
+- **Sockets & HTTP responses (`unclosed socket`)**: Wrap `socket.socket(...)` / `urllib.request.urlopen(...)` in `with ...:` or `try/finally: close()`.
+- **Third-party library exceptions**: If an external dependency emits an unavoidable `ResourceWarning`, add a scoped `ignore::ResourceWarning:<package>(\\..*)?$` rule in `pyproject.toml` with a preceding `# Reason:` (and issue reference). Never add project packages to the allowlist.
 
 ### Base Template Inheritance & Allowlist Guard (#3410)
 
