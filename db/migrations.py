@@ -1551,6 +1551,89 @@ def _migration_026_roadmap_task_progress(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_027_student_value_feedback(cursor: sqlite3.Cursor) -> None:
+    """Create normalized student value feedback and recommendation issue report tables.
+
+    Privacy-by-design: stores only relational activity identifiers, controlled
+    taxonomies, and bounded optional feedback notes — never resume content,
+    uploaded files, AI prompts, or extracted profile records.
+    """
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS student_value_feedback (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            activity_type TEXT NOT NULL,
+            activity_id TEXT NOT NULL,
+            rating TEXT NOT NULL CHECK (rating IN ('up', 'down')),
+            follow_up_category TEXT NULL,
+            follow_up_text TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            deleted_at TEXT NULL,
+            FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE,
+            UNIQUE (student_id, activity_type, activity_id)
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_svf_student_created "
+        "ON student_value_feedback(student_id, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_svf_activity_rating "
+        "ON student_value_feedback(activity_type, rating, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_svf_active_created "
+        "ON student_value_feedback(deleted_at, created_at DESC)"
+    )
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS recommendation_issue_reports (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            activity_type TEXT NOT NULL,
+            activity_id TEXT NOT NULL,
+            recommendation_reference TEXT NOT NULL,
+            issue_category TEXT NOT NULL,
+            explanation TEXT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'under_review', 'resolved', 'dismissed')),
+            internal_admin_note TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            resolved_at TEXT NULL,
+            deleted_at TEXT NULL,
+            FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_rir_student_created "
+        "ON recommendation_issue_reports(student_id, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_rir_status_created "
+        "ON recommendation_issue_reports(status, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_rir_activity_ref "
+        "ON recommendation_issue_reports(activity_type, recommendation_reference)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_rir_category_created "
+        "ON recommendation_issue_reports(issue_category, created_at DESC)"
+    )
+
+
+def rollback_027_student_value_feedback(cursor: sqlite3.Cursor) -> None:
+    """Explicit rollback helper for migration 027_student_value_feedback."""
+    cursor.execute("DROP TABLE IF EXISTS recommendation_issue_reports")
+    cursor.execute("DROP TABLE IF EXISTS student_value_feedback")
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1590,6 +1673,7 @@ MIGRATIONS: List[Migration] = [
     Migration("025_user_timezone_and_streak_migration", "Store per-user timezone preference and migrate existing streak days without loss (#2949)", _migration_025_user_timezone_and_streak_migration),
     Migration("025_fts5_notes_questions", "Create FTS5 index and sync triggers for application notes and saved questions (#2954)", _migration_025_fts5_notes_questions),
     Migration("026_roadmap_task_progress", "Create persistent per-student roadmap task completion storage", _migration_026_roadmap_task_progress),
+    Migration("027_student_value_feedback", "Create normalized student value feedback and recommendation issue report tables", _migration_027_student_value_feedback),
 ]
 
 
