@@ -384,6 +384,16 @@ fail_under = 65
 show_missing = true
 skip_covered = false
 
+[tool.coverage.blueprint_report]
+# Per-blueprint warning threshold (%) evaluated on PRs touching blueprints/ or routes/ (#3395).
+threshold = 50.0
+# Modules excluded from per-blueprint warning checks (supports globs or exact paths).
+exclude = [
+    "routes/__init__.py",
+    "blueprints/__init__.py",
+]
+prefixes = ["blueprints/", "routes/"]
+
 [tool.mutation]
 # Recorded baseline mutation score and CI time budget for scoring & parsing (#2440)
 baseline_score_pct = 31.9
