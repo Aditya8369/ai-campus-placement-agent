@@ -335,3 +335,13 @@ The Placement Progress Tracker (`blueprints/placement_progress.py` + `utils/plac
 - **Reused Services:** `utils/aptitude_service.py`, `utils/readiness_timeline_service.py` (invoked with `ensure_table=False`), `utils/user_timezone_service.py`, `utils/utc_datetime.py`, `utils/demo_mode.py`, and `utils/api_error_schema.py`.
 - **Frontend:** `templates/placement_progress.html`, `static/css/placement_progress.css`, and `static/js/modules/placement-progress.js` reuse Chart.js 4.6.1 (SRI-pinned) and the Okabe-Ito colorblind-safe palette (`static/js/modules/chart_palette.js`).
 
+---
+
+## 8. Internship Relevance Score & Skill Gap Analysis Architecture
+
+Implemented via `utils/internship_relevance_service.py` and `blueprints/internship_relevance.py` without creating duplicate resume parsers, internship datasets, or database tables.
+
+- **Reused Components:** `utils/skill_alias_service.py` (`data/skill_aliases.json`), `utils/required_preferred_skills.py`, `utils/negated_skill_filter.py`, `utils/job_feed_service.py` (`data/campus_jobs.json`), `utils/job_dedup_expiration.py`, `data/learning_resources.json`, `analyses`, and `roadmap_task_progress` (optional save target).
+- **Caching:** Student-isolated LRU cache keyed by SHA-256 of `(algorithm_version, student_id, analysis_id, role, skills, project_hash, internship_id, requirements, description_hash)`.
+- **UI:** `templates/internship_match.html`, `templates/internship_match_detail.html`, `static/css/internship_relevance.css`, `static/js/modules/internship_relevance.js`, and integration buttons on `templates/internships.html`.
+
