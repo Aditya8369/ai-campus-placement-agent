@@ -11,6 +11,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Architecture Decision Records (ADRs)](#architecture-decision-records-adrs)
 - [Getting Started](#getting-started)
 - [Development Setup](#development-setup)
+  - [VS Code Setup](#vs-code-setup)
 - [Contributing Guidelines](#contributing-guidelines)
 - [Docstring Style & API Documentation](#docstring-style--api-documentation)
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
@@ -202,6 +203,19 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
    ```
 
    For details on secret scanning (Gitleaks), static AST analysis (Bandit), and managing false positives or baselines, refer to the [Secret Scanning & Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md). For Vulture/Deptry baseline management and false positives, see the [Dead Code & Dependency Hygiene Guide](docs/DEAD_CODE_AND_DEPENDENCIES.md).
+
+### VS Code Setup
+
+The repository includes shared, cross-platform workspace defaults in [`.vscode/`](.vscode/) for Windows, macOS, and Linux (without any user-specific paths or secrets):
+
+- [`.vscode/extensions.json`](.vscode/extensions.json): Recommended extensions for Python (`ms-python.python`, `ms-python.vscode-pylance`, `ms-python.debugpy`), formatting/linting (`ms-python.black-formatter`, `ms-python.flake8`, `charliermarsh.ruff`), Prettier, and TOML support. Open the repository in VS Code and click **Install All** when prompted (or run `Extensions: Show Recommended Extensions`).
+- [`.vscode/settings.json`](.vscode/settings.json): Automatically discovers `.venv` / `venv` inside the workspace root (`python.venvPath: "${workspaceFolder}"`), activates virtual environments in the integrated terminal, loads `.env`, enables **Test Explorer** with `pytest` (`--no-cov` so single-file runs do not trigger whole-repo coverage thresholds), and matches `pyproject.toml` formatting/linting widths (`black` `100`, `flake8` `127`).
+- [`.vscode/launch.json`](.vscode/launch.json): Ready-to-run **Run and Debug** (`Ctrl+Shift+D` / `Cmd+Shift+D`) configurations:
+  - **Flask: Run App (Debug)**: Launches `flask run --no-debugger --no-reload --host 127.0.0.1 --port 5000` with `FLASK_APP=app:app`, `APP_ENV=development`, Jinja template debugging enabled, and `.env` loaded. Set breakpoints in Python routes or HTML templates and press `F5`.
+  - **Pytest: Run Full Suite**: Runs and debugs `pytest -v --no-cov` with rate limiting disabled.
+  - **Pytest: Current File**: Runs and debugs only the currently open test file (`${file}`).
+
+To select your virtual environment explicitly on **Windows, macOS, or Linux**, create `.venv` as shown above, open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`), and run **Python: Select Interpreter** -> choose the `.venv` interpreter. Copy `.env.example` to `.env` before debugging so `FLASK_SECRET_KEY` and any optional keys load from your local `.env` file.
 
 ## Contributing Guidelines
 
