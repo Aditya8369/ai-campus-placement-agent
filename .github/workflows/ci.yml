@@ -339,6 +339,12 @@ jobs:
         run: |
           python scripts/validate_company_data.py --strict
 
+      - name: Validate Dataset Provenance Metadata & Freshness (#3397)
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/validate_dataset_provenance.py --github-annotations
+
       - name: Verify Data Dictionary Is Up To Date
         env:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}

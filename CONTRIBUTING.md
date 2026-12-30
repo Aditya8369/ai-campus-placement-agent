@@ -902,6 +902,57 @@ python scripts/check_resource_links.py --files data/learning_resources.json --re
   https://*.example.com/careers/*
   ```
 
+### Dataset Provenance & Review Metadata (#3397)
+
+Every dataset file under `data/` (`*.json` and `*.md`, excluding `data/schemas/*.schema.json`) must include provenance metadata recording **where it came from**, **its license**, and **when it was last reviewed**.
+
+#### Required Fields
+
+| Field | Format | Description |
+| :--- | :--- | :--- |
+| `source` | Non-empty string | Origin URL, careers/documentation portal, or curation provenance note |
+| `license` | Non-empty string | License identifier or terms (e.g. `MIT`, `CC-BY-4.0`) |
+| `last_reviewed` | `YYYY-MM-DD` | Strict ISO calendar date when the content was last verified |
+
+Placeholder values (`TODO`, `TBD`, `YYYY-MM-DD`, `unknown`, `n/a`) and future dates are rejected.
+
+#### Supported Metadata Formats
+
+1. **Sidecar file (recommended for all datasets, required for list-root JSONs and strict-schema JSONs):**
+   Create `<dataset_path>.meta.yml` alongside the dataset file (for example `data/companies.json.meta.yml` or `data/formula_sheets/analogies.md.meta.yml`):
+   ```yaml
+   source: "Curated from official company careers portals"
+   license: "MIT"
+   last_reviewed: "2026-12-30"
+   ```
+   Using `.meta.yml` keeps existing JSON schemas (`"additionalProperties": false`) and JSON globs clean.
+
+2. **Inline JSON `_metadata` block (or top-level provenance fields on non-strict JSON objects):**
+   ```json
+   {
+     "_metadata": {
+       "source": "AI Campus Placement Agent curated dataset",
+       "license": "MIT",
+       "last_reviewed": "2026-12-30"
+     },
+     "items": []
+   }
+   ```
+
+3. **Markdown YAML frontmatter:** Add `source`, `license`, and `last_reviewed` inside a leading `---` frontmatter block (when not using a `.meta.yml` sidecar).
+
+#### Staleness Policy & Local Validation
+
+- **Configurable threshold:** `[tool.datasets.provenance].max_age_days` in [`pyproject.toml`](pyproject.toml) (default: `180` days), overridable via `DATASET_MAX_AGE_DAYS` or `--max-age-days`.
+- **Warning-first CI gate:** `.github/workflows/ci.yml` runs `python scripts/validate_dataset_provenance.py --github-annotations`. Missing, incomplete, or malformed provenance metadata fails CI immediately (`exit 1`); `last_reviewed` dates older than `max_age_days` emit GitHub Actions warnings and a summary table first. Pass `--fail-on-stale` (or `DATASET_FAIL_ON_STALE=1`) to enforce stale review dates as errors:
+  ```bash
+  # Default warning-first check
+  python scripts/validate_dataset_provenance.py
+
+  # Strict enforcement including stale review dates
+  python scripts/validate_dataset_provenance.py --fail-on-stale --max-age-days 180
+  ```
+
 
 ## Pull Request Process
 
