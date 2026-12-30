@@ -321,6 +321,17 @@ erDiagram
 | `utils/` | Shared utilities: `gemini.py`, `database.py`, `feature_flags.py`, `pii_redactor.py`, `csrf.py`, `rate_limiter.py`. |
 | `db/` | Authoritative schema registry (`migrations.py`) and shared `connection.py`, plus domain repositories: `users`, `analyses`, `interviews`, `tracker`, `coding_practice`, `reports`, `streaks`, `cohorts`, `system`. |
 | `data/` | Static reference datasets: `companies.json`, `interview_questions.json`, `role_templates.json`, `schemas/`. |
-| `templates/` | Jinja2 templates: `dashboard.html`, `interview.html`, `admin_users.html`, `admin_feature_flags.html`. |
+| `templates/` | Jinja2 templates: `dashboard.html`, `interview.html`, `admin_users.html`, `admin_feature_flags.html`, `placement_progress.html`. |
 | `static/` | Frontend assets: CSS, modular JavaScript (`static/js/modules/`), and icons. |
 | `tests/` | Pytest automated test suites covering all routes, agents, schemas, and security controls. |
+
+---
+
+## 7. Placement Preparation Progress Tracker Architecture
+
+The Placement Progress Tracker (`blueprints/placement_progress.py` + `utils/placement_progress_service.py`) is a read-only aggregation layer over existing student-scoped tables (`analyses`, `interviews`, `interview_answers`, `coding_submissions`, `aptitude_attempts`, `gd_practice_attempts`, `student_streaks`, and optional `roadmap_week_checkpoints` / `student_learning_resource_progress`).
+
+- **Cross-Device Roadmap Sync:** Migration `026_roadmap_task_progress` adds `roadmap_task_progress` (registered in `db/migrations.py` and cascaded in `db/users.py`) to persist existing `localStorage` checkbox state (`roadmap_tasks_<analysis_id>`) via `POST /api/v1/placement-progress/roadmap/sync` while keeping browser-local storage backward-compatible.
+- **Reused Services:** `utils/aptitude_service.py`, `utils/readiness_timeline_service.py` (invoked with `ensure_table=False`), `utils/user_timezone_service.py`, `utils/utc_datetime.py`, `utils/demo_mode.py`, and `utils/api_error_schema.py`.
+- **Frontend:** `templates/placement_progress.html`, `static/css/placement_progress.css`, and `static/js/modules/placement-progress.js` reuse Chart.js 4.6.1 (SRI-pinned) and the Okabe-Ito colorblind-safe palette (`static/js/modules/chart_palette.js`).
+
