@@ -689,6 +689,8 @@ Responses enforce a strict `Content-Security-Policy` without `'unsafe-inline'` o
 
 ### Route Organization & Where to Add New Routes (#553, #2081)
 
+When modifying or adding Blueprint modules under `routes/` or `blueprints/`, pull requests automatically trigger the per-blueprint coverage report (`.github/workflows/blueprint-coverage.yml` / `scripts/blueprint_coverage_report.py`). See [Test Coverage & Threshold Guide](docs/COVERAGE_GUIDE.md#per-blueprint-coverage-report-3395) for configuring the warning `threshold` and excluding a module in `pyproject.toml`.
+
 The application uses an **application factory** (`create_app(config_override=None)` in [`routes/__init__.py`](routes/__init__.py)) and groups endpoints into modular Flask Blueprints under `routes/`. **`app.py` is a thin entry point** exporting `create_app` and `app = create_app()` — never add `@app.route(...)` or `@app.cli.command(...)` definitions directly to `app.py`.
 
 When adding or modifying routes, place them in the matching feature Blueprint (grouped around the five core functional areas plus supporting modules):
