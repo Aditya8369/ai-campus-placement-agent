@@ -340,11 +340,11 @@ jobs:
         run: |
           python scripts/validate_company_data.py --strict
 
-      - name: Audit User-Scoped SQLite Query Plans (#3401)
+      - name: Validate Dataset Provenance Metadata & Freshness (#3397)
         env:
-          FLASK_SECRET_KEY: ci-query-plan-audit-token-2026
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: |
-          python scripts/audit_query_plans.py --users 10 --rows-per-user 20 --iterations 1
+          python scripts/validate_dataset_provenance.py --github-annotations
 
       - name: Verify Data Dictionary Is Up To Date
         env:

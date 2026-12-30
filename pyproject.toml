@@ -441,3 +441,8 @@ category = "parsing"
 module = "utils/resume_section_completeness.py"
 tests = ["tests/test_resume_fixtures_1991.py"]
 category = "parsing"
+
+[tool.datasets.provenance]
+# Maximum age (in days) since `last_reviewed` before CI flags a dataset as stale (#3397).
+# CI starts in warning-first mode (`--warn-on-stale`); pass `--fail-on-stale` to enforce strictly.
+max_age_days = 180
