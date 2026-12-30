@@ -1551,87 +1551,26 @@ def _migration_026_roadmap_task_progress(cursor: sqlite3.Cursor) -> None:
     )
 
 
-def _migration_027_student_value_feedback(cursor: sqlite3.Cursor) -> None:
-    """Create normalized student value feedback and recommendation issue report tables.
-
-    Privacy-by-design: stores only relational activity identifiers, controlled
-    taxonomies, and bounded optional feedback notes — never resume content,
-    uploaded files, AI prompts, or extracted profile records.
-    """
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS student_value_feedback (
-            id TEXT PRIMARY KEY,
-            student_id TEXT NOT NULL,
-            activity_type TEXT NOT NULL,
-            activity_id TEXT NOT NULL,
-            rating TEXT NOT NULL CHECK (rating IN ('up', 'down')),
-            follow_up_category TEXT NULL,
-            follow_up_text TEXT NULL,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            deleted_at TEXT NULL,
-            FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE,
-            UNIQUE (student_id, activity_type, activity_id)
-        )
-        """
+def _migration_027_user_scoped_query_indexes(cursor: sqlite3.Cursor) -> None:
+    """Add missing indexes on user-scoped tables identified via EXPLAIN QUERY PLAN (#3401)."""
+    index_statements = (
+        "CREATE INDEX IF NOT EXISTS idx_email_verif_tokens_user ON email_verification_tokens (user_id, used_at, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_pwd_reset_tokens_user ON password_reset_tokens (user_id, used_at, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_batch_comparisons_student_created ON batch_comparisons (student_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_analysis_cache_student ON analysis_cache (student_id, expires_at)",
+        "CREATE INDEX IF NOT EXISTS idx_section_feedback_user ON analysis_section_feedback (user_id, analysis_id)",
+        "CREATE INDEX IF NOT EXISTS idx_job_app_contacts_student ON job_application_contacts (student_id, application_id)",
+        "CREATE INDEX IF NOT EXISTS idx_peer_goals_creator ON peer_group_goals (created_by_student_id, group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_qa_questions_author ON placement_qa_questions (author_user_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_qa_answers_author ON placement_qa_answers (author_user_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_qa_votes_voter ON placement_qa_votes (voter_user_id, target_type, target_id)",
+        "CREATE INDEX IF NOT EXISTS idx_qa_reports_reporter ON placement_qa_reports (reporter_user_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_deprecated_metrics_user_ts ON deprecated_api_metrics (user_id, timestamp DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_shared_reports_student_analysis ON shared_reports (student_id, analysis_id, is_active, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_secure_shared_reports_student_analysis ON secure_shared_reports (student_id, analysis_id, created_at DESC)",
     )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_svf_student_created "
-        "ON student_value_feedback(student_id, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_svf_activity_rating "
-        "ON student_value_feedback(activity_type, rating, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_svf_active_created "
-        "ON student_value_feedback(deleted_at, created_at DESC)"
-    )
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS recommendation_issue_reports (
-            id TEXT PRIMARY KEY,
-            student_id TEXT NOT NULL,
-            activity_type TEXT NOT NULL,
-            activity_id TEXT NOT NULL,
-            recommendation_reference TEXT NOT NULL,
-            issue_category TEXT NOT NULL,
-            explanation TEXT NULL,
-            status TEXT NOT NULL DEFAULT 'pending'
-                CHECK (status IN ('pending', 'under_review', 'resolved', 'dismissed')),
-            internal_admin_note TEXT NULL,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            resolved_at TEXT NULL,
-            deleted_at TEXT NULL,
-            FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE
-        )
-        """
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_rir_student_created "
-        "ON recommendation_issue_reports(student_id, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_rir_status_created "
-        "ON recommendation_issue_reports(status, created_at DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_rir_activity_ref "
-        "ON recommendation_issue_reports(activity_type, recommendation_reference)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_rir_category_created "
-        "ON recommendation_issue_reports(issue_category, created_at DESC)"
-    )
-
-
-def rollback_027_student_value_feedback(cursor: sqlite3.Cursor) -> None:
-    """Explicit rollback helper for migration 027_student_value_feedback."""
-    cursor.execute("DROP TABLE IF EXISTS recommendation_issue_reports")
-    cursor.execute("DROP TABLE IF EXISTS student_value_feedback")
+    for stmt in index_statements:
+        cursor.execute(stmt)
 
 
 MIGRATIONS: List[Migration] = [
@@ -1673,7 +1612,7 @@ MIGRATIONS: List[Migration] = [
     Migration("025_user_timezone_and_streak_migration", "Store per-user timezone preference and migrate existing streak days without loss (#2949)", _migration_025_user_timezone_and_streak_migration),
     Migration("025_fts5_notes_questions", "Create FTS5 index and sync triggers for application notes and saved questions (#2954)", _migration_025_fts5_notes_questions),
     Migration("026_roadmap_task_progress", "Create persistent per-student roadmap task completion storage", _migration_026_roadmap_task_progress),
-    Migration("027_student_value_feedback", "Create normalized student value feedback and recommendation issue report tables", _migration_027_student_value_feedback),
+    Migration("027_user_scoped_query_indexes", "Add missing composite indexes on user-scoped tables (#3401)", _migration_027_user_scoped_query_indexes),
 ]
 
 
