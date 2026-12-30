@@ -1524,6 +1524,33 @@ def _migration_025_fts5_notes_questions(cursor: sqlite3.Cursor) -> None:
     ensure_fts5_search_index(conn)
 
 
+def _migration_026_roadmap_task_progress(cursor: sqlite3.Cursor) -> None:
+    """Create persistent per-student roadmap task completion state synced from analysis checklists."""
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS roadmap_task_progress (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            analysis_id TEXT NOT NULL,
+            task_id TEXT NOT NULL,
+            completed INTEGER NOT NULL DEFAULT 1,
+            completed_at TIMESTAMP NULL,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (analysis_id) REFERENCES analyses (id) ON DELETE CASCADE,
+            UNIQUE (student_id, analysis_id, task_id)
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_roadmap_task_progress_student_analysis "
+        "ON roadmap_task_progress(student_id, analysis_id)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_roadmap_task_progress_student_updated "
+        "ON roadmap_task_progress(student_id, updated_at DESC)"
+    )
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1562,6 +1589,7 @@ MIGRATIONS: List[Migration] = [
     Migration("025_practice_question_history", "Create per-student practice question exposure history & preferences tables (#2943)", _migration_025_practice_question_history),
     Migration("025_user_timezone_and_streak_migration", "Store per-user timezone preference and migrate existing streak days without loss (#2949)", _migration_025_user_timezone_and_streak_migration),
     Migration("025_fts5_notes_questions", "Create FTS5 index and sync triggers for application notes and saved questions (#2954)", _migration_025_fts5_notes_questions),
+    Migration("026_roadmap_task_progress", "Create persistent per-student roadmap task completion storage", _migration_026_roadmap_task_progress),
 ]
 
 

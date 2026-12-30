@@ -204,6 +204,13 @@ function initApplicationsTracker() {
     const filterEndDate = document.getElementById("filterEndDate");
     const btnResetDateRange = document.getElementById("btnResetDateRange");
 
+    const appsRequestGuard =
+        typeof window !== "undefined" &&
+        window.SkeletonLoader &&
+        typeof window.SkeletonLoader.createRequestGuard === "function"
+            ? window.SkeletonLoader.createRequestGuard()
+            : null;
+
     async function refreshApplications() {
         const startVal = filterStartDate ? filterStartDate.value.trim() : "";
         const endVal = filterEndDate ? filterEndDate.value.trim() : "";
@@ -227,13 +234,40 @@ function initApplicationsTracker() {
         if (btnClearSearch) {
             btnClearSearch.classList.toggle("d-none", !currentSearchQuery);
         }
-        const resp = await fetch(`/api/applications?${params.toString()}`);
-        const data = await resp.json();
-        if (!resp.ok || !data.success) {
-            showAlert("danger", data.error || "Invalid filter parameters.");
-            return;
+
+        const req = appsRequestGuard ? appsRequestGuard.next() : null;
+        if (tableBody && typeof window !== "undefined" && window.SkeletonLoader) {
+            window.SkeletonLoader.show(tableBody, "table", {
+                rows: 5,
+                cols: 7,
+                tableBodyMode: true,
+                label: "Loading applications...",
+            });
         }
-        renderRows(data.applications);
+
+        try {
+            const resp = await fetch(`/api/applications?${params.toString()}`, {
+                signal: req ? req.signal : undefined,
+            });
+            const data = await resp.json();
+            if (req && !req.isCurrent()) return;
+            if (!resp.ok || !data.success) {
+                if (tableBody && typeof window !== "undefined" && window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(
+                        tableBody,
+                        data.error || "Unable to load applications. Please try again.",
+                        refreshApplications,
+                        { cols: 7, tableBodyMode: true }
+                    );
+                } else {
+                    showAlert("danger", data.error || "Invalid filter parameters.");
+                }
+                return;
+            }
+            if (tableBody && typeof window !== "undefined" && window.SkeletonLoader) {
+                window.SkeletonLoader.hide(tableBody);
+            }
+            renderRows(data.applications);
             const counts = data.stage_counts || {};
             const setStat = (id, val) => {
                 const el = document.getElementById(id);
@@ -245,6 +279,18 @@ function initApplicationsTracker() {
             setStat("stat-interview", counts.Interview ?? 0);
             setStat("stat-selected", counts.Selected ?? 0);
             setStat("stat-rejected", counts.Rejected ?? 0);
+        } catch (err) {
+            if ((req && !req.isCurrent()) || (err && err.name === "AbortError")) return;
+            if (tableBody && typeof window !== "undefined" && window.SkeletonLoader) {
+                window.SkeletonLoader.showError(
+                    tableBody,
+                    "Unable to load applications. Please try again.",
+                    refreshApplications,
+                    { cols: 7, tableBodyMode: true }
+                );
+            } else {
+                showAlert("danger", "Unable to load applications. Please try again.");
+            }
         }
     }
 
