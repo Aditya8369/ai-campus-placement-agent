@@ -1587,6 +1587,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(study_ritual_bp)
     app.register_blueprint(jobs_bp)
     app.register_blueprint(reports_bp)
+    from blueprints.burnout_risk import burnout_risk_bp
+    app.register_blueprint(burnout_risk_bp)
     from blueprints.tpo_analytics import tpo_analytics_bp
     app.register_blueprint(tpo_analytics_bp)
     from blueprints.weekly_review import weekly_review_bp
