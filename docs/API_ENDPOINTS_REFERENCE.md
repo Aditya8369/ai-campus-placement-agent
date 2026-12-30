@@ -65,33 +65,34 @@ All tracker routes enforce authenticated student ownership via the signed Flask 
 
 ---
 
-## 3. Internship Relevance Score & Skill Gap Analysis (`blueprints/internship_relevance.py`)
+## 3. Duplicate Job/Internship Application Detection (`utils/application_duplicate_service.py`)
 
-Deterministic decision-support engine comparing internships against a student's selected resume analysis, declared skills, or target role. Low-score internships are never hidden and applications are never blocked.
+Checks student-scoped records in `job_applications` before inserting a new application across `POST /applications`, `POST /api/applications`, and `POST /api/internships/saved/<saved_id>/convert`. Never modifies, merges, or deletes existing records and never permanently blocks legitimate separate applications.
 
 ### Endpoints
 
-| Method | Path | Description | Auth / CSRF |
+| Method | Path | Behavior | Auth / CSRF |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/internship-match` | Dedicated relevance & multi-internship comparison dashboard (`templates/internship_match.html`). | Public (resume selector requires session) |
-| `GET` | `/internship-match/<internship_id>` | Detailed skill match breakdown, eligibility requirements, and learning roadmap (`templates/internship_match_detail.html`). | Public / Session |
-| `GET` | `/api/v1/internships/profile` | Resolves provenance-tracked student skill profile and owned resume versions. | Session (`401`) |
-| `GET` | `/api/v1/internships/relevance` | Lists internships with deterministic relevance scores (`analysis_id`, `role`, `skills`, `location`, `role_filter`, `sort`). | Optional Session (`403` on cross-student ID) |
-| `GET` | `/api/v1/internships/<internship_id>/analysis` | Detailed relevance breakdown, matched/missing/insufficient-evidence skills, eligibility warnings, and roadmap. | Optional Session |
-| `POST` | `/api/v1/internships/relevance/calculate` | Calculates explainable relevance for a custom/pasted internship description. | Optional Session + `X-CSRFToken` |
-| `POST` | `/api/v1/internships/compare` | Side-by-side comparison for 2–5 internships. | Optional Session + `X-CSRFToken` |
-| `POST` | `/api/v1/internships/<internship_id>/save-roadmap` | Persists missing-skill improvement tasks into `roadmap_task_progress` for an owned analysis. | Session + `X-CSRFToken` |
+| `POST` | `/api/applications` | Validates payload, checks duplicates for authenticated student, returns `409` warning with signed `confirmation_token` or `201` on create/confirmed create. | Session (`401`), `403` on mismatched `student_id`, CSRF |
+| `POST` | `/applications` | Same server-side duplicate gate; JSON/AJAX requests receive `409` JSON, plain HTML form posts re-render `applications.html` (`409`) with preserved fields and Cancel/Continue Anyway controls. | Session, `403` on mismatched `student_id`, CSRF |
+| `POST` | `/api/internships/saved/<saved_id>/convert` | Checks duplicates against `(company_name, title, application_date)` (defaults to today's ISO date) before converting a saved internship into `job_applications`. | Session (`401`), `403` on mismatched `student_id`, CSRF |
 
-### Scoring Formula (`ALGORITHM_VERSION = "1.0.0"`)
+### Match Levels & Normalization
 
-- Base weights: Required Skill Coverage `0.60`, Preferred Skill Coverage `0.20`, Role Alignment `0.10`, Project/Experience Evidence `0.10`.
-- When optional categories are unavailable (e.g., no preferred skills listed or no project entries present), their weight is redistributed proportionally across available components instead of penalizing the student.
-- Normalization reuses `utils.skill_alias_service` (`data/skill_aliases.json`) with explicit non-equivalence guardrails (`Python != Java`, `Java != JavaScript`, `MySQL != MongoDB`, `HTML != React`, `C != C++ != C# != CSS`).
-- Student-isolated in-memory cache invalidates automatically on profile, resume version, internship requirements, or `ALGORITHM_VERSION` change.
-- Always presented with the disclaimer that the score reflects estimated skill/role alignment, not selection probability.
+- **Company & Role normalization:** NFKC Unicode normalization, trim, lowercase, replace harmless separator punctuation with spaces, collapse repeated spaces. Meaningful distinctions (e.g., `Frontend Developer` vs `Backend Developer`, `C++` vs `C`, `SDE-1` vs `SDE-2`) are preserved.
+- **Date normalization:** Parses ISO `YYYY-MM-DD`, ISO timestamps, `DD/MM/YYYY`, `DD Mon YYYY`, etc. into canonical `YYYY-MM-DD`. Missing or invalid dates return `None` and never silently match a known date.
+- **`high` (`matched_fields: ["company", "role", "application_date"]`):** Normalized company, role, and valid calendar date all match.
+- **`possible` (`matched_fields: ["company", "role"]`):** Normalized company and role match, but at least one date is missing or cannot be reliably compared.
+- **Not a duplicate:** Different company, different role, or two valid calendar dates that differ.
+
+### Confirmation Token Flow
+
+- `409` response includes `success: false`, `possible_duplicate: true`, `requires_confirmation: true`, `match_level`, `matched_fields`, sanitized `existing_application` (`id`, `company`, `role`, `application_date`, `status` only), `new_application`, optional `date_comparison_note`, `confirmation_token`, and `message`.
+- Resubmit the exact validated payload with `duplicate_confirmation_token` (or `confirmation_token`) to create a separate record. Tokens are HMAC-SHA256 signed with `SECRET_KEY`, time-limited (default 10 minutes), bound to `(student_id, norm_company, norm_role, norm_date)`, and single-use within the worker process to prevent double-submit duplicates.
+- Validation and ownership checks always re-run on confirmed requests.
 
 ### Testing
 
-- Backend / Accuracy / Cache / API: `pytest --noconftest --no-cov tests/test_internship_relevance.py -v`
-- Frontend: `npx vitest run tests/js/unit/internship_relevance.test.mjs`
+- Backend / Security / SQL translation: `.venv/Scripts/python.exe -m pytest --noconftest --no-cov tests/test_application_duplicate_detection.py -v`
+- Frontend: `npx vitest run tests/js/unit/application_duplicate_guard.test.mjs`
 
