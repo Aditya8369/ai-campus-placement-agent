@@ -1600,8 +1600,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(admin_bp)
     from blueprints.placement_broadcast import placement_broadcast_bp
     app.register_blueprint(placement_broadcast_bp)
-    from blueprints.internship_relevance import internship_relevance_bp
-    app.register_blueprint(internship_relevance_bp)
+    from blueprints.student_value_feedback import student_value_feedback_bp
+    app.register_blueprint(student_value_feedback_bp)
     app.register_blueprint(api_bp)
     from blueprints.distraction_analyzer import distraction_analyzer_bp
     app.register_blueprint(distraction_analyzer_bp)

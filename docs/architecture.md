@@ -337,11 +337,10 @@ The Placement Progress Tracker (`blueprints/placement_progress.py` + `utils/plac
 
 ---
 
-## 8. Internship Relevance Score & Skill Gap Analysis Architecture
+## 8. Student Value Feedback & Platform Improvement Architecture
 
-Implemented via `utils/internship_relevance_service.py` and `blueprints/internship_relevance.py` without creating duplicate resume parsers, internship datasets, or database tables.
+The Student Value Feedback system (`blueprints/student_value_feedback.py` + `utils/student_value_feedback_service.py`) complements (without replacing) existing specialized feedback modules (`utils/analysis_feedback_service.py`, `utils/section_feedback.py`, `blueprints/post_drive_feedback.py`, and `blueprints/rejection_feedback.py`).
 
-- **Reused Components:** `utils/skill_alias_service.py` (`data/skill_aliases.json`), `utils/required_preferred_skills.py`, `utils/negated_skill_filter.py`, `utils/job_feed_service.py` (`data/campus_jobs.json`), `utils/job_dedup_expiration.py`, `data/learning_resources.json`, `analyses`, and `roadmap_task_progress` (optional save target).
-- **Caching:** Student-isolated LRU cache keyed by SHA-256 of `(algorithm_version, student_id, analysis_id, role, skills, project_hash, internship_id, requirements, description_hash)`.
-- **UI:** `templates/internship_match.html`, `templates/internship_match_detail.html`, `static/css/internship_relevance.css`, `static/js/modules/internship_relevance.js`, and integration buttons on `templates/internships.html`.
-
+- **Schema:** Migration `027_student_value_feedback` (`db/migrations.py`) adds `student_value_feedback` and `recommendation_issue_reports` with `users(id)` `ON DELETE CASCADE` foreign keys, SQLite/PostgreSQL compatible types, soft deletion (`deleted_at` + text scrubbing), and targeted indexes.
+- **Reused Utilities:** `db.connection.create_connection`, `db.connection.is_integrity_error`, `utils.section_feedback` (`EMAIL_RE`, `PHONE_RE`), `utils.api_error_schema`, `utils.rate_limiter`, `utils.demo_mode`, `utils.utc_datetime`, `routes.admin._is_admin_request_authorized`, and `static/js/modules/chart_palette.js`.
+- **UI Components:** `templates/components/feedback_widget.html`, `templates/components/feedback_report_modal.html`, `templates/my_feedback.html`, `templates/admin_student_feedback.html`, `static/css/student_value_feedback.css`, and ES modules `student_value_feedback.js`, `my_feedback.js`, `admin_student_feedback.js`.

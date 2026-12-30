@@ -16,7 +16,7 @@
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/components/skeleton.css') }}" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/application_duplicate_guard.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/student_value_feedback.css') }}" rel="stylesheet">
   <script src="{{ url_for('static', filename='js/table_density.js') }}"></script>
   {% include "_brand_head.html" %}
 </head>
@@ -661,6 +661,9 @@
       })();
     </script>
   </section>
+  {% with svf_activity_type='application_workflow', svf_activity_id='applications-hub', svf_heading='Was this application workflow helpful?' %}
+    {% include "components/feedback_widget.html" %}
+  {% endwith %}
 </main>
 
 <!-- Import Applications Modal -->
@@ -2153,76 +2156,7 @@
       </div>
     </div>
   </section>
-  <script type="module">
-    import { submitApplicationWithDuplicateGuard } from "{{ url_for('static', filename='js/modules/application_duplicate_guard.js') }}";
-
-    const newAppForm = document.getElementById("newAppForm");
-    if (newAppForm) {
-      let inFlight = false;
-      newAppForm.addEventListener("submit", async (event) => {
-        if (!navigator.onLine) return; // Handled by tracker_offline.js
-        event.preventDefault();
-        if (inFlight) return;
-
-        const submitBtn = newAppForm.querySelector('button[type="submit"]');
-        const originalText = submitBtn ? submitBtn.textContent : "";
-        const modalEl = document.getElementById("newApplicationModal");
-        const getNewModal = () =>
-          modalEl && window.bootstrap?.Modal ? window.bootstrap.Modal.getOrCreateInstance(modalEl) : null;
-
-        const formData = new FormData(newAppForm);
-        const payload = Object.fromEntries(formData.entries());
-        const csrfToken =
-          document.querySelector('meta[name="csrf-token"]')?.content || payload.csrf_token || "";
-        delete payload.csrf_token;
-        delete payload.student_id;
-
-        inFlight = true;
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = "Saving...";
-        }
-
-        const setInlineError = (message) => {
-          const banner = document.getElementById("trackerAlertBanner");
-          if (banner) {
-            banner.className = "alert alert-danger";
-            banner.textContent = message;
-          }
-        };
-
-        try {
-          await submitApplicationWithDuplicateGuard({
-            url: "/api/applications",
-            payload,
-            csrfToken,
-            onBeforeWarning: () => {
-              getNewModal()?.hide();
-            },
-            onCancel: () => {
-              // Restore modal with all entered values preserved.
-              getNewModal()?.show();
-            },
-            onSuccess: () => {
-              newAppForm.reset();
-              getNewModal()?.hide();
-              window.location.reload();
-            },
-            onError: (message) => {
-              setInlineError(message);
-              getNewModal()?.hide();
-            },
-          });
-        } finally {
-          inFlight = false;
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = originalText || "Save Application";
-          }
-        }
-      });
-    }
-  </script>
+  <script type="module" src="{{ url_for('static', filename='js/modules/student_value_feedback.js') }}"></script>
 </body>
 
 </html>
