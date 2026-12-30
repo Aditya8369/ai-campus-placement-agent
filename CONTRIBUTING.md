@@ -11,11 +11,13 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Architecture Decision Records (ADRs)](#architecture-decision-records-adrs)
 - [Getting Started](#getting-started)
 - [Development Setup](#development-setup)
+  - [VS Code Setup](#vs-code-setup)
 - [Contributing Guidelines](#contributing-guidelines)
 - [Docstring Style & API Documentation](#docstring-style--api-documentation)
 - [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Reusable Test Data Factories](#reusable-test-data-factories)
 - [Test Storage Isolation & Data Folder Guard](#test-storage-isolation--data-folder-guard)
+- [ResourceWarning Enforcement & Handle Cleanup](#resourcewarning-enforcement--handle-cleanup-3394)
 - [Base Template Inheritance & Allowlist Guard](#base-template-inheritance--allowlist-guard)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
@@ -203,6 +205,19 @@ Whenever you add, remove, or upgrade a package in `requirements.txt`:
 
    For details on secret scanning (Gitleaks), static AST analysis (Bandit), and managing false positives or baselines, refer to the [Secret Scanning & Static Security Analysis Guide](docs/STATIC_SECURITY_ANALYSIS.md). For Vulture/Deptry baseline management and false positives, see the [Dead Code & Dependency Hygiene Guide](docs/DEAD_CODE_AND_DEPENDENCIES.md).
 
+### VS Code Setup
+
+The repository includes shared, cross-platform workspace defaults in [`.vscode/`](.vscode/) for Windows, macOS, and Linux (without any user-specific paths or secrets):
+
+- [`.vscode/extensions.json`](.vscode/extensions.json): Recommended extensions for Python (`ms-python.python`, `ms-python.vscode-pylance`, `ms-python.debugpy`), formatting/linting (`ms-python.black-formatter`, `ms-python.flake8`, `charliermarsh.ruff`), Prettier, and TOML support. Open the repository in VS Code and click **Install All** when prompted (or run `Extensions: Show Recommended Extensions`).
+- [`.vscode/settings.json`](.vscode/settings.json): Automatically discovers `.venv` / `venv` inside the workspace root (`python.venvPath: "${workspaceFolder}"`), activates virtual environments in the integrated terminal, loads `.env`, enables **Test Explorer** with `pytest` (`--no-cov` so single-file runs do not trigger whole-repo coverage thresholds), and matches `pyproject.toml` formatting/linting widths (`black` `100`, `flake8` `127`).
+- [`.vscode/launch.json`](.vscode/launch.json): Ready-to-run **Run and Debug** (`Ctrl+Shift+D` / `Cmd+Shift+D`) configurations:
+  - **Flask: Run App (Debug)**: Launches `flask run --no-debugger --no-reload --host 127.0.0.1 --port 5000` with `FLASK_APP=app:app`, `APP_ENV=development`, Jinja template debugging enabled, and `.env` loaded. Set breakpoints in Python routes or HTML templates and press `F5`.
+  - **Pytest: Run Full Suite**: Runs and debugs `pytest -v --no-cov` with rate limiting disabled.
+  - **Pytest: Current File**: Runs and debugs only the currently open test file (`${file}`).
+
+To select your virtual environment explicitly on **Windows, macOS, or Linux**, create `.venv` as shown above, open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`), and run **Python: Select Interpreter** -> choose the `.venv` interpreter. Copy `.env.example` to `.env` before debugging so `FLASK_SECRET_KEY` and any optional keys load from your local `.env` file.
+
 ## Contributing Guidelines
 
 ### What Can I Contribute?
@@ -318,6 +333,18 @@ python scripts/generate_data_dictionary.py --check
 ```
 
 All schema changes are registered sequentially in `db/migrations.py` (`MIGRATIONS`). To ensure upgrading existing populated databases never breaks or drops data (#1143), SQL schema snapshots with sample rows live under `tests/fixtures/schema_snapshots/` and are verified in CI via `tests/test_migration_upgrade_snapshots.py`.
+
+#### Migration Numbering, Ordering & Idempotency Convention (#3400)
+
+Because parallel pull requests can accidentally reuse the same migration version or leave numbering gaps, follow this convention whenever adding a migration:
+
+1. **Find the next free number**: Run `python scripts/check_migrations.py --next-number` after pulling `upstream/main` to get the next unused 3-digit zero-padded prefix (e.g. `027_your_change`).
+2. **Append monotonically in `db/migrations.py` (`MIGRATIONS`)**: New entries must use unique consecutive numbers (`027`, `028`, `029`, ...) and appear in ascending numeric order with no gaps or duplicate prefixes. Historical pre-#3400 merged duplicates (`023`, `024`, `025`) remain frozen in `LEGACY_DUPLICATE_GROUPS` for backward compatibility and must not be reused.
+3. **Write idempotent DDL/DML**: Every migration must succeed cleanly if run on an empty database, on previous-version snapshot databases, and when re-executed after partial or full application (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, guarded `ALTER TABLE ... ADD COLUMN` via `get_table_columns`, `INSERT OR IGNORE`).
+4. **Run the CI migration check locally** before pushing (CI fails automatically on duplicates, gaps, out-of-order entries, or non-idempotent migrations and prints conflicting names plus the suggested next free number):
+   ```bash
+   python scripts/check_migrations.py
+   ```
 
 #### Adding a Snapshot When a Release Changes the Schema
 1. **Create a pre-upgrade SQL fixture** in `tests/fixtures/schema_snapshots/` (for example, `v021_release_baseline.sql`) before applying the new release's migrations:
@@ -604,6 +631,21 @@ def test_upload_cleanup(isolated_storage_paths):
     sample_upload.write_bytes(b"%PDF-1.4 ...")
 ```
 
+### ResourceWarning Enforcement & Handle Cleanup (#3394)
+
+`pyproject.toml` promotes `ResourceWarning` to a hard test error for all project modules, and CI runs the full diagnostics test suite in Python development mode (`PYTHONDEVMODE=1` / `python -X dev`). Reproduce locally with:
+
+```bash
+python -X dev -m pytest -v -W error::ResourceWarning tests/<your_test>.py
+```
+
+Common `ResourceWarning` fixes:
+
+- **Files (`unclosed file`)**: Always use `with open(...) as fh:` (or `Path(...).read_text()`), never bare `open(...).read()`.
+- **SQLite connections (`unclosed database`)**: Obtain connections via `db.connection` context managers/request teardown rather than bare `sqlite3.connect(...)`, and call `conn.close()` in `try/finally` if instantiating directly in a test.
+- **Sockets & HTTP responses (`unclosed socket`)**: Wrap `socket.socket(...)` / `urllib.request.urlopen(...)` in `with ...:` or `try/finally: close()`.
+- **Third-party library exceptions**: If an external dependency emits an unavoidable `ResourceWarning`, add a scoped `ignore::ResourceWarning:<package>(\\..*)?$` rule in `pyproject.toml` with a preceding `# Reason:` (and issue reference). Never add project packages to the allowlist.
+
 ### Base Template Inheritance & Allowlist Guard (#3410)
 
 All new page templates must start with `{% extends "base.html" %}` and place page markup inside `{% block content %}` (with page scripts inside `{% block scripts %}`) so every route automatically receives `_theme_head.html` theme initialization, the `csrf-token` meta tag, `.skip-link`, consistent navbar/mobile nav, and footer links.
@@ -688,6 +730,8 @@ Responses enforce a strict `Content-Security-Policy` without `'unsafe-inline'` o
 - **CI Verification**: Run `pytest tests/test_strict_csp_3409.py -v` (or `python3 -m unittest tests.test_strict_csp_3409 -v`) before opening a PR.
 
 ### Route Organization & Where to Add New Routes (#553, #2081)
+
+When modifying or adding Blueprint modules under `routes/` or `blueprints/`, pull requests automatically trigger the per-blueprint coverage report (`.github/workflows/blueprint-coverage.yml` / `scripts/blueprint_coverage_report.py`). See [Test Coverage & Threshold Guide](docs/COVERAGE_GUIDE.md#per-blueprint-coverage-report-3395) for configuring the warning `threshold` and excluding a module in `pyproject.toml`.
 
 The application uses an **application factory** (`create_app(config_override=None)` in [`routes/__init__.py`](routes/__init__.py)) and groups endpoints into modular Flask Blueprints under `routes/`. **`app.py` is a thin entry point** exporting `create_app` and `app = create_app()` — never add `@app.route(...)` or `@app.cli.command(...)` definitions directly to `app.py`.
 
