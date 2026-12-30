@@ -709,6 +709,17 @@ Use the Blueprint decorator for your area (e.g. `@resume_bp.route("/path")`, `@i
 
 For isolated tests or custom app configurations, instantiate an app with `create_app({"TESTING": True, ...})` (or use the `app` / `app_factory` / `client` fixtures in [`tests/conftest.py`](tests/conftest.py)).
 
+### Blueprint Completeness Audit (#3402)
+
+Every Flask blueprint in `blueprints/` or `routes/` is checked on pull requests by [`.github/workflows/blueprint-completeness.yml`](.github/workflows/blueprint-completeness.yml) (`python scripts/audit_blueprints.py`) for four requirements:
+
+1. **Test module (`test_module`)**: A matching test suite in `tests/test_*.py` exercising the blueprint.
+2. **Base template (`base_template`)**: At least one rendered template under `templates/` using `{% extends "base.html" %}`.
+3. **Navigation or feature registry (`nav_or_registry`)**: Registered in [`utils/tools_registry.py`](utils/tools_registry.py) (`TOOLS_REGISTRY`) or linked from [`templates/base.html`](templates/base.html).
+4. **Documentation (`docs_entry`)**: Mentioned in `docs/*.md`, `README.md`, or `CONTRIBUTING.md`.
+
+Known legacy/API-only exceptions live in one file — [`data/blueprint_audit_exceptions.json`](data/blueprint_audit_exceptions.json) — with explicit reasons. See [docs/BLUEPRINT_COMPLETENESS_CHECK.md](docs/BLUEPRINT_COMPLETENESS_CHECK.md) for the full how-to-fix checklist and local commands (`python scripts/audit_blueprints.py`).
+
 ## Contributing Company Interview Preparation Guides
 
 We welcome contributions of new company interview guides, hiring process breakdowns, commonly asked questions, and verified campus recruitment criteria.
