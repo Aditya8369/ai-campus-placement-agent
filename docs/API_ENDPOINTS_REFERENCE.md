@@ -65,30 +65,33 @@ All tracker routes enforce authenticated student ownership via the signed Flask 
 
 ---
 
-## 3. Company Information Issue Reporting & Maintainer Review (`blueprints/company_reports.py`)
+## 3. Internship Relevance Score & Skill Gap Analysis (`blueprints/internship_relevance.py`)
 
-Allows authenticated students to privately report inaccurate, outdated, or broken company information on company guides without ever automatically publishing explanations or modifying `company_profiles`.
+Deterministic decision-support engine comparing internships against a student's selected resume analysis, declared skills, or target role. Low-score internships are never hidden and applications are never blocked.
 
 ### Endpoints
 
 | Method | Path | Description | Auth / CSRF |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/company-reports` | Submits a company issue report (`company_id` or `company_name`, `issue_category`, `explanation`, optional `reference_url`, optional `confirm_duplicate`). Returns `409` non-blocking warning on recent duplicates (24h window) or `201` on persistence. | Session (`401`), `403` on mismatched `student_id`, CSRF, 20/min |
-| `GET` | `/api/v1/company-reports/mine` | Lists only the authenticated student's own reports (excludes `maintainer_notes` and `reviewed_by`). | Session (`401`), no-store, 60/min |
-| `GET` | `/admin/company-reports` | Protected maintainer review dashboard (`templates/admin_company_reports.html`). | Admin (`403`) |
-| `GET` | `/api/v1/admin/company-reports` | Lists filtered reports (`status`, `category`, `company`, `limit`, `offset`) plus aggregate stats. | Admin (`403`), 60/min |
-| `GET` | `/api/v1/admin/company-reports/stats` | Returns status counts (`total`, `pending`, `under_review`, `resolved`, `dismissed`). | Admin (`403`), 60/min |
-| `GET` | `/api/v1/admin/company-reports/<report_id>` | Returns full report detail with `status_history` audit trail. | Admin (`403`), 60/min |
-| `PATCH` | `/api/v1/admin/company-reports/<report_id>/status` | Validates status transitions (`pending`, `under_review`, `resolved`, `dismissed`) and appends audit history. | Admin (`403`), CSRF, 30/min |
-| `PATCH` | `/api/v1/admin/company-reports/<report_id>/notes` | Updates private `maintainer_notes` (max 2000 chars). | Admin (`403`), CSRF, 30/min |
+| `GET` | `/internship-match` | Dedicated relevance & multi-internship comparison dashboard (`templates/internship_match.html`). | Public (resume selector requires session) |
+| `GET` | `/internship-match/<internship_id>` | Detailed skill match breakdown, eligibility requirements, and learning roadmap (`templates/internship_match_detail.html`). | Public / Session |
+| `GET` | `/api/v1/internships/profile` | Resolves provenance-tracked student skill profile and owned resume versions. | Session (`401`) |
+| `GET` | `/api/v1/internships/relevance` | Lists internships with deterministic relevance scores (`analysis_id`, `role`, `skills`, `location`, `role_filter`, `sort`). | Optional Session (`403` on cross-student ID) |
+| `GET` | `/api/v1/internships/<internship_id>/analysis` | Detailed relevance breakdown, matched/missing/insufficient-evidence skills, eligibility warnings, and roadmap. | Optional Session |
+| `POST` | `/api/v1/internships/relevance/calculate` | Calculates explainable relevance for a custom/pasted internship description. | Optional Session + `X-CSRFToken` |
+| `POST` | `/api/v1/internships/compare` | Side-by-side comparison for 2–5 internships. | Optional Session + `X-CSRFToken` |
+| `POST` | `/api/v1/internships/<internship_id>/save-roadmap` | Persists missing-skill improvement tasks into `roadmap_task_progress` for an owned analysis. | Session + `X-CSRFToken` |
 
-### Schema & Migration
+### Scoring Formula (`ALGORITHM_VERSION = "1.0.0"`)
 
-- Migration `029_company_information_reports` in `db/migrations.py` creates `company_information_reports` and `company_report_status_history` with explicit rollback helper `rollback_029_company_information_reports`.
-- Reports are intentionally decoupled from `company_profile_suggestions` and `company_guide_versions`; maintainers apply verified edits manually through `/admin/companies/versions`.
+- Base weights: Required Skill Coverage `0.60`, Preferred Skill Coverage `0.20`, Role Alignment `0.10`, Project/Experience Evidence `0.10`.
+- When optional categories are unavailable (e.g., no preferred skills listed or no project entries present), their weight is redistributed proportionally across available components instead of penalizing the student.
+- Normalization reuses `utils.skill_alias_service` (`data/skill_aliases.json`) with explicit non-equivalence guardrails (`Python != Java`, `Java != JavaScript`, `MySQL != MongoDB`, `HTML != React`, `C != C++ != C# != CSS`).
+- Student-isolated in-memory cache invalidates automatically on profile, resume version, internship requirements, or `ALGORITHM_VERSION` change.
+- Always presented with the disclaimer that the score reflects estimated skill/role alignment, not selection probability.
 
 ### Testing
 
-- Backend / Migration / Privacy / Content Safety: `.venv/Scripts/python.exe -m pytest --noconftest --no-cov tests/test_company_reports.py -v`
-- Frontend: `npx vitest run tests/js/unit/company_reports.test.mjs`
+- Backend / Accuracy / Cache / API: `pytest --noconftest --no-cov tests/test_internship_relevance.py -v`
+- Frontend: `npx vitest run tests/js/unit/internship_relevance.test.mjs`
 
