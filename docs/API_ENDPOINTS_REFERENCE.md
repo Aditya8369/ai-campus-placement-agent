@@ -65,34 +65,37 @@ All tracker routes enforce authenticated student ownership via the signed Flask 
 
 ---
 
-## 3. Duplicate Job/Internship Application Detection (`utils/application_duplicate_service.py`)
+## 3. Student Value Feedback & Platform Improvement System (`blueprints/student_value_feedback.py`)
 
-Checks student-scoped records in `job_applications` before inserting a new application across `POST /applications`, `POST /api/applications`, and `POST /api/internships/saved/<saved_id>/convert`. Never modifies, merges, or deletes existing records and never permanently blocks legitimate separate applications.
+Allows authenticated students to rate activities (`up` / `down`), provide optional tailored follow-up details, report individual confusing recommendations, and manage/delete their own records. Maintainers inspect aggregate anonymous metrics, deterministic themes, and review queues under `/admin/student-feedback`.
 
 ### Endpoints
 
-| Method | Path | Behavior | Auth / CSRF |
+| Method | Path | Description | Auth / CSRF |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/applications` | Validates payload, checks duplicates for authenticated student, returns `409` warning with signed `confirmation_token` or `201` on create/confirmed create. | Session (`401`), `403` on mismatched `student_id`, CSRF |
-| `POST` | `/applications` | Same server-side duplicate gate; JSON/AJAX requests receive `409` JSON, plain HTML form posts re-render `applications.html` (`409`) with preserved fields and Cancel/Continue Anyway controls. | Session, `403` on mismatched `student_id`, CSRF |
-| `POST` | `/api/internships/saved/<saved_id>/convert` | Checks duplicates against `(company_name, title, application_date)` (defaults to today's ISO date) before converting a saved internship into `job_applications`. | Session (`401`), `403` on mismatched `student_id`, CSRF |
+| `GET` | `/my-feedback` | Student feedback and report status history (`templates/my_feedback.html`). | Session (redirects to `/login`) |
+| `GET` | `/admin/student-feedback` | Maintainer analytics and triage dashboard (`templates/admin_student_feedback.html`). | Admin (`_is_admin_request_authorized`, `403`) |
+| `GET` | `/api/v1/feedback/meta` | Controlled taxonomies and privacy notice for UI rendering. | Public |
+| `POST` | `/api/v1/feedback` | Create or upsert feedback on `(student_id, activity_type, activity_id)`. | Session + `X-CSRFToken` (30/min) |
+| `GET` | `/api/v1/feedback/mine` | Paginated active feedback records owned by the signed-in student. | Session (60/min) |
+| `PUT` | `/api/v1/feedback/<feedback_id>` | Update rating, optional follow-up category, or comment for an owned entry. | Session + `X-CSRFToken` (30/min) |
+| `DELETE` | `/api/v1/feedback/<feedback_id>` | Soft-delete and scrub optional text/category; excludes record from analytics. | Session + `X-CSRFToken` (30/min) |
+| `POST` | `/api/v1/feedback/recommendation-report` | Report a confusing recommendation using safe identifiers only. | Session + `X-CSRFToken` (20/min) |
+| `GET` | `/api/v1/feedback/reports/mine` | Student's own reports (`internal_admin_note` excluded). | Session (60/min) |
+| `DELETE` | `/api/v1/feedback/reports/<report_id>` | Soft-delete and scrub explanation for an owned report. | Session + `X-CSRFToken` (30/min) |
+| `GET` | `/api/v1/admin/feedback/overview` | Aggregate anonymous KPIs, by-activity breakdown, daily trend, and report distributions. | Admin (`403`) |
+| `GET` | `/api/v1/admin/feedback/themes` | Deterministic category and threshold-gated comment keyword themes (`days`, `min_threshold`). | Admin (`403`) |
+| `GET` | `/api/v1/admin/feedback/reports` | Paginated report triage queue (no student IDs or emails). | Admin (`403`) |
+| `PATCH` | `/api/v1/admin/feedback/reports/<report_id>` | Update report status (`pending`, `under_review`, `resolved`, `dismissed`) and internal note. | Admin + `X-CSRFToken` (`403`) |
 
-### Match Levels & Normalization
+### Privacy, Schema & Formula
 
-- **Company & Role normalization:** NFKC Unicode normalization, trim, lowercase, replace harmless separator punctuation with spaces, collapse repeated spaces. Meaningful distinctions (e.g., `Frontend Developer` vs `Backend Developer`, `C++` vs `C`, `SDE-1` vs `SDE-2`) are preserved.
-- **Date normalization:** Parses ISO `YYYY-MM-DD`, ISO timestamps, `DD/MM/YYYY`, `DD Mon YYYY`, etc. into canonical `YYYY-MM-DD`. Missing or invalid dates return `None` and never silently match a known date.
-- **`high` (`matched_fields: ["company", "role", "application_date"]`):** Normalized company, role, and valid calendar date all match.
-- **`possible` (`matched_fields: ["company", "role"]`):** Normalized company and role match, but at least one date is missing or cannot be reliably compared.
-- **Not a duplicate:** Different company, different role, or two valid calendar dates that differ.
-
-### Confirmation Token Flow
-
-- `409` response includes `success: false`, `possible_duplicate: true`, `requires_confirmation: true`, `match_level`, `matched_fields`, sanitized `existing_application` (`id`, `company`, `role`, `application_date`, `status` only), `new_application`, optional `date_comparison_note`, `confirmation_token`, and `message`.
-- Resubmit the exact validated payload with `duplicate_confirmation_token` (or `confirmation_token`) to create a separate record. Tokens are HMAC-SHA256 signed with `SECRET_KEY`, time-limited (default 10 minutes), bound to `(student_id, norm_company, norm_role, norm_date)`, and single-use within the worker process to prevent double-submit duplicates.
-- Validation and ownership checks always re-run on confirmed requests.
+- **Migration:** `027_student_value_feedback` in `db/migrations.py` creates `student_value_feedback` and `recommendation_issue_reports` (with `FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE`, uniqueness on `(student_id, activity_type, activity_id)`, and explicit rollback helper `rollback_027_student_value_feedback`).
+- **Privacy:** Allow-list payload parsing ignores `resume_text`, `ai_prompt`, `resume_file`, `results_json`, and client-supplied `student_id`. Optional notes reuse `EMAIL_RE` / `PHONE_RE` redaction from `utils/section_feedback.py` and are capped at 500 characters. Demo mode writes return `HTTP 403`.
+- **Satisfaction Formula:** `thumbs_up / (thumbs_up + thumbs_down) * 100` rounded to 1 decimal place (`null` when no active ratings exist). Soft-deleted records are excluded.
+- **Themes:** Deterministic (non-AI) rule-based classification; comment-derived keyword themes enforce `min_threshold` (default `3`) before display.
 
 ### Testing
 
-- Backend / Security / SQL translation: `.venv/Scripts/python.exe -m pytest --noconftest --no-cov tests/test_application_duplicate_detection.py -v`
-- Frontend: `npx vitest run tests/js/unit/application_duplicate_guard.test.mjs`
-
+- Backend / DB / Privacy: `pytest --noconftest --no-cov tests/test_student_value_feedback.py -v`
+- Frontend: `npx vitest run tests/js/unit/student_value_feedback.test.mjs`

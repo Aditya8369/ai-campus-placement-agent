@@ -753,25 +753,16 @@ Use the Blueprint decorator for your area (e.g. `@resume_bp.route("/path")`, `@i
 
 For isolated tests or custom app configurations, instantiate an app with `create_app({"TESTING": True, ...})` (or use the `app` / `app_factory` / `client` fixtures in [`tests/conftest.py`](tests/conftest.py)).
 
-### Scaffolding a New Blueprint Feature (#3403)
+### Blueprint Completeness Audit (#3402)
 
-Use [`scripts/new_blueprint.py`](scripts/new_blueprint.py) instead of copying existing files manually. It generates a complete blueprint module, accessible template extending `base.html`, CSRF-aware client script, passing tests, and automatic app/registry registration:
+Every Flask blueprint in `blueprints/` or `routes/` is checked on pull requests by [`.github/workflows/blueprint-completeness.yml`](.github/workflows/blueprint-completeness.yml) (`python scripts/audit_blueprints.py`) for four requirements:
 
-```bash
-python scripts/new_blueprint.py interview_prep_checklist \
-  --title "Interview Prep Checklist" \
-  --category "Interview & Communication" \
-  --description "Track day-before interview logistics per student."
-```
+1. **Test module (`test_module`)**: A matching test suite in `tests/test_*.py` exercising the blueprint.
+2. **Base template (`base_template`)**: At least one rendered template under `templates/` using `{% extends "base.html" %}`.
+3. **Navigation or feature registry (`nav_or_registry`)**: Registered in [`utils/tools_registry.py`](utils/tools_registry.py) (`TOOLS_REGISTRY`) or linked from [`templates/base.html`](templates/base.html).
+4. **Documentation (`docs_entry`)**: Mentioned in `docs/*.md`, `README.md`, or `CONTRIBUTING.md`.
 
-This creates and updates:
-- `blueprints/interview_prep_checklist.py` (user-scoped routes with `_resolve_student_id()`, input validation, and ownership checks)
-- `templates/interview_prep_checklist.html` (extends `base.html`, accessible `<label for=...>` and `aria-live="polite"`, CSP-safe with no inline scripts)
-- `static/js/interview_prep_checklist.js` (`getCsrfToken()` / `X-CSRFToken` helper, `escapeHtml()`, safe DOM updates, busy button state)
-- `tests/test_interview_prep_checklist.py` (immediately runnable with `pytest tests/test_interview_prep_checklist.py` or `python3 -m unittest tests.test_interview_prep_checklist`)
-- `routes/__init__.py` & `utils/tools_registry.py` (automatic Flask blueprint and `TOOLS_REGISTRY` registration)
-
-Use `--dry-run` to preview the file plan before writing, or `--skip-registration` if you only want standalone files.
+Known legacy/API-only exceptions live in one file — [`data/blueprint_audit_exceptions.json`](data/blueprint_audit_exceptions.json) — with explicit reasons. See [docs/BLUEPRINT_COMPLETENESS_CHECK.md](docs/BLUEPRINT_COMPLETENESS_CHECK.md) for the full how-to-fix checklist and local commands (`python scripts/audit_blueprints.py`).
 
 ## Contributing Company Interview Preparation Guides
 
