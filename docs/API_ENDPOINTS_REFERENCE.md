@@ -63,3 +63,36 @@ All tracker routes enforce authenticated student ownership via the signed Flask 
 - Read paths never execute `CREATE TABLE` DDL and safely degrade when optional tables or columns are absent.
 - Rate limited via `utils/rate_limiter.py` (`placement_progress`: 60/min, `placement_progress_sync`: 30/min).
 
+---
+
+## 3. Duplicate Job/Internship Application Detection (`utils/application_duplicate_service.py`)
+
+Checks student-scoped records in `job_applications` before inserting a new application across `POST /applications`, `POST /api/applications`, and `POST /api/internships/saved/<saved_id>/convert`. Never modifies, merges, or deletes existing records and never permanently blocks legitimate separate applications.
+
+### Endpoints
+
+| Method | Path | Behavior | Auth / CSRF |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/applications` | Validates payload, checks duplicates for authenticated student, returns `409` warning with signed `confirmation_token` or `201` on create/confirmed create. | Session (`401`), `403` on mismatched `student_id`, CSRF |
+| `POST` | `/applications` | Same server-side duplicate gate; JSON/AJAX requests receive `409` JSON, plain HTML form posts re-render `applications.html` (`409`) with preserved fields and Cancel/Continue Anyway controls. | Session, `403` on mismatched `student_id`, CSRF |
+| `POST` | `/api/internships/saved/<saved_id>/convert` | Checks duplicates against `(company_name, title, application_date)` (defaults to today's ISO date) before converting a saved internship into `job_applications`. | Session (`401`), `403` on mismatched `student_id`, CSRF |
+
+### Match Levels & Normalization
+
+- **Company & Role normalization:** NFKC Unicode normalization, trim, lowercase, replace harmless separator punctuation with spaces, collapse repeated spaces. Meaningful distinctions (e.g., `Frontend Developer` vs `Backend Developer`, `C++` vs `C`, `SDE-1` vs `SDE-2`) are preserved.
+- **Date normalization:** Parses ISO `YYYY-MM-DD`, ISO timestamps, `DD/MM/YYYY`, `DD Mon YYYY`, etc. into canonical `YYYY-MM-DD`. Missing or invalid dates return `None` and never silently match a known date.
+- **`high` (`matched_fields: ["company", "role", "application_date"]`):** Normalized company, role, and valid calendar date all match.
+- **`possible` (`matched_fields: ["company", "role"]`):** Normalized company and role match, but at least one date is missing or cannot be reliably compared.
+- **Not a duplicate:** Different company, different role, or two valid calendar dates that differ.
+
+### Confirmation Token Flow
+
+- `409` response includes `success: false`, `possible_duplicate: true`, `requires_confirmation: true`, `match_level`, `matched_fields`, sanitized `existing_application` (`id`, `company`, `role`, `application_date`, `status` only), `new_application`, optional `date_comparison_note`, `confirmation_token`, and `message`.
+- Resubmit the exact validated payload with `duplicate_confirmation_token` (or `confirmation_token`) to create a separate record. Tokens are HMAC-SHA256 signed with `SECRET_KEY`, time-limited (default 10 minutes), bound to `(student_id, norm_company, norm_role, norm_date)`, and single-use within the worker process to prevent double-submit duplicates.
+- Validation and ownership checks always re-run on confirmed requests.
+
+### Testing
+
+- Backend / Security / SQL translation: `.venv/Scripts/python.exe -m pytest --noconftest --no-cov tests/test_application_duplicate_detection.py -v`
+- Frontend: `npx vitest run tests/js/unit/application_duplicate_guard.test.mjs`
+
