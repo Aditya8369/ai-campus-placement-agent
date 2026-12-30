@@ -360,6 +360,33 @@ export function initRoadmapTracker() {
     }
   }
 
+  const isDemoDashboard =
+    analysisId === "demo-sample-analysis" ||
+    analysisId === "demo_sample_analysis" ||
+    analysisId === "demo" ||
+    Boolean(document.getElementById("demoDataBanner"));
+
+  function syncRoadmapToServer(taskIds, replace = true) {
+    if (isDemoDashboard || typeof fetch !== "function") return;
+    const csrfToken = typeof getCsrfToken === "function" ? getCsrfToken() : "";
+    if (!csrfToken) return;
+    fetch("/api/v1/placement-progress/roadmap/sync", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify({
+        analysis_id: analysisId,
+        completed_task_ids: taskIds,
+        replace: Boolean(replace),
+      }),
+    }).catch((err) => {
+      console.debug("Roadmap server sync skipped:", err);
+    });
+  }
+
   allCheckboxes.forEach((cb) => {
     const taskId = cb.getAttribute("data-task-id");
     if (taskId && completedTasks.has(taskId)) {
@@ -378,13 +405,15 @@ export function initRoadmapTracker() {
         if (span) span.style.textDecoration = "none";
       }
 
+      const serializedIds = Array.from(completedTasks);
       try {
-        localStorage.setItem(storageKey, JSON.stringify(Array.from(completedTasks)));
+        localStorage.setItem(storageKey, JSON.stringify(serializedIds));
       } catch (e) {
         console.warn("Failed saving roadmap task progress to localStorage:", e);
       }
 
       updateVisuals();
+      syncRoadmapToServer(serializedIds, true);
     });
   });
 
@@ -402,6 +431,7 @@ export function initRoadmapTracker() {
         if (span) span.style.textDecoration = "none";
       });
       updateVisuals();
+      syncRoadmapToServer([], true);
     });
   }
 

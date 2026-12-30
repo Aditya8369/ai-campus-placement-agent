@@ -1727,6 +1727,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(ats_percentile_bp)
     from blueprints.tools_directory import tools_directory_bp
     app.register_blueprint(tools_directory_bp)
+    from blueprints.placement_progress import placement_progress_bp
+    app.register_blueprint(placement_progress_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
