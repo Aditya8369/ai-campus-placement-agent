@@ -214,6 +214,22 @@ filterwarnings = [
     "ignore::DeprecationWarning:pluggy(\\..*)?$",
     # Reason: cryptography optional cipher/hash notices in CI container environments.
     "ignore::DeprecationWarning:cryptography(\\..*)?$",
+    # Treat all ResourceWarning (including unclosed files, sockets, and DB connections in project code) as errors (#3394).
+    "error::ResourceWarning",
+    # Reason: urllib3 HTTP connection pools may remain cached until library garbage collection.
+    "ignore::ResourceWarning:urllib3(\\..*)?$",
+    # Reason: httpx async/sync transport pools close on library GC in third-party callers.
+    "ignore::ResourceWarning:httpx(\\..*)?$",
+    # Reason: httpcore socket stream cleanup happens asynchronously in third-party code.
+    "ignore::ResourceWarning:httpcore(\\..*)?$",
+    # Reason: requests stateless helpers rely on connection pool GC cleanup.
+    "ignore::ResourceWarning:requests(\\..*)?$",
+    # Reason: Google GenAI SDK underlying transport teardown is maintained upstream.
+    "ignore::ResourceWarning:google(\\..*)?$",
+    # Reason: coverage / pytest-cov SQLite data collector manages handles until plugin shutdown.
+    "ignore::ResourceWarning:coverage(\\..*)?$",
+    # Reason: pytest runner internal capture/temporary handle internals.
+    "ignore::ResourceWarning:_pytest(\\..*)?$",
 ]
 
 [tool.interrogate]
