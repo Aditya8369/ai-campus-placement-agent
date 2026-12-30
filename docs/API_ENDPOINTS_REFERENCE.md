@@ -63,3 +63,35 @@ All tracker routes enforce authenticated student ownership via the signed Flask 
 - Read paths never execute `CREATE TABLE` DDL and safely degrade when optional tables or columns are absent.
 - Rate limited via `utils/rate_limiter.py` (`placement_progress`: 60/min, `placement_progress_sync`: 30/min).
 
+---
+
+## 3. Internship Relevance Score & Skill Gap Analysis (`blueprints/internship_relevance.py`)
+
+Deterministic decision-support engine comparing internships against a student's selected resume analysis, declared skills, or target role. Low-score internships are never hidden and applications are never blocked.
+
+### Endpoints
+
+| Method | Path | Description | Auth / CSRF |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/internship-match` | Dedicated relevance & multi-internship comparison dashboard (`templates/internship_match.html`). | Public (resume selector requires session) |
+| `GET` | `/internship-match/<internship_id>` | Detailed skill match breakdown, eligibility requirements, and learning roadmap (`templates/internship_match_detail.html`). | Public / Session |
+| `GET` | `/api/v1/internships/profile` | Resolves provenance-tracked student skill profile and owned resume versions. | Session (`401`) |
+| `GET` | `/api/v1/internships/relevance` | Lists internships with deterministic relevance scores (`analysis_id`, `role`, `skills`, `location`, `role_filter`, `sort`). | Optional Session (`403` on cross-student ID) |
+| `GET` | `/api/v1/internships/<internship_id>/analysis` | Detailed relevance breakdown, matched/missing/insufficient-evidence skills, eligibility warnings, and roadmap. | Optional Session |
+| `POST` | `/api/v1/internships/relevance/calculate` | Calculates explainable relevance for a custom/pasted internship description. | Optional Session + `X-CSRFToken` |
+| `POST` | `/api/v1/internships/compare` | Side-by-side comparison for 2–5 internships. | Optional Session + `X-CSRFToken` |
+| `POST` | `/api/v1/internships/<internship_id>/save-roadmap` | Persists missing-skill improvement tasks into `roadmap_task_progress` for an owned analysis. | Session + `X-CSRFToken` |
+
+### Scoring Formula (`ALGORITHM_VERSION = "1.0.0"`)
+
+- Base weights: Required Skill Coverage `0.60`, Preferred Skill Coverage `0.20`, Role Alignment `0.10`, Project/Experience Evidence `0.10`.
+- When optional categories are unavailable (e.g., no preferred skills listed or no project entries present), their weight is redistributed proportionally across available components instead of penalizing the student.
+- Normalization reuses `utils.skill_alias_service` (`data/skill_aliases.json`) with explicit non-equivalence guardrails (`Python != Java`, `Java != JavaScript`, `MySQL != MongoDB`, `HTML != React`, `C != C++ != C# != CSS`).
+- Student-isolated in-memory cache invalidates automatically on profile, resume version, internship requirements, or `ALGORITHM_VERSION` change.
+- Always presented with the disclaimer that the score reflects estimated skill/role alignment, not selection probability.
+
+### Testing
+
+- Backend / Accuracy / Cache / API: `pytest --noconftest --no-cov tests/test_internship_relevance.py -v`
+- Frontend: `npx vitest run tests/js/unit/internship_relevance.test.mjs`
+
