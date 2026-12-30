@@ -339,6 +339,12 @@ jobs:
         run: |
           python scripts/validate_company_data.py --strict
 
+      - name: Audit User-Scoped SQLite Query Plans (#3401)
+        env:
+          FLASK_SECRET_KEY: ci-query-plan-audit-token-2026
+        run: |
+          python scripts/audit_query_plans.py --users 10 --rows-per-user 20 --iterations 1
+
       - name: Verify Data Dictionary Is Up To Date
         env:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
