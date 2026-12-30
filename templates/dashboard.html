@@ -51,6 +51,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/reduced_motion.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/sticky_focus_clearance.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/zoom_accessibility.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components/skeleton.css') }}">
 </head>
 
 <body class="app-body dashboard-page">
@@ -8550,10 +8551,11 @@
         </button>
       </div>
 
-      <!-- Loading Spinner Indicator (hidden by default) -->
-      <div id="rolePrepLoadingSpinner" class="text-center py-5 d-none">
-        <div class="spinner-border text-primary" role="status"></div>
-        <div class="small text-muted mt-2">Generating personalized role-specific preparation plan...</div>
+      <!-- Loading Skeleton Indicator (hidden by default) -->
+      <div id="rolePrepLoadingSpinner" class="py-2 d-none" aria-busy="true">
+        {% set skeleton_label = "Generating personalized role-specific preparation plan..." %}
+        {% set skeleton_rows = 3 %}
+        {% include "components/skeletons/skill_gap.html" %}
       </div>
 
       <div id="rolePrepMainContentArea">
@@ -9067,9 +9069,10 @@
               </div>
             </div>
 
-            <div id="diffLoadingSpinner" class="text-center py-5 d-none">
-              <div class="spinner-border text-primary" role="status"></div>
-              <div class="small text-muted mt-2">Computing granular iteration diff...</div>
+            <div id="diffLoadingSpinner" class="py-2 d-none" aria-busy="true">
+              {% set skeleton_label = "Computing granular iteration diff..." %}
+              {% set skeleton_rows = 2 %}
+              {% include "components/skeletons/resume_analysis.html" %}
             </div>
 
             <div id="diffContentArea">
