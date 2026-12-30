@@ -709,6 +709,26 @@ Use the Blueprint decorator for your area (e.g. `@resume_bp.route("/path")`, `@i
 
 For isolated tests or custom app configurations, instantiate an app with `create_app({"TESTING": True, ...})` (or use the `app` / `app_factory` / `client` fixtures in [`tests/conftest.py`](tests/conftest.py)).
 
+### Scaffolding a New Blueprint Feature (#3403)
+
+Use [`scripts/new_blueprint.py`](scripts/new_blueprint.py) instead of copying existing files manually. It generates a complete blueprint module, accessible template extending `base.html`, CSRF-aware client script, passing tests, and automatic app/registry registration:
+
+```bash
+python scripts/new_blueprint.py interview_prep_checklist \
+  --title "Interview Prep Checklist" \
+  --category "Interview & Communication" \
+  --description "Track day-before interview logistics per student."
+```
+
+This creates and updates:
+- `blueprints/interview_prep_checklist.py` (user-scoped routes with `_resolve_student_id()`, input validation, and ownership checks)
+- `templates/interview_prep_checklist.html` (extends `base.html`, accessible `<label for=...>` and `aria-live="polite"`, CSP-safe with no inline scripts)
+- `static/js/interview_prep_checklist.js` (`getCsrfToken()` / `X-CSRFToken` helper, `escapeHtml()`, safe DOM updates, busy button state)
+- `tests/test_interview_prep_checklist.py` (immediately runnable with `pytest tests/test_interview_prep_checklist.py` or `python3 -m unittest tests.test_interview_prep_checklist`)
+- `routes/__init__.py` & `utils/tools_registry.py` (automatic Flask blueprint and `TOOLS_REGISTRY` registration)
+
+Use `--dry-run` to preview the file plan before writing, or `--skip-registration` if you only want standalone files.
+
 ## Contributing Company Interview Preparation Guides
 
 We welcome contributions of new company interview guides, hiring process breakdowns, commonly asked questions, and verified campus recruitment criteria.
