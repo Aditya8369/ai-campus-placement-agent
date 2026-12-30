@@ -63,3 +63,32 @@ All tracker routes enforce authenticated student ownership via the signed Flask 
 - Read paths never execute `CREATE TABLE` DDL and safely degrade when optional tables or columns are absent.
 - Rate limited via `utils/rate_limiter.py` (`placement_progress`: 60/min, `placement_progress_sync`: 30/min).
 
+---
+
+## 3. Company Information Issue Reporting & Maintainer Review (`blueprints/company_reports.py`)
+
+Allows authenticated students to privately report inaccurate, outdated, or broken company information on company guides without ever automatically publishing explanations or modifying `company_profiles`.
+
+### Endpoints
+
+| Method | Path | Description | Auth / CSRF |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/company-reports` | Submits a company issue report (`company_id` or `company_name`, `issue_category`, `explanation`, optional `reference_url`, optional `confirm_duplicate`). Returns `409` non-blocking warning on recent duplicates (24h window) or `201` on persistence. | Session (`401`), `403` on mismatched `student_id`, CSRF, 20/min |
+| `GET` | `/api/v1/company-reports/mine` | Lists only the authenticated student's own reports (excludes `maintainer_notes` and `reviewed_by`). | Session (`401`), no-store, 60/min |
+| `GET` | `/admin/company-reports` | Protected maintainer review dashboard (`templates/admin_company_reports.html`). | Admin (`403`) |
+| `GET` | `/api/v1/admin/company-reports` | Lists filtered reports (`status`, `category`, `company`, `limit`, `offset`) plus aggregate stats. | Admin (`403`), 60/min |
+| `GET` | `/api/v1/admin/company-reports/stats` | Returns status counts (`total`, `pending`, `under_review`, `resolved`, `dismissed`). | Admin (`403`), 60/min |
+| `GET` | `/api/v1/admin/company-reports/<report_id>` | Returns full report detail with `status_history` audit trail. | Admin (`403`), 60/min |
+| `PATCH` | `/api/v1/admin/company-reports/<report_id>/status` | Validates status transitions (`pending`, `under_review`, `resolved`, `dismissed`) and appends audit history. | Admin (`403`), CSRF, 30/min |
+| `PATCH` | `/api/v1/admin/company-reports/<report_id>/notes` | Updates private `maintainer_notes` (max 2000 chars). | Admin (`403`), CSRF, 30/min |
+
+### Schema & Migration
+
+- Migration `029_company_information_reports` in `db/migrations.py` creates `company_information_reports` and `company_report_status_history` with explicit rollback helper `rollback_029_company_information_reports`.
+- Reports are intentionally decoupled from `company_profile_suggestions` and `company_guide_versions`; maintainers apply verified edits manually through `/admin/companies/versions`.
+
+### Testing
+
+- Backend / Migration / Privacy / Content Safety: `.venv/Scripts/python.exe -m pytest --noconftest --no-cov tests/test_company_reports.py -v`
+- Frontend: `npx vitest run tests/js/unit/company_reports.test.mjs`
+

@@ -1551,6 +1551,89 @@ def _migration_026_roadmap_task_progress(cursor: sqlite3.Cursor) -> None:
     )
 
 
+def _migration_029_company_information_reports(cursor: sqlite3.Cursor) -> None:
+    """Create company information issue reporting and review audit tables.
+
+    Reports are private to the submitting student and authorized maintainers.
+    Submitting or reviewing a report never modifies ``company_profiles`` automatically.
+    """
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS company_information_reports (
+            id TEXT PRIMARY KEY,
+            student_id TEXT NOT NULL,
+            company_id TEXT NOT NULL,
+            company_name_snapshot TEXT NOT NULL,
+            issue_category TEXT NOT NULL CHECK (
+                issue_category IN (
+                    'eligibility_criteria',
+                    'cgpa_academic_requirements',
+                    'required_skills',
+                    'interview_rounds',
+                    'application_link',
+                    'application_deadline',
+                    'salary_package',
+                    'company_description',
+                    'job_internship_details',
+                    'other'
+                )
+            ),
+            explanation TEXT NOT NULL DEFAULT '',
+            reference_url TEXT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'under_review', 'resolved', 'dismissed')),
+            maintainer_notes TEXT NULL,
+            reviewed_by TEXT NULL,
+            reviewed_at TEXT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (student_id) REFERENCES users (id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cir_status_created "
+        "ON company_information_reports(status, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cir_company_created "
+        "ON company_information_reports(company_id, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cir_student_company_cat "
+        "ON company_information_reports(student_id, company_id, issue_category, created_at DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_cir_category_created "
+        "ON company_information_reports(issue_category, created_at DESC)"
+    )
+
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS company_report_status_history (
+            id TEXT PRIMARY KEY,
+            report_id TEXT NOT NULL,
+            previous_status TEXT NULL,
+            new_status TEXT NOT NULL
+                CHECK (new_status IN ('pending', 'under_review', 'resolved', 'dismissed')),
+            changed_by TEXT NOT NULL,
+            changed_at TEXT NOT NULL,
+            FOREIGN KEY (report_id) REFERENCES company_information_reports (id) ON DELETE CASCADE
+        )
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_crsh_report_changed "
+        "ON company_report_status_history(report_id, changed_at DESC)"
+    )
+
+
+def rollback_029_company_information_reports(cursor: sqlite3.Cursor) -> None:
+    """Explicit rollback helper for migration 029_company_information_reports."""
+    cursor.execute("DROP TABLE IF EXISTS company_report_status_history")
+    cursor.execute("DROP TABLE IF EXISTS company_information_reports")
+
+
 MIGRATIONS: List[Migration] = [
     Migration("001_core_schema", "Create analyses, interviews, users, job applications, cohort benchmarks", _migration_001_core_schema),
     Migration("002_user_auth_and_sessions", "Create auth_sessions, notification preferences, feedback, assessments", _migration_002_user_auth_and_sessions),
@@ -1590,6 +1673,7 @@ MIGRATIONS: List[Migration] = [
     Migration("025_user_timezone_and_streak_migration", "Store per-user timezone preference and migrate existing streak days without loss (#2949)", _migration_025_user_timezone_and_streak_migration),
     Migration("025_fts5_notes_questions", "Create FTS5 index and sync triggers for application notes and saved questions (#2954)", _migration_025_fts5_notes_questions),
     Migration("026_roadmap_task_progress", "Create persistent per-student roadmap task completion storage", _migration_026_roadmap_task_progress),
+    Migration("029_company_information_reports", "Create company information issue reporting and status audit history tables", _migration_029_company_information_reports),
 ]
 
 

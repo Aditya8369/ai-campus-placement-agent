@@ -1731,6 +1731,8 @@ def create_app(config_override=None) -> Flask:
     app.register_blueprint(tools_directory_bp)
     from blueprints.placement_progress import placement_progress_bp
     app.register_blueprint(placement_progress_bp)
+    from blueprints.company_reports import company_reports_bp
+    app.register_blueprint(company_reports_bp)
 
     # Dynamic URL build error handler for backwards-compatibility with bare & alias endpoint names (#553, #2081)
     _blueprint_alias_map = {
