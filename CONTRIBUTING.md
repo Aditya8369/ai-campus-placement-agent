@@ -333,6 +333,18 @@ python scripts/generate_data_dictionary.py --check
 
 All schema changes are registered sequentially in `db/migrations.py` (`MIGRATIONS`). To ensure upgrading existing populated databases never breaks or drops data (#1143), SQL schema snapshots with sample rows live under `tests/fixtures/schema_snapshots/` and are verified in CI via `tests/test_migration_upgrade_snapshots.py`.
 
+#### Migration Numbering, Ordering & Idempotency Convention (#3400)
+
+Because parallel pull requests can accidentally reuse the same migration version or leave numbering gaps, follow this convention whenever adding a migration:
+
+1. **Find the next free number**: Run `python scripts/check_migrations.py --next-number` after pulling `upstream/main` to get the next unused 3-digit zero-padded prefix (e.g. `027_your_change`).
+2. **Append monotonically in `db/migrations.py` (`MIGRATIONS`)**: New entries must use unique consecutive numbers (`027`, `028`, `029`, ...) and appear in ascending numeric order with no gaps or duplicate prefixes. Historical pre-#3400 merged duplicates (`023`, `024`, `025`) remain frozen in `LEGACY_DUPLICATE_GROUPS` for backward compatibility and must not be reused.
+3. **Write idempotent DDL/DML**: Every migration must succeed cleanly if run on an empty database, on previous-version snapshot databases, and when re-executed after partial or full application (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, guarded `ALTER TABLE ... ADD COLUMN` via `get_table_columns`, `INSERT OR IGNORE`).
+4. **Run the CI migration check locally** before pushing (CI fails automatically on duplicates, gaps, out-of-order entries, or non-idempotent migrations and prints conflicting names plus the suggested next free number):
+   ```bash
+   python scripts/check_migrations.py
+   ```
+
 #### Adding a Snapshot When a Release Changes the Schema
 1. **Create a pre-upgrade SQL fixture** in `tests/fixtures/schema_snapshots/` (for example, `v021_release_baseline.sql`) before applying the new release's migrations:
    - Include the `schema_migrations` table populated up to the target release's last version (e.g. `021_grade_scale_profile_fields`).

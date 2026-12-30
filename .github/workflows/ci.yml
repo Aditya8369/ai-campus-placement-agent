@@ -339,6 +339,13 @@ jobs:
         run: |
           python scripts/validate_company_data.py --strict
 
+      - name: Validate Database Migration Order, Gaps & Idempotency (#3400)
+        env:
+          FLASK_SECRET_KEY: ci-migration-validation-token-2026
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: |
+          python scripts/check_migrations.py --github-annotations
+
       - name: Verify Data Dictionary Is Up To Date
         env:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
